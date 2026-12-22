@@ -1,0 +1,40 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "DateRangePicker",
+                "label": "Sale",
+                "children": [
+                    {
+                        "component": "DateTimePicker",
+                        "name": "sale_starts_at",
+                        "label": "Starts",
+                        "required": false,
+                        "inputWidth": "10rem"
+                    },
+                    {
+                        "component": "DateTimePicker",
+                        "name": "sale_ends_at",
+                        "label": "Ends",
+                        "required": false,
+                        "inputWidth": "10rem"
+                    }
+                ]
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 1,
+        "sale_starts_at": "2026-11-27T00:00:00Z",
+        "sale_ends_at": "2026-11-30T23:45:00Z"
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

@@ -1,4 +1,4 @@
-// Package tests holds the tests for docs/users-and-access/mfa.md.
+// Package tests holds the tests for docs/users/multi-factor-authentication.md.
 package tests
 
 //#region users-and-access/mfa/6

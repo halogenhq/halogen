@@ -10,7 +10,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/widgets"
 
-	"shop/admin"
 	"shop/models"
 )
 
@@ -44,6 +43,27 @@ func Catalog() *widgets.StatsOverview {
 }
 
 //#endregion widgets/stats/formatted-values
+
+//#region widgets/stats/dates
+
+// Schedule is the days that the warehouse plans around.
+func Schedule(stocktake, pickup time.Time) *widgets.StatsOverview {
+	return widgets.NewStatsOverview(
+		widgets.NewStat("Last stocktake", widgets.Date(stocktake)),
+		widgets.NewStat("Next pickup", widgets.DateTime(pickup)),
+	)
+}
+
+//#endregion widgets/stats/dates
+
+//#region widgets/stats/since
+
+// LastOrder is how long ago the last order came in.
+func LastOrder(placedAt time.Time) *widgets.Stat {
+	return widgets.NewStat("Last order", widgets.Since(placedAt))
+}
+
+//#endregion widgets/stats/since
 
 //#region widgets/stats/5
 
@@ -106,6 +126,15 @@ func ShippingThisMonth() *widgets.Stat {
 
 //#endregion widgets/stats/9
 
+//#region widgets/stats/locale
+
+// ShippingInGermany is what shipping cost, as German readers know amounts.
+func ShippingInGermany() *widgets.Stat {
+	return widgets.NewStat("Shipping, Germany", 1250.5).Money("EUR").Locale("de-DE")
+}
+
+//#endregion widgets/stats/locale
+
 //#region widgets/stats/10
 
 // Customers is the shop's customers.
@@ -124,16 +153,53 @@ func Returns() *widgets.Stat {
 
 //#endregion widgets/stats/11
 
+//#region widgets/stats/description-icon
+
+// MoreOrders is this month's orders, which went up.
+func MoreOrders() *widgets.Stat {
+	return widgets.NewStat("Orders", 318).
+		Description("12 more than last month").
+		DescriptionIcon(schema.IconTrendingUp).
+		DescriptionColor(schema.ColorSuccess)
+}
+
+//#endregion widgets/stats/description-icon
+
 //#region widgets/stats/description-values
 
-// OrdersToday is today's orders, with how long ago the last one came in.
+// OrdersToday is today's orders, with the time of the last one.
 func OrdersToday(placedAt time.Time) *widgets.Stat {
 	return widgets.NewStat("Orders today", 18).
-		Description("The last one :placed").
-		DescriptionValue("placed", widgets.Since(placedAt))
+		Description("The last one at :placed").
+		DescriptionValue("placed", widgets.Time(placedAt))
 }
 
 //#endregion widgets/stats/description-values
+
+//#region widgets/stats/sparkline
+
+// WeekOfOrders is the orders of the last seven days, with a point for each.
+func WeekOfOrders() *widgets.Stat {
+	return widgets.NewStat("Orders, last 7 days", 318).
+		Chart(38, 41, 36, 44, 52, 49, 58).
+		ChartColor(schema.ColorSuccess)
+}
+
+//#endregion widgets/stats/sparkline
+
+//#region widgets/stats/empty-state
+
+// NoOrders is what a customer's page shows before their first order.
+func NoOrders() *widgets.StatsOverview {
+	return widgets.NewStatsOverview().EmptyState(
+		widgets.NewEmptyState("No orders yet").
+			Description("What the customer spends shows here.").
+			Icon(schema.IconShoppingCart).
+			Action("New order", "/admin/orders/create"),
+	)
+}
+
+//#endregion widgets/stats/empty-state
 
 //#region widgets/stats/12
 
@@ -170,27 +236,3 @@ func RisingReturns() *widgets.Stat {
 }
 
 //#endregion widgets/stats/13
-
-//#region widgets/stats/15
-
-// ListLinks leads the pending orders to the list's Pending tab, and the
-// archived products to the list filtered by their status.
-func ListLinks(ctx context.Context) ([]*widgets.Stat, error) {
-	pending, err := widgets.NewListURL(admin.Orders()).Tab("pending").URL(ctx)
-	if err != nil {
-		return nil, err
-	}
-	archived, err := widgets.NewListURL(admin.Products()).
-		Filter(func(p *models.Product) *models.ProductStatus { return &p.Status }, models.ProductStatusArchived).
-		URL(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	return []*widgets.Stat{
-		widgets.NewStat("Pending", 12).URL(pending),
-		widgets.NewStat("Archived", 3).URL(archived),
-	}, nil
-}
-
-//#endregion widgets/stats/15

@@ -1,6 +1,5 @@
 package admin
 
-//#region resources/exports/imports-1
 import (
 	"halogenhq.dev/halogen/imports"
 
@@ -16,5 +15,3 @@ func customersImport(c *models.Customer) *imports.Importer {
 		imports.NewColumn(&c.Country).RequiredMapping().Example("Canada"),
 	).ResolveRecord(&c.Email)
 }
-
-//#endregion resources/exports/imports-1

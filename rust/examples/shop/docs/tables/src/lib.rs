@@ -5,7 +5,14 @@
 
 // The samples are the reader's app code, which names the shop's modules from its crate
 // root.
-use app::{models, policies};
+use app::policies;
+
+mod models {
+    pub use app::models::*;
+
+    // The model that the installer adds to the reader's app, which Shop has none of.
+    pub use crate::saved_views::store_views::SavedView;
+}
 
 pub mod custom_data;
 pub mod grouping;

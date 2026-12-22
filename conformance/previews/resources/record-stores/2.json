@@ -1,0 +1,108 @@
+{
+  "resource": {
+    "v": 1,
+    "slug": "photos",
+    "modelLabel": "photo",
+    "pluralModelLabel": "photos",
+    "navigationLabel": "Photos",
+    "recordRouteKeyName": "name",
+    "form": {
+      "columns": {
+        "default": 1,
+        "md": 2
+      },
+      "components": []
+    },
+    "table": {
+      "columns": [
+        {
+          "component": "TextColumn",
+          "name": "name",
+          "label": "File name",
+          "sortable": true,
+          "searchable": true,
+          "toggleable": false,
+          "card": "title"
+        },
+        {
+          "component": "TextColumn",
+          "name": "size",
+          "label": "Size",
+          "sortable": true,
+          "searchable": false,
+          "toggleable": false,
+          "numeric": {
+            "decimalPlaces": 0
+          },
+          "suffix": " bytes",
+          "alignment": "end",
+          "card": "meta"
+        }
+      ],
+      "filters": [],
+      "recordActions": [
+        {
+          "group": [
+            {
+              "name": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "color": "danger",
+              "requiresConfirmation": true,
+              "modalWidth": "md"
+            }
+          ]
+        }
+      ],
+      "toolbarActions": [
+        {
+          "name": "delete",
+          "label": "Delete",
+          "icon": "trash",
+          "color": "danger",
+          "requiresConfirmation": true,
+          "modalWidth": "md",
+          "deselectRecordsAfterCompletion": true
+        }
+      ],
+      "headerActions": [],
+      "createAnother": true,
+      "paginationPageOptions": [
+        25,
+        50
+      ],
+      "defaultPaginationPageOption": 25,
+      "maxSelectableRecords": 1000,
+      "filtersLayout": "dropdown",
+      "filtersFormColumns": {
+        "default": 1,
+        "md": 2,
+        "2xl": 3,
+        "4xl": 4
+      },
+      "filtersFormWidth": "sm",
+      "searchable": true,
+      "defaultSort": {
+        "column": "size",
+        "descending": true
+      }
+    },
+    "formActionsAreSticky": true,
+    "recordTitleAttribute": "name",
+    "withoutRecordNavigation": true
+  },
+  "records": [
+    {
+      "name": "nova-front.jpg",
+      "size": 486210
+    },
+    {
+      "name": "aria-front.jpg",
+      "size": 412880
+    },
+    {
+      "name": "aria-side.jpg",
+      "size": 398104
+    }
+  ]
+}

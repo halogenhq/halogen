@@ -1,5 +1,5 @@
 // Package admin holds the panel with its own blue and green for
-// docs/panels/branding.md.
+// docs/panels/appearance.md.
 package admin
 
 //#region panels/branding/colors-1

@@ -1,5 +1,5 @@
 // Package admin holds the panel whose palette waits 300 milliseconds, of the
-// page "Global search" (docs/resources/global-search.md).
+// page "Global Search" (docs/resources/global-search.md).
 package admin
 
 //#region resources/global-search/11
@@ -23,3 +23,14 @@ func Panel() *halogen.Panel[models.User] {
 }
 
 //#endregion resources/global-search/11
+
+//#region resources/global-search/off
+
+// PanelWithoutSearch leaves the records out of the palette.
+func PanelWithoutSearch() *halogen.Panel[models.User] {
+	return halogen.NewPanel("admin", policies.ViewPanel).
+		Renderer(react.New()).
+		WithoutGlobalSearch()
+}
+
+//#endregion resources/global-search/off

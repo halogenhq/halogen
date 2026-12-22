@@ -1,4 +1,4 @@
-// Package findings holds the examples for docs/test-and-deploy/doctor.md.
+// Package findings holds the examples for docs/production/health-checks.md.
 package findings
 
 import (

@@ -27,7 +27,7 @@
                 {
                     "component": "TextColumn",
                     "name": "orders_count",
-                    "label": "Orders placed this year",
+                    "label": "Number of orders placed",
                     "sortable": false,
                     "searchable": false,
                     "toggleable": false,

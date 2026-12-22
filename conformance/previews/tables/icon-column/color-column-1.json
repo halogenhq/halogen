@@ -25,15 +25,6 @@
         "table": {
             "columns": [
                 {
-                    "component": "TextColumn",
-                    "name": "name",
-                    "label": "Name",
-                    "sortable": false,
-                    "searchable": true,
-                    "toggleable": false,
-                    "card": "title"
-                },
-                {
                     "component": "ColorColumn",
                     "name": "colors",
                     "label": "Comes in",
@@ -79,7 +70,6 @@
             ],
             "headerActions": [],
             "createAnother": true,
-            "searchable": true,
             "paginationPageOptions": [
                 10,
                 25,

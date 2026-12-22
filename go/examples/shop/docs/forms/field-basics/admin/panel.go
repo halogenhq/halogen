@@ -13,9 +13,7 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
-		FormDefaults(halogen.NewFormDefaults().WithoutSeconds())
+		FormDefaults(halogen.NewFormDefaults().WithoutTrim().WithoutSeconds().LiveValidation())
 }
 
 //#endregion forms/field-basics/31
-
-var panels = halogen.For[models.User]()

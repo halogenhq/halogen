@@ -1,4 +1,4 @@
-// Package admin holds the shipping rates for "Build a table over another data source".
+// Package admin holds the shipping rates for "Custom Data".
 package admin
 
 //#region tables/custom-data/1

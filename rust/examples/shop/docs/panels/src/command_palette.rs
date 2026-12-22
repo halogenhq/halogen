@@ -7,12 +7,14 @@ pub mod configure_search {
     use halogen::{Key, KeyBinding, Panel};
     use halogen_react::React;
 
+    use crate::admin::resources::OrderResource;
     use crate::models::User;
     use crate::policies::AdminPolicy;
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            .resource::<OrderResource>()
             .global_search_key_bindings([
                 KeyBinding::primary(Key::K),
                 KeyBinding::new(Key::Slash),
@@ -61,4 +63,36 @@ pub mod bind_key {
         }
     }
     //#endregion panels/command-palette/key-bindings-1
+}
+
+pub mod option_without_search {
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+    use halogen::Panel;
+    use halogen_react::React;
+    pub fn panel() -> Panel<User> {
+        //#region panels/command-palette/without-search
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .without_global_search()
+        //#endregion panels/command-palette/without-search
+    }
+}
+
+pub mod bind_alternatives {
+    use halogen::{ActionDefinition, Key, KeyBinding};
+
+    use crate::models::Order;
+
+    pub fn definition(
+        definition: ActionDefinition<Order, ()>,
+    ) -> ActionDefinition<Order, ()> {
+        definition
+            //#region panels/command-palette/key-bindings-modifiers
+            .key_bindings([
+                KeyBinding::new(Key::S).shift(),
+                KeyBinding::primary(Key::Enter).alt(),
+            ])
+        //#endregion panels/command-palette/key-bindings-modifiers
+    }
 }

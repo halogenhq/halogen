@@ -1,4 +1,4 @@
-// Package emails holds the sample of the page "RichEditor"
+// Package emails holds the sample of the page "Rich Editor"
 // (docs/forms/rich-editor.md) that renders stored content.
 package emails
 

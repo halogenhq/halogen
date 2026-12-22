@@ -63,7 +63,6 @@ pub mod count_positions_down {
 }
 
 pub mod run_code_around_write {
-    //#region tables/reordering/4
     use halogen::Notification;
     use halogen::form::{Form, TextInput};
     use halogen::table::{SortDirection, Table, TextColumn};
@@ -82,6 +81,20 @@ pub mod run_code_around_write {
                 .default_sort(Category::position, SortDirection::Asc)
                 .reorderable(Category::position)
         }
+        //#region tables/reordering/4
+        async fn before_reorder(
+            categories: &[Category],
+            _user: &User,
+        ) -> laravel::Result<()> {
+            match categories.first() {
+                Some(first) if first.parent_id.is_some() => Err(laravel::abort_with(
+                    403,
+                    "The store's menu opens with a top-level category.",
+                )),
+                _ => Ok(()),
+            }
+        }
+
         async fn after_reorder(
             categories: &[Category],
             _user: &User,
@@ -92,8 +105,8 @@ pub mod run_code_around_write {
             }
             Ok(())
         }
+        //#endregion tables/reordering/4
     }
-    //#endregion tables/reordering/4
 }
 
 pub mod show_same_order_store {

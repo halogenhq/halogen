@@ -1,4 +1,4 @@
-// Package policies holds the samples for docs/users-and-access/authorization.md.
+// Package policies holds the samples for docs/users/authorization.md.
 package policies
 
 //#region users-and-access/authorization/1

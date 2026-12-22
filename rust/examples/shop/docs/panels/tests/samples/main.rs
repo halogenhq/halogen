@@ -9,4 +9,5 @@ use app::{events, models};
 
 mod collaboration;
 mod notifications;
+mod pages;
 mod realtime;

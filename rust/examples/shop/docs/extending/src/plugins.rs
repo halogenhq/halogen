@@ -1,4 +1,4 @@
-//! The samples of docs/extending/plugins.md.
+//! The samples of docs/plugins/index.md.
 
 pub mod default_placement {
     //#region extending/plugins/1

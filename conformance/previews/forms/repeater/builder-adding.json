@@ -1,0 +1,122 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "Builder",
+                "name": "page",
+                "label": "Page",
+                "required": false,
+                "default": [],
+                "blocks": [
+                    {
+                        "name": "text",
+                        "label": "Text",
+                        "columns": {
+                            "default": 1
+                        },
+                        "children": [
+                            {
+                                "component": "MarkdownEditor",
+                                "name": "content",
+                                "label": "Content",
+                                "required": true,
+                                "toolbarButtons": [
+                                    [
+                                        "bold",
+                                        "italic",
+                                        "strike",
+                                        "link"
+                                    ],
+                                    [
+                                        "heading"
+                                    ],
+                                    [
+                                        "blockquote",
+                                        "codeBlock",
+                                        "bulletList",
+                                        "orderedList"
+                                    ],
+                                    [
+                                        "table"
+                                    ],
+                                    [
+                                        "undo",
+                                        "redo"
+                                    ]
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "name": "product",
+                        "label": "Product",
+                        "columns": {
+                            "default": 1
+                        },
+                        "children": [
+                            {
+                                "component": "Select",
+                                "name": "product_id",
+                                "label": "Product",
+                                "required": true,
+                                "relationship": {
+                                    "titleAttribute": "name"
+                                }
+                            },
+                            {
+                                "component": "TextInput",
+                                "name": "note",
+                                "label": "Note",
+                                "required": false,
+                                "nullable": true
+                            }
+                        ]
+                    }
+                ],
+                "addActionLabel": "Add a block",
+                "addActionAlignment": "center",
+                "addBetween": true
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 5,
+        "name": "Headphones",
+        "page": [
+            {
+                "type": "product",
+                "data": {
+                    "product_id": 1,
+                    "note": "Our pick for long flights"
+                }
+            },
+            {
+                "type": "product",
+                "data": {
+                    "product_id": 2,
+                    "note": "Our pick for the gym"
+                }
+            }
+        ]
+    },
+    "props": {
+        "optionLabels": {
+            "page.product.product_id": [
+                {
+                    "value": "1",
+                    "label": "Aria Wireless Headphones"
+                },
+                {
+                    "value": "2",
+                    "label": "Pulse Sport Earbuds"
+                }
+            ]
+        }
+    },
+    "options": {}
+}

@@ -6,6 +6,15 @@ import (
 	"shop/models"
 )
 
+//#region infolists/text-entry/1
+
+// NameInfolist shows a customer's name.
+func NameInfolist(c *models.Customer) *entries.Infolist {
+	return entries.New(entries.NewTextEntry(&c.Name))
+}
+
+//#endregion infolists/text-entry/1
+
 //#region infolists/text-entry/27
 
 // TagLinesInfolist puts each of the customer's tags on a line.
@@ -23,6 +32,15 @@ func TagBulletsInfolist(c *models.Customer) *entries.Infolist {
 }
 
 //#endregion infolists/text-entry/28
+
+// ShortTagsInfolist shows two tags and counts the others.
+func ShortTagsInfolist(c *models.Customer) *entries.Infolist {
+	return entries.New(
+		//#region infolists/text-entry/limit-list
+		entries.NewTextEntry(&c.Tags).LimitList(2),
+		//#endregion infolists/text-entry/limit-list
+	)
+}
 
 // OrderNumbersInfolist shows the first five of the customer's order
 // numbers, and the rest on request.

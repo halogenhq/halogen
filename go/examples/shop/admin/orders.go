@@ -167,7 +167,5 @@ func Orders() *Resource[models.Order] {
 				WithoutFields(&o.Notes)
 		}).
 		//#endregion integrations/resource-access/orders
-		//#region actions/bulk-actions/2
 		ToolbarActions(action.NewBulkAction(MarkSelectedAsShipped{}), action.NewDeleteBulkAction())
-	//#endregion actions/bulk-actions/2
 }

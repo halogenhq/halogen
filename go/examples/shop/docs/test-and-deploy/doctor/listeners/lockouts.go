@@ -1,4 +1,4 @@
-// Package listeners holds the examples for docs/test-and-deploy/doctor.md.
+// Package listeners holds the examples for docs/production/health-checks.md.
 package listeners
 
 //#region test-and-deploy/doctor/observability-3

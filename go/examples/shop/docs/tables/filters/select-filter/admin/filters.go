@@ -1,3 +1,5 @@
+// Package admin holds the select filter's samples of the page "Filters"
+// (docs/tables/filters.md).
 package admin
 
 import (
@@ -13,68 +15,139 @@ import (
 	"shop/models"
 )
 
+//#region tables/filters/select-filter-3
+
 // StageFilter offers two of the orders' statuses, in the team's words.
 func StageFilter(o *models.Order) *table.SelectFilter {
-	//#region tables/filters/select-filter-3
 	return table.NewSelectFilter(&o.Status).Options(
 		form.Option(string(models.OrderStatusPending), "Waiting for payment"),
-		form.Option(string(models.OrderStatusProcessing), "Packing"),
+		form.Option(string(models.OrderStatusProcessing), "Being packed"),
 	)
-	//#endregion tables/filters/select-filter-3
 }
+
+//#endregion tables/filters/select-filter-3
+
+//#region tables/filters/select-filter-enum
+
+// AnyStage offers every status, by its label.
+func AnyStage(o *models.Order) *table.SelectFilter {
+	return table.NewSelectFilter(&o.Status).EnumOptions(models.OrderStatuses...)
+}
+
+//#endregion tables/filters/select-filter-enum
+
+//#region tables/filters/select-filter-4
 
 // StatusFilter offers every product status, any of several.
 func StatusFilter(p *models.Product) *table.SelectFilter {
-	//#region tables/filters/select-filter-4
 	return table.NewSelectFilter(&p.Status).EnumOptions(models.ProductStatuses...).Multiple()
-	//#endregion tables/filters/select-filter-4
 }
 
-// ParentFilter offers the parent categories, and the top-level ones.
-func ParentFilter(c *models.Category) *table.SelectFilter {
-	//#region tables/filters/select-filter-5
-	return table.NewRelationshipSelectFilter(&c.Parent, "name").
-		Label("Parent").
-		EmptyOption().
-		EmptyOptionLabel("Top level")
-	//#endregion tables/filters/select-filter-5
+//#endregion tables/filters/select-filter-4
+
+//#region tables/filters/select-filter-placeholder
+
+// PromptedStatus words the choice that clears the filter.
+func PromptedStatus(p *models.Product) *table.SelectFilter {
+	return table.NewSelectFilter(&p.Status).
+		EnumOptions(models.ProductStatuses...).
+		Placeholder("Any status")
 }
+
+//#endregion tables/filters/select-filter-placeholder
+
+//#region tables/filters/select-filter-5
+
+// RegionFilter also finds the customers without a region.
+func RegionFilter(c *models.Customer) *table.SelectFilter {
+	return table.NewSelectFilter(&c.Region).
+		Options(form.Option("CA", "California"), form.Option("NY", "New York"), form.Option("TX", "Texas")).
+		EmptyOption().
+		EmptyOptionLabel("No region")
+}
+
+//#endregion tables/filters/select-filter-5
+
+//#region tables/filters/select-filter-6
 
 // OpenFilter opens the orders on those still to ship.
 func OpenFilter(o *models.Order) *table.SelectFilter {
-	//#region tables/filters/select-filter-6
 	return table.NewSelectFilter(&o.Status).
 		EnumOptions(models.OrderStatuses...).
 		Multiple().
 		Default([]models.OrderStatus{models.OrderStatusPending, models.OrderStatusProcessing})
-	//#endregion tables/filters/select-filter-6
 }
 
-// CustomerFilter searches the customers, its first ones loaded with the
-// list.
-func CustomerFilter(o *models.Order) *table.SelectFilter {
-	//#region tables/filters/select-filter-7
-	return table.NewRelationshipSelectFilter(&o.Customer, "name").
-		Searchable().
-		Preload()
-	//#endregion tables/filters/select-filter-7
+//#endregion tables/filters/select-filter-6
+
+//#region tables/filters/options-with
+
+// CountryFilter offers the countries that the shop has shipped to.
+func CountryFilter(o *models.Order) *table.SelectFilter {
+	return table.NewSelectFilter(&o.ShippingCountry).OptionsFunc(shippedTo)
 }
+
+func shippedTo(ctx context.Context, _ *models.User) ([]schema.SelectOption, error) {
+	countries, err := model.Query[models.Order]().
+		Distinct().
+		OrderBy("shipping_country").
+		Pluck[string](ctx, "shipping_country")
+	if err != nil {
+		return nil, err
+	}
+
+	return countryOptions(countries), nil
+}
+
+//#endregion tables/filters/options-with
+
+//#region tables/filters/select-filter-1
+
+// CustomerFilter offers the customers by name.
+func CustomerFilter(o *models.Order) *table.SelectFilter {
+	return table.NewRelationshipSelectFilter(&o.Customer, "name")
+}
+
+//#endregion tables/filters/select-filter-1
+
+//#region tables/filters/select-filter-7
+
+// PreloadedCustomers searches the customers, its first ones loaded with the list.
+func PreloadedCustomers(o *models.Order) *table.SelectFilter {
+	return table.NewRelationshipSelectFilter(&o.Customer, "name").Searchable().Preload()
+}
+
+//#endregion tables/filters/select-filter-7
+
+//#region tables/filters/select-filter-8
 
 // ShelfFilter offers the categories under another.
 func ShelfFilter(p *models.Product) *table.SelectFilter {
-	//#region tables/filters/select-filter-8
 	return table.NewRelationshipSelectFilter(&p.Category, "name").
-		Label("Shelf").
 		QueryFunc(func(_ context.Context, query *model.Builder[models.Category], _ *models.User) *model.Builder[models.Category] {
 			return query.WhereNotNull("parent_id")
 		})
-	//#endregion tables/filters/select-filter-8
 }
+
+//#endregion tables/filters/select-filter-8
+
+//#region tables/filters/select-filter-9
+
+// LabelledCustomerFilter names each customer with their address.
+func LabelledCustomerFilter(o *models.Order) *table.SelectFilter {
+	return table.NewRelationshipSelectFilter(&o.Customer, "name").
+		OptionLabelFunc(func(_ context.Context, customer *models.Customer) string {
+			return fmt.Sprintf("%s (%s)", customer.Name, customer.Email)
+		})
+}
+
+//#endregion tables/filters/select-filter-9
+
+//#region tables/filters/select-filter-customer-country
 
 // CustomerCountryFilter keeps the orders of the customers who live in the
 // chosen countries, among those that customers live in.
 func CustomerCountryFilter() *table.QuerySelectFilter {
-	//#region tables/filters/select-filter-customer-country
 	return table.NewQuerySelectFilter("customer_country").
 		Label("Customer’s country").
 		Multiple().
@@ -84,8 +157,9 @@ func CustomerCountryFilter() *table.QuerySelectFilter {
 			customers := model.Query[models.Customer]().WhereIn("country", countries).Select("id")
 			return query.WhereIn("customer_id", customers)
 		})
-	//#endregion tables/filters/select-filter-customer-country
 }
+
+//#endregion tables/filters/select-filter-customer-country
 
 //#region tables/filters/select-filter-countries
 
@@ -125,14 +199,3 @@ func countryOptions(countries []string) []schema.SelectOption {
 }
 
 //#endregion tables/filters/select-filter-countries
-
-// LabelledCustomerFilter names each customer with their address.
-func LabelledCustomerFilter(o *models.Order) *table.SelectFilter {
-	//#region tables/filters/select-filter-9
-	return table.NewRelationshipSelectFilter(&o.Customer, "name").
-		Searchable().
-		OptionLabelFunc(func(_ context.Context, customer *models.Customer) string {
-			return fmt.Sprintf("%s (%s)", customer.Name, customer.Email)
-		})
-	//#endregion tables/filters/select-filter-9
-}

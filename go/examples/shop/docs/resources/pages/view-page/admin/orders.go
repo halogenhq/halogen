@@ -1,5 +1,5 @@
 // Package admin holds the samples of the page "Resource pages"
-// (docs/resources/pages.md).
+// (docs/resources/listing-records.md).
 package admin
 
 //#region resources/pages/view-page-1

@@ -32,7 +32,12 @@ mod test_sample {
             .acting_as(&staff)
             .await
             .assert_created();
-        notifications.assert_discussion_notified(&admin);
+        let link = format!("/admin/orders/{}", order.number);
+        notifications.assert_discussion_notified_where(&admin, |notification| {
+            notification.actions.iter().any(|action| {
+                action.url.as_deref().is_some_and(|url| url.contains(&link))
+            })
+        });
         Ok(())
     }
     //#endregion panels/collaboration/discussions-7

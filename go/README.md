@@ -16,7 +16,7 @@ Use Go 1.27 or later and Laravel Go 0.4. Halogen 0.5 requires `go.laravel.com v0
 go get halogenhq.dev/halogen@v0.5.1
 ```
 
-The first Go tag, `go/v0.5.0`, points to the same commit as `v0.5.0` for the crates and npm packages. Each release uses that pair of tags with its own version. See the [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy) for fix coverage.
+The first Go tag, `go/v0.5.0`, points to the same commit as `v0.5.0` for the crates and npm packages. Each release uses that pair of tags with its own version. See the [support policy](https://halogenhq.dev/docs/0.x/prologue/support-policy) for fix coverage.
 
 Follow the [installation guide](https://halogenhq.dev/go/docs/0.x/getting-started/installation) to register the commands, panel and renderer.
 

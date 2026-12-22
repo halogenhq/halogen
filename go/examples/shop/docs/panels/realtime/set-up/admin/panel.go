@@ -3,8 +3,6 @@
 package admin
 
 //#region panels/realtime/1
-//#region panels/realtime/set-up-1
-//#region panels/realtime/realtime-1
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
@@ -21,6 +19,4 @@ func Panel() *halogen.Panel[models.User] {
 		Broadcasting()
 }
 
-//#endregion panels/realtime/realtime-1
-//#endregion panels/realtime/set-up-1
 //#endregion panels/realtime/1

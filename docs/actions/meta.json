@@ -2,13 +2,10 @@
   "title": "Actions",
   "pages": [
     "index",
-    "---Guides---",
-    "placing-actions",
+    "built-in-actions",
     "modals",
-    "results",
+    "results-and-undo",
     "bulk-actions",
-    "queued-actions",
-    "---Reference---",
-    "reference"
+    "queued-actions"
   ]
 }

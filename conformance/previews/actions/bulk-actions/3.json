@@ -1,0 +1,109 @@
+{
+    "resource": {
+        "v": 1,
+        "slug": "products",
+        "modelLabel": "product",
+        "pluralModelLabel": "products",
+        "navigationLabel": "Products",
+        "recordRouteKeyName": "slug",
+        "recordTitleAttribute": "name",
+        "form": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": [
+                {
+                    "component": "TextInput",
+                    "name": "name",
+                    "label": "Name",
+                    "required": true
+                }
+            ]
+        },
+        "table": {
+            "columns": [
+                {
+                    "component": "TextColumn",
+                    "name": "name",
+                    "label": "Name",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "title"
+                },
+                {
+                    "component": "TextColumn",
+                    "name": "sku",
+                    "label": "SKU",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false
+                }
+            ],
+            "filters": [],
+            "recordActions": [],
+            "toolbarActions": [
+                {
+                    "name": "put-on-sale",
+                    "label": "Put on sale",
+                    "requiresConfirmation": false,
+                    "icon": "percent",
+                    "schema": [
+                        {
+                            "component": "TextInput",
+                            "name": "percent",
+                            "label": "Discount",
+                            "required": true,
+                            "type": "number",
+                            "inputMode": "numeric",
+                            "minValue": 5,
+                            "maxValue": 70,
+                            "suffix": "%"
+                        }
+                    ],
+                    "modalWidth": "2xl"
+                }
+            ],
+            "headerActions": [],
+            "createAnother": true,
+            "searchable": false,
+            "paginationPageOptions": [
+                10,
+                25,
+                50,
+                100
+            ],
+            "defaultPaginationPageOption": 10,
+            "maxSelectableRecords": 1000,
+            "filtersLayout": "dropdown",
+            "filtersFormColumns": {
+                "default": 1
+            },
+            "filtersFormWidth": "sm"
+        },
+        "formActionsAreSticky": true
+    },
+    "records": [
+        {
+            "id": 2,
+            "name": "Pulse Sport Earbuds",
+            "slug": "pulse-sport-earbuds",
+            "sku": "AUD-1002",
+            "status": "active"
+        },
+        {
+            "id": 1,
+            "name": "Aria Wireless Headphones",
+            "slug": "aria-wireless-headphones",
+            "sku": "AUD-1001",
+            "status": "active"
+        }
+    ],
+    "props": {
+        "press": [
+            "Select row",
+            "Put on sale"
+        ]
+    }
+}

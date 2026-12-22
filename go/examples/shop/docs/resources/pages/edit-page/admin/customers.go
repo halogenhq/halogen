@@ -1,8 +1,7 @@
 // Package admin holds the samples of the page "Resource pages"
-// (docs/resources/pages.md) that a panel's package holds.
+// (docs/resources/listing-records.md) that a panel's package holds.
 package admin
 
-//#region resources/pages/edit-page-1
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
@@ -24,9 +23,11 @@ func Customers() *Resource[models.Customer] {
 			Delete:  policies.DeleteCustomer,
 		}).
 		RecordTitleAttribute(func(c *models.Customer) *string { return &c.Name }).
+		//#region resources/pages/edit-page-1
 		EditPageRedirectFunc(func(*models.Customer) halogen.RedirectPage {
 			return halogen.RedirectPageIndex
 		}).
+		//#endregion resources/pages/edit-page-1
 		Form(func(c *models.Customer) *form.Form {
 			return form.New(
 				form.NewTextInput(&c.Name).Required().MaxLength(255),
@@ -37,8 +38,6 @@ func Customers() *Resource[models.Customer] {
 			return table.New(table.NewTextColumn(&c.Name).Searchable())
 		})
 }
-
-//#endregion resources/pages/edit-page-1
 
 //#region resources/pages/edit-page-4
 
@@ -52,3 +51,11 @@ func NarrowForm(c *models.Customer) *form.Form {
 }
 
 //#endregion resources/pages/edit-page-4
+
+//#region resources/editing-records/unchecked
+
+func allowOverwrites(customers *Resource[models.Customer]) {
+	customers.WithoutVersionCheck()
+}
+
+//#endregion resources/editing-records/unchecked

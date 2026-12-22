@@ -4,7 +4,7 @@ mod common;
 
 use std::process::ExitCode;
 
-use common::{Scene, form_scene, run, seen_form_scene};
+use common::{Scene, form_scene, resource_page_scene_beside, run, seen_form_scene};
 use halogen::form::Form;
 
 fn main() -> ExitCode {
@@ -14,8 +14,686 @@ fn main() -> ExitCode {
 fn scenes() -> Vec<(&'static str, Scene)> {
     vec![
         (
+            "forms/repeater/1",
+            form_scene(forms_rich_fields::repeater::usage::form(Form::new())),
+        ),
+        (
+            "forms/repeater/columns",
+            form_scene(forms_rich_fields::repeater::options::columns(Form::new())),
+        ),
+        (
+            "forms/repeater/8",
+            form_scene(forms_rich_fields::repeater::options::grid(Form::new())),
+        ),
+        (
+            "forms/repeater/7",
+            form_scene(forms_rich_fields::repeater::guides::links(Form::new())),
+        ),
+        (
+            "forms/repeater/table-columns",
+            form_scene(forms_rich_fields::repeater::guides::link_columns(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/repeater/10",
+            form_scene(forms_rich_fields::repeater::options::compact(Form::new())),
+        ),
+        (
+            "forms/repeater/11",
+            form_scene(forms_rich_fields::repeater::options::item_label(Form::new())),
+        ),
+        (
+            "forms/repeater/12",
+            form_scene(forms_rich_fields::repeater::options::item_numbers(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/repeater/13",
+            form_scene(
+                forms_rich_fields::repeater::options::without_item_label_truncation(
+                    Form::new(),
+                ),
+            ),
+        ),
+        (
+            "forms/repeater/14",
+            form_scene(forms_rich_fields::repeater::options::add_action(Form::new())),
+        ),
+        (
+            "forms/repeater/16",
+            form_scene(forms_rich_fields::repeater::options::add_between(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/repeater/17",
+            form_scene(forms_rich_fields::repeater::options::counts(Form::new())),
+        ),
+        (
+            "forms/repeater/default-items",
+            form_scene(forms_rich_fields::repeater::options::default_items(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/repeater/19",
+            form_scene(forms_rich_fields::repeater::options::cloneable(Form::new())),
+        ),
+        (
+            "forms/repeater/20",
+            form_scene(forms_rich_fields::repeater::options::collapsible(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/repeater/21",
+            form_scene(forms_rich_fields::repeater::options::collapsed(Form::new())),
+        ),
+        (
+            "forms/repeater/22",
+            form_scene(forms_rich_fields::repeater::options::fixed(Form::new())),
+        ),
+        (
+            "forms/repeater/24",
+            form_scene(
+                forms_rich_fields::repeater::options::requires_delete_confirmation(
+                    Form::new(),
+                ),
+            ),
+        ),
+        (
+            "forms/repeater/25",
+            form_scene(forms_rich_fields::repeater::options::extra_item_actions(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/repeater/26",
+            form_scene(forms_rich_fields::repeater::options::without_reordering(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/repeater/27",
+            form_scene(forms_rich_fields::repeater::options::reorderable_buttons(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/repeater/9",
+            form_scene(forms_rich_fields::repeater::guides::tips(Form::new())),
+        ),
+        (
+            "forms/repeater/28",
+            form_scene(forms_rich_fields::repeater::repeaterhas_many::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/repeater/29",
+            form_scene(
+                forms_rich_fields::repeater::lists_inside_related_record::form(
+                    Form::new(),
+                ),
+            ),
+        ),
+        (
+            "forms/repeater/30",
+            form_scene(
+                forms_rich_fields::repeater::files_related_record_items::form(Form::new()),
+            ),
+        ),
+        (
+            "forms/repeater/join-rows",
+            form_scene(forms_rich_fields::repeater::records_of_a_join_table::form(
+                Form::new(),
+            )),
+        ),
+        (
             "forms/repeater/builder-1",
-            form_scene(forms_rich_fields::repeater::builder::usage::form(Form::new())),
+            form_scene(forms_rich_fields::repeater::builder::usage::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/repeater/builder-columns",
+            form_scene(forms_rich_fields::repeater::builder::options::columns(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/repeater/builder-labels",
+            form_scene(forms_rich_fields::repeater::builder::options::labels(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/repeater/builder-numbers",
+            form_scene(
+                forms_rich_fields::repeater::builder::options::without_block_numbers(
+                    Form::new(),
+                ),
+            ),
+        ),
+        (
+            "forms/repeater/builder-previews",
+            form_scene(forms_rich_fields::repeater::builder::options::previews(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/repeater/builder-5",
+            form_scene(forms_rich_fields::repeater::builder::options::picker(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/repeater/builder-groups",
+            form_scene(forms_rich_fields::repeater::builder::options::groups(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/repeater/builder-searchable",
+            form_scene(forms_rich_fields::repeater::builder::options::searchable(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/repeater/builder-counts",
+            form_scene(forms_rich_fields::repeater::builder::options::counts(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/repeater/builder-adding",
+            form_scene(forms_rich_fields::repeater::builder::options::adding(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/repeater/builder-actions",
+            form_scene(forms_rich_fields::repeater::builder::options::item_actions(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/repeater/builder-collapsed",
+            form_scene(forms_rich_fields::repeater::builder::options::collapsed(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/repeater/builder-fixed",
+            form_scene(forms_rich_fields::repeater::builder::options::fixed(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/rich-editor/1",
+            form_scene(forms_rich_fields::rich_editor::options::usage(Form::new())),
+        ),
+        (
+            "forms/rich-editor/3",
+            form_scene(forms_rich_fields::rich_editor::options::toolbar_buttons(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/rich-editor/4",
+            form_scene(
+                forms_rich_fields::rich_editor::options::toolbar_button_groups(
+                    Form::new(),
+                ),
+            ),
+        ),
+        (
+            "forms/rich-editor/5",
+            form_scene(
+                forms_rich_fields::rich_editor::options::without_toolbar_buttons(
+                    Form::new(),
+                ),
+            ),
+        ),
+        (
+            "forms/rich-editor/6",
+            form_scene(forms_rich_fields::rich_editor::options::floating_toolbars(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/rich-editor/7",
+            form_scene(forms_rich_fields::rich_editor::options::text_colors(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/rich-editor/8",
+            form_scene(forms_rich_fields::rich_editor::options::max_height(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/rich-editor/11",
+            form_scene(forms_rich_fields::rich_editor::custom_block_toolbar::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/rich-editor/13",
+            form_scene(forms_rich_fields::rich_editor::merge_tags::form(Form::new())),
+        ),
+        (
+            "forms/rich-editor/code-editor-1",
+            form_scene(forms_rich_fields::rich_editor::code_editor::usage(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/rich-editor/code-editor-language",
+            form_scene(forms_rich_fields::rich_editor::code_editor::language(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/rich-editor/code-editor-3",
+            form_scene(forms_rich_fields::rich_editor::code_editor::default(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/rich-editor/markdown-editor-1",
+            form_scene(forms_rich_fields::rich_editor::markdown_editor::usage(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/rich-editor/markdown-editor-toolbar",
+            form_scene(
+                forms_rich_fields::rich_editor::markdown_editor::toolbar_buttons(
+                    Form::new(),
+                ),
+            ),
+        ),
+        (
+            "forms/rich-editor/markdown-editor-3",
+            form_scene(
+                forms_rich_fields::rich_editor::markdown_editor::without_toolbar_buttons(
+                    Form::new(),
+                ),
+            ),
+        ),
+        (
+            "forms/rich-editor/markdown-editor-4",
+            form_scene(forms_rich_fields::rich_editor::markdown_editor::max_height(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/rich-editor/markdown-editor-5",
+            form_scene(forms_rich_fields::rich_editor::markdown_editor::images(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/rich-editor/markdown-editor-6",
+            form_scene(forms_rich_fields::rich_editor::markdown_editor::default(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/date-time-picker/1",
+            form_scene(forms_fields::date_time_picker::usage::form(Form::new())),
+        ),
+        (
+            "forms/date-time-picker/3",
+            form_scene(forms_fields::date_time_picker::datepicker::form(Form::new())),
+        ),
+        (
+            "forms/date-time-picker/6",
+            form_scene(forms_fields::date_time_picker::timezone::form(Form::new())),
+        ),
+        (
+            "forms/date-time-picker/wall-time",
+            form_scene(forms_fields::date_time_picker::wall_time::form(Form::new())),
+        ),
+        (
+            "forms/date-time-picker/without-seconds",
+            form_scene(forms_fields::date_time_picker::without_seconds::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/date-time-picker/7",
+            form_scene(forms_fields::date_time_picker::dates_between::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/date-time-picker/10",
+            form_scene(forms_fields::date_time_picker::disabled_dates::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/date-time-picker/11",
+            form_scene(forms_fields::date_time_picker::minutes_step::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/date-time-picker/12",
+            form_scene(forms_fields::date_time_picker::first_day_week::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/date-time-picker/focused-date",
+            form_scene(forms_fields::date_time_picker::focused_date::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/date-time-picker/prefix-icon",
+            form_scene(forms_fields::date_time_picker::prefix_icon::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/date-time-picker/suffix-icon",
+            form_scene(forms_fields::date_time_picker::suffix_icon::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/date-time-picker/native",
+            form_scene(forms_fields::date_time_picker::native::form(Form::new())),
+        ),
+        (
+            "forms/date-time-picker/time-picker-1",
+            form_scene(forms_fields::date_time_picker::time_picker::usage::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/date-time-picker/time-picker-4",
+            form_scene(
+                forms_fields::date_time_picker::time_picker::without_seconds::form(
+                    Form::new(),
+                ),
+            ),
+        ),
+        (
+            "forms/date-time-picker/time-picker-bounds",
+            form_scene(forms_fields::date_time_picker::time_picker::bounds::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/date-time-picker/time-picker-7",
+            form_scene(forms_fields::date_time_picker::time_picker::native::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/date-time-picker/time-picker-3",
+            form_scene(forms_fields::date_time_picker::time_picker::default::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/date-time-picker/date-range-picker-1",
+            form_scene(
+                forms_fields::date_time_picker::date_range_picker::usage::form(
+                    Form::new(),
+                ),
+            ),
+        ),
+        (
+            "forms/date-time-picker/date-range-picker-3",
+            form_scene(
+                forms_fields::date_time_picker::date_range_picker::label::form(
+                    Form::new(),
+                ),
+            ),
+        ),
+        (
+            "forms/date-time-picker/date-range-picker-end-labels",
+            form_scene(
+                forms_fields::date_time_picker::date_range_picker::end_labels::form(
+                    Form::new(),
+                ),
+            ),
+        ),
+        (
+            "forms/date-time-picker/date-range-picker-4",
+            form_scene(
+                forms_fields::date_time_picker::date_range_picker::helper_text::form(
+                    Form::new(),
+                ),
+            ),
+        ),
+        (
+            "forms/date-time-picker/date-range-picker-5",
+            form_scene(
+                forms_fields::date_time_picker::date_range_picker::required::form(
+                    Form::new(),
+                ),
+            ),
+        ),
+        (
+            "forms/date-time-picker/date-range-picker-6",
+            form_scene(
+                forms_fields::date_time_picker::date_range_picker::without_time::form(
+                    Form::new(),
+                ),
+            ),
+        ),
+        (
+            "forms/date-time-picker/date-range-picker-7",
+            form_scene(
+                forms_fields::date_time_picker::date_range_picker::without_seconds::form(
+                    Form::new(),
+                ),
+            ),
+        ),
+        (
+            "forms/date-time-picker/date-range-picker-9",
+            form_scene(
+                forms_fields::date_time_picker::date_range_picker::timezone::form(
+                    Form::new(),
+                ),
+            ),
+        ),
+        (
+            "forms/date-time-picker/date-range-picker-limits",
+            form_scene(
+                forms_fields::date_time_picker::date_range_picker::limits::form(
+                    Form::new(),
+                ),
+            ),
+        ),
+        (
+            "forms/date-time-picker/date-range-picker-minutes-step",
+            form_scene(
+                forms_fields::date_time_picker::date_range_picker::minutes_step::form(
+                    Form::new(),
+                ),
+            ),
+        ),
+        (
+            "forms/date-time-picker/date-range-picker-calendar",
+            form_scene(
+                forms_fields::date_time_picker::date_range_picker::calendar::form(
+                    Form::new(),
+                ),
+            ),
+        ),
+        (
+            "forms/date-time-picker/date-range-picker-12",
+            form_scene(
+                forms_fields::date_time_picker::date_range_picker::visible::form(
+                    Form::new(),
+                ),
+            ),
+        ),
+        (
+            "forms/slider/1",
+            form_scene(forms_fields::slider::usage::form(Form::new())),
+        ),
+        (
+            "forms/slider/3",
+            form_scene(forms_fields::slider::max_value::form(Form::new())),
+        ),
+        (
+            "forms/slider/4",
+            form_scene(forms_fields::slider::ranges::form(Form::new())),
+        ),
+        (
+            "forms/slider/color-picker-1",
+            form_scene(forms_fields::slider::color_picker::usage::form(Form::new())),
+        ),
+        (
+            "forms/slider/color-picker-3",
+            form_scene(forms_fields::slider::color_picker::format::form(Form::new())),
+        ),
+        (
+            "forms/slider/color-picker-alpha",
+            form_scene(forms_fields::slider::color_picker::alpha::form(Form::new())),
+        ),
+        (
+            "forms/slider/color-picker-4",
+            form_scene(forms_fields::slider::color_picker::swatches::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/slider/color-picker-5",
+            form_scene(forms_fields::slider::color_picker::default::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/tags-input/1",
+            form_scene(forms_rich_fields::tags_input::usage::form(Form::new())),
+        ),
+        (
+            "forms/tags-input/3",
+            form_scene(forms_rich_fields::tags_input::tagsinputseparated::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/tags-input/suggestions",
+            form_scene(forms_rich_fields::tags_input::suggestions::form(Form::new())),
+        ),
+        (
+            "forms/tags-input/5",
+            form_scene(forms_rich_fields::tags_input::tag_prefix::form(Form::new())),
+        ),
+        (
+            "forms/tags-input/6",
+            form_scene(forms_rich_fields::tags_input::tag_suffix::form(Form::new())),
+        ),
+        (
+            "forms/tags-input/7",
+            form_scene(forms_rich_fields::tags_input::color::form(Form::new())),
+        ),
+        (
+            "forms/tags-input/9",
+            form_scene(forms_rich_fields::tags_input::reorderable::form(Form::new())),
+        ),
+        (
+            "forms/tags-input/10",
+            form_scene(forms_rich_fields::tags_input::reorderable_buttons::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/tags-input/key-value-1",
+            form_scene(forms_rich_fields::tags_input::key_value::usage::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/tags-input/key-value-labels",
+            form_scene(forms_rich_fields::tags_input::key_value::labels::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/tags-input/key-value-3",
+            form_scene(forms_rich_fields::tags_input::key_value::fixed_keys::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/tags-input/key-value-fixed-values",
+            form_scene(
+                forms_rich_fields::tags_input::key_value::fixed_values::form(Form::new()),
+            ),
+        ),
+        (
+            "forms/tags-input/key-value-support-hours",
+            form_scene(
+                forms_rich_fields::tags_input::key_value::support_hours::form(Form::new()),
+            ),
+        ),
+        (
+            "forms/file-upload/1",
+            form_scene(forms_rich_fields::file_upload::usage::form(Form::new())),
+        ),
+        (
+            "forms/file-upload/list",
+            form_scene(forms_rich_fields::file_upload::list::form(Form::new())),
+        ),
+        (
+            "forms/file-upload/sizes",
+            form_scene(forms_rich_fields::file_upload::sizes::form(Form::new())),
+        ),
+        (
+            "forms/file-upload/count",
+            form_scene(forms_rich_fields::file_upload::count::form(Form::new())),
+        ),
+        (
+            "forms/file-upload/avatar",
+            form_scene(forms_rich_fields::file_upload::avatar::form(Form::new())),
+        ),
+        (
+            "forms/file-upload/4",
+            form_scene(forms_rich_fields::file_upload::image_dimensions::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/file-upload/image-dimensions",
+            form_scene(forms_rich_fields::file_upload::image_bounds::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/file-upload/5",
+            form_scene(
+                forms_rich_fields::file_upload::reorderable_with_buttons::form(
+                    Form::new(),
+                ),
+            ),
+        ),
+        (
+            "forms/file-upload/grid",
+            form_scene(forms_rich_fields::file_upload::grid::form(Form::new())),
+        ),
+        (
+            "forms/file-upload/without-deleting",
+            form_scene(forms_rich_fields::file_upload::without_deleting::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/file-upload/file-names",
+            form_scene(forms_rich_fields::file_upload::file_names::form(Form::new())),
         ),
         (
             "forms/toggle/checkbox-1",
@@ -26,16 +704,16 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(forms_fields::toggle::checkbox::default::form(Form::new())),
         ),
         (
-            "forms/checkbox-list/1",
-            form_scene(forms_fields::checkbox_list::usage::form(Form::new())),
-        ),
-        (
             "forms/checkbox-list/3",
             form_scene(forms_fields::checkbox_list::options_1::form(Form::new())),
         ),
         (
             "forms/checkbox-list/4",
             form_scene(forms_fields::checkbox_list::enum_options::form(Form::new())),
+        ),
+        (
+            "forms/checkbox-list/5",
+            form_scene(forms_fields::checkbox_list::default::form(Form::new())),
         ),
         (
             "forms/checkbox-list/6",
@@ -62,72 +740,42 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             )),
         ),
         (
-            "forms/rich-editor/code-editor-1",
-            form_scene(forms_rich_fields::rich_editor::code_editor::usage::form(Form::new())),
+            "forms/checkbox-list/option-groups",
+            form_scene(forms_fields::checkbox_list::option_groups::form(Form::new())),
         ),
         (
-            "forms/slider/color-picker-1",
-            form_scene(forms_fields::slider::color_picker::usage::form(Form::new())),
-        ),
-        (
-            "forms/slider/color-picker-5",
-            form_scene(forms_fields::slider::color_picker::default::form(Form::new())),
-        ),
-        (
-            "forms/date-time-picker/date-range-picker-1",
-            form_scene(forms_fields::date_time_picker::date_range_picker::usage::form(Form::new())),
-        ),
-        (
-            "forms/date-time-picker/date-range-picker-3",
-            form_scene(forms_fields::date_time_picker::date_range_picker::label::form(Form::new())),
-        ),
-        (
-            "forms/date-time-picker/date-range-picker-4",
-            form_scene(forms_fields::date_time_picker::date_range_picker::helper_text::form(
+            "forms/checkbox-list/bulk-toggleable",
+            form_scene(forms_fields::checkbox_list::bulk_toggleable::form(
                 Form::new(),
             )),
         ),
         (
-            "forms/date-time-picker/date-range-picker-5",
-            form_scene(forms_fields::date_time_picker::date_range_picker::required::form(Form::new())),
+            "forms/checkbox-list/columns",
+            form_scene(forms_fields::checkbox_list::two_columns::form(Form::new())),
         ),
         (
-            "forms/date-time-picker/date-range-picker-6",
-            form_scene(forms_fields::date_time_picker::date_range_picker::without_time::form(
+            "forms/checkbox-list/grid-direction",
+            form_scene(forms_fields::checkbox_list::grid_direction::form(
                 Form::new(),
             )),
-        ),
-        (
-            "forms/date-time-picker/date-range-picker-7",
-            form_scene(forms_fields::date_time_picker::date_range_picker::without_seconds::form(
-                Form::new(),
-            )),
-        ),
-        (
-            "forms/date-time-picker/date-range-picker-9",
-            form_scene(forms_fields::date_time_picker::date_range_picker::timezone::form(Form::new())),
-        ),
-        (
-            "forms/date-time-picker/date-range-picker-12",
-            form_scene(forms_fields::date_time_picker::date_range_picker::visible::form(Form::new())),
-        ),
-        (
-            "forms/date-time-picker/1",
-            form_scene(forms_fields::date_time_picker::usage::form(Form::new())),
-        ),
-        (
-            "forms/date-time-picker/3",
-            form_scene(forms_fields::date_time_picker::datepicker::form(Form::new())),
-        ),
-        (
-            "forms/date-time-picker/6",
-            form_scene(forms_fields::date_time_picker::timezone::form(Form::new())),
         ),
         (
             "forms/expressions/1",
             form_scene(forms::expressions::show_field_while_another::form(
                 Form::new(),
             )),
+        ),
+        (
+            "forms/expressions/filled",
+            form_scene(forms::expressions::filled::form(Form::new())),
+        ),
+        (
+            "forms/expressions/compare-fields",
+            form_scene(forms::expressions::compare_fields::form(Form::new())),
+        ),
+        (
+            "forms/expressions/count-gt",
+            form_scene(forms::expressions::list::form(Form::new())),
         ),
         (
             "forms/expressions/2",
@@ -140,24 +788,54 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             )),
         ),
         (
-            "forms/expressions/4",
-            form_scene(forms::expressions::disable_field_while_expression::form(
-                Form::new(),
-            )),
+            "forms/expressions/disabled-when",
+            form_scene(forms::expressions::disable_optional_field::form(Form::new())),
         ),
         (
             "forms/expressions/5",
             form_scene(forms::expressions::show_hide_group_fields::form(Form::new())),
         ),
         (
-            "forms/expressions/7",
-            form_scene(forms::expressions::show_field_some_pages::form(Form::new())),
+            "forms/expressions/live-fields-1",
+            form_scene(
+                forms::expressions::live_fields::run_hook_field_changes::form(Form::new()),
+            ),
         ),
         (
-            "forms/expressions/8",
-            form_scene(forms::expressions::show_field_some_pages_2::form(
-                Form::new(),
-            )),
+            "forms/fields/guidance",
+            form_scene(forms::field_basics::guidance::form(Form::new())),
+        ),
+        (
+            "forms/fields/live-validation",
+            form_scene(forms::field_basics::validation::form(Form::new())),
+        ),
+        (
+            "forms/fields/gifts",
+            form_scene(forms::field_basics::gifts::form(Form::new())),
+        ),
+        (
+            "forms/field-basics/10",
+            form_scene(forms::field_basics::hint_icon_tooltip::form(Form::new())),
+        ),
+        (
+            "forms/field-basics/17",
+            form_scene(forms::field_basics::default::form(Form::new())),
+        ),
+        (
+            "forms/field-basics/24",
+            form_scene(forms::field_basics::autofocus::form(Form::new())),
+        ),
+        (
+            "forms/field-basics/29",
+            form_scene(forms::field_basics::hint_action::form(Form::new())),
+        ),
+        (
+            "forms/field-basics/form-actions-2",
+            form_scene(forms::field_basics::form_actions::usage_2::form(Form::new())),
+        ),
+        (
+            "forms/field-basics/form-actions-3",
+            form_scene(forms::field_basics::form_actions::actions::form(Form::new())),
         ),
         (
             "forms/field-basics/1",
@@ -245,83 +923,83 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/field-basics/30",
-            form_scene(forms::field_basics::hint_client_action::form(Form::new())),
+            form_scene(forms::field_basics::prefix_client_action::form(Form::new())),
         ),
         (
             "forms/field-basics/form-actions-4",
-            form_scene(forms::field_basics::form_actions::clientactionset::form(Form::new())),
+            form_scene(forms::field_basics::form_actions::clientactionset::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/field-basics/form-actions-5",
-            form_scene(forms::field_basics::form_actions::clientactioncopy::form(Form::new())),
+            form_scene(forms::field_basics::form_actions::clientactioncopy::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/index/form-state-1",
+            form_scene(forms::index::form_state::initial_loaded_values::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/form-actions/columns",
+            form_scene(forms::field_basics::form_actions::beside_number::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/index/2",
             form_scene(forms::index::declare_resource_form::form(Form::new())),
         ),
         (
-            "forms/tags-input/key-value-1",
-            form_scene(forms_rich_fields::tags_input::key_value::usage::form(Form::new())),
-        ),
-        (
-            "forms/tags-input/key-value-3",
-            form_scene(forms_rich_fields::tags_input::key_value::without_editing_values::form(
-                Form::new(),
-            )),
-        ),
-        (
-            "forms/tags-input/key-value-support-hours",
-            form_scene(forms_rich_fields::tags_input::key_value::support_hours::form(
-                Form::new(),
-            )),
-        ),
-        (
-            "forms/rich-editor/markdown-editor-1",
-            form_scene(forms_rich_fields::rich_editor::markdown_editor::usage::form(Form::new())),
-        ),
-        (
-            "forms/rich-editor/markdown-editor-3",
-            form_scene(
-                forms_rich_fields::rich_editor::markdown_editor::without_toolbar_buttons::form(
-                    Form::new(),
-                ),
-            ),
-        ),
-        (
-            "forms/rich-editor/markdown-editor-5",
-            form_scene(forms_rich_fields::rich_editor::markdown_editor::images::form(Form::new())),
-        ),
-        (
             "forms/text-input/one-time-code-input-1",
-            form_scene(forms_fields::text_input::one_time_code_input::usage::form(Form::new())),
+            form_scene(forms_fields::text_input::one_time_code_input::usage::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/text-input/one-time-code-input-2",
-            form_scene(forms_fields::text_input::one_time_code_input::length::form(Form::new())),
-        ),
-        (
-            "forms/checkbox-list/radio-1",
-            form_scene(forms_fields::checkbox_list::radio::usage::form(Form::new())),
+            form_scene(forms_fields::text_input::one_time_code_input::length::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/checkbox-list/radio-3",
-            form_scene(forms_fields::checkbox_list::radio::options_1::form(Form::new())),
+            form_scene(forms_fields::checkbox_list::radio::options_1::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/checkbox-list/radio-4",
-            form_scene(forms_fields::checkbox_list::radio::enum_options::form(Form::new())),
+            form_scene(forms_fields::checkbox_list::radio::enum_options::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/checkbox-list/radio-5",
-            form_scene(forms_fields::checkbox_list::radio::boolean::form(Form::new())),
+            form_scene(forms_fields::checkbox_list::radio::boolean::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/checkbox-list/radio-default",
+            form_scene(forms_fields::checkbox_list::radio::default::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/checkbox-list/radio-7",
-            form_scene(forms_fields::checkbox_list::radio::descriptions::form(Form::new())),
+            form_scene(forms_fields::checkbox_list::radio::descriptions::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/checkbox-list/radio-8",
-            form_scene(forms_fields::checkbox_list::radio::disabled_options::form(Form::new())),
+            form_scene(forms_fields::checkbox_list::radio::disabled_options::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/checkbox-list/radio-9",
@@ -329,11 +1007,15 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/checkbox-list/radio-10",
-            form_scene(forms_fields::checkbox_list::radio::columns::form(Form::new())),
+            form_scene(forms_fields::checkbox_list::radio::columns::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/checkbox-list/radio-11",
-            form_scene(forms_fields::checkbox_list::radio::grid_direction::form(Form::new())),
+            form_scene(forms_fields::checkbox_list::radio::grid_direction::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/relationship-select/1",
@@ -352,134 +1034,60 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             )),
         ),
         (
-            "forms/repeater/1",
-            form_scene(forms_rich_fields::repeater::usage::form(Form::new())),
-        ),
-        (
-            "forms/repeater/7",
-            form_scene(forms_rich_fields::repeater::table::form(Form::new())),
-        ),
-        (
-            "forms/repeater/8",
-            form_scene(forms_rich_fields::repeater::grid::form(Form::new())),
-        ),
-        (
-            "forms/repeater/9",
-            form_scene(forms_rich_fields::repeater::simple::form(Form::new())),
-        ),
-        (
-            "forms/repeater/10",
-            form_scene(forms_rich_fields::repeater::compact::form(Form::new())),
-        ),
-        (
-            "forms/repeater/11",
-            form_scene(forms_rich_fields::repeater::item_label::form(Form::new())),
-        ),
-        (
-            "forms/repeater/12",
-            form_scene(forms_rich_fields::repeater::item_numbers::form(Form::new())),
-        ),
-        (
-            "forms/repeater/14",
-            form_scene(forms_rich_fields::repeater::add_action_label::form(
+            "forms/relationship-select/8",
+            form_scene(forms_fields::relationship_select::option_label::form(
                 Form::new(),
             )),
         ),
         (
-            "forms/repeater/15",
-            form_scene(forms_rich_fields::repeater::add_action_alignment::form(
+            "forms/relationship-select/9",
+            form_scene(forms_fields::relationship_select::option_description::form(
                 Form::new(),
             )),
         ),
         (
-            "forms/repeater/16",
-            form_scene(forms_rich_fields::repeater::add_between::form(Form::new())),
-        ),
-        (
-            "forms/repeater/17",
-            form_scene(forms_rich_fields::repeater::max_items::form(Form::new())),
-        ),
-        (
-            "forms/repeater/19",
-            form_scene(forms_rich_fields::repeater::cloneable::form(Form::new())),
-        ),
-        (
-            "forms/repeater/20",
-            form_scene(forms_rich_fields::repeater::collapsible::form(Form::new())),
-        ),
-        (
-            "forms/repeater/21",
-            form_scene(forms_rich_fields::repeater::collapsed::form(Form::new())),
-        ),
-        (
-            "forms/repeater/22",
-            form_scene(forms_rich_fields::repeater::without_adding::form(
+            "forms/relationship-select/10",
+            form_scene(forms_fields::relationship_select::option_image::form(
                 Form::new(),
             )),
         ),
         (
-            "forms/repeater/23",
-            form_scene(forms_rich_fields::repeater::without_deleting::form(
-                Form::new(),
-            )),
-        ),
-        (
-            "forms/repeater/25",
-            form_scene(forms_rich_fields::repeater::extra_item_actions::form(
-                Form::new(),
-            )),
-        ),
-        (
-            "forms/repeater/26",
-            form_scene(forms_rich_fields::repeater::without_reordering::form(
-                Form::new(),
-            )),
-        ),
-        (
-            "forms/repeater/27",
-            form_scene(forms_rich_fields::repeater::reorderable_buttons::form(
-                Form::new(),
-            )),
-        ),
-        (
-            "forms/repeater/28",
-            form_scene(forms_rich_fields::repeater::repeaterhas_many::form(
-                Form::new(),
-            )),
-        ),
-        (
-            "forms/rich-editor/1",
-            form_scene(forms_rich_fields::rich_editor::usage::form(Form::new())),
-        ),
-        (
-            "forms/rich-editor/4",
-            form_scene(forms_rich_fields::rich_editor::toolbarbuttongroup::form(
-                Form::new(),
-            )),
-        ),
-        (
-            "forms/rich-editor/5",
+            "forms/relationship-select/tree-selects-3",
             form_scene(
-                forms_rich_fields::rich_editor::without_toolbar_buttons::form(Form::new()),
+                forms_fields::relationship_select::tree_selects::expanded::form(
+                    Form::new(),
+                ),
             ),
         ),
         (
-            "forms/rich-editor/8",
-            form_scene(forms_rich_fields::rich_editor::max_height::form(Form::new())),
+            "forms/relationship-select/morph-to-select-banner-form",
+            form_scene(
+                forms_fields::relationship_select::morph_to_select::banner_form::form(
+                    Form::new(),
+                ),
+            ),
         ),
         (
-            "forms/rich-editor/11",
-            form_scene(forms_rich_fields::rich_editor::custom_block_2::form(
-                Form::new(),
-            )),
+            "forms/relationship-select/morph-to-select-active-products",
+            form_scene(
+                forms_fields::relationship_select::morph_to_select::active_products::form(
+                    Form::new(),
+                ),
+            ),
         ),
         (
-            "forms/rich-editor/13",
-            form_scene(forms_rich_fields::rich_editor::merge_tags::form(Form::new())),
+            "forms/relationship-select/14",
+            resource_page_scene_beside::<
+                forms_fields::relationship_select::edit_option_form::OrderResource,
+                forms_fields::relationship_select::table_select::CustomerResource,
+            >(),
         ),
         (
-            "forms/select/1",
-            form_scene(forms_fields::select::usage::form(Form::new())),
+            "forms/relationship-select/15",
+            resource_page_scene_beside::<
+                forms_fields::relationship_select::table_select::OrderResource,
+                forms_fields::relationship_select::table_select::CustomerResource,
+            >(),
         ),
         (
             "forms/select/3",
@@ -502,8 +1110,46 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(forms_fields::select::reorderable::form(Form::new())),
         ),
         (
-            "forms/select/21",
-            form_scene(forms_fields::select::prefix::form(Form::new())),
+            "forms/select/5",
+            form_scene(forms_fields::select::option_groups::form(Form::new())),
+        ),
+        (
+            "forms/select/14",
+            form_scene(forms_fields::select::searchable::form(Form::new())),
+        ),
+        (
+            "forms/select/16",
+            form_scene(forms_fields::select::descriptions::form(Form::new())),
+        ),
+        (
+            "forms/select/17",
+            form_scene(forms_fields::select::icons::form(Form::new())),
+        ),
+        (
+            "forms/select/18",
+            form_scene(forms_fields::select::disabled_options::form(Form::new())),
+        ),
+        (
+            "forms/select/placeholder",
+            form_scene(forms_fields::select::placeholder::form(Form::new())),
+        ),
+        (
+            "forms/select/messages",
+            form_scene(forms_fields::select::search_results::messages(Form::new())),
+        ),
+        (
+            "forms/select/no-options-message",
+            form_scene(forms_fields::select::no_options_message::form(Form::new())),
+        ),
+        (
+            "forms/select/distinct-sibling-options",
+            form_scene(forms_fields::select::distinct_sibling_options::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/select/dependent",
+            form_scene(forms_fields::select::dependent::form(Form::new())),
         ),
         (
             "forms/select/22",
@@ -514,48 +1160,56 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(forms_fields::select::prefix_icon::form(Form::new())),
         ),
         (
-            "forms/select/24",
-            form_scene(forms_fields::select::suffix_icon::form(Form::new())),
+            "forms/text-input/21",
+            form_scene(forms_fields::text_input::copyable::form(Form::new())),
         ),
         (
-            "forms/slider/1",
-            form_scene(forms_fields::slider::usage::form(Form::new())),
+            "forms/text-input/22",
+            form_scene(forms_fields::text_input::suffix_action::form(Form::new())),
         ),
         (
-            "forms/slider/4",
-            form_scene(forms_fields::slider::ranges::form(Form::new())),
+            "forms/text-input/25",
+            form_scene(forms_fields::text_input::mask::form(Form::new())),
         ),
         (
-            "forms/tags-input/1",
-            form_scene(forms_rich_fields::tags_input::usage::form(Form::new())),
+            "forms/text-input/26",
+            form_scene(forms_fields::text_input::datalist::form(Form::new())),
         ),
         (
-            "forms/tags-input/3",
-            form_scene(forms_rich_fields::tags_input::tagsinputseparated::form(
+            "forms/text-input/pattern",
+            form_scene(forms_fields::text_input::pattern::form(Form::new())),
+        ),
+        (
+            "forms/text-input/32",
+            form_scene(forms_fields::text_input::derive::form(Form::new())),
+        ),
+        (
+            "forms/text-input/33",
+            form_scene(forms_fields::text_input::derive_template::form(Form::new())),
+        ),
+        (
+            "forms/text-input/34",
+            form_scene(forms_fields::text_input::default::form(Form::new())),
+        ),
+        (
+            "forms/text-input/textarea-4",
+            form_scene(forms_fields::text_input::textarea::autosize::form(
                 Form::new(),
             )),
         ),
         (
-            "forms/tags-input/5",
-            form_scene(forms_rich_fields::tags_input::tag_prefix::form(Form::new())),
+            "forms/text-input/textarea-10",
+            form_scene(forms_fields::text_input::textarea::derive::form(Form::new())),
         ),
         (
-            "forms/tags-input/6",
-            form_scene(forms_rich_fields::tags_input::tag_suffix::form(Form::new())),
-        ),
-        (
-            "forms/tags-input/7",
-            form_scene(forms_rich_fields::tags_input::color::form(Form::new())),
-        ),
-        (
-            "forms/tags-input/9",
-            form_scene(forms_rich_fields::tags_input::reorderable::form(Form::new())),
-        ),
-        (
-            "forms/tags-input/10",
-            form_scene(forms_rich_fields::tags_input::reorderable_buttons::form(
+            "forms/text-input/textarea-11",
+            form_scene(forms_fields::text_input::textarea::default::form(
                 Form::new(),
             )),
+        ),
+        (
+            "forms/text-input/payment-gateway-key",
+            form_scene(forms_fields::text_input::secret::form(Form::new())),
         ),
         (
             "forms/text-input/1",
@@ -604,22 +1258,6 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(forms_fields::text_input::textarea::cols::form(Form::new())),
         ),
         (
-            "forms/date-time-picker/time-picker-1",
-            form_scene(forms_fields::date_time_picker::time_picker::usage::form(Form::new())),
-        ),
-        (
-            "forms/date-time-picker/time-picker-4",
-            form_scene(forms_fields::date_time_picker::time_picker::without_seconds::form(Form::new())),
-        ),
-        (
-            "forms/date-time-picker/time-picker-5",
-            form_scene(forms_fields::date_time_picker::time_picker::seconds::form(Form::new())),
-        ),
-        (
-            "forms/date-time-picker/time-picker-7",
-            form_scene(forms_fields::date_time_picker::time_picker::native::form(Form::new())),
-        ),
-        (
             "forms/toggle/1",
             form_scene(forms_fields::toggle::usage::form(Form::new())),
         ),
@@ -640,104 +1278,134 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(forms_fields::toggle::without_inline::form(Form::new())),
         ),
         (
-            "forms/checkbox-list/toggle-buttons-1",
-            form_scene(forms_fields::checkbox_list::toggle_buttons::usage::form(Form::new())),
+            "forms/checkbox-list/toggle-buttons-3",
+            form_scene(
+                forms_fields::checkbox_list::toggle_buttons::options_1::form(Form::new()),
+            ),
         ),
         (
-            "forms/checkbox-list/toggle-buttons-3",
-            form_scene(forms_fields::checkbox_list::toggle_buttons::options_1::form(Form::new())),
+            "forms/checkbox-list/toggle-buttons-default",
+            form_scene(forms_fields::checkbox_list::toggle_buttons::default::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/checkbox-list/toggle-buttons-4",
-            form_scene(forms_fields::checkbox_list::toggle_buttons::boolean::form(Form::new())),
+            form_scene(forms_fields::checkbox_list::toggle_buttons::boolean::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/checkbox-list/toggle-buttons-5",
-            form_scene(forms_fields::checkbox_list::toggle_buttons::multiple::form(Form::new())),
+            form_scene(forms_fields::checkbox_list::toggle_buttons::multiple::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/checkbox-list/toggle-buttons-6",
-            form_scene(forms_fields::checkbox_list::toggle_buttons::colors::form(Form::new())),
+            form_scene(forms_fields::checkbox_list::toggle_buttons::colors::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/checkbox-list/toggle-buttons-7",
-            form_scene(forms_fields::checkbox_list::toggle_buttons::icons::form(Form::new())),
+            form_scene(forms_fields::checkbox_list::toggle_buttons::icons::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/checkbox-list/toggle-buttons-8",
-            form_scene(forms_fields::checkbox_list::toggle_buttons::hidden_button_labels::form(
-                Form::new(),
-            )),
+            form_scene(
+                forms_fields::checkbox_list::toggle_buttons::hidden_button_labels::form(
+                    Form::new(),
+                ),
+            ),
         ),
         (
             "forms/checkbox-list/toggle-buttons-9",
-            form_scene(forms_fields::checkbox_list::toggle_buttons::disabled_options::form(
-                Form::new(),
-            )),
+            form_scene(
+                forms_fields::checkbox_list::toggle_buttons::disabled_options::form(
+                    Form::new(),
+                ),
+            ),
         ),
         (
             "forms/checkbox-list/toggle-buttons-10",
-            form_scene(forms_fields::checkbox_list::toggle_buttons::grouped::form(Form::new())),
-        ),
-        (
-            "forms/checkbox-list/toggle-buttons-11",
-            form_scene(forms_fields::checkbox_list::toggle_buttons::columns::form(Form::new())),
-        ),
-        (
-            "forms/checkbox-list/toggle-buttons-12",
-            form_scene(forms_fields::checkbox_list::toggle_buttons::grid_direction::form(
+            form_scene(forms_fields::checkbox_list::toggle_buttons::grouped::form(
                 Form::new(),
             )),
         ),
         (
+            "forms/checkbox-list/toggle-buttons-11",
+            form_scene(forms_fields::checkbox_list::toggle_buttons::columns::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/checkbox-list/toggle-buttons-12",
+            form_scene(
+                forms_fields::checkbox_list::toggle_buttons::grid_direction::form(
+                    Form::new(),
+                ),
+            ),
+        ),
+        (
             "forms/checkbox-list/toggle-buttons-13",
-            form_scene(forms_fields::checkbox_list::toggle_buttons::size::form(Form::new())),
+            form_scene(forms_fields::checkbox_list::toggle_buttons::size::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/checkbox-list/toggle-buttons-14",
-            form_scene(forms_fields::checkbox_list::toggle_buttons::full_width::form(Form::new())),
+            form_scene(
+                forms_fields::checkbox_list::toggle_buttons::full_width::form(Form::new()),
+            ),
+        ),
+        (
+            "forms/validation/1",
+            form_scene(forms::validation::product_rules::form(Form::new())),
         ),
         (
             "forms/validation/2",
             form_scene(forms::validation::require_value::form(Form::new())),
         ),
         (
-            "forms/layout/compose-1",
-            form_scene(layouts::layout::compose::group_related_fields_sections::form(
-                Form::new(),
-            )),
+            "forms/validation/required-with",
+            form_scene(forms::validation::require_with::form(Form::new())),
+        ),
+        (
+            "forms/validation/required-if-accepted",
+            form_scene(forms::validation::require_if_accepted::form(Form::new())),
+        ),
+        (
+            "forms/validation/4",
+            form_scene(forms::validation::keep_value_unique::form(Form::new())),
+        ),
+        (
+            "forms/validation/7",
+            form_scene(forms::validation::word_messages::form(Form::new())),
         ),
         (
             "forms/layout/compose-2",
-            form_scene(layouts::layout::compose::set_forms_columns::form(Form::new())),
+            form_scene(layouts::layout::compose::set_forms_columns::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/layout/compose-3",
             form_scene(layouts::layout::compose::container_sizes::form(Form::new())),
         ),
         (
-            "forms/layout/compose-4",
-            form_scene(layouts::layout::compose::group_fields_tabs::form(Form::new())),
-        ),
-        (
             "forms/layout/compose-5",
-            form_scene(layouts::layout::compose::set_labels_beside_inputs::form(Form::new())),
+            form_scene(layouts::layout::compose::set_labels_beside_inputs::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/layout/compose-7",
-            form_scene(layouts::layout::compose::list_sections_above_form::form(Form::new())),
-        ),
-        (
-            "forms/layout/content-1",
-            form_scene(layouts::layout::content::usage::form(Form::new())),
-        ),
-        (
-            "forms/layout/content-2",
-            form_scene(layouts::layout::content::new::form(Form::new())),
-        ),
-        (
-            "forms/layout/content-3",
-            form_scene(layouts::layout::content::description::form(Form::new())),
+            form_scene(layouts::layout::compose::list_sections_above_form::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/layout/content-4",
@@ -746,10 +1414,6 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         (
             "forms/layout/content-5",
             form_scene(layouts::layout::content::icon::form(Form::new())),
-        ),
-        (
-            "forms/layout/content-6",
-            form_scene(layouts::layout::content::color::form(Form::new())),
         ),
         (
             "forms/layout/content-7",
@@ -768,8 +1432,14 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(layouts::layout::content::primetext::form(Form::new())),
         ),
         (
+            "forms/layout/content-11",
+            form_scene(layouts::layout::content::primeicon::form(Form::new())),
+        ),
+        (
             "forms/layout/content-12",
-            form_scene(layouts::layout::content::primeunorderedlist::form(Form::new())),
+            form_scene(layouts::layout::content::primeunorderedlist::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/layout/fused-group-1",
@@ -781,27 +1451,17 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/layout/grid-and-flex-2",
-            form_scene(layouts::layout::grid_and_flex::column_span::form(Form::new())),
-        ),
-        (
-            "forms/layout/grid-and-flex-3",
-            form_scene(layouts::layout::grid_and_flex::forms_grid::form(Form::new())),
+            form_scene(layouts::layout::grid_and_flex::column_span::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/layout/grid-and-flex-4",
-            form_scene(layouts::layout::grid_and_flex::from::form(Form::new())),
+            form_scene(layouts::layout::grid_and_flex::sidebar::form(Form::new())),
         ),
         (
             "forms/sections/1",
             form_scene(layouts::sections::usage::form(Form::new())),
-        ),
-        (
-            "forms/sections/2",
-            form_scene(layouts::sections::description::form(Form::new())),
-        ),
-        (
-            "forms/sections/3",
-            form_scene(layouts::sections::icon::form(Form::new())),
         ),
         (
             "forms/sections/5",
@@ -821,33 +1481,21 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/sections/9",
-            form_scene(
-                layouts::sections::fieldsets_unframed_groups::form(
-                    Form::new(),
-                ),
-            ),
+            form_scene(layouts::sections::fieldsets_unframed_groups::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/sections/10",
-            form_scene(layouts::sections::without_border::form(
-                Form::new(),
-            )),
+            form_scene(layouts::sections::without_border::form(Form::new())),
         ),
         (
-            "forms/sections/11",
-            form_scene(layouts::sections::without_border_2::form(
-                Form::new(),
-            )),
+            "forms/sections/header-actions",
+            form_scene(layouts::sections::header_actions::form(Form::new())),
         ),
         (
-            "forms/sections/12",
-            form_scene(layouts::sections::columns::form(Form::new())),
-        ),
-        (
-            "forms/sections/13",
-            form_scene(layouts::sections::inline_label::form(
-                Form::new(),
-            )),
+            "forms/sections/15",
+            form_scene(layouts::sections::belongs_to::form(Form::new())),
         ),
         (
             "forms/sections/tabs-1",
@@ -860,14 +1508,6 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         (
             "forms/sections/tabs-4",
             form_scene(layouts::sections::tabs::without_container::form(Form::new())),
-        ),
-        (
-            "forms/sections/tabs-5",
-            form_scene(layouts::sections::tabs::inline_label::form(Form::new())),
-        ),
-        (
-            "forms/sections/tabs-6",
-            form_scene(layouts::sections::tabs::tabbadge::form(Form::new())),
         ),
         (
             "forms/sections/tabs-7",

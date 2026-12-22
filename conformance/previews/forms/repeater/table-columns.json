@@ -1,0 +1,80 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "Repeater",
+                "name": "links",
+                "label": "Links",
+                "required": false,
+                "default": [],
+                "columns": {
+                    "default": 1
+                },
+                "children": [
+                    {
+                        "component": "TextInput",
+                        "name": "label",
+                        "label": "Label",
+                        "required": true
+                    },
+                    {
+                        "component": "TextInput",
+                        "name": "url",
+                        "label": "Url",
+                        "required": true,
+                        "inputMode": "url"
+                    },
+                    {
+                        "component": "Toggle",
+                        "name": "new_tab",
+                        "label": "New tab",
+                        "required": false,
+                        "default": false
+                    }
+                ],
+                "table": [
+                    {
+                        "label": "Label",
+                        "required": true,
+                        "width": "10rem"
+                    },
+                    {
+                        "label": "Address",
+                        "hiddenHeaderLabel": true
+                    },
+                    {
+                        "label": "Open in another tab",
+                        "wrapHeader": true,
+                        "alignment": "center",
+                        "width": "6rem"
+                    }
+                ]
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 1,
+        "title": "How to choose headphones",
+        "links": [
+            {
+                "label": "Battery tests",
+                "url": "https://example.com/battery",
+                "new_tab": true
+            },
+            {
+                "label": "Ear pad sizes",
+                "url": "https://example.com/ear-pads",
+                "new_tab": false
+            }
+        ]
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

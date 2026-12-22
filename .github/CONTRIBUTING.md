@@ -5,6 +5,6 @@
 - Propose features in [Discussions Ideas](https://github.com/halogenhq/halogen/discussions/categories/ideas) before you start the implementation.
 - Send a pull request with one focused change, a linked issue and the checks you ran.
 
-The [full contributing guide](https://halogenhq.dev/docs/main/shared/contributing) covers the repository's layout, the development checks and what a review expects. Follow the [Code of Conduct](../CODE_OF_CONDUCT.md).
+The [full contributing guide](https://halogenhq.dev/docs/main/prologue/contributing) covers the repository's layout, the development checks and what a review expects. Follow the [Code of Conduct](../CODE_OF_CONDUCT.md).
 
 Report vulnerabilities privately through the [security policy](../SECURITY.md).

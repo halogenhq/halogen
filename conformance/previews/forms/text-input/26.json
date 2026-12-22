@@ -1,0 +1,27 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "name": "country",
+                "label": "Country",
+                "required": false,
+                "datalist": [
+                    "United States",
+                    "Canada",
+                    "Mexico"
+                ]
+            }
+        ]
+    },
+    "operation": "create",
+    "record": {},
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

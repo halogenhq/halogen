@@ -75,7 +75,7 @@ func TestWorkAccountButtons(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(strings.Fields(location.Query().Get("scope")), "email") {
-		t.Fatal("missing email scope")
+	if !slices.Contains(strings.Fields(location.Query().Get("scope")), "read_user") {
+		t.Fatal("missing read_user scope")
 	}
 }

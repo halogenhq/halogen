@@ -1,5 +1,5 @@
 // Package admin holds the orders resource of the page "Resource definition"
-// (docs/resources/definition.md).
+// (docs/reference/resource-methods.md).
 package admin
 
 //#region resources/definition/1

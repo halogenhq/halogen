@@ -1,0 +1,106 @@
+{
+    "resource": {
+        "v": 1,
+        "slug": "products",
+        "modelLabel": "product",
+        "pluralModelLabel": "products",
+        "navigationLabel": "Products",
+        "recordRouteKeyName": "slug",
+        "recordTitleAttribute": "name",
+        "form": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": [
+                {
+                    "component": "TextInput",
+                    "name": "name",
+                    "label": "Name",
+                    "required": true
+                }
+            ]
+        },
+        "table": {
+            "columns": [
+                {
+                    "component": "TextColumn",
+                    "name": "name",
+                    "label": "Name",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "title"
+                },
+                {
+                    "component": "TextColumn",
+                    "name": "sku",
+                    "label": "SKU",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false
+                }
+            ],
+            "filters": [],
+            "recordActions": [
+                {
+                    "group": [
+                        {
+                            "name": "edit",
+                            "label": "Edit",
+                            "requiresConfirmation": false,
+                            "icon": "pencil"
+                        },
+                        {
+                            "name": "replicate",
+                            "label": "Duplicate as a variant",
+                            "requiresConfirmation": true,
+                            "icon": "copy",
+                            "modalWidth": "md"
+                        },
+                        {
+                            "name": "delete",
+                            "label": "Delete",
+                            "requiresConfirmation": true,
+                            "icon": "trash",
+                            "color": "danger",
+                            "modalWidth": "md"
+                        }
+                    ]
+                }
+            ],
+            "toolbarActions": [],
+            "headerActions": [],
+            "createAnother": true,
+            "searchable": false,
+            "paginationPageOptions": [
+                10,
+                25,
+                50,
+                100
+            ],
+            "defaultPaginationPageOption": 10,
+            "maxSelectableRecords": 1000,
+            "filtersLayout": "dropdown",
+            "filtersFormColumns": {
+                "default": 1
+            },
+            "filtersFormWidth": "sm"
+        },
+        "formActionsAreSticky": true
+    },
+    "records": [
+        {
+            "id": 1,
+            "name": "Aria Wireless Headphones",
+            "slug": "aria-wireless-headphones",
+            "sku": "AUD-1001",
+            "status": "active"
+        }
+    ],
+    "props": {
+        "press": [
+            "Open actions"
+        ]
+    }
+}

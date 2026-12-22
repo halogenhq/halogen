@@ -19,27 +19,13 @@ pub mod describe_each_row {
 }
 
 pub mod implement_source_page {
+    use super::describe_each_row::ShippingRate;
+
     //#region tables/custom-data/2
-    use halogen::PageTable;
-    use halogen::form::Form;
-    use halogen::table::{
-        SortDirection, SourcePage, SourceQuery, Table, TableSource, TextColumn,
-    };
-    use laravel::numeric::Decimal;
-    use serde::Serialize;
+    use halogen::table::{SortDirection, SourcePage, SourceQuery, TableSource};
 
     use crate::models::User;
-    use crate::policies::AdminPolicy;
 
-    #[derive(halogen::Row, Serialize, Clone)]
-    pub struct ShippingRate {
-        #[row(key)]
-        pub service: String,
-        pub price: Decimal,
-        pub days: i32,
-    }
-
-    /// The carrier's rates, which its API returns all at once.
     pub struct CarrierRates;
 
     impl TableSource<User> for CarrierRates {
@@ -78,6 +64,25 @@ pub mod implement_source_page {
             })
         }
     }
+    //#endregion tables/custom-data/2
+    mod carrier {
+        pub async fn rates() -> laravel::Result<Vec<super::ShippingRate>> {
+            Ok(Vec::new())
+        }
+    }
+}
+
+pub mod show_source_on_page {
+    use super::describe_each_row::ShippingRate;
+    use super::implement_source_page::CarrierRates;
+
+    //#region tables/custom-data/page
+    use halogen::PageTable;
+    use halogen::form::Form;
+    use halogen::table::{SortDirection, Table, TextColumn};
+
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
 
     #[halogen::page(policy = AdminPolicy::view_panel)]
     impl halogen::Page for ShippingRatesPage {
@@ -99,10 +104,5 @@ pub mod implement_source_page {
             Some(PageTable::source(CarrierRates, table))
         }
     }
-    //#endregion tables/custom-data/2
-    mod carrier {
-        pub async fn rates() -> laravel::Result<Vec<super::ShippingRate>> {
-            Ok(Vec::new())
-        }
-    }
+    //#endregion tables/custom-data/page
 }

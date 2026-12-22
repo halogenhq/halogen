@@ -71,6 +71,7 @@ pub mod arrange_navigation {
         navigation_active_icon = Icon::FolderOpen,
         navigation_group = Department::Catalog,
         navigation_parent_item = ProductResource,
+        navigation_sort = 2,
         record_title_attribute = Category::name
     )]
     impl halogen::ResourceHooks for CategoryResource {
@@ -134,12 +135,10 @@ pub mod name_individual_records {
         record_title_attribute = Order::number
     )]
     impl halogen::ResourceHooks for OrderResource {
-        /// Each order reads with its customer, whom its title names.
         fn query(query: Builder<Order>, _user: Option<&User>, _: &()) -> Builder<Order> {
             query.with(Order::customer)
         }
 
-        /// "Order #10263 for Olivia Martin".
         fn record_title(order: &Order) -> String {
             match order.customer.try_loaded() {
                 Some(customer) => {
@@ -309,33 +308,7 @@ pub mod register_configured_resource {
 }
 
 pub mod register_configured_resource_2 {
-    use crate::models::{Order, OrderPolicy};
-    use halogen::ResourceConfiguration;
-    use halogen::form::{Form, TextInput};
-    use halogen::table::{Table, TextColumn};
-    #[derive(Default)]
-    pub enum OrderList {
-        #[default]
-        All,
-        Packing,
-    }
-    impl ResourceConfiguration for OrderList {
-        fn slug(&self) -> Option<&str> {
-            match self {
-                Self::All => None,
-                Self::Packing => Some("packing-queue"),
-            }
-        }
-    }
-    #[halogen::resource(model = Order, policy = OrderPolicy, configuration = OrderList)]
-    impl halogen::ResourceHooks for OrderResource {
-        fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required(),))
-        }
-        fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number),))
-        }
-    }
+    use super::register_configured_resource::{OrderList, OrderResource};
     //#region resources/labels-and-urls/8
     use halogen::{Panel, ResourcePage};
     use halogen_react::React;
@@ -353,6 +326,10 @@ pub mod register_configured_resource_2 {
     /// The URL of the packing queue's list, at `packing-queue` under the panel's path.
     pub fn packing_queue() -> laravel::Result<String> {
         OrderResource::configured_url(&OrderList::Packing, ResourcePage::Index)
+    }
+
+    pub fn queue_in<P: halogen::PanelId>() -> laravel::Result<String> {
+        OrderResource::configured_url_in::<P>(&OrderList::Packing, ResourcePage::Index)
     }
     //#endregion resources/labels-and-urls/8
 }
@@ -392,6 +369,14 @@ pub mod retain_panel_tenant_context {
     pub fn in_the_warehouse(order: &Order) -> laravel::Result<String> {
         OrderResource::url_in::<Warehouse>(ResourcePage::Edit(&order.number))
     }
+
+    pub fn warehouse_links(order: &Order) -> laravel::Result<[String; 3]> {
+        Ok([
+            OrderResource::url_in::<Warehouse>(ResourcePage::Index)?,
+            OrderResource::url_in::<Warehouse>(ResourcePage::Create)?,
+            OrderResource::url_in::<Warehouse>(ResourcePage::View(&order.number))?,
+        ])
+    }
     //#endregion resources/labels-and-urls/linking-3
     #[derive(Debug, Default)]
     pub struct Warehouse;
@@ -406,7 +391,7 @@ pub mod open_action_modal {
     use crate::admin::resources::OrderResource;
     use crate::models::Order;
 
-    /// The link that ships `order` from its row of the orders list.
+    /// Open the shipping action for this order.
     pub fn ship_link(order: &Order) -> laravel::Result<String> {
         OrderResource::action_url::<MarkAsShipped>(&order.number)
     }
@@ -450,5 +435,32 @@ pub mod resources_routes {
     pub fn edit_order(order: &Order) -> laravel::Result<String> {
         OrderResource::url(ResourcePage::Edit(&order.number))
     }
+
+    pub fn order_links(order: &Order) -> laravel::Result<[String; 3]> {
+        Ok([
+            OrderResource::url(ResourcePage::Index)?,
+            OrderResource::url(ResourcePage::Create)?,
+            OrderResource::url(ResourcePage::View(&order.number))?,
+        ])
+    }
     //#endregion resources/labels-and-urls/routes-2
+}
+
+pub mod hidden {
+    use crate::models::{Order, OrderPolicy};
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+
+    //#region resources/labels-and-urls/hidden
+    #[halogen::resource(model = Order, policy = OrderPolicy, navigation = false)]
+    //#endregion resources/labels-and-urls/hidden
+    impl halogen::ResourceHooks for OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components((TextInput::new(Order::number),))
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns((TextColumn::new(Order::number),))
+        }
+    }
 }

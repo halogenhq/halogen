@@ -1,4 +1,4 @@
-//! The samples of docs/extending/themes.md.
+//! The samples of docs/customization/themes.md.
 
 pub mod layer_theme_crate {
     mod acme_halogen_soft_theme {

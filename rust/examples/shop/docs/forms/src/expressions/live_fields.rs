@@ -1,4 +1,4 @@
-//! The samples of docs/forms/expressions.md.
+//! The samples of docs/forms/conditional-fields.md.
 
 pub mod run_hook_field_changes {
     //#region forms/expressions/live-fields-1
@@ -48,6 +48,10 @@ pub mod run_hook_field_changes {
         Ok(())
     }
     //#endregion forms/expressions/live-fields-1
+
+    pub fn form(form: Form<Order>) -> Form<Order> {
+        <OrderResource as halogen::ResourceHooks>::form(form)
+    }
 }
 
 pub mod choose_field_sends_state {
@@ -74,6 +78,50 @@ pub mod choose_field_sends_state {
             .after_state_updated(normalize_number),))
     }
     //#endregion forms/expressions/live-fields-2
+}
+
+pub mod change_field_state {
+    //#region forms/expressions/live-state
+    use halogen::form::{
+        Form, FormState, Select, TextInput, Textarea, TimePicker, Toggle,
+    };
+
+    use crate::models::{Order, User};
+
+    const METHODS: [(&str, &str); 3] = [
+        ("standard", "Standard"),
+        ("express", "Express"),
+        ("pickup", "Pickup"),
+    ];
+
+    pub fn form(form: Form<Order>) -> Form<Order> {
+        form.components((
+            TextInput::new(Order::shipping_country)
+                .live_on_blur()
+                .after_state_updated(limit_shipping),
+            Select::new(Order::shipping_method).options(METHODS),
+            TimePicker::new(Order::deliver_after),
+            Toggle::new(Order::gift_wrap),
+            Textarea::new(Order::notes),
+        ))
+    }
+
+    /// Offers less for a parcel that leaves the country.
+    async fn limit_shipping(
+        state: &mut FormState<Order>,
+        _user: &User,
+    ) -> laravel::Result<()> {
+        let abroad = state
+            .get(Order::shipping_country)
+            .is_some_and(|country| !country.is_empty() && country != "United States");
+        let methods = if abroad { &METHODS[..1] } else { &METHODS[..] };
+        state.set_options(Order::shipping_method, methods.iter().copied())?;
+        state.set_hidden(Order::deliver_after, abroad);
+        state.set_disabled(Order::gift_wrap, abroad);
+        state.set_required(Order::notes, abroad);
+        Ok(())
+    }
+    //#endregion forms/expressions/live-state
 }
 
 pub mod fill_items_fields {

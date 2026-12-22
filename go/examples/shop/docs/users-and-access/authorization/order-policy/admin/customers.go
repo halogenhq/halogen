@@ -21,8 +21,6 @@ var viewPhone = ability.New("ContactDetailsPolicy", "view_phone", func(_ context
 func ContactForm(c *models.Customer) *form.Form {
 	return form.New(
 		form.NewTextInput(&c.Name).Required().MaxLength(255),
-		form.NewTextInput(&c.Email).Email().Required().Unique(),
-		form.NewTextInput(&c.Country).Required(),
 		form.NewTextInput(&c.Phone).Tel().MaxLength(32).VisibleFor(viewPhone),
 	)
 }

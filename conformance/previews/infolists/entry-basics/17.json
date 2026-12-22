@@ -1,0 +1,49 @@
+{
+    "infolist": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextEntry",
+                "name": "name",
+                "label": "Name",
+                "columnSpan": {
+                    "default": "full"
+                }
+            },
+            {
+                "component": "Section",
+                "heading": "Search engines",
+                "collapsible": true,
+                "lazy": "search-engines",
+                "children": [
+                    {
+                        "component": "TextEntry",
+                        "separator": ",",
+                        "badge": true,
+                        "name": "keywords",
+                        "label": "Keywords"
+                    },
+                    {
+                        "component": "CodeEntry",
+                        "language": "json",
+                        "name": "structured_data",
+                        "label": "Structured data"
+                    }
+                ]
+            }
+        ]
+    },
+    "record": {
+        "id": 1,
+        "slug": "aria-wireless-headphones",
+        "name": "Aria Wireless Headphones",
+        "sku": "AUD-1001",
+        "price": "249.00",
+        "stock": 25,
+        "status": "active",
+        "featured": true
+    }
+}

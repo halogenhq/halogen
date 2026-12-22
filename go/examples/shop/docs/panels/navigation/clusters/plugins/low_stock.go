@@ -14,12 +14,12 @@ import (
 // LowStock lists the active products that run low, in the cluster that the
 // panel gives it.
 type LowStock struct {
-	cluster *halogen.Cluster
+	placement halogen.Placement
 }
 
 // Cluster files the list in the panel's cluster c.
 func (l *LowStock) Cluster(c *halogen.Cluster) *LowStock {
-	l.cluster = c
+	l.placement.Cluster(c)
 
 	return l
 }
@@ -29,7 +29,7 @@ func (*LowStock) ID() string { return "low-stock" }
 func (*LowStock) Schema() int { return 1 }
 
 func (l *LowStock) Register(panel *halogen.Panel[models.User]) {
-	resource := halogen.For[models.User]().NewResource[models.Product]().
+	panel.Resources(halogen.For[models.User]().NewResource[models.Product]().
 		Slug("low-stock").
 		Policy(halogen.Policy[models.Product, models.User]{
 			Owner:   "LowStockPolicy",
@@ -42,11 +42,8 @@ func (l *LowStock) Register(panel *halogen.Panel[models.User]) {
 		WithoutEditPage().
 		Table(func(p *models.Product) *table.Table {
 			return table.New(table.NewTextColumn(&p.Name), table.NewTextColumn(&p.Stock))
-		})
-	if l.cluster != nil {
-		resource.Cluster(l.cluster)
-	}
-	panel.Resources(resource)
+		}).
+		Placement(&l.placement))
 }
 
 //#endregion panels/navigation/clusters-4

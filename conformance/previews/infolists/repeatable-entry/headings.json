@@ -1,0 +1,84 @@
+{
+    "infolist": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "RepeatableEntry",
+                "table": [
+                    {
+                        "label": "Primary",
+                        "hiddenHeaderLabel": true,
+                        "width": "3rem"
+                    },
+                    {
+                        "label": "What the customer calls it",
+                        "wrapHeader": true,
+                        "width": "8rem"
+                    },
+                    {
+                        "label": "Street"
+                    }
+                ],
+                "name": "addresses",
+                "label": "Addresses",
+                "columns": {
+                    "default": 1
+                },
+                "children": [
+                    {
+                        "component": "IconEntry",
+                        "boolean": true,
+                        "iconOnly": true,
+                        "name": "primary",
+                        "label": "Primary"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "name": "label",
+                        "label": "Label"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "name": "street",
+                        "label": "Street"
+                    }
+                ]
+            }
+        ]
+    },
+    "record": {
+        "id": 2,
+        "name": "Ethan Carter",
+        "email": "ethan.carter@example.com",
+        "country": "United States",
+        "tags": [
+            "wholesale",
+            "vip"
+        ],
+        "addresses": [
+            {
+                "values": {
+                    "label": "Home",
+                    "street": "1480 Valencia Street",
+                    "city": "San Francisco",
+                    "country": "United States",
+                    "primary": true
+                },
+                "urls": {}
+            },
+            {
+                "values": {
+                    "label": "Office",
+                    "street": "600 Montgomery Street",
+                    "city": "San Francisco",
+                    "country": "United States",
+                    "primary": false
+                },
+                "urls": {}
+            }
+        ]
+    }
+}

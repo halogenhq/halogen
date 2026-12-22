@@ -34,6 +34,10 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 		Form(func(o *models.Order) *form.Form {
 			return form.New(
 				form.NewTextInput(&o.Number).Required().MaxLength(20),
+				form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").Searchable().Required(),
+				form.NewTextInput(&o.Total).Required().MinValue(0),
+				form.NewTextInput(&o.ShippingCountry).Required().MaxLength(100),
+				form.NewDateTimePicker(&o.PlacedAt).Required(),
 				form.NewToggleButtons(&o.Status).EnumOptions(models.OrderStatuses...),
 				form.NewDateTimePicker(&o.ShippedAt),
 			)

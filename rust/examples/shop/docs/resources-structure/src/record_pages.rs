@@ -1,50 +1,22 @@
 //! The samples of docs/resources/record-pages.md.
 
 pub mod register_destinations {
+    use halogen::SubNavigation;
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::ProductPolicy;
+
     //#region resources/record-pages/1
     use halogen::form::{Form, TextInput};
-    use halogen::table::{Table, TextColumn};
-    use halogen::{ActionResult, Icon, Input, SubNavigation};
-    use laravel::auth::{Access, policy};
+    use halogen::{ActionResult, Icon, Input};
+    use laravel::auth::Access;
     use serde::{Deserialize, Serialize};
 
-    use crate::models::{Product, ProductPolicy, User};
+    use crate::models::{Product, User};
 
-    #[halogen::resource(
-        model = Product,
-        policy = ProductPolicy,
-        record_title_attribute = Product::name
-    )]
-    impl halogen::ResourceHooks for ProductResource {
-        fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required().max_length(255),))
-        }
-
-        fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name).searchable(),))
-        }
-
-        /// A product's pages: the product, its editing, and its stock, which the staff
-        /// keep.
-        fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self> {
-            pages.view().edit().page::<StockPage>()
-        }
-    }
-
-    /// What the Stock page edits.
     #[derive(Input, Serialize, Deserialize)]
     pub struct StockLevel {
         pub stock: i32,
-    }
-
-    /// The whole team counts stock, though only an admin changes the catalog.
-    pub struct StockPolicy;
-
-    #[policy]
-    impl StockPolicy {
-        pub fn restock(_user: &User, _product: &Product) -> bool {
-            true
-        }
     }
 
     #[halogen::page(
@@ -67,13 +39,6 @@ pub mod register_destinations {
             })
         }
 
-        async fn authorize_submit(
-            user: &User,
-            product: &Product,
-        ) -> laravel::Result<Access> {
-            Ok(StockPolicy::restock(user, product).into())
-        }
-
         async fn submit(
             _user: &User,
             product: &Product,
@@ -85,8 +50,100 @@ pub mod register_destinations {
                 product.name
             )))
         }
+        async fn authorize_submit(
+            user: &User,
+            product: &Product,
+        ) -> laravel::Result<Access> {
+            Ok(StockPolicy::restock(user, product).into())
+        }
     }
     //#endregion resources/record-pages/1
+
+    //#region resources/record-pages/policy
+    use laravel::auth::policy;
+
+    pub struct StockPolicy;
+
+    #[policy]
+    impl StockPolicy {
+        /// The whole team counts stock, though only an admin changes the catalog.
+        pub fn restock(_user: &User, _product: &Product) -> bool {
+            true
+        }
+    }
+    //#endregion resources/record-pages/policy
+
+    #[halogen::resource(
+        model = Product,
+        policy = ProductPolicy,
+        record_title_attribute = Product::name
+    )]
+    impl halogen::ResourceHooks for ProductResource {
+        fn form(form: Form<Product>) -> Form<Product> {
+            form.components((TextInput::new(Product::name).required().max_length(255),))
+        }
+
+        fn table(table: Table<Product>) -> Table<Product> {
+            table.columns((TextColumn::new(Product::name).searchable(),))
+        }
+
+        //#region resources/record-pages/register
+        fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self> {
+            pages.view().edit().page::<StockPage>()
+        }
+        //#endregion resources/record-pages/register
+    }
+
+    //#region resources/record-pages/url
+    use halogen::RecordPage;
+
+    pub fn stock_url(product: &Product) -> laravel::Result<String> {
+        StockPage::url(product)
+    }
+    //#endregion resources/record-pages/url
+}
+
+pub mod name_page {
+    use halogen::form::{Form, TextInput};
+    use halogen::{Icon, Input, Width};
+    use serde::{Deserialize, Serialize};
+
+    use super::register_destinations::ProductResource;
+    use crate::models::{Product, ProductPolicy, User};
+
+    #[derive(Input, Serialize, Deserialize)]
+    pub struct SearchText {
+        pub keywords: Option<String>,
+    }
+
+    //#region resources/record-pages/names
+    #[halogen::page(
+        resource = ProductResource,
+        policy = ProductPolicy::view,
+        title = "Search engines",
+        slug = "seo",
+        navigation_label = "SEO",
+        navigation_icon = Icon::Search,
+        max_content_width = Width::ThreeExtraLarge
+    )]
+    //#endregion resources/record-pages/names
+    impl halogen::RecordPage for SearchPage {
+        fn components(form: Form<SearchText>) -> Form<SearchText> {
+            form.components((TextInput::new(SearchText::keywords),))
+        }
+
+        async fn mount(_user: &User, product: &Product) -> laravel::Result<SearchText> {
+            Ok(SearchText {
+                keywords: product.keywords.clone(),
+            })
+        }
+
+        //#region resources/record-pages/heading
+        fn heading(_user: &User, product: &Product, _data: &SearchText) -> String {
+            format!("{} on search engines", product.name)
+        }
+        //#endregion resources/record-pages/heading
+    }
 }
 
 pub mod choose_related_records_check {
@@ -120,7 +177,9 @@ pub mod choose_related_records_check {
                     .required()
                     .max_length(32)
                     .unique_in(Product::sku),
-                Select::relationship(Shelf::category_id, Category::name).required(),
+                Select::relationship(Shelf::category_id, Category::name)
+                    .label("Category")
+                    .required(),
                 FileUpload::new(Shelf::manual)
                     .disk("public")
                     .directory("manuals")
@@ -155,10 +214,8 @@ pub mod choose_related_records_check {
 }
 
 pub mod show_manager_own_page {
-    use halogen::form::DateTimePicker;
-    //#region resources/record-pages/4
     use halogen::SubNavigation;
-    use halogen::form::{Form, TextInput};
+    use halogen::form::{DateTimePicker, Form, TextInput};
     use halogen::table::{Table, TextColumn};
 
     use crate::models::{Customer, CustomerPolicy, Order};
@@ -177,11 +234,12 @@ pub mod show_manager_own_page {
             table.columns((TextColumn::new(Customer::name).searchable(),))
         }
 
+        //#region resources/record-pages/4
         fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self> {
             pages.view().edit().relation::<OrdersRelationManager>()
         }
+        //#endregion resources/record-pages/4
     }
-    //#endregion resources/record-pages/4
     #[halogen::relation_manager(relationship = Customer::orders, record_title_attribute = Order::number)]
     impl halogen::RelationManagerHooks for OrdersRelationManager {
         fn form(form: Form<Order>) -> Form<Order> {

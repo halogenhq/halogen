@@ -1,4 +1,4 @@
-//! The samples of docs/users-and-access/registration.md.
+//! The samples of docs/users/registration.md.
 
 pub mod generate_registration_page {
     //#region users-and-access/registration/2
@@ -65,27 +65,20 @@ pub mod generate_registration_page {
 }
 
 pub mod register_page_verification_gate {
+    mod pages {
+        pub use crate::registration::generate_registration_page::RegisterPage;
+    }
     //#region users-and-access/registration/3
     use halogen::Panel;
     use halogen_react::React;
-    use laravel::auth::policy;
 
-    use crate::models::{Role, User};
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
 
-    pub struct TeamPolicy;
-
-    #[policy]
-    impl TeamPolicy {
-        pub fn view_panel(user: &User) -> bool {
-            matches!(user.role, Role::Admin | Role::Staff)
-        }
-    }
-
-    pub fn with_registration<P: halogen::auth::Registration<User = User>>() -> Panel<User>
-    {
-        Panel::new(TeamPolicy::view_panel)
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
-            .registration::<P>()
+            .registration::<pages::RegisterPage>()
             .email_verification()
     }
     //#endregion users-and-access/registration/3
@@ -96,6 +89,7 @@ pub mod collect_additional_requirements {
     use halogen::Input;
     use halogen::auth::{NewAccount, Registration, RegistrationFields};
     use halogen::form::{Checkbox, Form};
+    use halogen::json::Value;
     use laravel::http::Request;
     use laravel::model::create;
     use serde::{Deserialize, Serialize};
@@ -130,13 +124,17 @@ pub mod collect_additional_requirements {
                     .helper_text(
                         "Your work address, which receives the link to verify it.",
                     )
+                    .dehydrate_state_with(|email| match email {
+                        Value::String(email) => Value::String(email.to_lowercase()),
+                        other => other,
+                    })
                     .ends_with(["@example.com"])
                     .unique_in(User::email),
-                password,
-                password_confirmation,
                 Checkbox::new(TeamRules::accepts_rules)
                     .label("I've read the team's rules for handling customers' data")
                     .accepted(),
+                password,
+                password_confirmation,
             ))
         }
 
@@ -177,7 +175,6 @@ pub mod enable_verified_address_gate_2 {
     //#region users-and-access/registration/email-verification-2
     use laravel::auth::{Authenticatable, MustVerifyEmail, RememberToken};
     use laravel::hash::PasswordHash;
-    use laravel::mail::Address;
     use laravel::model::model;
     use laravel::time::Timestamp;
 
@@ -193,18 +190,20 @@ pub mod enable_verified_address_gate_2 {
         #[serde(skip)]
         pub remember_token: Option<RememberToken>,
     }
+    //#endregion users-and-access/registration/email-verification-2
 
-    /// Where password resets, verification links and email codes go.
-    impl From<&User> for Address {
+    impl From<&User> for laravel::mail::Address {
         fn from(user: &User) -> Self {
-            Address::new(&user.email).with_name(&user.name)
+            Self::new(&user.email).with_name(&user.name)
         }
     }
-    //#endregion users-and-access/registration/email-verification-2
 }
 
-pub mod enable_recovery_pages {
-    //#region users-and-access/registration/password-reset-1
+pub mod choose_registration_path {
+    mod pages {
+        pub use crate::registration::generate_registration_page::RegisterPage;
+    }
+    //#region users-and-access/registration/registration-route-slug
     use halogen::Panel;
     use halogen_react::React;
 
@@ -214,37 +213,8 @@ pub mod enable_recovery_pages {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
-            .password_reset()
+            .registration::<pages::RegisterPage>()
+            .registration_route_slug("join")
     }
-    //#endregion users-and-access/registration/password-reset-1
-}
-
-pub mod enable_recovery_pages_2 {
-    //#region users-and-access/registration/password-reset-2
-    use laravel::auth::{Authenticatable, MustVerifyEmail, RememberToken};
-    use laravel::hash::PasswordHash;
-    use laravel::mail::Address;
-    use laravel::model::model;
-    use laravel::time::Timestamp;
-
-    #[model]
-    #[derive(Authenticatable, MustVerifyEmail)]
-    pub struct User {
-        pub id: i64,
-        pub name: String,
-        pub email: String,
-        pub email_verified_at: Option<Timestamp>,
-        #[serde(skip)]
-        pub password: PasswordHash,
-        #[serde(skip)]
-        pub remember_token: Option<RememberToken>,
-    }
-
-    /// Where password resets, verification links and email codes go.
-    impl From<&User> for Address {
-        fn from(user: &User) -> Self {
-            Address::new(&user.email).with_name(&user.name)
-        }
-    }
-    //#endregion users-and-access/registration/password-reset-2
+    //#endregion users-and-access/registration/registration-route-slug
 }

@@ -1,0 +1,29 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "FileUpload",
+                "name": "images",
+                "label": "Images",
+                "required": false,
+                "multiple": true,
+                "default": [],
+                "minFiles": 1,
+                "maxFiles": 8
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 1,
+        "images": []
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

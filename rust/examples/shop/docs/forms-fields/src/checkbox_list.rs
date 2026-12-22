@@ -3,44 +3,6 @@
 pub mod radio;
 pub mod toggle_buttons;
 
-pub mod usage {
-    //#region forms/checkbox-list/1
-    use halogen::HasDescription;
-    use halogen::form::{CheckboxList, Form, TextInput};
-    use halogen::table::{Table, TextColumn};
-
-    use crate::models::{Customer, CustomerPolicy, Newsletter};
-
-    #[halogen::resource(
-        model = Customer,
-        policy = CustomerPolicy,
-        record_title_attribute = Customer::name
-    )]
-    impl halogen::ResourceHooks for CustomerResource {
-        fn form(form: Form<Customer>) -> Form<Customer> {
-            form.components((
-                TextInput::new(Customer::name).required().max_length(255),
-                TextInput::new(Customer::email).email().required().unique(),
-                TextInput::new(Customer::country).required().max_length(100),
-                CheckboxList::new(Customer::newsletters)
-                    .enum_options()
-                    .descriptions(Newsletter::descriptions())
-                    .columns(2)
-                    .bulk_toggleable(),
-            ))
-        }
-
-        fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns((TextColumn::new(Customer::name).searchable(),))
-        }
-    }
-    //#endregion forms/checkbox-list/1
-
-    pub fn form(form: halogen::form::Form<Customer>) -> halogen::form::Form<Customer> {
-        <CustomerResource as halogen::ResourceHooks>::form(form)
-    }
-}
-
 pub mod options_1 {
     use crate::models::{Customer, Newsletter};
     use halogen::form::{CheckboxList, Form};
@@ -62,15 +24,16 @@ pub mod option_groups {
     pub fn form(form: Form<Customer>) -> Form<Customer> {
         form.components((
             //#region forms/checkbox-list/option-groups
-            CheckboxList::new(Customer::newsletters)
-                .options([(Newsletter::NewArrivals, "New arrivals")])
-                .option_groups([(
-                    "Savings",
-                    [
-                        (Newsletter::Offers, "Offers"),
+            CheckboxList::new(Customer::newsletters).option_groups([
+                (
+                    "Products",
+                    vec![
+                        (Newsletter::NewArrivals, "New arrivals"),
                         (Newsletter::BackInStock, "Back in stock"),
                     ],
-                )]),
+                ),
+                ("Savings", vec![(Newsletter::Offers, "Offers")]),
+            ]),
             //#endregion forms/checkbox-list/option-groups
         ))
     }
@@ -91,13 +54,34 @@ pub mod enum_options {
 pub mod default {
     use crate::models::{Customer, Newsletter};
     use halogen::form::{CheckboxList, Form};
-    fn form(form: Form<Customer>) -> Form<Customer> {
+    pub fn form(form: Form<Customer>) -> Form<Customer> {
         form.components((
             //#region forms/checkbox-list/5
             CheckboxList::new(Customer::newsletters)
                 .enum_options()
                 .default([Newsletter::NewArrivals, Newsletter::BackInStock]),
             //#endregion forms/checkbox-list/5
+        ))
+    }
+}
+
+pub mod default_with {
+    use crate::models::{Customer, Newsletter, User};
+    use halogen::form::{CheckboxList, Form};
+    pub fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/checkbox-list/default-with
+            // The staff sign a customer up for the new arrivals at the counter.
+            CheckboxList::new(Customer::newsletters)
+                .enum_options()
+                .default_with(|user: &User| {
+                    if user.is_admin() {
+                        vec![]
+                    } else {
+                        vec![Newsletter::NewArrivals]
+                    }
+                }),
+            //#endregion forms/checkbox-list/default-with
         ))
     }
 }
@@ -132,6 +116,20 @@ pub mod disabled_options {
     }
 }
 
+pub mod min_items {
+    use crate::models::Customer;
+    use halogen::form::{CheckboxList, Form};
+    pub fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/checkbox-list/min-items
+            CheckboxList::new(Customer::newsletters)
+                .enum_options()
+                .min_items(2),
+            //#endregion forms/checkbox-list/min-items
+        ))
+    }
+}
+
 pub mod max_items {
     use crate::models::Customer;
     use halogen::form::{CheckboxList, Form};
@@ -142,6 +140,77 @@ pub mod max_items {
                 .enum_options()
                 .max_items(2),
             //#endregion forms/checkbox-list/8
+        ))
+    }
+}
+
+pub mod max_items_for_processing {
+    use crate::models::Customer;
+    use halogen::form::{CheckboxList, Form};
+    pub fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/checkbox-list/max-items-for-processing
+            CheckboxList::new(Customer::newsletters)
+                .enum_options()
+                .max_items_for_processing(1000),
+            //#endregion forms/checkbox-list/max-items-for-processing
+        ))
+    }
+}
+
+pub mod without_max_items_for_processing {
+    use crate::models::Customer;
+    use halogen::form::{CheckboxList, Form};
+    pub fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/checkbox-list/without-max-items-for-processing
+            CheckboxList::new(Customer::newsletters)
+                .enum_options()
+                .without_max_items_for_processing(),
+            //#endregion forms/checkbox-list/without-max-items-for-processing
+        ))
+    }
+}
+
+pub mod bulk_toggleable {
+    use crate::models::Customer;
+    use halogen::form::{CheckboxList, Form};
+    pub fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/checkbox-list/bulk-toggleable
+            CheckboxList::new(Customer::newsletters)
+                .enum_options()
+                .bulk_toggleable(),
+            //#endregion forms/checkbox-list/bulk-toggleable
+        ))
+    }
+}
+
+pub mod two_columns {
+    use crate::models::Customer;
+    use halogen::form::{CheckboxList, Form};
+    pub fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/checkbox-list/columns
+            CheckboxList::new(Customer::newsletters)
+                .enum_options()
+                .columns(2),
+            //#endregion forms/checkbox-list/columns
+        ))
+    }
+}
+
+pub mod grid_direction {
+    use crate::models::Customer;
+    use halogen::form::{CheckboxList, Form, GridDirection};
+    pub fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/checkbox-list/grid-direction
+            CheckboxList::new(Customer::newsletters)
+                .enum_options()
+                .columns(2)
+                .grid_direction(GridDirection::Column),
+            //#endregion forms/checkbox-list/grid-direction
         ))
     }
 }
@@ -183,8 +252,8 @@ pub mod related {
 
     use crate::models::{Product, Tag, User};
 
-    /// A product's tags by slug, which its `product_tag` rows hold. Only an admin puts
-    /// a product on sale.
+    /// A product's tags by slug, which its `product_tag` rows hold. Only an admin adds
+    /// the On sale tag.
     pub struct TagSlugs;
 
     impl RelatedValue<Product> for TagSlugs {
@@ -215,12 +284,14 @@ pub mod related {
             let options = tags.into_iter().map(|tag| {
                 let option = RelatedOption::new(&tag.slug, tag.name);
                 if tag.slug == "sale" && !admin {
-                    option.disabled()
+                    option
+                        .description("Only an admin adds this tag.")
+                        .disabled()
                 } else {
                     option
                 }
             });
-            Ok(RelatedOptions::new().group("Tags", options))
+            Ok(RelatedOptions::new().options(options))
         }
 
         async fn save(

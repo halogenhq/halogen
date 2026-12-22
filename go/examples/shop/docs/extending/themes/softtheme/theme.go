@@ -1,4 +1,4 @@
-// Package softtheme contains the examples for docs/extending/themes.md.
+// Package softtheme contains the examples for docs/customization/themes.md.
 package softtheme
 
 //#region extending/themes/7

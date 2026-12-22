@@ -1,4 +1,4 @@
-// Package admin holds the Shelf page of the page "Record pages"
+// Package admin holds the Shelf page of the page "Record Pages"
 // (docs/resources/record-pages.md).
 package admin
 
@@ -36,7 +36,7 @@ func ShelfPage() *halogen.RecordPage[Shelf, models.Product, models.User] {
 					Required().
 					MaxLength(32).
 					UniqueIn(func(p *models.Product) *string { return &p.SKU }),
-				form.NewSelect(&s.CategoryID).Relationship(&s.Category, "name").Required(),
+				form.NewSelect(&s.CategoryID).Relationship(&s.Category, "name").Label("Category").Required(),
 				form.NewFileUpload(&s.Manual).
 					Disk("public").
 					Directory("manuals").

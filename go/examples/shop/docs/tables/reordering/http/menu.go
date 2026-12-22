@@ -1,4 +1,4 @@
-// Package http holds the store's menu of the page "Let users reorder records"
+// Package http holds the store's menu of the page "Reordering"
 // (docs/tables/reordering.md).
 package http
 

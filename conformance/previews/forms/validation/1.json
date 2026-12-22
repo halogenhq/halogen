@@ -1,0 +1,47 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "name": "name",
+                "label": "Name",
+                "required": true,
+                "maxLength": 255
+            },
+            {
+                "component": "TextInput",
+                "name": "sku",
+                "label": "SKU",
+                "required": true,
+                "maxLength": 32
+            },
+            {
+                "component": "TextInput",
+                "name": "price",
+                "label": "Price",
+                "required": true,
+                "prefix": "$",
+                "inputMode": "decimal",
+                "minValue": 0.0
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 1,
+        "name": "Aria Wireless Headphones",
+        "sku": "AUD-1001",
+        "price": "-5.00"
+    },
+    "props": {
+        "optionLabels": {},
+        "errors": {
+            "price": "The price field must be at least 0."
+        }
+    },
+    "options": {}
+}

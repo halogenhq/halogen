@@ -15,29 +15,31 @@ import (
 	"shop/admin"
 	"shop/database/factories"
 	dependent "shop/docs/forms/expressions/dependent-options/admin"
+	selects "shop/docs/forms/select/admin"
 	"shop/models"
 	"shop/policies"
 	"shop/tests"
 )
 
 func TestTheRegionsFollowTheCountry(t *testing.T) {
-	client := serve(t, dependent.Customers())
+	client := serve(t, panels.NewResource[models.Customer]().Policy(allowed[models.Customer]()).WithoutCreatePage().Form(selects.AddressForm).
+		Table(func(c *models.Customer) *table.Table { return table.New(table.NewTextColumn(&c.Name)) }))
 	staff := client.Create(factories.User.State(factories.Staff))
+	customer := client.Create(factories.Customer)
 	browser := client.ActingAs(&staff)
 	options := "/admin/customers/fields/region/options?parent="
 
-	if found := browser.GetJSON(options + "Canada").AssertOK().JSON[[]schema.SelectOption](); len(found) != 13 || found[0].Value != "AB" {
+	if found := browser.GetJSON(options + "Canada").AssertOK().JSON[[]schema.SelectOption](); len(found) != 2 || found[0].Value != "ON" {
 		t.Errorf("Canada's regions are %v", found)
 	}
 	if found := browser.GetJSON(options + "Japan").AssertOK().JSON[[]schema.SelectOption](); len(found) > 0 {
 		t.Errorf("Japan's regions are %v", found)
 	}
 
-	customer := map[string]any{"name": "Noor Haddad", "email": "noor@example.com", "country": "Canada", "region": "TX"}
-	browser.PostJSON("/admin/customers", customer).AssertUnprocessable().AssertInvalid("region")
-	customer["region"] = "ON"
-	browser.PostJSON("/admin/customers", customer)
-	client.AssertDatabaseHas("customers", db.Values{"email": "noor@example.com", "region": "ON"})
+	address := "/admin/customers/" + strconv.FormatInt(customer.ID, 10)
+	browser.PatchJSON(address, map[string]any{"country": "Canada", "region": "TX"}).AssertUnprocessable().AssertInvalid("region")
+	browser.PatchJSON(address, map[string]any{"country": "Canada", "region": "ON"})
+	client.AssertDatabaseHas("customers", db.Values{"id": customer.ID, "region": "ON"})
 }
 
 func TestTheSubcategoriesAreTheParentsOwn(t *testing.T) {
@@ -58,7 +60,7 @@ func TestTheSubcategoriesAreTheParentsOwn(t *testing.T) {
 func TestTheShippingMethodsFollowTheCountryAndTheWrapping(t *testing.T) {
 	client := client(t, admin.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
 		DatabaseNotifications(admin.Notifications).
-		Resources(admin.Orders().Form(dependent.ShippingForm).Table(func(o *models.Order) *table.Table {
+		Resources(admin.Orders().Form(selects.ShippingMethodForm).Table(func(o *models.Order) *table.Table {
 			return table.New(table.NewTextColumn(&o.Number))
 		}), admin.Customers(), admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags()))
 	staff := client.Create(factories.User.State(factories.Staff))

@@ -1,0 +1,110 @@
+{
+    "resource": {
+        "v": 1,
+        "slug": "customers",
+        "modelLabel": "customer",
+        "pluralModelLabel": "customers",
+        "navigationLabel": "Customers",
+        "recordRouteKeyName": "id",
+        "recordTitleAttribute": "name",
+        "form": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": [
+                {
+                    "component": "TextInput",
+                    "name": "name",
+                    "label": "Name",
+                    "required": true
+                }
+            ]
+        },
+        "table": {
+            "columns": [
+                {
+                    "component": "TextColumn",
+                    "name": "name",
+                    "label": "Name",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "title"
+                },
+                {
+                    "component": "TextColumn",
+                    "name": "email",
+                    "label": "Email",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false
+                }
+            ],
+            "filters": [],
+            "recordActions": [
+                {
+                    "name": "email",
+                    "label": "Email",
+                    "requiresConfirmation": false,
+                    "icon": "mail"
+                },
+                {
+                    "group": [
+                        {
+                            "name": "new-order",
+                            "label": "New order",
+                            "requiresConfirmation": false,
+                            "icon": "shopping-cart"
+                        },
+                        {
+                            "name": "edit",
+                            "label": "Edit",
+                            "requiresConfirmation": false,
+                            "icon": "pencil"
+                        },
+                        {
+                            "name": "delete",
+                            "label": "Delete",
+                            "requiresConfirmation": true,
+                            "icon": "trash",
+                            "color": "danger",
+                            "modalWidth": "md"
+                        }
+                    ]
+                }
+            ],
+            "toolbarActions": [],
+            "headerActions": [],
+            "createAnother": true,
+            "searchable": false,
+            "paginationPageOptions": [
+                10,
+                25,
+                50,
+                100
+            ],
+            "defaultPaginationPageOption": 10,
+            "maxSelectableRecords": 1000,
+            "filtersLayout": "dropdown",
+            "filtersFormColumns": {
+                "default": 1
+            },
+            "filtersFormWidth": "sm"
+        },
+        "formActionsAreSticky": true
+    },
+    "records": [
+        {
+            "id": 9,
+            "name": "Hugo Fontaine",
+            "email": "hugo@example.com",
+            "country": "France"
+        }
+    ],
+    "props": {
+        "press": [
+            "Open actions"
+        ]
+    }
+}

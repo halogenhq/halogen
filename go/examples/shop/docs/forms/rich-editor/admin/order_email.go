@@ -15,15 +15,12 @@ var CustomerTags = []form.SelectOption{
 
 // OrderEmail is an email to the customer of an order, written in the panel.
 type OrderEmail struct {
-	Subject string `json:"subject"`
 	Message string `json:"message"`
 }
 
-// OrderEmailFields asks for the email's subject and its message, in an
-// action's modal.
+// OrderEmailFields asks for the email's message, in an action's modal.
 func OrderEmailFields(e *OrderEmail) []form.Component {
 	return []form.Component{
-		form.NewTextInput(&e.Subject).Required().MaxLength(150),
 		form.NewRichEditor(&e.Message).
 			ToolbarButtons(
 				[]schema.RichEditorTool{schema.RichEditorToolBold, schema.RichEditorToolItalic, schema.RichEditorToolLink},

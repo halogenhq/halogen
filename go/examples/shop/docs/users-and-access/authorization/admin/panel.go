@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/react"
 
 	"shop/models"
 	"shop/policies"
@@ -14,7 +15,10 @@ import (
 // Panel keeps a team member whose email address isn't verified from
 // changing the products.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel).AuthorizeFunc(VerifiedCatalog)
+	return halogen.NewPanel("admin", policies.ViewPanel).
+		Renderer(react.New()).
+		AuthorizeFunc(VerifiedCatalog).
+		Resources(Products())
 }
 
 // VerifiedCatalog denies the changes to the products to a team member whose

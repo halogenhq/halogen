@@ -1,6 +1,5 @@
 package admin
 
-//#region tables/filters/query-builder-1
 import (
 	"halogenhq.dev/halogen/table"
 
@@ -17,5 +16,3 @@ func orderSegment(o *models.Order) *table.QueryBuilder {
 		table.NewRelationshipConstraint(&o.Items),
 	)
 }
-
-//#endregion tables/filters/query-builder-1

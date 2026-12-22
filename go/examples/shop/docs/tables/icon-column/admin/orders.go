@@ -2,7 +2,6 @@
 // (docs/tables/icon-column.md) that a panel's package holds.
 package admin
 
-//#region tables/icon-column/1
 import (
 	"context"
 	"time"
@@ -16,8 +15,7 @@ import (
 	"shop/policies"
 )
 
-// Orders lists each order's number beside its status, as an icon in the
-// status's color.
+// Orders shows each status as a colored icon.
 func Orders() *halogen.Resource[models.Order, models.User] {
 	return panels.NewResource[models.Order]().
 		Policy(halogen.Policy[models.Order, models.User]{
@@ -31,13 +29,16 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 			return form.New(form.NewTextInput(&o.Number).Required().MaxLength(20))
 		}).
 		Table(func(o *models.Order) *table.Table {
-			return table.New(
-				table.NewTextColumn(&o.Number).Searchable(),
-				table.NewIconColumn(&o.Status).
-					Icons(orderStatusIcons()...).
-					Colors(orderStatusColors()...),
-			)
+			return table.New(statusColumn(o))
 		})
+}
+
+//#region tables/icon-column/1
+
+func statusColumn(o *models.Order) *table.IconColumn {
+	return table.NewIconColumn(&o.Status).
+		Icons(orderStatusIcons()...).
+		Colors(orderStatusColors()...)
 }
 
 // orderStatusIcons are the icons of the order's statuses.
@@ -119,11 +120,9 @@ func NotedTable(o *models.Order) *table.Table {
 	)
 }
 
-// OverdueTable lists the orders by number, with the status of an open
-// order placed more than two days ago in red.
+// OverdueTable marks open orders older than two days in red.
 func OverdueTable(o *models.Order) *table.Table {
 	return table.New(
-		table.NewTextColumn(&o.Number).Searchable(),
 		//#region tables/icon-column/12
 		// An open order placed more than two days ago turns red.
 		table.NewIconColumn(&o.Status).

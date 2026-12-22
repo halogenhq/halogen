@@ -1,9 +1,9 @@
 {
   "title": "Docs",
   "pages": [
-    "---Start---",
+    "prologue",
     "getting-started",
-    "---Build---",
+    "tutorial",
     "panels",
     "resources",
     "forms",
@@ -11,15 +11,12 @@
     "infolists",
     "actions",
     "widgets",
-    "---Connect people and clients---",
-    "users-and-access",
-    "integrations",
-    "---Extend---",
-    "extending",
-    "---Verify and operate---",
-    "test-and-deploy",
-    "---Look up and maintain---",
-    "reference",
-    "upgrade"
+    "users",
+    "ai-and-api",
+    "customization",
+    "plugins",
+    "testing",
+    "production",
+    "reference"
   ]
 }

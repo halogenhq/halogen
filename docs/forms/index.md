@@ -1,68 +1,86 @@
 ---
-title: Forms
-description: Build a form from typed fields, follow a value through validation and choose a layout.
+title: Introduction
+description: Build a resource form and follow a field from the moment the form opens until the record is saved.
 type: explanation
 related:
-  - forms/field-basics
+  - forms/fields
   - forms/validation
-  - forms/expressions
-  - test-and-deploy/test-resources
+  - forms/conditional-fields
+  - forms/layout
 ---
 
-A resource form defines what users can enter on Create and change on Edit. Start with the values the record stores. Pick a field for each value, then decide which values a user may change.
+## Defining a form
+
+A resource uses the same form to create a record and to edit it. For example, the shop asks for a customer's name, email address, phone number and country.
 
 :::rust
-Pass the model's typed columns to field constructors in the resource's `form` method. Return the form with its components in reading order.
+You may define these fields in your resource's `form` method. Pass each field the column it writes, then give `components` the fields in the order you want them to appear:
 :::
 
 :::go
-Give the resource's `Form` callback a model probe. Pass pointers to its fields to the constructors. The panel resolves those pointers to columns at boot.
+Your resource's `Form` callback receives a model called a probe. Halogen uses pointers to its fields to find the columns when the panel starts.
+
+Pass each input a pointer to the field it edits. Give `form.New` the inputs in the order you want them to appear. The `panels` variable comes from your `panel.go`:
 :::
 
-::include[../../rust/examples/shop/docs/forms/src/index.rs#forms/index/2]{meta='title="src/admin/resources/customers.rs" preview="A customer’s edit form with Name, Email, Phone and Country inputs holding Ethan Carter’s details, the required ones marked with an asterisk."'}
+::include[../../rust/examples/shop/docs/forms/src/index.rs#forms/index/2]{meta='title="src/admin/resources/customers.rs" preview="A customer form showing Ethan Carter’s details, with an asterisk beside Name, Email and Country."'}
 
 ::include[../../go/examples/shop/docs/forms/index/admin/customers.go#forms/index/2]{meta='title="admin/customers.go"'}
 
-Use [Field basics](field-basics.md) for labels, initial values, conditions and actions. The [setter grammar](setters.md) applies throughout the panel.
+Your team may leave the phone number blank. If another customer already uses the email address, Halogen shows an error under Email.
 
-## Form state [#form-state]
+## How a form gets its values [#form-state]
 
-Consider a product SKU. You can show it in capitals when the form opens, reject a duplicate when the user leaves the field and clean up whitespace before saving. Each change belongs at a different point.
+When someone creates a record, the form starts with the [defaults you give its fields](fields.md#setting-a-default). On the edit page, Halogen fills the fields from the record instead.
 
-1. **Fill the form.** Create starts from defaults. Edit loads the record. A hydration hook can change a typed value before the field formats it for display.
-2. **React to input.** [Expressions](expressions.md) read current values in the browser. Use a live hook when a change needs the server, such as looking up a customer's country.
-3. **Prepare the submission.** Halogen checks which fields the user can write. It cleans text and converts displayed values to the values the rules should check.
-4. **Validate and save.** [Validation](validation.md) reports errors against the affected fields. A final transformation can change a validated value before the record is written.
+You may change a value as Halogen fills the form using :rust[`after_state_hydrated`]:go[`AfterStateHydrated`]. For example, the shop shows a product code stored as `aud-1001` in capitals:
 
-::include[../../rust/examples/shop/docs/forms/src/index/form_state.rs#forms/index/form-state-1]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/forms/src/index/form_state.rs#forms/index/form-state-1]{meta='title="src/admin/resources/products.rs" preview="A SKU input displaying AUD-1001 in capitals."'}
 
 ::include[../../go/examples/shop/docs/forms/index/form-state/admin/products.go#forms/index/form-state-1]{meta='title="admin/products.go"'}
 
-For changes that involve several fields, use [resource hooks](../resources/lifecycle-hooks.md). :rust[`mutate_before_fill`]:go[`MutateBeforeFill`] prepares Edit data. :rust[`mutate_before_create` and `mutate_before_save`]:go[`MutateBeforeCreate` and `MutateBeforeSave`] prepare the write.
+Opening the form leaves the stored code alone. When your team saves the form, it submits the code in capitals.
 
-A display transformation alone doesn't update the database. Pair the two directions when a field displays a different unit from the one the model stores. See [Transform values](expressions.md#transforming-values).
+This method receives the value in its column's type. If you also [format the value for display](conditional-fields.md), Halogen does that afterwards.
 
-Use [extra inputs](field-basics.md#extra-inputs) for a decision such as whether to email a confirmation. The hook can read it without adding a column to the order. Action modals can also collect typed input independently of a record.
+## Responding to changes
 
-[Drafts and autosave](drafts-and-autosave.md) covers interrupted edits. [Translatable fields](translatable-fields.md) covers records with a value for each language.
+Suppose your team marks an order as shipped. You may show the shipping date and require it as soon as they change the status. A [condition](conditional-fields.md) on the field tells the browser when to show it. The server checks the same condition again, so it refuses a shipped order without a date.
 
-## Fields
+If the answer depends on a database query, use a [live field](conditional-fields.md) to ask the server when the value changes. Or let your team decide when to run the query with a [form action](form-actions.md).
 
-- Collect [text, numbers and codes](text-input.md).
-- Choose from a [list](select.md) or find [related records](relationship-select.md).
-- Show [all choices together](checkbox-list.md) or edit a [boolean](toggle.md).
-- Pick [dates and times](date-time-picker.md), [ranges and colors](slider.md).
-- [Upload files](file-upload.md) or [edit formatted content and code](rich-editor.md).
-- Store [tags and key-value pairs](tags-input.md) or [repeat forms and blocks](repeater.md).
+## Locking the whole form
 
-## Layout
+Once an order is delivered or cancelled, you may want to keep it as it is. Pass a [condition](conditional-fields.md) to the form's :rust[`disabled_when`]:go[`DisabledWhen`] method:
 
-Start with [columns and groups](layout.md). Use [sections, tabs and steps](sections.md) when a user needs to work through a longer form.
+::include[../../rust/examples/shop/docs/forms/src/expressions.rs#forms/expressions/9]{meta='title="src/admin/resources/orders.rs"'}
 
-## Why the same declaration drives both sides
+::include[../../go/examples/shop/docs/forms/expressions/admin/orders.go#forms/expressions/9]{meta='title="admin/orders.go"'}
 
-If the user marks an order as shipped, the browser can ask for the shipping date immediately. The server must still check that condition when a request arrives without the date.
+The edit page checks the saved order. If the condition holds, your team may read every field but can't save the form. The create page is never locked.
 
-Like Filament, Halogen puts that condition on the field. A typed expression gives the browser and server the same rule to evaluate. A server callback can read a record or query a database, so the browser sends a request to run it. Choose an expression when the answer is already in the form.
+## Saving the form
 
-Keep permission decisions in [field authorization](../users-and-access/authorization.md). Verify allowed and rejected submissions with [form tests](../test-and-deploy/test-resources.md#forms).
+When your team submits the form, Halogen checks which fields they may change. It cleans the text and converts displayed values before it [validates the fields](validation.md). For example, you may check that a product code is unique after removing spaces around it.
+
+If the form passes validation, you may [change a value before saving it](conditional-fields.md). If you display a price in dollars and store cents, remember to convert it in both directions.
+
+For changes involving several fields, use [resource hooks](../resources/lifecycle-hooks.md). :rust[`mutate_before_fill`]:go[`MutateBeforeFill`] prepares the values for editing. Use :rust[`mutate_before_create`]:go[`MutateBeforeCreate`] before creating a record and :rust[`mutate_before_save`]:go[`MutateBeforeSave`] before updating one.
+
+You may also ask whether to email the customer a confirmation. An [extra input](fields.md#extra-inputs) lets a hook read that choice without adding a column to the order. An [action modal](../actions/modals.md) may collect its own input too.
+
+## Choosing fields
+
+The value you want to save helps you choose a field:
+
+- For a name, price or quantity, use a [text input](text-input.md). For notes, use a [textarea](textarea.md).
+- For one or more choices, use a [select](select.md), a [relationship select](relationship-select.md) or a [checkbox list](checkbox-list.md). A [toggle](toggle.md) is enough for yes or no.
+- For a delivery date, use a [date and time picker](date-time-picker.md). You may also offer a date range, a [slider](slider.md) or a [color picker](color-picker.md).
+- For longer content, you may [upload files](file-upload.md), [format text](rich-editor.md) or edit code.
+- For a collection, use [tags](tags-input.md), key-value pairs, a [repeater](repeater.md) or a builder with several kinds of blocks.
+
+## Arranging the form
+
+You may arrange fields in [columns and groups](layout.md). For a longer form, use [sections, tabs or steps](sections.md). If your team needs to leave a form unfinished, see [drafts and autosave](drafts-and-autosave.md).
+
+The [fields page](fields.md) covers labels, help and other methods fields share. You may also [translate a field](translatable-fields.md), [control who may edit it](../users/authorization.md) and [test both allowed and refused changes](../testing/resources.md).

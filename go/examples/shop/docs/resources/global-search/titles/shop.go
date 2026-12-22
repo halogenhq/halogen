@@ -1,5 +1,5 @@
 // Package admin holds the orders whose results lead to the list, of the page
-// "Global search" (docs/resources/global-search.md).
+// "Global Search" (docs/resources/global-search.md).
 package admin
 
 import (

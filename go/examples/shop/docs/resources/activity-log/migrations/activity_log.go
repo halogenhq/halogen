@@ -1,5 +1,5 @@
 // Package migrations creates the activity log's table as halogen:install
-// --activity-log writes it, of the page "Activity log"
+// --activity-log writes it, of the page "Activity Log"
 // (docs/resources/activity-log.md).
 package migrations
 

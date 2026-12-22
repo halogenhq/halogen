@@ -12,7 +12,8 @@ import (
 	arrange "shop/docs/users-and-access/login/customize-auth-pages/arrange"
 	network "shop/docs/users-and-access/login/customize-auth-pages/network"
 	notice "shop/docs/users-and-access/login/customize-auth-pages/notice"
-	reset "shop/docs/users-and-access/login/customize-auth-pages/reset"
+	resetcheck "shop/docs/users-and-access/password-reset/check"
+	reset "shop/docs/users-and-access/password-reset/pages"
 	"shop/models"
 	"shop/policies"
 )
@@ -89,4 +90,12 @@ func TestTheResetPagesShowTheShopsWords(t *testing.T) {
 	if len(password) != 3 || password[1].HelperText != "Choose a strong password." {
 		t.Errorf("the reset's form is %+v", password)
 	}
+}
+
+func TestAResetLinkIsAskedForFromTheOffice(t *testing.T) {
+	guest := client(t, adminPanel().PasswordResetPages(resetcheck.ForgotPassword(), reset.NewPassword())).Client.NewBrowser().WithoutRedirects()
+	request := map[string]any{"email": "staff@example.com"}
+
+	guest.WithIP("198.51.100.7").PostJSON("/admin/forgot-password", request).AssertInvalid("email")
+	guest.WithIP("203.0.113.10").From("/admin/forgot-password").PostJSON("/admin/forgot-password", request).AssertRedirect("/admin/forgot-password")
 }

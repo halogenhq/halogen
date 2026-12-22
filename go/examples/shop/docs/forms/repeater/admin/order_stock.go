@@ -16,7 +16,7 @@ import (
 func StockedItemsForm(o *models.Order) *form.Form {
 	return form.New(
 		form.NewHasManyRepeater(&o.Items).
-			Schema(orderItemFields).
+			Schema(stockedItemFields).
 			AfterCreate(func(ctx context.Context, item *models.OrderItem) error {
 				return restock(ctx, item.ProductID, -item.Quantity)
 			}).
@@ -24,6 +24,14 @@ func StockedItemsForm(o *models.Order) *form.Form {
 				return restock(ctx, item.ProductID, item.Quantity)
 			}),
 	)
+}
+
+func stockedItemFields(i *models.OrderItem) []form.Component {
+	return []form.Component{
+		form.NewSelect(&i.ProductID).Relationship(&i.Product, "name").Label("Product").Required(),
+		form.NewTextInput(&i.Quantity).Required().MinValue(1),
+		form.NewTextInput(&i.UnitPrice).Prefix("$").Required().MinValue(0),
+	}
 }
 
 func restock(ctx context.Context, productID int64, units int32) error {

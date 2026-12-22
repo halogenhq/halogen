@@ -125,14 +125,6 @@
         ],
         "tags": [
             {
-                "value": "1",
-                "label": "Wireless"
-            },
-            {
-                "value": "2",
-                "label": "Noise cancelling"
-            },
-            {
                 "value": "3",
                 "label": "Bestseller"
             },
@@ -141,12 +133,20 @@
                 "label": "Gift idea"
             },
             {
-                "value": "5",
-                "label": "Travel"
+                "value": "2",
+                "label": "Noise cancelling"
             },
             {
                 "value": "6",
                 "label": "Sport"
+            },
+            {
+                "value": "5",
+                "label": "Travel"
+            },
+            {
+                "value": "1",
+                "label": "Wireless"
             }
         ]
     }

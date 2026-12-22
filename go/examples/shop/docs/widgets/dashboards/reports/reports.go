@@ -31,6 +31,7 @@ func ReadReports() auth.Ability[models.User] {
 func ReportsDashboard() *halogen.Dashboard[models.User, struct{}] {
 	return panels.NewDashboard[struct{}]("reports").
 		Title("Reports").
+		NavigationLabel("Sales reports").
 		NavigationIcon(schema.IconChartLine).
 		NavigationGroup("Sales").
 		NavigationSort(3).

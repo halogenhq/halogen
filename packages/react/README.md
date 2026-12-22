@@ -1,6 +1,6 @@
 # @halogenhq/react
 
-[![npm](https://img.shields.io/npm/v/@halogenhq/react)](https://www.npmjs.com/package/@halogenhq/react) [![Docs](https://img.shields.io/badge/docs-halogenhq.dev-blue)](https://halogenhq.dev/docs/0.x/shared/javascript-core#react)
+[![npm](https://img.shields.io/npm/v/@halogenhq/react)](https://www.npmjs.com/package/@halogenhq/react) [![Docs](https://img.shields.io/badge/docs-halogenhq.dev-blue)](https://halogenhq.dev/docs/0.x/shared/javascript-packages#react)
 
 React renderer for Halogen, open-source admin panels for Laravel.
 
@@ -28,7 +28,7 @@ export default function StockLevel({ value }: CustomColumnProps<unknown, number>
 }
 ```
 
-Read the [package reference](https://halogenhq.dev/docs/0.x/shared/javascript-core#react). See how to draw a custom component in [Rust](https://halogenhq.dev/rust/docs/0.x/extending/custom-components#draw) and [Go](https://halogenhq.dev/go/docs/0.x/extending/custom-components#draw), or style the panel in [Rust](https://halogenhq.dev/rust/docs/0.x/extending/themes#style) and [Go](https://halogenhq.dev/go/docs/0.x/extending/themes#style).
+Read the [package reference](https://halogenhq.dev/docs/0.x/shared/javascript-packages#react). See how to draw a custom component in [Rust](https://halogenhq.dev/rust/docs/0.x/customization/custom-components#draw) and [Go](https://halogenhq.dev/go/docs/0.x/customization/custom-components#draw), or style the panel in [Rust](https://halogenhq.dev/rust/docs/0.x/customization/themes#style) and [Go](https://halogenhq.dev/go/docs/0.x/customization/themes#style).
 
 ## License
 

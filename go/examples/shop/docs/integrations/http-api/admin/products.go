@@ -5,14 +5,13 @@ import (
 	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/form"
 
-	"shop/admin"
 	"shop/models"
 )
 
-// Products lets the marketplace feed read its own shape of the catalog and
+// products lets the marketplace feed read its own shape of the catalog and
 // write the prices alone.
-func Products() *Resource[models.Product] {
-	return admin.Products().API(func(*models.Product) *api.Access {
+func products() *Resource[models.Product] {
+	return Products().API(func(*models.Product) *api.Access {
 		return api.NewReadAccess().
 			Update().
 			Representation(func(p *models.Product) ProductFeedItem {

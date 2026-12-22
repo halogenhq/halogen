@@ -2,6 +2,7 @@
 package tests
 
 import (
+	"strings"
 	"testing"
 
 	laravel "go.laravel.com"
@@ -10,6 +11,7 @@ import (
 	"go.laravel.com/notificationtest"
 
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 
 	shop "shop/admin"
 	"shop/database/factories"
@@ -45,7 +47,9 @@ func TestAMentionNotifiesTheAdmin(t *testing.T) {
 	halogentest.PostMessage(client.ActingAs(&staff).Client, "/admin/orders/"+order.Number,
 		halogentest.NewMessageInput("Can we ship this one today?").Mention(admin)).AssertCreated()
 
-	halogentest.AssertDiscussionNotified(t, notifications, admin)
+	halogentest.AssertDiscussionNotifiedWhere(t, notifications, admin, func(n schema.Notification) bool {
+		return strings.Contains(*n.Actions[0].URL, "/admin/orders/"+order.Number)
+	})
 }
 
 //#endregion panels/collaboration/discussions-7

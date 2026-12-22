@@ -1,0 +1,176 @@
+---
+title: Policies
+description: See every question that a policy may answer, and what Halogen does when you leave one out.
+type: reference
+related:
+  - users/authorization
+  - users/index
+  - resources/deleting-records
+  - testing/resources
+---
+
+## Introduction
+
+A policy holds your answers to what a user may do with one kind of record. Each question is called an ability. A resource with a model always needs four of them:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/policies.rs#users-and-access/policies/1]{meta='title="src/models/order.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/policies/admin/orders.go#users-and-access/policies/1]{meta='title="admin/orders.go"'}
+
+This page goes through every ability that Halogen knows. If you haven't written a policy before, start with the [authorization page](authorization.md). It also explains how to give a reason and how to limit the records.
+
+## Abilities of a resource [#resource-abilities]
+
+### Listing, creating, editing and deleting
+
+- :rust[`view_any`]:go[`ViewAny`] opens the list. It also decides whether the resource appears in the sidebar, in the search, and in the selects of other forms. A bulk action needs it too.
+- :rust[`create`]:go[`Create`] adds a record, also from the form of a select.
+- :rust[`update`]:go[`Update`] changes a record, also from an editable column of the table.
+- :rust[`delete`]:go[`Delete`] deletes a record. When a user deletes several, Halogen asks about each one.
+
+If you forget one of them, :rust[your application doesn't compile]:go[the panel fails to boot]. This way, no operation stays open by accident.
+
+A resource that [reads from another service](../resources/custom-data-sources.md) only needs :rust[`view_any`]:go[`ViewAny`], and the ones for what its store can do. :go[In a panel for guests, `GuestViewAny` may take the place of `ViewAny`.]
+
+### Reading a record, its history and the trash
+
+The other abilities are optional, and you add them when you need them. In this example, the staff can't open an archived product, and nobody may delete a product for good:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/policies.rs#users-and-access/policies/records]{meta='title="src/models/product.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/policies/admin/products.go#users-and-access/policies/records]{meta='title="admin/products.go"'}
+
+- :rust[`view`]:go[`View`] opens a record to read it. Without it, the users who may edit a record may also read it.
+- :rust[`view_activity`]:go[`ViewActivity`] shows the record's [history](../resources/activity-log.md). Without it, everyone who may read the record sees it.
+- :rust[`restore`]:go[`Restore`] and :rust[`force_delete`]:go[`ForceDelete`] take a record out of the trash, or remove it for good. You need both if your model uses [soft deletes](../resources/deleting-records.md).
+
+### Working with the whole list
+
+These abilities are about the list, so they don't receive a record:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/policies.rs#users-and-access/policies/lists]{meta='title="src/models/category.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/policies/admin/categories.go#users-and-access/policies/lists]{meta='title="admin/categories.go"'}
+
+- :rust[`reorder`]:go[`Reorder`] lets a user [drag the rows](../tables/reordering.md) into another order. You need it if the table is reorderable.
+- :rust[`export`]:go[`Export`] downloads the list as a [file](../resources/exporting.md). Without it, everyone who may see the list may export it. A user who can't see the list can't export it either way.
+- :rust[`import`]:go[`Import`] adds records from a [file](../resources/importing.md). Without it, the users who may create a record may import. If the import only updates records, the users who may see the list may run it.
+- :rust[`share_views`]:go[`ShareViews`] shares a [saved view](../tables/tabs-and-saved-views.md) with the team. Without it, nobody may share one.
+
+Importing also asks :rust[`create`]:go[`Create`] or :rust[`update`]:go[`Update`] for each row of the file.
+
+### Discussing a record
+
+If your team may [discuss a record](../panels/collaboration.md), you may choose who writes, and who looks after the messages:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/policies.rs#users-and-access/policies/discussions]{meta='title="src/models/order.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/policies/admin/discussions.go#users-and-access/policies/discussions]{meta='title="admin/orders.go"'}
+
+- :rust[`discuss`]:go[`Discuss`] posts a message or a reply. Without it, everyone who may read the record may write.
+- :rust[`moderate_discussion`]:go[`ModerateDiscussion`] edits and deletes the messages of others. Without it, nobody may.
+
+### Revoking a colleague's AI access
+
+If your users connect AI tools to the panel, an admin may see and revoke their [access tokens](../ai-and-api/access-tokens.md) and the AI tools that they connected. Add this ability to the policy of your users' resource:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/policies.rs#users-and-access/policies/revoke-ai-access]{meta='title="src/models/user.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/policies/admin/team.go#users-and-access/policies/revoke-ai-access]{meta='title="admin/team.go"'}
+
+Both are on the user's View page. Without :rust[`revoke_ai_access`]:go[`RevokeAIAccess`], nobody sees those of another user.
+
+### Letting guests read
+
+In a panel that is [open to guests](authorization.md#guest-access), :rust[`view_any` and `view` may take a user who is missing, as an `Option<&User>`]:go[use `GuestViewAny` and `GuestView` instead of `ViewAny` and `View`]. The other abilities always need a user who is logged in.
+
+## Access to pages
+
+A page of your own asks two questions: who may open it, and who may save its form.
+
+| Page | Open | Save |
+|---|---|---|
+| [Page with a form](../panels/custom-pages.md#access) | :rust[`policy`]:go[The function you pass to `NewPage`] | :rust[`authorize_submit`]:go[`SubmitFor`] |
+| [Page of a record](../resources/record-pages.md) | :rust[`policy`]:go[`VisibleFor`], after the resource's own check | :rust[`authorize_submit`]:go[`SubmitFor`] |
+| [Page with your own component](../panels/custom-pages.md) | :rust[`authorize`]:go[`Authorize`] | :rust[`authorize`]:go[`Authorize`] of each handler |
+| [Dashboard](../widgets/dashboards.md) | :rust[`authorize`]:go[`VisibleFor`] | |
+
+To open a page, a user must pass :rust[its `policy`, or the `authorize` method of a page with your own component. Users]:go[the function that you give to `NewPage`, or the page's `VisibleFor` or `Authorize` method. Users] who are refused don't see the page in the sidebar.
+
+To save the form, they must also pass :rust[`authorize_submit`]:go[`SubmitFor`]. If you leave it out, everyone who may open the page may save it. On the page of a record, the default is the users who may edit the record. A user who may open the page but not save it sees the form without being able to change it.
+
+A handler only runs for a user who may also open the page. The pages linked in the table show an example of each.
+
+A page with a discussion names its moderators with :rust[`moderate_discussion`]:go[`ModerateDiscussionFor`].
+
+## Access to actions
+
+An [action](../actions/index.md) asks its own :rust[`authorize`]:go[`Authorize`] method, not the resource's policy. The method receives the user and what the action works on:
+
+- An action on a row, or on a selection, receives each record.
+- An action in a form receives the record, or :rust[`None`]:go[`nil`] on the Create page.
+- An action of a page, a resource or the panel has no record.
+
+:rust[Which trait you implement decides this:]
+
+:::rust
+| Where the action is | Trait |
+|---|---|
+| A row | `Action` |
+| A selection, one record at a time | `BulkAction` |
+| A selection, all records together | `BulkCollectionAction` |
+| A form | `FormAction` |
+| A list, without a record | `ResourceAction` |
+| A page of your own | `PageAction` |
+| The panel, such as its user menu | `PanelAction` |
+| The rows, selections or lists of many resources | `PanelRecordAction`, `PanelBulkAction`, `PanelResourceAction` |
+:::
+
+The built-in actions, such as Edit and Delete, already ask the policy. If your own action needs the same answer, ask the policy too. This one empties the notes of an order, for the users who may edit it:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/policies.rs#users-and-access/policies/reuse]{meta='title="src/admin/actions/clear_notes.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/policies/admin/clear_notes.go#users-and-access/policies/reuse]{meta='title="admin/clear_notes.go"'}
+
+:::rust
+The `check` method of a resource asks for one record. Use `check_create` to ask whether a user may create one, and `check_export` whether they may export the list.
+:::
+
+## Access to other parts of the panel
+
+Many parts have a :rust[`visible_for`]:go[`VisibleFor`] method that takes an ability. A user who is refused doesn't see the part, and its data isn't sent to the browser:
+
+- [Fields](authorization.md#field-authorization), [columns](../tables/columns.md) and [entries](../infolists/entries.md)
+- [Links in actions](../actions/index.md) and in the [navigation](../panels/navigation.md)
+- [Widgets](../widgets/index.md)
+- [Render hooks](../customization/render-hooks.md)
+- The [assistant](../ai-and-api/assistant.md)
+
+Two features of the panel have a method of their own. :rust[`share_screens_for`]:go[`ShareScreensFor`] chooses who may share an [assistant screen](../ai-and-api/assistant-screens.md), and :rust[`activity_log_page`]:go[`ActivityLogPage`] chooses who may open the [activity log](../resources/activity-log.md).
+
+## Available methods
+
+You always need these:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| List | `view_any` | `ViewAny` | See the list. |
+| Create | `create` | `Create` | Add a record. |
+| Edit | `update` | `Update` | Change a record. |
+| Delete | `delete` | `Delete` | Delete a record. |
+
+These depend on what the resource offers:
+
+| Option | Rust | Go | Without it |
+|---|---|---|---|
+| Trash | `restore`, `force_delete` | `Restore`, `ForceDelete` | Needed with soft deletes. |
+| Order | `reorder` | `Reorder` | Needed for a reorderable table. |
+| View | `view` | `View` | Users who may edit may read. |
+| History | `view_activity` | `ViewActivity` | Users who may read may see it. |
+| Export | `export` | `Export` | Users who may list may export. They always need the list. |
+| Import | `import` | `Import` | Users who may create may import. If it only updates, users who may list may. |
+| Sharing views | `share_views` | `ShareViews` | Nobody. |
+| Writing | `discuss` | `Discuss` | Users who may read may write. |
+| Moderating | `moderate_discussion` | `ModerateDiscussion` | Nobody. |
+| AI access | `revoke_ai_access` | `RevokeAIAccess` | Nobody. |
+| Guests | `view_any`, `view` | `GuestViewAny`, `GuestView` | Guests see nothing. |

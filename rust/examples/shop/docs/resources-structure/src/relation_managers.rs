@@ -1,4 +1,4 @@
-//! The samples of docs/resources/relation-managers.md.
+//! The samples of docs/resources/managing-relationships.md and nested-resources.md.
 
 pub mod declare_register_manager {
     //#region resources/relation-managers/3
@@ -139,8 +139,8 @@ pub mod attach_existing_records_2 {
         Actions, AttachAction, BulkActions, DetachAction, DetachBulkAction,
     };
     use halogen::form::{Form, TextInput};
-    use halogen::relation_manager::{HeaderActions, RelationManagers};
-    use halogen::table::{IconColumn, Table, TextColumn};
+    use halogen::relation_manager::HeaderActions;
+    use halogen::table::{Table, TextColumn};
 
     use crate::models::Product;
 
@@ -155,22 +155,13 @@ pub mod attach_existing_records_2 {
 
         fn table(table: Table<Product>) -> Table<Product> {
             table.columns((
-                TextColumn::new(Product::name)
-                    .description(Product::sku)
-                    .searchable(),
+                TextColumn::new(Product::name).searchable(),
                 TextColumn::new(Product::stock).numeric(0),
-                IconColumn::join_row(Supply::preferred).boolean(),
-                TextColumn::join_row(Supply::lead_time_days).suffix(" days"),
             ))
         }
 
-        /// The team knows a product by its SKU as often as by its name.
         fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
-            actions.add_with::<AttachAction>(|attach| {
-                attach
-                    .preload()
-                    .search_columns([Product::sku, Product::name])
-            })
+            actions.add::<AttachAction>()
         }
 
         fn record_actions(actions: Actions<Self>) -> Actions<Self> {
@@ -181,35 +172,16 @@ pub mod attach_existing_records_2 {
             actions.add::<DetachBulkAction>()
         }
     }
-
-    #[halogen::resource(
-        model = Supplier,
-        policy = SupplierPolicy,
-        record_title_attribute = Supplier::name
-    )]
-    impl halogen::ResourceHooks for SupplierResource {
-        fn form(form: Form<Supplier>) -> Form<Supplier> {
-            form.components((TextInput::new(Supplier::name).required().max_length(255),))
-        }
-
-        fn table(table: Table<Supplier>) -> Table<Supplier> {
-            table.columns((TextColumn::new(Supplier::name).searchable(),))
-        }
-
-        fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
-            managers.add::<ProductsRelationManager>()
-        }
-    }
     //#endregion resources/relation-managers/5
 }
 
-pub mod pick_from_table {
-    use halogen::action::AttachAction;
-    use halogen::form::{Form, TextInput};
+pub mod store_details_about_a_link {
+    use halogen::action::{Actions, AttachAction, DetachAction, EditAction};
+    use halogen::form::{Form, TextInput, Toggle};
     use halogen::relation_manager::HeaderActions;
-    use halogen::table::{Table, TextColumn};
+    use halogen::table::{IconColumn, Table, TextColumn};
 
-    use super::attach_existing_records_2::Supplier;
+    use super::attach_existing_records_2::{Supplier, Supply};
     use crate::models::Product;
 
     #[halogen::relation_manager(
@@ -217,19 +189,180 @@ pub mod pick_from_table {
         record_title_attribute = Product::name
     )]
     impl halogen::RelationManagerHooks for ProductsRelationManager {
+        //#region resources/managing-relationships/join-row
+        fn table(table: Table<Product>) -> Table<Product> {
+            table.columns((
+                TextColumn::new(Product::name).searchable(),
+                IconColumn::join_row(Supply::preferred).boolean(),
+                TextColumn::join_row(Supply::lead_time_days).suffix(" days"),
+            ))
+        }
+
+        fn join_row_form(form: Form<Supply>) -> Form<Supply> {
+            form.components((
+                Toggle::new(Supply::preferred),
+                TextInput::new(Supply::lead_time_days)
+                    .min_value(0)
+                    .suffix("days"),
+            ))
+        }
+
+        fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
+            actions.add::<AttachAction>()
+        }
+
         fn form(form: Form<Product>) -> Form<Product> {
             form.components((TextInput::new(Product::name).required().max_length(255),))
         }
 
-        fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name).searchable(),))
+        fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+            actions.add::<EditAction>().add::<DetachAction>()
         }
+        //#endregion resources/managing-relationships/join-row
+    }
+}
+
+pub mod choose_records_to_attach {
+    use halogen::Width;
+    use halogen::action::AttachAction;
+    use halogen::relation_manager::HeaderActions;
+    use laravel::db::Builder;
+
+    use super::attach_existing_records_2::ProductsRelationManager;
+    use crate::models::{Product, ProductStatus, User};
+
+    pub mod search {
+        use super::*;
+
+        //#region resources/managing-relationships/search-columns
+        fn header_actions(
+            actions: HeaderActions<ProductsRelationManager>,
+        ) -> HeaderActions<ProductsRelationManager> {
+            actions.add_with::<AttachAction>(|attach| {
+                attach
+                    .preload()
+                    .search_columns([Product::sku, Product::name])
+            })
+        }
+        //#endregion resources/managing-relationships/search-columns
+    }
+
+    pub mod query {
+        use super::*;
+
+        //#region resources/managing-relationships/query
+        fn header_actions(
+            actions: HeaderActions<ProductsRelationManager>,
+        ) -> HeaderActions<ProductsRelationManager> {
+            actions.add_with::<AttachAction>(|attach| {
+                attach.query_with(|products: Builder<Product>, _user: &User| {
+                    products.filter(Product::status.eq(ProductStatus::Active))
+                })
+            })
+        }
+        //#endregion resources/managing-relationships/query
+    }
+
+    pub mod table {
+        use super::*;
 
         //#region resources/relation-managers/6
-        fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
-            actions.add_with::<AttachAction>(|attach| attach.pick_from_table())
+        fn header_actions(
+            actions: HeaderActions<ProductsRelationManager>,
+        ) -> HeaderActions<ProductsRelationManager> {
+            actions.add_with::<AttachAction>(|attach| {
+                attach.pick_from_table().modal_width(Width::FourExtraLarge)
+            })
         }
         //#endregion resources/relation-managers/6
+    }
+
+    pub mod duplicates {
+        use super::*;
+
+        //#region resources/managing-relationships/duplicates
+        fn header_actions(
+            actions: HeaderActions<ProductsRelationManager>,
+        ) -> HeaderActions<ProductsRelationManager> {
+            actions.add_with::<AttachAction>(|attach| attach.allow_duplicates())
+        }
+        //#endregion resources/managing-relationships/duplicates
+    }
+}
+
+pub mod associate_through_a_key {
+    use laravel::auth::policy;
+    use laravel::model::{HasMany, model};
+
+    use crate::models::User;
+
+    //#region resources/managing-relationships/associate
+    use halogen::action::{
+        Actions, AssociateAction, BulkActions, DissociateAction, DissociateBulkAction,
+    };
+    use halogen::form::{Form, TextInput};
+    use halogen::relation_manager::HeaderActions;
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::Order;
+
+    /// A member of the team, with the orders they took by phone.
+    #[model(table = "users")]
+    pub struct Teammate {
+        pub id: i64,
+        pub name: String,
+
+        #[has_many(foreign_key = "user_id")]
+        pub phone_orders: HasMany<Order>,
+    }
+
+    #[halogen::relation_manager(
+        relationship = Teammate::phone_orders,
+        foreign_key = Order::user_id,
+        record_title_attribute = Order::number
+    )]
+    impl halogen::RelationManagerHooks for PhoneOrdersRelationManager {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components((TextInput::new(Order::number).required().max_length(20),))
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns((
+                TextColumn::new(Order::number).searchable(),
+                TextColumn::new(Order::total).money("USD"),
+            ))
+        }
+
+        fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
+            actions.add::<AssociateAction>()
+        }
+
+        fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+            actions.add::<DissociateAction>()
+        }
+
+        fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+            actions.add::<DissociateBulkAction>()
+        }
+    }
+    //#endregion resources/managing-relationships/associate
+
+    pub struct TeammatePolicy;
+
+    #[policy]
+    impl TeammatePolicy {
+        pub fn view_any(_user: &User) -> bool {
+            true
+        }
+        pub fn create(_user: &User) -> bool {
+            true
+        }
+        pub fn update(_user: &User, _teammate: &Teammate) -> bool {
+            true
+        }
+        pub fn delete(_user: &User, _teammate: &Teammate) -> bool {
+            true
+        }
     }
 }
 
@@ -291,60 +424,263 @@ pub mod run_application_actions {
     //#endregion resources/relation-managers/7
 }
 
-pub mod arrange_count_managers {
-    //#region resources/relation-managers/8
-    use halogen::Badge;
-    use halogen::form::{Form, TextInput};
+pub mod create_in_a_slide_over {
+    use halogen::Width;
+    use halogen::action::CreateAction;
+    use halogen::form::{DateTimePicker, Form, TextInput};
+    use halogen::relation_manager::HeaderActions;
     use halogen::table::{Table, TextColumn};
 
     use crate::models::{Customer, Order};
 
     #[halogen::relation_manager(relationship = Customer::orders, record_title_attribute = Order::number)]
     impl halogen::RelationManagerHooks for OrdersRelationManager {
+        //#region resources/managing-relationships/slide-over
+        fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
+            actions.add_with::<CreateAction>(|create| {
+                create.slide_over().modal_width(Width::Large)
+            })
+        }
+        //#endregion resources/managing-relationships/slide-over
+
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components((
+                TextInput::new(Order::number).required().max_length(20),
+                TextInput::new(Order::total).prefix("$").required(),
+                TextInput::new(Order::shipping_country).required(),
+                DateTimePicker::new(Order::placed_at).required(),
+            ))
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns((
+                TextColumn::new(Order::number).prefix("#"),
+                TextColumn::new(Order::total).money("USD"),
+            ))
+        }
+    }
+}
+
+pub mod list_product_records {
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Order, OrderItem, Product, Tag};
+
+    #[halogen::relation_manager(relationship = Product::order_items)]
+    impl halogen::RelationManagerHooks for OrderItemsRelationManager {
+        fn form(form: Form<OrderItem>) -> Form<OrderItem> {
+            form.components((TextInput::new(OrderItem::quantity).required(),))
+        }
+
+        fn table(table: Table<OrderItem>) -> Table<OrderItem> {
+            table.columns((
+                TextColumn::relationship(OrderItem::order, Order::number).label("Order"),
+                TextColumn::new(OrderItem::quantity).numeric(0),
+            ))
+        }
+    }
+
+    #[halogen::relation_manager(relationship = Product::tags)]
+    impl halogen::RelationManagerHooks for TagsRelationManager {
+        fn form(form: Form<Tag>) -> Form<Tag> {
+            form.components((TextInput::new(Tag::name).required(),))
+        }
+
+        fn table(table: Table<Tag>) -> Table<Tag> {
+            table.columns((TextColumn::new(Tag::name),))
+        }
+    }
+}
+
+pub mod arrange_count_managers {
+    use halogen::form::{
+        DateTimePicker, Form, FormData, Operation, Rule, Rules, TextInput,
+    };
+    use halogen::relation_manager::{RelationGroup, RelationManagers};
+    use halogen::table::{Table, TextColumn};
+    use halogen::{Badge, Icon, Notification, Status};
+
+    use super::declare_register_manager::{
+        CustomerResource, OrdersRelationManager as Orders,
+    };
+    use super::list_product_records::{OrderItemsRelationManager, TagsRelationManager};
+    use crate::admin::resources::ProductResource;
+    use crate::models::{Customer, Order, OrderStatus, User};
+
+    pub mod order {
+        use super::*;
+
+        //#region resources/managing-relationships/several
+        fn relation_managers(
+            managers: RelationManagers<ProductResource>,
+        ) -> RelationManagers<ProductResource> {
+            managers
+                .add::<OrderItemsRelationManager>()
+                .add::<TagsRelationManager>()
+        }
+        //#endregion resources/managing-relationships/several
+    }
+
+    pub mod loading {
+        use super::*;
+
+        //#region resources/managing-relationships/eager
+        fn relation_managers(
+            managers: RelationManagers<ProductResource>,
+        ) -> RelationManagers<ProductResource> {
+            managers
+                .add_with::<OrderItemsRelationManager>(|items| items.eager())
+                .add_with::<TagsRelationManager>(|tags| tags.hidden_on(Operation::Edit))
+        }
+        //#endregion resources/managing-relationships/eager
+    }
+
+    pub mod group {
+        use super::*;
+
+        //#region resources/managing-relationships/group
+        fn relation_managers(
+            managers: RelationManagers<ProductResource>,
+        ) -> RelationManagers<ProductResource> {
+            managers.group(
+                RelationGroup::new("Catalog")
+                    .icon(Icon::Tags)
+                    .add::<OrderItemsRelationManager>()
+                    .add_with::<TagsRelationManager>(|tags| tags.eager()),
+            )
+        }
+        //#endregion resources/managing-relationships/group
+    }
+
+    pub mod form_tab {
+        use super::*;
+
+        //#region resources/managing-relationships/combine
+        fn relation_managers(
+            managers: RelationManagers<CustomerResource>,
+        ) -> RelationManagers<CustomerResource> {
+            managers.combine_with_form_tabs().add::<Orders>()
+        }
+        //#endregion resources/managing-relationships/combine
+    }
+
+    //#region resources/managing-relationships/title
+    #[halogen::relation_manager(
+        relationship = Customer::orders,
+        record_title_attribute = Order::number,
+        title = "Purchases",
+        icon = Icon::ShoppingBag
+    )]
+    //#endregion resources/managing-relationships/title
+    impl halogen::RelationManagerHooks for OrdersRelationManager {
+        //#region resources/relation-managers/8
         async fn badge(customer: &Customer) -> laravel::Result<Option<Badge>> {
             let orders = customer.orders().count().await?;
             Ok((orders > 0).then(|| Badge::new(orders)))
         }
-        fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required(),))
+        //#endregion resources/relation-managers/8
+
+        //#region resources/managing-relationships/visible
+        fn is_visible(customer: &Customer) -> bool {
+            customer.deleted_at.is_none()
         }
+        //#endregion resources/managing-relationships/visible
+
+        //#region resources/managing-relationships/rules
+        fn rules(_user: &User, _order: Option<&Order>) -> Rules<Order> {
+            Rules::new().field(Order::number, [Rule::not_one_of(["TEST"])])
+        }
+        //#endregion resources/managing-relationships/rules
+
+        //#region resources/managing-relationships/locked
+        async fn form_locked(order: &Order, _user: &User) -> Option<String> {
+            (order.status == OrderStatus::Delivered)
+                .then(|| "This order was delivered, so it can't change.".to_owned())
+        }
+        //#endregion resources/managing-relationships/locked
+
+        //#region resources/managing-relationships/hooks
+        async fn mutate_before_create(
+            data: &mut FormData<Order>,
+            _input: &(),
+            user: &User,
+        ) -> laravel::Result<()> {
+            data.insert(Order::user_id, user.id);
+            Ok(())
+        }
+
+        fn created_notification(order: &Order) -> Option<Notification> {
+            Some(
+                Notification::new(format!("Order {} added", order.number))
+                    .status(Status::Success),
+            )
+        }
+        //#endregion resources/managing-relationships/hooks
+
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components((
+                TextInput::new(Order::number).required().max_length(20),
+                TextInput::new(Order::total).required(),
+                TextInput::new(Order::shipping_country).required(),
+                DateTimePicker::new(Order::placed_at).required(),
+            ))
+        }
+
         fn table(table: Table<Order>) -> Table<Order> {
             table.columns((TextColumn::new(Order::number),))
         }
     }
-    //#endregion resources/relation-managers/8
+}
+
+pub mod count_nested_records {
+    use halogen::Badge;
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+
+    use super::declare_parent_relationship::{OrderItemPolicy, OrderResource};
+    use crate::models::{Order, OrderItem, User};
+
+    #[halogen::resource(
+        model = OrderItem,
+        policy = OrderItemPolicy,
+        parent = OrderResource,
+        parent_relationship = OrderItem::order
+    )]
+    impl halogen::ResourceHooks for OrderItemResource {
+        //#region resources/nested-resources/badge
+        async fn navigation_badge(
+            _user: &User,
+            order: &Order,
+        ) -> laravel::Result<Option<Badge>> {
+            let lines = order.items().count().await?;
+            Ok((lines > 0).then(|| Badge::new(lines)))
+        }
+        //#endregion resources/nested-resources/badge
+
+        fn form(form: Form<OrderItem>) -> Form<OrderItem> {
+            form.components((TextInput::new(OrderItem::quantity).required(),))
+        }
+
+        fn table(table: Table<OrderItem>) -> Table<OrderItem> {
+            table.columns((TextColumn::new(OrderItem::quantity),))
+        }
+    }
 }
 
 pub mod declare_parent_relationship {
+    use halogen::relation_manager::RelationManagers;
+    use halogen::{ResourcePage, SubNavigation};
+    use laravel::auth::policy;
+
+    use crate::models::{Order, OrderPolicy, User};
+
     //#region resources/relation-managers/nested-resources-1
     use halogen::form::{Form, Select, TextInput};
     use halogen::table::{Table, TextColumn};
-    use halogen::{Badge, SubNavigation};
-    use laravel::auth::policy;
 
-    use crate::models::{Order, OrderItem, OrderPolicy, Product, User};
+    use crate::models::{OrderItem, Product};
 
-    #[halogen::resource(
-        model = Order,
-        policy = OrderPolicy,
-        record_title_attribute = Order::number
-    )]
-    impl halogen::ResourceHooks for OrderResource {
-        fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required().max_length(20),))
-        }
-
-        fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
-        }
-
-        /// An order's pages: the order, its editing, and its lines.
-        fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self> {
-            pages.view().edit().resource::<OrderItemResource>()
-        }
-    }
-
-    /// The lines of an order, under the order's URL and breadcrumbs.
     #[halogen::resource(
         model = OrderItem,
         policy = OrderItemPolicy,
@@ -353,15 +689,6 @@ pub mod declare_parent_relationship {
         navigation_label = "Items"
     )]
     impl halogen::ResourceHooks for OrderItemResource {
-        /// The order's lines, counted on its Items item.
-        async fn navigation_badge(
-            _user: &User,
-            order: &Order,
-        ) -> laravel::Result<Option<Badge>> {
-            let lines = order.items().count().await?;
-            Ok((lines > 0).then(|| Badge::new(lines)))
-        }
-
         fn form(form: Form<OrderItem>) -> Form<OrderItem> {
             form.components((
                 Select::relationship(OrderItem::product_id, Product::name)
@@ -387,6 +714,56 @@ pub mod declare_parent_relationship {
             ))
         }
     }
+    //#endregion resources/relation-managers/nested-resources-1
+
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number
+    )]
+    impl halogen::ResourceHooks for OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components((TextInput::new(Order::number).required().max_length(20),))
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns((TextColumn::new(Order::number).searchable(),))
+        }
+
+        //#region resources/nested-resources/sub-navigation
+        fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self> {
+            pages.view().edit().resource::<OrderItemResource>()
+        }
+        //#endregion resources/nested-resources/sub-navigation
+
+        //#region resources/relation-managers/nested-resources-relation-manager
+        fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
+            managers.resource::<OrderItemResource>()
+        }
+        //#endregion resources/relation-managers/nested-resources-relation-manager
+    }
+
+    pub mod configured {
+        use halogen::form::Operation;
+
+        use super::*;
+
+        //#region resources/nested-resources/manager-options
+        fn relation_managers(
+            managers: RelationManagers<OrderResource>,
+        ) -> RelationManagers<OrderResource> {
+            managers.resource_with::<OrderItemResource>(|items| {
+                items.eager().hidden_on(Operation::Edit)
+            })
+        }
+        //#endregion resources/nested-resources/manager-options
+    }
+
+    //#region resources/nested-resources/url
+    pub fn items_url(order: &Order) -> laravel::Result<String> {
+        OrderItemResource::url(&order.number, ResourcePage::Index)
+    }
+    //#endregion resources/nested-resources/url
 
     /// The team changes an order's lines while it hasn't shipped.
     pub struct OrderItemPolicy;
@@ -407,67 +784,6 @@ pub mod declare_parent_relationship {
 
         pub fn delete(_user: &User, _item: &OrderItem) -> bool {
             true
-        }
-    }
-    //#endregion resources/relation-managers/nested-resources-1
-}
-
-pub mod list_in_a_manager {
-    use halogen::form::{Form, Select, TextInput};
-    use halogen::relation_manager::RelationManagers;
-    use halogen::table::{Table, TextColumn};
-
-    use super::declare_parent_relationship::OrderItemPolicy;
-    use crate::models::{Order, OrderItem, OrderPolicy, Product};
-
-    #[halogen::resource(
-        model = Order,
-        policy = OrderPolicy,
-        record_title_attribute = Order::number
-    )]
-    impl halogen::ResourceHooks for OrderResource {
-        fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required().max_length(20),))
-        }
-
-        fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
-        }
-
-        //#region resources/relation-managers/nested-resources-relation-manager
-        /// The order's lines under its form and its details, as its Items page lists them.
-        fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
-            managers.resource::<OrderItemResource>()
-        }
-        //#endregion resources/relation-managers/nested-resources-relation-manager
-    }
-
-    #[halogen::resource(
-        model = OrderItem,
-        policy = OrderItemPolicy,
-        parent = OrderResource,
-        parent_relationship = OrderItem::order,
-        navigation_label = "Items"
-    )]
-    impl halogen::ResourceHooks for OrderItemResource {
-        fn form(form: Form<OrderItem>) -> Form<OrderItem> {
-            form.components((
-                Select::relationship(OrderItem::product_id, Product::name)
-                    .label("Product")
-                    .required(),
-                TextInput::new(OrderItem::quantity).required().min_value(1),
-                TextInput::new(OrderItem::unit_price)
-                    .required()
-                    .min_value(0.0),
-            ))
-        }
-
-        fn table(table: Table<OrderItem>) -> Table<OrderItem> {
-            table.columns((
-                TextColumn::relationship(OrderItem::product, Product::name)
-                    .label("Product"),
-                TextColumn::new(OrderItem::quantity).numeric(0),
-            ))
         }
     }
 }

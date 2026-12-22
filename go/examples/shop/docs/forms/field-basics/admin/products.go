@@ -1,58 +1,22 @@
-// Package admin holds the samples of the page "Field basics"
-// (docs/forms/field-basics.md) that a panel's package holds.
+// Package admin holds the samples of the page "Fields"
+// (docs/forms/fields.md) that a panel's package holds.
 package admin
 
-//#region forms/field-basics/1
 import (
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
-	"halogenhq.dev/halogen/table"
 
 	"shop/models"
-	"shop/policies"
 )
 
-// Products is the catalog, whose form names each product, gives it the code
-// on the warehouse's shelf label and counts its stock.
-func Products() *halogen.Resource[models.Product, models.User] {
-	return panels.NewResource[models.Product]().
-		Policy(halogen.Policy[models.Product, models.User]{
-			ViewAny: policies.ViewAnyProducts,
-			Create:  policies.CreateProduct,
-			Update:  policies.UpdateProduct,
-			Delete:  policies.DeleteProduct,
-		}).
-		RecordTitleAttribute(func(p *models.Product) *string { return &p.Name }).
-		Form(func(p *models.Product) *form.Form {
-			return form.New(
-				form.NewTextInput(&p.Name).
-					Required().
-					MaxLength(255).
-					Autofocus().
-					Hint("Shown on the store").
-					HintIcon(schema.IconStore).
-					HintColor(schema.ColorInfo),
-				form.NewTextInput(&p.SKU).
-					Label("SKU").
-					Placeholder("AUD-HP-001").
-					HelperText("The code on the warehouse's shelf label.").
-					Required().
-					MaxLength(32).
-					BelowContent(form.NewCharacterCountSlot()),
-				form.NewTextInput(&p.Stock).
-					Default(0).
-					Suffix("units").
-					ColumnSpan(1),
-			)
-		}).
-		Table(func(p *models.Product) *table.Table {
-			return table.New(table.NewTextColumn(&p.Name).Searchable())
-		})
+func ProductCode(p *models.Product) *form.Form {
+	return form.New(
+		//#region forms/field-basics/1
+		form.NewTextInput(&p.SKU).Label("SKU").Required(),
+		//#endregion forms/field-basics/1
+	)
 }
-
-//#endregion forms/field-basics/1
 
 //#region forms/field-basics/3
 
@@ -141,14 +105,20 @@ func FocusedNameForm(p *models.Product) *form.Form {
 
 //#region forms/field-basics/30
 
-// GeneratedSlugForm offers a link beside the slug's label that fills it
-// from the product's name.
-func GeneratedSlugForm(p *models.Product) *form.Form {
-	return form.New(
-		form.NewTextInput(&p.Slug).HintAction(
-			action.NewSetClientAction("Generate from name", &p.Slug, &p.Name, schema.DeriveTransformSlug),
-		),
-	)
+func CopyCode(p *models.Product) *form.Form {
+	return form.New(form.NewTextInput(&p.SKU).PrefixAction(action.NewCopyClientAction("Copy SKU", &p.SKU)))
 }
 
 //#endregion forms/field-basics/30
+
+func ShelfLabel(p *models.Product) *form.Form {
+	return form.New(
+		//#region forms/fields/guidance
+		form.NewTextInput(&p.SKU).
+			Label("SKU").
+			AfterLabel(form.NewIconSlot(schema.IconStore)).
+			Hint("Warehouse").
+			HelperText(form.Markdown("Use the code on the **shelf label**.")),
+	//#endregion forms/fields/guidance
+	)
+}

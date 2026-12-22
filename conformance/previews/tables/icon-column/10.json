@@ -24,7 +24,7 @@
                     "toggleable": false,
                     "card": "meta",
                     "boolean": true,
-                    "falseColor": "gray"
+                    "falseColor": "danger"
                 }
             ],
             "filters": [],

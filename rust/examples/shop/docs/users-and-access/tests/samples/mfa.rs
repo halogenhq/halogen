@@ -1,4 +1,4 @@
-//! The test samples of docs/users-and-access/mfa.md.
+//! The test samples of docs/users/multi-factor-authentication.md.
 
 mod test_challenge {
     //#region users-and-access/mfa/6

@@ -64,7 +64,8 @@ it.each(Object.entries(scenes))('draws %s with no unknown component and no error
     const { unmount } = await act(async () => render(<SceneView scene={scene} />));
     // Let lazy components finish importing before checking the content, especially the first chart.
     await act(() => vi.dynamicImportSettled());
-    await waitFor(() => expect(document.body.textContent).not.toBe(''));
+    // An icon alone has a name in place of text.
+    await waitFor(() => expect(document.body.textContent || screen.queryAllByRole('img')).not.toHaveLength(0));
     expect(document.body.textContent).not.toContain(translations['forms.unknown_component']);
     if (isScene(scene, 'action')) {
         for (const action of scene.actions) {

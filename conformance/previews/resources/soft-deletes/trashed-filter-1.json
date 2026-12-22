@@ -1,0 +1,119 @@
+{
+    "resourcePage": "index",
+    "resource": {
+        "v": 1,
+        "slug": "products",
+        "modelLabel": "product",
+        "pluralModelLabel": "products",
+        "navigationLabel": "Products",
+        "recordRouteKeyName": "slug",
+        "recordTitleAttribute": "name",
+        "form": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": [
+                {
+                    "component": "TextInput",
+                    "maxLength": 255,
+                    "name": "name",
+                    "label": "Name",
+                    "required": true
+                }
+            ]
+        },
+        "table": {
+            "columns": [
+                {
+                    "component": "TextColumn",
+                    "name": "name",
+                    "label": "Name",
+                    "sortable": false,
+                    "searchable": true,
+                    "toggleable": false,
+                    "card": "title"
+                }
+            ],
+            "filters": [
+                {
+                    "component": "TrashedFilter",
+                    "name": "deleted",
+                    "label": "Deleted products",
+                    "alwaysOn": true
+                }
+            ],
+            "recordActions": [
+                {
+                    "group": [
+                        {
+                            "name": "delete",
+                            "label": "Delete",
+                            "icon": "trash",
+                            "color": "danger",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "restore",
+                            "label": "Restore",
+                            "icon": "rotate-ccw",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "force-delete",
+                            "label": "Force delete",
+                            "icon": "trash",
+                            "color": "danger",
+                            "requiresConfirmation": true,
+                            "modalWidth": "md"
+                        }
+                    ]
+                }
+            ],
+            "toolbarActions": [
+                {
+                    "name": "delete",
+                    "label": "Delete",
+                    "icon": "trash",
+                    "color": "danger",
+                    "requiresConfirmation": false,
+                    "deselectRecordsAfterCompletion": true
+                }
+            ],
+            "headerActions": [],
+            "createAnother": true,
+            "searchable": true,
+            "paginationPageOptions": [
+                10,
+                25,
+                50,
+                100
+            ],
+            "defaultPaginationPageOption": 10,
+            "maxSelectableRecords": 1000,
+            "filtersLayout": "aboveContent",
+            "filtersFormColumns": {
+                "default": 1,
+                "md": 2,
+                "2xl": 3,
+                "4xl": 4
+            },
+            "filtersFormWidth": "sm"
+        },
+        "formActionsAreSticky": true
+    },
+    "headerActions": [],
+    "records": [
+        {
+            "id": 2,
+            "name": "Pulse Sport Earbuds",
+            "slug": "pulse-sport-earbuds"
+        }
+    ],
+    "simple": false,
+    "props": {
+        "press": [
+            "Filters"
+        ]
+    }
+}

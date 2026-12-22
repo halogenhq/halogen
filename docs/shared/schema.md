@@ -1,53 +1,167 @@
 ---
 title: Schema
-description: Read versioned definitions, derive wire IDs and evaluate field conditions consistently with the server.
+description: Read the data that describes a resource, name things as the server does, and evaluate the conditions of a field.
 type: reference
 related:
-  - shared/pages
-  - shared/records
+  - shared/index
+  - shared/page-props
+  - shared/records-and-queries
   - shared/renderer-contract
 ---
 
-Load the [contract files](https://github.com/halogenhq/halogen/blob/main/contract/README.md) as JSON Schema 2020-12 documents under their filenames. Resolve `$ref` relative to the containing file. The files omit `$id`.
+## Introduction
 
-| In [schema.schema.json](https://github.com/halogenhq/halogen/blob/main/contract/v1/schema.schema.json) | Read |
+The schema is the part of a page that describes your resources, forms and tables. It says which columns a table has, which fields a form has, and when each of them shows. For example, this is a text field of a product:
+
+```json
+{
+  "component": "TextInput",
+  "name": "name",
+  "label": "Name",
+  "required": true,
+  "maxLength": 255
+}
+```
+
+The definitions are JSON Schema files in the [contract](https://github.com/halogenhq/halogen/tree/main/contract/v1). If you write TypeScript, you don't have to read them, because `@halogenhq/core` exports a type for each one.
+
+## Reading the contract files
+
+The files follow JSON Schema 2020-12. Load each one under its file name, and resolve every `$ref` from the file that holds it. The files have no `$id`.
+
+These are the files, with what each one defines:
+
+| File | Defines |
 |---|---|
-| `Resource`, `Page` | Slug, presentation and the forms, infolists, tables, actions or widgets the page uses |
-| `Component`, `Column`, `Filter` | The `component` tag selects a closed built-in definition or a registered extension |
-| `OpenComponent`, `OpenColumn`, `OpenFilter` | Host props, checked against the component's own schema. Reserve built-in names. |
+| `schema` | Resources, pages, fields, columns, filters, actions and widgets. |
+| `pages`, `shared` | The props of each page, and the props that every page has. |
+| `records`, `paginator`, `query` | Rows, pages of rows, and the state of a list. |
+| `flash`, `errors` | Messages after a save, and answers that report a problem. |
+| `uploads` | Where a file goes, and the answer to it. |
+| `broadcast` | The events that reach an open page. |
+| `catalog`, `icons` | Translated messages and icons. |
+| `assistant`, `screens` | The assistant's conversations and the screens it builds. |
+| `api` | The HTTP API. |
 
-Props use camelCase. Omission can mean the default applies. A repeater allows reordering unless `withoutReordering` is true. A table needs `reorderable` to enable it. Use `firstDayOfWeek` from 0 (Sunday) through 6. Hour steps range from 1 to 23, minute and second steps from 1 to 59. Grid counts, numeric spans, `lineClamp` and one-time code lengths start at 1.
+The [contract's README](https://github.com/halogenhq/halogen/blob/main/contract/README.md) explains how the files are written and how to change them.
 
-Check `required` separately from nullability. A guest must have `auth.user`, with value `null`.
+## Reading a component
+
+A resource or a page holds the forms, infolists, tables, actions and widgets that it uses. Each field, column and filter has a `component` property, which tells you what to draw.
+
+If the value is a built-in name, such as `TextInput`, the contract lists every property that the component may have. Any other name belongs to an application or a plugin. The contract calls these `OpenComponent`, `OpenColumn` and `OpenFilter`. Their own data is in `props`. The author of the component may describe it in a JSON Schema and [check it in a test](../customization/custom-components.md#testing-the-component). The server doesn't check it when it sends the page. A built-in name can't be used for a custom component.
+
+### Properties that are left out
+
+The server leaves out a property that has its default value. A flag is off when it is missing. For example, a table can only be reordered by hand if `reorderable` is there.
+
+Some features are on by default. Their flags start with `without`, so you turn the feature off when you see one. A repeater allows reordering unless `withoutReordering` is `true`.
+
+A missing property and a `null` don't mean the same thing. A guest still has an `auth.user`, and its value is `null`. The contract lists the properties that are always there under `required`.
+
+### Ranges of numbers
+
+A few properties accept only some numbers:
+
+| Property | Accepts |
+|---|---|
+| `firstDayOfWeek` | 0 for Sunday, through 6 for Saturday. |
+| Hour steps | 1 to 23. |
+| Minute and second steps | 1 to 59. |
+| Grid columns, numeric spans, `lineClamp`, the length of a one-time code | 1 or more. |
 
 ## Identifiers
 
-Start with the declared name without its namespace. Strip the corresponding `Page` or `Cluster` suffix. Split at characters other than letters and digits, before capitals following lowercase letters or digits, and before the last capital of an acronym followed by lowercase text.
+A resource, page, action or widget has an ID, which appears in URLs and in the schema. The server makes the ID from the name in the code, unless the developer sets one. Every language follows the same rule, so a panel keeps its URLs when it moves from one to another.
 
-Lowercase the words. Join them with hyphens for actions, widgets, pages and clusters. Pluralize the final word for resource slugs. `HTTPLog` becomes `http-logs`. Join with spaces for model labels and capitalize the plural words for navigation.
+The rule splits a name into words, and writes them in lowercase:
 
-IDs must match `^[a-z0-9]+(-[a-z0-9]+)*$` and be unique in scope. Supply an explicit ID if derivation fails. Label-derived keys can retain Unicode and change with the label. Check the [naming cases](https://github.com/halogenhq/halogen/blob/main/conformance/vectors/names.json).
+1. Take the name without its package. For a page or a cluster, remove `Page` or `Cluster` from its end.
+2. Split where there is anything but a letter or a digit.
+3. Split before a capital letter that follows a lowercase letter or a digit.
+4. In a row of capitals, split before the last one if a lowercase letter follows it.
 
-## Versioning
+These examples show the results:
 
-Resources and schema pages carry `"v": 1`. Match [package releases](support-policy.md) before 1.0. At the v1 freeze, optional additions remain compatible. Removing, renaming, requiring, narrowing or reinterpreting a property takes another schema version.
+| Name | Used as | Result |
+|---|---|---|
+| `OrderItem` | Resource | `order-items` |
+| `HTTPLog` | Resource | `http-logs` |
+| `MarkAsShipped` | Action | `mark-as-shipped` |
+| `ReportsPage` | Page | `reports` |
+| `OrderItem` | Label of the model | `order item` |
+
+A resource uses the plural of the last word. Actions, widgets, pages and clusters keep the name as it is. Labels join the words with spaces, and the menu shows the plural label with capital letters.
+
+An ID holds lowercase letters, digits and single hyphens. It must match `^[a-z0-9]+(-[a-z0-9]+)*$` and be the only one of its kind in its place. If a name can't become an ID, the application doesn't start until the developer sets one.
+
+Some keys come from a label and not from a name, such as the key of a tab. They keep letters of any language, as in `bài-viết`, and change when the label changes.
+
+The [naming cases](https://github.com/halogenhq/halogen/blob/main/conformance/vectors/names.json) list more names with their results.
+
+## Versioning [#versioning]
+
+The schemas of resources, of dashboards and of the pages that a developer built have a version in `v`, which is `1`. This is a part of a resource:
+
+```json
+{ "v": 1, "slug": "orders" }
+```
+
+Before Halogen 1.0, a minor release may change the contract without changing this number. Use the same release for the server and for the renderer, as the [support policy](../prologue/support-policy.md) explains.
+
+From 1.0, version 1 only grows. A release may add an optional property, and older renderers ignore it. Removing or renaming a property, requiring it, allowing fewer values or changing its meaning needs another version.
 
 ## Expressions [#expressions]
 
-Read a missing field as `null` and translations in the first content locale.
+An expression is a condition that both the browser and the server can check. A field may have one in `visibleWhen`, `hiddenWhen`, `requiredWhen` or `disabledWhen`. This one is true when the product has at least one unit in stock:
 
 ```json
-{"op":"gte","field":"stock","than":{"value":1}}
+{ "op": "gte", "field": "stock", "than": { "value": 1 } }
 ```
 
-| Operator | Test |
+`op` names the test, and `field` the field to read. A field that the form doesn't have counts as `null`. For a translatable field, read the text in the first content locale.
+
+These are the operators:
+
+| Operator | True when |
 |---|---|
-| `isTrue`, `filled` | Boolean true, or a value other than null, blank text or an empty collection |
-| `eq`, `isIn` | Compare `value` recursively or test each item against `values`. Compare numbers with decimal strings numerically. Two strings compare literally. |
-| `gt`, `gte`, `lt`, `lte` | Compare numbers or decimal strings, or ISO dates and timestamps without offsets. `than` holds `value` or `field`. Incompatible pairs fail. |
-| `contains`, `startsWith`, `countGt` | Case-sensitive substring, prefix or array length above `count` |
-| `and`, `or`, `not` | All or any of `exprs`, or the inverse of `expr` |
+| `isTrue` | The value is `true`. |
+| `filled` | The value isn't `null`, [blank text](#comparing-values), an empty list or an empty object. `false` and `0` are filled. |
+| `eq` | The value equals `value`. |
+| `isIn` | The value is one of `values`. For a list, one of its items is. |
+| `gt` | The value is greater than `than`. |
+| `gte` | The value is greater than `than`, or equal to it. |
+| `lt` | The value is less than `than`. |
+| `lte` | The value is less than `than`, or equal to it. |
+| `contains` | The text contains `value`. |
+| `startsWith` | The text starts with `value`. |
+| `countGt` | The list has more than `count` items. |
+| `and`, `or` | All, or any, of `exprs` are true. |
+| `not` | `expr` is false. |
 
-`filled` counts false and zero as filled. Blank text follows Unicode White_Space. A decimal string accepts an optional minus, digits and an optional fractional part. Dates compare at midnight. Timestamps accept optional seconds, up to nine fractional digits and an optional trailing `Z`.
+### Comparing values
 
-A failed `visibleWhen` or successful `hiddenWhen` hides the field. Evaluate `requiredWhen` and `disabledWhen` separately. Always exclude disabled fields. Exclude hidden fields unless `dehydratedWhenHidden` retains them. Repeat until stable. After one extra pass beyond the field count, disable and exclude [unsettled fields](https://github.com/halogenhq/halogen/blob/main/packages/core/src/expr.ts).
+The four comparisons take `than`, which holds a fixed `value` or the name of another `field`. For example, an end date must come after its start date:
+
+```json
+{ "op": "gt", "field": "ends_at", "than": { "field": "starts_at" } }
+```
+
+They compare numbers with numbers and dates with dates. If the two values are of different kinds, the test is false.
+
+- **Numbers.** A decimal may arrive as text, such as `"12.50"`. Compare it as a number, also in `eq` and `isIn`. The text may have a minus, digits and a decimal part.
+- **Lists and objects.** `eq` compares them item by item.
+- **Two texts.** `eq` and `isIn` compare them as they are, so `"1.0"` and `"1"` are different.
+- **Dates.** A date such as `2026-12-22` counts as midnight. A date with a time may have seconds with up to nine decimals, and a `Z` at the end. It can't have another offset.
+- **Text.** `contains` and `startsWith` tell capital letters from lowercase ones.
+- **Blank text.** A text is blank when it only has characters with the Unicode property `White_Space`. The `trim` method of JavaScript uses a slightly different set, so call `isBlankText` from core.
+
+### Applying the conditions of a form
+
+A field is hidden when its `visibleWhen` is false or its `hiddenWhen` is true. `requiredWhen` and `disabledWhen` don't hide it.
+
+A disabled field is never sent. A hidden field isn't sent either, unless it has `dehydratedWhenHidden`. A field that isn't sent counts as `null` for the other conditions, so hiding one field may hide another. Evaluate the form again until nothing changes.
+
+The conditions that hide or disable fields can't depend on each other in a circle. If they do, the application doesn't start, and the error names the fields. Your renderer still needs a limit, in case a form never settles. Stop after one round more than the form has fields. Then disable the fields that still change and leave them out. The server refuses such a save with a `422`.
+
+In core, `fieldState` evaluates the conditions of one field, and `createFormSession` applies them to the whole form. The shared cases for [expressions](https://github.com/halogenhq/halogen/blob/main/conformance/vectors/expr-cases.json) and for [whole forms](https://github.com/halogenhq/halogen/blob/main/conformance/vectors/field-state-cases.json) test them in every language.

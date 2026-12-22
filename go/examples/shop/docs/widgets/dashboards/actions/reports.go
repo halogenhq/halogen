@@ -4,7 +4,9 @@ package admin
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	halogenwidgets "halogenhq.dev/halogen/widgets"
 
+	"shop/admin/widgets"
 	"shop/models"
 )
 
@@ -13,9 +15,9 @@ import (
 func ReportsDashboard() *halogen.Dashboard[models.User, struct{}] {
 	return panels.NewDashboard[struct{}]("reports").
 		Title("Reports").
-		HeaderActions(action.NewPageAction(CancelUnpaidOrders{}))
+		VisibleFor(ReadReports).
+		HeaderActions(action.NewPageAction(CancelUnpaidOrders{})).
+		Widgets(halogenwidgets.New(widgets.RevenuePerWeek{}))
 }
 
 //#endregion widgets/dashboards/8
-
-var panels = halogen.For[models.User]()

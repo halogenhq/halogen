@@ -30,6 +30,7 @@ import (
 	"halogenhq.dev/halogen/table"
 
 	shop "shop/admin"
+	"shop/admin/plugins"
 	"shop/database/factories"
 	"shop/docs/extending/custom-components/admin"
 	"shop/models"
@@ -45,9 +46,62 @@ func TestThePanelBootsWithEachStockComponent(t *testing.T) {
 		"layout":           admin.Products().Form(admin.PricesForm),
 	} {
 		t.Run(name, func(t *testing.T) {
-			halogentest.AssertPanelBoots(t, admin.Panel().Resources(products))
+			halogentest.AssertPanelBoots(t, admin.Panel().Resources(products).
+				AssetModules(halogen.NewEmbeddedAssetModule(react.New(), "stock-parts", elements, "elements.js").
+					Components("StockLevel", "StockLevelEntry", "StockSlider", "ShelfTag")))
 		})
 	}
+}
+
+func TestThePanelBootsWithEachRelatedValue(t *testing.T) {
+	for name, products := range map[string]*halogen.Resource[models.Product, models.User]{
+		"default":        admin.Products().Form(admin.StockForm),
+		"columns":        admin.Products().Form(reorderForm).Table(admin.ReorderTable).Infolist(admin.ReorderInfolist),
+		"custom columns": admin.Products().Form(reorderForm).Table(admin.MarkedTable).Infolist(admin.MarkedInfolist),
+		"tags":           admin.Products().Form(admin.TagsForm),
+		"certificates":   admin.Products().Form(admin.CertificatesForm),
+	} {
+		t.Run(name, func(t *testing.T) {
+			halogentest.AssertPanelBoots(t, relatedPanel(products))
+		})
+	}
+	err := relatedPanel(admin.Products().Form(func(p *models.Product) *form.Form {
+		return form.New(form.NewRelatedCustomField[models.Product](&p.TagSlugs, "TagPicker", admin.TagSlugs{}))
+	})).Check()
+	if want := "the tag limit is 0"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("the boot error %v doesn't say %s", err, want)
+	}
+}
+
+func reorderForm(p *models.Product) *form.Form {
+	return form.New(form.NewRelatedCustomField[models.Product](&p.ReorderBelow, "StockAlertsReorderPoint", plugins.ReorderPoints{}))
+}
+
+func relatedPanel(products *halogen.Resource[models.Product, models.User]) *halogen.Panel[models.User] {
+	return halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
+		Resources(products, shop.Categories(), shop.Tags()).
+		AssetModules(halogen.NewEmbeddedAssetModule(react.New(), "related-values", elements, "elements.js").
+			Components("StockStepper", "StockAlertsReorderPoint", "TagPicker", "CertificatesInput", "ReorderMark", "ReorderMarkEntry"))
+}
+
+func TestTheTagPickerChecksAndSavesTheTagsItSearches(t *testing.T) {
+	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
+		o.Packages[len(o.Packages)-1] = relatedPanel(admin.Products().Form(admin.TagsForm))
+	}))
+	user, product := client.Create(factories.User), client.Create(factories.Product)
+	if err := db.Table("tags").Insert(client.Context(), db.Values{"name": "Zebra print", "slug": "zebra-print"}); err != nil {
+		t.Fatal(err)
+	}
+
+	found, err := admin.TagSlugs{}.Search(client.Context(), "ebra pr")
+	if err != nil || len(found) != 1 || found[0].Value != "zebra-print" {
+		t.Fatalf("the search found %v: %v", found, err)
+	}
+	edit := "/admin/products/" + product.Slug
+	editor := client.ActingAs(&user).Client.WithoutRedirects()
+	editor.PatchJSON(edit, map[string]any{"name": "Vase", "stock": 1, "tag_slugs": []string{"zebra-print"}}).AssertFound()
+	client.AssertDatabaseHas("product_tag", db.Values{"product_id": product.ID})
+	editor.PatchJSON(edit, map[string]any{"name": "Vase", "stock": 1, "tag_slugs": []string{"nowhere"}}).AssertUnprocessable()
 }
 
 func TestTheStockSliderKeepsWhatLiesBetweenItsThumbs(t *testing.T) {

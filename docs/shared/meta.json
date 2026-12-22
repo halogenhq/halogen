@@ -1,25 +1,16 @@
 {
-  "title": "Renderers and protocols",
+  "title": "Building a Renderer",
   "pages": [
     "index",
-    "---Wire contract---",
     "schema",
-    "pages",
-    "records",
+    "page-props",
+    "records-and-queries",
     "routes",
     "broadcasts",
-    "catalog",
-    "---Renderers---",
+    "catalog-and-icons",
     "renderer-contract",
-    "write-a-renderer",
     "element-contract",
-    "javascript-core",
-    "design-tokens",
-    "---Protocols---",
-    "assistant-protocol",
-    "---Project---",
-    "glossary",
-    "support-policy",
-    "contributing"
+    "javascript-packages",
+    "assistant-protocol"
   ]
 }

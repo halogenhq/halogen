@@ -1,4 +1,4 @@
-// Package models holds the samples for docs/users-and-access/tenancy.md.
+// Package models holds the samples for docs/users/tenancy.md.
 package models
 
 import (
@@ -19,6 +19,19 @@ type Coupon struct {
 	PercentOff int       `json:"percent_off"`
 	CreatedAt  time.Time `json:"created_at"`
 	UpdatedAt  time.Time `json:"updated_at"`
+}
+
+// Redemption is a coupon that a customer used, which belongs to the coupon's
+// store.
+type Redemption struct {
+	model.Model
+
+	ID            int64     `json:"id"`
+	CouponID      int64     `json:"coupon_id"`
+	CustomerEmail string    `json:"customer_email"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
+	Coupon        *Coupon   `json:"coupon,omitzero" model:"belongs_to"`
 }
 
 // Supplier delivers to the stores that it's linked to.

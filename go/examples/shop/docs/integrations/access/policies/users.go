@@ -1,4 +1,4 @@
-// Package policies holds the ability for "Give clients scoped access".
+// Package policies holds the ability for "Access Tokens".
 package policies
 
 //#region integrations/access/7
@@ -6,6 +6,8 @@ import (
 	"context"
 
 	"go.laravel.com/auth"
+
+	"halogenhq.dev/halogen"
 
 	"shop/models"
 )
@@ -21,5 +23,8 @@ func RevokeAIAccess(*models.User) auth.Ability[models.User] {
 		return auth.Deny("Only an admin revokes a colleague's AI access.")
 	}
 }
+
+// UserPolicy is what the resource of the users passes to Policy, beside its other abilities.
+var UserPolicy = halogen.Policy[models.User, models.User]{RevokeAIAccess: RevokeAIAccess}
 
 //#endregion integrations/access/7

@@ -200,3 +200,41 @@ pub mod record_an_actions_own_changes {
     }
     //#endregion resources/activity-log/reorder-point
 }
+
+pub mod leave_resource_out {
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Category, CategoryPolicy};
+
+    //#region resources/activity-log/without
+    #[halogen::resource(
+        model = Category,
+        policy = CategoryPolicy,
+        without_activity_log
+    )]
+    //#endregion resources/activity-log/without
+    impl halogen::ResourceHooks for CategoryResource {
+        fn form(form: Form<Category>) -> Form<Category> {
+            form.components((TextInput::new(Category::name).required().max_length(255),))
+        }
+
+        fn table(table: Table<Category>) -> Table<Category> {
+            table.columns((TextColumn::new(Category::name).searchable(),))
+        }
+    }
+}
+
+pub mod mask_a_secret {
+    use halogen::action;
+    use halogen::events::ActionChange;
+
+    pub fn rotated(old: String, key: String) -> laravel::Result<()> {
+        //#region resources/activity-log/secret
+        action::changed(
+            ActionChange::new("api_key", "Carrier API key", old, key).secret(),
+        )?;
+        //#endregion resources/activity-log/secret
+        Ok(())
+    }
+}

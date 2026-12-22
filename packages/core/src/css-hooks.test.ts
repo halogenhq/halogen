@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CHART_LABELS_HOOK, CSS_HOOKS, HOOK_STATE, type CssHook } from './css-hooks';
 
-const page = readFileSync(new URL('../../../docs/shared/design-tokens.md', import.meta.url), 'utf8');
+const page = readFileSync(new URL('../../../docs/customization/design-tokens.md', import.meta.url), 'utf8');
 
 // The words in backticks of a table's cell on the reference page.
 const words = (cell = '') => [...cell.matchAll(/`([^`]+)`/g)].map(([, word]) => word);
@@ -32,7 +32,7 @@ describe('the frozen CSS hooks', () => {
     it('mark by their presence the parts whose value the page leaves empty, and take its words elsewhere', () => {
         for (const { hook, value } of rows) {
             const { values } = hookOf(hook);
-            if (value === 'Empty') expect(values, hook).toBeUndefined();
+            if (value === '') expect(values, hook).toBeUndefined();
             else expect(values, hook).toBeDefined();
             if (Array.isArray(values)) expect([...values].sort(), hook).toEqual(words(value).sort());
         }

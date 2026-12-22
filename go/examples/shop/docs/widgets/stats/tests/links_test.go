@@ -14,7 +14,7 @@ import (
 
 	"shop/admin"
 	"shop/database/factories"
-	samples "shop/docs/widgets/stats/widgets"
+	samples "shop/docs/widgets/stats/admin"
 	"shop/models"
 	"shop/tests"
 )
@@ -44,6 +44,7 @@ func TestAStatLeadsToAResourcesListWithItsTabAndFilters(t *testing.T) {
 	for i, want := range []string{
 		"/admin/orders?tab=pending",
 		"/admin/products?filter%5Bstatus%5D=archived",
+		"/admin/products?filter%5Blow_stock%5D=true",
 	} {
 		if got := requestURI(t, overview.Stats[i].URL); got != want {
 			t.Errorf("the %s stat leads to %s, not %s", overview.Stats[i].Label, got, want)

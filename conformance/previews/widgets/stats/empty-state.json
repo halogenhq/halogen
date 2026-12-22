@@ -1,0 +1,22 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "StatsOverviewWidget"
+        }
+    ],
+    "data": {
+        "preview": {
+            "stats": [],
+            "emptyState": {
+                "heading": "No orders yet",
+                "description": "What the customer spends shows here.",
+                "icon": "shopping-cart",
+                "action": {
+                    "label": "New order",
+                    "url": "/admin/orders/create"
+                }
+            }
+        }
+    }
+}

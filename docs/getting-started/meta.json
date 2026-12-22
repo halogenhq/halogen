@@ -1,15 +1,11 @@
 {
-  "title": "Get started",
+  "title": "Getting Started",
   "pages": [
     "index",
     "installation",
+    "quickstart",
     "how-it-works",
     "coming-from-filament",
-    "coding-agents",
-    "---Tutorial---",
-    "tutorial",
-    "tutorial-orders",
-    "tutorial-actions",
-    "tutorial-ship"
+    "ai-coding-agents"
   ]
 }

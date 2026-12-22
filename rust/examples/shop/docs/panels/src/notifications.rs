@@ -92,27 +92,6 @@ pub mod place_messages {
     //#endregion panels/notifications/toasts-3
 }
 
-pub mod word_failed_request_messages {
-    //#region panels/notifications/toasts-4
-    use halogen::Panel;
-    use halogen_react::React;
-    use laravel::http::StatusCode;
-
-    use crate::models::User;
-    use crate::policies::AdminPolicy;
-
-    pub fn panel() -> Panel<User> {
-        Panel::new(AdminPolicy::view_panel)
-            .renderer::<React>()
-            .error_notification(
-                StatusCode::PAYLOAD_TOO_LARGE,
-                "Too large to save",
-                "Attach product photos under 5 MB.",
-            )
-    }
-    //#endregion panels/notifications/toasts-4
-}
-
 pub mod register_store_2 {
     //#region panels/notifications/database-3
     use halogen::Panel;
@@ -164,47 +143,6 @@ pub mod send_notification_user_2 {
                 .mark_as_read()])
     }
     //#endregion panels/notifications/database-5
-}
-
-pub mod queue_delivery_several_users {
-    //#region panels/notifications/database-6
-    use halogen::{Notification, Status};
-    use laravel::notification;
-
-    use crate::models::{Product, Role, User};
-
-    /// Tells every admin that `product` sold out.
-    pub async fn tell_sold_out(product: &Product) -> laravel::Result<()> {
-        let admins = User::query()
-            .filter(User::role.eq(Role::Admin))
-            .get()
-            .await?;
-        let sold_out = Notification::new(format!("{} sold out", product.name))
-            .status(Status::Danger);
-        notification::to(admins.as_slice()).queue(sold_out).await?;
-        Ok(())
-    }
-    //#endregion panels/notifications/database-6
-}
-
-pub mod queue_delivery_several_users_2 {
-    //#region panels/notifications/database-7
-    use halogen::{Notification, Status};
-
-    pub fn sold_out_notification() -> Notification {
-        Notification::new("Pulse Sport Earbuds sold out").status(Status::Danger)
-    }
-    //#endregion panels/notifications/database-7
-}
-
-pub mod queue_delivery_several_users_4 {
-    //#region panels/notifications/database-9
-    use halogen::{Notification, Status};
-
-    pub fn cancelled_notification() -> Notification {
-        Notification::new("Order #10263 was cancelled").status(Status::Danger)
-    }
-    //#endregion panels/notifications/database-9
 }
 
 pub mod read_refresh_messages {
@@ -282,22 +220,6 @@ pub mod send_durable_live_feedback {
     //#endregion panels/notifications/broadcast-2
 }
 
-pub mod send_durable_live_feedback_2 {
-    //#region panels/notifications/broadcast-3
-    use halogen::{Icon, Notification, NotificationAction, Status};
-
-    pub fn low_stock_notification() -> Notification {
-        Notification::new("Pulse Sport Earbuds is running low")
-            .body("5 left in stock.")
-            .status(Status::Warning)
-            .icon(Icon::Package)
-            .actions([NotificationAction::new("Restock")
-                .url("/admin/products/pulse-sport-earbuds/edit")
-                .mark_as_read()])
-    }
-    //#endregion panels/notifications/broadcast-3
-}
-
 pub mod address_several_recipients {
     //#region panels/notifications/broadcast-4
     use halogen::{Notification, Status};
@@ -318,16 +240,6 @@ pub mod address_several_recipients {
         Ok(())
     }
     //#endregion panels/notifications/broadcast-4
-}
-
-pub mod address_several_recipients_2 {
-    //#region panels/notifications/broadcast-5
-    use halogen::{Notification, Status};
-
-    pub fn sold_out_notification() -> Notification {
-        Notification::new("Pulse Sport Earbuds sold out").status(Status::Danger)
-    }
-    //#endregion panels/notifications/broadcast-5
 }
 
 pub mod usage {
@@ -391,16 +303,6 @@ pub mod background {
             .color(Color::Info)
     }
     //#endregion panels/notifications/reference-6
-}
-
-pub mod icon {
-    //#region panels/notifications/reference-7
-    use halogen::{Icon, Notification};
-
-    pub fn shipping_notification() -> Notification {
-        Notification::new("Order #10263 shipped").icon(Icon::Truck)
-    }
-    //#endregion panels/notifications/reference-7
 }
 
 pub mod icon_2 {
@@ -473,4 +375,73 @@ pub mod lifetime_2 {
         Notification::new("Saved.").duration(Duration::from_secs(10))
     }
     //#endregion panels/notifications/reference-13
+}
+
+pub mod queue_words_for_each {
+    //#region panels/notifications/queue-to-database
+    use halogen::{Notification, Status};
+
+    use crate::models::{Product, Role, User};
+
+    /// Tells every admin that `product` sold out.
+    pub async fn tell_sold_out(product: &Product) -> laravel::Result<()> {
+        let admins = User::query()
+            .filter(User::role.eq(Role::Admin))
+            .get()
+            .await?;
+        Notification::new(format!("{} sold out", product.name))
+            .status(Status::Danger)
+            .queue_to_database(admins.as_slice())
+            .await
+    }
+    //#endregion panels/notifications/queue-to-database
+}
+
+pub mod stop_polling {
+    use crate::models::{DatabaseNotification, User};
+    use crate::policies::AdminPolicy;
+    use halogen::Panel;
+    use halogen_react::React;
+    pub fn panel() -> Panel<User> {
+        //#region panels/notifications/without-polling
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .database_notifications::<DatabaseNotification>()
+            .without_database_notifications_polling()
+        //#endregion panels/notifications/without-polling
+    }
+}
+
+pub mod mark_from_action {
+    use halogen::{Notification, NotificationAction};
+    pub fn review_notification() -> Notification {
+        //#region panels/notifications/mark-actions
+        Notification::new("Order #10263 needs a second look").actions([
+            NotificationAction::new("Open order")
+                .url("/admin/orders/10263")
+                .mark_as_read(),
+            NotificationAction::new("Later").mark_as_unread().close(),
+        ])
+        //#endregion panels/notifications/mark-actions
+    }
+}
+
+pub mod dress_actions {
+    use halogen::{Color, Icon, Notification, NotificationAction};
+    pub fn cancelled_notification() -> Notification {
+        //#region panels/notifications/action-looks
+        Notification::new("Order #10263 was cancelled").actions([
+            NotificationAction::new("Refund")
+                .url("/admin/orders/10263/edit")
+                .button(),
+            NotificationAction::new("Print")
+                .url("/admin/orders/10263/print")
+                .open_url_in_new_tab()
+                .icon(Icon::Printer)
+                .icon_button()
+                .color(Color::Primary)
+                .tooltip("Print the order"),
+        ])
+        //#endregion panels/notifications/action-looks
+    }
 }

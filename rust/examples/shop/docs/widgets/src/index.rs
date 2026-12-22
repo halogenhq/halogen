@@ -49,7 +49,7 @@ pub mod compute_scoped_content {
 
 pub mod personal_heading {
     use crate::models::User;
-    use halogen::widgets::{Context, StatsOverviewWidget, Widget};
+    use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget};
     #[derive(Widget)]
     pub struct OrdersToShip;
     impl Widget for OrdersToShip {
@@ -57,9 +57,15 @@ pub mod personal_heading {
         type Filters = ();
         type Content = StatsOverviewWidget;
         async fn content(_: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
-            Ok(StatsOverviewWidget::new([]))
+            Ok(StatsOverviewWidget::new([
+                Stat::new("Pending", 7),
+                Stat::new("Processing", 6),
+            ]))
         }
         //#region widgets/index/write-a-widget-3
+        const DESCRIPTION: Option<&'static str> =
+            Some("Orders that haven't left the warehouse.");
+
         fn heading(context: &Context<'_, Self>) -> Option<String> {
             Some(format!("To ship, {}", context.user().name))
         }
@@ -152,26 +158,61 @@ pub mod cache_expensive_queries {
     //#endregion widgets/index/write-a-widget-8
 }
 
-pub mod place_content_beside_records {
-    //#region widgets/index/write-a-widget-9
-    use halogen::form::{Form, TextInput};
-    use halogen::table::{Table, TextColumn};
-    use halogen::widgets::{WidgetPage, Widgets};
+pub mod reserve_space {
+    //#region widgets/index/placeholder-height
+    use halogen::widgets::Widgets;
 
-    use crate::admin::widgets::OrdersByStatus;
-    use crate::models::{Order, OrderPolicy, User};
+    use crate::admin::widgets::RevenuePerWeek;
+    use crate::models::User;
 
-    #[halogen::resource(model = Order, policy = OrderPolicy)]
-    impl halogen::ResourceHooks for OrderResource {
-        fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required(),))
-        }
-        fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number),))
-        }
-        fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
-            widgets.add_with::<OrdersByStatus>(|widget| widget.on(WidgetPage::Index))
+    fn widgets(widgets: Widgets<User>) -> Widgets<User> {
+        widgets.add_with::<RevenuePerWeek>(|widget| widget.placeholder_height(400))
+    }
+    //#endregion widgets/index/placeholder-height
+}
+
+pub mod custom_display {
+    //#region widgets/index/custom-widget
+    use halogen::widgets::{Context, CustomWidget, Widget};
+    use serde::Serialize;
+
+    use crate::models::{Order, OrderStatus, User};
+
+    /// What the `PackingLine` component receives.
+    #[derive(Serialize)]
+    pub struct PackingLineData {
+        pending: u64,
+        processing: u64,
+    }
+
+    impl CustomWidget for PackingLineData {
+        const COMPONENT: &'static str = "PackingLine";
+        const WHEN_VISIBLE: bool = true;
+    }
+
+    #[derive(Widget)]
+    pub struct PackingLine;
+
+    impl Widget for PackingLine {
+        type User = User;
+        type Filters = ();
+        type Content = PackingLineData;
+
+        const HEADING: Option<&'static str> = Some("Packing line");
+
+        async fn content(
+            context: &Context<'_, Self>,
+        ) -> laravel::Result<PackingLineData> {
+            let with_status = |status: OrderStatus| {
+                context
+                    .scope::<Order>(Order::query())
+                    .filter(Order::status.eq(status))
+            };
+            Ok(PackingLineData {
+                pending: with_status(OrderStatus::Pending).count().await?,
+                processing: with_status(OrderStatus::Processing).count().await?,
+            })
         }
     }
-    //#endregion widgets/index/write-a-widget-9
+    //#endregion widgets/index/custom-widget
 }

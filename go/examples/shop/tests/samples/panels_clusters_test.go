@@ -15,6 +15,7 @@ import (
 	"shop/database/factories"
 	"shop/docs/panels/navigation/clusters/admin"
 	counts "shop/docs/panels/navigation/clusters/counts"
+	placed "shop/docs/panels/navigation/clusters/placed"
 	"shop/docs/panels/navigation/clusters/plugins"
 	subnav "shop/docs/panels/navigation/clusters/subnav"
 	"shop/models"
@@ -50,6 +51,7 @@ func TestTheStockCountJoinsTheCatalog(t *testing.T) {
 
 func TestTheSubNavigationAndCountsPanelsBoot(t *testing.T) {
 	halogentest.AssertPanelBoots(t, subnav.Panel())
+	halogentest.AssertPanelBoots(t, placed.Panel())
 	halogentest.AssertPanelBoots(t, shop.ForProducts(counts.Panel()).Resources(admin.Categories(), shop.Tags()))
 }
 

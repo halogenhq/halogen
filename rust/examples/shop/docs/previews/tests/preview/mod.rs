@@ -18,7 +18,8 @@ macro_rules! preview {
             }
 
             fn table(table: Table<$model>) -> Table<$model> {
-                $table(table)
+                let build = $table;
+                build(table)
             }
         }
         list_scene::<Preview>()

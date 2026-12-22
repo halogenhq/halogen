@@ -1,5 +1,5 @@
-// Package migrations holds the products table of the page "Build your first
-// resource" (docs/getting-started/tutorial.md).
+// Package migrations holds the products table of the page "Quickstart"
+// (docs/getting-started/quickstart.md).
 package migrations
 
 //#region getting-started/tutorial/quickstart-2

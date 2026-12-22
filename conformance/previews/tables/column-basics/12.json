@@ -17,13 +17,22 @@
             "columns": [
                 {
                     "component": "TextColumn",
+                    "name": "name",
+                    "label": "Name",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "title"
+                },
+                {
+                    "component": "TextColumn",
                     "name": "orders_count",
                     "label": "Orders count",
                     "sortable": false,
                     "searchable": false,
                     "toggleable": false,
                     "alignment": "end",
-                    "card": "title"
+                    "card": "meta"
                 }
             ],
             "filters": [],

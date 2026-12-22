@@ -1,0 +1,36 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "name": "name",
+                "label": "Name",
+                "required": false
+            },
+            {
+                "component": "TextInput",
+                "name": "slug",
+                "label": "Slug",
+                "required": true,
+                "deriveFrom": {
+                    "field": "name",
+                    "using": "slug"
+                }
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 1,
+        "name": "Aria Wireless Headphones",
+        "slug": "aria-wireless-headphones"
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

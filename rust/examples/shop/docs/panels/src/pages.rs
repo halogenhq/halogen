@@ -1,4 +1,4 @@
-//! The samples of docs/panels/pages.md.
+//! The samples of docs/panels/custom-pages.md.
 
 pub mod write_settings_page {
     //#region panels/pages/1
@@ -583,30 +583,17 @@ pub mod declare_page_handlers {
 }
 
 pub mod validate_query_parameters {
-    //#region panels/pages/custom-pages-2
     use std::future::Future;
 
     use halogen::PanelPage;
-    use halogen::custom::CustomPage;
+    use halogen::custom::{CustomPage, PageHandler};
     use halogen::i18n::Label;
     use laravel::auth::{Ability, Access};
-    use laravel::http::Query;
     use laravel::time::ToSpan;
-    use serde::Serialize;
 
+    use super::declare_page_handlers::{ScanToShipProps, ShipScanned, ShippedOrder};
     use crate::admin::resources::OrderResource;
     use crate::models::{Order, OrderPolicy, OrderStatus, User};
-
-    #[derive(Serialize)]
-    pub struct ScanToShipProps {
-        pub shipped: Vec<String>,
-    }
-
-    /// How far back the list of shipped orders goes, 12 hours unless the URL says.
-    #[laravel::query]
-    pub struct ScanQuery {
-        pub hours: Option<i64>,
-    }
 
     pub struct ScanToShipPage;
 
@@ -619,9 +606,18 @@ pub mod validate_query_parameters {
         }
     }
 
+    //#region panels/pages/scan-query
+    use laravel::http::Query;
+
+    /// How far back the list of shipped orders goes, 12 hours unless the address says.
+    #[laravel::query]
+    pub struct ScanQuery {
+        pub hours: Option<i64>,
+    }
+    //#endregion panels/pages/scan-query
+
     impl CustomPage for ScanToShipPage {
         type Props = ScanToShipProps;
-        type Query = Query<ScanQuery>;
 
         const COMPONENT: &'static str = "ScanToShip";
 
@@ -631,6 +627,9 @@ pub mod validate_query_parameters {
             Ability::check(OrderPolicy::view_any, Some(user), ())
         }
 
+        //#region panels/pages/custom-pages-2
+        type Query = Query<ScanQuery>;
+
         async fn props(
             user: &User,
             Query(query): Query<ScanQuery>,
@@ -639,13 +638,130 @@ pub mod validate_query_parameters {
             let orders = OrderResource::scoped_query(user)?
                 .filter(Order::status.eq(OrderStatus::Shipped))
                 .filter(Order::shipped_at.ge(laravel::now() - hours.hours()))
+                .order_by(Order::shipped_at.desc())
                 .get()
                 .await?;
-            // …
             Ok(ScanToShipProps {
-                shipped: orders.into_iter().map(|order| order.number).collect(),
+                shipped: orders
+                    .into_iter()
+                    .map(|order| ShippedOrder {
+                        number: order.number,
+                        shipping_country: order.shipping_country,
+                    })
+                    .collect(),
+                ship_url: ShipScanned::url()?,
             })
         }
+        //#endregion panels/pages/custom-pages-2
     }
-    //#endregion panels/pages/custom-pages-2
+}
+
+pub mod load_custom_page {
+    use super::declare_page_handlers::ScanToShipPage;
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+    use halogen::{AssetModule, Panel};
+    use halogen_react::React;
+    pub fn panel() -> Panel<User> {
+        //#region panels/pages/asset-module
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .custom_page::<ScanToShipPage>()
+            .asset_module(
+                AssetModule::new(React, "/build/halogen-extensions/extensions.js")
+                    .pages(["ScanToShip"]),
+            )
+        //#endregion panels/pages/asset-module
+    }
+}
+
+pub mod place_page {
+    use halogen::form::{Form, TextInput};
+    use halogen::{Icon, Input, Width};
+    use serde::{Deserialize, Serialize};
+
+    use crate::admin::Department;
+    use crate::policies::AdminPolicy;
+
+    #[derive(Input, Serialize, Deserialize)]
+    pub struct StoreSettings {
+        pub store_name: String,
+    }
+
+    //#region panels/pages/page-options
+    #[halogen::page(
+        policy = AdminPolicy::view_panel,
+        slug = "store",
+        title = "Store settings",
+        max_content_width = Width::ThreeExtraLarge,
+        navigation_label = "Store",
+        navigation_icon = Icon::Store,
+        navigation_group = Department::Catalog,
+        navigation_sort = 9,
+        without_activity_log
+    )]
+    //#endregion panels/pages/page-options
+    impl halogen::Page for SettingsPage {
+        fn components(form: Form<StoreSettings>) -> Form<StoreSettings> {
+            form.components((TextInput::new(StoreSettings::store_name).required(),))
+        }
+    }
+}
+
+pub mod add_page_widgets {
+    use halogen::form::Form;
+    use halogen::widgets::Widgets;
+
+    use crate::admin::widgets::{OrdersByStatus, ShopOverview};
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+
+    #[halogen::page(policy = AdminPolicy::view_panel)]
+    impl halogen::Page for ReportPage {
+        fn components(form: Form<()>) -> Form<()> {
+            form
+        }
+
+        //#region panels/pages/widgets
+        fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
+            widgets.add::<ShopOverview>()
+        }
+
+        fn footer_widgets(widgets: Widgets<User>) -> Widgets<User> {
+            widgets.add::<OrdersByStatus>()
+        }
+        //#endregion panels/pages/widgets
+    }
+}
+
+pub mod lead_elsewhere {
+    use halogen::form::{Form, TextInput};
+    use halogen::{ActionResult, Input, ResourcePage};
+    use serde::{Deserialize, Serialize};
+
+    use crate::admin::resources::ProductResource;
+    use crate::models::{ProductPolicy, User};
+
+    #[derive(Input, Serialize, Deserialize)]
+    pub struct Arrival {
+        pub name: String,
+    }
+
+    #[halogen::page(policy = ProductPolicy::create)]
+    impl halogen::Page for ReceiveStockPage {
+        fn components(form: Form<Arrival>) -> Form<Arrival> {
+            form.components((TextInput::new(Arrival::name).required(),))
+        }
+
+        //#region panels/pages/redirect
+        async fn submit(
+            _user: &User,
+            _arrival: Arrival,
+        ) -> laravel::Result<ActionResult> {
+            // …
+            Ok(ActionResult::success("Product received.")
+                .redirect(ProductResource::url(ResourcePage::Index)?))
+        }
+        //#endregion panels/pages/redirect
+    }
 }

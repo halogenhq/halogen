@@ -1,0 +1,101 @@
+{
+    "resource": {
+        "v": 1,
+        "slug": "team",
+        "modelLabel": "user",
+        "pluralModelLabel": "users",
+        "navigationLabel": "Users",
+        "recordRouteKeyName": "id",
+        "recordTitleAttribute": "name",
+        "form": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": [
+                {
+                    "component": "TextInput",
+                    "name": "name",
+                    "label": "Name",
+                    "required": true,
+                    "maxLength": 255
+                }
+            ]
+        },
+        "table": {
+            "columns": [
+                {
+                    "component": "TextColumn",
+                    "name": "name",
+                    "label": "Name",
+                    "sortable": false,
+                    "searchable": true,
+                    "toggleable": false,
+                    "card": "title"
+                },
+                {
+                    "component": "TextColumn",
+                    "name": "email",
+                    "label": "Email",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "meta"
+                }
+            ],
+            "filters": [],
+            "recordActions": [
+                {
+                    "name": "edit",
+                    "label": "Edit",
+                    "requiresConfirmation": false,
+                    "icon": "pencil"
+                },
+                {
+                    "name": "impersonate",
+                    "label": "Impersonate",
+                    "requiresConfirmation": false,
+                    "icon": "venetian-mask"
+                }
+            ],
+            "toolbarActions": [
+                {
+                    "name": "delete",
+                    "label": "Delete",
+                    "icon": "trash",
+                    "color": "danger",
+                    "requiresConfirmation": true,
+                    "modalWidth": "md",
+                    "deselectRecordsAfterCompletion": true
+                }
+            ],
+            "headerActions": [],
+            "createAnother": true,
+            "searchable": true,
+            "paginationPageOptions": [
+                10,
+                25,
+                50,
+                100
+            ],
+            "defaultPaginationPageOption": 10,
+            "maxSelectableRecords": 1000,
+            "filtersLayout": "dropdown",
+            "filtersFormColumns": {
+                "default": 1,
+                "md": 2,
+                "2xl": 3,
+                "4xl": 4
+            },
+            "filtersFormWidth": "sm"
+        }
+    },
+    "records": [
+        {
+            "id": 2,
+            "name": "Sam Rivera",
+            "email": "staff@example.com"
+        }
+    ],
+    "props": {}
+}

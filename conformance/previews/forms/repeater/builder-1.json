@@ -6,73 +6,53 @@
         },
         "components": [
             {
-                "component": "TextInput",
-                "maxLength": 255,
-                "name": "name",
-                "label": "Name",
-                "required": true
-            },
-            {
-                "component": "TextInput",
-                "required": true,
-                "name": "slug",
-                "label": "Slug"
-            },
-            {
                 "component": "Builder",
-                "blockIcons": true,
                 "name": "page",
                 "label": "Page",
                 "required": false,
-                "columnSpan": {
-                    "default": "full"
-                },
                 "default": [],
                 "blocks": [
                     {
                         "name": "banner",
                         "label": "Banner",
-                        "icon": "image",
-                        "maxItems": 1,
                         "columns": {
                             "default": 1
                         },
                         "children": [
                             {
                                 "component": "TextInput",
-                                "maxLength": 80,
                                 "name": "heading",
                                 "label": "Heading",
                                 "required": true
                             },
                             {
-                                "component": "Textarea",
-                                "rows": 2,
+                                "component": "TextInput",
                                 "name": "subheading",
                                 "label": "Subheading",
                                 "required": false,
-                                "nullable": true,
-                                "maxLength": 200
+                                "nullable": true
                             },
                             {
                                 "component": "FileUpload",
-                                "image": true,
                                 "name": "image",
                                 "label": "Image",
-                                "required": false
+                                "required": false,
+                                "image": true
                             }
                         ]
                     },
                     {
                         "name": "text",
                         "label": "Text",
-                        "icon": "type",
                         "columns": {
                             "default": 1
                         },
                         "children": [
                             {
                                 "component": "MarkdownEditor",
+                                "name": "content",
+                                "label": "Content",
+                                "required": true,
                                 "toolbarButtons": [
                                     [
                                         "bold",
@@ -96,35 +76,28 @@
                                         "undo",
                                         "redo"
                                     ]
-                                ],
-                                "name": "content",
-                                "label": "Content",
-                                "required": true,
-                                "hiddenLabel": true
+                                ]
                             }
                         ]
                     },
                     {
                         "name": "product",
                         "label": "Product",
-                        "icon": "package",
                         "columns": {
                             "default": 1
                         },
                         "children": [
                             {
                                 "component": "Select",
-                                "relationship": {
-                                    "titleAttribute": "name"
-                                },
                                 "name": "product_id",
                                 "label": "Product",
                                 "required": true,
-                                "searchable": true
+                                "relationship": {
+                                    "titleAttribute": "name"
+                                }
                             },
                             {
                                 "component": "TextInput",
-                                "maxLength": 80,
                                 "name": "note",
                                 "label": "Note",
                                 "required": false,
@@ -132,35 +105,21 @@
                             }
                         ]
                     }
-                ],
-                "maxItems": 20,
-                "addActionLabel": "Add a block",
-                "addBetween": true,
-                "collapsible": true
+                ]
             }
         ]
     },
     "operation": "edit",
     "record": {
         "id": 5,
-        "parent_id": 1,
         "name": "Headphones",
-        "slug": "headphones",
-        "color": "#1d4ed8",
-        "position": 0,
         "page": [
             {
                 "type": "banner",
                 "data": {
                     "heading": "Hear every detail",
-                    "subheading": "Headphones for the commute, the gym and the studio.",
+                    "subheading": "For the commute, the gym and the studio.",
                     "image": null
-                }
-            },
-            {
-                "type": "text",
-                "data": {
-                    "content": "Every pair ships with a **two-year warranty** and free returns."
                 }
             },
             {
@@ -178,6 +137,10 @@
                 {
                     "value": "1",
                     "label": "Aria Wireless Headphones"
+                },
+                {
+                    "value": "2",
+                    "label": "Pulse Sport Earbuds"
                 }
             ]
         }

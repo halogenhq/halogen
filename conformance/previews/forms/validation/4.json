@@ -1,0 +1,29 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "name": "name",
+                "label": "Name",
+                "required": true,
+                "maxLength": 255
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 2,
+        "name": "Audio"
+    },
+    "props": {
+        "optionLabels": {},
+        "errors": {
+            "name": "A top-level category has this name."
+        }
+    },
+    "options": {}
+}

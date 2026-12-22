@@ -29,6 +29,9 @@ func TestASelectionShipsItsOpenOrders(t *testing.T) {
 	if stored.Status != models.OrderStatusShipped {
 		t.Errorf("the pending order is %s", stored.Status)
 	}
+	if skipped := client.Find[models.Order](delivered.ID); skipped.Status != models.OrderStatusDelivered {
+		t.Errorf("the delivered order is %s", skipped.Status)
+	}
 }
 
 //#endregion test-and-deploy/test-actions/3

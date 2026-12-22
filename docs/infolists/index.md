@@ -1,49 +1,82 @@
 ---
-title: Infolists
-description: Choose what users see on a record’s View page, in a confirmation modal or alongside editable fields.
+title: Introduction
+description: Choose what your team reads on a record's View page, in a confirmation or beside the fields of a form.
 type: explanation
 related:
-  - infolists/entry-basics
-  - resources/pages
-  - actions/modals
-  - test-and-deploy/test-resources
-prerequisites:
-  - resources
+  - infolists/entries
+  - infolists/text-entry
+  - resources/viewing-records
+  - forms/sections
 filament: Infolist
 api:
   rust: halogen::entries::Infolist
   go: halogenhq.dev/halogen/entries.Infolist
 ---
 
-An infolist arranges read-only entries for one record. By default, a resource’s [View page](../resources/pages.md) shows its form read-only. Give the resource an infolist when reading the record calls for a different set of values or a different layout.
+## Introduction
 
-## What belongs on View
+An infolist shows one record for reading. Each value has a label, and nothing on the page can be edited. Each of these values is called an entry.
 
-In Shop, a catalog editor can find a product by name and correct its spelling. Someone checking a listing before publication needs the photos, status, category, price and stock together. Keep the name in the table and form. Declare the review layout in :rust[`ResourceHooks::infolist`]:go[`Resource.Infolist`].
+By default, a resource's [View page](../resources/viewing-records.md) shows the form with its fields locked. You may give the page an infolist when reading calls for other values or another layout.
 
-::include[../../rust/examples/shop/docs/infolists/src/index.rs#infolists/index/2]{meta='title="src/admin/resources/products.rs"'}
+For example, someone checks a product before the shop publishes it. They need the photos, the status, the category, the price and the stock on one page:
+
+::include[../../rust/examples/shop/docs/infolists/src/index.rs#infolists/index/2]{meta='title="src/admin/resources/products.rs" preview="Two overlapping photos of headphones above a green Active badge, the category Headphones, a price of $249.00 and 25 units in stock."'}
 
 ::include[../../go/examples/shop/docs/infolists/index/admin/products.go#infolists/index/2]{meta='title="admin/products.go"'}
 
-Choose the smallest place that gives the user enough context.
+The form and the table stay as they are. They only hold the product's name here, because that's all the team edits and searches for.
 
-- Use View to read the full summary. Group entries with the same [layout components](../forms/layout.md) as a form.
-- For a [confirmation](../actions/modals.md), pass an infolist to the record action’s :rust[`content`]:go[`Content`]. The modal shows it above the inputs. Use values on the record itself. Relationship entries and lazy sections need a separate loading step that the modal doesn’t support.
-- To show when an order was created while editing its number, put a [single entry beside the field](entry-basics.md#entries-in-forms).
+## Defining an infolist
 
-## Why entries are separate from fields
+:::rust
+Your resource's `infolist` method receives an `Infolist` for the model. Pass the entries to `components` in the order you want them to appear. You may pass up to 32 in one tuple, and a section or a grid counts as one.
 
-A field participates in validation and saving. An entry only reads a value. You can show a calculated margin without adding an input or accepting a margin from the browser.
+Each entry names the column it reads. The compiler checks that the column holds the right kind of value. For example, it accepts `money` on a price and rejects it on a name.
+:::
 
-When an entry reads related records, the panel checks the related resource’s :rust[`view_any`]:go[`ViewAny`] ability and applies its query scope. A user who can’t list those records receives none of them. Without a registered resource for the related model, the panel loads the relationship without those checks.
+:::go
+Pass a function to the resource's `Infolist` method. It receives an empty model, called a probe. Give `entries.New` the entries in the order you want them to appear.
 
-Halogen uses Filament’s entry names. The type of the value determines which formats apply. :rust[The compiler checks a typed column against its format.]:go[The panel resolves pointers on a model probe and checks their formats at boot.] For example, formatting an order number as a date fails even if the string looks like a date.
+A pointer such as `&p.Price` tells Halogen which field to read. When the panel registers, Halogen checks that the field holds the right kind of value. For example, it accepts `Date` on the day a sale starts and rejects it on a name.
+:::
 
-## Choose an entry
+You may arrange the entries in the [sections and tabs](../forms/sections.md) or the [grids and groups](../forms/layout.md) that a form uses. See [entries](entries.md#arranging-entries-in-columns) for the number of columns.
 
-Start with [Entry basics](entry-basics.md) for layout, access and actions.
+## How an entry differs from a field
 
-- [TextEntry](text-entry.md) formats amounts, dates and lists, including values from related records.
-- Use an [icon](icon-entry.md#icon-entry) for status, a [photo](icon-entry.md#image-entry) for a product or a [swatch](icon-entry.md#color-entry) for a color.
-- Show [source code](icon-entry.md#code-entry) when the text itself matters. Use [key-value pairs](icon-entry.md#key-value-entry) for specifications.
-- [RepeatableEntry](repeatable-entry.md) gives each order or address its own card or table row.
+A field takes part in validation and saving. An entry only reads a value, so the browser never sends one back. This lets you show a calculated margin without accepting a margin from the user.
+
+An entry can also read other records, such as the customer of an order. Halogen then checks the :rust[`view_any`]:go[`ViewAny`] ability of the related resource and applies its query scope. A user who can't list those records receives none of them.
+
+These checks come from the resource you register for the related model. Without one, Halogen loads the relationship as it is.
+
+## Where you may use an infolist
+
+- **The View page.** The whole infolist appears there, as in the example above.
+- **A table row.** Pass an infolist to the table's :rust[`expand`]:go[`Expand`] method, and each row [opens to show it](../tables/layout.md#expanding-a-row).
+- **A confirmation.** Pass :rust[an infolist]:go[a function that returns an infolist] to the :rust[`content`]:go[`Content`] method of a [record action](../actions/modals.md#showing-the-record). The modal shows it above the action's own fields. Only use values of the record itself, because a modal can't load relationships or lazy sections.
+- **A form.** You may place a [single entry between the fields](entries.md#using-an-entry-in-a-form), such as the date an order was placed.
+
+:::rust
+In a table or an action, start the infolist yourself with `Infolist::new()` and add the entries to it. If you want to check an infolist in a test, `to_schema` returns the description of it that the browser receives.
+:::
+
+## Choosing an entry
+
+Start with the [methods all entries share](entries.md), such as labels, links and access. Then choose an entry for each value:
+
+- For text, dates, amounts and lists, use a [text entry](text-entry.md). It can also show a related, calculated or loaded value.
+- For a status or a yes or no answer, use an [icon entry](icon-entry.md).
+- For photos, use an [image entry](image-entry.md).
+- For a color, use a [color entry](color-entry.md).
+- For JSON or a table of specifications, use a [code or key-value entry](code-and-key-value-entries.md).
+- For a customer's orders or addresses, use a [repeatable entry](repeatable-entry.md).
+
+## Available methods
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Infolist | `infolist` on the resource | `Infolist` on the resource | Give the View page its own layout. |
+| Entries | `Infolist::new`, `components` | `entries.New` | Start an infolist and add the entries in order. |
+| Columns | `columns` | `Columns`, `ResponsiveColumns` | Set how many columns the entries share. |

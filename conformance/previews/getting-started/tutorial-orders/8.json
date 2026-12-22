@@ -1,0 +1,168 @@
+{
+    "resource": {
+        "v": 1,
+        "slug": "customers",
+        "modelLabel": "customer",
+        "pluralModelLabel": "customers",
+        "navigationLabel": "Customers",
+        "recordRouteKeyName": "id",
+        "recordTitleAttribute": "name",
+        "form": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": [
+                {
+                    "component": "TextInput",
+                    "name": "name",
+                    "label": "Name",
+                    "required": true,
+                    "maxLength": 255
+                },
+                {
+                    "component": "TextInput",
+                    "name": "email",
+                    "label": "Email",
+                    "required": true,
+                    "type": "email"
+                },
+                {
+                    "component": "TextInput",
+                    "name": "phone",
+                    "label": "Phone",
+                    "required": false,
+                    "type": "tel",
+                    "maxLength": 32
+                },
+                {
+                    "component": "TextInput",
+                    "name": "country",
+                    "label": "Country",
+                    "required": true,
+                    "maxLength": 100
+                }
+            ]
+        },
+        "table": {
+            "columns": [
+                {
+                    "component": "TextColumn",
+                    "name": "name",
+                    "label": "Name",
+                    "sortable": true,
+                    "searchable": true,
+                    "toggleable": false,
+                    "card": "title",
+                    "description": "email"
+                },
+                {
+                    "component": "TextColumn",
+                    "name": "country",
+                    "label": "Country",
+                    "sortable": true,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "meta"
+                },
+                {
+                    "component": "TextColumn",
+                    "name": "orders_count",
+                    "label": "Orders",
+                    "sortable": true,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "meta"
+                },
+                {
+                    "component": "TextColumn",
+                    "name": "created_at",
+                    "label": "Customer since",
+                    "sortable": true,
+                    "searchable": false,
+                    "toggleable": false,
+                    "format": "date"
+                }
+            ],
+            "filters": [],
+            "recordActions": [
+                {
+                    "group": [
+                        {
+                            "name": "edit",
+                            "label": "Edit",
+                            "icon": "pencil",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "delete",
+                            "label": "Delete",
+                            "icon": "trash",
+                            "color": "danger",
+                            "requiresConfirmation": true,
+                            "modalWidth": "md"
+                        }
+                    ]
+                }
+            ],
+            "toolbarActions": [
+                {
+                    "name": "delete",
+                    "label": "Delete",
+                    "icon": "trash",
+                    "color": "danger",
+                    "requiresConfirmation": true,
+                    "modalWidth": "md",
+                    "deselectRecordsAfterCompletion": true
+                }
+            ],
+            "headerActions": [],
+            "createAnother": true,
+            "searchable": true,
+            "paginationPageOptions": [
+                10,
+                25,
+                50,
+                100
+            ],
+            "defaultPaginationPageOption": 10,
+            "maxSelectableRecords": 1000,
+            "filtersLayout": "dropdown",
+            "filtersFormColumns": {
+                "default": 1,
+                "md": 2,
+                "2xl": 3,
+                "4xl": 4
+            },
+            "filtersFormWidth": "sm"
+        },
+        "formActionsAreSticky": true
+    },
+    "records": [
+        {
+            "id": 2,
+            "name": "Ethan Carter",
+            "email": "ethan.carter@example.com",
+            "country": "United States",
+            "orders_count": 7,
+            "created_at": "2025-11-03T10:15:00Z"
+        },
+        {
+            "id": 3,
+            "name": "Poppy Turner",
+            "email": "poppy.turner@example.com",
+            "country": "United Kingdom",
+            "orders_count": 3,
+            "created_at": "2026-02-18T08:40:00Z"
+        },
+        {
+            "id": 9,
+            "name": "Hugo Fontaine",
+            "email": "hugo.fontaine@example.com",
+            "country": "France",
+            "orders_count": 5,
+            "created_at": "2026-05-27T14:05:00Z"
+        }
+    ],
+    "props": {}
+}

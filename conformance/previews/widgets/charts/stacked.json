@@ -1,0 +1,37 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "ChartWidget"
+        }
+    ],
+    "data": {
+        "preview": {
+            "type": "bar",
+            "labels": [
+                "Oct",
+                "Nov",
+                "Dec"
+            ],
+            "datasets": [
+                {
+                    "label": "Standard",
+                    "data": [
+                        141.0,
+                        158.0,
+                        182.0
+                    ]
+                },
+                {
+                    "label": "Express",
+                    "data": [
+                        69.0,
+                        86.0,
+                        119.0
+                    ]
+                }
+            ],
+            "stacked": true
+        }
+    }
+}

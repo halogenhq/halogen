@@ -1,4 +1,5 @@
-// Package admin holds the examples for "Edit records in the table".
+// Package admin holds samples of the page "Editable Columns"
+// (docs/tables/editable-columns.md).
 package admin
 
 //#region tables/editable-cells/1

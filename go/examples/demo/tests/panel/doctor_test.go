@@ -102,7 +102,7 @@ func TestTokensWithoutAPanelAreCounted(t *testing.T) {
 
 	client.Command("halogen:doctor --strict").
 		AssertExitCode(1).
-		AssertErrorOutputContains("2 personal access tokens have no panel, so every panel refuses them: give each token that should keep working to the path of the panel that issued it, as https://halogenhq.dev/go/docs/0.x/upgrade/0-5#token-panel shows")
+		AssertErrorOutputContains("2 personal access tokens have no panel, so every panel refuses them: give each token that should keep working to the path of the panel that issued it, as https://halogenhq.dev/go/docs/0.x/prologue/upgrade/0-5#token-panel shows")
 	client.Get("/admin/ready").AssertNoContent()
 }
 

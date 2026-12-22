@@ -1,56 +1,21 @@
-// Package admin holds the forms/checkbox-list examples for Go Shop.
+// Package admin holds the samples of the page "Toggle Buttons"
+// (docs/forms/toggle-buttons.md).
 package admin
 
-//#region forms/checkbox-list/toggle-buttons-1
 import (
-	"halogenhq.dev/halogen"
+	"context"
+
+	"go.laravel.com/auth"
+
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
-	"halogenhq.dev/halogen/table"
 
 	"shop/models"
-	"shop/policies"
 )
-
-var colors = map[string]schema.Color{
-	"draft": schema.ColorGray, "active": schema.ColorSuccess, "archived": schema.ColorWarning,
-}
-
-var icons = map[string]schema.Icon{
-	"draft": schema.IconPencil, "active": schema.IconCircleCheck, "archived": schema.IconArchive,
-}
-
-// Products returns the shop's product resource.
-func Products() *halogen.Resource[models.Product, models.User] {
-	return panels.NewResource[models.Product]().
-		Policy(halogen.Policy[models.Product, models.User]{
-			ViewAny: policies.ViewAnyProducts,
-			Create:  policies.CreateProduct,
-			Update:  policies.UpdateProduct,
-			Delete:  policies.DeleteProduct,
-		}).
-		RecordTitleAttribute(func(p *models.Product) *string { return &p.Name }).
-		Form(func(p *models.Product) *form.Form {
-			return form.New(
-				form.NewTextInput(&p.Name).Required().MaxLength(255),
-				form.NewTextInput(&p.Slug).DeriveFrom(&p.Name, schema.DeriveTransformSlug).Required().Unique(),
-				form.NewTextInput(&p.SKU).Label("SKU").Required().MaxLength(32).Unique(),
-				form.NewTextInput(&p.Price).Prefix("$").Required().MinValue(0),
-				form.NewTreeSelect(&p.CategoryID, &p.Category, "name", "parent_id").Required(),
-				form.NewToggleButtons(&p.Status).EnumOptions(models.ProductStatuses...).
-					Colors(colors).Icons(icons).Default(models.ProductStatusDraft).Grouped(),
-			)
-		}).
-		Table(func(p *models.Product) *table.Table {
-			return table.New(table.NewTextColumn(&p.Name).Searchable())
-		})
-}
-
-//#endregion forms/checkbox-list/toggle-buttons-1
 
 //#region forms/checkbox-list/toggle-buttons-3
 
-// OrderStatus builds the order form.
+// OrderStatus moves the order to any status.
 func OrderStatus(o *models.Order) *form.Form {
 	return form.New(
 		form.NewToggleButtons(&o.Status).EnumOptions(models.OrderStatuses...),
@@ -61,7 +26,7 @@ func OrderStatus(o *models.Order) *form.Form {
 
 //#region forms/checkbox-list/toggle-buttons-4
 
-// GiftWrap builds the order form.
+// GiftWrap asks whether the order is a gift.
 func GiftWrap(o *models.Order) *form.Form {
 	return form.New(
 		form.NewToggleButtons(&o.GiftWrap).Boolean().Grouped(),
@@ -76,7 +41,7 @@ var newsletterIcons = map[string]schema.Icon{
 	"new_arrivals": schema.IconSparkles, "offers": schema.IconBadgePercent, "back_in_stock": schema.IconPackageCheck,
 }
 
-// Newsletters builds the customer form.
+// Newsletters signs a customer up for any of the newsletters.
 func Newsletters(c *models.Customer) *form.Form {
 	return form.New(
 		form.NewToggleButtons(&c.Newsletters).EnumOptions(models.Newsletters...).Icons(newsletterIcons).Multiple(),
@@ -87,7 +52,11 @@ func Newsletters(c *models.Customer) *form.Form {
 
 //#region forms/checkbox-list/toggle-buttons-6
 
-// ColoredButtons builds the product form.
+var colors = map[string]schema.Color{
+	"draft": schema.ColorGray, "active": schema.ColorSuccess, "archived": schema.ColorWarning,
+}
+
+// ColoredButtons gives each status a color of its own.
 func ColoredButtons(p *models.Product) *form.Form {
 	return form.New(
 		form.NewToggleButtons(&p.Status).EnumOptions(models.ProductStatuses...).Colors(colors),
@@ -98,7 +67,11 @@ func ColoredButtons(p *models.Product) *form.Form {
 
 //#region forms/checkbox-list/toggle-buttons-7
 
-// StatusIcons builds the product form.
+var icons = map[string]schema.Icon{
+	"draft": schema.IconPencil, "active": schema.IconCircleCheck, "archived": schema.IconArchive,
+}
+
+// StatusIcons puts an icon before each status.
 func StatusIcons(p *models.Product) *form.Form {
 	return form.New(
 		form.NewToggleButtons(&p.Status).EnumOptions(models.ProductStatuses...).Icons(icons),
@@ -109,7 +82,7 @@ func StatusIcons(p *models.Product) *form.Form {
 
 //#region forms/checkbox-list/toggle-buttons-8
 
-// CompactChoices builds the customer form.
+// CompactChoices shows the icons alone, each named by its tooltip.
 func CompactChoices(c *models.Customer) *form.Form {
 	return form.New(
 		form.NewToggleButtons(&c.Newsletters).EnumOptions(models.Newsletters...).Icons(newsletterIcons).
@@ -121,7 +94,7 @@ func CompactChoices(c *models.Customer) *form.Form {
 
 //#region forms/checkbox-list/toggle-buttons-9
 
-// CarrierUpdates builds the order form.
+// CarrierUpdates leaves the delivered status to the carrier.
 func CarrierUpdates(o *models.Order) *form.Form {
 	return form.New(
 		form.NewToggleButtons(&o.Status).EnumOptions(models.OrderStatuses...).
@@ -133,7 +106,7 @@ func CarrierUpdates(o *models.Order) *form.Form {
 
 //#region forms/checkbox-list/toggle-buttons-10
 
-// GroupedStatus builds the product form.
+// GroupedStatus joins the buttons into one control.
 func GroupedStatus(p *models.Product) *form.Form {
 	return form.New(
 		form.NewToggleButtons(&p.Status).EnumOptions(models.ProductStatuses...).Grouped(),
@@ -144,7 +117,7 @@ func GroupedStatus(p *models.Product) *form.Form {
 
 //#region forms/checkbox-list/toggle-buttons-11
 
-// StatusColumns builds the order form.
+// StatusColumns shows the statuses in two columns.
 func StatusColumns(o *models.Order) *form.Form {
 	return form.New(
 		form.NewToggleButtons(&o.Status).EnumOptions(models.OrderStatuses...).Columns(2),
@@ -155,7 +128,7 @@ func StatusColumns(o *models.Order) *form.Form {
 
 //#region forms/checkbox-list/toggle-buttons-12
 
-// DownColumns builds the order form.
+// DownColumns fills the first column before the second.
 func DownColumns(o *models.Order) *form.Form {
 	return form.New(
 		form.NewToggleButtons(&o.Status).EnumOptions(models.OrderStatuses...).
@@ -167,11 +140,11 @@ func DownColumns(o *models.Order) *form.Form {
 
 //#region forms/checkbox-list/toggle-buttons-13
 
-// LargeChoices builds the product form.
+// LargeChoices makes the buttons easier to press.
 func LargeChoices(p *models.Product) *form.Form {
 	return form.New(
 		form.NewToggleButtons(&p.Status).EnumOptions(models.ProductStatuses...).
-			Size(schema.ActionSizeLG).FullWidth(),
+			Size(schema.ActionSizeLG),
 	)
 }
 
@@ -179,7 +152,7 @@ func LargeChoices(p *models.Product) *form.Form {
 
 //#region forms/checkbox-list/toggle-buttons-14
 
-// WideChoices builds the product form.
+// WideChoices stretches the buttons across the form.
 func WideChoices(p *models.Product) *form.Form {
 	return form.New(
 		form.NewToggleButtons(&p.Status).EnumOptions(models.ProductStatuses...).FullWidth(),
@@ -188,4 +161,32 @@ func WideChoices(p *models.Product) *form.Form {
 
 //#endregion forms/checkbox-list/toggle-buttons-14
 
-var panels = halogen.For[models.User]()
+//#region forms/checkbox-list/toggle-buttons-default
+
+// DraftFirst starts a product as a draft.
+func DraftFirst(p *models.Product) *form.Form {
+	return form.New(
+		form.NewToggleButtons(&p.Status).EnumOptions(models.ProductStatuses...).
+			Default(models.ProductStatusDraft),
+	)
+}
+
+//#endregion forms/checkbox-list/toggle-buttons-default
+
+//#region forms/checkbox-list/toggle-buttons-default-with
+
+// PublishedByOwner publishes the owner's product at once, and leaves a
+// staff member's for review.
+func PublishedByOwner(p *models.Product) *form.Form {
+	return form.New(
+		form.NewToggleButtons(&p.Status).EnumOptions(models.ProductStatuses...).
+			DefaultFunc(func(ctx context.Context) (models.ProductStatus, error) {
+				if auth.User[models.User](ctx).Role == models.RoleAdmin {
+					return models.ProductStatusActive, nil
+				}
+				return models.ProductStatusDraft, nil
+			}),
+	)
+}
+
+//#endregion forms/checkbox-list/toggle-buttons-default-with

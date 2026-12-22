@@ -1,5 +1,5 @@
 // Package admin holds the panel with its write defaults for
-// docs/panels/configuration.md.
+// docs/reference/panel-methods.md.
 package admin
 
 //#region panels/configuration/2

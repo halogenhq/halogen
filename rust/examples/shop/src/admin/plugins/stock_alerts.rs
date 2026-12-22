@@ -74,6 +74,7 @@ impl Plugin<User> for StockAlerts {
             .authenticated_routes(|route| {
                 route.get("/stock-alerts/low-stock", download);
             })
+            //#region extending/build-a-plugin/reorder-component
             .asset_module(
                 AssetModule::embedded(
                     CustomElements,
@@ -85,6 +86,7 @@ impl Plugin<User> for StockAlerts {
                 .stylesheets(["stock-alerts.css"])
                 .schema(1),
             )
+        //#endregion extending/build-a-plugin/reorder-component
     }
 
     /// Refuses to start with a threshold that no product could run below.

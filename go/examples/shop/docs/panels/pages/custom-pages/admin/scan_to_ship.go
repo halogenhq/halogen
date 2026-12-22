@@ -1,4 +1,4 @@
-// Package admin holds the packing station for docs/panels/pages.md.
+// Package admin holds the packing station for docs/panels/custom-pages.md.
 package admin
 
 import (

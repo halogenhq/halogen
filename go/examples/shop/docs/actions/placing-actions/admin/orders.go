@@ -1,4 +1,4 @@
-// Package admin holds the action samples for docs/actions/placing-actions.md.
+// Package admin holds the action samples for docs/actions/index.md.
 package admin
 
 //#region actions/placing-actions/1
@@ -22,7 +22,7 @@ func Orders(customers *halogen.Resource[models.Customer, models.User]) *halogen.
 		})
 
 	return orders().RecordActions(
-		action.NewActionGroup(action.NewRecordAction(MarkAsShipped{})).ButtonGroup(),
+		action.NewRecordAction(MarkAsShipped{}),
 		action.NewActionGroup(
 			action.NewActionGroup(openCustomer).Label("Customer"),
 			action.NewEditAction(),

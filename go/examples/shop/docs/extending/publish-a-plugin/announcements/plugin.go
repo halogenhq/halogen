@@ -1,4 +1,4 @@
-// Package announcements contains the examples for docs/extending/publish-a-plugin.md.
+// Package announcements contains the examples for docs/plugins/publish-a-plugin.md.
 package announcements
 
 //#region extending/publish-a-plugin/7

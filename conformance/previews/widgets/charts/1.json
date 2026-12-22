@@ -1,0 +1,63 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "ChartWidget",
+            "heading": "Revenue per week",
+            "description": "The last 16 weeks, cancelled orders excluded."
+        }
+    ],
+    "data": {
+        "preview": {
+            "type": "area",
+            "labels": [
+                "2026-08-31",
+                "2026-09-07",
+                "2026-09-14",
+                "2026-09-21",
+                "2026-09-28",
+                "2026-10-05",
+                "2026-10-12",
+                "2026-10-19",
+                "2026-10-26",
+                "2026-11-02",
+                "2026-11-09",
+                "2026-11-16",
+                "2026-11-23",
+                "2026-11-30",
+                "2026-12-07",
+                "2026-12-14"
+            ],
+            "datasets": [
+                {
+                    "label": "Revenue",
+                    "data": [
+                        2180.0,
+                        2253.0,
+                        2513.0,
+                        3338.0,
+                        3010.0,
+                        3317.0,
+                        2984.0,
+                        3252.0,
+                        4100.0,
+                        3798.0,
+                        3733.0,
+                        3954.0,
+                        5127.0,
+                        4041.0,
+                        4552.0,
+                        3120.0
+                    ]
+                }
+            ],
+            "interval": "week",
+            "partial": true,
+            "curve": "smooth",
+            "yAxis": {
+                "currency": "USD",
+                "decimalPlaces": 0
+            }
+        }
+    }
+}

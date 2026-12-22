@@ -1,241 +1,330 @@
 ---
 title: Notifications
-description: Show feedback after a save, keep messages in the bell or reach a user's open tabs.
+description: Show a message after an action, keep messages for a user and reach the tabs they have open.
 type: how-to
 related:
   - panels/realtime
   - panels/languages
-  - actions/results
-  - shared/routes
+  - actions/results-and-undo
+  - production/queues-and-files
 filament: Notification
 api:
   rust: halogen::Notification
   go: halogenhq.dev/halogen.Notification
 ---
 
-Use a toast for the person making a change, the bell for a message to keep and a broadcast to reach open tabs.
+## Introduction
 
-## Toasts
+A notification is a short message for the user. You create one with a title:
 
-Return :rust[`ActionResult::success` or `ActionResult::danger`]:go[`action.Success` or `action.Danger`] for a short outcome. Use :rust[`ActionResult::notify`]:go[`action.Notify`] for a complete notification.
+::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/reference-1]{meta='title="src/notifications/saved.rs" preview="An info toast titled Saved."'}
+
+::include[../../go/examples/shop/docs/panels/notifications/reference/notifications/saved.go#panels/notifications/reference-1]{meta='title="notifications/saved.go"'}
+
+There are three ways to deliver it:
+
+- **As a toast**, for the person whose click caused it. It appears in a corner and goes away by itself.
+- **To the bell**, for a message the user should find later. Halogen keeps it in your database until they remove it.
+- **To open tabs**, for something that just happened. The user sees a toast in every tab they have open.
+
+The next sections explain each way. How the message looks is the same for all of them, and you may read about it [further down](#options).
+
+## Showing a toast [#toasts]
+
+### After an action
+
+Most toasts come from an [action](../actions/index.md). Return one with :rust[`ActionResult::success`]:go[`action.Success`], or with :rust[`ActionResult::danger`]:go[`action.Danger`] if something went wrong:
 
 ::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/toasts-1]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/notifications/toasts/admin/mark_as_shipped.go#panels/notifications/toasts-1]{meta='title="admin/mark_as_shipped.go"'}
 
-From a hook or handler call :rust[`send`]:go[`Send`] inside the panel request. The next page receives the request's toasts together in send order.
+If you need more than a title, pass a whole notification to :rust[`ActionResult::notify`]:go[`action.Notify`].
+
+### From other code
+
+In a hook or a handler, use the :rust[`send`]:go[`Send`] method. In this example, someone saves a product that has no stock left:
 
 ::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/toasts-2]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/notifications/toasts/admin/products.go#panels/notifications/toasts-2]{meta='title="admin/products.go"'}
 
-Move the stack from the bottom end with :rust[`notifications_position`]:go[`NotificationsPosition`]. Choose top or bottom and start, center or end. Start and end follow the reading direction.
+You may send several during one request. They appear on the next page, in the order you sent them. Outside a request of the panel, such as in a queued job, there is no page to show it on, so :rust[`send`]:go[`Send`] does nothing. Use the bell or a broadcast there.
+
+When a save fails, Halogen shows a toast by itself. You may [change its text](index.md#errors). Validation errors appear on the fields instead.
+
+### Moving the toasts
+
+Toasts appear at the bottom of the page, at the end of the line: on the right in English, and on the left in Arabic. You may move them using :rust[`notifications_position`]:go[`NotificationsPosition`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/toasts-3]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/notifications/toasts/admin/panel.go#panels/notifications/toasts-3]{meta='title="admin/panel.go"'}
 
-Customize [failed requests](index.md#errors) separately. Field validation keeps its own errors.
+Choose the top or the bottom, and the start, the center or the end.
 
-::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/toasts-4]{meta='title="src/admin/mod.rs"'}
+## Designing a notification [#options]
 
-::include[../../go/examples/shop/docs/panels/notifications/toasts/errors/panel.go#panels/notifications/toasts-4]{meta='title="admin/panel.go"'}
+### Status
 
-## Database notifications [#database]
+The status gives a notification its icon and color. By default it is an info message, and you may change that using :rust[`status`]:go[`Status`]. Use success for something that worked:
+
+::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/reference-2]{meta='preview="A success toast titled Order #10263 shipped."'}
+
+::include[../../go/examples/shop/docs/panels/notifications/reference/notifications/shipped.go#panels/notifications/reference-2]{meta='title="notifications/shipped.go"'}
+
+Use warning for something that needs attention soon:
+
+::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/reference-3]{meta='preview="A warning toast titled Pulse Sport Earbuds is out of stock."'}
+
+::include[../../go/examples/shop/docs/panels/notifications/reference/notifications/out_of_stock.go#panels/notifications/reference-3]{meta='title="notifications/out_of_stock.go"'}
+
+And danger for something that failed:
+
+::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/reference-4]{meta='preview="A danger toast titled Order #10263 could not be shipped."'}
+
+::include[../../go/examples/shop/docs/panels/notifications/reference/notifications/shipping_failed.go#panels/notifications/reference-4]{meta='title="notifications/shipping_failed.go"'}
+
+### Body
+
+You may add more text below the title using :rust[`body`]:go[`Body`]:
+
+::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/reference-5]{meta='preview="An info toast titled Stock received with the body Added 20 units of Pulse Sport Earbuds."'}
+
+::include[../../go/examples/shop/docs/panels/notifications/reference/notifications/stock.go#panels/notifications/reference-5]{meta='title="notifications/stock.go"'}
+
+If part of the text should stand out, use :rust[`markdown_body`]:go[`MarkdownBody`] instead. Halogen turns the Markdown into HTML on the server and removes anything unsafe, so you may include text that users wrote. In this example, the :rust[`color`]:go[`Color`] method also gives the toast a colored background:
+
+::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/reference-6]{meta='preview="An info-tinted Gift order toast with order number #10263 in bold in its body."'}
+
+::include[../../go/examples/shop/docs/panels/notifications/reference/notifications/gift.go#panels/notifications/reference-6]{meta='title="notifications/gift.go"'}
+
+### Icon
+
+You may replace the icon of the status using :rust[`icon`]:go[`Icon`], and its color using :rust[`icon_color`]:go[`IconColor`]:
+
+::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/reference-8]{meta='preview="An Order #10263 shipped toast with a truck icon in the primary color."'}
+
+::include[../../go/examples/shop/docs/panels/notifications/reference/notifications/shipping_colored.go#panels/notifications/reference-8]{meta='title="notifications/shipping_colored.go"'}
+
+### Duration
+
+A toast closes by itself after five seconds. To give the user more time, use the :rust[`duration`]:go[`Duration`] method:
+
+::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/reference-13]{meta='title="src/notifications/saved.rs"'}
+
+::include[../../go/examples/shop/docs/panels/notifications/reference/notifications/saved_for_ten_seconds.go#panels/notifications/reference-13]{meta='title="notifications/saved_for_ten_seconds.go"'}
+
+If they must not miss it, :rust[`persistent`]:go[`Persistent`] keeps it open until they close it:
+
+::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/reference-12]{meta='preview="A success toast titled Price list ready with a Download link and a close button."'}
+
+::include[../../go/examples/shop/docs/panels/notifications/reference/notifications/price_list.go#panels/notifications/reference-12]{meta='title="notifications/price_list.go"'}
+
+### Links and buttons
+
+You may add actions below the message using :rust[`actions`]:go[`Actions`]. Each one has a label. It may open an address with :rust[`url`]:go[`URL`], close the toast with :rust[`close`]:go[`Close`] or [run an action](#running-an-action-from-a-notification):
+
+::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/reference-9]{meta='preview="A success toast titled Order #10263 created with a View order link and a Dismiss button."'}
+
+::include[../../go/examples/shop/docs/panels/notifications/reference/notifications/order.go#panels/notifications/reference-9]{meta='title="notifications/order.go"'}
+
+An action is a link unless you call :rust[`button`]:go[`Button`] or :rust[`icon_button`]:go[`IconButton`]. To turn it back into a link, use :rust[`link`]:go[`Link`]. To change its text later, use :rust[`label`]:go[`Label`]. You may also set its :rust[`icon`]:go[`Icon`] and :rust[`tooltip`]:go[`Tooltip`], and open the address in another tab with :rust[`open_url_in_new_tab`]:go[`OpenURLInNewTab`]:
+
+::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/action-looks]{meta='preview="A toast titled Order #10263 was cancelled with a Refund button and a printer icon in the primary color."'}
+
+::include[../../go/examples/shop/docs/panels/notifications/reference/notifications/action_looks.go#panels/notifications/action-looks]{meta='title="notifications/cancelled.go"'}
+
+The :rust[`color`]:go[`Color`] method changes a link or an icon button. A button keeps its neutral color. An icon button still needs a label, because people who use a screen reader hear it. An address may be a path of your application, or start with `https`, `http`, `mailto` or `tel`. Halogen refuses anything else.
+
+### Running an action from a notification
+
+A button may also run an [action](../actions/index.md) of a resource on a record, using :rust[`run`]:go[`RunURL`]. The action must be one of the resource's record actions. In this example, the user ships the order without opening it:
+
+::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/reference-10]{meta='title="src/admin/orders.rs"'}
+
+::include[../../go/examples/shop/docs/panels/notifications/reference/admin/orders.go#panels/notifications/reference-10]{meta='title="admin/orders.go"'}
+
+Halogen checks that the user may run the action when they press the button, and shows its result. The action's rate limit applies too. The first message stays open unless you add :rust[`close`]:go[`Close`]. It runs at once, without a confirmation or a form, so only use it for actions that need neither.
+
+## Keeping notifications in the bell [#database]
+
+A bell in the top bar shows how many messages the user hasn't read. It opens a list where they can read, mark and remove them. The list loads 20 messages at a time, the latest first.
+
+The messages live in your database. To create the table, run this command:
 
 :::rust
-Run `laravel halogen:install --notifications` to generate the model and migration.
+```bash
+laravel halogen:install --notifications
+```
+
+It writes a model and a migration:
 :::
 
 :::go
-Run `laravel make:migration create_notifications_table`. Keep `read_at` nullable so the bell can count unread messages.
+```bash
+laravel make:migration create_notifications_table
+```
+
+Fill in the migration as follows. The `read_at` column stays empty until the user has read the message:
 :::
 
 ::include[../../rust/examples/shop/src/models/database_notification.rs#panels/notifications/database-2]{meta='title="src/models/database_notification.rs"'}
 
 ::include[../../go/examples/shop/database/migrations/migrations.go#panels/notifications/database-2]{meta='title="database/migrations/2026_12_10_012000_create_notifications_table.go"'}
 
-Run `laravel migrate` and register the store with :rust[`database_notifications`]:go[`DatabaseNotifications`]. :go[One store holds the messages of one user type. A panel of another type that shares it shows no bell and stores none.]
+Run `laravel migrate`, then add the bell to the panel using :rust[`database_notifications`]:go[`DatabaseNotifications`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/database-3]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/notifications/database/admin/panel.go#panels/notifications/database-3]{meta='title="admin/panel.go"'}
 
-Use :rust[`send_to_database`]:go[`SendToDatabase`] for immediate storage. Set the [recipient language](languages.md) when it differs from the sender's.
+Halogen uses the bell too. It tells users when an import, a [queued export](../resources/exporting.md), an Excel export or a queued action is done, and when a colleague [mentions them](collaboration.md#discussions). A panel with one of these features needs the bell, and the application doesn't start without it.
+
+:::go
+A store holds the messages of one type of user. If two panels have different user types, give each a store with its own table. A panel that shares the store of another type has no bell and stores no messages.
+:::
+
+### Sending to a user
+
+The :rust[`send_to_database`]:go[`SendToDatabase`] method stores the notification for one user at once:
 
 ::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/database-4]{meta='title="src/admin/stock.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/notifications/database/admin/stock.go#panels/notifications/database-4]{meta='title="admin/stock.go"'}
 
-::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/database-5]{meta='preview="The database notification shown as a toast, titled Pulse Sport Earbuds is running low, with a package icon, 5 left in stock and a Restock link."'}
+This is how it looks:
+
+::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/database-5]{meta='preview="A warning toast titled Pulse Sport Earbuds is running low, with a package icon, 5 left in stock and a Restock link."'}
 
 ::include[../../go/examples/shop/docs/panels/notifications/database/admin/stock.go#panels/notifications/database-5]{meta='title="admin/stock.go"'}
 
-### Queue delivery
+The link here also calls :rust[`mark_as_read`]:go[`MarkAsRead`], so the message counts as read once the user follows it. For the opposite, use :rust[`mark_as_unread`]:go[`MarkAsUnread`]. In this example, **Later** closes the toast, and the message still counts as unread in the bell:
 
-For several recipients, call :rust[`queue_to_database`]:go[`QueueToDatabase`] to use each person's language. The sold-out alert uses Laravel's queue directly with a fixed title. Run a [worker](../test-and-deploy/workers.md) to deliver it after commit.
+::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/mark-actions]{meta='title="src/notifications/review.rs"'}
 
-::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/database-6]{meta='title="src/admin/stock.rs"'}
+::include[../../go/examples/shop/docs/panels/notifications/reference/notifications/action_looks.go#panels/notifications/mark-actions]{meta='title="notifications/review.go"'}
 
-::include[../../go/examples/shop/docs/panels/notifications/database/admin/sold_out.go#panels/notifications/database-6]{meta='title="admin/sold_out.go"'}
+### Sending to many users
 
-::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/database-7]{meta='preview="The database notification shown as a danger toast titled Pulse Sport Earbuds sold out."'}
+If you write to a whole team, let the queue do the work with :rust[`queue_to_database`]:go[`QueueToDatabase`]:
 
-::include[../../go/examples/shop/docs/panels/notifications/database/admin/sold_out.go#panels/notifications/database-7]{meta='title="admin/sold_out.go"'}
+::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/queue-to-database]{meta='title="src/admin/stock.rs"'}
 
-A Laravel notification can also supply the message for the database channel.
+::include[../../go/examples/shop/docs/panels/notifications/database/admin/queued.go#panels/notifications/queue-to-database]{meta='title="admin/stock.go"'}
+
+If you call it inside a database transaction, the messages go out once the transaction is saved. You need a running [queue worker](../production/queues-and-files.md).
+
+Each user may read the message in their own language. Its texts must come from a catalog, and the panel must know [which language each user prefers](languages.md#notifications).
+
+### Using a Laravel notification
+
+You may already have a Laravel notification that sends an email. To show it in the bell as well, add Halogen's database channel to it:
 
 ::include[../../rust/examples/shop/docs/panels/tests/samples/notifications.rs#panels/notifications/database-8]{meta='title="src/notifications/order_cancelled.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/notifications/database/notifications/order_cancelled.go#panels/notifications/database-8]{meta='title="notifications/order_cancelled.go"'}
 
-::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/database-9]{meta='preview="The database notification shown as a danger toast titled Order #10263 was cancelled."'}
+### Refreshing the count
 
-::include[../../go/examples/shop/docs/panels/notifications/database/notifications/order_cancelled.go#panels/notifications/database-9]{meta='title="notifications/order_cancelled.go"'}
-
-### Manage the bell
-
-The drawer lets users mark messages read or unread and remove them. The unread count refreshes every 30 seconds.
-
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Interval | `database_notifications_polling_interval` | `DatabaseNotificationsPollingInterval` | Sets a delay of at least one millisecond. |
-| Stop polling | `without_database_notifications_polling` | `WithoutDatabaseNotificationsPolling` | Keeps refreshes on visits. |
-| Bell | `database_notifications_position` | `DatabaseNotificationsPosition` | Moves the bell to the sidebar. |
+The bell asks the server for the number of unread messages every 30 seconds. You may change this using :rust[`database_notifications_polling_interval`]:go[`DatabaseNotificationsPollingInterval`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/database-10]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/notifications/database/polling/panel.go#panels/notifications/database-10]{meta='title="admin/panel.go"'}
 
+To ask only when the user opens another page, use :rust[`without_database_notifications_polling`]:go[`WithoutDatabaseNotificationsPolling`]:
+
+::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/without-polling]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/panels/notifications/database/bell/stopped.go#panels/notifications/without-polling]{meta='title="admin/panel.go"'}
+
+### Moving the bell
+
+You may move the bell from the top bar to the sidebar, above the user menu, using :rust[`database_notifications_position`]:go[`DatabaseNotificationsPosition`]:
+
 ::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/database-11]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/notifications/database/bell/panel.go#panels/notifications/database-11]{meta='title="admin/panel.go"'}
 
-Schedule a daily prune by read date to keep unread messages.
+### Removing old messages
+
+The table grows over time. You may delete the messages that users have read with a scheduled task:
 
 ::include[../../rust/examples/shop/docs/panels/tests/samples/notifications.rs#panels/notifications/database-12]{meta='title="src/console/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/notifications/database/commands/schedule.go#panels/notifications/database-12]{meta='title="commands/schedule.go"'}
 
-Check recipients and content with the notification fake.
+Messages that nobody has read stay, because the task looks at the date they were read.
+
+### Testing
+
+You may check who received a message without storing it:
 
 ::include[../../rust/examples/shop/docs/panels/tests/samples/notifications.rs#panels/notifications/database-13]{meta='title="tests/stock.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/notifications/database/tests/stock_test.go#panels/notifications/database-13]{meta='title="tests/stock_test.go"'}
 
-## Broadcast notifications [#broadcast]
+## Reaching open tabs [#broadcast]
 
-Enable [broadcasting](realtime.md#set-up) on the receiving panel.
+A broadcast shows a toast in every tab where the user has the panel open, whichever page they are on. The panel must be [connected to a socket server](realtime.md#set-up):
 
 ::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/broadcast-1]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/notifications/broadcast/admin/panel.go#panels/notifications/broadcast-1]{meta='title="admin/panel.go"'}
 
-A broadcast shows a toast in the recipient's connected tabs and refreshes the unread count. Store a copy first if the recipient must see it after signing in later. A broadcast failure leaves that copy in place.
+A user who has closed the panel never sees a broadcast. If the message matters, store it first, then send it with :rust[`broadcast`]:go[`Broadcast`]. The bell's count is updated at the same moment:
 
 ::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/broadcast-2]{meta='title="src/admin/stock.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/notifications/broadcast/admin/stock.go#panels/notifications/broadcast-2]{meta='title="admin/stock.go"'}
 
-::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/broadcast-3]{meta='preview="The broadcast notification shown as a toast, titled Pulse Sport Earbuds is running low, with a package icon, 5 left in stock and a Restock link."'}
+If the broadcast fails, the stored message is still there.
 
-::include[../../go/examples/shop/docs/panels/notifications/broadcast/admin/stock.go#panels/notifications/broadcast-3]{meta='title="admin/stock.go"'}
-
-Send to each recipient separately. Each user has a private channel.
+Each broadcast goes to one user, on a channel that nobody else can read. To reach several, send it to each of them:
 
 ::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/broadcast-4]{meta='title="src/admin/stock.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/notifications/broadcast/admin/sold_out.go#panels/notifications/broadcast-4]{meta='title="admin/sold_out.go"'}
 
-::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/broadcast-5]{meta='preview="The broadcast notification shown as a danger toast titled Pulse Sport Earbuds sold out."'}
-
-::include[../../go/examples/shop/docs/panels/notifications/broadcast/admin/sold_out.go#panels/notifications/broadcast-5]{meta='title="admin/sold_out.go"'}
-
-Check delivery with the broadcast fake.
+You may test a broadcast like this:
 
 ::include[../../rust/examples/shop/docs/panels/tests/samples/notifications.rs#panels/notifications/broadcast-6]{meta='title="tests/stock.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/notifications/broadcast/tests/stock_test.go#panels/notifications/broadcast-6]{meta='title="tests/stock_test.go"'}
 
-## Options
+## Available methods
 
-::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/reference-1]{meta='title="src/notifications/saved.rs" preview="An info toast titled Saved."'}
-
-::include[../../go/examples/shop/docs/panels/notifications/reference/notifications/saved.go#panels/notifications/reference-1]{meta='title="notifications/saved.go"'}
+These belong to a notification:
 
 | Option | Rust | Go | Does |
 |---|---|---|---|
-| Title | `Notification::new` | `NewNotification` | Starts an informational message. |
-| Status | `status` | `Status` | Sets the default icon and its color. |
-| Body | `body`, `markdown_body` | `Body`, `MarkdownBody` | Adds text or server-sanitized Markdown. |
-| Background | `color` | `Color` | Tints the message. |
-| Symbol | `icon`, `icon_color` | `Icon`, `IconColor` | Overrides the status icon or its color. |
-| Follow-up | `actions` | `Actions` | Adds links and commands. |
-| Lifetime | `duration`, `persistent` | `Duration`, `Persistent` | Sets a timeout or requires dismissal. |
+| Title | `Notification::new` | `NewNotification` | Create a notification. |
+| Status | `status` | `Status` | Set its meaning, which gives the icon and color. |
+| Body | `body`, `markdown_body` | `Body`, `MarkdownBody` | Add plain text or Markdown. |
+| Background | `color` | `Color` | Give it a colored background. |
+| Icon | `icon`, `icon_color` | `Icon`, `IconColor` | Replace the icon or its color. |
+| Time | `duration`, `persistent` | `Duration`, `Persistent` | Close it later, or only when the user does. |
+| Actions | `actions` | `Actions` | Add links and buttons. |
+| Toast | `send` | `Send` | Show it on the next page. |
+| Bell | `send_to_database`, `queue_to_database` | `SendToDatabase`, `QueueToDatabase` | Store it at once or from the queue. |
+| Open tabs | `broadcast` | `Broadcast` | Show it in every open tab of a user. |
 
-### Show the outcome
-
-Use success for a completed shipment, warning for a stock problem and danger for a failure.
-
-::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/reference-2]{meta='preview="A success toast titled Order #10263 shipped."'}
-
-::include[../../go/examples/shop/docs/panels/notifications/reference/notifications/shipped.go#panels/notifications/reference-2]{meta='title="notifications/shipped.go"'}
-
-::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/reference-3]{meta='preview="A warning toast titled Pulse Sport Earbuds is out of stock."'}
-
-::include[../../go/examples/shop/docs/panels/notifications/reference/notifications/out_of_stock.go#panels/notifications/reference-3]{meta='title="notifications/out_of_stock.go"'}
-
-::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/reference-4]{meta='preview="A danger toast titled Order #10263 could not be shipped."'}
-
-::include[../../go/examples/shop/docs/panels/notifications/reference/notifications/shipping_failed.go#panels/notifications/reference-4]{meta='title="notifications/shipping_failed.go"'}
-
-Add details beneath the title or emphasize an instruction.
-
-::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/reference-5]{meta='preview="An info toast titled Stock received with the body Added 20 units of Pulse Sport Earbuds."'}
-
-::include[../../go/examples/shop/docs/panels/notifications/reference/notifications/stock.go#panels/notifications/reference-5]{meta='title="notifications/stock.go"'}
-
-::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/reference-6]{meta='preview="An info-tinted Gift order toast with order number #10263 in bold in its body."'}
-
-::include[../../go/examples/shop/docs/panels/notifications/reference/notifications/gift.go#panels/notifications/reference-6]{meta='title="notifications/gift.go"'}
-
-Choose a shipping icon and optionally override its color.
-
-::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/reference-7]{meta='preview="An Order #10263 shipped toast with a truck icon."'}
-
-::include[../../go/examples/shop/docs/panels/notifications/reference/notifications/shipping.go#panels/notifications/reference-7]{meta='title="notifications/shipping.go"'}
-
-::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/reference-8]{meta='preview="An Order #10263 shipped toast with a primary-colored truck icon."'}
-
-::include[../../go/examples/shop/docs/panels/notifications/reference/notifications/shipping_colored.go#panels/notifications/reference-8]{meta='title="notifications/shipping_colored.go"'}
-
-### Offer a next step
-
-::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/reference-9]{meta='preview="A success toast titled Order #10263 created with a View order link and a Dismiss button."'}
-
-::include[../../go/examples/shop/docs/panels/notifications/reference/notifications/order.go#panels/notifications/reference-9]{meta='title="notifications/order.go"'}
+These belong to an action of a notification:
 
 | Option | Rust | Go | Does |
 |---|---|---|---|
-| Appearance | `button`, `link`, `icon_button` | `Button`, `Link`, `IconButton` | Chooses how to show the action. |
-| Details | `label`, `icon`, `color`, `tooltip` | `Label`, `Icon`, `Color`, `Tooltip` | Sets the caption, symbol, color and hint. |
-| Destination | `url`, `open_url_in_new_tab` | `URL`, `OpenURLInNewTab` | Opens a link, optionally in another tab. |
-| Command | `run` | `RunURL` | Posts to a record action without a modal. |
-| Read state | `mark_as_read`, `mark_as_unread` | `MarkAsRead`, `MarkAsUnread` | Updates the stored message. |
-| Dismiss | `close` | `Close` | Closes the toast on selection. |
+| Label | `NotificationAction::new`, `label` | `NewNotificationAction`, `Label` | Set the text. |
+| Address | `url`, `open_url_in_new_tab` | `URL`, `OpenURLInNewTab` | Open a page. |
+| Record action | `run` | `RunURL` | Run an action of a resource. |
+| Bell | `mark_as_read`, `mark_as_unread` | `MarkAsRead`, `MarkAsUnread` | Change whether the message counts as read. |
+| Closing | `close` | `Close` | Close the toast. |
+| Look | `button`, `link`, `icon_button`, `icon`, `color`, `tooltip` | `Button`, `Link`, `IconButton`, `Icon`, `Color`, `Tooltip` | Choose how it appears. |
 
-Use relative, HTTP, HTTPS, `mailto` or `tel` links. Register a record action that takes no input under :rust[`record_actions`]:go[`RecordActions`]. Its policy and rate limit still apply. A run keeps the toast open unless you ask it to close. A link dismisses it.
+These belong to the panel:
 
-::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/reference-10]{meta='title="src/admin/resources/orders.rs"'}
-
-::include[../../go/examples/shop/docs/panels/notifications/reference/admin/orders.go#panels/notifications/reference-10]{meta='title="admin/orders.go"'}
-
-Keep a download available until dismissal or give a confirmation a longer timeout.
-
-::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/reference-12]{meta='preview="A success toast titled Price list ready with a Download link and a close button."'}
-
-::include[../../go/examples/shop/docs/panels/notifications/reference/notifications/price_list.go#panels/notifications/reference-12]{meta='title="notifications/price_list.go"'}
-
-::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/reference-13]
-
-::include[../../go/examples/shop/docs/panels/notifications/reference/notifications/saved_for_ten_seconds.go#panels/notifications/reference-13]{meta='title="notifications/saved.go"'}
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Toasts | `notifications_position` | `NotificationsPosition` | Move the toasts. |
+| Bell | `database_notifications`, `database_notifications_position` | `DatabaseNotifications`, `DatabaseNotificationsPosition` | Add the bell and place it. |
+| Count | `database_notifications_polling_interval`, `without_database_notifications_polling` | `DatabaseNotificationsPollingInterval`, `WithoutDatabaseNotificationsPolling` | Choose how often the bell asks, or stop it. |

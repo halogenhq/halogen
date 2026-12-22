@@ -1,36 +1,42 @@
 ---
-title: Filament map
-description: Look up a Filament 6 declaration and find its Halogen builder, hook or command.
+title: Filament Map
+description: Look up a name you know from Filament 6 and find the Halogen name for it.
 type: reference
 related:
   - getting-started/coming-from-filament
+  - reference/method-names
   - reference/commands
-  - reference/index
   - getting-started/how-it-works
 ---
 
-Start with the [Filament 6](https://filamentphp.com/docs/6.x) name on the left. For a walkthrough, see [Coming from Filament](../getting-started/coming-from-filament.md). For signatures, see the [package APIs](index.md#package-apis).
+## Introduction
 
-## Declarations
+If you know [Filament 6](https://filamentphp.com/docs/6.x), you know most of Halogen's names too. Search this page for the Filament name, and you find the Halogen name beside it.
 
-| Filament 6 | Halogen |
+For a guided start, read [Coming from Filament](../getting-started/coming-from-filament.md). To see how the names are made, read [Method names](method-names.md).
+
+## First examples
+
+These examples show how a few common lines look:
+
+| In Filament | In Halogen |
 |---|---|
 | `TextInput::make('name')` | :rust[`TextInput::new(Product::name)`]:go[`form.NewTextInput(&p.Name)`] |
 | `maxLength(255)` | :rust[`max_length(255)`]:go[`MaxLength(255)`] |
 | `label('SKU')` | :rust[`label("SKU")`]:go[`Label("SKU")`] |
-| `components`, `schema` | :rust[`components` or `schema` with a tuple]:go[`form.New` or `Schema` with variadic arguments] |
+| `components`, `schema` | :rust[`components` or `schema`, with the fields in a tuple]:go[`form.New` or `Schema`, with the fields as arguments] |
 | `'customer.name'` | :rust[`TextColumn::relationship(Order::customer, Customer::name)`]:go[`table.NewRelationshipTextColumn(&o.Customer, "name")`] |
-| `Action::make('ship')` | :rust[`Action<OrderResource>`]:go[`MarkAsShipped` with `Definition` and `Handle`] |
-| `callAction('ship')` | :rust[`call_action::<OrderResource,MarkAsShipped>`]:go[`CallAction` with `"mark-as-shipped"`] |
+| `Action::make('ship')` | :rust[A type that implements `Action<OrderResource>`]:go[A type with `Definition`, `Authorize` and `Handle`] |
+| `callAction('ship')` | :rust[`call_action::<OrderResource, MarkAsShipped>`]:go[`CallAction` with `"mark-as-shipped"`] |
 | `$get('featured')` | :rust[`field(Product::featured).is_true()`]:go[`form.Field(&p.Featured).IsTrue()`] |
-| `getCreateAuthorizationResponse` | :rust[Policy `create`]:go[Policy `Create`] |
+| `getCreateAuthorizationResponse` | The :rust[`create`]:go[`Create`] check of your policy |
 | `Heroicon` | :rust[`Icon::ShoppingCart`]:go[`schema.IconShoppingCart`] |
 
 ## Commands
 
-See [Commands](commands.md) for flags and registration.
+[Commands](commands.md) explains each of these and its options:
 
-| Filament 6 | Halogen |
+| In Filament | In Halogen |
 |---|---|
 | `filament:install --panels` | `halogen:install` |
 | `make:filament-user` | `make:halogen-user` |
@@ -42,40 +48,46 @@ See [Commands](commands.md) for flags and registration.
 | `make:filament-widget` | `make:halogen-widget` |
 | `make:filament-cluster` | `make:halogen-cluster` |
 | `make:filament-importer`, `make:filament-exporter` | `make:halogen-importer`, `make:halogen-exporter` |
-| `make:filament-form-field`, `make:filament-table-column`, `make:filament-infolist-entry` | `make:halogen-component`, optionally `--column` or `--entry` |
+| `make:filament-form-field`, `make:filament-table-column`, `make:filament-infolist-entry` | `make:halogen-component`, with `--column` or `--entry` for the last two |
 | `make:filament-theme` | `make:halogen-theme` |
-| Plugin skeleton | :rust[`make:halogen-plugin StockAlerts --crate`]:go[`make:halogen-plugin StockAlerts --module`] |
-| Icon package | `make:halogen-icon-set` |
-| Publish stubs | `halogen:stubs` |
-| `filament:check-translations` | Catalog check at boot |
-| `filament:optimize`, `filament:optimize-clear` | Renderer assets ship in the binary |
-| `filament:upgrade` | Follow the [upgrade guide](../upgrade/0-5.md) |
+| The plugin skeleton | :rust[`make:halogen-plugin StockAlerts --crate`]:go[`make:halogen-plugin StockAlerts --module --repository https://github.com/acme/halogen-stock-alerts`] |
+| A package of icons | :rust[`make:halogen-icon-set Phosphor`]:go[`make:halogen-icon-set Phosphor --repository https://github.com/acme/halogen-phosphor-icons`] |
+| Publishing the stubs | `halogen:stubs` |
+| `filament:check-translations` | Nothing to run. Halogen checks your translations when the application starts. |
+| `filament:optimize`, `filament:optimize-clear` | Nothing to run. The panel is part of your binary. |
+| `filament:upgrade` | Follow the [upgrade guide](../prologue/upgrade/index.md) |
 
-## Panels
+## Panel
 
-:go[Build account settings with `accounts.NewRegistration` and `accounts.NewMultiFactorAuthentication`.]
+You configure a panel in one place, as you do in a panel provider. [Panel methods](panel-methods.md) lists everything it has.
 
-| Filament 6 | Halogen |
+### Setup and accounts
+
+These methods decide where the panel is and who may sign in:
+
+| In Filament | In Halogen |
 |---|---|
 | `PanelProvider` | :rust[`providers.add(admin::panel())`]:go[`laravel.Options.Packages`] |
 | `canAccessPanel` | :rust[`Panel::new(AdminPolicy::view_panel)`]:go[`halogen.NewPanel("admin", policies.ViewPanel)`] |
 | `path` | :rust[`path("/admin")`]:go[`Path("/admin")`] |
 | `domain` | :rust[`domain`]:go[`Domain`] |
-| `id` | :rust[`PanelId`, `id::<Warehouse>()`]:go[First argument of `NewPanel`] |
+| `id` | :rust[`id::<Warehouse>()`, with a type that implements `PanelId`]:go[The first argument of `NewPanel`] |
 | `getCurrentPanel` | :rust[`halogen::is_panel::<Warehouse>()`]:go[`panels.CurrentPanel(ctx).ID()`] |
-| `spa` | Inertia by default |
+| `spa` | Always on |
 | `login` | :rust[`login`, `without_login`]:go[`Login`, `WithoutLogin`] |
-| `registration`, `passwordReset` | :rust[`registration`, `password_reset`]:go[`Registration`, `PasswordReset`] |
+| `registration`, `passwordReset` | :rust[`registration`, `password_reset`]:go[`Registration` with `accounts.NewRegistration`, `PasswordReset`] |
 | `emailVerification`, `profile` | :rust[`email_verification`, `profile`]:go[`EmailVerification`, `Profile`] |
-| `multiFactorAuthentication` | :rust[`multi_factor_authentication`, `app`, `email`, `passkeys`]:go[`MultiFactorAuthentication`, `App`, `Email`, `Passkeys`] |
+| `multiFactorAuthentication` | :rust[`multi_factor_authentication`, `app`, `email`, `passkeys`]:go[`MultiFactorAuthentication` with `accounts.NewMultiFactorAuthentication`, `App`, `Email`, `Passkeys`] |
 | `MultiFactorAuthenticationProvider`, `getManagementSchemaComponents` | :rust[`provider`, `actions`]:go[`Provider`, `Actions`] |
 | `resources`, `pages` | :rust[`resource`, `page`]:go[`Resources`, `Pages`] |
 | `plugin` | :rust[`plugin`, `plugin_with`]:go[`Plugins`] |
-| Plugin marketplace | [Plugin directory](../extending/publish-a-plugin.md#list-it-in-the-plugin-directory) |
+| The plugin marketplace | The [plugin directory](../plugins/publish-a-plugin.md#list-it-in-the-plugin-directory) |
 
-## Appearance and navigation
+### Appearance and navigation
 
-| Filament 6 | Halogen |
+These methods change how the panel looks and what its menu shows:
+
+| In Filament | In Halogen |
 |---|---|
 | `colors` | :rust[`colors`, `primary`]:go[`Colors`, `Primary`] |
 | `darkMode(false)`, `defaultThemeMode` | :rust[`without_dark_mode`, `default_theme_mode`]:go[`WithoutDarkMode`, `DefaultThemeMode`] |
@@ -83,7 +95,7 @@ See [Commands](commands.md) for flags and registration.
 | `darkModeBrandLogo`, `favicon` | :rust[`dark_mode_brand_logo`, `favicon`]:go[`DarkModeBrandLogo`, `Favicon`] |
 | `font` | :rust[`font`, `Font::new`, `url`]:go[`Font`, `NewFont`, `URL`] |
 | `viteTheme` | :rust[`theme`]:go[`Theme`] |
-| Theme package | :rust[`theme_preset`]:go[`ThemePreset`] |
+| A theme package | :rust[`theme_preset`]:go[`ThemePreset`] |
 | `navigationGroups` | :rust[`navigation_groups`, `NavigationGroup`]:go[`NavigationGroups`, `navigation.NewGroup`] |
 | `NavigationItem`, `url` | :rust[`navigation_item`, `NavigationItem`, `url`]:go[`NavigationItems`, `navigation.NewItem`, `URL`] |
 | `parentItem`, `activeIcon` | :rust[`parent_item`, `active_icon`]:go[`ParentItem`, `ActiveIcon`] |
@@ -94,11 +106,13 @@ See [Commands](commands.md) for flags and registration.
 | `sidebarCollapsibleOnDesktop`, `sidebarWidth` | :rust[`sidebar`, `fully_collapsible`, `without_collapsing`, `width`]:go[`Sidebar`, `FullyCollapsible`, `WithoutCollapsing`, `Width`] |
 | `maxContentWidth` | :rust[`max_content_width`]:go[`MaxContentWidth`] |
 | `FilamentIcon::register` | :rust[`icons`, `IconAlias`]:go[`Icons`, `schema.IconAlias`] |
-| Blade Icons set | :rust[`icon_set`]:go[`IconSet`] |
+| A Blade Icons set | :rust[`icon_set`]:go[`IconSet`] |
 
-## Panel behavior
+### Behavior
 
-| Filament 6 | Halogen |
+These methods change how the panel works for everyone:
+
+| In Filament | In Halogen |
 |---|---|
 | `unsavedChangesAlerts` | :rust[`unsaved_changes_alerts`]:go[`UnsavedChangesAlerts`] |
 | `databaseTransactions` | :rust[`database_transactions`]:go[`DatabaseTransactions`] |
@@ -110,9 +124,11 @@ See [Commands](commands.md) for flags and registration.
 | `broadcasting` | :rust[`broadcasting`]:go[`Broadcasting`] |
 | `FilamentTimezone::set` | :rust[`timezone`, `timezone_with`]:go[`Timezone`, `TimezoneFunc`] |
 
-## Tenancy
+### Tenants
 
-| Filament 6 | Halogen |
+A panel for several stores or teams uses these names. [Tenancy](../users/tenancy.md) explains them:
+
+| In Filament | In Halogen |
 |---|---|
 | `tenant`, `slugAttribute` | :rust[`tenant::<Store>()`, `tenant_slug_attribute`]:go[`Tenant[models.Store]()`, `TenantSlugAttribute`] |
 | `HasTenants`, `getTenants`, `canAccessTenant`, `HasDefaultTenant` | :rust[`tenants`, `can_access_tenant`, `default_tenant`]:go[`Tenants`, `CanAccessTenant`, `DefaultTenant`] |
@@ -127,11 +143,11 @@ See [Commands](commands.md) for flags and registration.
 
 ## Resources
 
-:rust[Implement `ResourceHooks` for models, `StoreHooks` for record stores and `RelationManagerHooks` for relation managers.]:go[Set the user type once with `panels := halogen.For[models.User]()`.]
+:rust[A resource implements `ResourceHooks`. For [data of your own](../resources/custom-data-sources.md), it implements `StoreHooks`, and a relation manager implements `RelationManagerHooks`.]:go[You name the user type once, with `panels := halogen.For[models.User]()`. Then you create each resource from `panels`.] [Resource methods](resource-methods.md) lists the rest:
 
-| Filament 6 | Halogen |
+| In Filament | In Halogen |
 |---|---|
-| `Resource`, `$model` | :rust[`halogen::resource`, `model`, `policy`, `ResourceHooks`]:go[`panels.NewResource`, `Policy`] |
+| `Resource`, `$model` | :rust[`#[halogen::resource]`, `model`, `policy`, `ResourceHooks`]:go[`panels.NewResource`, `Policy`] |
 | `$recordTitleAttribute`, `$slug` | :rust[`record_title_attribute`, `slug`]:go[`RecordTitleAttribute`, `Slug`] |
 | `$modelLabel`, `$pluralModelLabel` | :rust[`model_label`, `plural_model_label`]:go[`ModelLabel`, `PluralModelLabel`] |
 | `$navigationLabel`, `$navigationIcon`, `$navigationGroup`, `$navigationSort` | :rust[`navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`]:go[`NavigationLabel`, `NavigationIcon`, `NavigationGroup`, `NavigationSort`] |
@@ -141,15 +157,17 @@ See [Commands](commands.md) for flags and registration.
 | `infolist` | :rust[`infolist`]:go[`Infolist`] |
 | `getEloquentQuery` | :rust[`query`]:go[`QueryFunc`] |
 | `getRelations` | :rust[`relation_managers`]:go[`RelationManagers`] |
-| `getPages` | :rust[The resource supplies List, Create, Edit and View]:go[`WithoutCreatePage`, `WithoutEditPage`, `WithoutViewPage`] |
+| `getPages` | A resource has all of its pages. You may [leave some out](../resources/index.md#leaving-out-pages). |
 | `ManageRecords` | :rust[`simple`]:go[`Simple`] |
 | `$parentResource` | :rust[`parent`, `parent_relationship`]:go[`ParentResource`] |
 | `SoftDeletes` | :rust[`soft_deletes`]:go[`SoftDeletes`] |
 | `restore`, `forceDelete` | :rust[`restore`, `force_delete`]:go[`Restore`, `ForceDelete`] |
 
-## Lifecycle and links
+### Saving and links
 
-| Filament 6 | Halogen |
+These methods run around a save, and link to the pages of a resource:
+
+| In Filament | In Halogen |
 |---|---|
 | `beforeCreate`, `afterCreate`, `beforeSave`, `afterSave`, `beforeDelete`, `afterDelete` | :rust[`before_create`, `after_create`, `before_save`, `after_save`, `before_delete`, `after_delete`]:go[`BeforeCreate`, `AfterCreate`, `BeforeSave`, `AfterSave`, `BeforeDelete`, `AfterDelete`] |
 | `mutateFormDataBeforeFill`, `mutateFormDataBeforeCreate`, `mutateFormDataBeforeSave` | :rust[`mutate_before_fill`, `mutate_before_create`, `mutate_before_save`]:go[`MutateBeforeFill`, `MutateBeforeCreate`, `MutateBeforeSave`] |
@@ -163,21 +181,24 @@ See [Commands](commands.md) for flags and registration.
 
 ## Pages and clusters
 
-| Filament 6 | Halogen |
+These names belong to the pages you add beside your resources:
+
+| In Filament | In Halogen |
 |---|---|
 | `$title`, `$navigationLabel`, `$navigationIcon`, `$shouldRegisterNavigation` | :rust[`title`, `navigation_label`, `navigation_icon`, `navigation`]:go[`NewPage`, `NavigationLabel`, `NavigationIcon`, `WithoutNavigation`] |
-| Custom page or dashboard | :rust[`PanelPage`, `NAVIGATION_ICON`, `NAVIGATION_ACTIVE_ICON`, `NAVIGATION_PARENT_ITEM`, `SHOULD_REGISTER_NAVIGATION`]:go[`NewCustomPage`, `NewDashboard`] |
+| A page or dashboard of your own | :rust[`PanelPage`, `NAVIGATION_ICON`, `NAVIGATION_ACTIVE_ICON`, `NAVIGATION_PARENT_ITEM`, `SHOULD_REGISTER_NAVIGATION`]:go[`NewCustomPage`, `NewDashboard`] |
 | `getHeaderWidgets`, `getFooterWidgets` | :rust[`header_widgets`, `footer_widgets`]:go[`HeaderWidgets`, `FooterWidgets`] |
 | `getRecordSubNavigation` | :rust[`record_sub_navigation`, `SubNavigation`]:go[`RecordSubNavigation`, `NewSubNavigation`] |
-| `InteractsWithRecord` | :rust[`halogen::page` with `resource`]:go[`NewRecordPage`] |
+| `InteractsWithRecord` | :rust[`#[halogen::page]` with `resource`]:go[`NewRecordPage`] |
 | `ManageRelatedRecords` | :rust[`relation`]:go[`Relation`] |
 | `Cluster`, `$clusterBreadcrumb` | :rust[`halogen::Cluster`, `breadcrumb`]:go[`halogen.NewCluster`, `Breadcrumb`] |
 | `$cluster` | :rust[`cluster`]:go[`Cluster`] |
+
 ## Forms
 
-:rust[Use the field type's constructor in `halogen::form`.]:go[Use the `form` package. For a matching name such as `Toggle`, call `form.NewToggle`. Apply the same rule in `table` and `entries`.]
+:rust[Every field is in `halogen::form`, under the name it has in Filament.]:go[Every field is in the `form` package, and its name starts with `New`. For example, `Toggle` is `form.NewToggle`. The columns in `table` and the entries in `entries` follow the same rule.]
 
-| Filament 6 | Halogen |
+| In Filament | In Halogen |
 |---|---|
 | `TextInput`, `required`, `maxLength` | :rust[`TextInput`, `required`, `max_length`]:go[`NewTextInput`, `Required`, `MaxLength`] |
 | `email`, `tel`, `password`, `revealable` | :rust[`email`, `tel`, `password`, `revealable`]:go[`Email`, `Tel`, `Password`, `Revealable`] |
@@ -185,30 +206,32 @@ See [Commands](commands.md) for flags and registration.
 | `Select`, `relationship` | :rust[`Select::relationship`]:go[`NewSelect`, `Relationship`] |
 | `searchable`, `preload` | :rust[`searchable`, `preload`]:go[`Searchable`, `Preload`] |
 | `createOptionForm`, `editOptionForm` | :rust[`create_option_form`, `create_option_form_with`, `edit_option_form`]:go[`CreateOptionForm`, `CreateOptionFormWith`, `EditOptionForm`] |
-| `Select`, `options` | :rust[`Select::new`, `enum_options`]:go[`NewSelect`, `EnumOptions`] |
-| Category tree | :rust[`Select::tree`]:go[`NewTreeSelect`] |
+| `Select`, `options` | :rust[`Select::new`, `options`, `enum_options`]:go[`NewSelect`, `Options`, `EnumOptions`] |
+| A tree of categories | :rust[`Select::tree`]:go[`NewTreeSelect`] |
 | `MorphToSelect`, `types` | :rust[`MorphToSelect`, `MorphToSelectType`]:go[`NewMorphToSelect`, `NewMorphToSelectType`] |
-| `Toggle`, `Checkbox`, `Radio`, `ToggleButtons`, `CheckboxList` | Same field names |
-| `DatePicker`, `DateTimePicker`, `TimePicker` | :rust[Same pickers, `native`]:go[Same pickers] |
-| `Textarea`, `RichEditor`, `MarkdownEditor`, `CodeEditor` | Same editors |
-| `FileUpload`, `image`, `multiple`, `reorderable` | :rust[`FileUpload` on a list, `image`, `reorderable`]:go[`NewFileUpload` on a list, `Image`, `Reorderable`] |
-| `TagsInput`, `KeyValue`, `ColorPicker`, `Slider`, `Hidden` | Same field names |
+| `Toggle`, `Checkbox`, `Radio`, `ToggleButtons`, `CheckboxList` | The same names |
+| `DatePicker`, `DateTimePicker`, `TimePicker` | The same names, with :rust[`native`]:go[`Native`] for the pickers of the browser |
+| `Textarea`, `RichEditor`, `MarkdownEditor`, `CodeEditor` | The same names |
+| `FileUpload`, `image`, `multiple`, `reorderable` | :rust[`FileUpload`, `image`, `reorderable`. It takes several files when the column holds a list.]:go[`NewFileUpload`, `Image`, `Reorderable`. It takes several files when the column holds a list.] |
+| `TagsInput`, `KeyValue`, `ColorPicker`, `Slider`, `Hidden` | The same names |
 | `Repeater`, `relationship` | :rust[`Repeater::has_many`]:go[`NewHasManyRepeater`] |
 | `Repeater`, `schema` | :rust[`Repeater::new`, `schema`, `halogen::Input`]:go[`NewRepeater`, `Schema`] |
 | `Builder`, `blocks` | :rust[`Builder`, `block`, `halogen::Blocks`]:go[`NewBuilder`, `Block`, `NewBuilderBlock`] |
-| `Section`, `Fieldset`, `Grid`, `Group`, `Tabs`, `Wizard`, `Flex`, `FusedGroup` | Same layouts |
+| `Section`, `Fieldset`, `Grid`, `Group`, `Tabs`, `Wizard`, `Flex`, `FusedGroup` | The same names |
 | `columns`, `columnSpan` | :rust[`columns`, `column_span`, `Responsive::from`]:go[`Columns`, `ColumnSpan`, `ResponsiveColumnSpan`] |
 | `__('shop.in_stock')` | :rust[`label`]:go[`Label`] |
 | `JsField` | :rust[`CustomField`]:go[`NewCustomField`] |
 
-## State and validation
+### State and validation
 
-| Filament 6 | Halogen |
+These methods react to what the user types and check it:
+
+| In Filament | In Halogen |
 |---|---|
 | `Hidden`, `default` | :rust[`Hidden::fill_on_create`]:go[`NewHidden`, `FillOnCreateFunc`] |
 | `visible` | :rust[`visible_when`]:go[`VisibleWhen`] |
 | `hiddenOn`, `disabledOn` | :rust[`hidden_on`, `disabled_on`]:go[`HiddenOn`, `DisabledOn`] |
-| `live`, `afterStateUpdated` | :rust[`after_state_updated`]:go[`AfterStateUpdated`] |
+| `live`, `afterStateUpdated` | :rust[`live`, `after_state_updated`]:go[`Live`, `AfterStateUpdated`] |
 | `live(onBlur: true)`, `live(debounce: 500)` | :rust[`live_on_blur`, `live_debounced`]:go[`LiveOnBlur`, `LiveDebounced`] |
 | `suffixAction` | :rust[`suffix_action`]:go[`SuffixAction`, `action.NewFormAction`] |
 | `unique(ignoreRecord: true)` | :rust[`unique`]:go[`Unique`] |
@@ -216,7 +239,9 @@ See [Commands](commands.md) for flags and registration.
 
 ## Tables
 
-| Filament 6 | Halogen |
+These names belong to the columns and rows of a table:
+
+| In Filament | In Halogen |
 |---|---|
 | `TextColumn`, `searchable`, `sortable` | :rust[`TextColumn`, `searchable`, `sortable`]:go[`NewTextColumn`, `Searchable`, `Sortable`] |
 | `TextColumn::make('customer.name')` | :rust[`TextColumn::relationship`]:go[`NewRelationshipTextColumn`] |
@@ -224,18 +249,20 @@ See [Commands](commands.md) for flags and registration.
 | `money`, `dateTime`, `since` | :rust[`money("USD")`, `date_time`, `since`]:go[`Money("USD")`, `DateTime`, `Since`] |
 | `counts` | :rust[`TextColumn::count`]:go[`NewCountTextColumn`] |
 | `color`, `description` | :rust[`color_with`, `description_with`]:go[`ColorFunc`, `DescriptionFunc`] |
-| `IconColumn`, `ImageColumn`, `ColorColumn` | Same columns |
-| `ToggleColumn`, `CheckboxColumn`, `SelectColumn`, `TextInputColumn` | Same editable columns |
+| `IconColumn`, `ImageColumn`, `ColorColumn` | The same names |
+| `ToggleColumn`, `CheckboxColumn`, `SelectColumn`, `TextInputColumn` | The same names |
 | `recordUrl`, `recordUrl(null)` | :rust[`record_url_with`, `without_record_url`]:go[`RecordURLFunc`, `WithoutRecordURL`] |
 | `recordClasses`, `striped` | :rust[`record_color_with`, `striped`]:go[`RecordColorFunc`, `Striped`] |
-| `stackedOnMobile` | :rust[Default. Disable with `without_stacked_on_mobile`.]:go[Default. Disable with `WithoutStackedOnMobile`.] |
+| `stackedOnMobile` | On by default. Turn it off with :rust[`without_stacked_on_mobile`]:go[`WithoutStackedOnMobile`]. |
 | `summarize` | :rust[`summarize`, `Sum`, `Average`]:go[`Summarize`, `NewSum`, `NewAverage`] |
 
-## List queries and selection
+### Searching, sorting and selecting
 
-| Filament 6 | Halogen |
+These methods decide which records a table shows and in which order:
+
+| In Filament | In Halogen |
 |---|---|
-| `searchable(isIndividual: true)` | :rust[`searchable_individually`]:go[`SearchableIndividually`] reads `search_columns[name]` |
+| `searchable(isIndividual: true)` | :rust[`searchable_individually`]:go[`SearchableIndividually`], with `search_columns[name]` in the address |
 | `searchUsing`, `Scout` | :rust[`search_mode`, `SearchMode::FullText`, `SearchMode::Trigram`, `search_with`, `search_engine`]:go[`SearchMode`, `SearchModeFullText`, `SearchModeTrigram`, `SearchFunc`] |
 | `defaultSort` | :rust[`default_sort_by`, `Sort::desc`]:go[`DefaultSort`] |
 | `sortable` | :rust[`Sort::named`, `query_with`]:go[`NewNamedSort`, `QueryFunc`, `DefaultSortBy`] |
@@ -244,19 +271,21 @@ See [Commands](commands.md) for flags and registration.
 | `paginated`, `paginationMode` | :rust[`paginated`, `cursor_paginate`, `simple_paginate`]:go[`Paginated`, `CursorPaginate`, `SimplePaginate`] |
 | `maxSelectableRecords`, `selectCurrentPageOnly` | :rust[`max_selectable_records`, `select_current_page_only`]:go[`MaxSelectableRecords`, `SelectCurrentPageOnly`] |
 | `poll('10s')` | :rust[`poll(Duration::from_secs(10))`]:go[`Poll(10 * time.Second)`] |
-| `persistFiltersInSession` | Browser remembers the query unless you set :rust[`without_query_persistence`]:go[`WithoutQueryPersistence`] |
+| `persistFiltersInSession` | On by default. Turn it off with :rust[`without_query_persistence`]:go[`WithoutQueryPersistence`]. |
 | `records` | :rust[`TableSource`, `halogen::Row`]:go[`NewStoreResource`, `TableSource`] |
 | `reorderable` | :rust[`reorderable`]:go[`Reorderable`] |
 
-## Filters
+### Filters
 
-| Filament 6 | Halogen |
+These filters narrow a table:
+
+| In Filament | In Halogen |
 |---|---|
 | `TernaryFilter` | :rust[`TernaryFilter::new`]:go[`NewTernaryFilter`] |
 | `TernaryFilter`, `queries` | :rust[`TernaryFilter::query`, `query_with`]:go[`NewQueryTernaryFilter`, `QueryFunc`] |
 | `SelectFilter`, `options` | :rust[`SelectFilter`, `options`]:go[`NewSelectFilter`, `Options`, `EnumOptions`] |
 | `SelectFilter`, `relationship` | :rust[`SelectFilter::relationship`]:go[`NewRelationshipSelectFilter`] |
-| Date range | :rust[`DateFilter`]:go[`NewDateFilter`] |
+| A range of dates | :rust[`DateFilter`]:go[`NewDateFilter`] |
 | `TrashedFilter` | :rust[`TrashedFilter`]:go[`NewTrashedFilter`] |
 | `Filter`, `query` | :rust[`QueryFilter`, `query_with`]:go[`NewQueryFilter`, `QueryFunc`] |
 | `QueryBuilder`, `constraints` | :rust[`QueryBuilder`, `constraints`, `TextConstraint`, `NumberConstraint`]:go[`NewQueryBuilder`, `Constraints`, `NewTextConstraint`, `NewNumberConstraint`] |
@@ -264,25 +293,27 @@ See [Commands](commands.md) for flags and registration.
 
 ## Infolists
 
-| Filament 6 | Halogen |
+A view page shows these entries:
+
+| In Filament | In Halogen |
 |---|---|
 | `TextEntry`, `money` | :rust[`TextEntry`, `money`]:go[`NewTextEntry`, `Money`] |
-| `IconEntry`, `ImageEntry`, `ColorEntry` | Same entries |
-| `CodeEntry`, `KeyValueEntry`, `RepeatableEntry` | Same entries |
+| `IconEntry`, `ImageEntry`, `ColorEntry` | The same names |
+| `CodeEntry`, `KeyValueEntry`, `RepeatableEntry` | The same names |
 | `visible` | :rust[`visible_with`, `visible_for`]:go[`VisibleFunc`, `VisibleFor`] |
 
 ## Actions
 
-:go[Use `action.NewEditAction` for `EditAction` and the same naming rule for other built-ins.]
+:rust[The built-in actions keep their names.]:go[The built-in actions keep their names, with `New` in front. For example, `EditAction` is `action.NewEditAction`.] The other names are close too:
 
-| Filament 6 | Halogen |
+| In Filament | In Halogen |
 |---|---|
-| `Action`, `action` | :rust[`Action<OrderResource>`]:go[`action.NewRecordAction`, `Definition`, `Handle`] |
+| `Action`, `action` | :rust[`Action<OrderResource>`]:go[`action.NewRecordAction`, `Definition`, `Authorize`, `Handle`] |
 | `schema` | :rust[`Input`, `schema`]:go[`action.Definition`, `Schema`] |
 | `recordActions`, `toolbarActions` | :rust[`record_actions`, `toolbar_actions`]:go[`RecordActions`, `ToolbarActions`] |
 | `getHeaderActions` | :rust[`index_header_actions`, `create_header_actions`, `edit_header_actions`, `view_header_actions`]:go[`IndexHeaderActions`, `CreateHeaderActions`, `EditHeaderActions`, `ViewHeaderActions`] |
 | `BulkAction` | :rust[`BulkAction`, `BulkCollectionAction`]:go[`NewBulkAction`, `NewBulkCollectionAction`] |
-| Header action without a record | :rust[`ResourceAction`]:go[`NewResourceAction`] |
+| A header action without a record | :rust[`ResourceAction`]:go[`NewResourceAction`] |
 | `requiresConfirmation`, `modalHeading` | :rust[`requires_confirmation`, `modal_heading`]:go[`RequiresConfirmation`, `ModalHeading`] |
 | `keyBindings` | :rust[`key_bindings`, `KeyBinding::primary`]:go[`KeyBindings`, `NewKeyBinding`] |
 | `Notification`, `success` | :rust[`ActionResult::success`]:go[`action.Success`] |
@@ -290,15 +321,17 @@ See [Commands](commands.md) for flags and registration.
 | `url`, `openUrlInNewTab` | :rust[`UrlAction`, `url_with`, `open_url_in_new_tab`]:go[`NewURLAction`, `URLFunc`, `OpenURLInNewTab`] |
 | `chunkSelectedRecords(100)` | :rust[`queued`]:go[`Queued`] |
 | `deselectRecordsAfterCompletion` | :rust[`deselect_records_after_completion`]:go[`DeselectRecordsAfterCompletion`] |
-| `CreateAction`, `ViewAction`, `EditAction`, `ReplicateAction` | Same actions |
-| `DeleteAction`, `RestoreAction`, `ForceDeleteAction` | Same actions plus `DeleteBulkAction`, `RestoreBulkAction`, `ForceDeleteBulkAction` |
-| `AttachAction`, `DetachAction`, `AssociateAction`, `DissociateAction` | Relation actions plus `DetachBulkAction`, `DissociateBulkAction` |
+| `CreateAction`, `ViewAction`, `EditAction`, `ReplicateAction` | The same names |
+| `DeleteAction`, `RestoreAction`, `ForceDeleteAction` | The same names. For selected records, use `DeleteBulkAction`, `RestoreBulkAction` and `ForceDeleteBulkAction`. |
+| `AttachAction`, `DetachAction`, `AssociateAction`, `DissociateAction` | The same names. For selected records, use `DetachBulkAction` and `DissociateBulkAction`. |
 | `ExportAction`, `ImportAction`, `ExportBulkAction` | :rust[`export`, `import`, `ExportBulkAction`]:go[`Export`, `Import`, `action.NewExportBulkAction`] |
 | `formats` | :rust[`formats`, `ExportFormat`, `Xlsx`, `Csv`]:go[`Formats`, `export.Format`, `xlsx.Workbook`, `export.CSV`] |
 
 ## Dashboards and widgets
 
-| Filament 6 | Halogen |
+These names belong to a dashboard and what it shows:
+
+| In Filament | In Halogen |
 |---|---|
 | `Dashboard` | :rust[`dashboard`]:go[`NewDashboard`] |
 | `Dashboard::getTitle` | :rust[`PanelPage::title`]:go[`Title`] |
@@ -310,9 +343,9 @@ See [Commands](commands.md) for flags and registration.
 
 ## Tests
 
-:rust[Import `InteractsWithHalogen` and `AssertsHalogenPages` from `halogen::testing`.]:go[Use `halogentest` with the record's route key.]
+:rust[Import `InteractsWithHalogen` and `AssertsHalogenPages` from `halogen::testing` to use these methods.]:go[These helpers are in the `halogentest` package.] [Testing](../testing/index.md) shows them in use:
 
-| Filament 6 | Halogen |
+| In Filament | In Halogen |
 |---|---|
 | `livewire` | :rust[`app.halogen().index::<OrderResource>()`]:go[`halogentest.ReadList`] |
 | `assertCanSeeTableRecords` | :rust[`assert_halogen`, `assert_can_see_table_records`]:go[`AssertCanSeeTableRecords`] |
@@ -322,32 +355,37 @@ See [Commands](commands.md) for flags and registration.
 | `callAction` | :rust[`call_action`]:go[`halogentest.CallAction`] |
 | `selectTableRecords` | :rust[`call_bulk_action`]:go[`halogentest.CallBulkAction`] |
 | `assertNotified` | :rust[`assert_notified`]:go[`halogentest.AssertNotified`] |
-| `setCurrentPanel`, `setTenant` | :rust[`panel`, `tenant`]:go[Include both in the URL] |
+| `setCurrentPanel`, `setTenant` | :rust[`panel`, `tenant`]:go[Write both in the address you request] |
 
-## Features without a direct equivalent
+## What works another way
 
-| Filament 6 | Halogen |
+A few parts of Filament have no counterpart with the same name. This is what to use for them:
+
+| In Filament | In Halogen |
 |---|---|
-| Livewire and Blade | [Custom pages](../panels/pages.md#custom-pages) and [components](../extending/custom-components.md) |
-| `visibleJs`, `hiddenJs` | Typed expressions |
-| Strict authorization switch | Policies are mandatory |
-| `make:filament-livewire-form`, `make:filament-livewire-table`, `make:filament-livewire-schema` | Resource or page |
+| Livewire and Blade | [Pages](../panels/custom-pages.md#custom-pages) and [components](../customization/custom-components.md) of your own, in React |
+| `visibleJs`, `hiddenJs` | :rust[`visible_when`, `hidden_when`]:go[`VisibleWhen`, `HiddenWhen`], which run in the browser [without JavaScript](../forms/conditional-fields.md) |
+| Strict authorization | Always on. Every resource has a [policy](../users/authorization.md). |
+| `make:filament-livewire-form`, `make:filament-livewire-table`, `make:filament-livewire-schema` | A resource or a page |
 | `make:filament-rich-content-custom-block` | :rust[`CustomBlock`]:go[`form.NewCustomBlock`] |
-| Spatie plugins and Shield | Application models and policies |
-## Halogen features
+| The Spatie plugins and Shield | Your own models and policies |
 
-| Task | Use |
+## What Halogen adds
+
+Halogen also has features that you may not expect. Each of these has a page or a section of its own:
+
+| To | Use |
 |---|---|
-| Check field types | :rust[Typed columns]:go[Field pointers] |
-| Check declarations | [Boot checks](boot-errors.md) |
-| Check the database | [`halogen:doctor`](commands.md#halogendoctor) |
-| Choose a renderer | :rust[`renderer::<React>()`]:go[`Renderer(react.New())`] |
-| Share components | [Custom elements](../extending/custom-elements.md) |
-| Limit page data | [Projection](../users-and-access/authorization.md) |
-| Show pending changes | [Optimistic actions](../actions/results.md) with :rust[`optimistic` or `optimistic_with`]:go[`Optimistic` or `OptimisticFunc`] |
-| Reverse a write | [Undo](../actions/results.md) |
-| Merge concurrent edits | [Stale saves](../resources/lifecycle-hooks.md) |
-| Check access | [Smoke tests](../test-and-deploy/set-up-tests.md) and snapshots with :rust[`assert_resource_smoke`, `assert_schema_snapshot`]:go[`AssertResourceSmoke`, `AssertSchemaSnapshot`] |
-| Check tenant boundaries | [Tenant isolation](../test-and-deploy/test-actions.md) with :rust[`assert_tenant_isolation`]:go[`AssertTenantIsolation`] |
-| Share work | [Saved views](../tables/saved-views.md), [activity log](../resources/activity-log.md), [discussions and collaborative editing](../panels/collaboration.md#discussions) |
-| Connect clients | [MCP server](../integrations/mcp-server.md) and [HTTP API](../integrations/http-api.md) |
+| Catch a wrong field type | The compiler, since a field takes :rust[a typed column]:go[a pointer to a field] |
+| Catch a mistake before anyone opens the panel | The [checks at startup](error-messages.md) |
+| Check your database and assets | [`halogen:doctor`](commands.md#halogendoctor) |
+| Choose what draws the panel | :rust[`renderer::<React>()`]:go[`Renderer(react.New())`] |
+| Share a component without a framework | [Custom elements](../customization/custom-elements.md) |
+| Keep a value away from some users | [Field authorization](../users/authorization.md#field-authorization) |
+| Show a change before the server answers | :rust[`optimistic` or `optimistic_with`]:go[`Optimistic` or `OptimisticFunc`] on [an action](../actions/results-and-undo.md#optimistic) |
+| Take back a change | [Undo](../actions/results-and-undo.md#undo) |
+| Notice that someone else saved first | [Stale saves](../resources/editing-records.md#stale-saves) |
+| Test every page of a resource at once | [Smoke tests](../testing/index.md#smoke-tests), with :rust[`assert_resource_smoke` and `assert_schema_snapshot`]:go[`AssertResourceSmoke` and `AssertSchemaSnapshot`] |
+| Test that stores can't see each other | :rust[`assert_tenant_isolation`]:go[`AssertTenantIsolation`], in [tests with tenants](../testing/actions-and-accounts.md#tenancy) |
+| Work together | [Saved views](../tables/tabs-and-saved-views.md#saved-views), the [activity log](../resources/activity-log.md) and [discussions](../panels/collaboration.md#discussions) |
+| Let AI clients and scripts in | The [MCP server](../ai-and-api/mcp-server.md) and the [HTTP API](../ai-and-api/http-api.md) |

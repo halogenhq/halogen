@@ -6,6 +6,43 @@ import (
 	"shop/models"
 )
 
+//#region forms/relationship-select/default
+
+// AudioFirstForm starts a product in Audio, category 1, which most of the
+// shop's products belong to.
+func AudioFirstForm(p *models.Product) *form.Form {
+	return form.New(
+		form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name").
+			Label("Category").
+			Required().
+			Default(1),
+	)
+}
+
+//#endregion forms/relationship-select/default
+
+//#region forms/relationship-select/4
+
+// LinkedTagsForm chooses the tags that the product carries.
+func LinkedTagsForm(p *models.Product) *form.Form {
+	return form.New(
+		form.NewBelongsToManySelect(&p.Tags, "name"),
+	)
+}
+
+//#endregion forms/relationship-select/4
+
+//#region forms/relationship-select/max-items
+
+// LimitedTagsForm takes one to ten tags.
+func LimitedTagsForm(p *models.Product) *form.Form {
+	return form.New(
+		form.NewBelongsToManySelect(&p.Tags, "name").MinItems(1).MaxItems(10),
+	)
+}
+
+//#endregion forms/relationship-select/max-items
+
 //#region forms/relationship-select/5
 
 // CategoryForm chooses the product's category from the category tree.
@@ -25,6 +62,8 @@ func CategoryForm(p *models.Product) *form.Form {
 func PicturedCategoryForm(p *models.Product) *form.Form {
 	return form.New(
 		form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name").
+			Label("Category").
+			Required().
 			OptionImageFunc(func(c *models.Category) string {
 				if c.Image == nil {
 					return ""

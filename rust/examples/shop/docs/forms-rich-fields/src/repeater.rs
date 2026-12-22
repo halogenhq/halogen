@@ -4,53 +4,23 @@ pub mod builder;
 
 pub mod usage {
     //#region forms/repeater/1
-    use halogen::form::{Form, Repeater, TextInput, Toggle};
-    use halogen::table::{Table, TextColumn};
+    use halogen::form::*;
 
-    use crate::models::{Address, Customer, CustomerPolicy};
+    use crate::models::{Address, Customer};
 
-    #[halogen::resource(
-        model = Customer,
-        policy = CustomerPolicy,
-        record_title_attribute = Customer::name
-    )]
-    impl halogen::ResourceHooks for CustomerResource {
-        fn form(form: Form<Customer>) -> Form<Customer> {
-            form.components((
-                TextInput::new(Customer::name).required().max_length(255),
-                TextInput::new(Customer::email).email().required().unique(),
-                TextInput::new(Customer::country).required().max_length(100),
-                Repeater::new(Customer::addresses)
-                    .schema(|address: Form<Address>| {
-                        address.columns(2).components((
-                            TextInput::new(Address::label).required().max_length(50),
-                            // One address at most is the primary.
-                            Toggle::new(Address::primary).distinct(),
-                            TextInput::new(Address::street)
-                                .required()
-                                .column_span_full(),
-                            TextInput::new(Address::postal_code).max_length(20),
-                            TextInput::new(Address::city).required().max_length(100),
-                            TextInput::new(Address::country).required().max_length(100),
-                        ))
-                    })
-                    .item_label(Address::label)
-                    .add_action_label("Add address")
-                    .max_items(5)
-                    .collapsible()
-                    .column_span_full(),
-            ))
-        }
+    pub fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components((Repeater::new(Customer::addresses).schema(address_fields),))
+    }
 
-        fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns((TextColumn::new(Customer::name).searchable(),))
-        }
+    pub fn address_fields(address: Form<Address>) -> Form<Address> {
+        address.components((
+            TextInput::new(Address::label).required(),
+            TextInput::new(Address::street).required(),
+            TextInput::new(Address::city).required(),
+            TextInput::new(Address::country).required(),
+        ))
     }
     //#endregion forms/repeater/1
-
-    pub fn form(form: halogen::form::Form<Customer>) -> halogen::form::Form<Customer> {
-        <CustomerResource as halogen::ResourceHooks>::form(form)
-    }
 }
 
 pub mod usage_2 {
@@ -72,459 +42,349 @@ pub mod usage_2 {
     //#endregion forms/repeater/2
 }
 
-pub mod table {
-    //#region forms/repeater/7
+/// The options of a list, over the address fields above.
+pub mod options {
+    use halogen::action::ClientAction;
     use halogen::form::*;
+    use halogen::schema::Alignment;
 
-    use crate::models::Address;
-    use crate::models::Customer;
-
-    pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Repeater::new(Customer::addresses)
-            .schema(|address: Form<Address>| {
-                address.components((
-                    TextInput::new(Address::label),
-                    TextInput::new(Address::street),
-                    TextInput::new(Address::city),
-                    TextInput::new(Address::country),
-                ))
-            })
-            .table([
-                TableColumn::new("Label"),
-                TableColumn::new("Street"),
-                TableColumn::new("City"),
-                TableColumn::new("Country"),
-            ]),))
-    }
-    //#endregion forms/repeater/7
-}
-
-pub mod grid {
-    //#region forms/repeater/8
-    use halogen::form::*;
-
-    use crate::models::Address;
-    use crate::models::Customer;
-
-    pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Repeater::new(Customer::addresses)
-            .schema(|address: Form<Address>| {
-                address.components((
-                    TextInput::new(Address::label),
-                    TextInput::new(Address::street),
-                    TextInput::new(Address::city),
-                    TextInput::new(Address::country),
-                ))
-            })
-            .item_label(Address::label)
-            .grid(2),))
-    }
-    //#endregion forms/repeater/8
-}
-
-pub mod simple {
+    use super::usage::address_fields;
     use crate::models::{Address, Customer};
-    use halogen::form::*;
-    pub fn form(form: Form<Customer>) -> Form<Customer> {
+
+    pub fn columns(form: Form<Customer>) -> Form<Customer> {
         form.components((
-            //#region forms/repeater/9
+            //#region forms/repeater/columns
             Repeater::new(Customer::addresses)
-                .simple(TextInput::new(Address::street).required()),
-            //#endregion forms/repeater/9
+                .schema(|address| address_fields(address).columns(2)),
+            //#endregion forms/repeater/columns
+        ))
+    }
+
+    pub fn grid(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/repeater/8
+            Repeater::new(Customer::addresses)
+                .schema(address_fields)
+                .item_label(Address::label)
+                .grid(2),
+            //#endregion forms/repeater/8
+        ))
+    }
+
+    pub fn compact(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/repeater/10
+            Repeater::new(Customer::addresses)
+                .schema(address_fields)
+                .item_label(Address::label)
+                .compact(),
+            //#endregion forms/repeater/10
+        ))
+    }
+
+    pub fn item_label(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/repeater/11
+            Repeater::new(Customer::addresses)
+                .schema(address_fields)
+                .item_label(Address::label),
+            //#endregion forms/repeater/11
+        ))
+    }
+
+    pub fn item_numbers(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/repeater/12
+            Repeater::new(Customer::addresses)
+                .schema(address_fields)
+                .item_label(Address::label)
+                .item_numbers(),
+            //#endregion forms/repeater/12
+        ))
+    }
+
+    pub fn without_item_label_truncation(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/repeater/13
+            Repeater::new(Customer::addresses)
+                .schema(address_fields)
+                .item_label(Address::street)
+                .without_item_label_truncation(),
+            //#endregion forms/repeater/13
+        ))
+    }
+
+    pub fn add_action(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/repeater/14
+            Repeater::new(Customer::addresses)
+                .schema(address_fields)
+                .item_label(Address::label)
+                .add_action_label("Add address")
+                .add_action_alignment(Alignment::Center),
+            //#endregion forms/repeater/14
+        ))
+    }
+
+    pub fn add_between(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/repeater/16
+            Repeater::new(Customer::addresses)
+                .schema(address_fields)
+                .item_label(Address::label)
+                .add_between(),
+            //#endregion forms/repeater/16
+        ))
+    }
+
+    pub fn counts(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/repeater/17
+            Repeater::new(Customer::addresses)
+                .schema(address_fields)
+                .item_label(Address::label)
+                .min_items(1)
+                .max_items(2),
+            //#endregion forms/repeater/17
+        ))
+    }
+
+    pub fn default_items(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/repeater/default-items
+            Repeater::new(Customer::addresses)
+                .schema(address_fields)
+                .item_label(Address::label)
+                .default_items(2),
+            //#endregion forms/repeater/default-items
+        ))
+    }
+
+    pub fn processing(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/repeater/processing
+            Repeater::new(Customer::addresses)
+                .schema(address_fields)
+                .item_label(Address::label)
+                .max_items_for_processing(1_000),
+            //#endregion forms/repeater/processing
+        ))
+    }
+
+    pub fn cloneable(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/repeater/19
+            Repeater::new(Customer::addresses)
+                .schema(address_fields)
+                .item_label(Address::label)
+                .cloneable(),
+            //#endregion forms/repeater/19
+        ))
+    }
+
+    pub fn collapsible(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/repeater/20
+            Repeater::new(Customer::addresses)
+                .schema(address_fields)
+                .item_label(Address::label)
+                .collapsible(),
+            //#endregion forms/repeater/20
+        ))
+    }
+
+    pub fn collapsed(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/repeater/21
+            Repeater::new(Customer::addresses)
+                .schema(address_fields)
+                .item_label(Address::label)
+                .collapsed(),
+            //#endregion forms/repeater/21
+        ))
+    }
+
+    pub fn fixed(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/repeater/22
+            Repeater::new(Customer::addresses)
+                .schema(address_fields)
+                .item_label(Address::label)
+                .without_adding()
+                .without_deleting(),
+            //#endregion forms/repeater/22
+        ))
+    }
+
+    pub fn requires_delete_confirmation(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/repeater/24
+            Repeater::new(Customer::addresses)
+                .schema(address_fields)
+                .item_label(Address::label)
+                .requires_delete_confirmation(),
+            //#endregion forms/repeater/24
+        ))
+    }
+
+    pub fn extra_item_actions(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/repeater/25
+            Repeater::new(Customer::addresses)
+                .schema(address_fields)
+                .item_label(Address::label)
+                .extra_item_actions([ClientAction::copy("Copy street", Address::street)]),
+            //#endregion forms/repeater/25
+        ))
+    }
+
+    pub fn without_reordering(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/repeater/26
+            Repeater::new(Customer::addresses)
+                .schema(address_fields)
+                .item_label(Address::label)
+                .without_reordering(),
+            //#endregion forms/repeater/26
+        ))
+    }
+
+    pub fn reorderable_buttons(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/repeater/27
+            Repeater::new(Customer::addresses)
+                .schema(address_fields)
+                .item_label(Address::label)
+                .reorderable_with_buttons(),
+            //#endregion forms/repeater/27
+        ))
+    }
+
+    pub fn distinct(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/repeater/distinct
+            Repeater::new(Customer::addresses).schema(|address: Form<Address>| {
+                address.components((
+                    TextInput::new(Address::label).required().distinct(),
+                    TextInput::new(Address::street).required(),
+                    TextInput::new(Address::city).required(),
+                    TextInput::new(Address::country).required(),
+                    Toggle::new(Address::primary).distinct(),
+                ))
+            }),
+            //#endregion forms/repeater/distinct
         ))
     }
 }
 
-pub mod compact {
-    //#region forms/repeater/10
-    use halogen::form::*;
-
-    use crate::models::Address;
-    use crate::models::Customer;
-
-    pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Repeater::new(Customer::addresses)
-            .schema(|address: Form<Address>| {
-                address.components((
-                    TextInput::new(Address::label),
-                    TextInput::new(Address::street),
-                    TextInput::new(Address::city),
-                    TextInput::new(Address::country),
-                ))
-            })
-            .item_label(Address::label)
-            .compact(),))
-    }
-    //#endregion forms/repeater/10
-}
-
-pub mod item_label {
-    //#region forms/repeater/11
-    use halogen::form::*;
-
-    use crate::models::Address;
-    use crate::models::Customer;
-
-    pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Repeater::new(Customer::addresses)
-            .schema(|address: Form<Address>| {
-                address.components((
-                    TextInput::new(Address::label),
-                    TextInput::new(Address::street),
-                    TextInput::new(Address::city),
-                    TextInput::new(Address::country),
-                ))
-            })
-            .item_label(Address::label),))
-    }
-    //#endregion forms/repeater/11
-}
-
-pub mod item_numbers {
-    //#region forms/repeater/12
-    use halogen::form::*;
-
-    use crate::models::Address;
-    use crate::models::Customer;
-
-    pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Repeater::new(Customer::addresses)
-            .schema(|address: Form<Address>| {
-                address.components((
-                    TextInput::new(Address::label),
-                    TextInput::new(Address::street),
-                    TextInput::new(Address::city),
-                    TextInput::new(Address::country),
-                ))
-            })
-            .item_label(Address::label)
-            .item_numbers(),))
-    }
-    //#endregion forms/repeater/12
-}
-
-pub mod without_item_label_truncation {
-    //#region forms/repeater/13
-    use halogen::form::*;
-
-    use crate::models::Address;
-    use crate::models::Customer;
-
-    fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Repeater::new(Customer::addresses)
-            .schema(|address: Form<Address>| {
-                address.components((
-                    TextInput::new(Address::label),
-                    TextInput::new(Address::street),
-                    TextInput::new(Address::city),
-                    TextInput::new(Address::country),
-                ))
-            })
-            .item_label(Address::street)
-            .without_item_label_truncation(),))
-    }
-    //#endregion forms/repeater/13
-}
-
-pub mod add_action_label {
-    //#region forms/repeater/14
-    use halogen::form::*;
-
-    use crate::models::Address;
-    use crate::models::Customer;
-
-    pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Repeater::new(Customer::addresses)
-            .schema(|address: Form<Address>| {
-                address.components((
-                    TextInput::new(Address::label),
-                    TextInput::new(Address::street),
-                    TextInput::new(Address::city),
-                    TextInput::new(Address::country),
-                ))
-            })
-            .item_label(Address::label)
-            .add_action_label("Add address"),))
-    }
-    //#endregion forms/repeater/14
-}
-
-pub mod add_action_alignment {
-    //#region forms/repeater/15
+pub mod guides {
     use halogen::form::*;
     use halogen::schema::Alignment;
+    use laravel::db::Json;
+    use laravel::model::{BelongsTo, HasMany, model};
+    use laravel::time::Timestamp;
 
-    use crate::models::Address;
-    use crate::models::Customer;
+    /// A buying guide on the store.
+    #[model]
+    pub struct Guide {
+        pub id: i64,
+        pub title: String,
+        pub tips: Json<Vec<Tip>>,
+        pub links: Json<Vec<Link>>,
+        pub created_at: Timestamp,
+        pub updated_at: Timestamp,
+        #[has_many]
+        pub steps: HasMany<GuideStep>,
+    }
 
-    pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Repeater::new(Customer::addresses)
-            .schema(|address: Form<Address>| {
-                address.components((
-                    TextInput::new(Address::label),
-                    TextInput::new(Address::street),
-                    TextInput::new(Address::city),
-                    TextInput::new(Address::country),
+    #[model]
+    pub struct GuideStep {
+        pub id: i64,
+        pub guide_id: i64,
+        pub title: String,
+        pub position: i32,
+        pub created_at: Timestamp,
+        pub updated_at: Timestamp,
+        #[belongs_to]
+        pub guide: BelongsTo<Guide>,
+    }
+
+    //#region forms/repeater/9
+    #[derive(
+        Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize, halogen::Input,
+    )]
+    pub struct Tip {
+        pub text: String,
+    }
+
+    pub fn tips(form: Form<Guide>) -> Form<Guide> {
+        form.components((Repeater::new(Guide::tips)
+            .simple(TextInput::new(Tip::text).hidden_label().required()),))
+    }
+    //#endregion forms/repeater/9
+
+    //#region forms/repeater/7
+    #[derive(
+        Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize, halogen::Input,
+    )]
+    pub struct Link {
+        pub label: String,
+        pub url: String,
+        #[serde(default)]
+        pub new_tab: bool,
+    }
+
+    pub fn links(form: Form<Guide>) -> Form<Guide> {
+        form.components((Repeater::new(Guide::links)
+            .schema(|link: Form<Link>| {
+                link.components((
+                    TextInput::new(Link::label).required(),
+                    TextInput::new(Link::url).url().required(),
+                    Toggle::new(Link::new_tab),
                 ))
             })
-            .item_label(Address::label)
-            .add_action_alignment(Alignment::End),))
+            .table([
+                TableColumn::new("Label"),
+                TableColumn::new("Address"),
+                TableColumn::new("New tab"),
+            ]),))
     }
-    //#endregion forms/repeater/15
-}
+    //#endregion forms/repeater/7
 
-pub mod add_between {
-    //#region forms/repeater/16
-    use halogen::form::*;
-
-    use crate::models::Address;
-    use crate::models::Customer;
-
-    pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Repeater::new(Customer::addresses)
-            .schema(|address: Form<Address>| {
-                address.components((
-                    TextInput::new(Address::label),
-                    TextInput::new(Address::street),
-                    TextInput::new(Address::city),
-                    TextInput::new(Address::country),
-                ))
-            })
-            .item_label(Address::label)
-            .add_between(),))
+    pub fn link_columns(form: Form<Guide>) -> Form<Guide> {
+        form.components((
+            //#region forms/repeater/table-columns
+            Repeater::new(Guide::links)
+                .schema(|link: Form<Link>| {
+                    link.components((
+                        TextInput::new(Link::label).required(),
+                        TextInput::new(Link::url).url().required(),
+                        Toggle::new(Link::new_tab),
+                    ))
+                })
+                .table([
+                    TableColumn::new("Label").mark_as_required().width("10rem"),
+                    TableColumn::new("Address").hidden_header_label(),
+                    TableColumn::new("Open in another tab")
+                        .wrap_header()
+                        .alignment(Alignment::Center)
+                        .width("6rem"),
+                ]),
+            //#endregion forms/repeater/table-columns
+        ))
     }
-    //#endregion forms/repeater/16
-}
 
-pub mod max_items {
-    //#region forms/repeater/17
-    use halogen::form::*;
-
-    use crate::models::Address;
-    use crate::models::Customer;
-
-    pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Repeater::new(Customer::addresses)
-            .schema(|address: Form<Address>| {
-                address.components((
-                    TextInput::new(Address::label),
-                    TextInput::new(Address::street),
-                    TextInput::new(Address::city),
-                    TextInput::new(Address::country),
-                ))
-            })
-            .item_label(Address::label)
-            .max_items(2),))
+    pub fn steps(form: Form<Guide>) -> Form<Guide> {
+        form.components((
+            //#region forms/repeater/order-column
+            Repeater::has_many(Guide::steps)
+                .schema(|step: Form<GuideStep>| {
+                    step.components((TextInput::new(GuideStep::title).required(),))
+                })
+                .order_column(GuideStep::position),
+            //#endregion forms/repeater/order-column
+        ))
     }
-    //#endregion forms/repeater/17
-}
-
-pub mod cloneable {
-    //#region forms/repeater/19
-    use halogen::form::*;
-
-    use crate::models::Address;
-    use crate::models::Customer;
-
-    pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Repeater::new(Customer::addresses)
-            .schema(|address: Form<Address>| {
-                address.components((
-                    TextInput::new(Address::label),
-                    TextInput::new(Address::street),
-                    TextInput::new(Address::city),
-                    TextInput::new(Address::country),
-                ))
-            })
-            .item_label(Address::label)
-            .cloneable(),))
-    }
-    //#endregion forms/repeater/19
-}
-
-pub mod collapsible {
-    //#region forms/repeater/20
-    use halogen::form::*;
-
-    use crate::models::Address;
-    use crate::models::Customer;
-
-    pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Repeater::new(Customer::addresses)
-            .schema(|address: Form<Address>| {
-                address.components((
-                    TextInput::new(Address::label),
-                    TextInput::new(Address::street),
-                    TextInput::new(Address::city),
-                    TextInput::new(Address::country),
-                ))
-            })
-            .item_label(Address::label)
-            .collapsible(),))
-    }
-    //#endregion forms/repeater/20
-}
-
-pub mod collapsed {
-    //#region forms/repeater/21
-    use halogen::form::*;
-
-    use crate::models::Address;
-    use crate::models::Customer;
-
-    pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Repeater::new(Customer::addresses)
-            .schema(|address: Form<Address>| {
-                address.components((
-                    TextInput::new(Address::label),
-                    TextInput::new(Address::street),
-                    TextInput::new(Address::city),
-                    TextInput::new(Address::country),
-                ))
-            })
-            .item_label(Address::label)
-            .collapsed(),))
-    }
-    //#endregion forms/repeater/21
-}
-
-pub mod without_adding {
-    //#region forms/repeater/22
-    use halogen::form::*;
-
-    use crate::models::Address;
-    use crate::models::Customer;
-
-    pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Repeater::new(Customer::addresses)
-            .schema(|address: Form<Address>| {
-                address.components((
-                    TextInput::new(Address::label),
-                    TextInput::new(Address::street),
-                    TextInput::new(Address::city),
-                    TextInput::new(Address::country),
-                ))
-            })
-            .item_label(Address::label)
-            .without_adding(),))
-    }
-    //#endregion forms/repeater/22
-}
-
-pub mod without_deleting {
-    //#region forms/repeater/23
-    use halogen::form::*;
-
-    use crate::models::Address;
-    use crate::models::Customer;
-
-    pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Repeater::new(Customer::addresses)
-            .schema(|address: Form<Address>| {
-                address.components((
-                    TextInput::new(Address::label),
-                    TextInput::new(Address::street),
-                    TextInput::new(Address::city),
-                    TextInput::new(Address::country),
-                ))
-            })
-            .item_label(Address::label)
-            .without_deleting(),))
-    }
-    //#endregion forms/repeater/23
-}
-
-pub mod requires_delete_confirmation {
-    //#region forms/repeater/24
-    use halogen::form::*;
-
-    use crate::models::Address;
-    use crate::models::Customer;
-
-    fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Repeater::new(Customer::addresses)
-            .schema(|address: Form<Address>| {
-                address.components((
-                    TextInput::new(Address::label),
-                    TextInput::new(Address::street),
-                    TextInput::new(Address::city),
-                    TextInput::new(Address::country),
-                ))
-            })
-            .item_label(Address::label)
-            .requires_delete_confirmation(),))
-    }
-    //#endregion forms/repeater/24
-}
-
-pub mod extra_item_actions {
-    //#region forms/repeater/25
-    use halogen::action::ClientAction;
-    use halogen::form::*;
-
-    use crate::models::Address;
-    use crate::models::Customer;
-
-    pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Repeater::new(Customer::addresses)
-            .schema(|address: Form<Address>| {
-                address.components((
-                    TextInput::new(Address::label),
-                    TextInput::new(Address::street),
-                    TextInput::new(Address::city),
-                    TextInput::new(Address::country),
-                ))
-            })
-            .item_label(Address::label)
-            .extra_item_actions([ClientAction::copy("Copy street", Address::street)]),))
-    }
-    //#endregion forms/repeater/25
-}
-
-pub mod without_reordering {
-    //#region forms/repeater/26
-    use halogen::form::*;
-
-    use crate::models::Address;
-    use crate::models::Customer;
-
-    pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Repeater::new(Customer::addresses)
-            .schema(|address: Form<Address>| {
-                address.components((
-                    TextInput::new(Address::label),
-                    TextInput::new(Address::street),
-                    TextInput::new(Address::city),
-                    TextInput::new(Address::country),
-                ))
-            })
-            .item_label(Address::label)
-            .without_reordering(),))
-    }
-    //#endregion forms/repeater/26
-}
-
-pub mod reorderable_buttons {
-    //#region forms/repeater/27
-    use halogen::form::*;
-
-    use crate::models::Address;
-    use crate::models::Customer;
-
-    pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Repeater::new(Customer::addresses)
-            .schema(|address: Form<Address>| {
-                address.components((
-                    TextInput::new(Address::label),
-                    TextInput::new(Address::street),
-                    TextInput::new(Address::city),
-                    TextInput::new(Address::country),
-                ))
-            })
-            .item_label(Address::label)
-            .reorderable_with_buttons(),))
-    }
-    //#endregion forms/repeater/27
 }
 
 pub mod repeaterhas_many {
@@ -568,7 +428,7 @@ pub mod lists_inside_related_record {
 
     use crate::models::{Customer, Order, OrderItem, Product};
 
-    fn form(form: Form<Customer>) -> Form<Customer> {
+    pub fn form(form: Form<Customer>) -> Form<Customer> {
         form.components((Repeater::has_many(Customer::orders).schema(
             |order: Form<Order>| {
                 order.columns(2).components((
@@ -588,11 +448,13 @@ pub mod lists_inside_related_record {
                                     OrderItem::product_id,
                                     Product::name,
                                 )
+                                .label("Product")
                                 .required(),
                                 TextInput::new(OrderItem::quantity)
                                     .required()
                                     .min_value(1),
                                 TextInput::new(OrderItem::unit_price)
+                                    .prefix("$")
                                     .required()
                                     .min_value(0.0),
                             ))
@@ -611,12 +473,14 @@ pub mod files_related_record_items {
 
     use crate::models::{Category, Product};
 
-    fn form(form: Form<Category>) -> Form<Category> {
+    pub fn form(form: Form<Category>) -> Form<Category> {
         form.components((Repeater::has_many(Category::products)
             .schema(|product: Form<Product>| {
                 product.components((
                     TextInput::new(Product::name).required().max_length(255),
                     FileUpload::new(Product::manual)
+                        .disk("public")
+                        .directory("manuals")
                         .accepted_file_types(["application/pdf"]),
                 ))
             })
@@ -633,17 +497,9 @@ pub mod hooks_related_records {
 
     use crate::models::{Order, OrderItem, Product, User};
 
-    fn form(form: Form<Order>) -> Form<Order> {
+    pub fn form(form: Form<Order>) -> Form<Order> {
         form.components((Repeater::has_many(Order::items)
-            .schema(|item: Form<OrderItem>| {
-                item.components((
-                    Select::relationship(OrderItem::product_id, Product::name).required(),
-                    TextInput::new(OrderItem::quantity).required().min_value(1),
-                    TextInput::new(OrderItem::unit_price)
-                        .required()
-                        .min_value(0.0),
-                ))
-            })
+            .schema(item_fields)
             .after_create(async |item: &OrderItem, _user: &User| {
                 restock(item.product_id, -item.quantity).await
             })
@@ -652,16 +508,58 @@ pub mod hooks_related_records {
             }),))
     }
 
-    async fn restock(product_id: i64, quantity: i32) -> laravel::Result<()> {
-        match Product::find(product_id).await? {
-            Some(mut product) => {
-                let stock = product.stock + quantity;
-                product.update().stock(stock).await
-            }
-            None => Ok(()),
-        }
+    fn item_fields(item: Form<OrderItem>) -> Form<OrderItem> {
+        item.components((
+            Select::relationship(OrderItem::product_id, Product::name)
+                .label("Product")
+                .required(),
+            TextInput::new(OrderItem::quantity).required().min_value(1),
+            TextInput::new(OrderItem::unit_price)
+                .prefix("$")
+                .required()
+                .min_value(0.0),
+        ))
+    }
+
+    async fn restock(product_id: i64, units: i32) -> laravel::Result<()> {
+        Product::query()
+            .filter(Product::id.eq(product_id))
+            .increment(Product::stock, units)
+            .await?;
+        Ok(())
     }
     //#endregion forms/repeater/31
+
+    pub mod checked {
+        use halogen::form::{Form, Repeater};
+
+        use super::item_fields;
+        use crate::models::{Order, OrderItem, OrderStatus, User};
+
+        pub fn form(form: Form<Order>) -> Form<Order> {
+            form.components((
+                //#region forms/repeater/item-hooks
+                Repeater::has_many(Order::items)
+                    .schema(item_fields)
+                    .after_save(async |item: &OrderItem, _user: &User| {
+                        let mut order = Order::find_or_fail(item.order_id).await?;
+                        order.update().status(OrderStatus::Pending).await?;
+                        Ok(())
+                    })
+                    .before_delete(async |item: &OrderItem, _user: &User| {
+                        let order = Order::find_or_fail(item.order_id).await?;
+                        if order.shipped_at.is_some() {
+                            return Err(laravel::abort_with(
+                                409,
+                                "This order has shipped. Its items can't be deleted.",
+                            ));
+                        }
+                        Ok(())
+                    }),
+                //#endregion forms/repeater/item-hooks
+            ))
+        }
+    }
 }
 
 pub mod records_of_a_join_table {

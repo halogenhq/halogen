@@ -1,0 +1,476 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "TableWidget",
+            "columnSpan": {
+                "default": "full"
+            },
+            "heading": "To pack"
+        }
+    ],
+    "data": {
+        "preview": {
+            "resource": {
+                "v": 1,
+                "slug": "orders",
+                "modelLabel": "order",
+                "pluralModelLabel": "orders",
+                "navigationLabel": "Orders",
+                "recordRouteKeyName": "number",
+                "recordTitleAttribute": "number",
+                "formActionsAreSticky": true,
+                "form": {
+                    "columns": {
+                        "default": 1
+                    },
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "number",
+                            "label": "Order",
+                            "sortable": true,
+                            "searchable": true,
+                            "toggleable": false,
+                            "prefix": "#",
+                            "card": "title",
+                            "summarizers": [
+                                {
+                                    "kind": "count",
+                                    "label": "Orders"
+                                }
+                            ]
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "customer__name",
+                            "label": "Customer",
+                            "sortable": true,
+                            "searchable": true,
+                            "toggleable": false,
+                            "description": "shipping_country",
+                            "card": "meta"
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "status",
+                            "label": "Status",
+                            "sortable": true,
+                            "searchable": false,
+                            "toggleable": false,
+                            "badge": true,
+                            "card": "badge",
+                            "labels": [
+                                {
+                                    "value": "pending",
+                                    "label": "Pending"
+                                },
+                                {
+                                    "value": "processing",
+                                    "label": "Processing"
+                                },
+                                {
+                                    "value": "shipped",
+                                    "label": "Shipped"
+                                },
+                                {
+                                    "value": "delivered",
+                                    "label": "Delivered"
+                                },
+                                {
+                                    "value": "cancelled",
+                                    "label": "Cancelled"
+                                }
+                            ],
+                            "colors": [
+                                {
+                                    "value": "pending",
+                                    "color": "warning"
+                                },
+                                {
+                                    "value": "processing",
+                                    "color": "info"
+                                },
+                                {
+                                    "value": "shipped",
+                                    "color": "primary"
+                                },
+                                {
+                                    "value": "delivered",
+                                    "color": "success"
+                                },
+                                {
+                                    "value": "cancelled",
+                                    "color": "danger"
+                                }
+                            ]
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "items_count",
+                            "label": "Items",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "meta"
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "total",
+                            "label": "Total",
+                            "sortable": true,
+                            "searchable": false,
+                            "toggleable": false,
+                            "numeric": {
+                                "currency": "USD"
+                            },
+                            "alignment": "end"
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "placed_at",
+                            "label": "Placed",
+                            "sortable": true,
+                            "searchable": false,
+                            "toggleable": false,
+                            "format": "dateTime"
+                        }
+                    ],
+                    "filters": [
+                        {
+                            "component": "DateFilter",
+                            "label": "Placed",
+                            "name": "placed_at"
+                        }
+                    ],
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1
+                    },
+                    "filtersFormWidth": "sm",
+                    "groups": [],
+                    "headerActions": [],
+                    "toolbarActions": [],
+                    "recordActions": [
+                        {
+                            "name": "mark-as-shipped",
+                            "label": "Mark as shipped",
+                            "icon": "truck",
+                            "requiresConfirmation": false,
+                            "optimistic": {
+                                "status": "shipped"
+                            }
+                        },
+                        {
+                            "group": [
+                                {
+                                    "name": "view",
+                                    "label": "View",
+                                    "icon": "eye",
+                                    "requiresConfirmation": false
+                                },
+                                {
+                                    "name": "edit",
+                                    "label": "Edit",
+                                    "icon": "pencil",
+                                    "requiresConfirmation": false
+                                },
+                                {
+                                    "name": "delete",
+                                    "label": "Delete",
+                                    "icon": "trash",
+                                    "color": "danger",
+                                    "modalWidth": "md",
+                                    "requiresConfirmation": true
+                                }
+                            ]
+                        }
+                    ],
+                    "maxSelectableRecords": 1000,
+                    "createAnother": true,
+                    "defaultPaginationPageOption": 10,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultSort": {
+                        "column": "placed_at",
+                        "descending": true
+                    },
+                    "searchable": true,
+                    "searchPlaceholder": "Search by order number or customer",
+                    "tabs": [
+                        {
+                            "name": "all",
+                            "label": "All"
+                        },
+                        {
+                            "name": "pending",
+                            "label": "Pending",
+                            "icon": "clock",
+                            "badgeColor": "warning",
+                            "badgeCount": true
+                        },
+                        {
+                            "name": "processing",
+                            "label": "Processing",
+                            "icon": "package",
+                            "badgeColor": "info",
+                            "badgeCount": true
+                        },
+                        {
+                            "name": "shipped",
+                            "label": "Shipped",
+                            "icon": "truck"
+                        },
+                        {
+                            "name": "delivered",
+                            "label": "Delivered",
+                            "icon": "package-check"
+                        },
+                        {
+                            "name": "cancelled",
+                            "label": "Cancelled",
+                            "icon": "circle-x"
+                        }
+                    ]
+                }
+            },
+            "records": {
+                "current_page": 1,
+                "data": [
+                    {
+                        "number": "10307",
+                        "customer__name": "Sofia Russo",
+                        "shipping_country": "Italy",
+                        "status": "processing",
+                        "items_count": 2,
+                        "total": "488.00",
+                        "placed_at": "2026-12-18T11:34:00Z",
+                        "$cells": {
+                            "status": {
+                                "icon": "package"
+                            }
+                        }
+                    },
+                    {
+                        "number": "10308",
+                        "customer__name": "Ruby Clarke",
+                        "shipping_country": "Australia",
+                        "status": "processing",
+                        "items_count": 1,
+                        "total": "119.00",
+                        "placed_at": "2026-12-18T18:28:00Z",
+                        "$cells": {
+                            "status": {
+                                "icon": "package"
+                            }
+                        }
+                    },
+                    {
+                        "number": "10309",
+                        "customer__name": "Freya Nielsen",
+                        "shipping_country": "Denmark",
+                        "status": "processing",
+                        "items_count": 2,
+                        "total": "288.00",
+                        "placed_at": "2026-12-19T01:20:00Z",
+                        "$cells": {
+                            "status": {
+                                "icon": "package"
+                            }
+                        }
+                    },
+                    {
+                        "number": "10310",
+                        "customer__name": "Lucía Martínez",
+                        "shipping_country": "Spain",
+                        "status": "processing",
+                        "items_count": 2,
+                        "total": "397.00",
+                        "placed_at": "2026-12-19T08:13:00Z",
+                        "$cells": {
+                            "status": {
+                                "icon": "package"
+                            }
+                        }
+                    },
+                    {
+                        "number": "10311",
+                        "customer__name": "Minh Nguyen",
+                        "shipping_country": "Vietnam",
+                        "status": "processing",
+                        "items_count": 1,
+                        "total": "196.00",
+                        "placed_at": "2026-12-19T15:04:00Z",
+                        "$cells": {
+                            "status": {
+                                "icon": "package"
+                            }
+                        }
+                    },
+                    {
+                        "number": "10313",
+                        "customer__name": "Felix Weber",
+                        "shipping_country": "Switzerland",
+                        "status": "processing",
+                        "items_count": 2,
+                        "total": "53.00",
+                        "placed_at": "2026-12-20T04:45:00Z",
+                        "$cells": {
+                            "status": {
+                                "icon": "package"
+                            }
+                        }
+                    }
+                ],
+                "first_page_url": "/admin/packing",
+                "from": 1,
+                "next_page_url": null,
+                "path": "/admin/packing",
+                "per_page": 10,
+                "prev_page_url": null,
+                "to": 6,
+                "last_page": 1,
+                "last_page_url": "/admin/packing",
+                "links": [
+                    {
+                        "url": null,
+                        "label": "&laquo; Previous",
+                        "page": null,
+                        "active": false
+                    },
+                    {
+                        "url": "/admin/packing",
+                        "label": "1",
+                        "page": 1,
+                        "active": true
+                    },
+                    {
+                        "url": null,
+                        "label": "Next &raquo;",
+                        "page": null,
+                        "active": false
+                    }
+                ],
+                "total": 6
+            },
+            "can": {
+                "10307": [
+                    "view",
+                    "update",
+                    "delete"
+                ],
+                "10308": [
+                    "view",
+                    "update",
+                    "delete"
+                ],
+                "10309": [
+                    "view",
+                    "update",
+                    "delete"
+                ],
+                "10310": [
+                    "view",
+                    "update",
+                    "delete"
+                ],
+                "10311": [
+                    "view",
+                    "update",
+                    "delete"
+                ],
+                "10313": [
+                    "view",
+                    "update",
+                    "delete"
+                ]
+            },
+            "recordActions": {
+                "10307": {
+                    "mark-as-shipped": {},
+                    "view": {
+                        "url": "/admin/orders/10307"
+                    },
+                    "edit": {
+                        "url": "/admin/orders/10307/edit"
+                    },
+                    "delete": {}
+                },
+                "10308": {
+                    "mark-as-shipped": {},
+                    "view": {
+                        "url": "/admin/orders/10308"
+                    },
+                    "edit": {
+                        "url": "/admin/orders/10308/edit"
+                    },
+                    "delete": {}
+                },
+                "10309": {
+                    "mark-as-shipped": {},
+                    "view": {
+                        "url": "/admin/orders/10309"
+                    },
+                    "edit": {
+                        "url": "/admin/orders/10309/edit"
+                    },
+                    "delete": {}
+                },
+                "10310": {
+                    "mark-as-shipped": {},
+                    "view": {
+                        "url": "/admin/orders/10310"
+                    },
+                    "edit": {
+                        "url": "/admin/orders/10310/edit"
+                    },
+                    "delete": {}
+                },
+                "10311": {
+                    "mark-as-shipped": {},
+                    "view": {
+                        "url": "/admin/orders/10311"
+                    },
+                    "edit": {
+                        "url": "/admin/orders/10311/edit"
+                    },
+                    "delete": {}
+                },
+                "10313": {
+                    "mark-as-shipped": {},
+                    "view": {
+                        "url": "/admin/orders/10313"
+                    },
+                    "edit": {
+                        "url": "/admin/orders/10313/edit"
+                    },
+                    "delete": {}
+                }
+            },
+            "query": {
+                "search": null,
+                "searchColumns": {},
+                "sort": [
+                    {
+                        "name": "placed_at",
+                        "descending": false
+                    }
+                ],
+                "group": null,
+                "page": 1,
+                "cursor": null,
+                "perPage": 10,
+                "filters": {},
+                "tab": "processing"
+            },
+            "paginated": true
+        }
+    }
+}

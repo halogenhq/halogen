@@ -1,4 +1,4 @@
-// Package policies holds the abilities of the page "Activity log"
+// Package policies holds the abilities of the page "Activity Log"
 // (docs/resources/activity-log.md).
 package policies
 

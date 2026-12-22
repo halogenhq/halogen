@@ -1,5 +1,5 @@
 // Package admin holds the panel whose My changes item opens the member's own
-// entries, of the page "Activity log" (docs/resources/activity-log.md).
+// entries, of the page "Activity Log" (docs/resources/activity-log.md).
 package admin
 
 import activity "shop/docs/resources/activity-log/admin"

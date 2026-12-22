@@ -1,0 +1,27 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "StatsOverviewWidget",
+            "heading": "To ship"
+        }
+    ],
+    "data": {
+        "preview": {
+            "stats": [
+                {
+                    "label": "Pending",
+                    "value": 7,
+                    "icon": "clock",
+                    "url": "/admin/orders?tab=pending"
+                },
+                {
+                    "label": "Processing",
+                    "value": 6,
+                    "icon": "package",
+                    "url": "/admin/orders?tab=processing"
+                }
+            ]
+        }
+    }
+}

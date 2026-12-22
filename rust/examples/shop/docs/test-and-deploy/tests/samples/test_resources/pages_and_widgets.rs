@@ -1,4 +1,4 @@
-//! Samples for docs/test-and-deploy/test-resources.md.
+//! Samples for docs/testing/resources.md.
 
 mod open_dashboard_read_widgets {
     //#region test-and-deploy/test-resources/pages-and-widgets-1

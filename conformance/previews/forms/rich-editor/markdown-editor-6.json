@@ -1,0 +1,48 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "MarkdownEditor",
+                "name": "notes",
+                "label": "Notes",
+                "required": false,
+                "nullable": true,
+                "toolbarButtons": [
+                    [
+                        "bold",
+                        "italic",
+                        "strike",
+                        "link"
+                    ],
+                    [
+                        "heading"
+                    ],
+                    [
+                        "blockquote",
+                        "codeBlock",
+                        "bulletList",
+                        "orderedList"
+                    ],
+                    [
+                        "table"
+                    ],
+                    [
+                        "undo",
+                        "redo"
+                    ]
+                ],
+                "default": "**Gift wrap:** no"
+            }
+        ]
+    },
+    "operation": "create",
+    "record": {},
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

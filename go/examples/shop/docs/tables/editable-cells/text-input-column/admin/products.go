@@ -1,5 +1,5 @@
-// Package admin holds the samples of the page "TextInputColumn"
-// (docs/tables/editable-cells.md).
+// Package admin holds samples of the page "Editable Columns"
+// (docs/tables/editable-columns.md).
 package admin
 
 //#region tables/editable-cells/text-input-column-1
@@ -57,17 +57,6 @@ func Price(p *models.Product) *table.TextInputColumn {
 }
 
 //#endregion tables/editable-cells/text-input-column-7
-
-//#region tables/editable-cells/text-input-column-9
-
-// StockOnSale locks the stock of a product the shop no longer sells.
-func StockOnSale(p *models.Product) *table.TextInputColumn {
-	return table.NewTextInputColumn(&p.Stock).DisabledFunc(func(product *models.Product) bool {
-		return product.Status == models.ProductStatusArchived
-	})
-}
-
-//#endregion tables/editable-cells/text-input-column-9
 
 // StockAsEmail asks for an email address in a column of numbers, which the
 // panel refuses at boot.

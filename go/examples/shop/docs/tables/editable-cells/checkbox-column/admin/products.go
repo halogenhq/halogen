@@ -1,4 +1,5 @@
-// Package admin holds the product checkboxes for "CheckboxColumn".
+// Package admin holds samples of the page "Editable Columns"
+// (docs/tables/editable-columns.md).
 package admin
 
 //#region tables/editable-cells/checkbox-column-1
@@ -36,25 +37,5 @@ func Products() *halogen.Resource[models.Product, models.User] {
 }
 
 //#endregion tables/editable-cells/checkbox-column-1
-
-//#region tables/editable-cells/checkbox-column-3
-
-// Confirmed waits for the save before showing the check.
-func Confirmed(p *models.Product) *table.CheckboxColumn {
-	return table.NewCheckboxColumn(&p.Featured).WithoutOptimistic()
-}
-
-//#endregion tables/editable-cells/checkbox-column-3
-
-//#region tables/editable-cells/checkbox-column-4
-
-// Published locks the checkbox while the product is a draft.
-func Published(p *models.Product) *table.CheckboxColumn {
-	return table.NewCheckboxColumn(&p.Featured).DisabledFunc(func(product *models.Product) bool {
-		return product.Status == models.ProductStatusDraft
-	})
-}
-
-//#endregion tables/editable-cells/checkbox-column-4
 
 var panels = halogen.For[models.User]()

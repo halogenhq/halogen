@@ -19,6 +19,18 @@ fn main() -> ExitCode {
 fn scenes() -> Vec<(&'static str, Scene)> {
     vec![
         (
+            "tables/text-column/text-formatting-13",
+            preview!(table: Product, ProductPolicy, tables_columns::text_column::text_formatting::numeric::table),
+        ),
+        (
+            "tables/text-column/text-formatting-17",
+            preview!(table: Product, ProductPolicy, tables_columns::text_column::text_formatting::compact::table),
+        ),
+        (
+            "tables/text-column/text-formatting-23",
+            preview!(table: Order, OrderPolicy, tables_columns::text_column::text_formatting::markdown::table),
+        ),
+        (
             "tables/text-column/text-formatting-1",
             preview!(table: Product, ProductPolicy, tables_columns::text_column::text_formatting::usage::table),
         ),

@@ -1,4 +1,4 @@
-//! Samples for docs/test-and-deploy/set-up-tests.md.
+//! Samples for docs/testing/index.md.
 
 mod import_preludes {
     //#region test-and-deploy/set-up-tests/1

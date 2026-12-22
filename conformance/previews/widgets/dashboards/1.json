@@ -1,0 +1,284 @@
+{
+    "dashboard": {
+        "v": 1,
+        "title": "Dashboard",
+        "url": "/admin",
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "widgets": [
+            {
+                "name": "shop-overview",
+                "component": "StatsOverviewWidget",
+                "columnSpan": {
+                    "default": "full"
+                },
+                "eager": true
+            },
+            {
+                "name": "revenue-per-week",
+                "component": "ChartWidget",
+                "heading": "Revenue per week",
+                "description": "The last 16 weeks, cancelled orders excluded.",
+                "whenVisible": true
+            },
+            {
+                "name": "orders-by-status",
+                "component": "ChartWidget",
+                "heading": "Orders by status",
+                "description": "Placed in the last 30 days.",
+                "whenVisible": true
+            }
+        ]
+    },
+    "data": {
+        "shop-overview": {
+            "stats": [
+                {
+                    "label": "Revenue",
+                    "value": "19523",
+                    "numeric": {
+                        "currency": "USD"
+                    },
+                    "icon": "dollar-sign",
+                    "chartColor": "success",
+                    "comparison": {
+                        "change": 0.158,
+                        "days": 30
+                    },
+                    "chart": [
+                        944.0,
+                        756.0,
+                        477.0,
+                        374.0,
+                        745.0,
+                        811.0,
+                        1020.0,
+                        370.0,
+                        444.0,
+                        531.0,
+                        627.0,
+                        803.0,
+                        682.0,
+                        584.0,
+                        685.0,
+                        860.0,
+                        665.0,
+                        422.0,
+                        276.0,
+                        849.0,
+                        795.0,
+                        725.0,
+                        490.0,
+                        311.0,
+                        940.0,
+                        905.0,
+                        881.0,
+                        231.0,
+                        892.0
+                    ]
+                },
+                {
+                    "label": "New orders",
+                    "value": 92,
+                    "icon": "shopping-cart",
+                    "chartColor": "primary",
+                    "comparison": {
+                        "change": 0.211,
+                        "days": 30
+                    },
+                    "chart": [
+                        2.0,
+                        3.0,
+                        3.0,
+                        3.0,
+                        4.0,
+                        3.0,
+                        3.0,
+                        2.0,
+                        3.0,
+                        4.0,
+                        3.0,
+                        2.0,
+                        4.0,
+                        3.0,
+                        3.0,
+                        5.0,
+                        3.0,
+                        3.0,
+                        3.0,
+                        4.0,
+                        3.0,
+                        3.0,
+                        4.0,
+                        3.0,
+                        4.0,
+                        3.0,
+                        5.0,
+                        3.0,
+                        4.0
+                    ]
+                },
+                {
+                    "label": "New customers",
+                    "value": 9,
+                    "icon": "user-plus",
+                    "chartColor": "info",
+                    "comparison": {
+                        "change": 0.125,
+                        "days": 30
+                    },
+                    "chart": [
+                        0.0,
+                        0.0,
+                        0.0,
+                        1.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        1.0,
+                        0.0,
+                        0.0,
+                        1.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        1.0,
+                        0.0,
+                        0.0,
+                        1.0,
+                        0.0,
+                        0.0,
+                        1.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        1.0,
+                        0.0,
+                        0.0,
+                        1.0,
+                        1.0
+                    ]
+                },
+                {
+                    "label": "Average order",
+                    "value": "212",
+                    "numeric": {
+                        "currency": "USD"
+                    },
+                    "icon": "receipt",
+                    "chartColor": "warning",
+                    "comparison": {
+                        "change": -0.045,
+                        "days": 30
+                    },
+                    "chart": [
+                        472.0,
+                        252.0,
+                        159.0,
+                        125.0,
+                        248.0,
+                        270.0,
+                        340.0,
+                        123.0,
+                        148.0,
+                        177.0,
+                        209.0,
+                        402.0,
+                        171.0,
+                        195.0,
+                        228.0,
+                        287.0,
+                        222.0,
+                        141.0,
+                        92.0,
+                        212.0,
+                        265.0,
+                        242.0,
+                        163.0,
+                        104.0,
+                        235.0,
+                        302.0,
+                        294.0,
+                        77.0,
+                        223.0
+                    ]
+                }
+            ]
+        },
+        "revenue-per-week": {
+            "type": "area",
+            "labels": [
+                "2026-08-31",
+                "2026-09-07",
+                "2026-09-14",
+                "2026-09-21",
+                "2026-09-28",
+                "2026-10-05",
+                "2026-10-12",
+                "2026-10-19",
+                "2026-10-26",
+                "2026-11-02",
+                "2026-11-09",
+                "2026-11-16",
+                "2026-11-23",
+                "2026-11-30",
+                "2026-12-07",
+                "2026-12-14"
+            ],
+            "datasets": [
+                {
+                    "label": "Revenue",
+                    "data": [
+                        2180.0,
+                        2253.0,
+                        2513.0,
+                        3338.0,
+                        3010.0,
+                        3317.0,
+                        2984.0,
+                        3252.0,
+                        4100.0,
+                        3798.0,
+                        3733.0,
+                        3954.0,
+                        5127.0,
+                        4041.0,
+                        4552.0,
+                        3120.0
+                    ]
+                }
+            ],
+            "interval": "week",
+            "partial": true,
+            "curve": "smooth",
+            "yAxis": {
+                "currency": "USD",
+                "decimalPlaces": 0
+            }
+        },
+        "orders-by-status": {
+            "type": "doughnut",
+            "labels": [
+                "Pending",
+                "Processing",
+                "Shipped",
+                "Delivered",
+                "Cancelled"
+            ],
+            "datasets": [
+                {
+                    "label": "Orders",
+                    "data": [
+                        7.0,
+                        6.0,
+                        13.0,
+                        66.0,
+                        6.0
+                    ]
+                }
+            ]
+        }
+    }
+}

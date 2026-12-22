@@ -1,5 +1,5 @@
 // Package admin holds the summary above the list of the page "Resource pages"
-// (docs/resources/pages.md).
+// (docs/resources/listing-records.md).
 package admin
 
 //#region resources/pages/2
@@ -25,6 +25,7 @@ func Orders() *Resource[models.Order] {
 		}).
 		RecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).
 		HeaderWidgets(halogenwidgets.New(widgets.OrdersByStatus{}).On(halogenwidgets.PageIndex)).
+		FooterWidgets(halogenwidgets.New(widgets.RevenuePerWeek{}).On(halogenwidgets.PageIndex)).
 		Form(func(o *models.Order) *form.Form {
 			return form.New(form.NewTextInput(&o.Number).Required().MaxLength(20))
 		}).

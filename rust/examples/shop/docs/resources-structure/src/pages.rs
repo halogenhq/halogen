@@ -1,4 +1,4 @@
-//! The samples of docs/resources/pages.md.
+//! The samples of docs/resources/listing-records.md.
 
 pub mod declare_modal_editing {
     //#region resources/pages/simple-resources-1

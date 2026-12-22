@@ -1,0 +1,87 @@
+{
+    "resource": {
+        "v": 1,
+        "slug": "orders",
+        "modelLabel": "order",
+        "pluralModelLabel": "orders",
+        "navigationLabel": "Orders",
+        "recordRouteKeyName": "number",
+        "recordTitleAttribute": "number",
+        "form": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": [
+                {
+                    "component": "TextInput",
+                    "name": "number",
+                    "label": "Number",
+                    "required": true
+                }
+            ]
+        },
+        "table": {
+            "columns": [
+                {
+                    "component": "TextColumn",
+                    "name": "number",
+                    "label": "Number",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "title"
+                },
+                {
+                    "component": "TextColumn",
+                    "name": "shipping_country",
+                    "label": "Shipping country",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false
+                }
+            ],
+            "filters": [],
+            "recordActions": [
+                {
+                    "name": "mark-as-shipped",
+                    "label": "Mark as shipped",
+                    "requiresConfirmation": false,
+                    "icon": "truck",
+                    "optimistic": {
+                        "status": "shipped"
+                    },
+                    "view": "button",
+                    "labeledFrom": "md"
+                }
+            ],
+            "toolbarActions": [],
+            "headerActions": [],
+            "createAnother": true,
+            "searchable": false,
+            "paginationPageOptions": [
+                10,
+                25,
+                50,
+                100
+            ],
+            "defaultPaginationPageOption": 10,
+            "maxSelectableRecords": 1000,
+            "filtersLayout": "dropdown",
+            "filtersFormColumns": {
+                "default": 1
+            },
+            "filtersFormWidth": "sm"
+        },
+        "formActionsAreSticky": true
+    },
+    "records": [
+        {
+            "id": 265,
+            "number": "10265",
+            "shipping_country": "France",
+            "status": "pending",
+            "customer_id": 9
+        }
+    ]
+}

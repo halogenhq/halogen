@@ -17,7 +17,7 @@ func Integrations() *halogen.Panel[models.User] {
 		AccessTokens(AccessTokens).
 		API(api.New()).
 		DatabaseNotifications(Notifications).
-		Resources(Orders(), Customers(), OrderItems(), Products(), Categories(), Tags())
+		Resources(orders(), Customers(), OrderItems(), products(), Categories())
 }
 
 //#endregion integrations/http-api/7

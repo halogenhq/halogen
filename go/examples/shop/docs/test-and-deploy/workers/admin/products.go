@@ -1,4 +1,4 @@
-// Package admin holds the examples for docs/test-and-deploy/workers.md.
+// Package admin holds the examples for docs/production/queues-and-files.md.
 package admin
 
 //#region test-and-deploy/workers/files-1

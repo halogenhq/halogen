@@ -85,7 +85,7 @@
         {
             "id": 2,
             "name": "Ethan Carter",
-            "email": "ethan.carter@example.com",
+            "email": "ethan@example.com",
             "phone": "+1 415 555 0142",
             "country": "United States",
             "region": "California",
@@ -183,7 +183,7 @@
         {
             "id": 3,
             "name": "Poppy Turner",
-            "email": "poppy.turner@example.com",
+            "email": "poppy@example.com",
             "phone": null,
             "country": "United Kingdom",
             "region": null,

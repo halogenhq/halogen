@@ -1,4 +1,4 @@
-// Package tests holds the test of the page "Global search"
+// Package tests holds the test of the page "Global Search"
 // (docs/resources/global-search.md).
 package tests
 

@@ -1,4 +1,4 @@
-//! The samples of docs/getting-started/tutorial.md.
+//! The samples of docs/getting-started/quickstart.md and docs/tutorial/catalog.md.
 
 pub mod products_have_database_table {
     //#region getting-started/tutorial/quickstart-2
@@ -19,14 +19,11 @@ pub mod products_have_database_table {
     //#endregion getting-started/tutorial/quickstart-2
 }
 
-pub mod model_owns_deletion_rule {
+pub mod quickstart_model {
     //#region getting-started/tutorial/quickstart-4
-    use laravel::auth::{Access, policy};
     use laravel::model::{Faker, IntoCreate, create, factory, model};
     use laravel::numeric::Decimal;
     use laravel::time::Timestamp;
-
-    use crate::models::User;
 
     /// Something the shop sells.
     #[model]
@@ -41,32 +38,6 @@ pub mod model_owns_deletion_rule {
         pub stock: i32,
         pub created_at: Timestamp,
         pub updated_at: Timestamp,
-    }
-
-    /// Everyone in the panel keeps the catalog, and a product leaves it once it's sold
-    /// out.
-    pub struct ProductPolicy;
-
-    #[policy]
-    impl ProductPolicy {
-        pub fn view_any(_user: &User) -> bool {
-            true
-        }
-
-        pub fn create(_user: &User) -> bool {
-            true
-        }
-
-        pub fn update(_user: &User, _product: &Product) -> bool {
-            true
-        }
-
-        pub fn delete(_user: &User, product: &Product) -> Access {
-            match product.stock {
-                0 => Access::allow(),
-                _ => Access::deny("Sell out a product before you delete it."),
-            }
-        }
     }
 
     #[factory(Product)]
@@ -84,9 +55,7 @@ pub mod model_owns_deletion_rule {
     //#endregion getting-started/tutorial/quickstart-4
 }
 
-pub mod panel_has_form_searchable {
-    //#region getting-started/tutorial/quickstart-6
-    use halogen::Icon;
+pub mod quickstart_resource {
     use halogen::form::{Form, TextInput};
     use halogen::table::{Table, TextColumn};
 
@@ -95,10 +64,10 @@ pub mod panel_has_form_searchable {
     #[halogen::resource(
         model = Product,
         policy = ProductPolicy,
-        navigation_icon = Icon::Package,
         record_title_attribute = Product::name
     )]
     impl halogen::ResourceHooks for ProductResource {
+        //#region getting-started/quickstart/form
         fn form(form: Form<Product>) -> Form<Product> {
             form.components((
                 TextInput::new(Product::name).required().max_length(255),
@@ -110,23 +79,58 @@ pub mod panel_has_form_searchable {
                 TextInput::new(Product::price)
                     .prefix("$")
                     .required()
-                    .min_value(0.0), // [!code ++]
+                    .min_value(0.0),
                 TextInput::new(Product::stock).min_value(0).suffix("units"),
             ))
         }
+        //#endregion getting-started/quickstart/form
 
+        //#region getting-started/quickstart/table
         fn table(table: Table<Product>) -> Table<Product> {
             table.columns((
                 TextColumn::new(Product::name)
                     .description(Product::sku)
                     .sortable()
                     .searchable(),
-                TextColumn::new(Product::price).money("USD").sortable(), // [!code ++]
+                TextColumn::new(Product::price).money("USD").sortable(),
                 TextColumn::new(Product::stock).numeric(0).sortable(),
             ))
         }
+        //#endregion getting-started/quickstart/table
     }
-    //#endregion getting-started/tutorial/quickstart-6
+}
+
+pub mod quickstart_policy {
+    //#region getting-started/quickstart/policy
+    use laravel::auth::{Access, policy};
+
+    use crate::models::{Product, User};
+
+    pub struct ProductPolicy;
+
+    #[policy]
+    impl ProductPolicy {
+        pub fn view_any(_user: &User) -> bool {
+            true
+        }
+
+        pub fn create(_user: &User) -> bool {
+            true
+        }
+
+        pub fn update(_user: &User, _product: &Product) -> bool {
+            true
+        }
+
+        /// A product leaves the catalog once it has sold out.
+        pub fn delete(_user: &User, product: &Product) -> Access {
+            match product.stock {
+                0 => Access::allow(),
+                _ => Access::deny("Sell out a product before you delete it."),
+            }
+        }
+    }
+    //#endregion getting-started/quickstart/policy
 }
 
 pub mod every_user_has_role {
@@ -297,8 +301,8 @@ pub mod models_carry_catalog_types {
 
     use crate::models::{Category, User};
 
-    /// Whether the store sells a product. Its label, color and icon are the same in the
-    /// form's buttons and the list's badges.
+    /// Whether the store sells a product. Its label and color are the same in the
+    /// form's buttons and the list's badges, and the buttons add its icon.
     #[derive(
         Clone,
         Copy,
@@ -359,7 +363,7 @@ pub mod models_carry_catalog_types {
         pub category: BelongsTo<Category>,
     }
 
-    /// Every member of the team keeps the catalog, until the next chapter narrows it.
+    /// Every member of the team keeps the catalog, until the end of the chapter narrows it.
     pub struct ProductPolicy;
 
     #[policy]
@@ -427,7 +431,7 @@ pub mod models_carry_catalog_types_2 {
         pub products: HasMany<Product>,
     }
 
-    /// Every member of the team keeps the catalog, until the next chapter narrows it.
+    /// Every member of the team keeps the catalog, until the end of the chapter narrows it.
     pub struct CategoryPolicy;
 
     #[policy]
@@ -606,7 +610,7 @@ pub mod categories_edit_modals_under {
     #[halogen::resource(
         model = Category,
         policy = CategoryPolicy,
-        simple, // [!code ++]
+        simple,
         navigation_icon = Icon::FolderTree,
         navigation_group = Department::Catalog,
         navigation_sort = 2,
@@ -621,8 +625,8 @@ pub mod categories_edit_modals_under {
                     .required()
                     .max_length(255)
                     .unique(),
-                Select::tree(Category::parent_id, Category::name, Category::parent_id) // [!code ++]
-                    .label("Parent") // [!code ++]
+                Select::tree(Category::parent_id, Category::name, Category::parent_id)
+                    .label("Parent")
                     .ignore_record(),
             ))
         }
@@ -666,22 +670,23 @@ pub mod categories_edit_modals_under_2 {
             .dark_mode_brand_logo("/logo-dark.svg")
             .brand_logo_height("1.75rem")
             .favicon("/favicon.svg")
+            // [!code ++:3]
             .navigation_groups([
-                NavigationGroup::new(Department::Catalog).icon(Icon::Store), // [!code ++]
+                NavigationGroup::new(Department::Catalog).icon(Icon::Store)
             ])
             .dashboard::<dashboard::ShopDashboard>()
             .resource::<resources::ProductResource>() // [!code ++]
-            .resource::<resources::CategoryResource>()
+            .resource::<resources::CategoryResource>() // [!code ++]
     }
     //#endregion getting-started/tutorial/products-11
 }
 
 pub mod category_writes_require_admin {
-    //#region getting-started/tutorial/roles-1
     use laravel::auth::{Access, policy};
 
     use crate::models::{Category, User};
 
+    //#region getting-started/tutorial/roles-1
     /// The catalog is the admins'; the rest of the team reads it.
     pub struct CategoryPolicy;
 
@@ -716,11 +721,11 @@ pub mod category_writes_require_admin {
 }
 
 pub mod product_writes_require_admin {
-    //#region getting-started/tutorial/roles-2
     use laravel::auth::{Access, policy};
 
     use crate::models::{Product, User, keeps_catalog};
 
+    //#region getting-started/tutorial/roles-2
     /// The catalog is the admins'; the rest of the team reads it.
     pub struct ProductPolicy;
 

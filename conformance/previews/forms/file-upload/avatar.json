@@ -1,0 +1,36 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "FileUpload",
+                "name": "image",
+                "label": "Image",
+                "required": false,
+                "image": true,
+                "avatar": true,
+                "imageAspectRatio": {
+                    "width": 1,
+                    "height": 1
+                },
+                "automaticallyCropTo": {
+                    "width": 1,
+                    "height": 1
+                },
+                "automaticallyResizeToWidth": 500
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 5,
+        "image": null
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

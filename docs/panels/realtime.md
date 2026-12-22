@@ -1,11 +1,11 @@
 ---
 title: Realtime
-description: Connect the panel to Reverb, refresh lists and widgets after writes and show who else has a record open.
+description: Keep lists, forms and dashboards up to date while several people work in the panel.
 type: how-to
 related:
   - panels/notifications
   - panels/collaboration
-  - test-and-deploy/workers
+  - production/queues-and-files
   - shared/broadcasts
 filament: Broadcasting
 api:
@@ -13,128 +13,176 @@ api:
   go: halogenhq.dev/halogen.Panel
 ---
 
-Enable broadcasting so a saved order can update another clerk's list, open form and dashboard.
+## Introduction
+
+When several people work in the panel, one of them may be looking at an order that another has just shipped. If you turn on broadcasting, open pages hear about the change and update themselves:
 
 ::include[../../rust/examples/shop/docs/panels/src/realtime.rs#panels/realtime/1]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/realtime/set-up/admin/panel.go#panels/realtime/1]{meta='title="admin/panel.go"'}
 
-## Set up broadcasting [#set-up]
+With this one line:
+
+- A list shows a button that says how many records changed, and reloads when the user presses it.
+- When a colleague saves, an open form updates the fields the user hasn't touched, and keeps what they typed.
+- Counts in the sidebar are up to date, and so are the widgets that you [connect to a model](#widgets).
+- [Notifications](notifications.md#broadcast) may reach every tab that a user has open.
+- Users see [who else has a record open](#presence).
+
+Halogen never sends the values of a record. It only says which records changed, who changed them and whether they were deleted. Each page then loads them again for its own user, so nobody receives a record they may not see.
+
+## Setting up the server [#set-up]
+
+Pages stay connected to a socket server called Reverb, which comes with Laravel.
 
 :::rust
-Enable the `reverb` feature alongside the database feature in your application's `laravel-rust` dependency to run the local server. Call `broadcasting` on the panel provider.
+To run it on your computer, turn on the `reverb` feature of `laravel-rust` in your `Cargo.toml`, beside the one of your database. Then add the connection to your `.env` file:
 :::
 
 :::go
-Laravel Go includes a local Reverb server. Call `Broadcasting` on the panel before registering it in `laravel.Options.Packages`.
+It is part of Laravel Go, so there is nothing to install. Add the connection to your `.env` file:
 :::
 
-::include[../../rust/examples/shop/docs/panels/src/realtime.rs#panels/realtime/set-up-1]{meta='title="src/admin/mod.rs"'}
+```ini
+BROADCAST_CONNECTION=reverb
+REVERB_APP_ID=shop
+REVERB_APP_KEY=shop-key
+REVERB_APP_SECRET=shop-secret
+REVERB_HOST=localhost
+REVERB_PORT=8080
+REVERB_SCHEME=http
+```
 
-::include[../../go/examples/shop/docs/panels/realtime/set-up/admin/panel.go#panels/realtime/set-up-1]{meta='title="admin/panel.go"'}
+Your application and Reverb must have the same ID, key and secret. Start Reverb and a [queue worker](../production/queues-and-files.md) beside your application:
 
-:::rust
-Set `BROADCAST_CONNECTION=reverb` in `.env`. Give the application and server the same `REVERB_APP_ID`, `REVERB_APP_KEY` and `REVERB_APP_SECRET`. For local HTTP use `REVERB_HOST=localhost`, `REVERB_PORT=8080` and `REVERB_SCHEME=http`.
+```bash
+laravel reverb:start
+laravel queue:work
+```
 
-Run `laravel reverb:start` alongside the application and a [queue worker](../test-and-deploy/workers.md). Check the [Laravel Rust connection settings](https://laravel.com/rust/docs/0.x/broadcasting) if the client can't subscribe.
-:::
-
-:::go
-Configure the default connection before the application registers the panel. Set `BROADCAST_CONNECTION=reverb` and supply `REVERB_APP_ID`, `REVERB_APP_KEY` and `REVERB_APP_SECRET` in `.env`. For local HTTP use `REVERB_HOST=localhost`, `REVERB_PORT=8080` and `REVERB_SCHEME=http`.
-
-Start `laravel reverb:start` and a [queue worker](../test-and-deploy/workers.md) beside the application. Check [Laravel Go broadcasting](https://laravel.com/go/docs/0.x/broadcasting) if jobs run but no message arrives.
-:::
-
-:::rust
-Call `broadcast` with a user who has two tabs open. Check for the shipment [notification](notifications.md#broadcast) in both.
-:::
-
-:::go
-Call `Broadcast` with the request context and recipient. Check for the shipment [notification](notifications.md#broadcast) in two open tabs.
-:::
+To see it work, open the panel in two tabs and ship an order in one of them. You may also send yourself a notification, which should appear in both:
 
 ::include[../../rust/examples/shop/docs/panels/src/realtime.rs#panels/realtime/set-up-5]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/realtime/set-up/admin/mark_as_shipped.go#panels/realtime/set-up-5]{meta='title="admin/mark_as_shipped.go"'}
 
-## Run it in production [#production]
+If nothing arrives, check that the worker is running, then read about the connection in :rust[[Laravel's documentation](https://laravel.com/rust/docs/0.x/broadcasting)]:go[[Laravel's documentation](https://laravel.com/go/docs/0.x/broadcasting)].
 
-:::rust
-Keep the panel provider's broadcasting call. Point Laravel Rust at [managed Reverb](https://laravel.com/rust/docs/0.x/websockets#production) using the public host, port `443` and `REVERB_SCHEME=https`. Keep the secret on the server.
+## Going to production [#production]
+
+On your server, use the public address of Reverb. It should be encrypted, like the rest of your site:
+
+```ini
+REVERB_HOST=ws.example.com
+REVERB_PORT=443
+REVERB_SCHEME=https
+```
+
+Halogen adds this address to the panel's security policy. If a proxy in front of your application has a policy of its own, allow the address there under `connect-src`. In Reverb, allow the address of every panel, including the ones of your tenants.
+
+Before a page may listen, it asks your application at `POST /admin/broadcasting/auth`. Make sure your proxy passes that request on with its cookies. In a panel with tenants, the tenant is part of the address, as in `/admin/acme/broadcasting/auth`.
+
+The queue worker must run in production as well. To give broadcasts a queue of their own, set `BROADCAST_QUEUE_CONNECTION` and `BROADCAST_QUEUE`. If a broadcast fails, the record is saved all the same.
+
+:::warning
+The secret is for your server only. Never send it to the browser.
 :::
 
-:::go
-Keep broadcasting enabled on the deployed panel. Configure [managed Reverb](https://laravel.com/go/docs/0.x/websockets#production) before starting Laravel Go, with the public host, port `443` and `REVERB_SCHEME=https`. Keep the secret on the server.
-:::
+## Updating lists [#live-data]
 
-::include[../../rust/examples/shop/docs/panels/src/realtime.rs#panels/realtime/realtime-1]{meta='title="src/admin/mod.rs"'}
+### Refreshing without asking
 
-::include[../../go/examples/shop/docs/panels/realtime/set-up/admin/panel.go#panels/realtime/realtime-1]{meta='title="admin/panel.go"'}
-
-:::rust
-Run a worker for the broadcast queue. To isolate it, set `BROADCAST_QUEUE_CONNECTION` and `BROADCAST_QUEUE`. A delivery failure leaves the committed record intact.
-
-Allow the panel and tenant origins in Reverb. Allow the socket origin in every proxy `connect-src` policy. Forward `POST /admin/broadcasting/auth` with the session to Laravel Rust. Include the tenant segment on tenant routes.
-:::
-
-:::go
-Forward `POST /admin/broadcasting/auth` to Laravel Go with the session and preserve any tenant prefix. Allow each panel origin in Reverb and the socket origin in every proxy `connect-src` policy.
-
-Run workers on the connection and queue selected by `BROADCAST_QUEUE_CONNECTION` and `BROADCAST_QUEUE`. A failed delivery leaves the committed record intact.
-:::
-
-## Live data
-
-By default a list offers to refresh when another tab changes its records. Each reload runs the current search, filters, sort and page under the viewer’s access rules.
-
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Immediate refresh | `auto_refresh` | `AutoRefresh` | Reloads rows without waiting for a click. |
-| Application event | `live_on_channel` | `LiveOnChannel` | Listens for writes outside the panel. |
-| Timer | `poll` | `Poll` | Reloads at intervals of at least one second. |
-| Pause | `polling_toggle` | `PollingToggle` | Lets a viewer pause a configured timer. |
-| Widget source | `live` | `Live` | Refreshes a widget when its source changes. |
+By default, the user decides when a list reloads, so rows don't move while they read. If your team works through a list together, you may reload it at once using the :rust[`auto_refresh`]:go[`AutoRefresh`] method:
 
 ::include[../../rust/examples/shop/docs/panels/src/realtime.rs#panels/realtime/live-data-1]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/realtime/live-data/refresh/orders.go#panels/realtime/live-data-1]{meta='title="admin/orders.go"'}
 
-### Follow a storefront event
+The list keeps its search, filters, order and page.
 
-For storefront orders, publish an event on a private channel and subscribe the table. Send IDs alone. Anyone allowed to list a subscribing resource can join. Include `{tenant}` for tenant panels. Leave `halogen.` and `halogen-` names to the panel.
+### Following changes outside the panel
+
+Halogen knows about everything that is saved in the panel. It can't know about an order that a customer places in your store. To tell it, send an event of your own on a private channel:
 
 ::include[../../rust/examples/shop/src/events.rs#panels/realtime/live-data-2]{meta='title="src/events.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/realtime/live-data/events/order_placed.go#panels/realtime/live-data-2]{meta='title="events/order_placed.go"'}
 
+Then let the table listen for it using :rust[`live_on_channel`]:go[`LiveOnChannel`]:
+
 ::include[../../rust/examples/shop/docs/panels/tests/samples/realtime.rs#panels/realtime/live-data-3]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/realtime/live-data/storefront/orders.go#panels/realtime/live-data-3]{meta='title="admin/orders.go"'}
 
-### Poll for changes
+Everyone who may list these records receives the event, so only put the ID in it. In a panel with tenants, the channel's name must contain `{tenant}`, so that each tenant only hears its own events. You can't start a name with `halogen.` or `halogen-`.
 
-For changes without events, poll. A broadcasting panel without socket settings polls lists every 15 seconds by default. Losing an established connection doesn't start that timer.
+### Asking at intervals [#polling]
 
-::include[../../rust/examples/shop/docs/panels/src/realtime.rs#panels/realtime/live-data-5]{meta='title="src/admin/resources/products.rs"'}
+If your panel has no socket server, you may reload the list at intervals using :rust[`poll`]:go[`Poll`]:
+
+::include[../../rust/examples/shop/docs/panels/src/realtime.rs#panels/realtime/live-data-5]{meta='title="src/admin/resources/products.rs" preview="A Products list with a pause button above it."'}
 
 ::include[../../go/examples/shop/docs/panels/realtime/live-data/admin/products.go#panels/realtime/live-data-5]{meta='title="admin/products.go"'}
 
-Name the widget's source model. Compute navigation badges under the viewer's scope when the list changes.
+The :rust[`polling_toggle`]:go[`PollingToggle`] method adds a button, so that a user may pause it while they read. The browser remembers it. It only works together with :rust[`poll`]:go[`Poll`].
+
+:::go
+The shortest interval for a list is one second.
+:::
+
+If the panel uses broadcasting but no socket server is set up, a list without an interval asks every 15 seconds. It doesn't do so when a connection that worked is lost.
+
+Once the panel is connected to a socket server, its lists follow events instead, and the interval and the button have no effect. For changes that Halogen can't see, such as stock that another system updates, [send an event](#following-changes-outside-the-panel).
+
+## Updating widgets [#widgets]
+
+A widget reloads when records of a model change, if you name the model using :rust[`live`]:go[`Live`]. In this example, the overview and the chart of orders by status follow the orders:
 
 ::include[../../rust/examples/shop/docs/panels/src/realtime.rs#panels/realtime/live-data-6]{meta='title="src/admin/dashboard.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/realtime/live-data/admin/dashboard.go#panels/realtime/live-data-6]{meta='title="admin/dashboard.go"'}
 
+A table widget follows its own records without it. For numbers that don't come from a resource, use :rust[`poll`]:go[`Poll`] on the widget.
+
+## Updating counts in the sidebar [#counts]
+
+A [count in the sidebar](navigation.md#showing-a-count) follows the records of its resource, so there is nothing to add:
+
 ::include[../../rust/examples/shop/docs/panels/src/realtime.rs#panels/realtime/live-data-7]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/realtime/live-data/badge/orders.go#panels/realtime/live-data-7]{meta='title="admin/orders.go"'}
 
-## Presence
+## Seeing who else is here [#presence]
 
-Use :rust[`user_name_with` and `user_avatar_with`]:go[`UserNameFunc` and `UserAvatarFunc`] to identify colleagues on the record.
+When two people have the same record open, each of them sees the picture and name of the other. You may choose what appears using :rust[`user_name_with`]:go[`UserNameFunc`] and :rust[`user_avatar_with`]:go[`UserAvatarFunc`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/realtime.rs#panels/realtime/presence-1]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/realtime/presence/admin/panel.go#panels/realtime/presence-1]{meta='title="admin/panel.go"'}
 
-Set `REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM=members` for field focus markers. They carry field paths alone. Fields with conditional visibility omit these markers. Disabling client events removes the markers but keeps record presence. A remote save updates untouched fields and preserves local typing. Use [Review changes](../resources/lifecycle-hooks.md) when both editors changed the same value. A deletion shows a banner.
+You may also show which field a colleague is in. Turn it on in Reverb:
+
+```ini
+REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM=members
+```
+
+Only the name of the field is sent, never what someone types. A field that a policy or a condition may hide is never shown this way. Without this setting, users still see who has the record open.
+
+### When a colleague saves
+
+If a colleague saves the record that you are editing, the fields you haven't touched take their values. Your own typing stays. If you both changed the same field, **Review changes** lets you choose. The page about [editing records](../resources/editing-records.md#stale-saves) explains this further.
+
+If someone deletes the record, the page says so.
+
+To write in the same text at the same time, use [collaborative editing](collaboration.md).
+
+## Available methods
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Broadcasting | `broadcasting` | `Broadcasting` | Tell open pages about changes. |
+| List | `auto_refresh` | `AutoRefresh` | Reload the list without asking the user. |
+| Your own event | `live_on_channel` | `LiveOnChannel` | Follow changes outside the panel. |
+| Interval | `poll`, `polling_toggle` | `Poll`, `PollingToggle` | Reload at intervals, and let users pause it. |
+| Widget | `live`, `poll` | `Live`, `Poll` | Reload a widget when a model changes, or at intervals. |
+| Identity | `user_name_with`, `user_avatar_with` | `UserNameFunc`, `UserAvatarFunc` | Choose how colleagues appear. |

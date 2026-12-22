@@ -1,5 +1,4 @@
-//! Samples of integrations/screens: the assistant's screens, which the team shares and which show
-//! the host's widgets.
+//! The samples of docs/ai-and-api/assistant-screens.md.
 
 pub mod assistant {
     use halogen::Panel;
@@ -25,4 +24,20 @@ pub mod assistant {
             )
     }
     //#endregion integrations/screens/assistant
+}
+
+pub mod widget_with {
+    use halogen::assistant::Assistant;
+
+    use crate::admin::widgets::RevenuePerWeek;
+    use crate::models::User;
+    use crate::policies::ReportPolicy;
+
+    //#region integrations/screens/widget-with
+    pub fn assistant() -> Assistant<User> {
+        Assistant::new().widget_with::<RevenuePerWeek>(|widget| {
+            widget.visible_for(ReportPolicy::view_revenue)
+        })
+    }
+    //#endregion integrations/screens/widget-with
 }

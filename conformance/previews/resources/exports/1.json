@@ -1,0 +1,188 @@
+{
+  "resourcePage": "index",
+  "resource": {
+    "v": 1,
+    "slug": "products",
+    "modelLabel": "product",
+    "pluralModelLabel": "products",
+    "navigationLabel": "Products",
+    "recordRouteKeyName": "slug",
+    "form": {
+      "columns": {
+        "default": 1,
+        "md": 2
+      },
+      "components": [
+        {
+          "component": "TextInput",
+          "name": "name",
+          "label": "Name",
+          "required": true,
+          "maxLength": 255
+        }
+      ]
+    },
+    "table": {
+      "columns": [
+        {
+          "component": "TextColumn",
+          "name": "name",
+          "label": "Name",
+          "sortable": false,
+          "searchable": true,
+          "toggleable": false,
+          "card": "title",
+          "description": "sku"
+        },
+        {
+          "component": "TextColumn",
+          "name": "category__name",
+          "label": "Category",
+          "sortable": false,
+          "searchable": false,
+          "toggleable": false,
+          "card": "meta"
+        },
+        {
+          "component": "TextColumn",
+          "name": "price",
+          "label": "Price",
+          "sortable": true,
+          "searchable": false,
+          "toggleable": false,
+          "numeric": {
+            "currency": "USD"
+          },
+          "alignment": "end",
+          "card": "meta"
+        },
+        {
+          "component": "TextColumn",
+          "name": "stock",
+          "label": "Stock",
+          "sortable": true,
+          "searchable": false,
+          "toggleable": false,
+          "numeric": {
+            "decimalPlaces": 0
+          },
+          "alignment": "end"
+        }
+      ],
+      "filters": [],
+      "recordActions": [
+        {
+          "group": [
+            {
+              "name": "edit",
+              "label": "Edit",
+              "icon": "pencil",
+              "requiresConfirmation": false
+            },
+            {
+              "name": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "color": "danger",
+              "requiresConfirmation": true,
+              "modalWidth": "md"
+            }
+          ]
+        }
+      ],
+      "toolbarActions": [
+        {
+          "name": "delete",
+          "label": "Delete",
+          "icon": "trash",
+          "color": "danger",
+          "requiresConfirmation": true,
+          "modalWidth": "md",
+          "deselectRecordsAfterCompletion": true
+        }
+      ],
+      "headerActions": [],
+      "createAnother": true,
+      "paginationPageOptions": [
+        10,
+        25,
+        50,
+        100
+      ],
+      "defaultPaginationPageOption": 10,
+      "maxSelectableRecords": 1000,
+      "filtersLayout": "dropdown",
+      "filtersFormColumns": {
+        "default": 1,
+        "md": 2,
+        "2xl": 3,
+        "4xl": 4
+      },
+      "filtersFormWidth": "sm",
+      "searchable": true,
+      "exporter": {
+        "columns": [
+          {
+            "name": "name",
+            "label": "Name",
+            "selected": true
+          },
+          {
+            "name": "category__name",
+            "label": "Category",
+            "selected": true
+          },
+          {
+            "name": "price",
+            "label": "Price (USD)",
+            "selected": true
+          },
+          {
+            "name": "stock",
+            "label": "Stock",
+            "selected": true
+          }
+        ],
+        "formats": [
+          "csv"
+        ]
+      }
+    },
+    "formActionsAreSticky": true,
+    "recordTitleAttribute": "name"
+  },
+  "headerActions": [
+    {
+      "name": "export",
+      "label": "Export",
+      "requiresConfirmation": false,
+      "resourceAction": true
+    }
+  ],
+  "records": [
+    {
+      "id": 1,
+      "slug": "aria-wireless-headphones",
+      "name": "Aria Wireless Headphones",
+      "sku": "AUD-ARIA",
+      "category__name": "Audio",
+      "price": "249.00",
+      "stock": 42
+    },
+    {
+      "id": 2,
+      "slug": "pulse-sport-earbuds",
+      "name": "Pulse Sport Earbuds",
+      "sku": "AUD-PULSE",
+      "category__name": "Audio",
+      "price": "129.00",
+      "stock": 18
+    }
+  ],
+  "simple": false,
+  "props": {
+    "press": [
+      "Export"
+    ]
+  }
+}

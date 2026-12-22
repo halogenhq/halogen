@@ -1,7 +1,6 @@
-//! The samples of docs/getting-started/tutorial-actions.md.
+//! The samples of docs/tutorial/actions-and-dashboard.md.
 
 pub mod policy_decides_whether_order {
-    //#region getting-started/tutorial-actions/1
     use laravel::auth::{Access, policy};
 
     use crate::models::{Order, User};
@@ -31,7 +30,7 @@ pub mod policy_decides_whether_order {
             }
         }
 
-        // [!code ++:8]
+        //#region getting-started/tutorial-actions/1
         /// Hands an order to the carrier, once it has been paid for or packed.
         pub fn ship(_user: &User, order: &Order) -> Access {
             if order.status.is_open() {
@@ -40,8 +39,8 @@ pub mod policy_decides_whether_order {
                 Access::deny("Only a pending or processing order ships.")
             }
         }
+        //#endregion getting-started/tutorial-actions/1
     }
-    //#endregion getting-started/tutorial-actions/1
 }
 
 pub mod typed_action_records_shipment {

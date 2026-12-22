@@ -1,0 +1,77 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "FusedGroup",
+                "label": "Target",
+                "columns": {
+                    "default": 1,
+                    "md": 2,
+                    "2xl": 3
+                },
+                "children": [
+                    {
+                        "component": "Select",
+                        "options": [
+                            {
+                                "value": "product",
+                                "label": "Catalog product"
+                            }
+                        ],
+                        "name": "target_type",
+                        "label": "Target type",
+                        "required": true
+                    },
+                    {
+                        "component": "Select",
+                        "searchable": true,
+                        "searchResults": true,
+                        "optionsFrom": "target_type",
+                        "name": "target_id",
+                        "label": "Target",
+                        "required": true,
+                        "columnSpan": {
+                            "default": 2
+                        }
+                    }
+                ]
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 1,
+        "heading": "Quiet at last",
+        "target_type": "product",
+        "target_id": 1
+    },
+    "props": {
+        "optionLabels": {
+            "target_id": "Aria Wireless Headphones"
+        }
+    },
+    "options": {
+        "target_id": [
+            {
+                "value": "1",
+                "label": "Aria Wireless Headphones",
+                "description": "AUD-1001"
+            },
+            {
+                "value": "2",
+                "label": "Pulse Sport Earbuds",
+                "description": "AUD-1002"
+            },
+            {
+                "value": "3",
+                "label": "Quill Ceramic Dripper",
+                "description": "COF-3001"
+            }
+        ]
+    },
+    "open": "target_id"
+}

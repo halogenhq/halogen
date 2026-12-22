@@ -1,4 +1,4 @@
-//! Samples for docs/test-and-deploy/doctor.md.
+//! Samples for docs/production/health-checks.md.
 
 pub mod probe_release_takes_traffic {
     //#region test-and-deploy/doctor/18

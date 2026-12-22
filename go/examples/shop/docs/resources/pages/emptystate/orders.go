@@ -1,5 +1,5 @@
 // Package admin holds the empty list of the page "Resource pages"
-// (docs/resources/pages.md).
+// (docs/resources/listing-records.md).
 package admin
 
 import (
@@ -20,6 +20,7 @@ func Orders() *Resource[models.Order] {
 			Update:  policies.UpdateOrder,
 			Delete:  policies.DeleteOrder,
 		}).
+		RecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).
 		Form(func(o *models.Order) *form.Form {
 			return form.New(form.NewTextInput(&o.Number).Required())
 		}).

@@ -1,4 +1,4 @@
-// Package bootstrap holds the samples for docs/users-and-access/tenant-pages.md.
+// Package bootstrap holds the samples for docs/users/tenant-domains-and-billing.md.
 package bootstrap
 
 //#region users-and-access/tenant-pages/domains-3

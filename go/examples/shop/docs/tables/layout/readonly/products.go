@@ -1,5 +1,5 @@
-// Package admin holds the read-only catalog of the page "Lay out a table on
-// every screen" (docs/tables/layout.md).
+// Package admin holds the read-only catalog of the page "Layout"
+// (docs/tables/layout.md).
 package admin
 
 //#region tables/layout/6

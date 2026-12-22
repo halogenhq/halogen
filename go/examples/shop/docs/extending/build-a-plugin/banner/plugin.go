@@ -1,4 +1,4 @@
-// Package maintenancebanner contains the examples for docs/extending/build-a-plugin.md.
+// Package maintenancebanner contains the examples for docs/plugins/build-a-plugin.md.
 package maintenancebanner
 
 //#region extending/build-a-plugin/reference-5

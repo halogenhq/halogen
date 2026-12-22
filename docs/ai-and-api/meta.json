@@ -1,0 +1,13 @@
+{
+  "title": "AI & API",
+  "pages": [
+    "index",
+    "resource-access",
+    "assistant",
+    "assistant-screens",
+    "mcp-server",
+    "http-api",
+    "access-tokens",
+    "oauth"
+  ]
+}

@@ -1,0 +1,28 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "ChartWidget"
+        }
+    ],
+    "data": {
+        "preview": {
+            "type": "polarArea",
+            "labels": [
+                "Standard",
+                "Express",
+                "Pickup"
+            ],
+            "datasets": [
+                {
+                    "label": "Orders",
+                    "data": [
+                        182.0,
+                        74.0,
+                        45.0
+                    ]
+                }
+            ]
+        }
+    }
+}

@@ -1,4 +1,4 @@
-//! The samples of docs/extending/custom-elements.md.
+//! The samples of docs/customization/custom-elements.md.
 
 pub mod declare_typed_props {
     //#region extending/custom-elements/2

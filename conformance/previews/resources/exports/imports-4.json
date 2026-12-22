@@ -1,0 +1,171 @@
+{
+  "resourcePage": "index",
+  "resource": {
+    "v": 1,
+    "slug": "customers",
+    "modelLabel": "customer",
+    "pluralModelLabel": "customers",
+    "navigationLabel": "Customers",
+    "recordRouteKeyName": "id",
+    "form": {
+      "columns": {
+        "default": 1,
+        "md": 2
+      },
+      "components": [
+        {
+          "component": "TextInput",
+          "name": "name",
+          "label": "Name",
+          "required": true,
+          "maxLength": 255
+        },
+        {
+          "component": "TextInput",
+          "name": "email",
+          "label": "Email",
+          "required": true,
+          "type": "email"
+        },
+        {
+          "component": "TextInput",
+          "name": "country",
+          "label": "Country",
+          "required": true,
+          "maxLength": 100
+        },
+        {
+          "component": "Slider",
+          "name": "discount",
+          "label": "Discount",
+          "required": false,
+          "minValue": 0.0,
+          "maxValue": 30.0,
+          "step": 5.0
+        }
+      ]
+    },
+    "table": {
+      "columns": [
+        {
+          "component": "TextColumn",
+          "name": "name",
+          "label": "Name",
+          "sortable": false,
+          "searchable": true,
+          "toggleable": false,
+          "card": "title"
+        }
+      ],
+      "filters": [],
+      "recordActions": [
+        {
+          "group": [
+            {
+              "name": "edit",
+              "label": "Edit",
+              "icon": "pencil",
+              "requiresConfirmation": false
+            },
+            {
+              "name": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "color": "danger",
+              "requiresConfirmation": true,
+              "modalWidth": "md"
+            }
+          ]
+        }
+      ],
+      "toolbarActions": [
+        {
+          "name": "delete",
+          "label": "Delete",
+          "icon": "trash",
+          "color": "danger",
+          "requiresConfirmation": true,
+          "modalWidth": "md",
+          "deselectRecordsAfterCompletion": true
+        }
+      ],
+      "headerActions": [],
+      "createAnother": true,
+      "paginationPageOptions": [
+        10,
+        25,
+        50,
+        100
+      ],
+      "defaultPaginationPageOption": 10,
+      "maxSelectableRecords": 1000,
+      "filtersLayout": "dropdown",
+      "filtersFormColumns": {
+        "default": 1,
+        "md": 2,
+        "2xl": 3,
+        "4xl": 4
+      },
+      "filtersFormWidth": "sm",
+      "searchable": true,
+      "importer": {
+        "columns": [
+          {
+            "name": "name",
+            "label": "Name",
+            "requiredMapping": true
+          },
+          {
+            "name": "email",
+            "label": "Email",
+            "requiredMapping": true
+          },
+          {
+            "name": "country",
+            "label": "Country",
+            "requiredMapping": true
+          }
+        ],
+        "maxRows": 10000,
+        "options": [
+          {
+            "component": "Slider",
+            "name": "discount",
+            "label": "Discount",
+            "required": false,
+            "minValue": 0.0,
+            "maxValue": 30.0,
+            "step": 5.0,
+            "helperText": "Percent off every order of the customers that the file adds."
+          }
+        ]
+      }
+    },
+    "formActionsAreSticky": true,
+    "recordTitleAttribute": "name"
+  },
+  "headerActions": [
+    {
+      "name": "import",
+      "label": "Import",
+      "requiresConfirmation": false,
+      "resourceAction": true
+    }
+  ],
+  "records": [
+    {
+      "id": 2,
+      "name": "Ethan Carter"
+    },
+    {
+      "id": 3,
+      "name": "Poppy Turner"
+    }
+  ],
+  "simple": false,
+  "props": {
+    "press": [
+      "Import"
+    ]
+  }
+}

@@ -1,0 +1,29 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "ChartWidget"
+        }
+    ],
+    "data": {
+        "preview": {
+            "type": "bar",
+            "labels": [
+                "Aria Wireless Headphones",
+                "Ceramic Travel Mug",
+                "Felt Desk Mat"
+            ],
+            "datasets": [
+                {
+                    "label": "Units",
+                    "data": [
+                        120.0,
+                        96.0,
+                        71.0
+                    ]
+                }
+            ],
+            "horizontal": true
+        }
+    }
+}

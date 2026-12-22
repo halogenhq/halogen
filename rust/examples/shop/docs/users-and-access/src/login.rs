@@ -1,4 +1,4 @@
-//! The samples of docs/users-and-access/login.md.
+//! The samples of docs/users/login.md.
 
 pub mod limit_failed_logins {
     //#region users-and-access/login/1
@@ -61,14 +61,7 @@ pub mod lay_out_login_form {
 }
 
 pub mod lay_out_login_form_2 {
-    mod login {
-        use halogen::auth::Login;
-        pub struct TeamLogin;
-        impl Login for TeamLogin {
-            type User = crate::models::User;
-            type Data = ();
-        }
-    }
+    use super::lay_out_login_form as login;
     //#region users-and-access/login/customize-auth-pages-2
     use halogen::Panel;
     use halogen_react::React;
@@ -183,58 +176,96 @@ pub mod collect_extra_input {
     //#endregion users-and-access/login/customize-auth-pages-5
 }
 
-pub mod replace_password_reset_pages {
-    //#region users-and-access/login/customize-auth-pages-6
+pub mod choose_login_path {
+    //#region users-and-access/login/login-route-slug
     use halogen::Panel;
-    use halogen::Status;
-    use halogen::auth::{
-        RequestPasswordReset, RequestPasswordResetFields, ResetPassword,
-        ResetPasswordFields,
-    };
-    use halogen::form::{Callout, Form};
     use halogen_react::React;
 
     use crate::models::User;
     use crate::policies::AdminPolicy;
 
-    pub struct ForgotPassword;
-
-    impl RequestPasswordReset for ForgotPassword {
-        type User = User;
-        type Data = ();
-
-        fn form(form: Form<()>, fields: RequestPasswordResetFields<()>) -> Form<()> {
-            form.components((Callout::new("Use your work address")
-                .description("The link goes to the address you log in with.")
-                .status(Status::Info),))
-                .components(fields)
-        }
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .login_route_slug("sign-in")
     }
+    //#endregion users-and-access/login/login-route-slug
+}
 
-    pub struct NewPassword;
+pub mod hide_reveal_button {
+    //#region users-and-access/login/without-revealable-passwords
+    use halogen::Panel;
+    use halogen_react::React;
 
-    impl ResetPassword for NewPassword {
-        type User = User;
-        type Data = ();
-
-        fn form(form: Form<()>, fields: ResetPasswordFields<()>) -> Form<()> {
-            let ResetPasswordFields {
-                email,
-                password,
-                password_confirmation,
-            } = fields;
-            form.components((
-                email,
-                password.helper_text("Choose a strong password."),
-                password_confirmation,
-            ))
-        }
-    }
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
-            .password_reset_pages::<ForgotPassword, NewPassword>()
+            .without_revealable_passwords()
     }
-    //#endregion users-and-access/login/customize-auth-pages-6
+    //#endregion users-and-access/login/without-revealable-passwords
+}
+
+pub mod log_in_by_username {
+    //#region users-and-access/login/login-field
+    use laravel::auth::{Authenticatable, MustVerifyEmail, RememberToken};
+    use laravel::hash::PasswordHash;
+    use laravel::model::model;
+    use laravel::time::Timestamp;
+
+    #[model]
+    #[derive(Authenticatable, MustVerifyEmail)]
+    pub struct User {
+        pub id: i64,
+        pub name: String,
+        #[auth(username)]
+        pub username: String,
+        pub email: String,
+        pub email_verified_at: Option<Timestamp>,
+        #[serde(skip)]
+        pub password: PasswordHash,
+        #[serde(skip)]
+        pub remember_token: Option<RememberToken>,
+    }
+    //#endregion users-and-access/login/login-field
+}
+
+pub mod use_own_login_page {
+    //#region users-and-access/login/without-login
+    use halogen::Panel;
+    use halogen_react::React;
+
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .without_login()
+    }
+    //#endregion users-and-access/login/without-login
+}
+
+pub mod record_own_login {
+    //#region users-and-access/login/record-login
+    use laravel::auth::Auth;
+    use laravel::http::Redirect;
+    use laravel::session::Session;
+
+    use crate::http::home;
+    use crate::models::User;
+
+    pub async fn enter_panel(
+        auth: Auth<User>,
+        session: Session,
+        user: User,
+    ) -> laravel::Result<Redirect> {
+        auth.login(&user).await?;
+        halogen::auth::record_login(&session, &user)?;
+
+        Ok(Redirect::intended(home, ()))
+    }
+    //#endregion users-and-access/login/record-login
 }

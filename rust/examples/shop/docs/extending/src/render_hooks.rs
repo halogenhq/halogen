@@ -1,4 +1,4 @@
-//! The samples of docs/extending/render-hooks.md.
+//! The samples of docs/customization/render-hooks.md.
 
 pub mod register_hook_module {
     //#region extending/render-hooks/2

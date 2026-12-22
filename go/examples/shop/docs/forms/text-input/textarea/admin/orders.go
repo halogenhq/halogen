@@ -1,46 +1,23 @@
-// Package admin holds the forms/text-input examples for Go Shop.
+// Package admin holds the textarea examples for Go Shop.
 package admin
 
-//#region forms/text-input/textarea-1
 import (
 	"context"
 
 	"go.laravel.com/auth"
-
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
-	"halogenhq.dev/halogen/table"
 
 	"shop/models"
-	"shop/policies"
 )
 
-// Orders lets packers edit instructions on existing orders.
-func Orders() *halogen.Resource[models.Order, models.User] {
-	return panels.NewResource[models.Order]().
-		WithoutCreatePage().
-		Policy(halogen.Policy[models.Order, models.User]{
-			ViewAny: policies.ViewAnyOrders,
-			Create:  policies.CreateOrder,
-			Update:  policies.UpdateOrder,
-			Delete:  policies.DeleteOrder,
-		}).
-		RecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).
-		Form(func(o *models.Order) *form.Form {
-			return form.New(
-				form.NewTextInput(&o.Number).Prefix("#").Required().MaxLength(20),
-				form.NewTextarea(&o.Notes).Rows(3).Autosize().MaxLength(1000).
-					HelperText("Gift wrapping or delivery instructions for the packer.").
-					BelowContent(form.NewCharacterCountSlot()),
-			)
-		}).
-		Table(func(o *models.Order) *table.Table {
-			return table.New(table.NewTextColumn(&o.Number).Searchable())
-		})
+func OrderNotes(o *models.Order) *form.Form {
+	return form.New(
+		//#region forms/text-input/textarea-1
+		form.NewTextarea(&o.Notes),
+		//#endregion forms/text-input/textarea-1
+	)
 }
-
-//#endregion forms/text-input/textarea-1
 
 //#region forms/text-input/textarea-3
 
@@ -69,7 +46,7 @@ func GrowingNotes(o *models.Order) *form.Form {
 // NarrowNotes builds the order form.
 func NarrowNotes(o *models.Order) *form.Form {
 	return form.New(
-		form.NewTextarea(&o.Notes).Cols(60),
+		form.NewTextarea(&o.Notes).Cols(40),
 	)
 }
 
@@ -121,12 +98,16 @@ func CleanNotes(o *models.Order) *form.Form {
 
 //#region forms/text-input/textarea-10
 
-// DeliveryNotes builds the order form.
-func DeliveryNotes(o *models.Order) *form.Form {
-	return form.New(
-		form.NewTextInput(&o.ShippingCountry),
-		form.NewTextarea(&o.Notes).DeriveFrom(&o.ShippingCountry, schema.DeriveTransformTrim),
-	)
+type ListingInput struct {
+	Summary       string `json:"summary"`
+	SearchSnippet string `json:"search_snippet"`
+}
+
+func Snippet(in *ListingInput) []form.Component {
+	return []form.Component{
+		form.NewTextarea(&in.Summary),
+		form.NewTextarea(&in.SearchSnippet).DeriveFrom(&in.Summary, schema.DeriveTransformTrim),
+	}
 }
 
 //#endregion forms/text-input/textarea-10
@@ -154,5 +135,3 @@ func PhoneOrder(o *models.Order) *form.Form {
 }
 
 //#endregion forms/text-input/textarea-12
-
-var panels = halogen.For[models.User]()

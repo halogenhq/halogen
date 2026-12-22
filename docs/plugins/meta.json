@@ -1,0 +1,8 @@
+{
+  "title": "Plugins",
+  "pages": [
+    "index",
+    "build-a-plugin",
+    "publish-a-plugin"
+  ]
+}

@@ -1,0 +1,39 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "type": "email",
+                "name": "email",
+                "label": "Email",
+                "required": true,
+                "liveValidation": true
+            },
+            {
+                "component": "TextInput",
+                "name": "phone",
+                "label": "Phone",
+                "required": false,
+                "nullable": true,
+                "inputMode": "tel"
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 3,
+        "email": "ethan.carter@example.com",
+        "phone": null
+    },
+    "props": {
+        "optionLabels": {},
+        "errors": {
+            "email": "The email has already been taken."
+        }
+    },
+    "options": {}
+}

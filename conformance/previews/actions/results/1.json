@@ -1,0 +1,18 @@
+{
+    "toasts": [
+        {
+            "status": "success",
+            "title": "Order #10265 cancelled.",
+            "body": "Let the customer know why.",
+            "duration": "persistent",
+            "actions": [
+                {
+                    "name": "open-customer",
+                    "label": "Open customer",
+                    "requiresConfirmation": false,
+                    "url": "/admin/customers/9/edit"
+                }
+            ]
+        }
+    ]
+}

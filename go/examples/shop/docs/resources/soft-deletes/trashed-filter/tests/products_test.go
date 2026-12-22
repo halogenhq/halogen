@@ -27,7 +27,7 @@ func TestOnlyAdminsCanRecoverOrEraseAProduct(t *testing.T) {
 	}
 	active := list + "?search=Studio+stand"
 	halogentest.ReadList(t, writer.Get(active).AssertOK()).AssertCanNotSeeTableRecords(product.Slug)
-	halogentest.ReadList(t, writer.Get(active+"&filter[trashed]=1").AssertOK()).AssertCanSeeTableRecords(product.Slug)
+	halogentest.ReadList(t, writer.Get(active+"&filter[deleted]=1").AssertOK()).AssertCanSeeTableRecords(product.Slug)
 	writer.PostJSON(restore, map[string]any{}).AssertRedirect(list)
 	client.AssertDatabaseHas("products", db.Values{"id": product.ID, "deleted_at": nil})
 	halogentest.ReadList(t, writer.Get(active).AssertOK()).AssertCanSeeTableRecords(product.Slug)

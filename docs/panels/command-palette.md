@@ -1,71 +1,148 @@
 ---
-title: Command palette and shortcuts
-description: Search records, open pages and run authorized actions from the keyboard.
+title: Command Palette
+description: Let your team search records, open pages and run actions from the keyboard.
 type: how-to
 related:
   - resources/global-search
   - panels/navigation
-  - actions/placing-actions
-  - shared/renderer-contract
+  - actions/index
 filament: Global search
 api:
-  rust: halogen::Panel
-  go: halogenhq.dev/halogen.Panel
+  rust: halogen::KeyBinding
+  go: halogenhq.dev/halogen/action.KeyBinding
 ---
 
-Press `Cmd+K` or `Ctrl+K` to find a record, open a page or start an order from anywhere in the panel.
+## Introduction
+
+The command palette is a search box over the whole panel. Your team opens it with `Ctrl+K`, or `Cmd+K` on a Mac. From there they may open any page of the menu, find a record or create one, without touching the mouse.
+
+Every panel has it, so there is nothing to turn on. To find records too, a resource must [allow global search](../resources/global-search.md). Once one does, or once you add a [provider](#searching-somewhere-else), you may change the keys that open the palette and how fast it searches:
 
 ::include[../../rust/examples/shop/docs/panels/src/command_palette.rs#panels/command-palette/1]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/command-palette/admin/panel.go#panels/command-palette/1]{meta='title="admin/panel.go"'}
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Open palette | `global_search_key_bindings` | `GlobalSearchKeyBindings` | Replaces the default shortcut. Supply at least one. |
-| Delay | `global_search_debounce` | `GlobalSearchDebounce` | Waits after typing, 500 ms by default and at most five seconds. |
-| Other sources | `global_search_provider` | `GlobalSearchProviders` | Adds results after resources. |
-| Disable search | `without_global_search` | `WithoutGlobalSearch` | Keeps pages and actions available. |
+## Using the palette
 
-:::go
-Use `WithoutSplitGlobalSearchTerms` to search for the complete phrase. Palette keys take strings such as `mod+k` and `/`.
+Type the name of a page or of its group in the sidebar, and press `Enter` to open it. The palette also offers:
+
+- **Records** that match, from each resource that allows global search.
+- **Recent records**, up to five. The browser remembers them for each user and tenant, and choosing one opens it again.
+- **Create**, for each resource where the user may create a record. This includes resources that aren't in the sidebar.
+- **Help**, which opens the [list of keyboard shortcuts](#keyboard-shortcuts).
+
+A resource without a create page isn't under **Create**. You remove the page with :rust[`without_create_page`]:go[`WithoutCreatePage`]. A resource nested under another isn't there either, since its records need a parent first. If a resource creates its records in a dialog, the palette opens that dialog. If the user is on its list already, their search and filters stay.
+
+## Changing the keys
+
+By default, `Ctrl+K` or `Cmd+K` opens the palette. The :rust[`global_search_key_bindings`]:go[`GlobalSearchKeyBindings`] method replaces it with one or more others, as in the example above. The top bar shows the first one.
+
+:::rust
+You write a key as a `KeyBinding`, which is explained [below](#key-bindings). You need at least one, or the application doesn't start.
 :::
 
-## Find a destination
+:::go
+You write a key as text, such as `/`, or `mod+k` for `Ctrl` or `Cmd` with `K`. You need at least one, or the application doesn't start.
+:::
 
-Enable [global search](../resources/global-search.md) on at least one resource or register a provider to use the search settings. Choose resource columns with :rust[`globally_searchable_attributes`]:go[`GloballySearchableAttributes`] and cap results with :rust[`global_search_results_limit`]:go[`GlobalSearchResultsLimit`]. Type a page label or group name. Press `Enter` to open the selection. The browser remembers up to five recent records per user and tenant. Choose one to return to View or Edit. The help group opens the shortcut sheet.
+## Changing the search
 
-**Create** checks the resource policy even for resources hidden from navigation. Nested resources need a parent first. Use :rust[`without_create_page`]:go[`WithoutCreatePage`] to omit creation. A simple resource opens its modal and keeps the current list filters when you're already there.
+### Waiting before a search
 
-## Key bindings
+The palette waits until the user stops typing for half a second, then searches. If your search is fast, you may shorten that using :rust[`global_search_debounce`]:go[`GlobalSearchDebounce`]. You may wait five seconds at most.
 
-Bind `S` to the shipping action on the focused row. The shortcut uses the button's confirmation, input and authorization.
+### Choosing what is found
+
+Each resource decides which columns to search with :rust[`globally_searchable_attributes`]:go[`GloballySearchableAttributes`], and how many records to show with :rust[`global_search_results_limit`]:go[`GlobalSearchResultsLimit`]. The [global search page](../resources/global-search.md) explains both.
+
+:::go
+If a user types two words, a record matches when it has both, in any order. To search for the exact phrase in every resource, use `WithoutSplitGlobalSearchTerms` on the panel.
+:::
+
+### Searching somewhere else
+
+The palette may also search things that aren't records, such as your team's handbook. You write a provider that returns the results, and add it with :rust[`global_search_provider`]:go[`GlobalSearchProviders`]:
+
+::include[../../rust/examples/shop/docs/resources-data/src/global_search.rs#resources/global-search/10]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/resources/global-search/admin/panel.go#resources/global-search/10]{meta='title="admin/panel.go"'}
+
+Its results come after the records, under a heading of their own. All searches together have two seconds, and the palette leaves out a provider that takes longer. The [global search page](../resources/global-search.md) shows how to write one.
+
+### Turning off the search
+
+If you only want the palette for pages and actions, you may turn off the search for records using :rust[`without_global_search`]:go[`WithoutGlobalSearch`]:
+
+::include[../../rust/examples/shop/docs/panels/src/command_palette.rs#panels/command-palette/without-search]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/panels/command-palette/options/panel.go#panels/command-palette/without-search]{meta='title="admin/panel.go"'}
+
+The palette then opens with its default keys. A panel without the search can't have providers either.
+
+## Giving an action a shortcut [#key-bindings]
+
+If your team runs an action all day, you may give it a key using :rust[`key_bindings`]:go[`KeyBindings`]. In this example, `S` ships the order on the row that has the focus:
 
 ::include[../../rust/examples/shop/docs/panels/src/command_palette.rs#panels/command-palette/key-bindings-1]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/command-palette/key-bindings/admin/mark_as_shipped.go#panels/command-palette/key-bindings-1]{meta='title="admin/mark_as_shipped.go"'}
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Alternatives | `key_bindings` | `KeyBindings` | Gives one action several shortcuts. |
-| Key | `KeyBinding::new` | `action.NewKeyBinding` | Binds one key. |
-| Primary modifier | `KeyBinding::primary` | `Primary` | Requires Command on Apple devices or Control elsewhere. |
-| Other modifiers | `alt`, `shift` | `Alt`, `Shift` | Requires the selected modifiers together. |
+The key does the same as the button. If the action asks for a confirmation or has a form, the dialog opens first. If the user may not run it, nothing happens.
 
-Give each action on a page a distinct binding. Boot checks list headers and rows together, then Create, Edit and View separately. Leave `?` and the primary combinations with `K`, `J`, `B` and `S` free.
+You may combine a key with others, and give an action more than one shortcut:
+
+::include[../../rust/examples/shop/docs/panels/src/command_palette.rs#panels/command-palette/key-bindings-modifiers]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
+
+::include[../../go/examples/shop/docs/panels/command-palette/key-bindings/admin/modifiers.go#panels/command-palette/key-bindings-modifiers]{meta='title="admin/mark_as_shipped.go"'}
+
+- :rust[`KeyBinding::primary`]:go[`Primary`] adds `Cmd` on a Mac and `Ctrl` elsewhere.
+- :rust[`alt`]:go[`Alt`] adds `Alt`, and :rust[`shift`]:go[`Shift`] adds `Shift`.
+
+A shortcut without `Ctrl`, `Cmd` or `Alt` doesn't run while someone types in a field.
+
+### Avoiding conflicts
+
+Two actions on the same page can't share a shortcut. Halogen checks this when your application starts, and tells you which two to change. It also refuses the keys that the panel uses itself:
+
+- `?`, and `Ctrl` or `Cmd` with `K`, `J` or `B`.
+- `Ctrl+S` or `Cmd+S` on a create or edit page.
+- `Enter` alone or with `Shift`, because it also presses the selected button.
+
+An action on [several selected records](../actions/bulk-actions.md) can't have a shortcut.
 
 ## Keyboard shortcuts
 
-Press `?` to inspect bindings or disable single-character shortcuts. Bare keys pause while typing. Letters and digits follow physical keys. `?` follows the typed character.
+Your team may press `?` anywhere to see the shortcuts of the page. There they may also turn off the ones that are a single key, which helps people who press keys by accident or control the computer with their voice.
 
-| Context | Keys | Result |
+These come with every panel. On a Mac, use `Cmd` in place of `Ctrl`:
+
+| Where | Keys | What happens |
 |---|---|---|
-| Panel | First `Tab` | Focuses **Skip to content**. |
-| Sidebar | `Cmd+B` or `Ctrl+B` | Toggles the sidebar. |
-| Assistant | `Cmd+J` or `Ctrl+J` | Opens, focuses or closes the composer. |
-| Composer | `Enter`, `Shift+Enter`, `Escape` | Sends, inserts a line break or returns to the page. |
-| Create or Edit | `Cmd+S` or `Ctrl+S` | Saves the form. |
-| Table | Up, Down, Home, End | Moves between rows or to either end. |
-| Row | `Enter`, Space, `x` | Opens the record or toggles selection. Use `x` from a row button. |
-| Reordering | Space or `Enter`, arrows, Home, End, `Escape` | Picks up or drops, moves, jumps to an end or cancels. |
-| Date or time | `Enter` on a date, Up or Down on a time | Parses the date or steps the focused part. |
-| Slider | Arrows, Shift with arrows or Page Up and Down, Home or End | Moves one step, ten steps or to a bound. |
+| Anywhere | `Tab`, right after a page opens | Shows a link that skips the menu. |
+| Anywhere | `Ctrl+B` | Opens or collapses the sidebar. |
+| Assistant | `Ctrl+J` | Opens, selects or closes the [assistant](../ai-and-api/assistant.md). |
+| Message to the assistant | `Enter`, `Shift+Enter`, `Escape` | Sends it, starts another line or returns to the page. |
+| Create or edit page | `Ctrl+S` | Saves the form. |
+| Table | Up, Down, `Home`, `End` | Moves between rows, or to the first or last one. |
+| Table row | `Enter` | Opens the record. |
+| Table row | Space, `X` | Selects the row. When a button in the row is selected, only `X` does. |
+| Reordering rows | Space or `Enter`, arrows, `Home`, `End`, `Escape` | Picks a row up or drops it, moves it, or cancels. |
+| Date field | `Enter` | Reads the date that was typed. |
+| Time field | Up, Down | Changes the selected part. |
+| Slider | Arrows | Moves one step. |
+| Slider | `Shift` with arrows, `Page Up`, `Page Down` | Moves ten steps. |
+| Slider | `Home`, `End` | Moves to the lowest or highest value. |
+
+Letters and digits follow their place on the keyboard, so they work the same on every layout. The `?` follows the character that is typed.
+
+## Available methods
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Keys | `global_search_key_bindings` | `GlobalSearchKeyBindings` | Choose what opens the palette. |
+| Delay | `global_search_debounce` | `GlobalSearchDebounce` | Wait before a search, half a second by default. |
+| Providers | `global_search_provider` | `GlobalSearchProviders` | Search somewhere else too. |
+| Phrases | Not available on the panel | `WithoutSplitGlobalSearchTerms` | Search for the exact phrase. |
+| No search | `without_global_search` | `WithoutGlobalSearch` | Keep only pages and actions. |
+| Action shortcuts | `key_bindings` | `KeyBindings` | Give an action one or more shortcuts. |
+| A shortcut | `KeyBinding::new`, `KeyBinding::primary`, `alt`, `shift` | `NewKeyBinding`, `Primary`, `Alt`, `Shift` | Choose a key and the ones held with it. |

@@ -1,4 +1,4 @@
-// Package admin holds the examples for docs/test-and-deploy/security.md.
+// Package admin holds the examples for docs/production/security.md.
 package admin
 
 //#region test-and-deploy/security/csp-5

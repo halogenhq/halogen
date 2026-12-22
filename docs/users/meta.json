@@ -1,0 +1,17 @@
+{
+  "title": "Users",
+  "pages": [
+    "index",
+    "login",
+    "registration",
+    "password-reset",
+    "profile",
+    "social-login",
+    "multi-factor-authentication",
+    "authorization",
+    "policies",
+    "impersonation",
+    "tenancy",
+    "tenant-domains-and-billing"
+  ]
+}

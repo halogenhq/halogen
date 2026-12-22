@@ -24,3 +24,12 @@ func (u *User) CanImpersonate() bool {
 }
 
 //#endregion users-and-access/impersonation/1
+
+//#region users-and-access/impersonation/can-be-impersonated
+
+// CanBeImpersonated lets an admin act as the staff alone.
+func (u *User) CanBeImpersonated() bool {
+	return u.Role == RoleStaff
+}
+
+//#endregion users-and-access/impersonation/can-be-impersonated

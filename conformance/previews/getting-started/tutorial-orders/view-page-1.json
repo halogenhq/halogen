@@ -1,0 +1,141 @@
+{
+    "infolist": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "Flex",
+                "from": "3xl",
+                "children": [
+                    {
+                        "component": "Section",
+                        "heading": "Order",
+                        "columns": {
+                            "default": 1,
+                            "md": 2
+                        },
+                        "children": [
+                            {
+                                "component": "TextEntry",
+                                "name": "number",
+                                "label": "Number",
+                                "prefix": "#"
+                            },
+                            {
+                                "component": "TextEntry",
+                                "name": "customer__name",
+                                "label": "Customer"
+                            },
+                            {
+                                "component": "TextEntry",
+                                "name": "total",
+                                "label": "Total",
+                                "numeric": {
+                                    "currency": "USD"
+                                }
+                            },
+                            {
+                                "component": "TextEntry",
+                                "name": "shipping_country",
+                                "label": "Shipping country"
+                            },
+                            {
+                                "component": "TextEntry",
+                                "name": "placed_at",
+                                "label": "Placed",
+                                "format": "dateTime"
+                            },
+                            {
+                                "component": "TextEntry",
+                                "name": "notes",
+                                "label": "Notes",
+                                "placeholder": "No notes",
+                                "columnSpan": {
+                                    "default": "full"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "component": "Section",
+                        "heading": "Status",
+                        "grow": false,
+                        "children": [
+                            {
+                                "component": "TextEntry",
+                                "name": "status",
+                                "label": "Status",
+                                "badge": true,
+                                "labels": [
+                                    {
+                                        "value": "pending",
+                                        "label": "Pending"
+                                    },
+                                    {
+                                        "value": "processing",
+                                        "label": "Processing"
+                                    },
+                                    {
+                                        "value": "shipped",
+                                        "label": "Shipped"
+                                    },
+                                    {
+                                        "value": "delivered",
+                                        "label": "Delivered"
+                                    },
+                                    {
+                                        "value": "cancelled",
+                                        "label": "Cancelled"
+                                    }
+                                ],
+                                "colors": [
+                                    {
+                                        "value": "pending",
+                                        "color": "warning"
+                                    },
+                                    {
+                                        "value": "processing",
+                                        "color": "info"
+                                    },
+                                    {
+                                        "value": "shipped",
+                                        "color": "primary"
+                                    },
+                                    {
+                                        "value": "delivered",
+                                        "color": "success"
+                                    },
+                                    {
+                                        "value": "cancelled",
+                                        "color": "danger"
+                                    }
+                                ]
+                            },
+                            {
+                                "component": "TextEntry",
+                                "name": "shipped_at",
+                                "label": "Shipped",
+                                "format": "since",
+                                "placeholder": "Not shipped"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "record": {
+        "id": 265,
+        "number": "10265",
+        "customer__name": "Hugo Fontaine",
+        "shipping_country": "France",
+        "status": "pending",
+        "total": "129.00",
+        "placed_at": "2026-11-15T11:20:00Z",
+        "notes": "Call before delivery.",
+        "shipped_at": null
+    },
+    "props": {}
+}

@@ -21,6 +21,7 @@ app = { package = "halogen-shop", path = "../.." }
 halogen = { path = "../../../../halogen" }
 halogen-react = { path = "../../../../halogen-react" }
 laravel-rust.workspace = true
+panels = { package = "halogen-shop-docs-panels", path = "../panels" }
 schemars = { workspace = true, features = ["derive"] }
 serde.workspace = true
 users-and-access = { package = "halogen-shop-docs-users-and-access", path = "../users-and-access" }

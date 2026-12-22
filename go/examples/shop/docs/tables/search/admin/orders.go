@@ -1,25 +1,36 @@
-// Package admin holds the samples of the page "Search a table"
-// (docs/tables/search.md).
+// Package admin holds the samples of the page "Searching"
+// (docs/tables/searching.md).
 package admin
 
-//#region tables/search/1
 import (
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
 )
 
-// OrdersTable finds an order by its number, its customer's name, its ID or
-// the country it ships to.
+//#region tables/search/1
+
+// OrdersTable finds an order by its number or its customer's name.
 func OrdersTable(o *models.Order) *table.Table {
 	return table.New(
-		table.NewTextColumn(&o.Number).Prefix("#").Searchable(),
+		table.NewTextColumn(&o.Number).Searchable(),
 		table.NewRelationshipTextColumn(&o.Customer, "name").Label("Customer").Searchable(),
 		table.NewTextColumn(&o.Total).Money("USD"),
-	).Searchable(&o.ID, &o.ShippingCountry)
+	)
 }
 
 //#endregion tables/search/1
+
+//#region tables/searching/extra-fields
+
+// FindByCountry also searches the ID and the country, which no column shows.
+func FindByCountry(o *models.Order) *table.Table {
+	return table.New(
+		table.NewTextColumn(&o.Number).Searchable(),
+	).Searchable(&o.ID, &o.ShippingCountry)
+}
+
+//#endregion tables/searching/extra-fields
 
 //#region tables/search/2
 

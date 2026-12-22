@@ -11,8 +11,8 @@
                     "titleAttribute": "name"
                 },
                 "name": "customer_id",
-                "label": "Customer id",
-                "required": false,
+                "label": "Customer",
+                "required": true,
                 "disabledOn": [
                     "edit"
                 ]

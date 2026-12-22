@@ -8,6 +8,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
@@ -29,17 +30,12 @@ func Products() *halogen.Resource[models.Product, models.User] {
 		SoftDeletes(func(p *models.Product) **time.Time { return &p.DeletedAt }).
 		RecordTitleAttribute(func(p *models.Product) *string { return &p.Name }).
 		Form(func(p *models.Product) *form.Form {
-			return form.New(
-				form.NewTextInput(&p.Name).Required().MaxLength(255),
-				form.NewTextInput(&p.Slug).Required().Unique(),
-				form.NewTextInput(&p.SKU).Required().Unique(),
-				form.NewTextInput(&p.Price).Required().MinValue(0),
-				form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name").Required(),
-			)
+			return form.New(form.NewTextInput(&p.Name).Required().MaxLength(255))
 		}).
 		Table(func(p *models.Product) *table.Table {
 			return table.New(table.NewTextColumn(&p.Name).Searchable()).
-				Filters(table.NewTrashedFilter().Label("Deleted products"))
+				FiltersLayout(schema.FiltersLayoutAboveContent).
+				Filters(table.NewTrashedFilter().Name("deleted").Label("Deleted products").AlwaysVisible())
 		}).
 		RecordActions(action.NewActionGroup(
 			action.NewDeleteAction(),

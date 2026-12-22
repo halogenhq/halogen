@@ -55,15 +55,3 @@ pub mod define_panel_entry_2 {
     }
     //#endregion getting-started/installation/5
 }
-
-pub mod change_resource {
-    //#region getting-started/installation/development-2
-    use halogen::form::{Form, TextInput};
-
-    use crate::models::Product;
-
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::name).required().max_length(255),))
-    }
-    //#endregion getting-started/installation/development-2
-}

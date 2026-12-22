@@ -468,7 +468,7 @@ pub trait ResourceHooks: ModelResource + Sized {
 /// The attribute declares `Owner`, the model of `relationship`, `Input` from `input = ..` and
 /// `JoinRow` from `join_row_form`, each `()` without it. The manager's records are the related
 /// model's resource's, whose query narrows them and whose titles and pages they take, so the manager
-/// has neither. Read the [relation managers guide](https://halogenhq.dev/rust/docs/0.x/resources/relation-managers).
+/// has neither. Read the [relation managers guide](https://halogenhq.dev/rust/docs/0.x/resources/managing-relationships).
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a relation manager",
     label = "no `impl halogen::RelationManagerHooks` for this type",
@@ -695,7 +695,7 @@ pub trait RelationManagerHooks: ModelResource + Sized {
 /// its resource has every hook of [`ResourceHooks`] but those that read a model's table, such as
 /// `query`, and those that write in its place. A store has no transaction: a hook that fails before
 /// the write stops it, and one that fails after leaves the record as the store wrote it. Read the
-/// [record stores guide](https://halogenhq.dev/rust/docs/0.x/resources/record-stores).
+/// [record stores guide](https://halogenhq.dev/rust/docs/0.x/resources/custom-data-sources).
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a resource over a record store",
     label = "no `impl halogen::StoreHooks` for this type",

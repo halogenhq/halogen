@@ -1,254 +1,385 @@
 ---
 title: Filters
-description: Filter records by choices, dates, custom conditions or rules the user combines.
+description: Narrow a table by a choice, a date, a yes or no question or a condition you write.
 type: reference
 related:
-  - tables/search
-  - tables/saved-views
-  - tables/column-basics
-  - resources/soft-deletes
+  - tables/query-builder
+  - tables/searching
+  - tables/tabs-and-saved-views
+  - resources/deleting-records
+filament: Filter
 ---
 
-Add filters to let staff narrow the list without typing a search.
+## Introduction [#tablefilters]
 
-::include[../../rust/examples/shop/docs/tables-filters/src/filters.rs#tables/filters/1]{meta='title="src/admin/resources/orders.rs" preview="Orders 10264 and 10265 under a Filters button that counts one active filter, and a Status: Pending, Processing chip beside Reset."'}
+Filters let your team narrow a [table](index.md) without typing a search. You may pass them to the :rust[`filters`]:go[`Filters`] method, and they appear in the order you list them:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters.rs#tables/filters/1]{meta='title="src/admin/resources/orders.rs" preview="The open Filters panel over a list of orders, with a Status select on All, empty From and Until dates under Placed, and an Apply button."'}
 
 ::include[../../go/examples/shop/docs/tables/filters/admin/orders.go#tables/filters/1]{meta='title="admin/orders.go"'}
 
-## Declare the controls [#tablefilters]
+Halogen names each filter after its column. To choose another name, use the :rust[`label`]:go[`Label`] method, as the date filter does.
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Filters | `filters` | `Filters` | Add controls in declaration order. |
-| Label | `label` | `Label` | Replace the label derived from the name. |
-| Query name | `name` | `Name` | Give a field filter its own key when two filters use the same field. |
-| Persistent control | `always_visible` | `AlwaysVisible` | Keep this control visible. Other filters appear when active or chosen from **Add filter**. |
-| Initial value | `default` | `Default` | Set a ternary choice, select value or checkbox while the query sets no filters. |
+Each active filter appears above the table, where your team may remove it. The filters are part of the URL, so a filtered table can be shared as a link.
 
-A column withheld by policy takes its field filters with it. To include or isolate deleted records, see [soft deletes](../resources/soft-deletes.md).
+If a policy hides a column from a user, its filters are hidden too.
 
-## Filter layout [#filter-layout]
+This page covers four kinds of filters. There is also a [query builder](query-builder.md) for rules that your team combines, and a filter for [deleted records](../resources/deleting-records.md).
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Placement | `filters_layout` | `FiltersLayout` | Open a popover or modal, or put controls above, below or beside the list. |
-| Application | `defer_filters`, `without_deferred_filters` | `DeferFilters`, `WithoutDeferredFilters` | Wait for **Apply** or run the query as each control changes. |
-| Columns | `filters_form_columns` | `FiltersFormColumns`, `ResponsiveFiltersFormColumns` | Use equal columns or vary the count by container size. |
-| Size | `filters_form_width`, `filters_form_max_height` | `FiltersFormWidth`, `FiltersFormMaxHeight` | Set the popover or modal width and the height at which it scrolls. |
-| Groups | `filters_form_schema` | `FiltersFormSchema` | Arrange named filters in grids and sections. |
-| Grid | `FiltersGrid`, `filters` | `NewFiltersGrid`, `NewResponsiveFiltersGrid`, `Filters` | Place controls in order across a grid. |
-| Section | `FiltersSection`, `description`, `columns`, `collapsible`, `filters` | `NewFiltersSection`, `Description`, `Columns`, `ResponsiveColumns`, `Collapsible`, `Filters` | Group controls under a heading with optional help and folding. |
+## Select filter [#select-filter]
 
-:::rust
-Choose a `FiltersLayout` variant. `Dropdown` and `Modal` open over the list. `AboveContent` and `BelowContent` span its width. `BeforeContent` and `AfterContent` put controls at either side.
-:::
+A select filter keeps the records with the chosen value. You may pass the choices to the :rust[`options`]:go[`Options`] method:
 
-:::go
-Use `schema.FiltersLayoutDropdown` or `schema.FiltersLayoutModal` to open over the list. `schema.FiltersLayoutAboveContent` and `schema.FiltersLayoutBelowContent` span its width. `schema.FiltersLayoutBeforeContent` and `schema.FiltersLayoutAfterContent` put controls at either side.
-:::
-
-The default **Filters** button opens a popover. Below `md`, all layouts open a sheet. Active chips stay above the list. The layouts above and on either side of the list also have collapsible variants.
-
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/filter_layout.rs#tables/filters/filter-layout-1]{meta='title="src/admin/resources/products.rs"'}
-
-::include[../../go/examples/shop/docs/tables/filters/filter-layout/admin/products.go#tables/filters/filter-layout-1]{meta='title="admin/products.go"'}
-
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/filter_layout.rs#tables/filters/filter-layout-2]{meta='title="src/admin/resources/orders.rs"'}
-
-::include[../../go/examples/shop/docs/tables/filters/filter-layout/admin/orders.go#tables/filters/filter-layout-2]{meta='title="admin/orders.go"'}
-
-### Apply several changes together
-
-Popovers, modals and sheets wait for **Apply** by default. Inline controls apply immediately.
-
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/filter_layout.rs#tables/filters/filter-layout-3]
-
-::include[../../go/examples/shop/docs/tables/filters/filter-layout/admin/orders.go#tables/filters/filter-layout-3]{meta='title="admin/orders.go"'}
-
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/filter_layout.rs#tables/filters/filter-layout-4]
-
-::include[../../go/examples/shop/docs/tables/filters/filter-layout/admin/orders.go#tables/filters/filter-layout-4]{meta='title="admin/orders.go"'}
-
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/filter_layout.rs#tables/filters/filter-layout-5]
-
-::include[../../go/examples/shop/docs/tables/filters/filter-layout/admin/orders.go#tables/filters/filter-layout-5]{meta='title="admin/orders.go"'}
-
-### Group related filters
-
-Name each filter at most once. An unknown or repeated name stops registration. Unassigned filters follow the groups.
-
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/filter_layout.rs#tables/filters/filter-layout-6]{meta='title="src/admin/resources/products.rs"'}
-
-::include[../../go/examples/shop/docs/tables/filters/filter-layout/admin/products.go#tables/filters/filter-layout-6]{meta='title="admin/products.go"'}
-
-## TernaryFilter [#ternary-filter]
-
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/ternary_filter.rs#tables/filters/ternary-filter-1]{meta='title="src/admin/resources/orders.rs"'}
-
-::include[../../go/examples/shop/docs/tables/filters/ternary-filter/admin/orders.go#tables/filters/ternary-filter-1]{meta='title="admin/orders.go"'}
-
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Choices | `placeholder`, `true_label`, `false_label` | `Placeholder`, `TrueLabel`, `FalseLabel` | Rename **All**, **Yes** and **No**. |
-| Custom condition | `TernaryFilter::query`, `query_with` | `NewQueryTernaryFilter`, `QueryFunc` | Choose what each boolean answer keeps. |
-
-A boolean field matches true or false. Another nullable field matches set or missing. **All** leaves both in the list.
-
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/ternary_filter.rs#tables/filters/ternary-filter-3]
-
-::include[../../go/examples/shop/docs/tables/filters/ternary-filter/admin/products.go#tables/filters/ternary-filter-3]{meta='title="admin/products.go"'}
-
-### Ask a question about other records [#ternaryfilterquery]
-
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/ternary_filter.rs#tables/filters/ternary-filter-4]{meta='title="src/admin/resources/customers.rs"'}
-
-::include[../../go/examples/shop/docs/tables/filters/ternary-filter/admin/customers.go#tables/filters/ternary-filter-4]{meta='title="admin/customers.go"'}
-
-## SelectFilter [#select-filter]
-
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/select_filter.rs#tables/filters/select-filter-1]{meta='title="src/admin/resources/products.rs"'}
-
-::include[../../go/examples/shop/docs/tables/filters/select-filter/admin/products.go#tables/filters/select-filter-1]{meta='title="admin/products.go"'}
-
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Choices | `options`, `enum_options`, `options_with` | `Options`, `EnumOptions`, `OptionsFunc` | Supply pairs, enum choices or options loaded for the user. |
-| Prompt | `placeholder` | `Placeholder` | Rename the choice that clears the filter. |
-| Several values | `multiple` | `Multiple` | Keep records matching any chosen value. Supply a list for the default. |
-| Missing values | `empty_option`, `empty_option_label` | `EmptyOption`, `EmptyOptionLabel` | Offer **None** or give it a label of your own. |
-| Relationship | `SelectFilter::relationship` | `NewRelationshipSelectFilter` | Choose a related record by title. |
-| Option search | `searchable`, `preload` | `Searchable`, `Preload` | Search choices and optionally load the first related records with the list. |
-| Related records | `query_with`, `option_label_with` | `QueryFunc`, `OptionLabelFunc` | Narrow the related query and label each choice and chip. |
-| Custom query | `SelectFilter::query`, `query_with` | `NewQuerySelectFilter`, `QueryFunc` | Apply the selected values to your own query. |
-| Remote choices | `search_results_with`, `option_labels_with` | `SearchResultsFunc`, `OptionLabelsFunc` | Find choices as the user types and resolve labels for selected values. |
-
-### Supply choices [#options_with]
-
-Use one source of options. When a callback loads choices for the current user, keep access restrictions in the resource’s scope. A list of choices alone doesn’t restrict access.
-
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/select_filter.rs#tables/filters/select-filter-3]
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/select_filter.rs#tables/filters/select-filter-3]{meta='title="src/admin/resources/orders.rs" preview="An open Status filter offering All, Waiting for payment and Being packed."'}
 
 ::include[../../go/examples/shop/docs/tables/filters/select-filter/admin/filters.go#tables/filters/select-filter-3]{meta='title="admin/orders.go"'}
 
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/select_filter.rs#tables/filters/select-filter-4]
+If the column holds an enum, use :rust[`enum_options`]:go[`EnumOptions`] to offer its values with their labels:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/select_filter.rs#tables/filters/select-filter-enum]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/tables/filters/select-filter/admin/filters.go#tables/filters/select-filter-enum]{meta='title="admin/orders.go"'}
+
+A filter with more than seven choices gets a search box. To always show one, use the :rust[`searchable`]:go[`Searchable`] method.
+
+### Choosing several values
+
+You may let your team pick more than one value using the :rust[`multiple`]:go[`Multiple`] method. The table then keeps the records that match any of them:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/select_filter.rs#tables/filters/select-filter-4]{meta='title="src/admin/resources/products.rs" preview="An open Status filter with checkboxes for Draft, Active and Archived."'}
 
 ::include[../../go/examples/shop/docs/tables/filters/select-filter/admin/filters.go#tables/filters/select-filter-4]{meta='title="admin/products.go"'}
 
-### Find records with no value [#empty_option]
+### Changing the placeholder
 
-Choose **None** to find categories without a parent. The empty option works on a single-choice field or relationship filter.
+Until someone chooses a value, the filter shows **All**. You may change this using the :rust[`placeholder`]:go[`Placeholder`] method:
 
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/select_filter.rs#tables/filters/select-filter-5]
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/select_filter.rs#tables/filters/select-filter-placeholder]{meta='title="src/admin/resources/products.rs" preview="A Status filter showing Any status."'}
 
-::include[../../go/examples/shop/docs/tables/filters/select-filter/admin/filters.go#tables/filters/select-filter-5]{meta='title="admin/categories.go"'}
+::include[../../go/examples/shop/docs/tables/filters/select-filter/admin/filters.go#tables/filters/select-filter-placeholder]{meta='title="admin/products.go"'}
 
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/select_filter.rs#tables/filters/select-filter-6]
+### Finding records with no value [#empty_option]
 
-::include[../../go/examples/shop/docs/tables/filters/select-filter/admin/filters.go#tables/filters/select-filter-6]{meta='title="admin/orders.go"'}
+Some customers have no region. To let your team find them, use the :rust[`empty_option`]:go[`EmptyOption`] method. The choice is called **None** unless you set :rust[`empty_option_label`]:go[`EmptyOptionLabel`]:
 
-### Search related records
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/select_filter.rs#tables/filters/select-filter-5]{meta='title="src/admin/resources/customers.rs" preview="An open Region filter offering All, No region, California, New York and Texas."'}
 
-The related resource’s list policy and scope determine the records on offer. Without that resource or list access, the filter offers none.
+::include[../../go/examples/shop/docs/tables/filters/select-filter/admin/filters.go#tables/filters/select-filter-5]{meta='title="admin/customers.go"'}
 
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/select_filter.rs#tables/filters/select-filter-7]
+This works on a column or a relationship, as long as the filter takes one value.
+
+### Loading the choices [#options_with]
+
+If the choices come from your database, use the :rust[`options_with`]:go[`OptionsFunc`] method. The function receives the user and runs on each visit:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/select_filter.rs#tables/filters/options-with]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/tables/filters/select-filter/admin/filters.go#tables/filters/options-with]{meta='title="admin/orders.go"'}
+
+Use only one of :rust[`options`, `enum_options` and `options_with`]:go[`Options`, `EnumOptions` and `OptionsFunc`] on a filter.
+
+:::warning
+The choices don't limit what a user may read, because a URL can hold a value that isn't among them. Set that limit in your [resource's scope](../resources/index.md).
+:::
+
+## Filtering by a related record
+
+You may filter by a belongs-to relationship, such as an order's customer. Pass the relationship and the field that names each record to :rust[`SelectFilter::relationship`]:go[`table.NewRelationshipSelectFilter`]:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/select_filter.rs#tables/filters/select-filter-1]{meta='title="src/admin/resources/orders.rs" preview="A Customer filter showing All."'}
+
+::include[../../go/examples/shop/docs/tables/filters/select-filter/admin/filters.go#tables/filters/select-filter-1]{meta='title="admin/orders.go"'}
+
+The panel needs a resource for the related model. The filter offers the records that this resource shows the user, and none if they can't open its list.
+
+The filter loads up to 50 records with the page. If there are more, your team may search the rest by typing. To search a shorter list too, use :rust[`searchable`]:go[`Searchable`]. It loads no records at first unless you add the :rust[`preload`]:go[`Preload`] method:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/select_filter.rs#tables/filters/select-filter-7]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/filters/select-filter/admin/filters.go#tables/filters/select-filter-7]{meta='title="admin/orders.go"'}
 
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/select_filter.rs#tables/filters/select-filter-8]
+### Choosing which records to offer
+
+The :rust[`query_with`]:go[`QueryFunc`] method narrows the related records. In this example, the filter only offers categories that sit under another one:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/select_filter.rs#tables/filters/select-filter-8]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/filters/select-filter/admin/filters.go#tables/filters/select-filter-8]{meta='title="admin/products.go"'}
 
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/select_filter.rs#tables/filters/select-filter-9]
+If the URL names a record that you left out, the table shows no results.
+
+### Changing the label of each record
+
+If two customers share a name, you may add their email address using :rust[`option_label_with`]:go[`OptionLabelFunc`]:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/select_filter.rs#tables/filters/select-filter-9]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/filters/select-filter/admin/filters.go#tables/filters/select-filter-9]{meta='title="admin/orders.go"'}
 
-### Filter by a customer’s country [#selectfilterquery]
+The filter still searches the field you named, which is the customer's name here.
 
-Use a named query filter when the value belongs to another record. For remote choices, provide both callbacks so a saved selection has a label before the first search.
+## Filtering by a value elsewhere [#selectfilterquery]
+
+Sometimes you want to filter by a detail of a related record instead of the record itself. For example, you may filter orders by the country their customer lives in. Give the filter a name using :rust[`SelectFilter::query`]:go[`table.NewQuerySelectFilter`], then write the query in the :rust[`query_with`]:go[`QueryFunc`] method:
 
 ::include[../../rust/examples/shop/docs/tables-filters/src/filters/select_filter.rs#tables/filters/select-filter-customer-country]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/filters/select-filter/admin/filters.go#tables/filters/select-filter-customer-country]{meta='title="admin/orders.go"'}
 
+Two functions supply the choices. The one in :rust[`search_results_with`]:go[`SearchResultsFunc`] finds them as the user types. The one in :rust[`option_labels_with`]:go[`OptionLabelsFunc`] finds the label of a value that is already chosen:
+
 ::include[../../rust/examples/shop/docs/tables-filters/src/filters/select_filter.rs#tables/filters/select-filter-countries]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/filters/select-filter/admin/filters.go#tables/filters/select-filter-countries]{meta='title="admin/orders.go"'}
 
-## DateFilter [#date-filter]
+A search needs both functions. Halogen ignores a value if the second function has no label for it.
 
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/date_filter.rs#tables/filters/date-filter-1]{meta='title="src/admin/resources/orders.rs"'}
+If you know the choices, pass them to :rust[`options`]:go[`Options`] as usual.
+
+## Ternary filter [#ternary-filter]
+
+A ternary filter asks a yes or no question. On a boolean column, **Yes** keeps the records that are true:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/ternary_filter.rs#tables/filters/ternary-filter-3]{meta='title="src/admin/resources/products.rs" preview="An open Featured filter offering All, Yes and No."'}
+
+::include[../../go/examples/shop/docs/tables/filters/ternary-filter/admin/products.go#tables/filters/ternary-filter-3]{meta='title="admin/products.go"'}
+
+On any other column that may be empty, **Yes** keeps the records that have a value. You may give each answer a better name using :rust[`placeholder`, `true_label` and `false_label`]:go[`Placeholder`, `TrueLabel` and `FalseLabel`]:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/ternary_filter.rs#tables/filters/ternary-filter-1]{meta='title="src/admin/resources/orders.rs" preview="An open Shipped filter offering Shipped or not, Shipped and Not shipped yet."'}
+
+::include[../../go/examples/shop/docs/tables/filters/ternary-filter/admin/orders.go#tables/filters/ternary-filter-1]{meta='title="admin/orders.go"'}
+
+### Asking about other records [#ternaryfilterquery]
+
+If no column holds the answer, give the filter a name using :rust[`TernaryFilter::query`]:go[`table.NewQueryTernaryFilter`]. Then write the query for both answers in the :rust[`query_with`]:go[`QueryFunc`] method. This one asks whether a customer has ordered anything:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/ternary_filter.rs#tables/filters/ternary-filter-4]{meta='title="src/admin/resources/customers.rs"'}
+
+::include[../../go/examples/shop/docs/tables/filters/ternary-filter/admin/customers.go#tables/filters/ternary-filter-4]{meta='title="admin/customers.go"'}
+
+## Date filter [#date-filter]
+
+A date filter keeps the records between two days:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/date_filter.rs#tables/filters/date-filter-1]{meta='title="src/admin/resources/orders.rs" preview="A Placed filter with empty From and Until dates."'}
 
 ::include[../../go/examples/shop/docs/tables/filters/date-filter/admin/orders.go#tables/filters/date-filter-1]{meta='title="admin/orders.go"'}
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Precision | `time` | `Time` | Add hours and minutes to each end of a range on a field that holds time. |
+Both days are included. Your team may leave either one empty, or pick a common range such as the last seven days.
 
-Leave either end open for a one-sided range. For timestamps, days follow the request’s time zone, set by the panel’s :rust[`timezone` or `timezone_with`]:go[`Timezone` or `TimezoneFunc`]. The end includes the entire selected day or minute.
+If the column holds a time, the :rust[`time`]:go[`Time`] method lets your team choose the hour and minute too. An end time of 17:30 includes that whole minute:
 
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/date_filter.rs#tables/filters/date-filter-5]
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/date_filter.rs#tables/filters/date-filter-5]{meta='title="src/admin/resources/orders.rs" preview="A Placed filter with a date and a time for both From and Until."'}
 
 ::include[../../go/examples/shop/docs/tables/filters/date-filter/admin/orders.go#tables/filters/date-filter-5]{meta='title="admin/orders.go"'}
 
-## QueryFilter [#query-filter]
+Days start and end in the user's time zone. The panel decides which one that is, using :rust[`timezone` or `timezone_with`]:go[`Timezone` or `TimezoneFunc`].
 
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_filter.rs#tables/filters/query-filter-1]{meta='title="src/admin/resources/products.rs"'}
+:::rust
+A `civil::DateTime` column has no time zone, so its own times are used.
+:::
+
+## Query filter [#query-filter]
+
+A query filter is a checkbox for a condition you write. Give it a name and a function that narrows the query:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_filter.rs#tables/filters/query-filter-1]{meta='title="src/admin/resources/products.rs" preview="An unchecked Low stock checkbox in the Filters panel."'}
 
 ::include[../../go/examples/shop/docs/tables/filters/query-filter/admin/products.go#tables/filters/query-filter-1]{meta='title="admin/products.go"'}
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Condition | `query_with` | `QueryFunc` | Narrow the current query for the user. |
-| Switch | `toggle` | `Toggle` | Show a switch in place of the checkbox. |
-| Form | `schema` | `NewFormQueryFilter` | Collect and validate several inputs for one condition. |
-| Chips | `indicators_with` | `IndicatorsFunc` | Describe the applied values above the table. |
-| Clearing | `removable`, `removing` | `Removable`, `Removing` | Let a chip clear the whole filter or one field. |
+To show a switch instead of a checkbox, add the :rust[`toggle`]:go[`Toggle`] method:
 
-Turn on a checkbox by default when the team usually needs the narrower list.
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_filter.rs#tables/filters/query-filter-toggle]{meta='title="src/admin/resources/products.rs" preview="A Low stock switch turned off in the Filters panel."'}
 
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_filter.rs#tables/filters/query-filter-4]{meta='title="src/admin/resources/orders.rs" preview="Orders 10264 and 10265 under a Filters button that counts one active filter, and a To ship chip beside Reset."'}
+::include[../../go/examples/shop/docs/tables/filters/query-filter/admin/products.go#tables/filters/query-filter-toggle]{meta='title="admin/products.go"'}
 
-::include[../../go/examples/shop/docs/tables/filters/query-filter/admin/orders.go#tables/filters/query-filter-4]{meta='title="admin/orders.go"'}
+### Asking for several values [#schema]
 
-### Collect a range of prices [#schema]
+If your condition needs more than a checkbox, you may give the filter a form. First, write a struct for its values:
 
-Give the filter a form and use the validated bounds in the query. If each bound has a chip, clearing the lower bound can leave the upper bound in place.
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_filter.rs#tables/filters/price-range]{meta='title="src/admin/resources/products.rs"'}
 
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_filter.rs#tables/filters/query-filter-5]{meta='title="src/admin/resources/products.rs"'}
+::include[../../go/examples/shop/docs/tables/filters/query-filter/price/products.go#tables/filters/price-range]{meta='title="admin/products.go"'}
+
+Then, :rust[build the form with the `schema` method and use its values in your query]:go[pass the form to `table.NewFormQueryFilter` and use its values in your query]:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_filter.rs#tables/filters/query-filter-5]{meta='title="src/admin/resources/products.rs" preview="A Price filter with From and To inputs, each with a dollar sign."'}
 
 ::include[../../go/examples/shop/docs/tables/filters/query-filter/price/products.go#tables/filters/query-filter-5]{meta='title="admin/products.go"'}
 
-## QueryBuilder [#query-builder]
+The form checks its values like any other [form](../forms/validation.md). If one of them isn't valid, the filter does nothing.
 
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_builder.rs#tables/filters/query-builder-1]{meta='title="src/admin/resources/orders.rs"'}
+### Describing the active filter
 
-::include[../../go/examples/shop/admin/order_segment.go#tables/filters/query-builder-1]{meta='title="admin/order_segment.go"'}
+By default, only the filter's label appears above the table. To show the chosen values, use the :rust[`indicators_with`]:go[`IndicatorsFunc`] method. It returns a list of labels, each made with :rust[`Indicator::new`]:go[`table.NewIndicator`]:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_filter.rs#tables/filters/indicators]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/tables/filters/query-filter/price/products.go#tables/filters/indicators]{meta='title="admin/products.go"'}
+
+Here each price gets its own label. A label has no remove button unless you add one. The :rust[`removing`]:go[`Removing`] method names the value that its button clears, so your team may clear one price and keep the other.
+
+To clear the whole filter with one button, use :rust[`removable`]:go[`Removable`] instead:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_filter.rs#tables/filters/indicator-removable]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/tables/filters/query-filter/price/products.go#tables/filters/indicator-removable]{meta='title="admin/products.go"'}
+
+## Setting default values
+
+A table may open with some of its filters already on. Pass the values to the :rust[`default`]:go[`Default`] method of a select filter:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/select_filter.rs#tables/filters/select-filter-6]{meta='title="src/admin/resources/orders.rs" preview="Orders 10264 and 10265 under an active filter reading Status: Pending, Processing."'}
+
+::include[../../go/examples/shop/docs/tables/filters/select-filter/admin/filters.go#tables/filters/select-filter-6]{meta='title="admin/orders.go"'}
+
+A ternary filter takes `true` for yes or `false` for no:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/ternary_filter.rs#tables/filters/ternary-filter-default]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/tables/filters/ternary-filter/admin/products.go#tables/filters/ternary-filter-default]{meta='title="admin/products.go"'}
+
+On a query filter, :rust[`default`]:go[`Default`] takes no value and checks the box:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_filter.rs#tables/filters/query-filter-4]{meta='title="src/admin/resources/orders.rs" preview="Orders 10264 and 10265 under an active To ship filter."'}
+
+::include[../../go/examples/shop/docs/tables/filters/query-filter/admin/orders.go#tables/filters/query-filter-4]{meta='title="admin/orders.go"'}
+
+Defaults apply while the URL sets none of the table's filters. Your team may still clear them.
+
+## Using a column twice
+
+Two filters on the same column need different names in the URL. You may set one using the :rust[`name`]:go[`Name`] method:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters.rs#tables/filters/name]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/tables/filters/admin/orders.go#tables/filters/name]{meta='title="admin/orders.go"'}
+
+## Keeping a filter in view
+
+If your table has many filters, use :rust[`always_visible`]:go[`AlwaysVisible`] on the ones your team needs most. The others wait under **Add filter** until someone adds them or a link turns them on:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters.rs#tables/filters/always-visible]{meta='title="src/admin/resources/orders.rs" preview="The Filters panel with only a Status select and an Add filter button."'}
+
+::include[../../go/examples/shop/docs/tables/filters/admin/orders.go#tables/filters/always-visible]{meta='title="admin/orders.go"'}
+
+## Changing where filters appear [#filter-layout]
+
+By default, the filters open in a small panel under the **Filters** button. If they need more room, you may open them in a modal using the :rust[`filters_layout`]:go[`FiltersLayout`] method:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/filter_layout.rs#tables/filters/filter-layout-1]{meta='title="src/admin/resources/orders.rs" preview="A Filters modal with a Status select, From and Until dates under Placed, and a Shipped select."'}
+
+::include[../../go/examples/shop/docs/tables/filters/filter-layout/admin/orders.go#tables/filters/filter-layout-1]{meta='title="admin/orders.go"'}
+
+You may also keep them on the page, above, below or on either side of the table:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/filter_layout.rs#tables/filters/filter-layout-2]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/tables/filters/filter-layout/admin/orders.go#tables/filters/filter-layout-2]{meta='title="admin/orders.go"'}
+
+These are the layouts, each a value of :rust[`FiltersLayout`]:go[the `schema.FiltersLayout` type]:
+
+| Place | Rust | Go |
+|---|---|---|
+| Panel under the button | `Dropdown` | `FiltersLayoutDropdown` |
+| Modal | `Modal` | `FiltersLayoutModal` |
+| Above the table | `AboveContent`, `AboveContentCollapsible` | `FiltersLayoutAboveContent`, `FiltersLayoutAboveContentCollapsible` |
+| Below the table | `BelowContent` | `FiltersLayoutBelowContent` |
+| Before the table | `BeforeContent`, `BeforeContentCollapsible` | `FiltersLayoutBeforeContent`, `FiltersLayoutBeforeContentCollapsible` |
+| After the table | `AfterContent`, `AfterContentCollapsible` | `FiltersLayoutAfterContent`, `FiltersLayoutAfterContentCollapsible` |
+
+A collapsible layout has a button that hides the filters. When the table has little room, every layout goes back to the **Filters** button. On a phone, the button opens a sheet at the bottom of the screen.
+
+### Waiting for the Apply button
+
+In a panel, a modal or a phone's sheet, the filters wait until the user presses **Apply**. To filter as soon as something changes, use :rust[`without_deferred_filters`]:go[`WithoutDeferredFilters`]:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/filter_layout.rs#tables/filters/without-deferred-filters]{meta='title="src/admin/resources/orders.rs" preview="The Filters panel with Status and Placed and no Apply button."'}
+
+::include[../../go/examples/shop/docs/tables/filters/filter-layout/admin/orders.go#tables/filters/without-deferred-filters]{meta='title="admin/orders.go"'}
+
+Filters on the page do the opposite and work immediately. If your query is slow, you may add the button there using :rust[`defer_filters`]:go[`DeferFilters`]:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/filter_layout.rs#tables/filters/filter-layout-3]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/tables/filters/filter-layout/admin/orders.go#tables/filters/filter-layout-3]{meta='title="admin/orders.go"'}
+
+### Arranging filters in columns
+
+Filters use up to four columns when there is room. To set the number yourself, use :rust[`filters_form_columns`]:go[`FiltersFormColumns`]:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/filter_layout.rs#tables/filters/form-columns]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/tables/filters/filter-layout/admin/orders.go#tables/filters/form-columns]{meta='title="admin/orders.go"'}
+
+You may also change the number with the width of the form, :rust[passing a `Responsive` value]:go[using `ResponsiveFiltersFormColumns`]:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/filter_layout.rs#tables/filters/filter-layout-4]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/tables/filters/filter-layout/admin/orders.go#tables/filters/filter-layout-4]{meta='title="admin/orders.go"'}
+
+### Changing the size
+
+The :rust[`filters_form_width`]:go[`FiltersFormWidth`] method sets the width of the panel or modal. Past the height in :rust[`filters_form_max_height`]:go[`FiltersFormMaxHeight`], the filters scroll:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/filter_layout.rs#tables/filters/filter-layout-5]{meta='title="src/admin/resources/orders.rs" preview="A wider Filters modal with Status and Placed side by side and Shipped below them."'}
+
+::include[../../go/examples/shop/docs/tables/filters/filter-layout/admin/orders.go#tables/filters/filter-layout-5]{meta='title="admin/orders.go"'}
+
+The height is a positive number with a unit: `px`, `rem`, `em`, `vh`, `dvh` or `svh`.
+
+### Grouping filters
+
+You may arrange your filters in grids and sections using :rust[`filters_form_schema`]:go[`FiltersFormSchema`]. Give a grid its number of columns and a section its heading. Then list the names of the filters that go inside using the :rust[`filters`]:go[`Filters`] method:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/filter_layout.rs#tables/filters/filter-layout-6]{meta='title="src/admin/resources/products.rs" preview="A Filters modal with Status beside Featured, above a Store page section holding On sale and Has a manual."'}
+
+::include[../../go/examples/shop/docs/tables/filters/filter-layout/admin/products.go#tables/filters/filter-layout-6]{meta='title="admin/products.go"'}
+
+A section may have a :rust[`description`]:go[`Description`] and its own :rust[`columns`]:go[`Columns`], and your team can fold it if you add :rust[`collapsible`]:go[`Collapsible`]. Filters that you don't name come after the groups. If you name one twice or misspell it, the panel won't start.
+
+:::go
+To change the number of columns with the width, use `NewResponsiveFiltersGrid` for a grid or `ResponsiveColumns` on a section.
+:::
+
+## Available methods
+
+These methods go on a filter:
 
 | Option | Rust | Go | Does |
 |---|---|---|---|
-| Rules | `constraints` | `Constraints` | Choose which fields and relationships the user can constrain. |
-| Limits | `max_rules`, `max_depth` | `MaxRules`, `MaxDepth` | Lower the limits of 100 rules and five levels. A depth of one excludes **or** blocks. |
-| Text | `TextConstraint` | `NewTextConstraint` | Match part, beginning, end or all of a string. |
-| Numbers | `NumberConstraint` | `NewNumberConstraint` | Compare for equality or set a lower or upper bound. |
-| Dates | `DateConstraint` | `NewDateConstraint` | Match before, after, on a day, in a month or in a year. |
-| Boolean | `BooleanConstraint` | `NewBooleanConstraint` | Check for true or its inverse. |
-| Choices | `SelectConstraint`, `options` | `NewSelectConstraint`, `Options`, `EnumOptions` | Match one of the declared choices. |
-| Relationship | `RelationshipConstraint` | `NewRelationshipConstraint` | Check for related records. |
-| Available comparisons | `operators` | `Operators` | Restrict and order comparisons for text, numbers or dates. |
-| Presence | `nullable` | `Nullable` | Offer **is filled** on nullable number and select constraints. |
+| Label | `label` | `Label` | Change the filter's name. |
+| URL name | `name` | `Name` | Tell two filters on one column apart. |
+| In view | `always_visible` | `AlwaysVisible` | Keep the filter in view and move others under **Add filter**. |
+| Default | `default` | `Default` | Turn the filter on when the table opens. |
+| Choices | `options`, `enum_options`, `options_with` | `Options`, `EnumOptions`, `OptionsFunc` | List the choices of a select filter or load them. |
+| Several values | `multiple` | `Multiple` | Let your team choose more than one value. |
+| Placeholder | `placeholder` | `Placeholder` | Change the text of the choice that clears the filter. |
+| No value | `empty_option`, `empty_option_label` | `EmptyOption`, `EmptyOptionLabel` | Offer the records without a value, under a label. |
+| Relationship | `SelectFilter::relationship` | `NewRelationshipSelectFilter` | Filter by a related record. |
+| Searching choices | `searchable`, `preload` | `Searchable`, `Preload` | Search the choices and load the first ones with the page. |
+| Record labels | `option_label_with` | `OptionLabelFunc` | Write the label of each related record. |
+| Your own select | `SelectFilter::query` | `NewQuerySelectFilter` | Offer choices for a query you write. |
+| Found choices | `search_results_with`, `option_labels_with` | `SearchResultsFunc`, `OptionLabelsFunc` | Find choices as the user types and label the chosen ones. |
+| Answers | `true_label`, `false_label` | `TrueLabel`, `FalseLabel` | Rename **Yes** and **No** in a ternary filter. |
+| Your own question | `TernaryFilter::query` | `NewQueryTernaryFilter` | Ask a yes or no question with a query you write. |
+| Time | `time` | `Time` | Add hours and minutes to a date filter. |
+| Query | `query_with` | `QueryFunc` | Write the query, or narrow the related records on offer. |
+| Switch | `toggle` | `Toggle` | Show a switch in place of a checkbox. |
+| Form | `schema` | `NewFormQueryFilter` | Give a query filter several inputs. |
+| Active labels | `indicators_with`, `Indicator::new` | `IndicatorsFunc`, `NewIndicator` | Describe the chosen values above the table. |
+| Removing a label | `removable`, `removing` | `Removable`, `Removing` | Add a button that clears the whole filter or one of its values. |
 
-### Combine rules
+These methods go on the table:
 
-All rules in a group must hold. An **or** block accepts any of its groups. Use a label to explain a field in the team’s terms. To narrow the available comparisons, pass :rust[`TextOperator`, `NumberOperator` or `DateOperator` values for the field’s type]:go[`schema.QueryOperator` values supported by the field’s type] to :rust[`operators`]:go[`Operators`].
-
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_builder.rs#tables/filters/query-builder-3]
-
-::include[../../go/examples/shop/docs/tables/filters/query-builder/admin/segments.go#tables/filters/query-builder-3]{meta='title="admin/products.go"'}
-
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_builder.rs#tables/filters/query-builder-4]
-
-::include[../../go/examples/shop/docs/tables/filters/query-builder/admin/segments.go#tables/filters/query-builder-4]{meta='title="admin/customers.go"'}
-
-::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_builder.rs#tables/filters/query-builder-5]
-
-::include[../../go/examples/shop/docs/tables/filters/query-builder/admin/segments.go#tables/filters/query-builder-5]{meta='title="admin/products.go"'}
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Filters | `filters` | `Filters` | Add filters to the table. |
+| Layout | `filters_layout` | `FiltersLayout` | Choose where the filters appear. |
+| Apply button | `defer_filters`, `without_deferred_filters` | `DeferFilters`, `WithoutDeferredFilters` | Wait for **Apply** or filter at once. |
+| Columns | `filters_form_columns` | `FiltersFormColumns`, `ResponsiveFiltersFormColumns` | Set the number of columns. |
+| Size | `filters_form_width`, `filters_form_max_height` | `FiltersFormWidth`, `FiltersFormMaxHeight` | Set the width and the height at which filters scroll. |
+| Groups | `filters_form_schema`, `FiltersGrid::new`, `FiltersSection::new` | `FiltersFormSchema`, `NewFiltersGrid`, `NewResponsiveFiltersGrid`, `NewFiltersSection` | Arrange the filters in grids and sections. |
+| Inside a group | `filters` | `Filters` | List the filters of a grid or a section by name. |
+| Section | `description`, `columns`, `collapsible` | `Description`, `Columns`, `ResponsiveColumns`, `Collapsible` | Explain a section, set its columns or let it fold. |

@@ -208,6 +208,13 @@ describe('SelectField', () => {
         expect(await screen.findByText('No reviewers yet.')).toBeTruthy();
     });
 
+    it('says that a list without a search has no options', async () => {
+        renderSelect(null, { ...reviewer, options: [], noOptionsMessage: 'No reviewers yet.' });
+        fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' });
+        const option = await screen.findByRole('option', { name: 'No reviewers yet.' });
+        expect(option.getAttribute('aria-disabled')).toBe('true');
+    });
+
     it('shows its affixes around the select', () => {
         renderSelect(null, { ...reviewer, options: [], prefix: 'Room', suffix: 'floor' });
         expect(screen.getByText('Room')).toBeTruthy();

@@ -1,4 +1,4 @@
-// Package bootstrap holds the examples for docs/test-and-deploy/deployment.md.
+// Package bootstrap holds the examples for docs/production/deployment.md.
 package bootstrap
 
 //#region test-and-deploy/deployment/3

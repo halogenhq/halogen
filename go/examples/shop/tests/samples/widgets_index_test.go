@@ -15,10 +15,9 @@ import (
 	shop "shop/admin"
 	shopwidgets "shop/admin/widgets"
 	"shop/database/factories"
+	toship "shop/docs/widgets/index/admin"
 	dashboard "shop/docs/widgets/index/dashboard"
 	named "shop/docs/widgets/index/named"
-	resource "shop/docs/widgets/index/resource"
-	widgets "shop/docs/widgets/index/widgets"
 	"shop/models"
 	"shop/policies"
 	"shop/tests"
@@ -32,14 +31,14 @@ func completeDashboard(panel *halogen.Panel[models.User]) *halogen.Panel[models.
 func TestTheOrdersToShipCountTheQueueAndTheRevenueIsTheAdmins(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
 		o.Packages[len(o.Packages)-1] = completeDashboard(shop.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
-			Dashboards(dashboard.ShopDashboard()).Widgets(halogenwidgets.New(widgets.OrdersToShip{}).Eager()).
-			Resources(resource.Orders()))
+			Dashboards(dashboard.ShopDashboard()).Widgets(halogenwidgets.New(toship.OrdersToShip{}).Eager()).
+			Resources(shop.Orders()))
 	}))
 	admin := client.Create(factories.User)
 	staff := client.Create(factories.User.State(factories.Staff))
 	page := client.ActingAs(&admin).Get("/admin").AssertOK()
 	halogentest.AssertWidgetVisible[shopwidgets.ShopOverview](t, page)
-	stats := halogentest.StatsOverviewData[widgets.OrdersToShip](t, page)
+	stats := halogentest.StatsOverviewData[toship.OrdersToShip](t, page)
 	if len(stats.Stats) != 2 || stats.Stats[0].Label != "Pending" || !strings.Contains(*stats.Stats[0].URL, "/admin/orders?tab=pending") {
 		t.Errorf("the orders to ship are %+v, the first at %s", stats, *stats.Stats[0].URL)
 	}
@@ -49,9 +48,9 @@ func TestTheOrdersToShipCountTheQueueAndTheRevenueIsTheAdmins(t *testing.T) {
 
 func TestTheBootRefusesTwoWidgetsOfOneName(t *testing.T) {
 	err := shop.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
-		Dashboards(panels.NewDashboard[struct{}]("").Widgets(halogenwidgets.New(widgets.OrdersToShip{}), halogenwidgets.New(named.ShippingQueue{}))).
+		Dashboards(panels.NewDashboard[struct{}]("").Widgets(halogenwidgets.New(toship.OrdersToShip{}), halogenwidgets.New(named.ShippingQueue{}))).
 		Check()
-	const want = `halogen: the admin panel's dashboard at "": its widgets widgets.OrdersToShip and widgets.ShippingQueue share the name orders-to-ship: give one of them another with a Name method`
+	const want = `halogen: the admin panel's dashboard at "": its widgets admin.OrdersToShip and widgets.ShippingQueue share the name orders-to-ship: give one of them another with a Name method`
 	if err == nil || !strings.Contains(err.Error(), want) {
 		t.Fatalf("the boot error %v doesn't say %q", err, want)
 	}
@@ -59,7 +58,7 @@ func TestTheBootRefusesTwoWidgetsOfOneName(t *testing.T) {
 
 func TestTheBootRefusesAWidgetAddedTwice(t *testing.T) {
 	err := shop.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
-		Dashboards(panels.NewDashboard[struct{}]("").Widgets(halogenwidgets.New(widgets.OrdersToShip{}), halogenwidgets.New(widgets.OrdersToShip{}))).
+		Dashboards(panels.NewDashboard[struct{}]("").Widgets(halogenwidgets.New(toship.OrdersToShip{}), halogenwidgets.New(toship.OrdersToShip{}))).
 		Check()
 	const want = `halogen: the admin panel's dashboard at "": its widgets place the orders-to-ship widget twice: place it once`
 	if err == nil || !strings.Contains(err.Error(), want) {

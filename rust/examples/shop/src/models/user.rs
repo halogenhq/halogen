@@ -75,6 +75,9 @@ pub struct User {
     /// The passkeys registered on the profile.
     #[serde(skip)]
     pub passkeys: Option<Json<Vec<Passkey>>>,
+    /// The number on the key fob that they log in with, if they carry one.
+    #[serde(skip)]
+    pub key_fob_serial: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
