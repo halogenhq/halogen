@@ -4,15 +4,10 @@ Typed groups of settings for a [Halogen](https://github.com/halogenhq/halogen) p
 
 ## Installation
 
-The crate has no release yet. It requires Halogen 0.5.0, which is on Halogen's `main` until its release, so add the crate from its repository, and Halogen from the commit that the crate's own manifest pins, in your application's `Cargo.toml`:
+The crate requires Halogen 0.6 on Laravel 0.5:
 
-```toml
-[dependencies]
-halogen-settings = { git = "https://github.com/halogenhq/halogen-settings" }
-
-[patch.crates-io]
-halogen = { git = "https://github.com/halogenhq/halogen", rev = "64d887f04b23edccc72978e1589dd59931498768" }
-halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "64d887f04b23edccc72978e1589dd59931498768" }
+```shell
+cargo add halogen-settings
 ```
 
 Add the plugin to the panel, in `src/admin/mod.rs`. It brings the `halogen_settings` table's migration, which `migrate` runs with yours:
@@ -49,7 +44,7 @@ impl halogen_settings::Group for PaymentSettings {
 }
 ```
 
-The group is one row, whose values are the struct's JSON. A field that the row doesn't hold takes its default, in a nested struct too, so a field that you add needs no migration. A value that the struct no longer declares stays in the row, for a release that you roll back.
+The group is one row, whose values are the struct's JSON. A field that the row doesn't hold takes its default, in a nested struct too, so a field that you add needs no migration. A value that the struct doesn't declare stays in the row, for a release that you roll back.
 
 A `Secret` is stored encrypted with the application's key, in the table and in the cache, and decrypted with a key of `APP_PREVIOUS_KEYS` too, wherever the group holds it: under an `Option`, in a list, in a tuple, in a map, in an enum or in a nested struct. A nested struct or enum that isn't an `Input` derives `schemars::JsonSchema`, as `Input` asks of such a member. Your code reads a secret with `expose()`.
 
@@ -107,9 +102,10 @@ let client = Gateway::new(&payments.provider, payments.api_key.expose());
 
 | halogen | halogen-settings |
 |---|---|
+| 0.6 | 0.2 |
 | 0.5 | 0.1 |
 
-Until Halogen 0.5.0 is on crates.io, the crate builds on the commit of Halogen's `main` that its manifest pins, and the `compatibility` workflow's check of the [plugin directory](https://github.com/halogenhq/plugins), which takes Halogen's releases, waits for it.
+The `compatibility` workflow runs the [plugin directory](https://github.com/halogenhq/plugins)'s check on each Halogen release that the crate allows.
 
 ## Development
 
