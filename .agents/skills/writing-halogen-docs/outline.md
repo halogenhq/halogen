@@ -78,7 +78,7 @@ See the [page templates](SKILL.md#page-templates) and [Shop samples](shop.md).
 | `checkbox-list` | CheckboxList, Radio and ToggleButtons | reference |
 | `toggle` | Toggle and Checkbox | reference |
 | `date-time-picker` | DateTimePicker, DateRangePicker and TimePicker | reference |
-| `slider` | Slider and ColorPicker | reference |
+| `slider` | Slider, ColorPicker and IconPicker | reference |
 | `file-upload` | FileUpload | reference |
 | `rich-editor` | RichEditor, MarkdownEditor and CodeEditor | reference |
 | `tags-input` | TagsInput and KeyValue | reference |
@@ -96,13 +96,15 @@ See the [page templates](SKILL.md#page-templates) and [Shop samples](shop.md).
 | `saved-views` | Tabs and saved views | how-to |
 | `grouping` | Groups and summaries | how-to |
 | `layout` | Table layout | how-to |
+| `board` | Board | how-to |
+| `calendar` | Calendar | how-to |
 | `reordering` | Reordering | how-to |
 | `custom-data` | Custom data | how-to |
 | **Columns** | | |
 | `column-basics` | Column basics | reference |
 | `text-column` | TextColumn | reference |
 | `relationship-columns` | Relationship and aggregate columns | reference |
-| `icon-column` | IconColumn, ImageColumn, ColorColumn and ProgressColumn | reference |
+| `icon-column` | IconColumn, ImageColumn, ColorColumn, ProgressColumn and SparklineColumn | reference |
 | `editable-cells` | Editable cells | reference |
 | **Filters** | | |
 | `filters` | Filters | reference |
@@ -114,7 +116,7 @@ See the [page templates](SKILL.md#page-templates) and [Shop samples](shop.md).
 | `index` | Infolists | explanation |
 | `entry-basics` | Entry basics | reference |
 | `text-entry` | TextEntry | reference |
-| `icon-entry` | Icon, image, color, progress, code and key-value entries | reference |
+| `icon-entry` | Icon, image, color, progress, sparkline, code and key-value entries | reference |
 | `repeatable-entry` | RepeatableEntry | reference |
 
 ### Actions · `actions`

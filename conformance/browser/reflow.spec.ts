@@ -1,7 +1,7 @@
 // The panel's layout at every width (D45), in light mode, since the scheme changes colours alone: every page of The
 // Forge that the admin reaches, and again that the editor reaches in Vietnamese, whose labels run longer, at 390 and
 // 768 px with touch and at 1024, 1280, 1440 and 1920 px with a mouse. Beside the walk: the sidebar, the phone's top
-// bar, the Calendar on a phone (B17), the comment queue's row (U19), a fieldset's legend, and the details that P72
+// bar, the meetups' calendar on a phone, the comment queue's row (U19), a fieldset's legend, and the details that P72
 // polished, at 1440 px in both densities and at 390 px with touch, in both schemes. It changes nothing.
 import type { Browser, Locator, Page } from '@playwright/test';
 
@@ -429,27 +429,22 @@ test("the top bar stays on screen and an issue's tools fit a phone", async ({ pa
     await expect(actions.getByRole('button', { name: 'More' })).toHaveCount(0);
 });
 
-test("the Calendar holds a phone's width with its month, its links and its days", { tag: '@react' }, async ({
+test("the meetups' calendar holds a phone's width with its month and its views", { tag: '@react' }, async ({
     browser,
 }) => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await context.newPage();
     await signIn(page, 'admin');
-    await page.goto('/admin/forge/calendar');
-    const month = new Date().toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    await page.goto('/admin/forge/meetups?layout=calendar');
     const main = page.getByRole('main');
-    const heading = main.getByRole('heading', { name: month, level: 2 });
-    const months = main.getByRole('navigation', { name: 'Months' });
-    const days = main.getByRole('list', { name: `Posts and meetups in ${month}` });
-    for (const [part, what] of [
-        [heading, 'the month heads the page'],
-        [months.getByRole('link').first(), 'the month before is a tap away'],
-        [months.getByRole('link').last(), 'and the month after'],
-        [days.getByText('Meetup', { exact: true }).first(), "the month's meetups are listed by day"],
+    await main.locator('[data-date]').first().waitFor();
+    for (const [name, what] of [
+        ['Previous', 'the month before is a tap away'],
+        ['Next', 'and the month after'],
+        ['Agenda', 'and the days as a list'],
     ] as const) {
-        await expect(part, what).toBeInViewport({ ratio: 1 });
+        await expect(main.getByRole('button', { name, exact: true }), what).toBeInViewport({ ratio: 1 });
     }
-    await expect(main.getByRole('table', { name: `Posts and meetups in ${month}` }), 'with no grid').toBeHidden();
     expect(await layout(page), 'and nothing breaks out of the page').toEqual([]);
     await context.close();
 });

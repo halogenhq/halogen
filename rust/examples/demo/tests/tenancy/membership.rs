@@ -86,11 +86,11 @@ async fn a_writer_of_the_forge_alone_finds_no_trace_of_the_anvil(app: Applicatio
         };
         assert_eq!(response.status(), expected, "{method} {path}");
     }
-    app.get("/admin/press/calendar")
+    app.get("/admin/press/meetups")
         .acting_as_past_challenge(&writer)
         .await
         .assert_not_found();
-    app.get("/write/anvil/calendar")
+    app.get("/write/anvil/meetups")
         .acting_as(&writer)
         .await
         .assert_not_found();

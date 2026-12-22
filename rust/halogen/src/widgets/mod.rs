@@ -15,6 +15,7 @@
 //! ```
 
 mod aggregate;
+mod calendar;
 mod chart;
 pub(crate) mod filters;
 mod stats;
@@ -26,8 +27,10 @@ pub use aggregate::{
     PartitionLabels, PartitionValue, StatAggregate, Summable, Trend, TrendRow, TrendValue, Within,
 };
 pub(crate) use aggregate::{
-    OTHER, arranged, compared, decimal_average, grouped, last_buckets, other, ranked, zero_for_no_sum,
+    OTHER, TrendTable, Trends, arranged, compared, decimal_average, grouped, last_buckets, other, ranked,
+    zero_for_no_sum,
 };
+pub use calendar::CalendarWidget;
 pub use chart::{ChartFilter, ChartWidget, Dataset};
 pub use halogen_macros::Widget;
 pub use stats::{EmptyState, Formatted, ListUrl, Stat, StatValue, StatsOverviewWidget};
@@ -40,4 +43,5 @@ pub use widget::{
 pub(crate) use widget::{Location, placement_problems, prop_name, props, resource_props};
 pub(crate) use widget::{LoneWidget, lone};
 
+pub use crate::schema::props::CalendarView;
 pub use crate::schema::{ChartType, Columns, ContainerSize, Curve, Interval, Responsive, StatRange};

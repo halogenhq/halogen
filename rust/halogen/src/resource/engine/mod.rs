@@ -4,6 +4,7 @@
 
 pub(crate) mod actions;
 pub(crate) mod aggregates;
+mod board;
 pub(crate) mod boot;
 pub(crate) mod children;
 pub(crate) mod columns;

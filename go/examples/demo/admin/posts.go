@@ -432,6 +432,13 @@ func postsTable(p *models.Post) *table.Table {
 			table.NewGroup(&p.Stage).Labels(stageLabels()...).Collapsible(),
 			table.NewRelationshipGroup(&p.Category, "name").Label(newsroom.Words.Label("posts.section")).Collapsible(),
 		).
+		// The desk's planning meeting moves the posts from an idea to
+		// ready, and a writer hands their own draft to it.
+		Board(table.NewBoard(&p.Stage).
+			Columns(workflow...).
+			Colors(stageValueColors()...).
+			Icons(stageValueIcons()...).
+			CanMoveFunc(mayMove)).
 		DefaultSortBy(
 			table.NewSort(&p.Stage, table.SortDirectionAsc),
 			table.NewSort(&p.PublishedAt, table.SortDirectionDesc),
@@ -902,6 +909,22 @@ func subcategories(ctx context.Context, parents []string) ([]schema.SelectOption
 }
 
 var workflow = []models.Stage{models.StagePitch, models.StageDraft, models.StageInReview, models.StageReady}
+
+// An editor moves a post to any stage, once a ready one has the excerpt that
+// the form asks for, and a writer their draft to review.
+func mayMove(ctx context.Context, user *models.User, post *models.Post, _, to models.Stage) error {
+	ready := to == models.StageReady
+	switch {
+	case user.Role.IsWriter() && ready:
+		return auth.Deny(models.Records.Message(ctx, "refusals.editors_review"))
+	case user.Role.IsWriter():
+		return SubmitForReview{}.Authorize(ctx, user, post)
+	case ready && (post.Excerpt == nil || strings.TrimSpace(*post.Excerpt) == ""):
+		return auth.Deny(models.Records.Message(ctx, "refusals.ready_needs_excerpt"))
+	}
+
+	return nil
+}
 
 func pinned(p *models.Post) schema.Icon {
 	if p.Featured {

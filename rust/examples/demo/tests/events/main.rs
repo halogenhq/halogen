@@ -7,6 +7,7 @@ mod actions;
 mod agenda;
 mod agenda_pages;
 mod api;
+mod calendar;
 mod deleted_files;
 mod description;
 mod fill;

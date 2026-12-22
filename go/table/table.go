@@ -138,6 +138,8 @@ type Table struct {
 	defaultGroup   *Group
 	problems       []error
 	reorder        reorder
+	board          *Board
+	calendar       *Calendar
 	countLimit     int
 	searchMode     schema.SearchMode
 	searchLanguage string
@@ -604,6 +606,9 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		if column.link != nil {
 			table.RelatedLinks = append(table.RelatedLinks, *column.link)
 		}
+		if column.peek != nil {
+			table.RelatedPeeks = append(table.RelatedPeeks, *column.peek)
+		}
 		if column.action != nil {
 			table.ClickActions = append(table.ClickActions, bind.ClickAction{Column: column.base.Name, Type: column.action})
 		}
@@ -856,7 +861,7 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 			Options: options, Labels: labels, Summaries: summaries, HostProps: props,
 		})
 	}
-	problems = append(problems, t.reorder.bind(probe, &table, t.defaultSort), settled(&table), t.searchProblem(), t.cursorProblem(&table))
+	problems = append(problems, t.reorder.bind(probe, &table, t.defaultSort), t.board.bind(probe, &table), t.calendar.bind(probe, &table), settled(&table), t.searchProblem(), t.cursorProblem(&table))
 	problems = append(problems, t.searching(&table, slices.DeleteFunc(hidden, func(name string) bool { return slices.Contains(named, name) })))
 
 	return table, errors.Join(problems...)
@@ -953,6 +958,8 @@ func list(table *bind.Table, column bound) error {
 			table.Counts[name] = shown.aggregate.Relation.Name
 		}
 		table.Aggregates = append(table.Aggregates, *shown.aggregate)
+	case shown.trend != nil:
+		table.Trends = append(table.Trends, *shown.trend)
 	case shown.joinRow != nil:
 		table.JoinRows = append(table.JoinRows, *shown.joinRow)
 	case shown.computed != nil:

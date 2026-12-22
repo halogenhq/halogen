@@ -128,10 +128,25 @@
             "types": "./dist/side-panel.d.ts",
             "import": "./dist/side-panel.js"
         },
+        "./board": {
+            "@halogenhq/source": "./src/board.ts",
+            "types": "./dist/board.d.ts",
+            "import": "./dist/board.js"
+        },
+        "./calendar": {
+            "@halogenhq/source": "./src/calendar.ts",
+            "types": "./dist/calendar.d.ts",
+            "import": "./dist/calendar.js"
+        },
         "./sortable": {
             "@halogenhq/source": "./src/sortable.ts",
             "types": "./dist/sortable.d.ts",
             "import": "./dist/sortable.js"
+        },
+        "./icon-grid": {
+            "@halogenhq/source": "./src/icon-grid.ts",
+            "types": "./dist/icon-grid.d.ts",
+            "import": "./dist/icon-grid.js"
         },
         "./stepper": {
             "@halogenhq/source": "./src/stepper.ts",
@@ -187,6 +202,11 @@
             "@halogenhq/source": "./src/progress.ts",
             "types": "./dist/progress.d.ts",
             "import": "./dist/progress.js"
+        },
+        "./sparkline": {
+            "@halogenhq/source": "./src/sparkline.ts",
+            "types": "./dist/sparkline.d.ts",
+            "import": "./dist/sparkline.js"
         },
         "./page-cards": {
             "@halogenhq/source": "./src/page-cards.ts",

@@ -5,7 +5,8 @@ use std::collections::BTreeSet;
 
 use super::{Table, sort_param};
 use crate::resource::TableQuery;
-use crate::schema::{self, props::TableLayout};
+use crate::schema;
+use crate::schema::props::{CalendarView, ListLayout, TableLayout};
 
 const MIN_COLUMN_WIDTH: u32 = 48;
 const MAX_COLUMN_WIDTH: u32 = 960;
@@ -43,6 +44,19 @@ pub(crate) fn view_query(raw: &str, query: &TableQuery, table: &schema::Table) -
             .any(|(key, value)| key == "group" && value.trim().is_empty()) =>
         {
             pairs.append_pair("group", "");
+        }
+        None => {}
+    }
+    match query.layout {
+        Some(ListLayout::Board) => {
+            pairs.append_pair("layout", "board");
+        }
+        Some(ListLayout::Calendar) => {
+            pairs.append_pair("layout", "calendar");
+            let default = table.calendar.as_ref().and_then(|calendar| calendar.default_view);
+            if let Some(view) = query.calendar.filter(|view| *view != default.unwrap_or_default()) {
+                pairs.append_pair("calendar", view_name(view));
+            }
         }
         None => {}
     }
@@ -107,6 +121,15 @@ pub(crate) fn view_layout(layout: TableLayout, table: &schema::Table) -> TableLa
             .map(|(name, width)| (name, width.clamp(MIN_COLUMN_WIDTH, MAX_COLUMN_WIDTH)))
             .collect(),
         density: layout.density,
+    }
+}
+
+fn view_name(view: CalendarView) -> &'static str {
+    match view {
+        CalendarView::Month => "month",
+        CalendarView::Week => "week",
+        CalendarView::Day => "day",
+        CalendarView::Agenda => "agenda",
     }
 }
 

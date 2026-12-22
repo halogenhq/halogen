@@ -3,6 +3,7 @@
 export const RECORD_PROPS = [
     'records',
     'groups',
+    'boardColumns',
     'can',
     'recordUrls',
     'recordActions',

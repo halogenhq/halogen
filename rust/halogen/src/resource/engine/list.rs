@@ -5,12 +5,13 @@ use laravel::pagination::{Paginator, SimplePaginator};
 use serde_json::{Map, Value};
 
 use super::ResourceEngine;
+use super::board::{self, lanes};
 use super::cursor::CursorPage;
 use super::finders::find;
 use super::model::ModelFacts;
 use super::options::{choosable, labelled};
 use super::order::{RelatedTrash, Sort};
-use super::pages::{Listing, NumberedPage};
+use super::pages::{Listing, NumberedPage, counts};
 use super::query::ModelQuery;
 use super::records::Records;
 use super::search::{filtered, trashed_scope, with_keys};
@@ -18,7 +19,7 @@ use super::source::ModelSource;
 use crate::form::translatable;
 use crate::macro_support::validate_filters;
 use crate::resource::{Abilities, BoxFuture, ErasedRecord, IndexRecords, Narrowing, TableQuery};
-use crate::schema::props::{ColumnSummaries, RecordGroup};
+use crate::schema::props::{BoardColumnRecords, ColumnSummaries, RecordGroup};
 use crate::schema::{self, CELL_STATES, SelectOption};
 use crate::table::columns::image_column::resolve_image_urls;
 use crate::table::source::source_page;
@@ -80,6 +81,7 @@ async fn paginate(
         bulk_actions: rows.bulk_actions,
         record_versions: rows.record_versions,
         groups: listed.groups,
+        board_columns: listed.board_columns,
         page_summaries: listed.page_summaries,
         all_summaries: listed.all_summaries,
         lazy_states: (narrowing.lazy_states() == LazyStates::Loaded && table.has_lazy_columns())
@@ -99,6 +101,7 @@ pub struct Listed {
     // Whether the search engine found more records than the list reads of it.
     pub(crate) search_capped: bool,
     pub(crate) groups: Option<Vec<RecordGroup>>,
+    pub(crate) board_columns: Option<Vec<BoardColumnRecords>>,
     pub(crate) page_summaries: Option<ColumnSummaries>,
     // A table widget's summaries of all its records, which a list's page reads after the page instead.
     pub(crate) all_summaries: Option<ColumnSummaries>,
@@ -148,7 +151,21 @@ pub(super) async fn model_page(
         reachable: model.with_relations(source.scoped(), &loaded, &trash),
         sort: Sort::of(model, table, query, trash)?,
     };
-    let (records, page) = read_page(engine.slug(), table, query, narrowing, &listing).await?;
+    let (records, page, board_columns) = match table.board_of(query).filter(|_| narrowing.is_of_page()) {
+        Some(board) => {
+            let lanes = lanes(engine, board).await?;
+            let (records, page, columns) = board::read(table, query, board, lanes, &listing).await?;
+            (records, Page::Numbered(page), Some(columns))
+        }
+        None if table.calendar_of(query).is_some() && narrowing.lays_out() => {
+            let (records, page) = calendar_page(table, &listing).await?;
+            (records, Page::Numbered(page), None)
+        }
+        None => {
+            let (records, page) = read_page(engine.slug(), table, query, narrowing, &listing).await?;
+            (records, page, None)
+        }
+    };
     let matching = listing.matching;
     let (mut groups, sampled) = record_groups(engine.slug(), model, table, query, &records)?;
     let (mut page_summaries, mut all_summaries) = (None, None);
@@ -176,6 +193,7 @@ pub(super) async fn model_page(
         page,
         search_capped,
         groups,
+        board_columns,
         page_summaries,
         all_summaries,
         options,
@@ -183,7 +201,7 @@ pub(super) async fn model_page(
 }
 
 // Each cell of a `url_to_related` column that shows its related record links to the page of it that the viewer may open,
-// through the related model's resource.
+// and each of a `peek` column to what answers its peek, through the related model's resource.
 async fn link_related_cells(
     engine: &dyn ResourceEngine,
     model: &ModelFacts,
@@ -191,7 +209,10 @@ async fn link_related_cells(
     records: &Records,
     rows: &mut [Value],
 ) -> laravel::Result<()> {
-    for column in table.iter_columns().filter(|column| column.links_related()) {
+    for column in table
+        .iter_columns()
+        .filter(|column| column.links_related() || column.peek().is_some())
+    {
         let name = column.name();
         let Some((_, relation, _)) = model.related_column(name) else {
             continue;
@@ -200,19 +221,29 @@ async fn link_related_cells(
             .iter(engine.slug())
             .map(|record| model.related_key(&record, name))
             .collect::<laravel::Result<Vec<Value>>>()?;
-        let links = engine.viewer().record_links(relation.related, &keys).await?;
-        for (row, link) in rows.iter_mut().zip(links) {
-            let (Some(link), Some(row)) = (link, row.as_object_mut()) else {
-                continue;
-            };
-            if row.get(name).is_none_or(Value::is_null) {
-                continue;
-            }
-            let cells = row.entry(CELL_STATES).or_insert_with(|| Value::Object(Map::new()));
-            cells[name]["url"] = Value::String(link);
+        if column.links_related() {
+            let links = engine.viewer().record_links(relation.related, &keys).await?;
+            set_in_cells(rows, name, "url", links);
+        }
+        if let Some(peek) = column.peek() {
+            let peeks = engine.viewer().peek_links(relation.related, peek, &keys).await?;
+            set_in_cells(rows, name, "peek", peeks);
         }
     }
     Ok(())
+}
+
+fn set_in_cells(rows: &mut [Value], column: &str, prop: &str, urls: Vec<Option<String>>) {
+    for (row, url) in rows.iter_mut().zip(urls) {
+        let (Some(url), Some(row)) = (url, row.as_object_mut()) else {
+            continue;
+        };
+        if row.get(column).is_none_or(Value::is_null) {
+            continue;
+        }
+        let cells = row.entry(CELL_STATES).or_insert_with(|| Value::Object(Map::new()));
+        cells[column][prop] = Value::String(url);
+    }
 }
 
 // `query` as the server reads it for `table`: without its search when the browser searches the records of a client-side
@@ -226,6 +257,21 @@ pub(super) fn client_query(table: &TableSpec, query: TableQuery) -> TableQuery {
         search_columns: BTreeMap::new(),
         ..query
     }
+}
+
+// The records of the calendar's days, as many as a selection may hold, on one page of as many as there are.
+async fn calendar_page(table: &TableSpec, listing: &Listing<'_>) -> laravel::Result<(Records, Paginator<()>)> {
+    let most = table.selection_limit();
+    let records = listing.first(None, most).await?;
+    let read = records.len() as u64;
+    let total = if read < most {
+        read
+    } else {
+        let counted = counts(listing.model, vec![listing.matching.clone()], table.counts_up_to()).await?;
+        counted.into_iter().sum::<u64>().max(read)
+    };
+    let items = vec![(); records.len()];
+    Ok((records, Paginator::new(items, total, total.max(1), 1)))
 }
 
 async fn read_page(
@@ -339,6 +385,10 @@ fn row_attributes(
             || table
                 .iter_columns()
                 .any(|column| column.name() == name || (column.description() == Some(name) && !table.is_withheld(name)))
+            || table.shown_board().is_some_and(|board| board.column() == name)
+            || table
+                .shown_calendar()
+                .is_some_and(|calendar| calendar.columns().any(|column| column == name))
     };
     names.iter().copied().filter(|name| is_shown(name)).collect()
 }
@@ -416,6 +466,21 @@ impl RowsOf<'_> {
             page.can.insert(key.clone(), answers.can);
             page.rows.push(row);
             keys.push(key);
+        }
+        for column in table.shown_columns() {
+            let Some(trend) = column.trend() else {
+                continue;
+            };
+            let untrashed = engine.viewer().untrashed(trend.related()).await?;
+            let records: Vec<_> = records.iter(slug).collect();
+            let values = trend
+                .values(&records, |query| query.filter_some(untrashed.clone()))
+                .await?;
+            for (row, values) in page.rows.iter_mut().zip(values) {
+                if let Value::Object(row) = row {
+                    row.insert(column.column().name().to_owned(), values);
+                }
+            }
         }
         // A loaded column reads its values for all the rows at once.
         if !page.lazy_states.is_empty() {

@@ -3,23 +3,23 @@
 //! freelance writer signs up.
 
 mod drafts;
+mod meetups;
 mod portal;
 mod profile;
 mod sign_up;
 
 use halogen::ai::Mcp;
-use halogen::custom::CustomPage;
 use halogen::i18n::chosen_locale;
-use halogen::{AssetModule, Colors, Panel, PanelId, ResourcePage, ability};
+use halogen::{Colors, Panel, PanelId, ResourcePage, ability};
 use halogen_forge_theme::Forge;
 use halogen_react::React;
 use laravel::http::middleware::CacheHeaders;
 
 pub use self::drafts::DraftResource;
+pub use self::meetups::MeetupResource;
 pub use self::portal::Portal;
 pub use self::profile::PortalProfilePage;
 pub use self::sign_up::SignUpPage;
-use crate::admin::pages::CalendarPage;
 use crate::models::{AccessToken, Publication, User};
 use crate::policies::PortalPolicy;
 
@@ -39,7 +39,7 @@ pub const PATH: &str = "/write";
 /// writers log in on the magazine's login page, `/login`, which links new freelance writers to the portal's sign-up,
 /// whose own link to log in leads back there. A writer works under each publication they write for and starts on
 /// their drafts, as `/write/forge/drafts`, and a freelance writer whom no editor added to one yet reads that they
-/// wait for an editor. A writer's AI client reads their drafts through the portal's MCP server, with a token from
+/// wait for an editor. A writer's AI client reads their drafts and the meetups through the portal's MCP server, with a token from
 /// their portal profile that the newsroom refuses.
 pub fn panel() -> Panel<User, Write> {
     Panel::new(ability!(PortalPolicy::view_portal))
@@ -84,23 +84,13 @@ pub fn panel() -> Panel<User, Write> {
         // The portal's few pages fit in a row of the topbar.
         .top_navigation()
         .database_transactions()
-        // A writer who lets an AI client such as Claude Code read their drafts, and nothing else of the magazine,
+        // A writer who lets an AI client such as Claude Code read their drafts and the meetups, and nothing else of the magazine,
         // connects it to the portal's MCP server with a token from their portal profile. The tokens share the
         // newsroom's table, and each panel accepts its own alone: a staff writer keeps one for each.
         .access_tokens::<AccessToken>()
         .mcp(Mcp::new())
         .resource::<DraftResource>()
-        // The staff's Calendar, in the portal's top bar rather than under the staff's Events desk, with the meetups
-        // that writers pitch around, in the portal's words.
-        .custom_page_with::<CalendarPage>(|page| {
-            page.title(Portal::MeetupCalendar)
-                .navigation_label(Portal::Meetups)
-                .without_navigation_group()
-                .navigation_badge_with(|_| Box::pin(CalendarPage::week_badge(Portal::MeetupsThisWeek)))
-        })
-        .asset_module(
-            AssetModule::new(React, "/build/halogen-extensions/extensions.js").pages([CalendarPage::COMPONENT]),
-        )
+        .resource::<MeetupResource>()
         .theme("/build/halogen/theme.css")
         .theme_preset::<Forge>()
         .middleware(CacheHeaders::new().private().no_cache())

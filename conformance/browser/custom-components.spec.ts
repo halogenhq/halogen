@@ -1,23 +1,15 @@
 // What hosts and plugins add to the panel. On every renderer: the Redirects plugin's render hook puts its banner under
 // the heading of a post's edit page, a custom element of the plugin's own module, which passes axe; the dashboard's
 // navigation item shows the Forge's anvil, lucide's, that `Panel::icons` gives it; and the layout, navigation,
-// page header, table and form carry their `data-halogen-*` hooks. On React, the demo's asset module registers a page,
-// a field, a column and an entry as React components: the Calendar page renders inside the persistent layout, with no
-// document swap and the sidebar left mounted, drawn by the panel's exported section and badge and styled by utilities
-// that only the demo's theme compiles; the venue form's map picker draws its map, places the venue where it is
-// clicked, gets its typed props, marks the coordinate that half a point lacks and round-trips its value through a
-// save, which the location column in the venue's card and the View page's location entry then show; and the same picker
-// in the form of the meetups' filter, which a venue's page fills in. The seed's meetups fall in every month, and the
-// first scenario creates a venue named for the run.
+// page header, table and form carry their `data-halogen-*` hooks. On React, the demo's asset module registers a field, a
+// column and an entry as React components, styled by utilities that only the demo's theme compiles: the venue form's map
+// picker draws its map, places the venue where it is clicked, gets its typed props, marks the coordinate that half a
+// point lacks and round-trips its value through a save, which the location column in the venue's card and the View
+// page's location entry then show; and the same picker in the form of the meetups' filter, which a venue's page fills
+// in. The first scenario creates a venue named for the run.
 import { audit, cards, expect, openDashboard, records, redirectsNotice, staff, test } from './support';
 
 test.use({ storageState: staff('admin') });
-
-declare global {
-    interface Window {
-        e2eDocument?: string;
-    }
-}
 
 test("the plugin's custom element, the host's icon and the panel's hooks", async ({ page }) => {
     await openDashboard(page);
@@ -65,45 +57,14 @@ test("the plugin's custom element, the host's icon and the panel's hooks", async
     await expect(page.locator('[data-halogen-form]'), 'the form').toHaveCount(1);
 });
 
-test("the host's page, field, column, entry and theme", { tag: '@react' }, async ({ page, renderer, run }) => {
+test("the host's field, column, entry and theme", { tag: '@react' }, async ({ page, renderer, run }) => {
     const venue = `The Anvil Room ${run}`;
     await openDashboard(page);
 
-    // The host page arrives by an Inertia visit: the document, its sidebar and React's tree stay.
-    const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
-    await sidebar.evaluate((element) => {
-        element.dataset.e2eMark = 'kept';
-        window.e2eDocument = 'kept';
-    });
-    await sidebar.getByRole('link', { name: 'Calendar' }).click();
-    await page.waitForURL('/admin/forge/calendar');
-    const calendar = page.getByRole('table', { name: /^Posts and meetups in / });
-    await calendar.waitFor();
-    expect(await page.evaluate(() => window.e2eDocument), 'the host page renders with no document swap').toBe('kept');
-    await expect(sidebar, 'the sidebar does not remount').toHaveAttribute('data-e2e-mark', 'kept');
-    await expect(
-        page.getByRole('heading', { name: 'Calendar', level: 1 }),
-        'the layout shows the page title',
-    ).toHaveCount(1);
-    const month = new Date().toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-    await expect(calendar, `the host's component renders the month of its typed props`).toHaveAccessibleName(
-        `Posts and meetups in ${month}`,
-    );
-    await expect(calendar.getByText('Meetup', { exact: true }).first(), `and the meetups of ${month}`).toBeVisible();
-    const today = await calendar.evaluate((table: HTMLTableElement) => {
-        const cells = [...table.querySelectorAll<HTMLTableCellElement>('td[aria-current="date"]')];
-        const header = table.tHead!.rows[0].cells[cells[0].cellIndex];
-        const start = (element: Element) =>
-            element.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(element).paddingInlineStart);
-        return { count: cells.length, offset: Math.abs(start(cells[0].querySelector('time')!) - start(header)) };
-    });
-    expect(today.count, 'the month marks today').toBe(1);
-    expect(today.offset, "and a day's number starts where its weekday's name does").toBeLessThan(1);
-
     // The demo's theme compiles Halogen's stylesheet with the utilities of its components, which Halogen's own doesn't
     // have, and replaces it, so that every utility comes from one compile, in Tailwind's order. The magazine's house
-    // style follows it, then the stylesheet of the one plugin that these pages show, Redirects, whose notice is in the
-    // admin's sidebar. Tags and Media library show on neither page, so their stylesheets stay out.
+    // style follows it, then the stylesheet of the one plugin that the dashboard shows, Redirects, whose notice is in the
+    // admin's sidebar. Tags and Media library don't show on it, so their stylesheets stay out.
     const stylesheets = await page.evaluate(() =>
         [...document.styleSheets].flatMap((sheet) => (sheet.href ? [new URL(sheet.href).pathname] : [])),
     );
@@ -116,13 +77,11 @@ test("the host's page, field, column, entry and theme", { tag: '@react' }, async
         '/vendor/forge-theme/theme.css',
         '/vendor/redirects/redirects.css',
     ]);
-    await expect(calendar, "the theme's utility lays the grid out").toHaveCSS('table-layout', 'fixed');
-    await expect(calendar.getByRole('cell').first(), "and its days' cells").toHaveCSS('vertical-align', 'top');
     const sheets = await page.evaluate(() => {
         const has = (rules: CSSRuleList): boolean =>
             [...rules].some((rule) =>
                 rule instanceof CSSStyleRule
-                    ? rule.selectorText === '.table-fixed'
+                    ? rule.selectorText === '.fill-primary'
                     : rule instanceof CSSGroupingRule && has(rule.cssRules),
             );
         return [...document.styleSheets]

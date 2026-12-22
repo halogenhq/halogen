@@ -1,5 +1,5 @@
 //! The boot check: The Forge's panel boots, and misuse that the domain must not model fails at boot
-//! with one report of every problem. Each fixture is a resource of this test: an empty label, a slug
+//! with one report of every problem. Each fixture is a resource or a page of this test: an empty label, a slug
 //! that the panel has, nullable cursor sorts, a lazily loaded list that scrolls infinitely, a modal's
 //! relationship select of a model that the panel has no resource for, a rule on a column that the
 //! form doesn't have, a relationship select of a column that no relation holds its key in, links to
@@ -7,26 +7,27 @@
 //! one page on one key binding, actions placed where they can't run, option forms in a relation
 //! manager's form, and a component that no asset module lists.
 
+use std::future::Future;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use app::admin::actions::{ClearMyDrafts, SubmitForReview};
 use app::admin::components::MapPicker;
-use app::admin::pages::CalendarPage;
 use app::admin::panel;
 use app::admin::resources::{IssueResource, PostResource, StaffResource, SubscriberResource};
 use app::models::{Category, CategoryPolicy, Post, PostPolicy, Tag, User};
 use app::write::Write;
 use halogen::action::{Actions, BulkActions, DeleteAction, EditAction};
 use halogen::auth::social::Provider;
-use halogen::custom::CustomField;
+use halogen::custom::{CustomField, CustomPage};
 use halogen::form::{Form, Rule, Rules, Select, TextInput};
+use halogen::i18n::Label;
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{Group, Table, TextColumn};
 use halogen::testing::assert_panel_boots;
 use halogen::{
     Action, ActionDefinition, ActionResult, Admin, AssetModule, Input, Key, KeyBinding, MenuItem, Panel, PanelId,
-    any_user,
+    PanelPage, any_user,
 };
 use halogen_react::React;
 use laravel::auth::Access;
@@ -36,6 +37,33 @@ use serde::{Deserialize, Serialize};
 pub fn boot_report<I: PanelId>(panel: &Panel<User, I>) -> String {
     let panic = catch_unwind(AssertUnwindSafe(|| assert_panel_boots(panel))).expect_err("the panel boots");
     *panic.downcast::<String>().expect("the report")
+}
+
+struct StyleGuide;
+
+impl PanelPage for StyleGuide {
+    type User = User;
+
+    const SLUG: &'static str = "style-guide";
+
+    fn title() -> Label {
+        "Style guide".into()
+    }
+}
+
+impl CustomPage for StyleGuide {
+    type Props = ();
+    type Query = ();
+
+    const COMPONENT: &'static str = "StyleGuide";
+
+    fn authorize(_user: &User) -> impl Future<Output = laravel::Result<Access>> + Send {
+        std::future::ready(Ok(Access::allow()))
+    }
+
+    async fn props(_user: &User, _query: ()) -> laravel::Result<()> {
+        Ok(())
+    }
 }
 
 #[laravel::test]
@@ -55,14 +83,14 @@ fn both_panels_boot_with_every_catalog_whole(_app: laravel::Application) {
 fn a_panel_named_after_its_pages_fails_to_boot() {
     let panel = Panel::new(any_user::<User>)
         .renderer::<React>()
-        .custom_page::<CalendarPage>()
+        .custom_page::<StyleGuide>()
         .id::<Write>();
     let report = boot_report(&panel);
     assert!(
         report.contains("`.id::<Write>()` comes right after `Panel::new`"),
         "{report}"
     );
-    assert!(report.contains("the page `CalendarPage`"), "{report}");
+    assert!(report.contains("the page `StyleGuide`"), "{report}");
 }
 
 #[test]
@@ -180,7 +208,7 @@ impl halogen::ResourceHooks for RuledCategoryResource {
 }
 
 /// Chooses a staff member for a post's fee, an amount rather than any relation's key, and links a post
-/// to its tags and to its author.
+/// to its tags and to its author, which it peeks at too.
 #[halogen::resource(model = Post, policy = PostPolicy, without_tenant_scope, user = User, slug = "paid-posts")]
 impl halogen::ResourceHooks for PaidPostResource {
     fn form(form: Form<Post>) -> Form<Post> {
@@ -190,8 +218,10 @@ impl halogen::ResourceHooks for PaidPostResource {
     fn table(table: Table<Post>) -> Table<Post> {
         table.columns((
             TextColumn::new(Post::title),
-            TextColumn::relationship(Post::tags, Tag::handle).url_to_related(),
-            TextColumn::relationship(Post::user, User::name).url_to_related(),
+            TextColumn::relationship(Post::tags, Tag::handle)
+                .url_to_related()
+                .peek(),
+            TextColumn::relationship(Post::user, User::name).url_to_related().peek(),
         ))
     }
 }
@@ -282,6 +312,11 @@ fn every_misuse_fails_the_boot_in_one_report() {
 - the `paid-posts` resource can't link `user__name` to its related record: the panel has no resource for its model, \
          or only one nested under a parent record. Add the model's resource, whose policy decides the page that the \
          cell opens, or drop `url_to_related()`
+- the `paid-posts` resource can't peek at the related record of `tags__handle`: its relation relates several \
+         records. Peek from a relation to one record, or drop the peek
+- the `paid-posts` resource can't peek at the related record of `user__name`: the panel has no resource of its \
+         model with an infolist, or only one nested under a parent record. Add an `infolist()` to the model's \
+         resource, whose entries the peek shows, or drop the peek
 - the `paid-posts` resource's `fee` relates to a model that the panel has no resource for: add that model's \
          resource, whose query scope and policy bound the records it offers and writes
 - the `assigned-categories` resource's action `assign-category` relates its `user_id` to a model that the panel has \
@@ -493,20 +528,20 @@ fn an_option_form_in_a_relation_managers_form_fails_the_boot_naming_its_select()
     assert!(!report.contains("`reviewer_id`"), "{report}");
 }
 
-/// The Calendar, with a module that lists the venues' map picker alone, as after a component was registered in
+/// A page with a module that lists the venues' map picker alone, as after a component was registered in
 /// `resources/js/halogen-extensions.ts` and left out of the panel's list.
 #[test]
 fn a_component_that_no_asset_module_lists_fails_the_boot() {
     let panel = Panel::<User>::new(any_user)
         .renderer::<React>()
-        .custom_page::<CalendarPage>()
+        .custom_page::<StyleGuide>()
         .asset_module(
             AssetModule::new(React, "/build/halogen-extensions/extensions.js").components([MapPicker::COMPONENT]),
         );
     assert_eq!(
         boot_report(&panel),
         "the panel at `/admin` can't boot:
-- CalendarPage renders the component `Calendar`, which none of the panel's asset modules lists: register it in one, \
-         and list it, as in `AssetModule::new(R, url).pages([\"Calendar\"])`"
+- StyleGuide renders the component `StyleGuide`, which none of the panel's asset modules lists: register it in one, \
+         and list it, as in `AssetModule::new(R, url).pages([\"StyleGuide\"])`"
     );
 }

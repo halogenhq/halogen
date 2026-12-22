@@ -102,8 +102,8 @@ func TestTheDashboardLeadsToTheNextMeetupOnItsVenuesMap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	month := next.StartsAt.In(hanoi).Format("2006-01")
-	if shown.CalendarURL == nil || !strings.HasSuffix(*shown.CalendarURL, "/admin/forge/calendar?month="+month) {
+	day := next.StartsAt.In(hanoi).Format("2006-01-02")
+	if shown.CalendarURL == nil || !strings.HasSuffix(*shown.CalendarURL, "/admin/forge/meetups?layout=calendar&date="+day) {
 		t.Errorf("the next meetup leads to %v", shown.CalendarURL)
 	}
 }

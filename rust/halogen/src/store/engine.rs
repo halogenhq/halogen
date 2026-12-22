@@ -308,6 +308,7 @@ impl<R: StoreResource> RecordSource for StoreSource<'_, R> {
                 all_summaries = summaries.all.filter(|_| narrowing.is_of_widget());
             }
             Ok(Listed {
+                board_columns: None,
                 records: Records::new(page.rows),
                 page: Page::Source {
                     total: page.total,

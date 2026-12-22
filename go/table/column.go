@@ -15,6 +15,7 @@ import (
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/safeurl"
+	"halogenhq.dev/halogen/internal/sparkline"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -37,6 +38,7 @@ type column[C any] struct {
 	// that the column shows.
 	joinRow   reflect.Type
 	joinField func() (row, field any)
+	trend     *sparkline.Trend
 
 	label    string
 	labelKey *i18n.Label
@@ -97,6 +99,8 @@ const (
 	kindComputed
 	// A column of the join row that links it to a relation manager's owner.
 	kindJoinRow
+	// What a sparkline draws of the records that a relationship relates to it.
+	kindTrend
 )
 
 // As Laravel Go's model tags name them.
@@ -399,6 +403,7 @@ type source struct {
 	field     bind.Field
 	related   *bind.RelatedColumn
 	aggregate *bind.Aggregate
+	trend     *bind.Trend
 	computed  *bind.Computed
 	joinRow   *bind.JoinRowColumn
 	sortBy    []string
@@ -414,6 +419,8 @@ func (c *column[C]) source(probe *bind.Probe) (source, error) {
 		return c.computedSource(probe)
 	case kindJoinRow:
 		return c.joinRowSource()
+	case kindTrend:
+		return c.trendSource(probe)
 	}
 	relation, err := probe.Relation(c.ptr)
 	if err != nil {
@@ -497,6 +504,18 @@ func (c *column[C]) relatedLink(probe *bind.Probe, name string) (*bind.RelatedLi
 	}
 
 	return &bind.RelatedLink{Name: name, Model: relation.Related, Index: relation.Index}, nil
+}
+
+func (c *column[C]) relatedPeek(probe *bind.Probe, peek *bind.Peek, name string) (*bind.RelatedPeek, error) {
+	if c.kind != kindRelated {
+		return nil, fmt.Errorf("the %s column shows no related record that Peek can open: show one with NewRelationshipTextColumn, or drop Peek", name)
+	}
+	relation, err := probe.Relation(c.ptr)
+	if err != nil {
+		return nil, err
+	}
+
+	return peek.Bind(probe, relation, "the "+name+" column", name)
 }
 
 func (c *column[C]) computedSource(probe *bind.Probe) (source, error) {
@@ -591,6 +610,8 @@ type bound struct {
 	maximum *bind.Maximum
 	// What links each record's cell to its related record.
 	link *bind.RelatedLink
+	// What its cells show of the related record in a card.
+	peek *bind.RelatedPeek
 	// The type of the record action that a click on the cell runs, which the resource checks it offers.
 	action reflect.Type
 	// What a write of the column's cell checks.

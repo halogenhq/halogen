@@ -11,6 +11,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"maps"
 	"strings"
 	"sync"
 
@@ -56,6 +57,113 @@ func Named(icons ...schema.Icon) schema.IconNodes {
 	}
 
 	return nodes
+}
+
+// Entry is an icon entry whose value names its icon, or a repeated entry
+// with the entries of its items that hold any.
+type Entry struct {
+	name  string
+	items []Entry
+}
+
+// Entries returns the icon entries of components, an infolist's, that map no
+// value to an icon.
+func Entries(components []schema.Component) []Entry {
+	var tree any
+	if encoded, err := json.Marshal(components); err != nil || json.Unmarshal(encoded, &tree) != nil {
+		return nil
+	}
+
+	return entriesIn(tree)
+}
+
+func entriesIn(node any) []Entry {
+	var found []Entry
+	switch node := node.(type) {
+	case []any:
+		for _, item := range node {
+			found = append(found, entriesIn(item)...)
+		}
+	case map[string]any:
+		name, _ := node["name"].(string)
+		switch node["component"] {
+		case "IconEntry":
+			if node["icons"] == nil && node["boolean"] == nil {
+				found = append(found, Entry{name: name})
+			}
+		case "RepeatableEntry":
+			if items := entriesIn(node["children"]); items != nil {
+				found = append(found, Entry{name: name, items: items})
+			}
+		default:
+			for _, child := range node {
+				found = append(found, entriesIn(child)...)
+			}
+		}
+	}
+
+	return found
+}
+
+// OfRecord returns the drawings of the icons that values, a record's by
+// entry name, name in entries, or nil when they name none.
+func OfRecord(entries []Entry, values map[string]jsontext.Value) schema.IconNodes {
+	var nodes schema.IconNodes
+	for _, entry := range entries {
+		addValue(&nodes, entry, values[entry.name])
+	}
+
+	return nodes
+}
+
+func addValue(nodes *schema.IconNodes, entry Entry, encoded jsontext.Value) {
+	if entry.items == nil {
+		for _, icon := range InValue(encoded) {
+			add(nodes, icon)
+		}
+		return
+	}
+	var items []schema.EntryStates
+	if len(encoded) == 0 || json.Unmarshal(encoded, &items) != nil {
+		return
+	}
+	for _, item := range items {
+		for _, entry := range entry.items {
+			addValue(nodes, entry, item.Values[entry.name])
+		}
+	}
+}
+
+// InValue returns the icon that value names, or those of a list's items.
+func InValue(value jsontext.Value) []schema.Icon {
+	switch value.Kind() {
+	case '"':
+		var icon schema.Icon
+		_ = json.Unmarshal(value, &icon)
+
+		return []schema.Icon{icon}
+	case '[':
+		var icons []schema.Icon
+		_ = json.Unmarshal(value, &icons)
+
+		return icons
+	default:
+		return nil
+	}
+}
+
+// Merge returns the drawings of every one of nodes.
+func Merge(nodes ...schema.IconNodes) schema.IconNodes {
+	var merged schema.IconNodes
+	for _, nodes := range nodes {
+		if merged == nil {
+			merged = maps.Clone(nodes)
+			continue
+		}
+		maps.Copy(merged, nodes)
+	}
+
+	return merged
 }
 
 // Prop returns a page's iconNodes, the drawings of the icons that values

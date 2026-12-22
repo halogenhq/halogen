@@ -60,8 +60,7 @@ type (
 // seconds. The publication's settings are a page of the Administration
 // desk, and each staff member's profile leads the user menu. Staff reset a
 // forgotten password from the login page, by a link mailed to them, and
-// confirm their address before they enter. The Calendar shows the month's
-// posts and meetups at the Events desk. The publication menu leads the admins
+// confirm their address before they enter. The publication menu leads the admins
 // to launch a title and to edit the current one's profile. A post's writer
 // and editors talk it over in its review thread and write its article
 // together, and the editors plan each newsletter issue in its own thread.
@@ -233,15 +232,13 @@ func Panel() *halogen.Panel[models.User] {
 		// The profile's section says why staff don't delete their own
 		// accounts.
 		AccountDeletionFor(policies.DeleteOwnAccount).
-		CustomPages(Calendar(posts, meetups)).
 		// The asset module that the Rust Forge's Vite config builds from
 		// resources/js/halogen, and the theme that Tailwind compiles from its
 		// components' utilities, which the repository keeps built. The module
 		// lists what it registers, and the boot fails on a component that it
 		// leaves out.
 		AssetModules(halogen.NewAssetModule(renderer, "/build/halogen-extensions/extensions.js").
-			Components("MapPicker", "LocationColumn", "LocationEntry", "NextMeetup").
-			Pages("Calendar")).
+			Components("MapPicker", "LocationColumn", "LocationEntry", "NextMeetup")).
 		Theme("/build/halogen/theme.css").
 		ThemePreset(forge.Theme()).
 		// The plugin keeps the old links of the posts, which it lists with

@@ -162,7 +162,8 @@ func (k *KeptOut) Holds(name string) bool {
 
 // ShowsRelation reports whether name is the one under which a record holds
 // relation's records, as author does, one of their columns, as author__name
-// does, or an aggregate of them, as comments_count and comments_sum_votes do.
+// does, or an aggregate of them, as comments_count, comments_sum_votes and
+// comments_trend_created_at do.
 func ShowsRelation(name, relation string) bool {
 	value, ok := strings.CutPrefix(name, relation)
 	if !ok {
@@ -173,7 +174,7 @@ func ShowsRelation(name, relation string) bool {
 		return true
 	}
 
-	return slices.ContainsFunc([]string{".", "__", "_sum_", "_avg_", "_min_", "_max_"}, func(start string) bool { return strings.HasPrefix(value, start) })
+	return slices.ContainsFunc([]string{".", "__", "_sum_", "_avg_", "_min_", "_max_", "_trend_"}, func(start string) bool { return strings.HasPrefix(value, start) })
 }
 
 // OperationKind is what a program asks to do with a resource.

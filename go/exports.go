@@ -337,7 +337,10 @@ func (r *resource) exportListing(ctx context.Context, body exportRequest) (bind.
 	}
 	list := table.list
 	query := table.sorted(bind.ParseQuery(body.Query, list))
-	scoped := r.listScope(ctx, query)
+	scoped, err := r.onLayout(ctx, r.listScope(ctx, query), list, query)
+	if err != nil {
+		return bind.Listing{}, err
+	}
 	if body.Keys != nil {
 		scoped = scoped.WhereIn(r.resolved.routeKey, body.Keys)
 	}

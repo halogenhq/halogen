@@ -51,6 +51,32 @@ type SortLevel struct {
 	Name string `json:"name"`
 }
 
+// ListLayout is a layout of a list's records in place of its rows.
+type ListLayout string
+
+// The values of ListLayout.
+const (
+	// The columns of the table's Board.
+	ListLayoutBoard ListLayout = "board"
+	// The table's Calendar.
+	ListLayoutCalendar ListLayout = "calendar"
+)
+
+// CalendarView is what a calendar shows around its date.
+type CalendarView string
+
+// The values of CalendarView.
+const (
+	// The date's month, in whole weeks.
+	CalendarViewMonth CalendarView = "month"
+	// The date's week.
+	CalendarViewWeek CalendarView = "week"
+	// The date alone.
+	CalendarViewDay CalendarView = "day"
+	// The date's month as a list, by day.
+	CalendarViewAgenda CalendarView = "agenda"
+)
+
 // TableDensity is how much room a table's rows take.
 type TableDensity string
 
@@ -89,6 +115,19 @@ type TableQuery struct {
 	// Group is the group that keeps the records together, which orders them before the sort,
 	// `?group=stage` or `?group=-stage` for the groups from the highest value down.
 	Group *SortLevel `json:"group"`
+	// Calendar is what the calendar shows, `?calendar=week`, or else its default view. The other
+	// layouts have none.
+	Calendar CalendarView `json:"calendar,omitzero"`
+	// Date is the date that the calendar shows, `?date=2026-12-24`, or else today in the panel's time
+	// zone. The other layouts have none.
+	Date string `json:"date,omitzero"`
+	// Layout is the layout in place of the rows, `?layout=board` or `?layout=calendar`, which the
+	// table must offer.
+	Layout ListLayout `json:"layout,omitzero"`
+	// Limits is how many records each column of the board shows, by its value, `?limits[draft]=50`:
+	// one page of the table's page size for a column without one. The column of the records without a
+	// value has the empty key.
+	Limits map[string]int64 `json:"limits,omitempty"`
 	// Locale is the content locale that the table's translatable columns show, `?locale=..`: one of
 	// the table's `locales`, or else their `active`. A table without translatable columns has none.
 	Locale string `json:"locale,omitzero"`

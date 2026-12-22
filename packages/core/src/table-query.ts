@@ -85,7 +85,12 @@ export function listParams(
     const params: ListParams = {
         ...searchParams(querySearches(query)),
         sort: sortParam(query.sort),
-        [GROUP]: groupParam(table, query.group),
+        // A layout groups the records itself, and leaves the table's group for the rows.
+        ...(query.layout ? {} : { [GROUP]: groupParam(table, query.group) }),
+        layout: query.layout,
+        ...Object.fromEntries(Object.entries(query.limits ?? {}).map(([key, limit]) => [`limits[${key}]`, limit])),
+        calendar: query.calendar,
+        date: query.date,
         page: query.page ?? undefined,
         per_page: query.perPage ?? undefined,
         tab: table.tabs?.length ? tab : undefined,
@@ -97,6 +102,17 @@ export function listParams(
         Object.entries(params).filter(([name, value]) => value !== undefined && (value !== '' || name === GROUP)),
     );
     return cleared ? { ...data, 'filter[]': '' } : data;
+}
+
+// Where a layout stands, which another layout leaves behind: how far each column of a board loaded, or a calendar's view
+// and date.
+export function withoutPlace(query: TableQuery): ListParams {
+    return { ...withoutLimits(query), calendar: undefined, date: undefined };
+}
+
+// The pages of a board's records also leave behind how far its columns loaded.
+export function withoutLimits(query: TableQuery): ListParams {
+    return Object.fromEntries(Object.keys(query.limits ?? {}).map((key) => [`limits[${key}]`, undefined]));
 }
 
 export function withoutNamespace(href: string, namespace: string): string {

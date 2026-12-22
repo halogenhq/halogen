@@ -10,7 +10,7 @@ use super::form::field_problems;
 use super::{MountedRecord, denial, mounted_record, object, record_page_path, transaction, unique_in};
 use crate::action::{ActionResult, Input, form_action};
 use crate::form::options::{
-    FieldOptions, OptionsQuery, form_option_labels, form_options, related_models, related_resources,
+    FieldOptions, OptionsQuery, form_option_labels, form_options, has_option_labels, related_models, related_resources,
 };
 use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{FileRules, Form, FormInput, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, store_files};
@@ -288,10 +288,10 @@ where
             download_urls,
             entry_urls,
         } = mounted_record(&self.form, operation, data, &access).await?;
-        let option_labels = if related_models(&self.form).is_empty() {
-            None
-        } else {
+        let option_labels = if has_option_labels(&self.form) {
             Some(form_option_labels(Some(panel), user, &self.form, &shown).await?)
+        } else {
+            None
         };
         if let (true, Some(version)) = (submit, version) {
             shown.insert("version".into(), version);

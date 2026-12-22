@@ -58,6 +58,7 @@ export default function Index({
     bulkActions,
     recordVersions,
     groups,
+    boardColumns,
     pageSummaries,
     allSummaries,
     lazyStates,
@@ -110,6 +111,7 @@ export default function Index({
             headerActions={headerActions}
             query={query}
             groups={groups}
+            boardColumns={boardColumns}
             pageSummaries={pageSummaries}
             allSummaries={allSummaries}
             filterIndicators={filterIndicators}

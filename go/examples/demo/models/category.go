@@ -19,6 +19,8 @@ type Category struct {
 	Slug          string `json:"slug"`
 	// Color is the section's accent on the website, as hex.
 	Color *string `json:"color"`
+	// Icon is the section's icon in the website's menu, by its name.
+	Icon *string `json:"icon"`
 	// Position is the section's place in the website's menu, from 1.
 	Position  int32     `json:"position" db:",default"`
 	CreatedAt time.Time `json:"created_at"`

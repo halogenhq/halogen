@@ -45,6 +45,12 @@ type Form struct {
 	StepHooks []StepHook
 }
 
+// Icons is what an icon picker offers: Only's icons, or without them every
+// icon of the panel's sets and Lucide.
+type Icons struct {
+	Only []schema.Icon
+}
+
 // OneColumn lays the form out in one column, as a guest page's card does,
 // unless it sets its own.
 func (f *Form) OneColumn() {
@@ -192,6 +198,9 @@ type Input struct {
 	// relationship's are of the records of base, the related model's query
 	// that the user on ctx reaches, and any other select ignores base.
 	OptionLabels func(ctx context.Context, base rows.Rows, values []string) ([]schema.SelectOption, error)
+	// Icons, when set, makes the field an icon picker, whose icons the
+	// field-options endpoint finds.
+	Icons *Icons
 	// SearchResults is whether a select's Options are what the server finds
 	// as the user types, of no relationship, whose OptionLabels a write's
 	// chosen values must be among.
@@ -470,6 +479,8 @@ type Table struct {
 	Counts map[string]string
 	// Aggregates are the calculations loaded with the list, including counts.
 	Aggregates []Aggregate
+	// Trends are what the list's sparkline columns draw of related records.
+	Trends []Trend
 	// Related are the columns of the record that a belongs-to relationship
 	// relates to each record, by their names, which the list loads, and
 	// sorts by when they are sortable.
@@ -533,6 +544,9 @@ type Table struct {
 	// RelatedLinks are the columns whose cells link to the record that their
 	// relationship relates to each record.
 	RelatedLinks []RelatedLink
+	// RelatedPeeks are the columns whose cells peek at the record that their
+	// relationship relates to each record.
+	RelatedPeeks []RelatedPeek
 	// ClickActions are the record actions that a click on a column's cell
 	// runs, which the resource checks it offers.
 	ClickActions []ClickAction
@@ -560,6 +574,10 @@ type Table struct {
 	NamedSorts map[string]NamedSort
 	// Editable are the columns whose cells write their column, by name.
 	Editable map[string]Editable
+	// Board, when set, lays the list out in columns by the value of one of its columns.
+	Board *Board
+	// Calendar, when set, lays the list out on the days of a calendar.
+	Calendar *Calendar
 	// Reorder, when set, is the column that keeps the order that the user
 	// puts the records in.
 	Reorder *Reorder
@@ -762,12 +780,18 @@ func (t *Table) ForClient(ctx context.Context, without *KeptOut) (*Table, []stri
 	}
 	narrowed.Aggregates = slices.DeleteFunc(slices.Clone(t.Aggregates), func(aggregate Aggregate) bool { return out(aggregate.Field.Column) })
 	narrowed.Computed = slices.DeleteFunc(slices.Clone(t.Computed), func(computed Computed) bool { return out(computed.Name) })
+	narrowed.Trends = slices.DeleteFunc(slices.Clone(t.Trends), func(trend Trend) bool { return out(trend.Field.Column) })
 	narrowed.JoinRows = slices.DeleteFunc(slices.Clone(t.JoinRows), func(column JoinRowColumn) bool { return out(column.Field.Column) })
 	narrowed.Cells = slices.DeleteFunc(slices.Clone(t.Cells), func(cell Cell) bool { return out(cell.Name) })
 	narrowed.HideMaximums(out)
 	narrowed.RelatedLinks = slices.DeleteFunc(slices.Clone(t.RelatedLinks), func(link RelatedLink) bool { return out(link.Name) })
+	narrowed.RelatedPeeks = slices.DeleteFunc(slices.Clone(t.RelatedPeeks), func(peek RelatedPeek) bool { return out(peek.Name) })
 	narrowed.Images = slices.DeleteFunc(slices.Clone(t.Images), func(image ImageColumn) bool { return out(image.Name) })
 	narrowed.Editable = maps.Clone(t.Editable)
+	if t.Board != nil && out(t.Board.Column) {
+		narrowed.Board = nil
+	}
+	narrowed.Calendar = t.Calendar.Without(out)
 	narrowed.Summaries = maps.Clone(t.Summaries)
 	for _, name := range withheld {
 		delete(narrowed.Editable, name)
@@ -861,6 +885,10 @@ func (w Withheld) Table(declared schema.Table) schema.Table {
 		return !slices.Contains(w.Groups, group.Name)
 	})
 	declared.DefaultGroup = w.DefaultGroup
+	if declared.Board != nil && !shown(declared.Board.Column) {
+		declared.Board = nil
+	}
+	declared.Calendar = ShownCalendar(declared.Calendar, func(name string) bool { return !shown(name) })
 	if w.Unsearchable {
 		declared.Searchable, declared.SearchLabels = nil, nil
 	}
@@ -983,6 +1011,9 @@ type Editable struct {
 	Options        []string
 	Clears         bool
 	Disabled       func(record any) bool
+	// End is the column that a move on the calendar writes beside this one,
+	// "" for none.
+	End string
 	// Label is the column's header, or Message its catalog's label in a
 	// request's locale.
 	Label   string
@@ -1028,6 +1059,19 @@ type Aggregate struct {
 	Fn, Column string
 	Relation   Relation
 	Field      Field
+}
+
+// Trend describes what a sparkline draws of a relationship's records: an
+// aggregate of them per bucket of their date column, up to the current one.
+type Trend struct {
+	Field     Field
+	Relation  Relation
+	Date      string
+	Aggregate rows.Aggregate
+	Calendar  rows.Calendar
+	Last      int
+	// Related is the model of the relationship's records.
+	Related rows.Model
 }
 
 // Computed is a column whose value State computes from each record, a

@@ -15,7 +15,8 @@ import (
 )
 
 // IconColumn shows a column's value as an icon: a check or a cross for a
-// bool column, or an icon by value.
+// bool column, the icon that Icons gives the value, or without Icons the icon
+// that the value names, as an icon picker stores it.
 type IconColumn struct {
 	column[*IconColumn]
 
@@ -225,8 +226,8 @@ func (c *IconColumn) bind(probe *bind.Probe) (bound, error) {
 	if c.boolean && len(c.icons) > 0 {
 		problems = append(problems, fmt.Errorf("the %s column shows yes or no and icons by value: keep one", field.Column))
 	}
-	if !c.boolean && len(c.icons) == 0 {
-		problems = append(problems, fmt.Errorf("the %s column shows no icon: call Boolean or Icons", field.Column))
+	if !c.boolean && len(c.icons) == 0 && c.cells.icon == nil && !namesIcon(field.Type) {
+		problems = append(problems, fmt.Errorf("the %s column, whose type is %s, shows no icon: call Boolean or Icons, or show a text column that holds an icon's name", field.Column, field.Type))
 	}
 	for _, icon := range c.icons {
 		problems = append(problems, checkValues(field.Column, icon.Value))
@@ -276,4 +277,14 @@ func (c *IconColumn) bind(probe *bind.Probe) (bound, error) {
 	icon.Summarizers = summarizers
 
 	return bound{base: &icon.ColumnBase, label: c.shownLabel(), source: shown, builtin: schema.BuiltinColumn{IconColumn: icon}, cell: cell, cellIcon: c.cells.icon != nil, labels: c.labelKeys, summaries: summaries}, errors.Join(problems...)
+}
+
+// Whether a column of type t holds an icon's name, or a list of them.
+func namesIcon(t reflect.Type) bool {
+	t = bind.ValueType(t)
+	if t.Kind() == reflect.Slice {
+		t = t.Elem()
+	}
+
+	return t.Kind() == reflect.String
 }

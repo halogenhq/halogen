@@ -199,6 +199,30 @@ func TestAColorInANotationTakesThatNotationAlone(t *testing.T) {
 	}
 }
 
+func TestAnIconPickerTakesTheIconsThatItOffers(t *testing.T) {
+	all := mustBindIssue(t, func(i *issue) *form.Form { return form.New(form.NewIconPicker(&i.Keywords)) }).Inputs[0]
+	only := mustBindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewIconPicker(&i.Keywords).Only(schema.IconMic, "custom:forge-anvil"))
+	}).Inputs[0]
+	for icon, valid := range map[string][2]bool{
+		"mic":                {true, true},
+		"newspaper":          {true, false},
+		"custom:forge-anvil": {false, true},
+		"no-such-icon":       {false, false},
+	} {
+		for n, input := range []bind.Input{all, only} {
+			if got := messages(t, input, &icon); (len(got) == 0) != valid[n] {
+				t.Errorf("picker %d answers %q with %v", n, icon, got)
+			}
+		}
+	}
+	if _, err := bindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewIconPicker(&i.Keywords).Only(schema.IconMic).Default(schema.IconNewspaper))
+	}); err == nil {
+		t.Error("the picker starts with an icon that it doesn't offer")
+	}
+}
+
 func TestACodeEditorOnJSONWritesTheJSONThatItShows(t *testing.T) {
 	input := mustBindIssue(t, func(i *issue) *form.Form {
 		return form.New(form.NewCodeEditor(&i.Markup))

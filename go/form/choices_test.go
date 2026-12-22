@@ -690,6 +690,9 @@ func TestAChoiceTakesNoBlankTextAndAnEmptyOneChoosesNothing(t *testing.T) {
 		"a select of codes": {
 			func(i *issue) *form.Form { return form.New(form.NewLanguageSelect(&i.Keywords)) }, "null", "null",
 		},
+		"an icon picker": {
+			func(i *issue) *form.Form { return form.New(form.NewIconPicker(&i.Keywords)) }, "null", "null",
+		},
 		"an option for none": {
 			func(i *issue) *form.Form { return form.New(form.NewSelect(&i.Keywords).Options(none, a)) }, "null", `""`,
 		},

@@ -50,8 +50,6 @@
                             "Archived posts · SubmitForReview::authorize": "Depends on the record",
                             "Audience · AudienceDashboard::authorize": "Denied",
                             "Audience · RemoveBouncedReaders::authorize": "Denied",
-                            "Calendar · CalendarPage::authorize": "Allowed",
-                            "Calendar · MoveMeetup::authorize": "Denied",
                             "Check a link · RedirectPolicy::view_any": "Denied",
                             "Dashboard · CategoryPolicy::view_any": "Allowed",
                             "Dashboard · PostPolicy::view_fee": "Denied",

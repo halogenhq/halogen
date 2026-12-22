@@ -77,7 +77,7 @@ func (p *panel) selectTable(r *web.Request, related *resource, base rows.Rows, r
 	declared.Form, declared.Infolist = schema.Form{Columns: grid.Columns(1)}, nil
 	declared.Table = onlyChoosing(declared.Table)
 	query := related.tableQuery(r)
-	query.Group = nil
+	query.Group, query.Layout, query.Limits, query.Calendar, query.Date = nil, "", nil, "", ""
 	delete(query.Filters, related.trash.filter)
 	listing, err := related.index(r, base, query, 0)
 	if err != nil {
@@ -103,7 +103,7 @@ func (p *panel) selectTable(r *web.Request, related *resource, base rows.Rows, r
 // record in the trash can't be chosen, so the filter that shows them goes too.
 func onlyChoosing(table schema.Table) schema.Table {
 	table.RecordActions, table.ToolbarActions, table.HeaderActions, table.EmptyStateActions = nil, nil, nil, nil
-	table.Groups, table.DefaultGroup, table.Expansion = nil, nil, nil
+	table.Board, table.Calendar, table.Groups, table.DefaultGroup, table.Expansion = nil, nil, nil, nil, nil
 	table.Importer, table.Exporter = nil, nil
 	table.Live, table.PollingInterval, table.PollingToggle, table.Reorderable = nil, nil, nil, nil
 	table.Filters = slices.DeleteFunc(slices.Clone(table.Filters), func(filter schema.Filter) bool { return filter.Component == "TrashedFilter" })

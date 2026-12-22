@@ -7,6 +7,8 @@
 // root.
 use app::{models, policies};
 
+pub mod board;
+pub mod calendar;
 pub mod custom_data;
 pub mod grouping;
 pub mod index;

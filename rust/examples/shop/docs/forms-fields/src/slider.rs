@@ -1,6 +1,7 @@
 //! The samples of docs/forms/slider.md.
 
 pub mod color_picker;
+pub mod icon_picker;
 
 pub mod usage {
     //#region forms/slider/1

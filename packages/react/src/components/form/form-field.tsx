@@ -96,6 +96,7 @@ const ToggleButtonsField = lazyExport(chunks.ToggleButtons, 'ToggleButtonsField'
 const TagsInputField = lazyExport(chunks.TagsInput, 'TagsInputField');
 const KeyValueField = lazyExport(chunks.KeyValue, 'KeyValueField');
 const ColorPickerField = lazyExport(chunks.ColorPicker, 'ColorPickerField');
+const IconPickerField = lazyExport(chunks.IconPicker, 'IconPickerField');
 const OneTimeCodeInputField = lazyExport(chunks.OneTimeCodeInput, 'OneTimeCodeInputField');
 const SliderField = lazyExport(chunks.Slider, 'SliderField');
 const FileUploadField = lazyExport(chunks.FileUpload, 'FileUploadField');
@@ -250,6 +251,8 @@ function Control({ component, field, context }: BuiltinFieldProps) {
             return <KeyValueField component={component} {...props} />;
         case 'ColorPicker':
             return <ColorPickerField component={component} {...props} />;
+        case 'IconPicker':
+            return <IconPickerField component={component} {...props} optionsUrl={optionsUrl} path={path} />;
         case 'OneTimeCodeInput':
             return <OneTimeCodeInputField component={component} {...props} />;
         case 'TimePicker':

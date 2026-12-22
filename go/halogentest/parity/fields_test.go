@@ -28,6 +28,7 @@ func init() {
 		"v1/tags-input.json":                 tagsInput,
 		"v1/key-value.json":                  keyValue,
 		"v1/color-picker.json":               colorPicker,
+		"v1/icon-picker.json":                iconPicker,
 		"v1/text-details.json":               textDetails,
 		"v1/money-input.json":                moneyInput,
 		"v1/choice-details.json":             choiceDetails,
@@ -61,6 +62,7 @@ type story struct {
 	Keywords      *string                    `json:"keywords"`
 	Category      *string                    `json:"category"`
 	AccentColor   *string                    `json:"accent_color"`
+	Icon          *string                    `json:"icon"`
 	Content       *string                    `json:"content"`
 	NewsletterAt  *string                    `json:"newsletter_at"`
 	LaunchPartyAt *time.Time                 `json:"launch_party_at"`
@@ -304,6 +306,18 @@ func colorPicker(t testing.TB) []conformance.Parts {
 		{Form: new(formOf(t, func(p *story) *form.Form {
 			return form.New(form.NewColorPicker(&p.AccentColor).Default("#f97316"))
 		}))},
+	}
+}
+
+func iconPicker(t testing.TB) []conformance.Parts {
+	picker := formOf(t, func(p *story) *form.Form { return form.New(form.NewIconPicker(&p.Icon)) })
+
+	return []conformance.Parts{
+		{Form: new(formOf(t, func(p *story) *form.Form {
+			return form.New(form.NewIconPicker(&p.Icon).Default(schema.IconNewspaper))
+		}))},
+		{Form: &picker},
+		{Form: &picker},
 	}
 }
 

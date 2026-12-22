@@ -1,0 +1,3 @@
+kind: Added
+body: 'A list shows its records on a calendar, by month, week, day or as an agenda, in Rust and Go: `Table::calendar(Calendar::new(Meetup::starts_at).end(Meetup::ends_at))` (`table.NewCalendar(&m.StartsAt).End(&m.EndsAt)` in Go). A record dragged or resized, by the pointer or the keyboard, saves its times, and a selected slot opens Create with them. `CalendarWidget` puts one on a dashboard. [Calendar](https://halogenhq.dev/rust/docs/0.x/tables/calendar).'
+time: 2026-12-22T08:26:14.895284+07:00

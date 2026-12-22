@@ -45,9 +45,18 @@ func (p *panel) tableOf(r *web.Request, resource *resource, defaults bind.TableD
 		declared.Table.Columns = keepColumns(declared.Table.Columns, defaults.Columns)
 	}
 	asked, _ := url.ParseQuery(r.URL.RawQuery)
+	if defaults.Calendar {
+		if declared.Table.Calendar == nil {
+			return schema.TableWidgetData{}, fmt.Errorf("halogen: a CalendarWidget shows the calendar of the %s table, which has none, or none that the user sees: give it one with the table's Calendar", resource.Labels().Slug)
+		}
+		r = withQuery(r, "layout", string(schema.ListLayoutCalendar))
+		if defaults.View != "" && !asked.Has("calendar") {
+			r = withQuery(r, "calendar", string(defaults.View))
+		}
+	}
 	query := resource.tableQuery(r)
 	if defaults.Tab != "" && !asked.Has("tab") {
-		query = resource.tableQuery(withTab(r, defaults.Tab))
+		query = resource.tableQuery(withQuery(r, "tab", defaults.Tab))
 	}
 	if defaults.Sort != nil && asked.Get("sort") == "" {
 		query.Sort = []schema.SortLevel{*defaults.Sort}
@@ -139,9 +148,9 @@ func keepColumns(columns []schema.Column, names []string) []schema.Column {
 	return kept
 }
 
-func withTab(r *web.Request, name string) *web.Request {
+func withQuery(r *web.Request, key, value string) *web.Request {
 	inner := r.Clone(r.Context())
-	inner.URL.RawQuery = strings.TrimPrefix(inner.URL.RawQuery+"&tab="+url.QueryEscape(name), "&")
+	inner.URL.RawQuery = strings.TrimPrefix(inner.URL.RawQuery+"&"+key+"="+url.QueryEscape(value), "&")
 
 	return r.WithHTTP(inner)
 }

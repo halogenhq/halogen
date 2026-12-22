@@ -18,6 +18,8 @@ pub struct Category {
     pub slug: String,
     /// The section's accent on the website, as hex.
     pub color: Option<String>,
+    /// The section's icon in the website's menu, by its name.
+    pub icon: Option<String>,
     /// Where the section stands in its title's menu, from 1, as the editors order the sections.
     #[default]
     pub position: i32,

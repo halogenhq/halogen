@@ -1,0 +1,147 @@
+{
+    "description": "IconPicker, which stores the name of the icon that the user picks by its drawing.",
+    "cases": [
+        {
+            "name": "an icon with a default",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "IconPicker",
+                        "name": "icon",
+                        "label": "Icon",
+                        "required": false,
+                        "nullable": true,
+                        "default": "newspaper"
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "label": "Icon"
+                }
+            ]
+        },
+        {
+            "name": "the icon that the record holds, drawn by the page",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "IconPicker",
+                        "name": "icon",
+                        "label": "Icon",
+                        "required": false,
+                        "nullable": true
+                    }
+                ]
+            },
+            "record": {
+                "id": 7,
+                "icon": "mic"
+            },
+            "props": {
+                "optionLabels": {
+                    "icon": {
+                        "mic": [
+                            [
+                                "path",
+                                {
+                                    "d": "M12 19v3"
+                                }
+                            ],
+                            [
+                                "path",
+                                {
+                                    "d": "M19 10v2a7 7 0 0 1-14 0v-2"
+                                }
+                            ],
+                            [
+                                "rect",
+                                {
+                                    "x": "9",
+                                    "y": "2",
+                                    "width": "6",
+                                    "height": "13",
+                                    "rx": "3"
+                                }
+                            ]
+                        ]
+                    }
+                }
+            },
+            "expect": [
+                {
+                    "label": "Icon"
+                }
+            ]
+        },
+        {
+            "name": "the icon on the View page",
+            "operation": "view",
+            "form": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "IconPicker",
+                        "name": "icon",
+                        "label": "Icon",
+                        "required": false,
+                        "nullable": true
+                    }
+                ]
+            },
+            "record": {
+                "id": 7,
+                "icon": "mic"
+            },
+            "props": {
+                "optionLabels": {
+                    "icon": {
+                        "mic": [
+                            [
+                                "path",
+                                {
+                                    "d": "M12 19v3"
+                                }
+                            ],
+                            [
+                                "path",
+                                {
+                                    "d": "M19 10v2a7 7 0 0 1-14 0v-2"
+                                }
+                            ],
+                            [
+                                "rect",
+                                {
+                                    "x": "9",
+                                    "y": "2",
+                                    "width": "6",
+                                    "height": "13",
+                                    "rx": "3"
+                                }
+                            ]
+                        ]
+                    }
+                }
+            },
+            "expect": [
+                {
+                    "text": "Mic"
+                }
+            ]
+        }
+    ]
+}

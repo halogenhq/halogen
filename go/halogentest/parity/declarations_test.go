@@ -42,6 +42,21 @@ type staff struct {
 	Password string  `json:"password"`
 }
 
+type stage string
+
+const (
+	stageDraft stage = "draft"
+	stageReady stage = "ready"
+)
+
+func (s stage) Label() string {
+	if s == stageReady {
+		return "Ready"
+	}
+
+	return "Draft"
+}
+
 type post struct {
 	DeletedAt   *time.Time        `json:"deleted_at"`
 	Position    int64             `json:"position"`
@@ -51,6 +66,7 @@ type post struct {
 	Excerpt     *string           `json:"excerpt"`
 	Content     *string           `json:"content"`
 	Status      string            `json:"status"`
+	Stage       stage             `json:"stage"`
 	Published   bool              `json:"published"`
 	Featured    bool              `json:"featured"`
 	Sponsored   bool              `json:"sponsored"`
@@ -64,11 +80,18 @@ type post struct {
 	Category    *string           `json:"category"`
 	AuthorID    int64             `json:"author_id"`
 	Author      *staff            `json:"author,omitzero" model:"belongs_to"`
+	Comments    []comment         `json:"comments,omitzero" model:"has_many"`
 	// The aggregates of the author that the tables' relationship columns
 	// show, where Laravel Go loads them.
 	AuthorCount  *int64 `json:"author_count,omitzero" model:"count"`
 	AuthorSumID  *int64 `json:"author_sum_id,omitzero" model:"sum=author.id"`
 	AuthorExists *bool  `json:"author_exists,omitzero" model:"exists=author"`
+}
+
+type comment struct {
+	ID        int64     `json:"id"`
+	PostID    int64     `json:"post_id"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 func (s staff) AuthIdentifier() string    { return "" }

@@ -22,8 +22,8 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// Content is what a widget shows: a *StatsOverview, a *Chart or a
-// *TableWidget[M].
+// Content is what a widget shows: a *StatsOverview, a *Chart, a
+// *TableWidget[M] or a *CalendarWidget[M].
 type Content interface {
 	component() string
 	whenVisible() bool

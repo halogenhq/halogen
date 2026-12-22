@@ -1,6 +1,7 @@
-import { defaultLayout, type Column, type SortLevel, type Table } from '@halogenhq/core';
+import { defaultLayout, type Column, type ListLayout, type SortLevel, type Table } from '@halogenhq/core';
 import { defersFilters } from '@halogenhq/core/filters';
 import { defaultLevels, levelParam, sortChoices } from '@halogenhq/core/table';
+import { CalendarDaysIcon, KanbanIcon, Rows3Icon } from 'lucide-react';
 import { useId, type ComponentProps } from 'react';
 import { ColumnManager } from '@/components/table/column-manager';
 import { FiltersForm, type FiltersProps } from '@/components/filters/table-filters';
@@ -10,9 +11,12 @@ import { Label } from '@/components/ui/label';
 import { PopoverTitle } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useTranslator } from '@/lib/i18n';
 import { fieldSurface } from '@/components/fields/control-state';
 import { cn } from '@/lib/cn';
+
+const ROWS = 'rows';
 
 type Props = {
     table: Table;
@@ -22,6 +26,9 @@ type Props = {
     sort: SortLevel[];
     // As the query string writes it (`-name` descending), or the default sort without one.
     onSort: (sort: string | undefined) => void;
+    // None for the rows, and no `onLayout` for a table that offers no other layout.
+    layout?: ListLayout;
+    onLayout?: (layout: ListLayout | undefined) => void;
     group: SortLevel | null;
     onGroup: (group: SortLevel | null) => void;
     // When the table has a column to show or hide.
@@ -36,13 +43,14 @@ type Props = {
 export function DataTableView(props: Props) {
     const t = useTranslator();
     const { table } = props;
-    const sortable = props.columns.some((column) => column.sortable);
+    const sortable = props.layout !== 'calendar' && props.columns.some((column) => column.sortable);
     return (
         <div className="flex flex-col gap-4">
             <PopoverTitle className="text-section-title">{t('table.view')}</PopoverTitle>
+            {props.onLayout && <LayoutChoice {...props} />}
             {props.filters && <ViewFilters {...props.filters} />}
             {sortable && <SortSelect {...props} />}
-            {!!table.groups?.length && <GroupSelect {...props} />}
+            {!!table.groups?.length && !props.layout && <GroupSelect {...props} />}
             {(props.columnManager || props.savedViews) && (
                 <div className="flex flex-wrap gap-2 [&>:not([popover])]:flex-1">
                     {props.columnManager && (
@@ -79,6 +87,48 @@ function ViewFilters({ onApplied, ...props }: FiltersProps & { onApplied: () => 
             <FiltersForm {...props} deferred={defersFilters(props.table, 'modal')} onApplied={onApplied} />
             <Separator />
         </section>
+    );
+}
+
+function LayoutChoice({ table, layout, onLayout }: Props) {
+    const t = useTranslator();
+    const label = useId();
+    const value = layout ?? ROWS;
+    return (
+        <div className="flex flex-col gap-2">
+            <span id={label} className="text-sm font-medium">
+                {t('table.list_layout.label')}
+            </span>
+            <ToggleGroup
+                aria-labelledby={label}
+                variant="outline"
+                spacing={0}
+                deselectable={false}
+                className="w-full"
+                value={[value]}
+                onValueChange={([next]) => {
+                    if (next !== undefined && next !== value)
+                        onLayout?.(next === ROWS ? undefined : (next as ListLayout));
+                }}
+            >
+                <ToggleGroupItem value={ROWS} className="flex-1">
+                    <Rows3Icon aria-hidden="true" />
+                    {t('table.list_layout.rows')}
+                </ToggleGroupItem>
+                {table.board && (
+                    <ToggleGroupItem value="board" className="flex-1">
+                        <KanbanIcon aria-hidden="true" />
+                        {t('table.list_layout.board')}
+                    </ToggleGroupItem>
+                )}
+                {table.calendar && (
+                    <ToggleGroupItem value="calendar" className="flex-1">
+                        <CalendarDaysIcon aria-hidden="true" />
+                        {t('table.list_layout.calendar')}
+                    </ToggleGroupItem>
+                )}
+            </ToggleGroup>
+        </div>
     );
 }
 

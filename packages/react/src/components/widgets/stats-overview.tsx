@@ -17,6 +17,7 @@ import { controlSurface } from '@/components/fields/control-state';
 import { Icon } from '@/components/icon';
 import { EmptyState } from '@/components/patterns/empty-state';
 import { ProgressBar } from '@/components/patterns/progress-bar';
+import { Sparkline } from '@/components/patterns/sparkline';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Suspense } from '@/components/suspense';
@@ -113,7 +114,11 @@ function StatCard({ stat, reload }: { stat: Stat; reload?: WidgetReload }) {
                         )}
                     </span>
                     {stat.chart && stat.chart.length > 1 && (
-                        <Sparkline points={stat.chart} color={chartColor(lineColor, 0)} />
+                        <Sparkline
+                            points={stat.chart}
+                            color={chartColor(lineColor, 0)}
+                            className="mb-1 max-w-48 min-w-24 flex-1"
+                        />
                     )}
                 </dd>
                 {bar && (
@@ -190,18 +195,6 @@ function Comparison({ comparison, range }: { comparison: StatComparison; range?:
             {TrendIcon && <TrendIcon aria-hidden className="size-4" />}
             {t(message.key, { ...message.replacements, change: change.text })}
         </dd>
-    );
-}
-
-function Sparkline({ points, color }: { points: number[]; color: string }) {
-    const [min, max] = [Math.min(...points), Math.max(...points)];
-    const range = max - min || 1;
-    const step = 100 / (points.length - 1);
-    const path = points.map((point, index) => `${index * step},${30 - ((point - min) / range) * 28 - 1}`).join(' ');
-    return (
-        <svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden className="mb-1 h-8 min-w-24 max-w-48 flex-1">
-            <polyline points={path} fill="none" stroke={color} strokeWidth={2} vectorEffect="non-scaling-stroke" />
-        </svg>
     );
 }
 

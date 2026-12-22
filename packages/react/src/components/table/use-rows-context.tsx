@@ -216,10 +216,10 @@ export function useRowsContext({
             },
             readsSelection: (name) => !!tableActions.find((action) => action.name === name)?.selectedRecordsField,
             edit: (row, column) => {
-                if (!row.canUpdate || cellState(row.record, column.name)?.disabled === true) return null;
+                if (!row.canUpdate || cellState(row.record, column)?.disabled === true) return null;
                 return {
-                    url: `${recordUrl(listBase, resource, row.record)}/columns/${encodeURIComponent(column.name)}`,
-                    optionsUrl: `${listBase}/columns/${encodeURIComponent(column.name)}/options`,
+                    url: `${recordUrl(listBase, resource, row.record)}/columns/${encodeURIComponent(column)}`,
+                    optionsUrl: `${listBase}/columns/${encodeURIComponent(column)}/options`,
                     slug: resource.slug,
                     keyName: resource.recordRouteKeyName,
                     key: row.key,

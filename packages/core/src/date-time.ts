@@ -1,11 +1,14 @@
 import type { DateTimePicker } from './contract.gen';
 
+// How a date column holds its values: an instant unless either is set.
+type Held = Pick<DateTimePicker, 'withoutTime' | 'withoutTimezone'>;
+
 // An instant shows in the picker's zone and is UTC on the wire; a date or a wall time is the same text on both sides.
 export type Parts = { date: string | null; time: string | null };
 
 export const MIDNIGHT = '00:00:00';
 
-export function partsOf(wire: string, component: DateTimePicker, zone: string): Parts {
+export function partsOf(wire: string, component: Held, zone: string): Parts {
     const wall = component.withoutTime
         ? date(wire)
         : component.withoutTimezone
@@ -15,14 +18,14 @@ export function partsOf(wire: string, component: DateTimePicker, zone: string): 
     return { date: wall.slice(0, 10), time: component.withoutTime ? null : wall.slice(11, 19) };
 }
 
-export function wireOf({ date, time }: Parts, component: DateTimePicker, zone: string) {
+export function wireOf({ date, time }: Parts, component: Held, zone: string) {
     if (date === null) return null;
     if (component.withoutTime) return date;
     const wall = `${date}T${withSeconds(time ?? MIDNIGHT)}`;
     return component.withoutTimezone ? wall : new Date(instant(wall, zone)).toISOString();
 }
 
-export function zoneNote(component: DateTimePicker, parts: Parts, zone: string, locale: string) {
+export function zoneNote(component: Held, parts: Parts, zone: string, locale: string) {
     return component.withoutTime || component.withoutTimezone ? null : timeZone(wallOf(parts), zone, locale);
 }
 
@@ -41,7 +44,7 @@ export function steppedTimes(hoursStep: number, minutesStep: number, min?: strin
     return times;
 }
 
-export function nativeText(wire: string, component: DateTimePicker, zone: string, length: number) {
+export function nativeText(wire: string, component: Held, zone: string, length: number) {
     if (component.withoutTime) return date(wire);
     return component.withoutTimezone ? wallTimeText(wire, length) : local(wire, zone, length);
 }

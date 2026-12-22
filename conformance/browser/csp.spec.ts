@@ -1,7 +1,7 @@
 // The panel's strict CSP (D30, P46 T46.6): a nonce of its own on every response, which the page's scripts and style
 // elements carry, no `'unsafe-eval'`, no `'unsafe-inline'` but on `style` attributes, and reports to the panel. The panel
 // runs with no violation through every kind of page: the login and password reset, the dashboard's charts, the lists
-// with their widgets, a post's View page and rich editor, a comment's Markdown preview, the asset module's Calendar and
+// with their widgets, a post's View page and rich editor, a comment's Markdown preview, the meetups' calendar and
 // the venue's map, the Redirects plugin's list and page, its banner, a custom element of the plugin's module, the
 // Issue wizard, Settings, a 404 and a viewer's 403 inside the layout, the bell's drawer, an action's modal, the import
 // dialog, the collapsed sidebar's menus, a toast and dark mode.
@@ -93,8 +93,8 @@ test('the panel runs with no violation', async ({ browser, page, context, run, e
         '/admin/forge/issues/create',
         '/admin/forge/staff',
         '/admin/forge/website/settings',
-        '/admin/forge/calendar',
         '/admin/forge/meetups',
+        '/admin/forge/meetups?layout=calendar',
         '/admin/forge/website/redirects',
         '/admin/forge/website/check-link',
     ]) {

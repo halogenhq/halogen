@@ -266,7 +266,7 @@ async fn an_unverified_user_gets_the_prompt_from_every_panel_route(app: Applicat
         "/admin/forge/posts",
         "/admin/forge/posts/create",
         "/admin/forge/profile",
-        "/admin/forge/calendar",
+        "/admin/forge/meetups",
     ] {
         app.get(url)
             .acting_as_past_challenge(&uma)

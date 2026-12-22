@@ -45,6 +45,7 @@ pub(crate) enum RelationValue {
     Exists,
     Sum(RelatedColumn),
     Avg(RelatedColumn),
+    Trend(RelatedColumn),
 }
 
 pub(crate) struct RelatedColumn {
@@ -61,6 +62,7 @@ impl RelationValue {
             Self::Exists => format!("{relation}_exists"),
             Self::Sum(related) => format!("{relation}_sum_{}", related.column.unraw()),
             Self::Avg(related) => format!("{relation}_avg_{}", related.column.unraw()),
+            Self::Trend(related) => format!("{relation}_trend_{}", related.column.unraw()),
         }
     }
 }
@@ -188,6 +190,7 @@ impl EntryRelations<'_> {
             "exists" => Some(RelationValue::Exists),
             "sum" => Some(RelationValue::Sum(related()?)),
             "avg" => Some(RelationValue::Avg(related()?)),
+            "trend" => Some(RelationValue::Trend(related()?)),
             _ => return None,
         };
         let relation = self.finder.column(call.args.first())?.clone();
@@ -233,6 +236,7 @@ impl<'a> Finder<'a> {
             "count" => RelationValue::Count,
             "exists" => RelationValue::Exists,
             "sum" => RelationValue::Sum(related()?),
+            "trend" => RelationValue::Trend(related()?),
             _ => RelationValue::Avg(related()?),
         };
         Some(RelationColumn { relation, value })
@@ -248,7 +252,7 @@ fn relation_constructor(call: &ExprCall) -> Option<String> {
         [.., component, constructor]
             if component.ident.to_string().ends_with("Column")
                 && component.ident != "SelectColumn"
-                && ["relationship", "count", "exists", "sum", "avg"]
+                && ["relationship", "count", "exists", "sum", "avg", "trend"]
                     .contains(&constructor.ident.to_string().as_str()) =>
         {
             Some(constructor.ident.to_string())
@@ -500,6 +504,16 @@ impl<'ast> Visit<'ast> for Shown<'_> {
             }
             self.push_relations(relations.found);
         }
+        // A board and a calendar read the columns that lay their records out, whether a column shows them or not.
+        if (call.method == "board" || call.method == "calendar")
+            && let Some(layout) = call.args.first()
+        {
+            for column in layout_columns(&Finder::new(self.model), layout) {
+                if !self.shown.columns.contains(&column) {
+                    self.shown.columns.push(column);
+                }
+            }
+        }
         // A related record's column that the search looks in, as `(Post::user, User::email)` in
         // `searchable((Post::slug, (Post::user, User::email)))`, is searched as a relationship
         // column is.
@@ -539,6 +553,27 @@ impl<'ast> Visit<'ast> for Shown<'_> {
     }
 
     fn visit_item_fn(&mut self, _: &'ast ItemFn) {}
+}
+
+// Such as the two columns of `Calendar::new(Meetup::starts_at).end(Meetup::ends_at)`.
+fn layout_columns(finder: &Finder<'_>, layout: &Expr) -> Vec<Ident> {
+    let mut columns = Vec::new();
+    let mut layout = layout;
+    loop {
+        match layout {
+            Expr::MethodCall(call) => {
+                if call.method == "end" || call.method == "title" {
+                    columns.extend(finder.column(call.args.first()).cloned());
+                }
+                layout = &call.receiver;
+            }
+            Expr::Call(call) => {
+                columns.extend(finder.column(call.args.first()).cloned());
+                return columns;
+            }
+            _ => return columns,
+        }
+    }
 }
 
 impl Shown<'_> {
@@ -625,6 +660,26 @@ mod tests {
         let keys: Vec<String> = shown.relations.iter().map(RelationColumn::key).collect();
         assert_eq!(keys, ["host__email", "venue__city"]);
         assert_eq!(shown.columns, ["title"]);
+    }
+
+    #[test]
+    fn a_layout_reads_the_columns_that_place_its_records() {
+        let model: Path = syn::parse_quote!(Meetup);
+        let table: syn::ImplItemFn = syn::parse_quote!(
+            fn table(table: Table<Meetup>) -> Table<Meetup> {
+                table
+                    .columns((TextColumn::new(Meetup::title),))
+                    .board(Board::relationship(Meetup::venue_id, Venue::name).can_move_with(can_move))
+                    .calendar(
+                        Calendar::new(Meetup::starts_at)
+                            .end(Meetup::ends_at)
+                            .title(Meetup::topic)
+                            .without_moves(),
+                    )
+            }
+        );
+        let shown = shown_columns(&model, &table);
+        assert_eq!(shown.columns, ["topic", "ends_at", "starts_at", "venue_id", "title"]);
     }
 
     #[test]

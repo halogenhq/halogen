@@ -77,6 +77,7 @@ type recordEntries struct {
 	urls     map[string]string
 	infolist *schema.Infolist
 	lazy     []string
+	icons    schema.IconNodes
 }
 
 type recordActions func(ctx context.Context, what string, named reflect.Type, url *bind.Action, record any) (*schema.EntryAction, error)
@@ -132,6 +133,7 @@ func (r *resource) recordEntries(ctx context.Context, record any, operation sche
 		return shown, err
 	}
 	shown.infolist = &schema.Infolist{Columns: infolist.Schema.Columns, Components: components}
+	shown.icons = icons.OfRecord(infolist.Icons, shown.values)
 	if locales, ok := bind.ContentLocalesOf(ctx); ok && len(infolist.Translatable()) > 0 {
 		shown.infolist.Locales = &locales
 	}
@@ -182,7 +184,10 @@ func (r *resource) lazyEntries(ctx context.Context, record any, section string) 
 		return schema.EntryStates{}, err
 	}
 
-	return r.statesOf(ctx, record, all, hidden, schema.OperationView, section)
+	states, err := r.statesOf(ctx, record, all, hidden, schema.OperationView, section)
+	states.IconNodes = icons.OfRecord(r.resolved.entries.infolist.Icons, states.Values)
+
+	return states, err
 }
 
 // The relationships and the aggregates that the entries show are loaded first.
@@ -203,7 +208,12 @@ func (r *resource) statesOf(ctx context.Context, record any, all []bind.Entry, h
 		}
 	}
 
-	return entryStates(ctx, record, bind.WithoutMaximums(shown, func(column string) bool { return hidden[column] }))
+	states, err := entryStates(ctx, record, bind.WithoutMaximums(shown, func(column string) bool { return hidden[column] }))
+	if err != nil {
+		return states, err
+	}
+
+	return states, writePeeks(ctx, states.Values, shown, record)
 }
 
 // Whether a VisibleFunc of entries reads the record, so that what they show of its relationships loads first.
@@ -314,7 +324,11 @@ func entryStates(ctx context.Context, record any, shown []bind.Entry) (schema.En
 		return states, err
 	}
 	for _, entry := range shown {
-		value, err := entry.State(ctx, record, attributes)
+		state := entry.State
+		if entry.Trend != nil {
+			state = trendState(*entry.Trend)
+		}
+		value, err := state(ctx, record, attributes)
 		if err != nil {
 			return states, err
 		}
@@ -349,6 +363,7 @@ func modalContent(ctx context.Context, content *bind.Infolist, record any) (*sch
 		}
 	}
 	states, err := entryStates(ctx, record, bind.WithoutMaximums(shown, func(column string) bool { return hidden[column] }))
+	states.IconNodes = icons.OfRecord(content.Icons, states.Values)
 
 	return &states, err
 }
@@ -542,7 +557,7 @@ func (pg *resourcePages) viewEntries(r *web.Request, record any, page *pages.Res
 	})
 	kept := project(page.Record, pg.resource.namingColumns())
 	maps.Copy(kept, shown.values)
-	page.Record = kept
+	page.Record, page.EntryIcons = kept, shown.icons
 	// Only the form reads its selects' labels and its file fields' URLs.
 	page.OptionLabels, page.FileURLs, page.DownloadURLs = nil, nil, nil
 	for _, section := range shown.lazy {
@@ -572,7 +587,7 @@ func (pg *resourcePages) recordView(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	view.Resource.IconNodes = icons.Of(view.Resource)
+	view.Resource.IconNodes = icons.Merge(view.Resource.IconNodes, icons.Of(view.Resource))
 
 	return web.JSON(view).WithHeader("Cache-Control", "no-store")
 }
@@ -627,7 +642,7 @@ func (pg *resourcePages) infolistView(r *web.Request, record any, shown recordEn
 	if err != nil {
 		return view, err
 	}
-	declared.Infolist = shown.infolist
+	declared.Infolist, declared.IconNodes = shown.infolist, shown.icons
 	declared.Breadcrumbs = slices.Concat(pg.crumbs(r), declared.Breadcrumbs)
 	kept := project(view.Record, pg.resource.namingColumns())
 	maps.Copy(kept, shown.values)

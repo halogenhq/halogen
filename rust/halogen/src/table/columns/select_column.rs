@@ -30,7 +30,7 @@ pub struct SelectColumn<M, V> {
     model: PhantomData<fn() -> (M, V)>,
 }
 
-struct SelectColumnSpec {
+pub(crate) struct SelectColumnSpec {
     column: Column,
     builtin: schema::SelectColumn,
     option_labels: CatalogLabels<String>,
@@ -204,8 +204,14 @@ impl<M, V> SelectColumn<M, V> {
 column!(SelectColumn<V>);
 editable!(SelectColumn);
 
-impl ColumnSpec for SelectColumnSpec {
-    fn to_schema(&self) -> schema::Column {
+impl<M, V> SelectColumn<M, V> {
+    pub(crate) fn into_select(self) -> SelectColumnSpec {
+        self.spec
+    }
+}
+
+impl SelectColumnSpec {
+    pub(crate) fn select_schema(&self) -> schema::SelectColumn {
         let disabled_options = match &self.disabled_options {
             Some(disabled) => self
                 .builtin
@@ -223,7 +229,13 @@ impl ColumnSpec for SelectColumnSpec {
             ..self.builtin.clone()
         };
         self.option_labels.relabel_options(&mut builtin.options);
-        builtin.into()
+        builtin
+    }
+}
+
+impl ColumnSpec for SelectColumnSpec {
+    fn to_schema(&self) -> schema::Column {
+        self.select_schema().into()
     }
 
     fn column(&self) -> &Column {

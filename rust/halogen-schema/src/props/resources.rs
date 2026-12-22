@@ -8,7 +8,8 @@ use serde_json::{Map, Value};
 use super::{RelationManagerProp, ResourceRecord, SharedProps, WidgetData, WidgetProp};
 use crate::{
     ActionItem, ActivityPage, Breadcrumb, Discussion, EntryStates, Filter, FilterIndicator, Form, Icon, IconNodes,
-    NavigationBadge, PageHeading, RecordActionState, Resource, SelectOption, SubNavigationItem, TableDensity, Widget,
+    Infolist, NavigationBadge, PageHeading, RecordActionState, Resource, SelectOption, SubNavigationItem, TableDensity,
+    Widget,
 };
 
 /// The props of a resource's list, `Halogen/Resources/Index`.
@@ -80,6 +81,14 @@ pub struct ResourcesIndexProps {
         with = "serde_with::rust::double_option"
     )]
     pub groups: Option<Option<Vec<RecordGroup>>>,
+    /// The columns of the table's board, in order, when the query lays the list out as one, whose
+    /// `records` hold the first ones of each column.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub board_columns: Option<Option<Vec<BoardColumnRecords>>>,
     /// The summaries of the page's records, for the columns that summarize their values: none for a table
     /// without any, and for a list with one page or one that scrolls on without pages.
     #[serde(
@@ -660,6 +669,23 @@ pub struct TableQuery {
     /// The content locale that a table with translatable columns shows, the page's `?locale=..`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub locale: Option<String>,
+    /// The layout in place of the rows, `?layout=board` or `?layout=calendar`, which the table must
+    /// offer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout: Option<ListLayout>,
+    /// How many records each column of the board shows, by its value, `?limits[draft]=50`: one page
+    /// of the table's page size for a column without one. The column of the records without a value
+    /// has the empty key.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub limits: BTreeMap<String, u64>,
+    /// What the calendar shows, `?calendar=week`, or else its default view. The other layouts have
+    /// none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calendar: Option<CalendarView>,
+    /// The date that the calendar shows, `?date=2026-12-24`, or else today in the panel's time zone.
+    /// The other layouts have none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub date: Option<String>,
 }
 
 /// The views of a list that a user may apply: their own, then those that others share with the
@@ -732,6 +758,45 @@ pub struct SortLevel {
     pub name: String,
     /// Whether it runs from the highest value down.
     pub descending: bool,
+}
+
+/// A column of a board as the list's query fills it.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BoardColumnRecords {
+    /// The column's value as text, or none for the records without a value.
+    #[serialize_always]
+    pub value: Option<String>,
+    /// The title of the related record that a board by a relation has as the column.
+    pub label: Option<String>,
+    /// How many of the matching records the column holds, of which the page has the first ones.
+    pub total: u64,
+}
+
+/// A layout of a list's records in place of its rows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ListLayout {
+    /// The columns of the table's [`Board`](crate::Board).
+    Board,
+    /// The table's [`Calendar`](crate::Calendar).
+    Calendar,
+}
+
+/// What a calendar shows around its date.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CalendarView {
+    /// The date's month, in whole weeks.
+    #[default]
+    Month,
+    /// The date's week.
+    Week,
+    /// The date alone.
+    Day,
+    /// The date's month as a list, by day.
+    Agenda,
 }
 
 /// The records of one group on a page of a grouped list: they follow each other from `start`, and a
@@ -857,7 +922,8 @@ impl OptionLabels {
 
 /// What a relationship field has chosen: a record's label, or as options, a `belongs_to_many`
 /// field's records, or the records that a select in a list's items chose across the items, those of a
-/// polymorphic relation with their type as `parent`.
+/// polymorphic relation with their type as `parent`. For an icon picker, the drawings of the icons
+/// that it holds.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum OptionLabel {
@@ -865,6 +931,8 @@ pub enum OptionLabel {
     Label(String),
     /// The chosen records, as options.
     Options(Vec<SelectOption>),
+    /// The drawings of the icons that an icon picker holds.
+    Icons(IconNodes),
 }
 
 /// What the modal of a simple resource's list starts from: blank, for a create, with the labels of
@@ -895,6 +963,21 @@ pub struct RecordModal {
 /// download them. A signed URL expires.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileUrls(pub BTreeMap<String, BTreeMap<String, String>>);
+
+/// What a cell or an entry of a relationship shows of its related record in a card, `GET
+/// {resource}/{key}/peek`, under the policy's `view`: the infolist of the record's View page with the
+/// entries that `entries[]` names, in their order, or else with every entry outside a lazy section.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RecordPeek {
+    /// The entries, as the user may see them on the record, without an action.
+    pub infolist: Infolist,
+    /// What the entries show.
+    pub states: EntryStates,
+    /// The drawings of the icons that the infolist names.
+    #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
+    pub icon_nodes: IconNodes,
+}
 
 /// What a record's View page shows of it in a modal, `GET {resource}/{key}/record-view`, under the
 /// policy's `view`: the record's infolist with every lazy section's entries, or else its form

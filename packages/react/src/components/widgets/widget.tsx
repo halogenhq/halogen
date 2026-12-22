@@ -119,11 +119,13 @@ export const Widgets = memo(function Widgets({
     );
 });
 
+const showsTable = ({ component }: Widget) => component === 'TableWidget' || component === 'CalendarWidget';
+
 function WidgetCard({ widget }: { widget: Widget }) {
     const prop = widgetProp(widget.name);
     // A stats overview is a row of cards of its own, without one around them, and a table is framed as a table,
     // whose own heading is the widget's.
-    const framed = widget.component !== 'StatsOverviewWidget' && widget.component !== 'TableWidget';
+    const framed = widget.component !== 'StatsOverviewWidget' && !showsTable(widget);
     const content = (
         <Deferred data={prop} fallback={<Loading widget={widget} />} rescue={<Failed prop={prop} />}>
             <Content widget={widget} prop={prop} />
@@ -148,7 +150,7 @@ function WidgetCard({ widget }: { widget: Widget }) {
                 data-halogen-widget={widget.name}
                 className="flex flex-col gap-3"
             >
-                {widget.heading && widget.component !== 'TableWidget' && (
+                {widget.heading && !showsTable(widget) && (
                     <div>
                         <h2 className="text-section-title">{widget.heading}</h2>
                         {widget.description && (
@@ -247,6 +249,7 @@ const Body = memo(function Body({ widget, prop, data }: { widget: Widget; prop: 
                 </Suspense>
             );
         case 'TableWidget':
+        case 'CalendarWidget':
             return (
                 <Suspense fallback={<Loading widget={widget} />}>
                     <TableWidget

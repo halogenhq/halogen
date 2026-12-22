@@ -4,6 +4,7 @@ use std::sync::Arc;
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::entries::PeekSpec;
 use crate::form::FileStorage;
 use crate::i18n::Label;
 use crate::model_column::{RelationKey, RelationSource, RelationValue};
@@ -44,6 +45,7 @@ pub struct Column {
     search_folded: bool,
     editable: bool,
     links_related: bool,
+    peek: Option<PeekSpec>,
     translatable: bool,
     searches_locale_map: bool,
 }
@@ -91,7 +93,10 @@ impl Column {
 
     pub(crate) fn relation(source: RelationSource) -> Self {
         let name = match source.value() {
-            RelationValue::Column(name) | RelationValue::Sum(name) | RelationValue::Avg(name) => name,
+            RelationValue::Column(name)
+            | RelationValue::Sum(name)
+            | RelationValue::Avg(name)
+            | RelationValue::Trend(name) => name,
             RelationValue::Count => "count",
             RelationValue::Exists => "exists",
         };
@@ -132,6 +137,7 @@ impl Column {
             search_folded: true,
             editable: false,
             links_related: false,
+            peek: None,
             translatable: false,
             searches_locale_map: false,
         }
@@ -203,6 +209,12 @@ impl Column {
         self.links_related
     }
 
+    /// What the cell shows of its related record in a card, as
+    /// [`peek`](crate::table::TextColumn::peek) makes it.
+    pub(crate) fn peek(&self) -> Option<&PeekSpec> {
+        self.peek.as_ref()
+    }
+
     /// Whether the column shows a translatable column's value in the list's content locale, as
     /// [`translatable`](crate::table::TextColumn::translatable) makes it.
     pub fn is_translatable(&self) -> bool {
@@ -217,6 +229,11 @@ impl Column {
     /// Whether the column shows what it computes from the record, rather than one of its attributes.
     pub fn is_computed(&self) -> bool {
         matches!(self.source, Source::Computed)
+    }
+
+    /// Whether the column shows a trend of related records, which the list reads apart from the rows.
+    pub(crate) fn is_trend(&self) -> bool {
+        matches!(self.source, Source::Relation(source) if matches!(source.value(), RelationValue::Trend(_)))
     }
 
     /// The `TypeId` of the join row whose column the column shows, for a column of a relation
@@ -424,6 +441,10 @@ impl Column {
 
     pub(crate) fn set_links_related(&mut self, links: bool) {
         self.links_related = links;
+    }
+
+    pub(crate) fn set_peek(&mut self, peek: PeekSpec) {
+        self.peek = Some(peek);
     }
 
     pub(crate) fn set_translatable(&mut self) {

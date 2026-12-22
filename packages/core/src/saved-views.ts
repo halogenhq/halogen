@@ -1,7 +1,7 @@
 import type { SavedView } from './contract.gen';
 
-// A view doesn't keep the list's page.
-const PAGING = new Set(['page', 'cursor']);
+// A view doesn't keep the list's page, nor how far a board's columns loaded.
+const PAGING = /^(page|cursor|limits\[.*\])$/;
 
 // `base` is the list's own address.
 export function savedViewsUrl(base: string, id?: string): string {
@@ -18,7 +18,7 @@ export function viewUrl(base: string, query: string): string {
 export function viewQuery(url: string): string {
     const query = url.startsWith('/') ? new URL(url, 'http://localhost').search : url;
     const pairs = [...new URLSearchParams(query)]
-        .filter(([name]) => !PAGING.has(name))
+        .filter(([name]) => !PAGING.test(name))
         .map(([name, value]): [string, string] => [name.replace(/\[\d+\]$/, '[]'), value]);
     return new URLSearchParams(pairs).toString();
 }

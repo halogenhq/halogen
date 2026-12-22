@@ -185,6 +185,7 @@ func (p *panel) recordRoutes(route *routing.Router, pages *resourcePages) {
 	// the place of the record whose key is its name.
 	part.Get("/{record}/action-modal", handle((*resourcePages).modal)).Name("action-modal")
 	part.Get("/{record}/record-view", handle((*resourcePages).recordView)).Name("record-view")
+	part.Get("/{record}/peek", handle((*resourcePages).peek)).Name("peek")
 	part.Post("/form-state", handle((*resourcePages).formState)).Name("form-state").Middleware(precognitionThrottle)
 	route.Post("/form-actions/{action}", handle((*resourcePages).formAction)).Name("form-actions")
 	route.Post("/undo/{token}", handle((*resourcePages).undo)).Name("undo")

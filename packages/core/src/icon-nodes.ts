@@ -10,14 +10,28 @@ export function iconNode(name: string): IconNode | undefined {
     return drawings.get(name);
 }
 
-// The drawings that `value` holds beside its names, its resource's among them: a JSON answer, a flash or a notification.
+// The name of an icon in words, without its `custom:`: "Graduation cap" of `graduation-cap`.
+export function iconLabel(name: string): string {
+    const words = name.replace(/^custom:/, '').replaceAll('-', ' ');
+    return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+// The drawings that `value` holds beside its names, its resource's and its entries' among them, and those of the icons
+// that the icon pickers of its form hold: a JSON answer, a flash or a notification.
 export function keepIconNodes(value: unknown): void {
     if (!isObject(value)) return;
-    for (const nodes of [value.iconNodes, value.recordIconNodes]) {
-        if (!isObject(nodes)) continue;
-        for (const [name, node] of Object.entries(nodes)) drawings.set(name, node as IconNode);
-    }
-    keepIconNodes(value.resource);
+    keep(value.iconNodes);
+    keep(value.recordIconNodes);
+    for (const label of childrenOf(value.optionLabels)) if (!Array.isArray(label)) keep(label);
+    childrenOf(value.lazyEntries).forEach(keepIconNodes);
+    for (const nested of [value.resource, value.states, value.content]) keepIconNodes(nested);
+}
+
+const childrenOf = (value: unknown): unknown[] => (isObject(value) ? Object.values(value) : []);
+
+function keep(nodes: unknown): void {
+    if (!isObject(nodes)) return;
+    for (const [name, node] of Object.entries(nodes)) drawings.set(name, node as IconNode);
 }
 
 // Those of a page's own props and of each prop that loads by itself. A renderer calls it before it renders the page.
