@@ -278,10 +278,10 @@ function Placed({
         <>
             {title && (
                 // A word longer than the card breaks at its edge: the cell's inline boxes keep to the title's width
-                // rather than to their longest word.
+                // rather than to their longest word. Beside the actions, a flex row keeps to the room that they leave.
                 <div
                     data-column={title.name}
-                    className="min-w-0 font-medium wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_[data-cell-description]]:line-clamp-1"
+                    className="flex min-w-0 font-medium wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_[data-cell-description]]:line-clamp-1"
                 >
                     {cell(title, record)}
                 </div>
