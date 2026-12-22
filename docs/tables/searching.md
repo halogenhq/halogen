@@ -19,6 +19,8 @@ To add a search box to your [table](index.md), call the :rust[`searchable`]:go[`
 
 The search looks for text anywhere in a value, so "264" finds order 10264. It ignores capital letters and, on most databases, [accents](#accents-and-capital-letters).
 
+Your team may press `/` to go to the search box and `Esc` to empty it.
+
 :rust[Only a column that holds text can be searchable. To search a number or a date, [pass its field to the table](#searching-fields-without-a-column). Your team must then type the whole value.]:go[You may also search numbers and dates. Halogen looks for the typed text inside those values too.]
 
 ## Searching several words
