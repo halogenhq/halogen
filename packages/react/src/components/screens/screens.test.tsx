@@ -313,7 +313,7 @@ describe('a screen in a conversation', () => {
         expect(screen.getByRole('button', { name: /Next/ })).toBeTruthy();
         expect(screen.getByRole('link', { name: 'Open as a page' })).toBeTruthy();
         expect(screen.queryByRole('textbox', { name: 'Search' })).toBeNull();
-        expect(screen.queryByRole('button', { name: 'View' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Display' })).toBeNull();
         expect(screen.queryByRole('button', { name: /^Filters/ })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull();
         expect(screen.queryByRole('link', { name: 'Open the list' })).toBeNull();
@@ -326,7 +326,7 @@ describe('a screen in a conversation', () => {
         await act(() => vi.dynamicImportSettled());
         expect(screen.getByRole('heading', { name: 'To review' }).tagName).toBe('H2');
         expect(screen.getByRole('textbox', { name: 'Search' })).toBeTruthy();
-        expect(screen.getAllByRole('button', { name: 'View' }).length).toBeGreaterThan(0);
+        expect(screen.getAllByRole('button', { name: 'Display' }).length).toBeGreaterThan(0);
         expect(screen.getByRole('button', { name: 'Reset' })).toBeTruthy();
         expect(screen.getAllByRole('link', { name: 'Open the list' }).length).toBeGreaterThan(0);
     });
