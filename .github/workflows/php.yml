@@ -1,0 +1,86 @@
+name: php
+
+# The PHP implementation's jobs, which the workflows that decide when they run call with a round. GitHub lists the
+# jobs of the other rounds as skipped.
+#
+# - `lint` and `test`, the short round, from ci.yml, on the oldest PHP and the versions that composer.lock holds.
+# - `full`, what the full round adds, from full.yml: the oldest versions that composer.json allows, and the latest.
+
+on:
+  workflow_call:
+    inputs:
+      round:
+        description: lint, test or full.
+        type: string
+        required: true
+
+permissions: {}
+
+defaults:
+  run:
+    working-directory: php
+
+jobs:
+  lint:
+    if: inputs.round == 'lint'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-php
+      - run: composer validate --strict
+      - if: ${{ !cancelled() }}
+        run: vendor/bin/pint --test
+      - if: ${{ !cancelled() }}
+        run: vendor/bin/phpstan analyse --no-progress
+      - if: ${{ !cancelled() }}
+        run: composer audit
+
+  test:
+    if: inputs.round == 'test'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-php
+      - run: vendor/bin/pest
+
+  versions:
+    name: versions (${{ matrix.name }})
+    if: inputs.round == 'full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: the oldest on PHP 8.4
+            php: '8.4'
+            lowest: 1
+          - name: the latest on PHP 8.6
+            php: '8.6'
+            lowest: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-php
+        with:
+          php: ${{ matrix.php }}
+      # composer.json resolves for the oldest PHP, and this resolves for the one that runs.
+      - run: |
+          composer config --unset platform.php
+          composer update --no-interaction --no-progress
+        env:
+          COMPOSER_PREFER_LOWEST: ${{ matrix.lowest }}
+      - run: vendor/bin/pest
