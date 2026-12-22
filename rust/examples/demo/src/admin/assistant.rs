@@ -440,12 +440,6 @@ mod tests {
     use super::*;
     use crate::models::Role as Staff;
 
-    fn application() -> laravel::Application {
-        laravel::Application::configure()
-            .for_testing(env!("CARGO_MANIFEST_DIR"))
-            .create()
-    }
-
     fn text_of(events: &[StepEvent]) -> String {
         events
             .iter()
@@ -456,7 +450,7 @@ mod tests {
             .collect()
     }
 
-    #[laravel::test(app = application)]
+    #[laravel::test(app = crate::testing::create)]
     fn a_question_that_the_script_knows_gets_its_first_step(_app: laravel::Application) {
         let events = answer(
             &[Message::user(
@@ -473,7 +467,7 @@ mod tests {
         assert_eq!(response.tool_calls[0].name, "list-records");
     }
 
-    #[laravel::test(app = application)]
+    #[laravel::test(app = crate::testing::create)]
     fn another_question_hears_that_the_assistant_runs_a_script_and_the_questions_that_the_role_may_ask(
         _app: laravel::Application,
     ) {
@@ -510,7 +504,7 @@ mod tests {
         }
     }
 
-    #[laravel::test(app = application)]
+    #[laravel::test(app = crate::testing::create)]
     fn a_declined_proposal_ends_the_script_with_what_ran_and_what_the_user_declined(_app: laravel::Application) {
         let cleared = |declined: [bool; 2]| {
             let step = results(&[(json!({}), declined[0]), (json!({}), declined[1])]);
@@ -523,7 +517,7 @@ mod tests {
         );
     }
 
-    #[laravel::test(app = application)]
+    #[laravel::test(app = crate::testing::create)]
     fn the_closing_words_take_the_plural_form_of_their_count(_app: laravel::Application) {
         let answered = Message {
             role: Role::Assistant,
@@ -544,7 +538,7 @@ mod tests {
         assert_eq!(published(3), "Published the 3 posts that were ready.");
     }
 
-    #[laravel::test(app = application)]
+    #[laravel::test(app = crate::testing::create)]
     fn a_refused_call_ends_the_script_with_what_its_code_means_and_not_its_message(_app: laravel::Application) {
         let refused = |error: Value| {
             let messages = [
@@ -574,7 +568,7 @@ mod tests {
         assert_eq!(refused(json!("not JSON of an error")), "I couldn't do that.");
     }
 
-    #[laravel::test(app = application)]
+    #[laravel::test(app = crate::testing::create)]
     fn a_question_that_the_role_may_not_ask_hears_the_questions_that_it_may(_app: laravel::Application) {
         let asked = [Message::user("Publish the ready ones")];
         let moderator = text_of(&answer(&asked, Staff::Moderator).unwrap());
