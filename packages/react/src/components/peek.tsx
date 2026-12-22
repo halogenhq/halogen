@@ -66,8 +66,9 @@ export function Peek({ url, label, beside, className, children }: Props) {
                 </span>
             ) : (
                 <PopoverTrigger
+                    // The line is the trigger's own, since a value's inner box takes no underline or cuts it.
                     className={cn(
-                        'relative hit-area min-h-6 min-w-0 cursor-default rounded-sm text-start underline decoration-muted-foreground/60 decoration-dotted underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        'relative hit-area min-h-6 min-w-0 cursor-default rounded-sm text-start outline-none before:absolute before:inset-x-0 before:bottom-0.5 before:border-b before:border-dotted before:border-muted-foreground focus-visible:ring-2 focus-visible:ring-ring',
                         className,
                     )}
                     {...trigger}
