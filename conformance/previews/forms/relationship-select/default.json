@@ -1,0 +1,28 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "Select",
+                "relationship": {
+                    "titleAttribute": "name"
+                },
+                "name": "category_id",
+                "label": "Category",
+                "required": true,
+                "default": "1"
+            }
+        ]
+    },
+    "operation": "create",
+    "record": {},
+    "props": {
+        "optionLabels": {
+            "category_id": "Audio"
+        }
+    },
+    "options": {}
+}

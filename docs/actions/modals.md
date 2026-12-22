@@ -52,7 +52,7 @@ If your team should check the record before they decide, show it in the modal wi
 
 ::include[../../go/examples/shop/docs/actions/modals/confirmation/details.go#actions/modals/confirmation-2]{meta='title="admin/details.go"'}
 
-The entries may only read the record's own columns. Relationships and sections that load later don't work here, and the action must run on one record.
+The entries may only read the record's own columns. Relationships, counts and sums of related records and sections that load later don't work here. The action must run on one record.
 
 ### Marking an action as destructive
 
@@ -158,7 +158,7 @@ When a form is taller than the modal, its fields scroll between the heading and 
 
 **Cancel**, the close button and `Escape` still close it.
 
-If you turn on :rust[`unsaved_changes_alerts`]:go[`UnsavedChangesAlerts`] for the panel, Halogen asks before it closes a modal whose fields have changed.
+Halogen asks before it closes a modal whose fields have changed. [Drafts & Autosave](../forms/drafts-and-autosave.md#warning-before-leaving-a-form) shows how to turn the question off.
 
 ## Adding another button to the modal
 

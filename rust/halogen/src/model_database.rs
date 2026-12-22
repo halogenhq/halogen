@@ -211,6 +211,21 @@ pub fn lost_race(error: &laravel::Error) -> bool {
             .is_some_and(|server| server.mysql_errno == Some(1020))
 }
 
+/// Whether a delete failed with `error` because rows of another table still refer to the row.
+pub(crate) fn is_referenced(error: &laravel::Error) -> bool {
+    // The framework classifies no constraint that restricts at once: PostgreSQL 18 reports one with a code of its own,
+    // and SQLite as a trigger's.
+    db::is_foreign_key_violation(error)
+        || error
+            .downcast_ref::<DatabaseError>()
+            .and_then(DatabaseError::as_server_error)
+            .is_some_and(|server| match server.code.as_deref() {
+                Some("23001") => true,
+                Some("1811") => server.message.contains("FOREIGN KEY"),
+                _ => false,
+            })
+}
+
 /// Runs `write` in a transaction on `M`'s connection when `enabled`, so that the queries of the
 /// model's hooks and of the resource's hooks join it, and an error rolls all of them back.
 pub async fn transaction<M: Model, T>(

@@ -502,7 +502,7 @@
             ]
         },
         "SceneProps": {
-            "description": "The page's props beside a scene's schema, each a prop of the page that holds the scene, with the shape that the page's props give it: the entries' URLs, the labels of the options that a select shows, the errors of a failed save, what the form's actions that run on the server are for the user, and the endpoint that a live field sends the form's state to; for a list, what its query applies over the first page and the page size, the groups of its records, the columns of their board, the summaries of its columns, the values of its lazy columns by route key, how many records each tab with a badge keeps, the numbered page that its records are, without its `data`, when they aren't all the records on one page, whether its search engine found more records than the list reads, and the user's saved views of it with whether they may share theirs; for a form that places the user's AI access, its state; and the render hooks' components that the panel shares, which render in the places of the parts that the scene draws.",
+            "description": "The page's props beside a scene's schema, each a prop of the page that holds the scene, with the shape that the page's props give it: the entries' URLs, the URLs of a form's files and of their downloads, the labels of the options that a select shows, the errors of a failed save, what the form's actions that run on the server are for the user, and the endpoint that a live field sends the form's state to; for a list, what its query applies over the first page and the page size, what its custom filters keep, the groups of its records, the columns of their board, the summaries of its columns, the values of its lazy columns by route key, how many records each tab with a badge keeps, the numbered page that its records are, without its `data`, when they aren't all the records on one page, whether its search engine found more records than the list reads, and the user's saved views of it with whether they may share theirs; for a form that places the user's AI access, its state; and the render hooks' components that the panel shares, which render in the places of the parts that the scene draws.",
             "type": "object",
             "properties": {
                 "press": {
@@ -520,6 +520,16 @@
                     "$ref": "../../contract/v1/pages.schema.json#/$defs/ResourcesViewProps/allOf/1/properties/entryUrls",
                     "tsType": "Record<string, string>",
                     "description": "The URLs that the entries link to, by name."
+                },
+                "fileUrls": {
+                    "$ref": "../../contract/v1/pages.schema.json#/$defs/ResourcesEditProps/allOf/1/properties/fileUrls",
+                    "tsType": "FileUrls",
+                    "description": "The URLs of the files that the record's file fields hold."
+                },
+                "downloadUrls": {
+                    "$ref": "../../contract/v1/pages.schema.json#/$defs/ResourcesEditProps/allOf/1/properties/downloadUrls",
+                    "tsType": "FileUrls",
+                    "description": "The URLs that download the files of the record's `downloadable` fields."
                 },
                 "optionLabels": {
                     "$ref": "../../contract/v1/pages.schema.json#/$defs/ResourcesEditProps/allOf/1/properties/optionLabels",
@@ -605,6 +615,11 @@
                     },
                     "additionalProperties": false,
                     "tsType": "Partial<TableQuery>"
+                },
+                "filterIndicators": {
+                    "$ref": "../../contract/v1/pages.schema.json#/$defs/ResourcesIndexProps/allOf/1/properties/filterIndicators",
+                    "tsType": "Record<string, FilterIndicator[]>",
+                    "description": "What the custom filters that the query sets keep, by filter name."
                 },
                 "groups": {
                     "$ref": "../../contract/v1/pages.schema.json#/$defs/ResourcesIndexProps/allOf/1/properties/groups",

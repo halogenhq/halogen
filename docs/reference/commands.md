@@ -24,7 +24,7 @@ To see every option of a command, put `help` before its name:
 laravel help make:halogen-resource
 ```
 
-On a production server, run the same commands with your application's binary, as in :rust[`./halogen-shop halogen:doctor`]:go[`./shop halogen:doctor`].
+On a production server, run the same commands with your application's binary, as in `./shop halogen:doctor`.
 
 :::rust
 Before you have a panel, the commands come with `HalogenServiceProvider`. [Add it to your providers](../getting-started/installation.md) before you install Halogen. Once your application has a panel, the panel brings the same commands.
@@ -98,9 +98,14 @@ laravel make:halogen-user --name "Olivia Martin" --email admin@example.com --ver
 | `--email` | Set the email address. |
 | `--password` | Set the password without a prompt. It then stays in your shell's history. |
 | `--verified` | Mark the email address as verified. :rust[The command has this option only if your user model has]:go[It fails unless your user model has] an `email_verified_at` column. |
+| `--role` and others | Set a column that holds one of your enums, such as `role`. The command asks for it if you leave it out. |
+| `--is-admin` and others | Turn on a boolean column whose name starts with `is_`. |
+| `--force` | Create the user even if no panel lets them in. |
+
+Before it keeps the user, the command asks your panels' [access rules](../users/index.md) whether one of them lets the user in. If none does, it creates nothing and tells you so. You would otherwise have an account that can't log in.
 
 :::rust
-The installer writes this command into your application, so you may change it.
+The installer writes this command into your application, so you may change it. If you add a role to your user later, add it to the command too, or delete the file and run `halogen:install` again.
 :::
 
 ## Writing files
@@ -492,7 +497,6 @@ It writes to `bootstrap/ssr` and keeps an `app.js` of your own. At least one pan
 
 ### Pausing the panel [#halogendown]
 
-:::rust
 The `halogen:down` command shows a maintenance page on every panel, and `halogen:up` brings them back:
 
 ```sh
@@ -508,11 +512,6 @@ laravel halogen:up
 | `--secret` | Choose the secret in that address, from letters, digits, `-` and `_`. |
 
 Opening the address lets that browser through for 12 hours. Your servers need a cache they share, so that all of them see the change. See [releasing a version](../production/deployment.md#pausing-the-panel) for the other steps.
-:::
-
-:::go
-Halogen has no command to show a maintenance page. Take your servers out of the load balancer instead, as described in [releasing a version](../production/deployment.md#pausing-the-panel).
-:::
 
 ## Describing the API [#halogenopenapi]
 

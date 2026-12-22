@@ -88,9 +88,9 @@ pub struct Panel {
     /// Whether the user menu leaves out the theme choice, so that every page has the default theme.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub without_theme_switcher: bool,
-    /// Whether leaving a form with unsaved changes asks first.
+    /// Whether leaving a form with unsaved changes asks nothing first.
     #[serde(default, skip_serializing_if = "components::is_false")]
-    pub unsaved_changes_alerts: bool,
+    pub without_unsaved_changes_alerts: bool,
     /// Whether an item has a badge, which the page then asks for as the optional prop
     /// `navigationBadges`.
     #[serde(default, skip_serializing_if = "components::is_false")]

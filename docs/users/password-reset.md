@@ -73,7 +73,7 @@ Then pass both pages to :rust[`password_reset_pages`]:go[`PasswordResetPages`]. 
 
 ::include[../../go/examples/shop/docs/users-and-access/password-reset/pages/panel.go#users-and-access/password-reset/password-reset-pages]{meta='title="admin/panel.go"'}
 
-Keep the email field on the first page, and both password fields on the second. :rust[The pages can't do their work without them.]:go[Your application doesn't start without them.]
+Keep the email field on the first page, and both password fields on the second. Your application doesn't start without them.
 
 ### Checking the request first
 

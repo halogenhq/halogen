@@ -611,10 +611,6 @@
                     "description": "Whether the navigation shows in the topbar, each group as a menu of its items, rather than in\nthe sidebar, which then opens over the page only below its breakpoint.",
                     "type": "boolean"
                 },
-                "unsavedChangesAlerts": {
-                    "description": "Whether leaving a form with unsaved changes asks first.",
-                    "type": "boolean"
-                },
                 "userMenu": {
                     "$ref": "#/$defs/UserMenu",
                     "description": "The user menu of a logged-in member, or none when the panel has none."
@@ -641,6 +637,10 @@
                 },
                 "withoutTopbar": {
                     "description": "Whether the pages leave out the topbar, whose breadcrumbs then head the page's content.",
+                    "type": "boolean"
+                },
+                "withoutUnsavedChangesAlerts": {
+                    "description": "Whether leaving a form with unsaved changes asks nothing first.",
                     "type": "boolean"
                 }
             },
@@ -1173,7 +1173,7 @@
             ]
         },
         "SubNavigationItem": {
-            "description": "An item of a sub-navigation: one of a record's pages that the user may open, such as its View page,\nits edit page, a page of its own or a page of its related records, or one of a cluster's members\nthat the user may open, a resource's list or a page.",
+            "description": "An item of a sub-navigation: one of a record's pages that the user may open, such as its View page,\nits edit page, a page of its own or a page of its related records, or one of a cluster's members\nthat the user may open, a resource's list or a page. A relation page whose manager is hidden for the\nrecord has no item, and its URL answers `404`.",
             "properties": {
                 "icon": {
                     "$ref": "./icons.schema.json#/$defs/Icon",
@@ -1188,7 +1188,7 @@
                     "type": "string"
                 },
                 "url": {
-                    "description": "The page's URL.",
+                    "description": "The page's URL. A relation page is at its relation's name in kebab-case under the record,\nsuch as `posts/12/post-tags`.",
                     "type": "string"
                 }
             },

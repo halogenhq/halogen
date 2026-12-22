@@ -547,7 +547,6 @@ func (p *panel) storeAccessToken(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	p.dispatchAI(r, ai.AccessTokenCreated{Actor: user, Token: created.ID, Name: created.Name, Grant: created.Grant, ExpiresAt: created.ExpiresAt})
 	mcpURL, err := p.tokenMCPURL(r)
 	if err != nil {
 		return web.Fail(err)
@@ -600,14 +599,13 @@ func (pg *resourcePages) member(r *web.Request) (string, error) {
 // A token that isn't user's is a 404.
 func (p *panel) revokeToken(r *web.Request, user string) *web.Response {
 	id := r.PathValue("token")
-	revoked, err := p.ai.tokens.Revoke(r, p.channelPath(), user, id)
+	revoked, err := p.ai.tokens.Revoke(r, p.channelPath(), auth.ID(r), user, id)
 	if err != nil {
 		return web.Fail(err)
 	}
 	if !revoked {
 		return web.Abort(http.StatusNotFound)
 	}
-	p.dispatchAI(r, ai.AccessTokenRevoked{Actor: auth.ID(r), User: user, Token: id})
 	NewNotification(p.trans(r, "ai.tokens.revoked", nil)).Status(schema.StatusSuccess).send(r)
 
 	return web.Back()

@@ -23,12 +23,13 @@ import {
     type ChartOptions,
     type ChartType,
     type FontSpec,
+    type Scale,
     type ScriptableScaleContext,
     type ScriptableScalePointLabelContext,
     type TooltipModel,
     type TooltipPositionerFunction,
 } from 'chart.js';
-import { color } from 'chart.js/helpers';
+import { color, toFont } from 'chart.js/helpers';
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { ChartFormats } from '@/components/widgets/chart';
 import { useDirection, useTranslator } from '@/lib/i18n';
@@ -193,6 +194,25 @@ function radar({ data, format, look }: ConfigOptions, base: ChartOptions): Chart
 
 const curves = { linear: { tension: 0 }, smooth: { cubicInterpolationMode: 'monotone' }, step: { stepped: 'middle' } };
 
+// Chart.js's default length of a tick's mark, whose room the axis keeps.
+const TICK_LENGTH = 8;
+const TICK_PADDING = 8;
+
+// The axis of horizontal bars takes up to half the chart, which would cut the start of a longer label. The tooltip and
+// the table have it whole.
+export function fittedLabel(this: Pick<Scale, 'ctx' | 'maxWidth'>, label: string, font: Partial<FontSpec>): string {
+    const { ctx } = this;
+    ctx.save();
+    ctx.font = toFont(font).string;
+    const room = this.maxWidth - TICK_LENGTH - 2 * TICK_PADDING;
+    let text = label;
+    for (let end = label.length - 1; end > 0 && ctx.measureText(text).width > room; end--) {
+        text = `${label.slice(0, end).trimEnd()}…`;
+    }
+    ctx.restore();
+    return text;
+}
+
 // Lines, areas and bars over the chart's labels. The value axis sits at the inline start, so a right-to-left page draws
 // its first label on the right. Only the bucket still in progress has a dot, hollow, and a bar of it is paler, as its
 // figure isn't final.
@@ -244,10 +264,14 @@ function cartesian(
         grid: { display: false },
         border: { display: false },
         ticks: {
-            autoSkipPadding: 24,
+            // Labels under each other need less room between them than labels in a row.
+            autoSkipPadding: horizontal ? 2 : 24,
             maxRotation: 0,
-            padding: 8,
-            callback: (value: number | string) => format.label(data.labels[Number(value)]),
+            padding: TICK_PADDING,
+            callback(this: Scale, value: number | string) {
+                const label = format.label(data.labels[Number(value)]);
+                return horizontal ? fittedLabel.call(this, label, labelText(look, Number(value)).font) : label;
+            },
             color: ({ tick }: ScriptableScaleContext) => labelText(look, tick.value).color,
             font: ({ tick }: ScriptableScaleContext) => labelText(look, tick.value).font,
         },

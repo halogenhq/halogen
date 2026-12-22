@@ -114,7 +114,7 @@ A button on the page runs an action with one of these:
 | `POST undo/{id}` | Undoes the last action. |
 | `DELETE undo/{id}` | Gives up the chance to undo it. |
 
-A bulk action takes the form of its modal in `input`, and the rows in one of two ways. Name them in `keys`, with their `versions` if you have them. Or send `all: true` for every row that matches the list, with the ones to leave out in `except`. If you send both, the answer is `400`. The user sees one toast for all the rows.
+A bulk action takes the form of its modal in `input`, and the rows in one of two ways. Name them in `keys`, with their `versions` if you have them. Or send `all: true` for every row that matches the list, with the ones to leave out in `except`, if there are any. If you send both, the answer is `400`. The user sees one toast for all the rows.
 
 An action may make a file. The answer then sends the browser to a signed link that works once. Follow the address that the server gives, and don't build it yourself.
 

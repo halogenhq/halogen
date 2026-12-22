@@ -56,8 +56,9 @@ export function ImageView({ component }: { component: ImagePrime }) {
             loading="lazy"
             className={cn(
                 'max-w-full rounded-md',
-                !component.imageHeight && 'h-auto',
-                !component.imageWidth && 'w-full',
+                // A height alone gives the width by the image's proportions, which a narrow place keeps too.
+                component.imageHeight ? 'object-contain' : 'h-auto',
+                !component.imageWidth && (component.imageHeight ? 'w-auto' : 'w-full'),
             )}
         />
     );

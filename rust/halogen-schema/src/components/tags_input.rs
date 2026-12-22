@@ -27,7 +27,7 @@ pub struct TagsInput {
     pub split_keys: Vec<SplitKey>,
     /// The color of the tags' chips. It defaults to the neutral one.
     pub color: Option<Color>,
-    /// The fewest tags that may be added, when any is.
+    /// The fewest tags to add. An empty list falls short of it too.
     pub min_items: Option<u32>,
     /// The most tags that may be added. The renderer stops taking more once they are.
     pub max_items: Option<u32>,

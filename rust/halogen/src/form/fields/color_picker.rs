@@ -75,7 +75,7 @@ impl<M> ColorPicker<M> {
 
     /// Offers `colors` to choose at once, such as a brand's palette, each as CSS text.
     pub fn swatches<T: Into<String>>(mut self, colors: impl IntoIterator<Item = T>) -> Self {
-        self.spec.swatches = colors.into_iter().map(Into::into).collect();
+        self.spec.swatches.extend(colors.into_iter().map(Into::into));
         self
     }
 

@@ -502,7 +502,7 @@ The panel ships an assistant in core, free, off until the host configures a prov
 - **A standard stream, and a client of our own:** the AI SDK's UI message stream, which is documented for any server and which Laravel's own SDK writes, read by a small client in `@halogenhq/core` that every renderer shares (D57). `useChat` weighs 73 kB gzipped without React itself, has a release most days, and its defaults are what a server-held conversation replaces. AG-UI was the alternative protocol; its React layer is CopilotKit's.
 - **Cost:** a rate limit, a daily token budget and a step limit for each user, with defaults that the host changes.
 
-**The provider layer is the framework's AI SDK where the edition's Laravel has one, and Halogen's own where it doesn't.** Rust answers through `laravel::ai` ([#909](https://github.com/laravel/rust-framework/pull/909), on Laravel for Rust's `0.x` since `7b2ec14`), with one adapter (P56 T56.17). Go keeps one method that streams one step of a model, under the SDK's names, with adapters for Anthropic, OpenAI and every OpenAI-compatible endpoint, until [laravel/go-framework#741](https://github.com/laravel/go-framework/pull/741) merges (U41). The evidence for Halogen's own while an edition waits, read on 2026-12-17:
+**The provider layer is the framework's AI SDK where the edition's Laravel has one without a bug that reaches a user, and Halogen's own elsewhere.** Rust's is `laravel::ai` ([#909](https://github.com/laravel/rust-framework/pull/909), in laravel-rust 0.5.0). Each implementation keeps one method that streams one step of a model, under the SDK's names, with adapters for Anthropic, OpenAI and every OpenAI-compatible endpoint. The evidence for Halogen's own while an edition waits, read on 2026-12-17:
 
 | | Halogen's own | rig-core, and the official SDKs in Go | Waiting for Laravel's |
 |---|---|---|---|
@@ -511,7 +511,7 @@ The panel ships an assistant in core, free, off until the host configures a prov
 | Tests | The frameworks' HTTP fakes see every request | Each library brings an HTTP client of its own | Its own fakes |
 | Cost | Three adapters a language. #909's three are about 2,500 lines of Rust | An adapter for each library all the same | None in Rust, and no Go |
 
-In Rust, one adapter over the SDK replaced the three wires for 0.5 (P56 T56.17, D38), and in Go it does when #741 merges. A host's `.env` keeps its names in both editions, and a provider named in code takes the SDK's types. The run, the approvals, the stream and the storage stay Halogen's: the SDK asks for approval without reading the database, sends the browser what it sends the model, and ends with the connection. The SDK's limits that the assistant meets are upstream asks, listed in P56. Go's provider layer is experimental at 1.0 until #741 (D60).
+In Rust, one adapter over the SDK replaced the three wires (P56 T56.17, D38). The wires came back while [laravel/rust-framework#1304](https://github.com/laravel/rust-framework/issues/1304) and [#1339](https://github.com/laravel/rust-framework/issues/1339) are open (P82 T82.4), and Go's stay for its SDK's bugs (P70 T70.60). A host's `.env` keeps its names in both editions, and a provider named in code takes the SDK's types once its implementation is on it. The run, the approvals, the stream and the storage stay Halogen's: the SDK asks for approval without reading the database, sends the browser what it sends the model, and ends with the connection. The SDK's limits that the assistant meets are upstream asks, listed in P56. Go's provider layer is experimental at 1.0 until #741 (D60).
 
 The assistant meets the specification's "Agent interfaces" (D55) but for its part in a record's discussion, whose answer would have to hold what its least reader may see. That follows P56 in a phase of its own.
 
@@ -788,7 +788,7 @@ D8, D20 and D29 carry it, and D79 adds 1.0.
 On 2026-12-20 the maintainer decided:
 - **0.5.0 ships on Laravel 0.4:** laravel-rust 0.4.0 from crates.io and `go.laravel.com v0.4.0`.
 - **It is cut from a `release/0.5` branch.** `main` stays on Laravel's `0.x`, with its AI SDK.
-- **Rust's assistant in 0.5 calls its providers through Halogen's own AI clients,** for Anthropic, OpenAI and Groq, because laravel-rust 0.4.0 has no AI SDK. `main` keeps P56 T56.17's adapter over `laravel::ai`.
+- **Rust's assistant in 0.5 calls its providers through Halogen's own AI clients,** for Anthropic, OpenAI and Groq, because laravel-rust 0.4.0 has no AI SDK. `main` kept P56 T56.17's adapter over `laravel::ai` until 2026-12-22, and has Halogen's own clients while [laravel/rust-framework#1304](https://github.com/laravel/rust-framework/issues/1304) and [#1339](https://github.com/laravel/rust-framework/issues/1339) are open (P82 T82.4).
 - **Halogen 0.6.0 moves to Laravel 0.5.**
 
 Why: the maintainer wants the features out without waiting for an unscheduled Laravel 0.5. A build on 0.4.0 fails only on `laravel::ai` in Rust, and on one IPv6 helper in Go.
@@ -1031,6 +1031,17 @@ Amends:
 
 - **D89:** its budgets, its feature-page template, its thirteen sections, its collapsed blocks for edge cases and its refusal of a heading and a demo per setter go. One source per page, no redirects, one upgrade guide per minor, and both branches stay. The upgrade guides move to `prologue/upgrade`.
 
+### D91: Halogen 0.7 on Laravel 1.0, and 1.0 after outside use
+
+On 2026-12-22 the maintainer decided:
+- **Halogen 0.7.0 is the release on Laravel 1.0.** It ships as soon as Laravel tags 1.0. If more Laravel minors come first, each takes a Halogen minor (D83), and the number moves.
+- **Halogen 1.0 has its own date.** It follows a release candidate held for four weeks and an application by somebody else in each language.
+- **Laravel PHP is next.** P78 starts once 0.6.0 is out, beside the port to Laravel 1.0 and the work on features.
+
+Why: Laravel targets its stable release for January 2027, before Halogen has users who could show that its API holds. Reviewers name haste as their first doubt, and a 1.0 on the same day would confirm it. A host on Laravel 1.0 still needs a Halogen at once, which a 0.x can give.
+
+Amends D79, whose first point tied Halogen's 1.0 to Laravel's, and D85's order for PHP, which had no date.
+
 ## Frontend and tooling
 
 ### D4: Lint and format with Oxc
@@ -1185,6 +1196,8 @@ Amends:
 Halogen's soft deletes are an opt-in of its own (`soft_deletes = Post::deleted_at`, P37), built on the model's typed update and an `is_null` filter, all public API. Neither edition's models have them, and upstream closed the pull requests that added them (laravel-rust's #387, #399 and #578, U6; Laravel for Go's #213 and #442), so Halogen's are permanent in both (D38). Go declares the column with a field pointer, as every Go builder does (D7).
 
 ### D79: v1 complete, and 1.0 with Laravel's
+
+Its first point is replaced by [D91](#d91-halogen-07-on-laravel-10-and-10-after-outside-use).
 
 On 2026-12-16 the maintainer decided:
 - **Halogen 1.0 ships with Laravel 1.0.** The gate (D8) marks v1 complete when the must-v1 set is done and verified. The Halogen release at the gate names the Laravel minor of the day as its requirement (D75, D83).

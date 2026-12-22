@@ -36,6 +36,7 @@ use crate::entries::infolist::InfolistSpec;
 use crate::events::FieldChange;
 use crate::export::{Export, ExportRequest, QueuedExport};
 use crate::form::{Field, FieldAccess, FormSpec};
+use crate::global_search::SearchText;
 use crate::i18n::Label;
 use crate::import::{ImportedRow, Importer, QueuedImport};
 use crate::macro_support::FormActionEntry;
@@ -804,20 +805,6 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         Box::pin(async move { Ok(keys.to_vec()) })
     }
 
-    /// The options of the relationship select on `field`: at most
-    /// [`OPTIONS_LIMIT`](crate::form::OPTIONS_LIMIT) of the records of `related`, the related
-    /// model's resource, that the select's [`RecordOptions`] find for `search`, without the record
-    /// whose route key is `record` when the select ignores the record being edited. None when
-    /// `field` isn't a relationship select.
-    fn relationship_options<'a>(
-        &'a self,
-        user: &'a U,
-        field: &'a str,
-        related: &'a dyn Resource<U>,
-        search: Option<&'a str>,
-        record: Option<&'a str>,
-    ) -> BoxFuture<'a, Vec<schema::SelectOption>>;
-
     /// The options of the records of `related` whose keys are `values`, the values of the relationship
     /// field `field`, among those that the field offers to `user`, or to a guest, which one `in (..)` query reads: for
     /// each value, in order, its record's option, or none when there is no such record. Each is none when `field` isn't
@@ -1098,16 +1085,21 @@ pub trait ResourceAuthorization<U>: Send + Sync + Sealed {
 
     /// Whether the resource has a create page, whose URL is a `404` without one. Every resource has
     /// one but a simple resource, which creates in its list's modal, a registration whose
-    /// [`ResourceConfiguration`](crate::ResourceConfiguration) creates no records, and a store-backed
-    /// resource whose store doesn't create (see [`StorePages`](crate::store::declaration::StorePages)).
+    /// [`ResourceConfiguration`](crate::ResourceConfiguration) creates no records, and one that leaves
+    /// it out with `without_create_page`.
     fn has_create_page(&self) -> bool {
         true
     }
 
     /// Whether the resource has a View page, whose URL is a `404` without one. Every resource has one
-    /// but a store-backed resource that leaves it out (see [`StorePages`](crate::store::declaration::StorePages)).
-    /// The HTTP API and the MCP server read a record without it, as the policy lets them.
+    /// but one that leaves it out with `without_view_page`. The HTTP API and the MCP server read a record without it, as the policy lets them.
     fn has_view_page(&self) -> bool {
+        true
+    }
+
+    /// Whether the resource has an edit page, whose URL and save are a `404` without one. A simple
+    /// resource has one in its list's modal.
+    fn has_edit_page(&self) -> bool {
         true
     }
 
@@ -1520,7 +1512,11 @@ pub trait ResourceGlobalSearch<U>: Send + Sync + Sealed {
     /// lets `user` `view` or `update`, linked to its View page, or else its Edit page, unless the
     /// resource's `global_search_result_url` gives another. A nested resource finds none here: its
     /// records are found under their parent records, through [`search_nested`](Self::search_nested).
-    fn search<'a>(&'a self, user: &'a U, search: &'a str) -> BoxFuture<'a, Option<schema::GlobalSearchResultGroup>>;
+    fn search<'a>(
+        &'a self,
+        user: &'a U,
+        search: SearchText<'a>,
+    ) -> BoxFuture<'a, Option<schema::GlobalSearchResultGroup>>;
 
     /// The records that `search` finds for `user` as [`search`](Self::search) finds them, for a
     /// nested resource whose parent records are those of `parent`, the panel's resource of its
@@ -1530,7 +1526,7 @@ pub trait ResourceGlobalSearch<U>: Send + Sync + Sealed {
     fn search_nested<'a>(
         &'a self,
         user: &'a U,
-        search: &'a str,
+        search: SearchText<'a>,
         parent: &'a dyn Resource<U>,
     ) -> BoxFuture<'a, Option<schema::GlobalSearchResultGroup>> {
         let _ = (user, search, parent);
@@ -1544,7 +1540,7 @@ pub trait ResourceGlobalSearch<U>: Send + Sync + Sealed {
     fn search_records<'a>(
         &'a self,
         user: &'a U,
-        search: &'a str,
+        search: SearchText<'a>,
         withheld: &'a [&'static str],
     ) -> BoxFuture<'a, Vec<FoundRecord>> {
         let _ = (user, search, withheld);
@@ -1596,11 +1592,6 @@ pub trait ResourceDevelopment<U>: Send + Sync + Sealed {
 
     /// The panel's user whose key is `key`, or none when the users' type isn't a model.
     fn find_user<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Option<U>>;
-
-    /// Whether the resource has an edit page, unless it is simple.
-    fn has_edit_page(&self) -> bool {
-        true
-    }
 }
 
 /// The discussion that each record of a resource has on its View and edit pages.

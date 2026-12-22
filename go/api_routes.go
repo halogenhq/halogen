@@ -14,6 +14,7 @@ import (
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/httpapi"
+	"halogenhq.dev/halogen/internal/maintenance"
 	"halogenhq.dev/halogen/internal/oauth"
 	"halogenhq.dev/halogen/schema"
 )
@@ -59,6 +60,7 @@ func (p *panel) apiRoutes(route *routing.Router) {
 	api := routes.Middleware(
 		web.MiddlewareFunc(httpapi.Problems),
 		middleware.ThrottlePerMinute(apiPerNetwork).WithBucket("halogen.api"),
+		web.MiddlewareFunc(maintenance.Report),
 		web.MiddlewareFunc(p.authenticateAPI),
 	).Limits(web.Limits{Body: programBody, Fields: web.NoLimit})
 	// Named at its root, which an OAuth token of a tenant's API is bound to.

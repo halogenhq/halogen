@@ -11,7 +11,6 @@ import (
 
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -65,8 +64,8 @@ func Drafts() *Resource[models.Post] {
 				form.NewTextInput(&p.Title).Required().MaxLength(255).Autofocus(),
 				form.NewToggleButtons(&p.Stage).
 					EnumOptions(starts...).
-					Colors(stageColors()).
-					Icons(stageIcons()).
+					EnumColors(starts...).
+					EnumIcons(starts...).
 					Default(models.StagePitch).
 					Grouped().
 					HiddenOn(schema.OperationEdit),
@@ -81,7 +80,7 @@ func Drafts() *Resource[models.Post] {
 		Table(func(p *models.Post) *table.Table {
 			return table.New(
 				table.NewTextColumn(&p.Title).Description(&p.Excerpt).Searchable().Sortable().CardTitle(),
-				table.NewTextColumn(&p.Stage).Badge().Labels(stageLabels()...).Colors(stageValueColors()...).CardBadge(),
+				table.NewTextColumn(&p.Stage).Badge().EnumLabels(workflow...).EnumColors(workflow...).CardBadge(),
 				table.NewTextColumn(&p.UpdatedAt).Label("Updated").Since().Sortable().CardMeta(),
 			).DefaultSort(&p.UpdatedAt, table.SortDirectionDesc)
 		}).
@@ -122,40 +121,4 @@ func uniqueSlug(ctx context.Context, post *models.Post) error {
 	return nil
 }
 
-func stageColors() map[string]schema.Color {
-	colors := map[string]schema.Color{}
-	for _, stage := range starts {
-		colors[string(stage)] = stage.Color()
-	}
-
-	return colors
-}
-
-func stageIcons() map[string]schema.Icon {
-	icons := map[string]schema.Icon{}
-	for _, stage := range starts {
-		icons[string(stage)] = stage.Icon()
-	}
-
-	return icons
-}
-
 var workflow = []models.Stage{models.StagePitch, models.StageDraft, models.StageInReview, models.StageReady}
-
-func stageLabels() []i18n.ValueLabel {
-	labels := make([]i18n.ValueLabel, len(workflow))
-	for i, stage := range workflow {
-		labels[i] = table.ValueLabel(string(stage), stage.Label())
-	}
-
-	return labels
-}
-
-func stageValueColors() []schema.ValueColor {
-	colors := make([]schema.ValueColor, len(workflow))
-	for i, stage := range workflow {
-		colors[i] = table.ValueColor(string(stage), stage.Color())
-	}
-
-	return colors
-}

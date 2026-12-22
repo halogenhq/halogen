@@ -1,4 +1,5 @@
-import { Suspense as ReactSuspense, useLayoutEffect, type SuspenseProps } from 'react';
+import { Suspense as ReactSuspense, useLayoutEffect, type ReactNode, type SuspenseProps } from 'react';
+import { PartBoundary } from '@/components/error-boundary';
 import { useIsHydrated } from '@/hooks/use-hydrated';
 
 let loading = 0;
@@ -18,25 +19,30 @@ export function Loading() {
 }
 
 // Every boundary of the renderer is this one, whose fallback counts as loading, so that the page knows when everything
-// it draws has loaded (`whenLoaded`).
-export function Suspense({ fallback, ...props }: SuspenseProps) {
+// it draws has loaded (`whenLoaded`). `failed` shows in place of the notice of a part whose code didn't load, where a
+// notice has no room.
+type Props = SuspenseProps & { failed?: ReactNode };
+
+export function Suspense({ fallback, failed, ...props }: Props) {
     return (
-        <ReactSuspense
-            fallback={
-                <>
-                    {fallback}
-                    <Loading />
-                </>
-            }
-            {...props}
-        />
+        <PartBoundary failed={failed}>
+            <ReactSuspense
+                fallback={
+                    <>
+                        {fallback}
+                        <Loading />
+                    </>
+                }
+                {...props}
+            />
+        </PartBoundary>
     );
 }
 
 // For what only a browser draws, such as an editor: the server's page holds `fallback` in its place, and loads none of
 // its code.
-export function BrowserSuspense({ fallback, ...props }: SuspenseProps) {
-    if (useIsHydrated()) return <Suspense fallback={fallback} {...props} />;
+export function BrowserSuspense({ fallback, failed, ...props }: Props) {
+    if (useIsHydrated()) return <Suspense fallback={fallback} failed={failed} {...props} />;
     return (
         <>
             {fallback}

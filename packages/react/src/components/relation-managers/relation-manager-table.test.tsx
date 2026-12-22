@@ -12,8 +12,8 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-const create = { type: 'action', name: 'create', isBuiltin: true, color: null } as unknown as Action;
-const attach = { type: 'action', name: 'attach', isBuiltin: true } as unknown as Action;
+const create = { type: 'action', name: 'create', label: 'New tag', isBuiltin: true, color: null } as unknown as Action;
+const attach = { type: 'action', name: 'attach', label: 'Attach', isBuiltin: true } as unknown as Action;
 
 const query: TableQuery = {
     search: null,

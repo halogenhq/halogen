@@ -66,7 +66,12 @@ export function useActionRunner({ slug, resourceUrl, deepLinks, uploads, default
     const modal =
         shared &&
         (opened.action.inModal ? (
-            <ViewModal {...shared} resourceUrl={resourceUrl} recordKey={opened.options.key ?? ''} />
+            <ViewModal
+                {...shared}
+                action={opened.action}
+                resourceUrl={resourceUrl}
+                recordKey={opened.options.key ?? ''}
+            />
         ) : (
             <ActionModal
                 action={opened.action}

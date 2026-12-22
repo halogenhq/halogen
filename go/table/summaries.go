@@ -15,6 +15,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/messages"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -68,7 +69,8 @@ func (s *summarizer[S]) summary() summary {
 	return s.s
 }
 
-// Sum is the sum of a number column's values, 0 without any.
+// Sum is the sum of a number column's values, 0 without any, and exact for a
+// numeric.Decimal.
 type Sum struct{ summarizer[*Sum] }
 
 // NewSum returns the sum of the column's values.
@@ -79,7 +81,8 @@ func NewSum() *Sum {
 	return s
 }
 
-// Average is the average of a number column's values that aren't empty.
+// Average is the average of a number column's values that aren't empty. For a
+// numeric.Decimal it has the values' scale, with a tie rounded away from zero.
 type Average struct{ summarizer[*Average] }
 
 // NewAverage returns the average of the column's values.
@@ -296,7 +299,9 @@ func (c *IconColumn) bindSummaries(field bind.Field, values []jsontext.Value) ([
 }
 
 func isNumber(t reflect.Type) bool {
-	return isInteger(t) || t.Kind() == reflect.Float32 || t.Kind() == reflect.Float64
+	_, ok := rows.KindOf(t)
+
+	return ok
 }
 
 func isInteger(t reflect.Type) bool {

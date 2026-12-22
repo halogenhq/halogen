@@ -5,9 +5,7 @@ import (
 
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
-	"halogenhq.dev/halogen/table"
 
 	"demo/models"
 	"demo/policies"
@@ -25,7 +23,7 @@ func postInfolist(p *models.Post) *entries.Infolist {
 		// rather than down it.
 		form.NewGrid().Columns(3).ColumnSpanFull().Schema(
 			entries.NewRelationshipTextEntry(&p.User, "name").Label("Author").SuffixAction[ChangeAuthor](),
-			entries.NewTextEntry(&p.Stage).Badge().Labels(stageLabels()...).Colors(stageValueColors()...),
+			entries.NewTextEntry(&p.Stage).Badge().EnumLabels(workflow...).EnumColors(workflow...),
 			entries.NewRelationshipTextEntry(&p.Tags, "handle").
 				Label("Tags").
 				Badge().
@@ -36,9 +34,9 @@ func postInfolist(p *models.Post) *entries.Infolist {
 			entries.NewIconEntry(&p.Published).Boolean(),
 			// The lock or the globe beside Private or Public.
 			entries.NewIconEntry(&p.Visibility).
-				Icons(visibilityIcons()...).
-				Colors(visibilityColors()...).
-				Labels(visibilityLabels()...),
+				EnumIcons(visibilities...).
+				EnumColors(visibilities...).
+				EnumLabels(visibilities...),
 		),
 		entries.NewTextEntry(&p.Excerpt).LineClamp(3).Placeholder("No excerpt yet").ColumnSpanFull(),
 		// The server sanitizes the article, so a <script> that reached the
@@ -46,6 +44,7 @@ func postInfolist(p *models.Post) *entries.Infolist {
 		// signed URLs.
 		entries.NewTextEntry(&p.Content).
 			HTML().
+			CustomBlock(meetupCard).
 			FileAttachmentsDisk("local").
 			Label("Article").
 			Placeholder("Not written yet").
@@ -104,32 +103,3 @@ func words(_ context.Context, post *models.Post) any {
 
 // In the order the form offers them.
 var visibilities = []models.Visibility{models.VisibilityPublic, models.VisibilityMembers, models.VisibilityPrivate}
-
-func visibilityIcons() []schema.ValueIcon {
-	icons := map[models.Visibility]schema.Icon{models.VisibilityPublic: schema.IconGlobe, models.VisibilityMembers: schema.IconUsers, models.VisibilityPrivate: schema.IconLock}
-	shown := make([]schema.ValueIcon, len(visibilities))
-	for i, visibility := range visibilities {
-		shown[i] = table.ValueIcon(string(visibility), icons[visibility])
-	}
-
-	return shown
-}
-
-func visibilityColors() []schema.ValueColor {
-	colors := map[models.Visibility]schema.Color{models.VisibilityPublic: schema.ColorSuccess, models.VisibilityMembers: schema.ColorInfo, models.VisibilityPrivate: schema.ColorGray}
-	shown := make([]schema.ValueColor, len(visibilities))
-	for i, visibility := range visibilities {
-		shown[i] = table.ValueColor(string(visibility), colors[visibility])
-	}
-
-	return shown
-}
-
-func visibilityLabels() []i18n.ValueLabel {
-	shown := make([]i18n.ValueLabel, len(visibilities))
-	for i, visibility := range visibilities {
-		shown[i] = table.ValueLabel(string(visibility), visibility.Label())
-	}
-
-	return shown
-}

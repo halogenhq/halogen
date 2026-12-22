@@ -234,6 +234,22 @@ describe("a screen's page", () => {
         );
     });
 
+    it('lets a user who may no longer share a screen stop sharing it, and share none', async () => {
+        const patch = vi.spyOn(router, 'patch').mockImplementation(() => {});
+        const { panel } = usePage().props;
+        onPage(undefined, { panel: { ...panel, assistant: { ...panel.assistant, canShareScreens: false } } });
+        const { unmount } = render(<ScreenActions saved={{ ...saved, shared: true }} />);
+        fireEvent.click(screen.getByRole('button', { name: 'More' }));
+        fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Share with the team' }));
+        expect(patch).toHaveBeenCalledWith('/admin/screens/s1', { shared: false }, expect.anything());
+        unmount();
+
+        render(<ScreenActions saved={saved} />);
+        fireEvent.click(screen.getByRole('button', { name: 'More' }));
+        await screen.findByRole('menuitemcheckbox', { name: 'Pin to the sidebar' });
+        expect(screen.queryByRole('menuitemcheckbox', { name: 'Share with the team' })).toBeNull();
+    });
+
     it("gives its owner the share, the pin, the title and the delete, and another user's a copy of it", async () => {
         const patch = vi.spyOn(router, 'patch').mockImplementation(() => {});
         const { unmount } = render(<ScreenActions saved={saved} />);

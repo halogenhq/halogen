@@ -115,7 +115,7 @@ You may set the shortest and longest text using :rust[`min_length`]:go[`MinLengt
 
 The :rust[`alpha_dash`]:go[`AlphaDash`] method accepts letters, numbers, dashes and underscores. This keeps spaces and symbols out of a product code:
 
-::include[../../rust/examples/shop/docs/forms/src/validation.rs#forms/validation/characters]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/forms/src/validation.rs#forms/validation/characters]{meta='title="src/admin/resources/products.rs" preview="An SKU input holding AUD-1001, which takes letters, numbers, dashes and underscores."'}
 
 ::include[../../go/examples/shop/docs/forms/validation/admin/products.go#forms/validation/characters]{meta='title="admin/products.go"'}
 

@@ -194,6 +194,43 @@ async fn a_writer_creates_edits_and_deletes_their_posts_and_tags_them(app: Appli
 }
 
 #[laravel::test]
+async fn a_post_written_under_a_staff_record_never_takes_another_posts_address(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let owner = staff(Role::Author).await?;
+    draft(&owner, "Taken").await?;
+    let kept = draft(&owner, "Kept").await?;
+    let posts = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .relation_manager::<StaffResource, PostsRelationManager>(owner.id);
+    let from = format!("/admin/forge/staff/{}/edit?relation=posts", owner.id);
+    let taken = || FormData::new().set(Post::title, "Taken").set(Post::stage, Stage::Draft);
+    let refused = r#"Another post already has the address "taken". Choose another title."#;
+
+    posts
+        .store(taken())
+        .acting_as_past_challenge(&owner)
+        .from(&from)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Danger, refused);
+    posts
+        .update(kept.id, taken())
+        .acting_as_past_challenge(&owner)
+        .from(&from)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Danger, refused);
+    assert_eq!(Post::query().filter(Post::slug.eq("taken")).count().await?, 1);
+    assert_eq!(Post::find_or_fail(kept.id).await?.slug, "kept");
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_contributor_files_no_post_in_a_category_they_cant_list(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     // Contributors list no categories, so a category that their Posts manager's select would never

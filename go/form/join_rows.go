@@ -134,6 +134,7 @@ func (j *joinRows) select_(key any) *Select {
 			related:      j.related.Type(),
 			exists:       j.exists,
 			options:      records.Options,
+			page:         records.Page,
 			labels:       records.Labels,
 			holds:        records.Holds,
 			records:      &records,

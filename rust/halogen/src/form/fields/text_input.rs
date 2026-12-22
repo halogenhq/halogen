@@ -288,7 +288,7 @@ impl<M, V, S> TextInput<M, V, S> {
     where
         V: Text,
     {
-        self.spec.datalist = suggestions.into_iter().map(Into::into).collect();
+        self.spec.datalist.extend(suggestions.into_iter().map(Into::into));
         self
     }
 

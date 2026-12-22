@@ -45,8 +45,8 @@ func OrderList() *Resource[models.Order] {
 				form.NewSection("Status").WithoutGrow().Schema(
 					form.NewToggleButtons(&o.Status).
 						EnumOptions(models.OrderStatuses...).
-						Colors(buttonColors(models.OrderStatuses)).
-						Icons(buttonIcons(models.OrderStatuses)).
+						EnumColors(models.OrderStatuses...).
+						EnumIcons(models.OrderStatuses...).
 						Default(models.OrderStatusPending).
 						Columns(1),
 					form.NewDateTimePicker(&o.ShippedAt),
@@ -67,8 +67,8 @@ func OrderList() *Resource[models.Order] {
 					Searchable(),
 				table.NewTextColumn(&o.Status).
 					Badge().
-					Labels(statusLabels(models.OrderStatuses)...).
-					Colors(statusColors(models.OrderStatuses)...).
+					EnumLabels(models.OrderStatuses...).
+					EnumColors(models.OrderStatuses...).
 					IconFunc(func(o *models.Order) schema.Icon { return o.Status.Icon() }).
 					Sortable(),
 				table.NewCountTextColumn(&o.Items).Label("Items"),

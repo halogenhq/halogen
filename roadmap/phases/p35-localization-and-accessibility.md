@@ -1,6 +1,6 @@
 # P35: Localization and accessibility
 
-- **Status:** in progress
+- **Status:** done
 - **Reopened:** on 2026-12-04 by the v1 audit (`roadmap/research/v1-audit-2026-12-04.md`); its additions are T35.4–T35.5, and the earlier tasks stay done. Reopened again on 2026-12-05 by D55 (`roadmap/research/filament-spec-2026-12-05.md`); its additions are T35.6–T35.7. Reopened on 2026-12-19 by D82; its addition is T35.10. Reopened on 2026-12-22 by Laravel's own localization (`roadmap/research/laravel-localization-2026-12-22.md`); its additions are T35.12–T35.15.
 - **Effort:** 6.5 d (+3 d for the v1 audit additions, +4 d for the D55 additions)
 - **Source:** `roadmap/research/filament-parity-2026-12-02.md`; `roadmap/research/rust-first-differentiators-2026-12-02.md` (T35.3)

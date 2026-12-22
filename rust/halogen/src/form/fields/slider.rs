@@ -6,7 +6,7 @@ use schemars::Schema;
 use serde_json::{Value, json};
 
 use crate::form::word;
-use crate::form::{Field, FormValue, RuleKind, field};
+use crate::form::{Field, FormValue, RuleKind, SchemaError, field};
 use crate::model_column::{ModelColumn, SliderValue};
 use crate::schema;
 
@@ -111,6 +111,12 @@ pub(crate) fn json_bound(bound: f64) -> Value {
 impl SliderSpec {
     fn settle_json_bounds(&mut self) {
         let [min, max] = *self.bounds.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        self.field
+            .set_option_problem((min >= max).then(|| SchemaError::EmptySlider {
+                field: [self.field.name()],
+                min: min.to_string(),
+                max: max.to_string(),
+            }));
         let (min, max) = (json_bound(min), json_bound(max));
         let rules = self.field.rules_mut();
         if !self.range {
@@ -240,6 +246,16 @@ mod tests {
         assert_eq!(
             errors(&form, "views", json!(55)),
             ["The volume field must be between 10 and 50."]
+        );
+    }
+
+    #[test]
+    fn a_slider_with_nowhere_to_slide_is_a_problem_whichever_bound_comes_first() {
+        let check = |slider: Slider<Post, _>| Form::<Post>::new().components((slider,)).spec.check(&[]);
+        assert_eq!(check(Slider::new(Post::VIEWS).min_value(150).max_value(200)), Ok(()));
+        assert_eq!(
+            check(Slider::new(Post::VIEWS).min_value(100)).unwrap_err().to_string(),
+            "`views` slides from 100 to 100: set a `min_value` below its `max_value`"
         );
     }
 

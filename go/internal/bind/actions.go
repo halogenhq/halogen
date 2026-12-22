@@ -153,9 +153,6 @@ func NewBuiltinAction(builtin Builtin, kind ActionKind) *Action {
 	case BuiltinCreate:
 		action.Schema.Icon = schema.IconPlus
 	case BuiltinReplicate:
-		// The naming rule's label, as an action of the host's has, which
-		// the catalog has no key for.
-		action.LabelKey, action.Schema.Label = "", "Replicate"
 		action.Schema.Icon, action.Schema.RequiresConfirmation = schema.IconCopy, true
 	case BuiltinAttach, BuiltinAssociate:
 		action.Schema.Icon = schema.IconLink
@@ -430,6 +427,9 @@ type FormAction struct {
 	// Denied is how the page shows the action to a user whom its Authorize
 	// denies.
 	Denied Denied
+	// DeniedMessage returns what a tooltip or a toast of a denial shows for a
+	// policy that denies without a message, in the locale of ctx, or "".
+	DeniedMessage func(ctx context.Context) string
 	// Section is the built-in that the action is in a section's footer, the
 	// one that saves the section alone.
 	Section schema.SectionAction

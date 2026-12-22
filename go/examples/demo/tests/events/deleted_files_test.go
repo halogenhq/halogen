@@ -157,6 +157,26 @@ func TestTheAPIAndAnAIClientTakeThePhotosToo(t *testing.T) {
 	public.AssertMissing(second)
 }
 
+func TestTheAPIAndAnAIClientAreToldThatMeetupsUseTheHall(t *testing.T) {
+	client := tests.New(t, laraveltest.OptionFunc(withHalls))
+	staff := tests.Staff(t, client.Context(), models.RoleAdmin)
+	hall := withPhotos(t, client, "Hue Hall")
+	meetup := models.Meetup{Title: "Go Hue", VenueID: &hall.ID, StartsAt: time.Now()}
+	if err := model.Create(client.Context(), &meetup); err != nil {
+		t.Fatal(err)
+	}
+
+	halogentest.NewAPI(t, client, "estate", "/estate/api", staff).Scopes(ai.ScopeRead, ai.ScopeDelete).
+		WithHeader("If-Match", "*").Delete("halls", hall.ID).
+		AssertStatus(409).AssertJSONPath("detail", "Still in use by other records, so it can't be deleted.")
+
+	mcp := halogentest.NewMCP(t, client, "estate", "/estate/mcp", staff).Scopes(ai.ScopeRead, ai.ScopeDelete)
+	mcp.Accept(mcp.Tool("delete-record", map[string]any{"resource": "halls", "key": hall.ID})).AssertToolError("refused")
+	if _, err := model.Find[models.Venue](client.Context(), hall.ID); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestAPhotoThatTheDiskKeepsIsNamedInTheActivityLog(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()

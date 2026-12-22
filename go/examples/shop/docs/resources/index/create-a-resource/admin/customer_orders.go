@@ -44,12 +44,12 @@ func CustomerOrders() *halogen.RelationManager[models.Customer, models.Order, mo
 			return table.New(
 				table.NewTextColumn(&r.ID).Label("ID").Sortable(),
 				table.NewTextColumn(&r.Number).Searchable().Sortable(),
-				table.NewTextColumn(&r.Status).Badge().Sortable().Labels(
-					table.ValueLabel(models.OrderStatusPending, models.OrderStatusPending.Label()),
-					table.ValueLabel(models.OrderStatusProcessing, models.OrderStatusProcessing.Label()),
-					table.ValueLabel(models.OrderStatusShipped, models.OrderStatusShipped.Label()),
-					table.ValueLabel(models.OrderStatusDelivered, models.OrderStatusDelivered.Label()),
-					table.ValueLabel(models.OrderStatusCancelled, models.OrderStatusCancelled.Label()),
+				table.NewTextColumn(&r.Status).Badge().Sortable().EnumLabels(
+					models.OrderStatusPending,
+					models.OrderStatusProcessing,
+					models.OrderStatusShipped,
+					models.OrderStatusDelivered,
+					models.OrderStatusCancelled,
 				),
 				table.NewTextColumn(&r.Total).Numeric(2).Sortable(),
 				table.NewTextColumn(&r.ShippingCountry).Searchable().Sortable(),
@@ -58,10 +58,10 @@ func CustomerOrders() *halogen.RelationManager[models.Customer, models.Order, mo
 				table.NewTextColumn(&r.CreatedAt).DateTime().Sortable().ToggleableHiddenByDefault(),
 				table.NewTextColumn(&r.UpdatedAt).DateTime().Sortable().ToggleableHiddenByDefault(),
 				table.NewTextColumn(&r.LockVersion).Numeric(0).Sortable(),
-				table.NewTextColumn(&r.ShippingMethod).Badge().Sortable().Labels(
-					table.ValueLabel(models.ShippingMethodStandard, models.ShippingMethodStandard.Label()),
-					table.ValueLabel(models.ShippingMethodExpress, models.ShippingMethodExpress.Label()),
-					table.ValueLabel(models.ShippingMethodPickup, models.ShippingMethodPickup.Label()),
+				table.NewTextColumn(&r.ShippingMethod).Badge().Sortable().EnumLabels(
+					models.ShippingMethodStandard,
+					models.ShippingMethodExpress,
+					models.ShippingMethodPickup,
 				),
 				table.NewIconColumn(&r.GiftWrap).Boolean().Sortable(),
 				table.NewTextColumn(&r.DeliverAfter).Sortable(),

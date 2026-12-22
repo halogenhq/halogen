@@ -31,8 +31,8 @@ type CheckboxList struct {
 	disabledFor    func(ctx context.Context, value string) bool
 	bulkToggleable bool
 	searchable     bool
-	minItems       int
-	maxItems       int
+	minItems       *int
+	maxItems       *int
 	processing     int
 	relationship   func(probe *bind.Probe) (linked, error)
 	titleColumn    string
@@ -123,7 +123,7 @@ func (c *CheckboxList) Options(options ...SelectOption) *CheckboxList {
 
 // EnumOptions adds an option for each of values, such as each constant of
 // an enum type, labelled by their Label method.
-func (c *CheckboxList) EnumOptions[E Labeled[T], T i18n.Words](values ...E) *CheckboxList {
+func (c *CheckboxList) EnumOptions[E i18n.Labeled[T], T i18n.Words](values ...E) *CheckboxList {
 	for _, value := range values {
 		c.options = append(c.options, enumOption(value, &c.optionKeys))
 	}
@@ -280,16 +280,16 @@ func (c *CheckboxList) DisabledOptionsFunc(disabled func(ctx context.Context, va
 	return c
 }
 
-// MinItems requires at least count options checked, when any is.
+// MinItems requires at least count options checked.
 func (c *CheckboxList) MinItems(count int) *CheckboxList {
-	c.minItems = count
+	c.minItems = new(count)
 
 	return c
 }
 
 // MaxItems lets the user check at most count options.
 func (c *CheckboxList) MaxItems(count int) *CheckboxList {
-	c.maxItems = count
+	c.maxItems = new(count)
 
 	return c
 }
@@ -350,11 +350,11 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 	var own []validation.Rule
 	own = append(own, itemsCap{max: c.processing})
 	own = append(own, rule.List)
-	if c.minItems > 0 {
-		own = append(own, rule.Min(c.minItems))
+	if c.minItems != nil {
+		own = append(own, rule.Min(*c.minItems))
 	}
-	if c.maxItems > 0 {
-		own = append(own, rule.Max(c.maxItems))
+	if c.maxItems != nil {
+		own = append(own, rule.Max(*c.maxItems))
 	}
 	switch {
 	case loads:
@@ -368,6 +368,9 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 	}
 	resolved, err := c.resolve(probe, own...)
 	if err != nil {
+		problems = append(problems, err)
+	}
+	if resolved.base.Default, err = bind.OptionValue(resolved.base.Default); err != nil {
 		problems = append(problems, err)
 	}
 	if !loads {
@@ -384,14 +387,11 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 		OptionGroups:  c.groups,
 		Options:       c.options,
 	}
-	if c.minItems > 0 {
-		list.MinItems = new(c.minItems)
-	}
-	if c.maxItems > 0 {
-		list.MaxItems = new(c.maxItems)
-	}
+	list.MinItems = c.minItems
+	list.MaxItems = c.maxItems
 	setFlags(map[**bool]bool{&list.BulkToggleable: c.bulkToggleable, &list.Searchable: c.searchable, &list.RecordOptions: c.related != nil})
 	input := resolved.input
+	input.Choice = true
 	switch {
 	case c.relationship != nil:
 		link, _ := c.relationship(probe)

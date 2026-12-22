@@ -10,12 +10,12 @@ use halogen::form::FormData;
 use halogen::store::{Capability, RecordStore, Stored};
 use halogen::table::{SortDirection, SourcePage, SourceQuery, TableSource};
 use laravel::container::singleton;
-use laravel::db;
 use laravel::model::update;
 use laravel::storage::{self, Disk};
 use laravel::stream::TryStreamExt;
-use laravel::time::Timestamp;
+use laravel::time::{Timestamp, ToSpan};
 use laravel::validation::InvalidInput;
+use laravel::{cache, db};
 use serde::Serialize;
 
 use crate::models::{Post, User};
@@ -79,6 +79,61 @@ impl MediaStore {
         }
         Ok(images)
     }
+
+    /// Renames the image, keeping its extension, unless another image of the library has that name, and
+    /// follows it into the articles that show it, whose save from an edit page opened before the rename
+    /// is then a stale one.
+    async fn rename(
+        &self,
+        key: &str,
+        version: Option<&str>,
+        data: FormData<MediaFile>,
+    ) -> laravel::Result<Stored<MediaFile>> {
+        let disk = storage::disk(DISK)?;
+        let current = image(&disk, key).await?.ok_or_else(|| laravel::abort(404))?;
+        if version.is_some_and(|version| Some(version) != self.version(&current).as_deref()) {
+            return Ok(Stored::Stale(current));
+        }
+        let name = data.get(MediaFile::name).map(|name| name.trim().to_owned());
+        let Some(name) = name.filter(|name| *name != current.name) else {
+            return Ok(Stored::Saved(current));
+        };
+        let mut errors = InvalidInput::new();
+        if !is_image_name(&name) || extension(&name) != extension(&current.name) {
+            errors.add(
+                "name",
+                "Give the image a file name without slashes that keeps its extension.",
+            );
+        } else if disk.exists(&path(&name)).await? {
+            errors.add("name", "Another image of the library has this name.");
+        }
+        if !errors.is_empty() {
+            return Err(errors.into());
+        }
+        disk.move_to(&path(&current.name), &path(&name)).await?;
+        if let Err(error) = follow(&current.name, &name).await {
+            // The articles still show the image by its old name, which it gets back.
+            disk.move_to(&path(&name), &path(&current.name)).await?;
+            return Err(error);
+        }
+        let renamed = image(&disk, &name).await?.ok_or_else(|| laravel::abort(404))?;
+        Ok(Stored::Saved(renamed))
+    }
+}
+
+/// How long a change holds the library at most, and another waits for it.
+const LIBRARY_LOCK_SECONDS: i64 = 30;
+
+/// Runs `change` alone on the library, by a lock in the application's cache, which its servers share.
+async fn locked<T, F, Fut>(change: F) -> laravel::Result<T>
+where
+    F: FnOnce() -> Fut,
+    Fut: Future<Output = laravel::Result<T>>,
+{
+    cache::lock("forge.media-library", LIBRARY_LOCK_SECONDS.seconds())?
+        .block(LIBRARY_LOCK_SECONDS.seconds())
+        .get(change)
+        .await
 }
 
 /// The image named `name` in the folder, or `None` when `name` isn't an image's name or names none.
@@ -205,9 +260,8 @@ impl RecordStore<User> for MediaStore {
         image(&storage::disk(DISK)?, key).await
     }
 
-    /// Renames the image, keeping its extension, unless another image of the library has that name, and
-    /// follows it into the articles that show it, whose save from an edit page opened before the rename
-    /// is then a stale one.
+    /// Reads the image and the name it takes with the library locked, since the disk's move replaces a file at its
+    /// destination: of two editors who give two images one name, the second learns that the name is taken.
     async fn update(
         &self,
         key: &str,
@@ -215,35 +269,7 @@ impl RecordStore<User> for MediaStore {
         data: FormData<MediaFile>,
         _user: &User,
     ) -> laravel::Result<Stored<MediaFile>> {
-        let disk = storage::disk(DISK)?;
-        let current = image(&disk, key).await?.ok_or_else(|| laravel::abort(404))?;
-        if version.is_some_and(|version| Some(version) != self.version(&current).as_deref()) {
-            return Ok(Stored::Stale(current));
-        }
-        let name = data.get(MediaFile::name).map(|name| name.trim().to_owned());
-        let Some(name) = name.filter(|name| *name != current.name) else {
-            return Ok(Stored::Saved(current));
-        };
-        let mut errors = InvalidInput::new();
-        if !is_image_name(&name) || extension(&name) != extension(&current.name) {
-            errors.add(
-                "name",
-                "Give the image a file name without slashes that keeps its extension.",
-            );
-        } else if disk.exists(&path(&name)).await? {
-            errors.add("name", "Another image of the library has this name.");
-        }
-        if !errors.is_empty() {
-            return Err(errors.into());
-        }
-        disk.move_to(&path(&current.name), &path(&name)).await?;
-        if let Err(error) = follow(&current.name, &name).await {
-            // The articles still show the image by its old name, which it gets back.
-            disk.move_to(&path(&name), &path(&current.name)).await?;
-            return Err(error);
-        }
-        let renamed = image(&disk, &name).await?.ok_or_else(|| laravel::abort(404))?;
-        Ok(Stored::Saved(renamed))
+        locked(|| self.rename(key, version, data)).await
     }
 
     /// Every editor finds every image, so one that `find` doesn't give is gone.
@@ -251,11 +277,15 @@ impl RecordStore<User> for MediaStore {
         Ok(image(&storage::disk(DISK)?, key).await?.is_some())
     }
 
+    /// Locks the library, so that it never deletes an image that a rename gives the name to meanwhile.
     async fn delete(&self, key: &str, _user: &User) -> laravel::Result<()> {
-        let disk = storage::disk(DISK)?;
-        if image(&disk, key).await?.is_none() {
-            return Err(laravel::abort(404));
-        }
-        disk.delete(&path(key)).await
+        locked(|| async {
+            let disk = storage::disk(DISK)?;
+            if image(&disk, key).await?.is_none() {
+                return Err(laravel::abort(404));
+            }
+            disk.delete(&path(key)).await
+        })
+        .await
     }
 }

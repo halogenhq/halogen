@@ -535,6 +535,7 @@ impl halogen::ResourceHooks for PostResource {
             // signed URL.
             TextEntry::new(Post::content)
                 .html()
+                .custom_block::<MeetupCard>()
                 .file_attachments_disk("local")
                 .label("Article")
                 .placeholder("Not written yet")
@@ -773,14 +774,14 @@ impl halogen::ResourceHooks for PostResource {
                     }),
             ))
             // The editors' weekly plan: every stage's posts together, in the workflow's order, or every
-            // section's, when the desk plans the website's front pages.
+            // section's, when the desk plans the website's front pages: it opens the ones it works on.
             .groups((
                 halogen::table::Group::new(Post::stage)
                     .labels(Stage::options())
                     .collapsible(),
                 halogen::table::Group::relationship(Post::category, Category::name)
                     .label("Section")
-                    .collapsible(),
+                    .collapsed(),
             ))
             // The desk's planning meeting moves the posts from an idea to ready, and a writer hands their
             // own draft to it.
@@ -1069,7 +1070,8 @@ fn may_move(user: &User, post: &Post, to: Stage) -> Access {
     Access::allow()
 }
 
-async fn unique_slug(post: &Post) -> laravel::Result<()> {
+/// The website addresses a post by its slug, so another post of its title never has it.
+pub(crate) async fn unique_slug(post: &Post) -> laravel::Result<()> {
     let taken = Post::query()
         .filter(Post::publication_id.eq(post.publication_id))
         .filter(Post::slug.eq(post.slug.as_str()))

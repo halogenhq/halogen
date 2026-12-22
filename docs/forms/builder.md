@@ -166,14 +166,13 @@ A builder also has the [methods fields share](fields.md).
 | Builder | `Builder::new`, `block` | `NewBuilder`, `Block`, `NewBuilderBlock` | Edit blocks of different kinds. |
 | Columns | `columns` on the block's form | `Columns` on the block | Put the fields side by side. |
 | Block label | `label`, `icon` on the block | `Label`, `Icon` on the block | Name a block and give it an icon. |
-| Headings | `block_icons`, `without_block_numbers`, `without_block_label_truncation` | `BlockIcons`, `WithoutBlockNumbers`, `WithoutBlockLabelTruncation` | Change what a heading shows. |
+| Headings | `block_icons` | `BlockIcons` | Show each block's icon in its heading. |
 | Previews | `block_previews` | `BlockPreviews` | Show the values until someone edits them. |
-| Menu | `block_picker_columns`, `block_picker_width` | `BlockPickerColumns`, `BlockPickerWidth` | Set the menu's columns and width. |
 | Groups | `group` on the block | `Group` on the block | Put blocks under a heading in the menu. |
 | Search | `searchable` | `Searchable` | Search the menu. |
 | Count | `min_items`, `max_items` | `MinItems`, `MaxItems` | Limit the list, or one kind of block. |
 | Processing | `max_items_for_processing` | `MaxItemsForProcessing` | Limit the blocks that the server reads. |
-| Add button | `add_action_label`, `add_action_alignment` | `AddActionLabel`, `AddActionAlignment` | Change the button's text and place. |
+| Add button | `add_action_label` | `AddActionLabel` | Change the button's text. |
 | Insert | `add_between` | `AddBetween` | Add a block between two others. |
 | Copy | `cloneable` | `Cloneable` | Copy a block. |
 | Order | `reorderable_with_buttons`, `without_reordering` | `ReorderableWithButtons`, `WithoutReordering` | Add buttons to move blocks, or keep them in place. |

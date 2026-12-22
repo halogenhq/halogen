@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { isScene, type Scene } from '@halogenhq/conformance/scene';
+import { isScene, type DashboardScene, type Scene } from '@halogenhq/conformance/scene';
 import { http, router } from '@inertiajs/react';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -98,6 +98,28 @@ it('opens the restock preview with the footer action its record allows', async (
     await modal.findByRole('button', { name: 'Restock and activate' });
     expect(modal.getByRole('button', { name: 'Add to stock' })).toBeTruthy();
     expect(modal.getByLabelText('Units received', { exact: false })).toBeTruthy();
+    unmount();
+});
+
+it("shows the actions of a dashboard's header", async () => {
+    const { dashboard } = scenes['../../../conformance/previews/widgets/dashboards/1.json'] as DashboardScene;
+    const headerActions = [{ name: 'archive', label: 'Archive', requiresConfirmation: false }];
+    const scene: Scene = { dashboard: { ...dashboard, widgets: [], headerActions }, data: {} };
+    Object.assign(page, scenePage(scene));
+    const { unmount } = render(<SceneView scene={scene} />);
+    expect(await screen.findByRole('button', { name: 'Archive' })).toBeTruthy();
+    unmount();
+});
+
+it.each([
+    ['peek', 'ethan.carter@example.com'],
+    ['peek-with', '+1 212 555 0134'],
+])("answers a list's %s with the related record", async (name, shown) => {
+    const scene = scenes[`../../../conformance/previews/tables/relationship-columns/${name}.json`];
+    Object.assign(page, scenePage(scene));
+    vi.spyOn(http, 'getClient').mockReturnValue(previewClient(scene));
+    const { unmount } = render(<SceneView scene={scene} />);
+    expect(await screen.findByText(shown)).toBeTruthy();
     unmount();
 });
 

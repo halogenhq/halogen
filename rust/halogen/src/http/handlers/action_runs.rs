@@ -91,20 +91,23 @@ async fn run<U: PanelUser, I: PanelId>(
                 Ok(inertia::location(link)?.into_response())
             }
             None => {
-                let undo = undo::offer(panel, user, &**resource, &slug, |ran| ran == key).await?;
-                let undo_run = match result.take_undo() {
-                    Some(name) => resource.actions().undo_offer(user, &key, name).await?.map(|action| {
-                        match builtin_label(panel, name) {
-                            Some(label) => action.label(label),
-                            None => action,
+                // The run's own undo may put back more than the record's values.
+                let result = if let Some(name) = result.take_undo() {
+                    match resource.actions().undo_offer(user, &key, name).await? {
+                        Some(action) => {
+                            let action = match builtin_label(panel, name) {
+                                Some(label) => action.label(label),
+                                None => action,
+                            };
+                            result.with_undo_action(action, panel)
                         }
-                    }),
-                    None => None,
-                };
-                let result = match (undo, undo_run) {
-                    (Some(undo), _) => result.with_toast_action(undo, panel),
-                    (None, Some(undo)) => result.with_undo_action(undo, panel),
-                    (None, None) => result,
+                        None => result,
+                    }
+                } else {
+                    match undo::offer(panel, user, &**resource, &slug, |ran| ran == key).await? {
+                        Some(undo) => result.with_toast_action(undo, panel),
+                        None => result,
+                    }
                 };
                 result.respond(panel, request.header("referer"))
             }

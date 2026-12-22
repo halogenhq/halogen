@@ -125,3 +125,18 @@ pub mod group_collapsible {
         //#endregion tables/grouping/collapsible
     }
 }
+
+pub mod group_collapsed {
+    use crate::models::*;
+    use halogen::table::{Group, Table, TextColumn};
+    pub fn table(table: Table<Order>) -> Table<Order> {
+        //#region tables/grouping/collapsed
+        table
+            .columns((
+                TextColumn::new(Order::number),
+                TextColumn::new(Order::total).money("USD"),
+            ))
+            .default_group(Group::new(Order::shipping_country).collapsed())
+        //#endregion tables/grouping/collapsed
+    }
+}

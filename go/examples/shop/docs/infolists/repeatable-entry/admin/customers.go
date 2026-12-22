@@ -6,7 +6,6 @@ import (
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
-	"halogenhq.dev/halogen/table"
 
 	"shop/models"
 )
@@ -21,20 +20,8 @@ func OrdersInfolist(c *models.Customer) *entries.Infolist {
 					entries.NewTextEntry(&o.Number).Prefix("#"),
 					entries.NewTextEntry(&o.Status).
 						Badge().
-						Labels(
-							table.ValueLabel(models.OrderStatusPending, "Pending"),
-							table.ValueLabel(models.OrderStatusProcessing, "Processing"),
-							table.ValueLabel(models.OrderStatusShipped, "Shipped"),
-							table.ValueLabel(models.OrderStatusDelivered, "Delivered"),
-							table.ValueLabel(models.OrderStatusCancelled, "Cancelled"),
-						).
-						Colors(
-							table.ValueColor(models.OrderStatusPending, schema.ColorWarning),
-							table.ValueColor(models.OrderStatusProcessing, schema.ColorInfo),
-							table.ValueColor(models.OrderStatusShipped, schema.ColorPrimary),
-							table.ValueColor(models.OrderStatusDelivered, schema.ColorSuccess),
-							table.ValueColor(models.OrderStatusCancelled, schema.ColorDanger),
-						),
+						EnumLabels(models.OrderStatuses...).
+						EnumColors(models.OrderStatuses...),
 					entries.NewTextEntry(&o.Total).Money("USD"),
 					entries.NewTextEntry(&o.PlacedAt).Date(),
 				}

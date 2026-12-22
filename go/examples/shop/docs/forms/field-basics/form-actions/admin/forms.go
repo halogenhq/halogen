@@ -64,7 +64,8 @@ func CountryAction(o *models.Order) *form.Form {
 //#region forms/form-actions/availability
 
 func availability(d *action.Definition[models.Product, struct{}]) *action.Definition[models.Product, struct{}] {
-	return d.AuthorizationNotification()
+	return d.AuthorizationNotification().
+		AuthorizationMessage("Only an admin changes the catalog.")
 }
 
 //#endregion forms/form-actions/availability

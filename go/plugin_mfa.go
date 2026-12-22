@@ -317,6 +317,14 @@ func (p *panel) challenge(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !accepted {
+		factor := ""
+		switch {
+		case input.Recovery != "":
+			factor = "recovery_code"
+		case slices.Contains(enabled, input.Provider):
+			factor = input.Provider
+		}
+		dispatch(r, SecondFactorFailed{Panel: p.path, Actor: user.AuthIdentifier(), Factor: factor, IP: r.IP()})
 		return p.invalidFactor(r, input.Recovery != "")
 	}
 	if !logged {

@@ -18,6 +18,8 @@ import {
     type ReactNode,
 } from 'react';
 import { Suspense } from '@/components/suspense';
+import { ErrorBoundary, PartFailed } from '@/components/error-boundary';
+import { PageFailed } from '@/components/page-failed';
 import { ActionProgress } from '@/components/action-progress';
 import { AppSidebar, SidebarToggle } from '@/components/shell/app-sidebar';
 import { AppSidebarHeader, PageBreadcrumbs, paletteKeys } from '@/components/shell/app-sidebar-header';
@@ -77,6 +79,7 @@ function Shell({
     const panel = usePanel();
     const t = useTranslator();
     const pageTitle = `${title} · ${panel.brandName}`;
+    const pageKey = `${page.component} ${page.url}`;
     const place = navigationPlace(panel);
     const keptList = useKeptList();
     const crumbs = breadcrumbs.length
@@ -111,6 +114,13 @@ function Shell({
     // screen readers need.
     useEffect(() => prepareAnnouncements(document), []);
 
+    const guarded = (part: ReactNode) =>
+        part && (
+            <ErrorBoundary resetKey={pageKey} fallback={(retry) => <PartFailed retry={retry} />}>
+                {part}
+            </ErrorBoundary>
+        );
+    const pageActions = guarded(actions);
     const header = (
         <PageHeader
             data-halogen-page-header=""
@@ -130,14 +140,14 @@ function Shell({
                 actionsBefore.length || actionsAfter.length ? (
                     <>
                         <RenderHook hook="pageHeaderActionsBefore" />
-                        {actions}
+                        {pageActions}
                         <RenderHook hook="pageHeaderActionsAfter" />
                     </>
                 ) : (
-                    actions
+                    pageActions
                 )
             }
-            filters={headerFilters}
+            filters={guarded(headerFilters)}
             beforeHeading={<RenderHook hook="pageHeaderHeadingBefore" />}
             afterHeading={<RenderHook hook="pageHeaderHeadingAfter" />}
             headingProps={{ id: CONTENT_ID, ref: headingRef, tabIndex: -1 }}
@@ -218,7 +228,9 @@ function Shell({
                                 ) : (
                                     header
                                 )}
-                                {children}
+                                <ErrorBoundary resetKey={pageKey} fallback={(retry) => <PageFailed retry={retry} />}>
+                                    {children}
+                                </ErrorBoundary>
                                 <RenderHook hook="contentAfter" />
                             </div>
                         </PageContent>
@@ -264,9 +276,9 @@ function PageSkeleton() {
     return (
         <div role="status" className="flex flex-col gap-region">
             <span className="sr-only">{t('controls.pending')}</span>
-            <Skeleton aria-hidden className="h-8 w-48 motion-reduce:animate-none" />
-            <Skeleton aria-hidden className="h-8 w-full max-w-96 motion-reduce:animate-none" />
-            <Skeleton aria-hidden className="h-80 w-full motion-reduce:animate-none" />
+            <Skeleton aria-hidden className="h-8 w-48" />
+            <Skeleton aria-hidden className="h-8 w-full max-w-96" />
+            <Skeleton aria-hidden className="h-80 w-full" />
         </div>
     );
 }

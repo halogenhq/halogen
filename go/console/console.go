@@ -15,13 +15,14 @@
 // make:halogen-plugin, which writes a plugin, in the application or as a
 // module of its own, make:halogen-theme, which writes the panel's theme or
 // a theme module, make:halogen-icon-set, which writes an icon set module,
-// make:halogen-user, which creates a user who logs in to
-// the panels, halogen:doctor, which checks the panels against the database
+// make:halogen-user, which creates a user whom a panel
+// lets in, halogen:doctor, which checks the panels against the database
 // and lists their plugins, halogen:ssr, which writes what Inertia's SSR
 // server renders the panels with, halogen:prune, which deletes the
-// panels' stale files, halogen:openapi, which writes the OpenAPI document
-// of a panel's HTTP API, and halogen:lang, which adds Halogen's messages to a
-// language file. A build with the tag halogen_dev_mcp has
+// panels' stale files, halogen:down and halogen:up, which hold the panels
+// behind a maintenance page and bring them back, halogen:openapi, which
+// writes the OpenAPI document of a panel's HTTP API, and halogen:lang, which
+// adds Halogen's messages to a language file. A build with the tag halogen_dev_mcp has
 // halogen:mcp too, which answers a coding agent. The application lists New,
 // for its user type, among its packages beside its panels, whose renderers
 // the generators write for, which halogen:doctor checks, halogen:ssr writes
@@ -93,6 +94,8 @@ func (*Console[U]) Register(app *laravel.Registrar) error {
 		&doctorCommand{},
 		&ssrCommand{},
 		&pruneCommand{},
+		&downCommand{},
+		&upCommand{},
 		&openAPICommand{},
 		&langCommand{},
 	)
@@ -104,6 +107,7 @@ func (*Console[U]) Register(app *laravel.Registrar) error {
 type panel interface {
 	registry.Panel
 	Info() halogen.PanelInfo
+	Admits(ctx context.Context, user auth.Authenticatable) (bool, error)
 	Checkup(ctx context.Context) (doctor.Report, error)
 	ServerRendering(ctx context.Context) (ssr.Rendering, bool)
 	Prune(ctx context.Context) (int, error)

@@ -38,8 +38,18 @@ type choices struct {
 // enumOption returns value's option, which writes its text and shows its
 // label, and keeps the labels in keys for each request to read in its
 // locale.
-func enumOption[E Labeled[T], T i18n.Words](value E, keys *messages.Labels) schema.SelectOption {
+func enumOption[E i18n.Labeled[T], T i18n.Words](value E, keys *messages.Labels) schema.SelectOption {
 	return keys.Option(fmt.Sprint(value), i18n.LabelOf(value.Label()))
+}
+
+// byOption returns what of gives each of values, by the option that holds it.
+func byOption[E comparable, V any](values []E, of func(E) V) map[string]V {
+	all := make(map[string]V, len(values))
+	for _, value := range values {
+		all[fmt.Sprint(value)] = of(value)
+	}
+
+	return all
 }
 
 func (c *choices) optionLabels() messages.Labels {

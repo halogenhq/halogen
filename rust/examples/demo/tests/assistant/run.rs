@@ -2,11 +2,11 @@ use std::time::Duration;
 
 use app::models::{Conversation, ConversationMessage, Post, Role, User};
 use halogen::ai::Tool;
+use halogen::assistant::ContentPart;
 use halogen::schema::{ConversationPart, MessageStatus};
 use halogen::store::{ConversationStore, NewConversation};
 use halogen::testing::prelude::*;
 use halogen::testing::{AssistantAnswer, Reply};
-use laravel::ai::ContentPart;
 use laravel::http::Method;
 use laravel::str::ulid;
 use laravel::testing::prelude::*;
@@ -158,16 +158,46 @@ async fn another_request_follows_the_run_from_its_row_and_stops_it(app: Applicat
     Ok(())
 }
 
-// Laravel's AI SDK reports a step's tokens at its end alone, so a step that the user stops counts a token of each byte
-// that it sent and wrote, and stopping each answer spares nothing.
+// The tokens that a provider counted before the user stopped its step count against their day, so that stopping each
+// answer spares nothing.
+#[laravel::test]
+async fn a_stopped_answer_still_counts_against_the_budget(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let _provider = app.fake_assistant().script([
+        Reply::text("Ask away."),
+        Reply::text("Let me write it all out").usage(900_000, 100_000).held(),
+    ]);
+    let assistant = app.halogen().tenant(&forge).assistant(&editor);
+    assistant
+        .send("Are you there?")
+        .await
+        .assert_status(MessageStatus::Completed);
+
+    let (stopped_answer, stopped) = tokio::join!(assistant.send("Write it all"), async {
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        assistant.stop().await
+    });
+    stopped.assert_no_content();
+    stopped_answer.assert_status(MessageStatus::Stopped);
+
+    assistant
+        .request_to(Method::POST, "")
+        .json(json!({ "text": "And more" }))
+        .await
+        .assert_status(429);
+    Ok(())
+}
+
+// A provider may count a step's tokens at its end alone, so a step that the user stops before then counts a token of
+// each byte that it sent and wrote, and stopping each answer spares nothing.
 #[laravel::test]
 async fn a_stopped_answer_counts_what_its_step_sent_and_wrote(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
-    let provider = app.fake_assistant().script([
-        Reply::text("Ask away."),
-        Reply::text("Let me write it all out").usage(900_000, 100_000).held(),
-    ]);
+    let provider = app
+        .fake_assistant()
+        .script([Reply::text("Ask away."), Reply::text("Let me write it all out").held()]);
     let assistant = app.halogen().tenant(&forge).assistant(&editor);
     assistant
         .send("Are you there?")
@@ -392,7 +422,7 @@ async fn a_provider_s_repeated_ids_name_no_call_of_the_panel(app: Application) -
         .iter()
         .flat_map(|message| &message.content)
         .find_map(|part| match part {
-            ContentPart::ToolResult(result) if result.name == "drop-tables" => Some(result.output.as_text()),
+            ContentPart::ToolResult(result) if result.name == "drop-tables" => Some(result.output.clone()),
             _ => None,
         })
         .expect("the unknown tool's result");

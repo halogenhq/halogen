@@ -315,9 +315,9 @@ impl<M: 'static> Step<dyn FormComponent<M>> {
     /// It runs on the Precognition request that validates exactly the step's fields that the page
     /// shows the user, which "Next" sends: a step of one field that validates as the user leaves it
     /// runs it then too. `hook` sets only the fields that the user may change, and the save
-    /// validates every field again. Only the create and edit forms of a resource and a relation
-    /// manager run it: the panel refuses to boot with it in an action's modal, a page's form or the
-    /// form of a list's items. A user of another type than `hook` takes is a server error.
+    /// validates every field again. The create and edit forms of a resource and of a relation manager, an
+    /// action's modal and the form of a page that submits run it: the panel refuses to boot with it
+    /// anywhere else. A user of another type than `hook` takes is a server error.
     pub fn after_validation<U, F>(mut self, hook: F) -> Self
     where
         U: Send + Sync + 'static,

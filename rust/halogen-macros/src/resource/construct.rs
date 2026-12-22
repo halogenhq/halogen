@@ -101,6 +101,11 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
     let write_checks = &saving.write_checks;
     let (is_manager, is_simple) = (declaration.manager.is_some(), args.simple);
     let has_pages = declaration.has_pages();
+    let filled_on_create = if args.without_create_page {
+        quote!(::std::vec::Vec::new())
+    } else {
+        quote!(required())
+    };
     // A relation manager's table is its own, and a resource's that of its registration.
     let (table, registration) = match declaration.manager {
         Some(_) => (quote!(<Self as #hooks>::table), TokenStream::new()),
@@ -222,7 +227,7 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
                     #is_simple,
                 ));
                 // A resource without pages fills its required columns from its input, which the model checks.
-                if let (true, ::core::result::Result::Err(error)) = (#has_pages, form.check(&required())) {
+                if let (true, ::core::result::Result::Err(error)) = (#has_pages, form.check(&#filled_on_create)) {
                     problems.push(::std::format!("{}: {error}", ::core::stringify!(#resource)));
                 }
                 let mut table = ::halogen::macro_support::TableSpec::from(
@@ -302,15 +307,28 @@ pub(super) fn facts(parts: &FactParts) -> TokenStream {
     let creates_without_pages = args.input.is_some();
     let should_register = *should_register && has_pages;
     let record_pages = if has_pages {
-        quote!(::halogen::macro_support::RecordPages::ALL)
+        let (view, edit) = (!args.without_view_page, !args.without_edit_page);
+        quote!(::halogen::macro_support::RecordPages {
+            view: #view,
+            edit: #edit,
+            update: true,
+            delete: true,
+        })
     } else {
         quote!(::halogen::macro_support::RecordPages {
             view: false,
             edit: false,
+            update: false,
             delete: true,
         })
     };
+    let has_page = has_page && !args.without_create_page;
     let (creates, has_create_page, default_registration_slug) = match &args.configuration {
+        Some(_) if args.without_create_page => (
+            quote!(false),
+            quote!(false),
+            quote!(::core::option::Option::Some(#labels.slug)),
+        ),
         Some(_) => (
             quote!(::halogen::ResourceConfiguration::has_create_page(&configuration)),
             if is_simple {
@@ -320,7 +338,14 @@ pub(super) fn facts(parts: &FactParts) -> TokenStream {
             },
             quote!(::core::option::Option::Some(#labels.slug)),
         ),
-        None if has_pages => (quote!(true), quote!(#has_page), quote!(::core::option::Option::None)),
+        None if has_pages => {
+            let creates = !args.without_create_page;
+            (
+                quote!(#creates),
+                quote!(#has_page),
+                quote!(::core::option::Option::None),
+            )
+        }
         None => (
             quote!(#creates_without_pages),
             quote!(false),

@@ -1,4 +1,6 @@
 import {
+    builtinLabel,
+    builtinName,
     pathOf,
     recordKey,
     recordTitle,
@@ -17,7 +19,6 @@ import type { ReactNode } from 'react';
 import { ActionGroupMenu, MenuItems, type MenuTarget } from '@/components/actions/action-group-menu';
 import type { ActionRunner } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
-import { builtinName } from '@/components/actions/builtin-actions';
 import { useActionKeyBindings, type ActionRun } from '@/hooks/use-key-bindings';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -276,13 +277,15 @@ function awaitingSelection(
     };
 }
 
-// The built-in Delete's says what goes, with a button that names it.
+// The built-in Delete's says what goes, with a button that names it. A label of the host's words both.
 function wording(action: Action, resource: Resource, record: ResourceRecord, t: Translator): RunOptions {
     const title = recordTitle(resource, record);
     if (builtinName(action) !== 'delete') return { record: title };
+    const description = t('table.delete.description', { label: resource.modelLabel });
+    if (builtinLabel(action, t) === undefined) return { record: title, description };
     return {
         heading: t('table.delete.heading', { title }),
-        description: t('table.delete.description', { label: resource.modelLabel }),
+        description,
         submit: t('table.delete.submit', { label: resource.modelLabel }),
     };
 }

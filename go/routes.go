@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
@@ -78,7 +79,9 @@ func (p *panel) routes(route *routing.Router) {
 			Access: p.access.Check, Factors: p.factors, LoginLimit: *cmp.Or(p.loginRateLimit, &loginLimit),
 			Trans: p.trans, Throttled: p.throttled, NotifyThrottled: p.throttledToast, PasswordField: p.newPasswordSchema,
 			AfterPassword: p.afterPassword, Verification: p.account.emailVerification, Verify: p.askVerificationLink,
-			LoginFailed: p.loginFailed, LockedOut: p.lockedOut, ReaderLocale: readerLocale,
+			LoginFailed: func(r *web.Request, login string, user auth.Authenticatable) {
+				p.loginFailed(r, login, user, refusalOf(user))
+			}, LockedOut: p.lockedOut, ReaderLocale: readerLocale,
 			Notify: func(ctx context.Context, toast schema.Notification) { (&Notification{toast: toast}).send(ctx) },
 		})
 		p.extensionRoutes(open, member)

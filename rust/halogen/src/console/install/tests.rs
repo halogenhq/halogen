@@ -3,6 +3,7 @@
 use super::user::{unset_columns, user_command};
 use super::*;
 use crate::Renderer;
+use crate::console::model::Crate;
 use crate::console::scratch::Scratch;
 use crate::renderer::fixture::Fixture;
 
@@ -137,7 +138,7 @@ fn scaffolds_the_panel_and_runs_again_without_changes() {
     assert!(command.contains("#[command(\"make:halogen-user\")]"), "{command}");
     assert!(
         command.contains(
-            "        name: &name,\n        email: &email,\n        password: &password,\n        \
+            "            name: &name,\n            email: &email,\n            password: &password,\n            \
                  email_verified_at: verified.then(laravel::now),\n"
         ),
         "{command}"
@@ -266,7 +267,8 @@ fn the_user_command_fills_what_the_user_model_has() {
     let user = |fields: &str| Model::parse(&format!("struct User {{ {fields} }}"), "User").unwrap();
 
     let project = skeleton();
-    let command = |fields: &str| user_command(&project.project(), &user(fields));
+    let krate = Crate::read(&project.0);
+    let command = |fields: &str| user_command(&project.project(), &user(fields), &krate);
 
     let bare = command("id: i64, email: String, password: PasswordHash").unwrap();
     assert!(!bare.contains("name") && !bare.contains("verified"), "{bare}");
@@ -277,7 +279,43 @@ fn the_user_command_fills_what_the_user_model_has() {
         "id: i64, name: String, email: String, password: PasswordHash, role: Role, \
                           bio: Option<String>, #[default] locale: String, created_at: Timestamp",
     );
-    assert_eq!(unset_columns(&staff), ["role"]);
+    assert_eq!(unset_columns(&staff, &krate), ["role"]);
+}
+
+#[test]
+fn the_user_command_takes_the_columns_that_an_access_rule_may_read() {
+    let project = skeleton();
+    project.write(
+        "src/models/role.rs",
+        "#[derive(Clone, halogen::HasLabel, halogen::HasOptions)]\npub enum Role {\n    Admin,\n    ShopStaff,\n}\n",
+    );
+    project.write(
+        MODELS,
+        "mod role;\nmod user;\n\npub use role::Role;\npub use user::User;\n",
+    );
+    project.write(
+        USER_MODEL,
+        &USER_RS.replace(
+            "    pub created_at",
+            "    pub role: Role,\n    #[default]\n    pub is_owner: bool,\n    pub created_at",
+        ),
+    );
+
+    install(&project, Options::default());
+    let command = project.read(USER_COMMAND);
+    for expected in [
+        "use crate::models::{Role, User};\n",
+        "use halogen::HasOptions;\n",
+        "    role: Option<String>,\n",
+        "    is_owner: bool,\n",
+        "console.choice(\"Role\", labels)",
+        "            role,\n            is_owner,\n",
+        "halogen::can_open_a_panel(&user)",
+    ] {
+        assert!(command.contains(expected), "{expected} isn't in {command}");
+    }
+    assert!(!command.contains("{{"), "{command}");
+    syn::parse_file(&command).unwrap();
 }
 
 #[test]

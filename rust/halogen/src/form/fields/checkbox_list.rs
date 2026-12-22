@@ -358,7 +358,7 @@ impl<M, V> CheckboxList<M, V> {
         self
     }
 
-    /// Requires at least `count` checked options when any is, with the `min_items` rule.
+    /// Requires at least `count` checked options, with the `min_items` rule.
     pub fn min_items(mut self, count: u32) -> Self {
         self.spec.min_items = Some(count);
         self.spec.field.rules_mut().add_with_keyword(

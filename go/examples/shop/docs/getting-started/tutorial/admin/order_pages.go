@@ -26,8 +26,8 @@ func OrderPage() *Resource[models.Order] {
 			form.NewSection("Status").WithoutGrow().Schema(
 				entries.NewTextEntry(&o.Status).
 					Badge().
-					Labels(statusLabels(models.OrderStatuses)...).
-					Colors(statusColors(models.OrderStatuses)...),
+					EnumLabels(models.OrderStatuses...).
+					EnumColors(models.OrderStatuses...),
 				entries.NewTextEntry(&o.ShippedAt).
 					Label("Shipped").
 					Since().

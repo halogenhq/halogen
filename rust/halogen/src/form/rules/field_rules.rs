@@ -43,11 +43,11 @@ enum Choices {
 }
 
 // Each matches the whole value, as the `regex` rule's check does.
-const ALPHA: &str = r"[\p{L}\p{M}]+";
-const ALPHA_NUM: &str = r"[\p{L}\p{M}\p{N}]+";
-const ALPHA_DASH: &str = r"[\p{L}\p{M}\p{N}_\-]+";
-pub(super) const UUID: &str = r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
-const HEX_COLOR: &str = r"#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})";
+const ALPHA: &str = r"^[\p{L}\p{M}]+$";
+const ALPHA_NUM: &str = r"^[\p{L}\p{M}\p{N}]+$";
+const ALPHA_DASH: &str = r"^[\p{L}\p{M}\p{N}_\-]+$";
+pub(super) const UUID: &str = r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$";
+const HEX_COLOR: &str = r"^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$";
 
 impl FieldRules {
     pub(crate) fn require_on(&mut self, operation: Operation) {
@@ -144,7 +144,7 @@ impl FieldRules {
 
     pub(crate) fn add_with_keyword(&mut self, kind: RuleKind, rule: Rule, keyword: &str, value: Value) {
         self.json_keyword(keyword, value);
-        self.add(kind, rule);
+        self.replace(kind, rule);
     }
 
     pub(crate) fn json_keyword(&mut self, keyword: &str, value: Value) {
@@ -221,12 +221,12 @@ impl FieldRules {
 
     pub(crate) fn max_length(&mut self, max: usize) {
         self.max_length = Some(max);
-        self.add(RuleKind::MaxLength, Rule::max_length(max));
+        self.replace(RuleKind::MaxLength, Rule::max_length(max));
     }
 
     pub(crate) fn min_length(&mut self, min: usize) {
         self.min_length = Some(min);
-        self.add(RuleKind::MinLength, Rule::min_length(min));
+        self.replace(RuleKind::MinLength, Rule::min_length(min));
     }
 
     pub(crate) fn regex(&mut self, pattern: &str) {

@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"html"
 	"net/http"
 	"strings"
 	"testing"
@@ -140,6 +141,12 @@ func TestAnEntryRefusesAColumnThatDoesntHoldWhatItShows(t *testing.T) {
 			},
 			"the content entry's FileAttachmentsDisk and FileAttachmentsVisibility read the images of HTML, which it doesn't render: add HTML",
 		},
+		"a custom block of Markdown": {
+			func(p *post) *entries.Infolist {
+				return entries.New(entries.NewTextEntry(&p.Content).Markdown().CustomBlock(quote))
+			},
+			"the content entry's CustomBlock shows a block of HTML, which it doesn't render: add HTML",
+		},
 		"Markdown of a related number": {
 			func(p *post) *entries.Infolist {
 				return entries.New(entries.NewRelationshipTextEntry(&p.Author, "id").Markdown())
@@ -274,7 +281,7 @@ func TestImagesAndRepeatedItemsShowOnTheViewPageAlone(t *testing.T) {
 	).BindForm(probe)
 
 	wantProblem(t, err, "shows images on the View page")
-	wantProblem(t, err, "repeats its items on the View page")
+	wantProblem(t, err, "the comments entry shows related records, which the View page loads with its record")
 }
 
 func TestALazySectionIsAnInfolists(t *testing.T) {
@@ -410,8 +417,33 @@ func TestMarkdownAndHTMLRenderSanitizedOnTheServer(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if html := value.(string); strings.Contains(html, "script") || strings.Contains(html, "onclick") {
-			t.Errorf("the %s entry shows %s", entry.Name, html)
+		if shown := value.(string); strings.Contains(shown, "script") || strings.Contains(shown, "onclick") {
+			t.Errorf("the %s entry shows %s", entry.Name, shown)
+		}
+	}
+}
+
+type quoteConfig struct {
+	Source string `json:"source"`
+}
+
+var quote = form.NewCustomBlock("quote", "Quote", func(context.Context, *quoteConfig) ([]form.Component, error) {
+	return nil, nil
+}).RenderFunc(func(_ context.Context, c *quoteConfig) (string, error) {
+	return "<aside>" + html.EscapeString(c.Source) + "</aside>", nil
+})
+
+func TestHTMLShowsTheCustomBlocksThatTheEntryDeclares(t *testing.T) {
+	shown := bound(t, func(p *post) *entries.Infolist {
+		return entries.New(entries.NewTextEntry(&p.Content).HTML().CustomBlock(quote), entries.NewTextEntry(&p.Title).HTML())
+	})
+
+	content := []byte(`"<p>Hi</p><div data-type=\"customBlock\" data-id=\"quote\" data-config=\"{&quot;source&quot;:&quot;<Ada>&quot;}\"></div>"`)
+	attributes := schema.ResourceRecord{"content": content, "title": content}
+	for i, want := range []string{"<p>Hi</p><aside>&lt;Ada&gt;</aside>", "<p>Hi</p>"} {
+		value, err := shown.Entries[i].State(context.Background(), &post{}, attributes)
+		if err != nil || value != want {
+			t.Errorf("the %s entry shows %v (%v), want %s", shown.Entries[i].Name, value, err, want)
 		}
 	}
 }
@@ -615,6 +647,49 @@ func TestAnEntrysValueLabelsFromACatalogReadInTheRequestsLocale(t *testing.T) {
 	}
 }
 
+type phase string
+
+func (p phase) Label() string { return strings.ToUpper(string(p)) }
+
+func (p phase) Color() schema.Color {
+	if p == "live" {
+		return schema.ColorSuccess
+	}
+
+	return schema.ColorGray
+}
+
+func (p phase) Icon() schema.Icon {
+	if p == "live" {
+		return schema.IconGlobe
+	}
+
+	return schema.IconPencil
+}
+
+func TestAnEnumsConstantsGiveAnEntryTheirLabelsColorsAndIcons(t *testing.T) {
+	phases := []phase{"draft", "live"}
+	shown := bound(t, func(p *post) *entries.Infolist {
+		return entries.New(
+			entries.NewTextEntry(&p.Slug).EnumLabels(phases...).EnumColors(phases...),
+			entries.NewIconEntry(&p.Title).EnumLabels(phases...).EnumColors(phases...).EnumIcons(phases...),
+		)
+	})
+	labels := `[{"label":"DRAFT","value":"draft"},{"label":"LIVE","value":"live"}]`
+	colors := `[{"color":"gray","value":"draft"},{"color":"success","value":"live"}]`
+	icons := `[{"icon":"pencil","value":"draft"},{"icon":"globe","value":"live"}]`
+	for i, want := range []map[string]string{
+		{"labels": labels, "colors": colors},
+		{"labels": labels, "colors": colors, "icons": icons},
+	} {
+		for prop, value := range want {
+			if got := string(shown.Schema.Components[i].Props[prop]); got != value {
+				t.Errorf("entry %d has the %s %s, want %s", i, prop, got, value)
+			}
+		}
+	}
+}
+
 // The View page loads the desk's count and newest ID into it.
 type desk struct {
 	ID          int64  `json:"id"`
@@ -664,6 +739,9 @@ func TestAnAggregateEntryShowsTheFieldThatItsRelationshipFills(t *testing.T) {
 	probe, d = bind.NewProbe[desk]()
 	_, err = form.New(entries.NewCountTextEntry(&d.Posts)).BindForm(probe)
 	wantProblem(t, err, "the posts_count entry aggregates related records, which the View page loads with its record")
+	probe, d = bind.NewProbe[desk]()
+	_, err = form.New(entries.NewRelationshipTextEntry(&d.Posts, "title")).BindForm(probe)
+	wantProblem(t, err, "the posts entry shows related records, which the View page loads with its record")
 	probe, d = bind.NewProbe[desk]()
 	_, err = entries.New(entries.NewAvgTextEntry(&d.Posts, "rating")).BindInfolist(probe)
 	wantProblem(t, err, "rating")

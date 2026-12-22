@@ -52,7 +52,11 @@ func TestAuthenticatorStepsPassOnceAndOnlyInsideTheWindow(t *testing.T) {
 		client.TravelTo(at)
 		return browser.PostJSON(challenge, map[string]string{"code": code, "provider": "app"})
 	}
+	events := eventtest.New(client)
 	answer(-2).AssertUnprocessable()
+	halogentest.AssertSecurityEvent(t, events, func(e halogen.SecondFactorFailed) bool {
+		return e.Panel == "/admin" && e.Actor == admin.AuthIdentifier() && e.Factor == "app" && e.IP != ""
+	})
 	answer(-1).AssertRedirect("/admin")
 	answer(1).AssertRedirect("/admin")
 	answer(1).AssertUnprocessable()
@@ -162,7 +166,15 @@ func TestTheProfileShowsRecoveryCodesOnlyOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	events := eventtest.New(client)
+	changed := func(factor string, enabled bool) {
+		t.Helper()
+		halogentest.AssertSecurityEvent(t, events, func(e halogen.SecondFactorChanged) bool {
+			return e.Panel == "/admin" && e.Actor == author.AuthIdentifier() && e.Factor == factor && e.Enabled == enabled
+		})
+	}
 	browser.From(profile).PostJSON(app, map[string]string{"code": code}).AssertRedirect(profile)
+	changed("app", true)
 	page := browser.Get(profile).AssertOK().AssertProp("multiFactorAuthentication.app.isEnabled", true).
 		AssertProp("multiFactorAuthentication.app.recoveryCodesRemaining", 8)
 	codes := page.Flash[[]string]("recoveryCodes")
@@ -182,6 +194,7 @@ func TestTheProfileShowsRecoveryCodesOnlyOnce(t *testing.T) {
 	other.PostJSON(confirm, map[string]string{"recovery_code": codes[1]}).AssertUnprocessable().AssertInvalid("recovery_code")
 	other.PostJSON(confirm, map[string]string{"recovery_code": fresh[0]}).AssertRedirect(profile)
 	other.DeleteJSON(app, nil).AssertRedirect(profile)
+	changed("app", false)
 	browser.Get(profile).AssertOK().AssertProp("multiFactorAuthentication.app.isEnabled", false)
 }
 
@@ -320,7 +333,13 @@ func TestAPasskeySignsItsWriterInFromTheLoginPageUntilTheyRemoveIt(t *testing.T)
 	signIn(1).AssertUnprocessable().AssertInvalid("credential")
 
 	confirmed(client, author).From(profile).DeleteJSON(base+"/passkeys/"+author.Passkeys.V[0].ID, nil).AssertRedirect(profile)
+	halogentest.AssertSecurityEvent(t, events, func(e halogen.SecondFactorChanged) bool {
+		return e.Actor == author.AuthIdentifier() && e.Factor == "passkey" && !e.Enabled
+	})
 	signIn(3).AssertUnprocessable().AssertInvalid("credential")
+	halogentest.AssertSecurityEvent(t, events, func(e halogen.LoginFailed) bool {
+		return e.Login == "passkey" && e.Reason == halogen.LoginFailureCredentials
+	})
 }
 
 func TestAPasskeyWhoseCounterDoesntGrowIsACopys(t *testing.T) {

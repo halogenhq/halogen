@@ -43,6 +43,7 @@ pub struct GroupSpec {
     name: &'static str,
     label: Option<Label>,
     collapsible: bool,
+    collapsed: bool,
     descending: bool,
     days: Option<Moments>,
     labels: Vec<(Value, Label)>,
@@ -98,6 +99,7 @@ impl<M, V> Group<M, V> {
                 name,
                 label: None,
                 collapsible: false,
+                collapsed: false,
                 descending: false,
                 days,
                 labels: Vec::new(),
@@ -139,6 +141,14 @@ impl<M, V> Group<M, V> {
     /// Lets the user collapse and expand each group's records under its row.
     pub fn collapsible(mut self) -> Self {
         self.spec.collapsible = true;
+        self
+    }
+
+    /// Makes the groups collapsible and starts them collapsed, so that the list opens on their titles
+    /// alone.
+    pub fn collapsed(mut self) -> Self {
+        self.spec.collapsible = true;
+        self.spec.collapsed = true;
         self
     }
 
@@ -227,6 +237,7 @@ impl GroupSpec {
                 Label::text,
             ),
             collapsible: self.collapsible,
+            collapsed: self.collapsed,
             date: self.is_by_day(),
             descending: self.descending,
         }
@@ -424,7 +435,12 @@ mod tests {
             .into_spec();
         let schema = group.to_schema();
         assert_eq!((schema.name.as_str(), schema.label.as_str()), ("title", "Title"));
-        assert!(schema.collapsible && schema.descending && !schema.date);
+        assert!(schema.collapsible && !schema.collapsed && schema.descending && !schema.date);
+        let folded = Group::<Post, String>::new(Post::TITLE)
+            .collapsed()
+            .into_spec()
+            .to_schema();
+        assert!(folded.collapsible && folded.collapsed);
     }
 
     #[test]

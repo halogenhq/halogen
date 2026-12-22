@@ -71,8 +71,8 @@ func Products() *Resource[models.Product] {
 					form.NewSection("Status").Schema(
 						form.NewToggleButtons(&p.Status).
 							EnumOptions(models.ProductStatuses...).
-							Colors(buttonColors(models.ProductStatuses)).
-							Icons(buttonIcons(models.ProductStatuses)).
+							EnumColors(models.ProductStatuses...).
+							EnumIcons(models.ProductStatuses...).
 							Default(models.ProductStatusDraft).
 							Grouped().
 							HiddenLabel(),
@@ -92,8 +92,8 @@ func Products() *Resource[models.Product] {
 				table.NewTextColumn(&p.Stock).Numeric(0).Sortable(),
 				table.NewTextColumn(&p.Status).
 					Badge().
-					Labels(statusLabels(models.ProductStatuses)...).
-					Colors(statusColors(models.ProductStatuses)...).
+					EnumLabels(models.ProductStatuses...).
+					EnumColors(models.ProductStatuses...).
 					Sortable(),
 			).Filters(
 				table.NewSelectFilter(&p.Status).EnumOptions(models.ProductStatuses...),

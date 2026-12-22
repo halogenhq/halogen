@@ -14,7 +14,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 pub(crate) use self::sanitize::{
-    Piece, escape, html_builder, is_tag, node_type, opening_tag, pieces, rewrite_images, sanitize_html, settle_nodes,
+    Piece, escape, is_tag, node_type, opening_tag, pieces, rewrite_images, sanitize_html, sanitize_html_with,
     tag_attributes,
 };
 use self::sanitize::{attach, attachment_ids, sanitize};
@@ -538,7 +538,7 @@ fn css_color(color: &'static str) -> &'static str {
 }
 
 /// A rich text editor, built on TipTap, for a text column, which it writes HTML into, or a
-/// `Json<Value>` column, which it writes TipTap's JSON document into.
+/// `serde_json::Value` column, which it writes TipTap's JSON document into.
 ///
 /// The server sanitizes the content of every save against an allow-list of the elements, attributes
 /// and URL schemes that the editor writes, so the stored content is safe whatever the browser sends:

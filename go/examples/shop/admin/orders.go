@@ -73,8 +73,8 @@ func Orders() *Resource[models.Order] {
 				form.NewSection("Status").WithoutGrow().Schema(
 					form.NewToggleButtons(&o.Status).
 						EnumOptions(models.OrderStatuses...).
-						Colors(statusButtonColors(models.OrderStatuses)).
-						Icons(statusIcons(models.OrderStatuses)).
+						EnumColors(models.OrderStatuses...).
+						EnumIcons(models.OrderStatuses...).
 						Default(models.OrderStatusPending).
 						Columns(1),
 					form.NewDateTimePicker(&o.ShippedAt),
@@ -96,12 +96,12 @@ func Orders() *Resource[models.Order] {
 					Searchable(),
 				table.NewTextColumn(&o.Status).
 					Badge().
-					Labels(statusLabels(models.OrderStatuses)...).
-					Colors(statusColors(models.OrderStatuses)...).
+					EnumLabels(models.OrderStatuses...).
+					EnumColors(models.OrderStatuses...).
 					IconFunc(func(o *models.Order) schema.Icon { return o.Status.Icon() }).
 					Sortable(),
 				table.NewCountTextColumn(&o.Items).Label("Items"),
-				table.NewTextColumn(&o.Total).Money("USD").Sortable(),
+				table.NewTextColumn(&o.Total).Money("USD").Sortable().Summarize(table.NewSum(), table.NewAverage()),
 				table.NewTextColumn(&o.PlacedAt).Label("Placed").DateTime().Sortable(),
 			).Tabs(
 				table.NewTab("all"),
@@ -120,7 +120,7 @@ func Orders() *Resource[models.Order] {
 				table.NewTab("cancelled").Icon(schema.IconCircleX).Filter(&o.Status, models.OrderStatusCancelled),
 			).
 				Groups(
-					table.NewGroup(&o.Status).Labels(statusLabels(models.OrderStatuses)...).Collapsible(),
+					table.NewGroup(&o.Status).EnumLabels(models.OrderStatuses...).Collapsible(),
 					table.NewDateGroup(&o.PlacedAt).Label("Day placed").Descending(),
 				).
 				Filters(table.NewDateFilter(&o.PlacedAt).Label("Placed"), orderSegment(o)).
@@ -140,8 +140,8 @@ func Orders() *Resource[models.Order] {
 				form.NewSection("Status").WithoutGrow().Schema(
 					entries.NewTextEntry(&o.Status).
 						Badge().
-						Labels(statusLabels(models.OrderStatuses)...).
-						Colors(statusColors(models.OrderStatuses)...),
+						EnumLabels(models.OrderStatuses...).
+						EnumColors(models.OrderStatuses...),
 					entries.NewTextEntry(&o.ShippedAt).
 						Label("Shipped").
 						Since().

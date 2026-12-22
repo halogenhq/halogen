@@ -7,7 +7,6 @@ import (
 	"go.laravel.com/auth"
 
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
@@ -62,13 +61,7 @@ func ColoredOrdersTable(o *models.Order) *table.Table {
 	return table.New(table.NewTextColumn(&o.Number)).
 		Board(table.NewBoard(&o.Status).
 			Columns(models.OrderStatuses...).
-			Colors(
-				table.ValueColor(models.OrderStatusPending, schema.ColorWarning),
-				table.ValueColor(models.OrderStatusProcessing, schema.ColorInfo),
-				table.ValueColor(models.OrderStatusShipped, schema.ColorPrimary),
-				table.ValueColor(models.OrderStatusDelivered, schema.ColorSuccess),
-				table.ValueColor(models.OrderStatusCancelled, schema.ColorDanger),
-			))
+			EnumColors(models.OrderStatuses...))
 }
 
 //#endregion tables/board/colors
@@ -80,13 +73,7 @@ func PicturedOrdersTable(o *models.Order) *table.Table {
 	return table.New(table.NewTextColumn(&o.Number)).
 		Board(table.NewBoard(&o.Status).
 			Columns(models.OrderStatuses...).
-			Icons(
-				table.ValueIcon(models.OrderStatusPending, schema.IconClock),
-				table.ValueIcon(models.OrderStatusProcessing, schema.IconPackage),
-				table.ValueIcon(models.OrderStatusShipped, schema.IconTruck),
-				table.ValueIcon(models.OrderStatusDelivered, schema.IconPackageCheck),
-				table.ValueIcon(models.OrderStatusCancelled, schema.IconCircleX),
-			))
+			EnumIcons(models.OrderStatuses...))
 }
 
 //#endregion tables/board/icons

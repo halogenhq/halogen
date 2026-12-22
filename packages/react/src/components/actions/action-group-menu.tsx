@@ -1,4 +1,11 @@
-import type { Action, ActionGroup, ActionItem, DropdownPlacement, RecordActionState } from '@halogenhq/core';
+import {
+    builtinName,
+    type Action,
+    type ActionGroup,
+    type ActionItem,
+    type DropdownPlacement,
+    type RecordActionState,
+} from '@halogenhq/core';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { createMenuController, type MenuController } from '@ui-sdk/react/menu';
 import { MoreHorizontalIcon } from 'lucide-react';
@@ -14,7 +21,6 @@ import {
     type RefObject,
 } from 'react';
 import { ActionMenuItem, ActionTrigger, PopupContainer, TriggerContent } from '@/components/actions/action-trigger';
-import { builtinName } from '@/components/actions/builtin-actions';
 import { Icon } from '@/components/icon';
 import { ActionButton } from '@/components/patterns/action-button';
 import { Tip } from '@/components/patterns/tip';

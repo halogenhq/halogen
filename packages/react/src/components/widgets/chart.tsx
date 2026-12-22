@@ -145,8 +145,17 @@ export function chartMarks(data: Chart, colorsGroups: boolean): { groups: boolea
     };
 }
 
+// The height that a horizontal bar's label needs, and the value axis under the bars.
+const ROW = 20;
+const AXIS = 40;
+
 function box(data: Chart): CSSProperties {
-    const height = data.type === 'bar' && data.horizontal ? 320 : isSliced(data) || data.type === 'radar' ? 288 : 256;
+    const height =
+        data.type === 'bar' && data.horizontal
+            ? Math.max(320, data.labels.length * ROW + AXIS)
+            : isSliced(data) || data.type === 'radar'
+              ? 288
+              : 256;
     return { blockSize: `${Math.min(data.maxHeight ?? height, height)}px` };
 }
 

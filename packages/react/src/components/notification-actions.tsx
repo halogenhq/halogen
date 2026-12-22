@@ -45,16 +45,18 @@ function NotificationAction({
     onClose,
 }: { action: Action } & Omit<NotificationActionsProps, 'actions'>) {
     const view = action.view ?? 'link';
+    const solid = !!action.color && !action.outlined;
     const props = {
         className: cn(
             buttonVariants({
-                variant: view === 'iconButton' ? 'ghost' : view === 'link' ? 'link' : 'outline',
+                variant: view === 'iconButton' ? 'ghost' : view === 'link' ? 'link' : solid ? 'default' : 'outline',
                 size: view === 'iconButton' ? 'icon-sm' : 'sm',
             }),
             // A link keeps the text's start and the row's height, and reaches the target size beyond its box.
             view === 'link' && 'relative px-0 hit-area',
             view === 'link' && !action.color && 'text-primary-text link-underline',
-            view !== 'button' && action.color && colorClass(action.color, 'text'),
+            action.color &&
+                colorClass(action.color, view !== 'button' ? 'text' : action.outlined ? 'outline' : 'solid'),
         ),
         'aria-label': view === 'iconButton' ? action.label : undefined,
         title: action.tooltip ?? (view === 'iconButton' ? action.label : undefined),

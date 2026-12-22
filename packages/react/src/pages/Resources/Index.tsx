@@ -1,5 +1,6 @@
 import {
     breadcrumbItems,
+    builtinName,
     colorClass,
     recordKey,
     type Form,
@@ -21,7 +22,6 @@ import {
 import { Deferred, Link, router, usePage, WhenVisible } from '@inertiajs/react';
 import { memo, useEffect, useMemo, useState, type ComponentProps } from 'react';
 import { Suspense } from '@/components/suspense';
-import { builtinName } from '@/components/actions/builtin-actions';
 import { ResourceHeaderActions } from '@/components/actions/header-actions';
 import { CreateLink } from '@/components/create-link';
 import { DataTable } from '@/components/table/data-table';

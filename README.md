@@ -100,7 +100,7 @@ List `Products()` in the panel's `Resources`. See the [complete resource](go/exa
 
 ## Resource builders
 
-Look up the Rust builders below or find the constructors in the [Go package map](https://halogenhq.dev/go/docs/0.x/reference#package-apis). `Select::tree` builds a `TreeSelect`. Editable columns save through the corresponding form fields.
+Look up the Rust builders below or find the constructors in the [Go packages](https://pkg.go.dev/halogenhq.dev/halogen). `Select::tree` builds a `TreeSelect`. Editable columns save through the corresponding form fields.
 
 | Fields | `halogen::form` |
 |---|---|
@@ -127,7 +127,7 @@ Look up the Rust builders below or find the constructors in the [Go package map]
 
 Halogen 0.5 runs on Laravel 0.4 in Rust and Go. Use Rust 1.99 or later with `laravel-rust = "0.4.0"`, or Go 1.27 or later with `go.laravel.com v0.4.0`. Your application supplies a PostgreSQL, MySQL, MariaDB or SQLite driver.
 
-Before upgrading, check the [support policy](https://halogenhq.dev/docs/0.x/prologue/support-policy#laravel-versions) and the requirements for [Rust](https://halogenhq.dev/rust/docs/0.x/getting-started/installation#requirements) or [Go](https://halogenhq.dev/go/docs/0.x/getting-started/installation#requirements).
+Before upgrading, check the [support policy](https://halogenhq.dev/rust/docs/0.x/prologue/support-policy#laravel-versions) and the requirements for [Rust](https://halogenhq.dev/rust/docs/0.x/getting-started/installation#requirements) or [Go](https://halogenhq.dev/go/docs/0.x/getting-started/installation#requirements).
 
 ## Contributing
 

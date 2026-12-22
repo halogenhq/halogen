@@ -1,0 +1,3 @@
+kind: Changed
+body: In Go, a relation page's address has the relation's name with dashes, such as `/admin/meetups/6/agenda-items`, as in Rust.
+time: 2026-12-22T17:04:32.433986+07:00

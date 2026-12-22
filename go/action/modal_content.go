@@ -16,7 +16,7 @@ import (
 //
 // Only a record action shows a record's content. The modal shows it at
 // once, so it has no lazy section, and it reads the record alone, so it has
-// no relationship entry.
+// no relationship entry and no count, aggregate or trend of related records.
 func (d *Definition[M, I]) Content[C InfolistSchema](build func(p *M) C) *Definition[M, I] {
 	d.content = func(probe *bind.Probe, p *M) (bind.Infolist, error) { return build(p).BindInfolist(probe) }
 
@@ -47,6 +47,9 @@ func (d *Definition[M, I]) bindContent(action *bind.Action) error {
 		}
 		if len(entry.Relations) > 0 {
 			return fmt.Errorf("the %s action's content shows the record alone, but its %s entry reads the %s relationship: show a column of the record", name, entry.Name, entry.Relations[0].Name)
+		}
+		if entry.Aggregate != nil || entry.Trend != nil {
+			return fmt.Errorf("the %s action's content shows the record alone, but its %s entry computes a value of related records: show a column of the record", name, entry.Name)
 		}
 	}
 	action.Content = &content

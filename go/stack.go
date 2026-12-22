@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"reflect"
 	"slices"
 	"time"
 
@@ -71,9 +72,9 @@ func (p *panel) sessionStack() (session web.Stack, csrf web.Middleware) {
 		case *middleware.EncryptCookies:
 			session = append(session, middleware.EncryptCookies{Except: slices.Concat(part.Except, plainCookies)})
 		case middleware.StartSession:
-			session = append(session, writes, panelsession.Start{Session: part})
+			session = append(session, web.MiddlewareFunc(p.holdForMaintenance), writes, panelsession.Start{Session: part})
 		case *middleware.StartSession:
-			session = append(session, writes, panelsession.Start{Session: *part})
+			session = append(session, web.MiddlewareFunc(p.holdForMaintenance), writes, panelsession.Start{Session: *part})
 		case middleware.ValidateCSRFToken, *middleware.ValidateCSRFToken:
 			csrf = part
 		}
@@ -141,6 +142,7 @@ func (p *panel) stack() web.Stack {
 		web.MiddlewareFunc(p.rootView),
 		web.MiddlewareFunc(collectToasts),
 		web.MiddlewareFunc(p.accounts.Scope),
+		web.MiddlewareFunc(p.answerMaintenance),
 	)
 	stack = append(stack, web.MiddlewareFunc(p.expirePage(csrf)))
 
@@ -280,6 +282,16 @@ func (p *panel) authorizeAccess(r *web.Request) error {
 	_, err := p.decided(r, auth.ID(r))
 
 	return err
+}
+
+// Admits reports whether the panel's access ability lets user in, as at a
+// login, for halogen's commands. A panel of other users lets none in.
+func (p *panel) Admits(ctx context.Context, user auth.Authenticatable) (bool, error) {
+	if reflect.TypeOf(user) != reflect.PointerTo(p.users.Type()) {
+		return false, nil
+	}
+
+	return p.access.Allows(p.users.With(ctx, user))
 }
 
 // AuthorizationDenied is dispatched for a denial that a route answers with a toast too, which noteDenial marks.

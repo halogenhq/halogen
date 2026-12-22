@@ -42,6 +42,22 @@ impl FormSpec {
         self.check_fields(&[])
     }
 
+    /// The columns of `required` that this form writes on a create and `shorter`, a form that creates
+    /// in its place, doesn't.
+    pub(crate) fn left_out_of(&self, shorter: &FormSpec, required: &[&str]) -> Vec<&'static str> {
+        let mut missing: Vec<&'static str> = Vec::new();
+        for field in self.fields().filter(|field| field.is_writable_on(Operation::Create)) {
+            let name = field.name();
+            if required.contains(&name)
+                && !missing.contains(&name)
+                && !shorter.fields().any(|field| field.name() == name)
+            {
+                missing.push(name);
+            }
+        }
+        missing
+    }
+
     fn check_fields(&self, required: &[&str]) -> Result<(), SchemaError> {
         let fields: Vec<&Field> = self.fields().collect();
         if let Some(cycle) = expression_cycle(&fields) {
@@ -200,6 +216,15 @@ pub enum SchemaError {
         /// The option's value.
         value: String,
     },
+    /// The slider's lowest value isn't below its highest.
+    EmptySlider {
+        /// The field.
+        field: [&'static str; 1],
+        /// Its lowest value.
+        min: String,
+        /// Its highest value.
+        max: String,
+    },
     /// The choice field names no source of options, so no value of it can be saved.
     NoOptions {
         /// The field.
@@ -226,6 +251,7 @@ impl SchemaError {
             | Self::RepeatedCode { field, .. }
             | Self::UnofferedDefault { field, .. }
             | Self::HiddenButtonLabel { field, .. }
+            | Self::EmptySlider { field, .. }
             | Self::NoOptions { field, .. } => field,
         }
     }
@@ -318,6 +344,11 @@ impl fmt::Display for SchemaError {
                 f,
                 "`{}` hides its buttons' labels, and its option `{value}` has no icon or no tooltip to show instead: \
                  give it both with `icons` and `tooltips`",
+                field[0]
+            ),
+            Self::EmptySlider { field, min, max } => write!(
+                f,
+                "`{}` slides from {min} to {max}: set a `min_value` below its `max_value`",
                 field[0]
             ),
             Self::NoOptions { field, sources } => {

@@ -88,14 +88,14 @@ These methods change what happens when your team saves:
 
 ::include[../../go/examples/shop/docs/panels/configuration/writes/panel.go#panels/configuration/2]{meta='title="admin/panel.go"'}
 
-Here, each save goes back to the list, and the panel warns before someone leaves a form they haven't saved.
+Here, each save goes back to the list, and a save that fails halfway leaves nothing behind.
 
 | Option | Rust | Go | Does |
 |---|---|---|---|
 | [Transactions](../resources/lifecycle-hooks.md#rolling-back-a-failed-write) | `database_transactions` | `DatabaseTransactions` | Undo a save when one of its hooks fails. |
 | [After creating](../resources/creating-records.md#choosing-where-to-go-after-creation) | `resource_create_page_redirect` | `ResourceCreatePageRedirect` | Choose the page that opens next. |
 | [After saving](../resources/editing-records.md#choosing-where-to-go-after-saving) | `resource_edit_page_redirect` | `ResourceEditPageRedirect` | Choose the page that opens next. |
-| [Unsaved changes](../forms/drafts-and-autosave.md#warning-before-leaving-a-form) | `unsaved_changes_alerts` | `UnsavedChangesAlerts` | Warn before leaving a form. |
+| [Unsaved changes](../forms/drafts-and-autosave.md#warning-before-leaving-a-form) | `without_unsaved_changes_alerts` | `WithoutUnsavedChangesAlerts` | Leave a changed form without a question. |
 | [Form defaults](../forms/fields.md#setting-panel-defaults) | `form_defaults` | `FormDefaults` | Change how every form looks. |
 
 ## Files
@@ -241,7 +241,7 @@ These methods change the command palette and its [search](../resources/global-se
 | [No search](../panels/command-palette.md#turning-off-the-search) | `without_global_search` | `WithoutGlobalSearch` | Turn the search off. |
 | [Keys](../panels/command-palette.md#changing-the-keys) | `global_search_key_bindings` | `GlobalSearchKeyBindings` | Open the palette with other keys. |
 | [Delay](../panels/command-palette.md#waiting-before-a-search) | `global_search_debounce` | `GlobalSearchDebounce` | Wait longer after the last key. |
-| [Whole phrase](../panels/command-palette.md#choosing-what-is-found) | On each resource | `WithoutSplitGlobalSearchTerms` | Look for the typed text as one phrase. |
+| [Whole phrase](../panels/command-palette.md#choosing-what-is-found) | `without_split_global_search_terms` | `WithoutSplitGlobalSearchTerms` | Look for the typed text as one phrase. |
 | [Other sources](../panels/command-palette.md#searching-somewhere-else) | `global_search_provider` | `GlobalSearchProviders` | Search something that isn't a resource. |
 
 ## Languages

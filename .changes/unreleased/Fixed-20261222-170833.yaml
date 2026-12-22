@@ -1,0 +1,3 @@
+kind: Fixed
+body: In Rust, the patterns of `alpha`, `alpha_num`, `alpha_dash`, `uuid` and `hex_color` are anchored at both ends, as in Go.
+time: 2026-12-22T17:08:33.587169+07:00

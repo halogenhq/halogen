@@ -43,6 +43,8 @@
 //! | Event | When | Logged at |
 //! |---|---|---|
 //! | [`LoginFailed`] | A login with a wrong password or an unknown login, or by a user the panel denies | `warn` |
+//! | [`SecondFactorFailed`] | A wrong code, recovery code or passkey at the login's second step | `warn` |
+//! | [`SecondFactorChanged`] | A user turned a second factor on or off, or added or removed a passkey | `info` |
 //! | [`Lockout`] | A login over the throttle of its login or of its network | `warn` |
 //! | [`LoggedIn`] | A login, or a remember cookie that logged its user in again | `info` |
 //! | [`LoggedOut`] | A logout | `info` |
@@ -413,21 +415,112 @@ pub trait SecurityEvent: std::fmt::Debug + Send + Sync + 'static {
     fn log(&self);
 }
 
-/// A login failed: a wrong password, a login that no account has, or a user whom the panel's access
-/// rule denies, which the login page answers alike. Logged at `warn`.
+/// Why the panel refused a login. The login page never says which, so that it tells no one who has an
+/// account.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LoginFailure {
+    /// A wrong password, or a login, a social account or a passkey that no user has.
+    Credentials,
+    /// The user proved who they are, and the panel's access rule denies them.
+    PanelAccess,
+    /// The login page's own check refused the login before its password was checked.
+    LoginPage,
+}
+
+impl LoginFailure {
+    // `denied` proved who they are.
+    pub(crate) fn of<U>(denied: Option<&U>) -> Self {
+        denied.map_or(Self::Credentials, |_| Self::PanelAccess)
+    }
+
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Credentials => "credentials",
+            Self::PanelAccess => "panel_access",
+            Self::LoginPage => "login_page",
+        }
+    }
+}
+
+/// The panel refused a login, for its [`LoginFailure`]. Logged at `warn`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
 pub struct LoginFailed {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
-    /// The login typed, such as an email address.
+    /// The login typed, such as an email address, a social account's, such as `github:1234`, or `passkey` for a
+    /// login with a passkey, which names none.
     pub login: String,
+    /// Why the login was refused.
+    pub reason: LoginFailure,
     /// The client's IP address.
     pub ip: String,
 }
 
 impl SecurityEvent for LoginFailed {
     fn log(&self) {
-        tracing::warn!(panel = %self.panel, login = %self.login, ip = %self.ip, "Panel login failed");
+        tracing::warn!(
+            panel = %self.panel,
+            login = %self.login,
+            reason = self.reason.as_str(),
+            ip = %self.ip,
+            "Panel login failed"
+        );
+    }
+}
+
+/// A user turned one of their second factors on or off, or added or removed a passkey. Logged at
+/// `info`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct SecondFactorChanged {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The user's key.
+    pub actor: Value,
+    /// `app`, `email` or `passkey`.
+    pub factor: String,
+    /// Whether the user turned it on, or added the passkey.
+    pub enabled: bool,
+    /// The client's IP address.
+    pub ip: String,
+}
+
+impl SecurityEvent for SecondFactorChanged {
+    fn log(&self) {
+        tracing::info!(
+            panel = %self.panel,
+            actor = %self.actor,
+            factor = %self.factor,
+            enabled = self.enabled,
+            ip = %self.ip,
+            "Panel second factor changed"
+        );
+    }
+}
+
+/// The panel refused an answer to the login's second step. Logged at `warn`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct SecondFactorFailed {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The key of the user whose login asked for it.
+    pub actor: Value,
+    /// The ID of the factor, such as `app`, `email` or `passkey`, or `recovery_code`. It is empty for one that the
+    /// user hasn't turned on.
+    pub factor: String,
+    /// The client's IP address.
+    pub ip: String,
+}
+
+impl SecurityEvent for SecondFactorFailed {
+    fn log(&self) {
+        tracing::warn!(
+            panel = %self.panel,
+            actor = %self.actor,
+            factor = %self.factor,
+            ip = %self.ip,
+            "Panel second factor failed"
+        );
     }
 }
 

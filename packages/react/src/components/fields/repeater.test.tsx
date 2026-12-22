@@ -285,6 +285,8 @@ describe("RepeaterField's modes", () => {
         expect(screen.queryByRole('group', { name: 'Ada' })).toBeNull();
         const name = document.getElementById('members.1.name') as HTMLInputElement;
         expect(name.closest('td')).not.toBeNull();
+        expect(document.getElementById('members.1.lead')!.closest('td')!.classList).toContain('text-center');
+        expect(name.closest('td')!.classList).not.toContain('text-center');
         fireEvent.change(name, { target: { value: 'Grace Hopper' } });
         expect(store.current.values.members).toEqual([ada, { ...grace, name: 'Grace Hopper' }]);
         const handle = within(table).getByRole('button', {

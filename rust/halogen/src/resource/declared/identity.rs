@@ -225,8 +225,4 @@ impl<U: PanelUser> ResourceDevelopment<U> for DeclaredResource<'_, U> {
     fn find_user<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Option<U>> {
         self.typed.find_user(key)
     }
-
-    fn has_edit_page(&self) -> bool {
-        self.parts.facts.record_pages.edit
-    }
 }

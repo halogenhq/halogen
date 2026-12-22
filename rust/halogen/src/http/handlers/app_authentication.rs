@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::auth::multi_factor_authentication::{self as mfa, AppManagement};
 use crate::form::Wording;
-use crate::http::handlers::multi_factor_challenge::{attempt, multi_factor_authentication};
+use crate::http::handlers::multi_factor_challenge::{attempt, factor_changed, multi_factor_authentication};
 use crate::panel::AnyPanel;
 use crate::schema::props::AppAuthenticationSecret;
 use crate::{Notification, Panel, Status};
@@ -91,6 +91,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         return Err(invalid(&panel, "code", "auth.multi_factor.challenge.invalid"));
     };
     session.forget(SECRET);
+    factor_changed(&panel, &user, &request, "app", true).await?;
     // The code proved the factor, so the session doesn't meet the challenge for it.
     mfa::pass(session, &user).await?;
     if !codes.is_empty() {
@@ -105,12 +106,14 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
 pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(mut user): Authenticated<U>,
+    request: Request,
 ) -> laravel::Result<Redirect> {
     let app = app(&panel)?;
     if !app.is_enabled(&user) {
         return Ok(Redirect::back());
     }
     app.disable(&mut user).await?;
+    factor_changed(&panel, &user, &request, "app", false).await?;
     Notification::new(panel.trans("auth.multi_factor.app.disabled", &[]))
         .status(Status::Success)
         .send()?;

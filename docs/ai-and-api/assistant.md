@@ -211,7 +211,7 @@ If different users need different models, pass a function to the :rust[`provider
 ::include[../../go/examples/shop/docs/integrations/assistant/peruser/assistant.go#integrations/assistant/providers-provider-for-each-user]{meta='title="admin/assistant.go"'}
 
 :::rust
-`Settings::provider` returns the provider in the environment, `None` if there is none, or an error if a setting is missing.
+The function returns a `BoxTextProvider`, so each branch may use another kind of provider. `Settings::provider` returns the provider in the environment, `None` if there is none, or an error if a setting is missing.
 :::
 
 :::go
@@ -227,7 +227,7 @@ If none of these fits, you may write a provider yourself. Its one method receive
 ::include[../../go/examples/shop/docs/integrations/assistant/paused/provider.go#integrations/assistant/providers-provider-of-your-own]{meta='title="admin/assistant.go"'}
 
 :::rust
-Implement `TextProvider` and wrap your type in `custom_provider`. Send a `StepEvent::TextDelta` for each piece of text, one `ToolCall` event for each complete call, and `Finish` at the end. To fall back to a second provider when the first one can't start, join them with `ProviderTarget::or`.
+Implement `TextProvider`. Send a `StepEvent::TextDelta` for each piece of text, a `ToolCall` for each complete call and a `Usage` when you know the tokens, then `Finish` at the end. To fall back to a second provider, call it when the first one fails to start with an error that `is_failoverable` accepts.
 :::
 
 :::go

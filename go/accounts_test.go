@@ -419,6 +419,11 @@ func TestALinkThatCantBeQueuedAnswersAsOneThatWas(t *testing.T) {
 	events.AssertNotDispatched[auth.PasswordResetLinkSent[colleague]]()
 }
 
+func refusedFor(t *testing.T, events *eventtest.Fake, login string, reason halogen.LoginFailure) {
+	t.Helper()
+	halogentest.AssertSecurityEvent(t, events, func(e halogen.LoginFailed) bool { return e.Login == login && e.Reason == reason })
+}
+
 func TestALoginDispatchesLaravelsEventsOnceEach(t *testing.T) {
 	client := twoPanels(t)
 	events := eventtest.New(client)
@@ -433,6 +438,7 @@ func TestALoginDispatchesLaravelsEventsOnceEach(t *testing.T) {
 	if len(failed) != 1 || failed[0].Login != "ada" || failed[0].User != nil {
 		t.Errorf("the failures are %+v", failed)
 	}
+	refusedFor(t, events, "ada", halogen.LoginFailureCredentials)
 
 	// A right password that the panel's access ability refuses.
 	logIn(guest, "admin", "eve", "password", false).AssertUnprocessable()
@@ -440,6 +446,7 @@ func TestALoginDispatchesLaravelsEventsOnceEach(t *testing.T) {
 	if len(failed) != 2 || failed[1].User == nil || failed[1].User.ID != 2 {
 		t.Errorf("the failures are %+v", failed)
 	}
+	refusedFor(t, events, "eve", halogen.LoginFailurePanelAccess)
 	events.AssertNotDispatched[auth.LoggedIn[colleague]]()
 
 	logIn(guest, "admin", "ada", "password", true).AssertRedirect("/admin")
@@ -499,6 +506,8 @@ func TestASocialLoginDispatchesLaravelsEventsOnceEach(t *testing.T) {
 			return failed.Login == "github:"+id && (failed.User == nil) == (user == 0) && cmp.Or(failed.User, &colleague{}).ID == user
 		})
 	}
+	refusedFor(t, events, "github:99", halogen.LoginFailureCredentials)
+	refusedFor(t, events, "github:2", halogen.LoginFailurePanelAccess)
 	callback("1").AssertRedirect("/admin")
 	events.AssertDispatchedTimes[auth.LoginFailed[colleague]](2)
 	events.AssertDispatchedTimes[auth.AttemptingLogin](3)

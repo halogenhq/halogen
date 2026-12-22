@@ -30,7 +30,7 @@ impl halogen::ResourceHooks for LeafletResource {
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions.add::<Retag>()
+        actions.add::<Retag>().add::<Shorten>().add::<Lengthen>()
     }
 
     async fn after_save(meetup: &Meetup, _input: &(), _user: &User) -> laravel::Result<()> {
@@ -61,6 +61,45 @@ impl Action<LeafletResource> for Retag {
     async fn handle(meetup: &mut Meetup, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
         meetup.update().keywords(Some("go".to_owned())).await?;
         Ok(ActionResult::success("Retagged."))
+    }
+}
+
+#[derive(Action)]
+struct Shorten;
+
+impl Action<LeafletResource> for Shorten {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Meetup, ()>) -> ActionDefinition<Meetup, ()> {
+        definition.undoable()
+    }
+
+    async fn authorize(_user: &User, _meetup: &Meetup) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(meetup: &mut Meetup, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        meetup.update().keywords(Some("go".to_owned())).await?;
+        Ok(ActionResult::success("Shortened.").undo::<Lengthen>())
+    }
+}
+
+#[derive(Action)]
+struct Lengthen;
+
+impl Action<LeafletResource> for Lengthen {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Meetup, ()>) -> ActionDefinition<Meetup, ()> {
+        definition
+    }
+
+    async fn authorize(_user: &User, _meetup: &Meetup) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(_meetup: &mut Meetup, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::success("Lengthened."))
     }
 }
 
@@ -137,5 +176,28 @@ async fn an_undo_that_an_error_rolled_back_can_be_tried_again(app: Application) 
     request().await.assert_redirect();
     assert_eq!(keywords().await?.as_deref(), Some("rust,saigon"));
     request().await.assert_not_found();
+    Ok(())
+}
+
+#[laravel::test(app = with_leaflets)]
+async fn a_runs_own_undo_takes_the_place_of_the_automatic_one(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let meetup = meetup("Rust Hanoi").await?;
+
+    let undo = app
+        .halogen()
+        .tenant(&forge)
+        .call_action::<LeafletResource, Shorten>(meetup.id, ())
+        .acting_as_past_challenge(&editor)
+        .from("/admin/forge/leaflets")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .toast_action_url("lengthen");
+    assert!(
+        undo.ends_with(&format!("/leaflets/{}/actions/lengthen", meetup.id)),
+        "{undo}"
+    );
     Ok(())
 }

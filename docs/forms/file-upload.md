@@ -217,7 +217,7 @@ For a profile picture, you may use the :rust[`avatar`]:go[`Avatar`] method. It c
 
 By default, each file has a row. If you upload photos, you may show them side by side using :rust[`panel_layout`]:go[`PanelLayout`]:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/grid]{meta='title="src/admin/resources/products.rs" preview="Three files side by side in a grid, each with an icon, its name and a delete button."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/grid]{meta='title="src/admin/resources/products.rs" preview="Three pictures side by side in a grid, each with its name and a delete button."'}
 
 ::include[../../go/examples/shop/docs/forms/file-upload/admin/products.go#forms/file-upload/grid]{meta='title="admin/products.go"'}
 

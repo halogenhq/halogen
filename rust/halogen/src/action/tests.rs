@@ -371,6 +371,57 @@ fn the_export_and_the_import_are_placed_as_actions_and_run_at_their_own_endpoint
     );
 }
 
+#[test]
+fn an_export_and_an_import_take_words_of_their_own() {
+    let actions = ActionsSpec::from(
+        Actions::<Notes>::new()
+            .add_export_with(|definition| {
+                definition
+                    .label("Take the list home")
+                    .icon(Icon::Archive)
+                    .modal_description("The file holds personal data.")
+            })
+            .add_import_with(|definition| definition.modal_heading("Add notes from a file")),
+    );
+    assert_eq!(
+        serde_json::to_value(actions.to_schema()).unwrap(),
+        json!([
+            {
+                "name": "export",
+                "label": "Take the list home",
+                "icon": "archive",
+                "modalDescription": "The file holds personal data.",
+                "requiresConfirmation": false,
+                "resourceAction": true,
+            },
+            {
+                "name": "import",
+                "label": "Import",
+                "modalHeading": "Add notes from a file",
+                "requiresConfirmation": false,
+                "resourceAction": true,
+            },
+        ])
+    );
+}
+
+#[test]
+#[should_panic(expected = "the built-in action `export` runs from a dialog of its own")]
+fn an_export_takes_no_password_that_its_dialog_would_not_ask() {
+    let _ = Actions::<Notes>::new().add_export_with(ActionDefinition::requires_password_confirmation);
+}
+
+#[test]
+fn a_built_in_is_in_the_panels_words_until_the_host_words_it() {
+    let key = crate::action::builtin_label_key;
+    assert_eq!(key("force-delete", "Force delete"), Some("actions.force_delete"));
+    assert_eq!(key("export", "Export"), Some("table.export"));
+    assert_eq!(key("export", "Take the list home"), None);
+    assert_eq!(key("replicate", "Replicate"), Some("actions.replicate"));
+    assert_eq!(key("replicate", "Duplicate"), None);
+    assert_eq!(key("publish", "Publish"), None);
+}
+
 struct Tally;
 
 impl ActionName for Tally {

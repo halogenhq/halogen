@@ -65,6 +65,23 @@ export function storedBlockPreview(url: string, block: string, config: Record<st
     return preview;
 }
 
+// `html`, rich text that the server and `renderMarkdown` sanitized, with each custom block as the server previews it. A
+// block without a preview shows `failed`.
+export async function withStoredBlocks(url: string, html: string, failed: string): Promise<string> {
+    const { body } = new DOMParser().parseFromString(html, 'text/html');
+    await Promise.all(
+        Array.from(body.querySelectorAll<HTMLElement>('div[data-type="customBlock"]'), async (block) => {
+            const { id = '', config = '{}' } = block.dataset;
+            try {
+                block.innerHTML = await storedBlockPreview(url, id, JSON.parse(config) as Record<string, unknown>);
+            } catch {
+                block.textContent = failed;
+            }
+        }),
+    );
+    return body.innerHTML;
+}
+
 // For a block that the user inserted or edited, whose preview the server answered already.
 export function rememberBlockPreview(
     url: string,
