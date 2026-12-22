@@ -62,6 +62,13 @@ describe('ChartWidget', () => {
         expect(screen.getByText('Show the data').classList).toContain('hit-area');
     });
 
+    it('holds its values in a region of its own height that the keyboard scrolls', () => {
+        draw(weekly);
+        const values = screen.getByRole('group', { name: 'Data of Posts' });
+        expect(values.tabIndex).toBe(0);
+        expect(values.classList).toContain('max-h-64');
+    });
+
     it("lists a pie's slices in full in a legend named after the chart, and a single series without one", () => {
         draw({ type: 'pie', labels: ['News', 'Guides'], datasets: [{ label: 'Posts', data: [3, 5] }] }, 'Sections');
         const legend = screen.getByRole('list', { name: 'Sections legend' });

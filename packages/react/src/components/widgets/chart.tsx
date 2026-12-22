@@ -74,11 +74,20 @@ function Body({ data, heading, colorsGroups }: { data: Chart; heading?: string |
                 <summary className="relative hit-area cursor-pointer text-muted-foreground">
                     {t('widgets.chart.data')}
                 </summary>
-                {data.type === 'scatter' || data.type === 'bubble' ? (
-                    <PointsTable data={data} caption={heading} />
-                ) : (
-                    <DataTable data={data} caption={heading} />
-                )}
+                {/* Many rows scroll here, by the keyboard too, rather than stretch the widgets beside the chart. */}
+                <div
+                    role="group"
+                    aria-label={t('widgets.chart.values', { heading: heading || t('widgets.chart.unnamed') })}
+                    // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the keyboard scrolls what has the focus
+                    tabIndex={0}
+                    className="mt-2 max-h-64 overflow-y-auto overscroll-contain rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                    {data.type === 'scatter' || data.type === 'bubble' ? (
+                        <PointsTable data={data} caption={heading} />
+                    ) : (
+                        <DataTable data={data} caption={heading} />
+                    )}
+                </div>
             </details>
         </>
     );
@@ -222,7 +231,7 @@ function DataTable({ data, caption }: { data: Chart; caption?: string | null }) 
     const format = useFormats(data);
     const datasets = isSliced(data) ? data.datasets.slice(0, 1) : data.datasets;
     return (
-        <Table className="mt-2">
+        <Table>
             {caption && <caption className="sr-only">{caption}</caption>}
             <TableHeader>
                 <TableRow>
@@ -259,7 +268,7 @@ function PointsTable({ data, caption }: { data: Chart; caption?: string | null }
     const format = useFormats(data);
     const bubble = data.type === 'bubble';
     return (
-        <Table className="mt-2">
+        <Table>
             {caption && <caption className="sr-only">{caption}</caption>}
             <TableHeader>
                 <TableRow>

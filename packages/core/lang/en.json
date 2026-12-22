@@ -1119,6 +1119,7 @@
     "widgets.chart.unnamed": "Chart",
     "widgets.chart.legend": ":heading legend",
     "widgets.chart.data": "Show the data",
+    "widgets.chart.values": "Data of :heading",
     "widgets.chart.label": "Label",
     "widgets.chart.dataset": "Dataset",
     "widgets.chart.x": "X",
