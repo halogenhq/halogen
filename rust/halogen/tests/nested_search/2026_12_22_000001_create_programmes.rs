@@ -1,6 +1,10 @@
-use laravel::db::Transaction;
+use laravel::db::{Driver, Transaction};
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
+    // The search folds accents with it.
+    if tx.driver() == Driver::Postgres {
+        tx.query("CREATE EXTENSION IF NOT EXISTS unaccent").statement().await?;
+    }
     tx.schema()
         .create("programmes", |table| {
             table.id();
