@@ -97,8 +97,9 @@ function Item({
         hiddenLabel?: boolean;
         helperText?: string;
     };
-    // A read-only form shows each field's value as an entry does.
-    const isValue = operation === 'view' || isCustomEntry(component) || (isBuiltin(component) && isEntry(component));
+    const isOwnEntry = isCustomEntry(component) || (isBuiltin(component) && isEntry(component));
+    // A read-only form shows each field's value as an entry does, without its helper text.
+    const isValue = operation === 'view' || isOwnEntry;
     if (!isValue && (component.component === 'Checkbox' || component.component === 'Toggle')) {
         return (
             <div className="flex min-h-5 items-center gap-2 text-sm font-medium">
@@ -113,7 +114,7 @@ function Item({
                 <span className={isValue ? ENTRY_LABEL : 'min-h-5 text-sm leading-snug font-medium'}>{label}</span>
             )}
             {isValue ? <Skeleton className="h-5 w-3/4" /> : <Control component={component} />}
-            {helperText && <FieldDescription>{helperText}</FieldDescription>}
+            {helperText && (isOwnEntry || !isValue) && <FieldDescription>{helperText}</FieldDescription>}
         </div>
     );
 }
