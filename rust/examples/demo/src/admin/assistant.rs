@@ -440,6 +440,12 @@ mod tests {
     use super::*;
     use crate::models::Role as Staff;
 
+    fn application() -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .create()
+    }
+
     fn text_of(events: &[StepEvent]) -> String {
         events
             .iter()
@@ -450,8 +456,8 @@ mod tests {
             .collect()
     }
 
-    #[test]
-    fn a_question_that_the_script_knows_gets_its_first_step() {
+    #[laravel::test(app = application)]
+    fn a_question_that_the_script_knows_gets_its_first_step(_app: laravel::Application) {
         let events = answer(
             &[Message::user(
                 "  approve the pending comments that aren't spam \n\n<context>\nToday</context>",
@@ -467,8 +473,10 @@ mod tests {
         assert_eq!(response.tool_calls[0].name, "list-records");
     }
 
-    #[test]
-    fn another_question_hears_that_the_assistant_runs_a_script_and_the_questions_that_the_role_may_ask() {
+    #[laravel::test(app = application)]
+    fn another_question_hears_that_the_assistant_runs_a_script_and_the_questions_that_the_role_may_ask(
+        _app: laravel::Application,
+    ) {
         let poem = [Message::user("Write me a poem")];
         let moderator = text_of(&answer(&poem, Staff::Moderator).unwrap());
         assert!(moderator.starts_with("This assistant runs a script"));
@@ -502,8 +510,8 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_declined_proposal_ends_the_script_with_what_ran_and_what_the_user_declined() {
+    #[laravel::test(app = application)]
+    fn a_declined_proposal_ends_the_script_with_what_ran_and_what_the_user_declined(_app: laravel::Application) {
         let cleared = |declined: [bool; 2]| {
             let step = results(&[(json!({}), declined[0]), (json!({}), declined[1])]);
             text_of(&answer(&[Message::user("Clear the comment queue"), step], Staff::Moderator).unwrap())
@@ -515,8 +523,8 @@ mod tests {
         );
     }
 
-    #[test]
-    fn the_closing_words_take_the_plural_form_of_their_count() {
+    #[laravel::test(app = application)]
+    fn the_closing_words_take_the_plural_form_of_their_count(_app: laravel::Application) {
         let answered = Message {
             role: Role::Assistant,
             content: Vec::new(),
@@ -536,8 +544,8 @@ mod tests {
         assert_eq!(published(3), "Published the 3 posts that were ready.");
     }
 
-    #[test]
-    fn a_refused_call_ends_the_script_with_what_its_code_means_and_not_its_message() {
+    #[laravel::test(app = application)]
+    fn a_refused_call_ends_the_script_with_what_its_code_means_and_not_its_message(_app: laravel::Application) {
         let refused = |error: Value| {
             let messages = [
                 Message::user("Approve the pending comments that aren't spam"),
@@ -566,8 +574,8 @@ mod tests {
         assert_eq!(refused(json!("not JSON of an error")), "I couldn't do that.");
     }
 
-    #[test]
-    fn a_question_that_the_role_may_not_ask_hears_the_questions_that_it_may() {
+    #[laravel::test(app = application)]
+    fn a_question_that_the_role_may_not_ask_hears_the_questions_that_it_may(_app: laravel::Application) {
         let asked = [Message::user("Publish the ready ones")];
         let moderator = text_of(&answer(&asked, Staff::Moderator).unwrap());
         assert!(moderator.starts_with("This assistant runs a script"), "{moderator}");
