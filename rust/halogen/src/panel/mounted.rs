@@ -215,6 +215,22 @@ pub async fn panel<U: PanelUser>() -> laravel::Result<Arc<AnyPanel<U>>> {
     current().await
 }
 
+/// Whether the access rule of any panel lets `user` in, as at a login: what `make:halogen-user` asks
+/// before it keeps a new user. A panel that needs a verified address or a second factor asks for it
+/// after the login, so it counts.
+///
+/// # Errors
+///
+/// Fails when an access rule does.
+pub async fn can_open_a_panel<U: PanelUser>(user: &U) -> laravel::Result<bool> {
+    for panel in laravel::resolve::<Panels>().await?.all::<U>() {
+        if panel.access.rule.check(user).await?.allowed() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// The name that the panel of the request, or of the request that dispatched the job, shows for
 /// `user`, as its user menu does: what [`user_name_with`](crate::Panel::user_name_with) gives, or
 /// else the user's `name` attribute, their login or their key. A plugin names the user who did

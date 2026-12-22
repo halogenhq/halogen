@@ -1,0 +1,3 @@
+    /// The user's {{ words }}.
+    #[arg(long)]
+    {{ column }}: Option<String>,

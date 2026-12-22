@@ -259,6 +259,29 @@ fn create() -> Application {
     configure(admin()).create()
 }
 
+/// The admin panel alone, without the website's, which lets every member in.
+fn staff_only() -> Application {
+    Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_services(|app| {
+            app.instance(Members(Mutex::new(Vec::new())));
+        })
+        .with_auth(|auth, _| {
+            auth.session::<Members>();
+        })
+        .with_providers(|providers| {
+            providers.add(admin());
+        })
+        .create()
+}
+
+#[laravel::test(app = staff_only)]
+async fn a_new_user_can_open_a_panel_whose_access_rule_lets_them_in(_app: Application) -> laravel::Result<()> {
+    assert!(halogen::can_open_a_panel(&Member::new(1, "ada")).await?);
+    assert!(!halogen::can_open_a_panel(&eve()).await?);
+    Ok(())
+}
+
 /// The login's own limit and the user's, without the address's in the way.
 fn with_a_generous_address() -> Application {
     configure(admin().login_rate_limit(Limit::per_minute(100))).create()

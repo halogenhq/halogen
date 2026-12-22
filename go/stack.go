@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"reflect"
 	"slices"
 	"time"
 
@@ -270,6 +271,16 @@ func (p *panel) authorizeAccess(r *web.Request) error {
 	_, err := p.decided(r, auth.ID(r))
 
 	return err
+}
+
+// Admits reports whether the panel's access ability lets user in, as at a
+// login, for halogen's commands. A panel of other users lets none in.
+func (p *panel) Admits(ctx context.Context, user auth.Authenticatable) (bool, error) {
+	if reflect.TypeOf(user) != reflect.PointerTo(p.users.Type()) {
+		return false, nil
+	}
+
+	return p.access.Allows(p.users.With(ctx, user))
 }
 
 // AuthorizationDenied is dispatched for a denial that a route answers with a toast too, which noteDenial marks.

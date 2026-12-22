@@ -262,7 +262,7 @@ async fn make_halogen_user_creates_a_staff_member_who_logs_in(app: Application) 
         .expects_question("Name", "Minh Pham")
         .expects_question("Email address", "minh@theforge.example")
         .expects_password("Password", "another secret")
-        .expects_choice("Role", Role::Moderator)
+        .expects_choice("Role", 4_usize)
         .await
         .assert_successful();
     let minh = User::query()

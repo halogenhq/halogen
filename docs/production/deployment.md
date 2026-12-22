@@ -192,6 +192,7 @@ For the queue, use a managed queue through the `cloud` connection, or run a work
 Before your team uses the panel, check that:
 
 - The application runs with `APP_ENV=production` and `APP_DEBUG=false`, over HTTPS with `SESSION_SECURE_COOKIE=true`.
+- You have [created the first administrator](#creating-the-first-administrator) and can log in.
 - Your own rule decides [who may enter the panel](../users/index.md), instead of the one the installer wrote for local work.
 - Your [tests](../testing/index.md) open every page as each role, and one tenant can't reach another's records.
 - A [queue worker and the scheduler](queues-and-files.md) are running, and they restart with each release.
