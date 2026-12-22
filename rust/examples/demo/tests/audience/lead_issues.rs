@@ -131,7 +131,7 @@ async fn a_sent_issue_keeps_the_meetup_it_led_with(app: Application) -> laravel:
     issues
         .call_action::<DissociateAction>(sent.id, ())
         .acting_as_past_challenge(&editor)
-        .submitted_from(&issues.page_url())
+        .from(&issues.page_url())
         .follow_redirects()
         .await
         .assert_halogen()
