@@ -16,8 +16,8 @@
                                     {
                                         "component": "FileEntry",
                                         "name": "slides",
-                                        "label": "Slides",
-                                        "placeholder": "No slides",
+                                        "label": "$any",
+                                        "placeholder": "$any",
                                         "columnSpan": "$any"
                                     }
                                 ]

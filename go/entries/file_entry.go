@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
+	"reflect"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
@@ -84,7 +85,7 @@ func (e *FileEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 		switch {
 		case err != nil:
 			problems = append(problems, fmt.Errorf("the %s entry's FileNames: %w", b.entry.Name, err))
-		case bind.IsNames(names.Type) != bind.IsList(b.field):
+		case bind.IsList(b.field) && !bind.IsNames(names.Type), !bind.IsList(b.field) && bind.ValueType(names.Type).Kind() != reflect.String:
 			problems = append(problems, fmt.Errorf("the %s entry's FileNames reads the %s column, a %s: a list of files keeps its names in a map by path, and one file in a text", b.entry.Name, names.Column, names.Type))
 		default:
 			column = names.Column

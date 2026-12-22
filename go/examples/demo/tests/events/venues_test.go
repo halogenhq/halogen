@@ -242,10 +242,8 @@ func TestTheViewPageShowsTheLogisticsAndKeepsTheDetailsWithTheCommunityTeam(t *t
 		AssertProp("record.details.0.0", "Door code").
 		AssertProp("record.details.0.1", "2468#").
 		AssertProp("record.name", "The Forge Loft")
-	// The photos are paths on the public disk, which the page sends as their
-	// public URLs.
-	photos := page.Prop[[]string]("record.photos")
-	if len(photos) != 2 || !strings.HasSuffix(photos[0], "/venues/hanoi-1.jpg") || strings.Contains(photos[0], "signature=") {
+	photos := page.Prop[[]schema.FileDetails]("record.photos")
+	if len(photos) != 2 || photos[0].Name != "hanoi-1.jpg" || photos[0].Viewer != schema.FileViewerImage {
 		t.Errorf("the photos are %v", photos)
 	}
 
