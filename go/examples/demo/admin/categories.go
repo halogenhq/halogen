@@ -13,15 +13,16 @@ import (
 	"demo/policies"
 )
 
-// Categories is each title's sections, in a tree, found by their slugs in
-// URLs and named by their names, which the list creates and edits in its
-// modal: a list that searches and sorts them by name and counts each
-// section's posts, in the order of the website's menu, which the editors
-// change by dragging a section's row, and the form that names them, nests them and picks their
-// accents and their icons in the website's menu. Sections under different parents may share a name, as News ›
-// Releases and Events › Releases do, so only the top-level ones need their
-// own; the slug is the section's URL on the website, which no other section
-// holds, and the form checks it as the editor leaves the field.
+// Categories is each title's sections, in a tree, found by their slugs in URLs
+// and named by their names, which the list creates and edits in its modal: a
+// list that searches and sorts them by name and counts each section's posts,
+// in the order of the website's menu, which the editors change by dragging a
+// section's row, and the form that names them, nests them and picks their
+// accents and their icons in the website's menu. Sections under different
+// parents may share a name, as News › Releases and Events › Releases do, so
+// only the top-level ones need their own; the slug is the section's URL on the
+// website, which no other section holds, and the form checks it as the editor
+// leaves the field.
 func Categories() *Resource[models.Category] {
 	return panels.NewResource[models.Category]().
 		ModelLabel(newsroom.Words.Label("categories.model")).

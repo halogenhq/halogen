@@ -584,8 +584,9 @@ impl TableSpec {
     }
 
     /// The drawings of the icons that the closures of the columns and of the record actions give the
-    /// page's records, and that the values of the icon columns name: `records` is the list's paginator, of which only the cells of those columns are
-    /// read, and `record_actions` what each action is on each record.
+    /// page's records, and that the values of the icon columns name: `records` is the list's
+    /// paginator, of which only the cells of those columns are read, and `record_actions` what each
+    /// action is on each record.
     pub fn record_icon_nodes(
         &self,
         records: &Value,
