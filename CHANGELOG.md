@@ -4,13 +4,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- The docs explain every method that an application calls, in plain sentences, with a sample in Rust and Go and a live demo of what it changes on screen. They have a menu of their own subjects, with a page for each field and column. Old addresses have moved.
+
+### Fixed
+
+- A select without a search shows its `no_options_message` when it has no options, where it opened an empty list.
+- Rust: the email field of the page that sets a new password has the `email` type, as in Go.
+
 ## [0.5.0] - 2026-12-21
 
-Upgrade to 0.5 in [Rust](https://halogenhq.dev/rust/docs/0.x/upgrade/0-5) and, from a development build, in [Go](https://halogenhq.dev/go/docs/0.x/upgrade/0-5).
+Upgrade to 0.5 in [Rust](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-5) and, from a development build, in [Go](https://halogenhq.dev/go/docs/0.x/prologue/upgrade/0-5).
 
 ### The assistant
 
-A chat beside every page answers from the records that each user may read. It calls the panel's tools as that user, under each resource's AI access and policies, and every create, update, delete or action waits on a card until the user approves it. It answers with screens of tables, figures and charts, which users save, share and pin to the sidebar. It runs on Anthropic, OpenAI or any Chat Completions endpoint, within per-user rate limits and daily token budgets. [Add the in-panel assistant](https://halogenhq.dev/rust/docs/0.x/integrations/assistant).
+A chat beside every page answers from the records that each user may read. It calls the panel's tools as that user, under each resource's AI access and policies, and every create, update, delete or action waits on a card until the user approves it. It answers with screens of tables, figures and charts, which users save, share and pin to the sidebar. It runs on Anthropic, OpenAI or any Chat Completions endpoint, within per-user rate limits and daily token budgets. [Add the in-panel assistant](https://halogenhq.dev/rust/docs/0.x/ai-and-api/assistant).
 
 ### Halogen for Laravel Go
 
@@ -18,11 +27,11 @@ The module `halogenhq.dev/halogen` has its first release, tagged `go/v0.5.0` on 
 
 ### AI access
 
-One declaration says what AI may do with a resource: `fn ai` with `AiAccess` in Rust and `Resource.AI` with `ai.Access` in Go, in place of `fn mcp` and `Resource.MCP`. It rules the assistant and the MCP server alike, opens reads unless it says otherwise, and never widens a user's policies. The OAuth server issues tokens for the MCP server and the HTTP API, each token works at one server of one panel, and a grant can be limited to some tenants. [Choose what each resource opens to AI](https://halogenhq.dev/rust/docs/0.x/integrations/resource-access).
+One declaration says what AI may do with a resource: `fn ai` with `AiAccess` in Rust and `Resource.AI` with `ai.Access` in Go, in place of `fn mcp` and `Resource.MCP`. It rules the assistant and the MCP server alike, opens reads unless it says otherwise, and never widens a user's policies. The OAuth server issues tokens for the MCP server and the HTTP API, each token works at one server of one panel, and a grant can be limited to some tenants. [Choose what each resource opens to AI](https://halogenhq.dev/rust/docs/0.x/ai-and-api/resource-access).
 
 ### Plugins in every language
 
-`make:halogen-plugin`, `make:halogen-theme` and `make:halogen-icon-set` write one repository for every language: the crate in `rust/`, the module in `go/`, the frontend once in `ui/`, and one `vX.Y.Z` tag that releases them all. A plugin can keep values in rows of its own, add a filter to every list, file its resources with `Placement` and ship its catalog in English alone. Icon sets are a package type of their own. [Build a plugin](https://halogenhq.dev/rust/docs/0.x/plugins/build).
+`make:halogen-plugin`, `make:halogen-theme` and `make:halogen-icon-set` write one repository for every language: the crate in `rust/`, the module in `go/`, the frontend once in `ui/`, and one `vX.Y.Z` tag that releases them all. A plugin can keep values in rows of its own, add a filter to every list, file its resources with `Placement` and ship its catalog in English alone. Icon sets are a package type of their own. [Build a plugin](https://halogenhq.dev/rust/docs/0.x/plugins/build-a-plugin).
 
 ### Content in every language
 
@@ -30,7 +39,7 @@ A text input, textarea or Markdown editor marked `translatable()` (`Translatable
 
 ### Named abilities
 
-Every check that names its ability, such as a record page's `policy`, an action's `authorize` or a `visible_for` ability, goes through the grant hook and is listed among the panel's abilities as `Owner::method`, so a roles plugin can grant exactly what the panel checks. `halogen::ability!` (`ability.New`) names a plain function: an unnamed one still runs, but no role can grant it. [List the abilities that the panel checks](https://halogenhq.dev/rust/docs/0.x/resources/authorization#list-the-abilities-that-the-panel-checks).
+Every check that names its ability, such as a record page's `policy`, an action's `authorize` or a `visible_for` ability, goes through the grant hook and is listed among the panel's abilities as `Owner::method`, so a roles plugin can grant exactly what the panel checks. `halogen::ability!` (`ability.New`) names a plain function: an unnamed one still runs, but no role can grant it. [List the abilities that the panel checks](https://halogenhq.dev/rust/docs/0.x/users/authorization#list-the-abilities-that-the-panel-checks).
 
 ### Security
 
@@ -77,7 +86,7 @@ Every check that names its ability, such as a record page's `policy`, an action'
 - `delete-record` takes an optional `version`, and answers `stale` without deleting when the record changed since.
 - A personal access token or an OAuth client can be limited to some of the user's tenants, from New token, the consent page or `Grant::only_tenants` (`Grant.OnlyTenants`).
 - `halogen:doctor` counts the access tokens that no panel accepts, and `AccessTokenStore::count_without_panel` (`AccessTokens.CountWithoutPanel`) counts them in code.
-- [A resource without pages](https://halogenhq.dev/rust/docs/0.x/integrations/http-api#serve-a-resource-without-pages) serves its records through the HTTP API and the MCP server, as its `representation`, and writes its whole `input` (`Representation`, `Input`).
+- [A resource without pages](https://halogenhq.dev/rust/docs/0.x/ai-and-api/http-api#serve-a-resource-without-pages) serves its records through the HTTP API and the MCP server, as its `representation`, and writes its whole `input` (`Representation`, `Input`).
 - Rust: `AnyPanel::records` lets application code and plugins list, read, create, update, delete and run actions on a resource's records through its policy and hooks, and `halogen::panel` gives the request's panel.
 - Rust: `UserRecords::check_create` and `check_update` answer what a create or an update would, without writing.
 - [Lenses](https://halogenhq.dev/rust/docs/0.x/resources/lenses) give a resource other lists of its records, each with its own table, query and URL: `lenses` and `Lens` (`Resource.Lenses`, `NewLens`).
@@ -108,7 +117,7 @@ Every check that names its ability, such as a record page's `policy`, an action'
 - Go: an action over a record store's records can be `Undoable`.
 - A schema page can load and save through a store: `#[halogen::page(store = S)]` (`Page.Store`).
 - `Page::version` (`Page.VersionFunc`) checks a schema page's save against the one before it and merges the two in the form.
-- [Icon sets](https://halogenhq.dev/rust/docs/0.x/panels/icons#icon-sets), added with `Panel::icon_set` (`Panel.IconSet`), bring custom SVG icons that show in the first paint, and `make:halogen-icon-set` writes one's repository.
+- [Icon sets](https://halogenhq.dev/rust/docs/0.x/panels/appearance#icon-sets), added with `Panel::icon_set` (`Panel.IconSet`), bring custom SVG icons that show in the first paint, and `make:halogen-icon-set` writes one's repository.
 - `assert_icon_set_conforms` (`halogentest.AssertIconSetConforms`) checks an icon set's rules, and `halogen:doctor` lists a panel's icon sets.
 - A generated theme's `compatibility.yml` runs the plugin directory's theme check.
 - The test kit gives a plugin database notifications for its queued actions, `FixtureNotification` (`halogentest.FixtureNotifications`), and Rust's `FixtureUser` derives `Deserialize`.
@@ -157,7 +166,7 @@ Every check that names its ability, such as a record page's `policy`, an action'
 - `@halogenhq/core` adds the `realtime`, `action-run` and `database-notifications` modules, which run presence, live records, action modals and the notifications' drawer for a renderer.
 - `@halogenhq/core/table` adds `createListSession`, `createSelection` and `createAllSummaries`, and `@halogenhq/core/filters` adds `createFilterLabels`, for a renderer's lists.
 - `runList` and `runActions` of `@halogenhq/conformance` check what a renderer's lists ask the server for and how its actions run.
-- The [Go configuration reference](https://halogenhq.dev/go/docs/0.x/reference/configuration) lists the assistant's settings, and the [coding agents guide](https://halogenhq.dev/go/docs/0.x/getting-started/coding-agents) inspects a local panel with `halogen:mcp`.
+- The [Go configuration reference](https://halogenhq.dev/go/docs/0.x/reference/configuration) lists the assistant's settings, and the [coding agents guide](https://halogenhq.dev/go/docs/0.x/getting-started/ai-coding-agents) inspects a local panel with `halogen:mcp`.
 - The catalog tutorial, the plugin guide and the production checklists cover a shared options enum, the generated provider and Vite build, and the checks beyond `halogen:doctor`.
 
 ### Changed
@@ -217,7 +226,7 @@ Every check that names its ability, such as a record page's `policy`, an action'
 - **Breaking:** `@halogenhq/core` and `@halogenhq/core/table` drop the list, selection and realtime helpers that `createListSession`, `createSelection` and `createRealtime` run.
 - **Breaking:** `createActionRun` takes an action's trigger after its endpoint, and `createActionModal` reads its record on `start()`.
 - The HTTP API's OpenAPI document requires a resource's own input members on a `PATCH`, which an update decodes whole.
-- Halogen 0.5 runs on Laravel 0.4, `laravel-rust = "0.4.0"` and `go.laravel.com` v0.4.0, as the [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy) records.
+- Halogen 0.5 runs on Laravel 0.4, `laravel-rust = "0.4.0"` and `go.laravel.com` v0.4.0, as the [support policy](https://halogenhq.dev/docs/0.x/prologue/support-policy) records.
 - The React renderer draws charts with Chart.js on a canvas, with an accessible legend and data table, and its chart code shrinks from 119 kB to 64 kB.
 - A generated plugin repository names its languages and calls the plugin directory's check at `@v2`, and `halogen:doctor --advisories` reads an advisory's `languages`.
 - Generated crates use the MIT license, a committed `Cargo.lock`, cargo-machete and cargo-deny, and refuse to release a patched manifest; a generated Go module's lint runs `go mod tidy -diff`.
@@ -332,7 +341,7 @@ An answer can lose a field that it had in 0.4.0, its key included, for a user fr
 
 ## [0.4.0] - 2026-12-17
 
-[Upgrade to 0.4](https://halogenhq.dev/rust/docs/0.x/upgrade/0-4).
+[Upgrade to 0.4](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-4).
 
 ### Added
 
@@ -444,7 +453,7 @@ An answer can lose a field that it had in 0.4.0, its key included, for a user fr
 ### Changed
 
 - **Breaking:** the default theme is ink in light mode and chlorine, `#c9f31d`, in dark mode, on neutral surfaces. `Colors::primary("#3654d5")`, and Go's `Primary`, keep 0.3's blue.
-- **Breaking:** the Rust edition runs on Laravel for Rust 0.4, which stores ULIDs in lowercase. On PostgreSQL and SQLite, migrate the IDs that 0.3 wrote before you start the panel, as [the upgrade guide](https://halogenhq.dev/rust/docs/0.x/upgrade/0-4#stored-ulids) shows: a token, a saved view or a discussion keeps its uppercase ID until then, and nothing finds it.
+- **Breaking:** the Rust edition runs on Laravel for Rust 0.4, which stores ULIDs in lowercase. On PostgreSQL and SQLite, migrate the IDs that 0.3 wrote before you start the panel, as [the upgrade guide](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-4#stored-ulids) shows: a token, a saved view or a discussion keeps its uppercase ID until then, and nothing finds it.
 - **Breaking:** `ResourceImports::prune_imported_rows` and `ManagesRelation::prune_imported_rows` take the IDs of the imports whose rows go, in place of a ULID that they started before.
 - **Breaking:** Rust's `one_of` and `not_one_of` of a field take `laravel::validation::IntoRuleChoice`: text, or the variants of a `laravel::Enum`.
 - **Breaking:** `halogen::testing` leaves `precognitive` and the assertion on a valid answer to Laravel, whose `assert_successful_precognition` takes the place of `assert_precognition_valid`.
@@ -801,7 +810,7 @@ An answer can lose a field that it had in 0.4.0, its key included, for a user fr
 - Rust: a column whose description `without_fields` keeps out stays in a client's reads without the description, as Go's does, where the column left too.
 - Rust: a resource over a record store under a tenant describes itself to the MCP server, which `describe-resources` skipped after a `404`.
 - Rust: `describe-resources` of the MCP server leaves out a page's action that the user may not run.
-- Rust: the MCP server and the HTTP API read a record of a store whose resource has `without_view_page`, as its policy lets them, where they answered `404`. Only the policy [hides a record](https://halogenhq.dev/rust/docs/0.x/upgrade/0-4#store-reads).
+- Rust: the MCP server and the HTTP API read a record of a store whose resource has `without_view_page`, as its policy lets them, where they answered `404`. Only the policy [hides a record](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-4#store-reads).
 - Go: a delete, a restore or a force delete that a hook refuses goes back with the hook's message in a toast, where it showed the error page.
 - Go: a panel with `TenantRoutePrefix` and `PasswordReset` starts, where two of its routes matched the same requests. Its reset link is `{panel}/reset-password/{token}`, as it is for a panel with `TenantDomain`.
 - The login page keeps what the user types while the panel's bundle starts: a password typed as the form took over was lost.
@@ -821,7 +830,7 @@ An answer can lose a field that it had in 0.4.0, its key included, for a user fr
 
 ## [0.3.0] - 2026-12-15
 
-[Upgrade to 0.3](https://halogenhq.dev/rust/docs/0.x/upgrade/0-3).
+[Upgrade to 0.3](https://github.com/halogenhq/halogen/blob/v0.5.0/docs/rust/upgrade/0-3.md).
 
 ### Added
 
@@ -1035,7 +1044,7 @@ An answer can lose a field that it had in 0.4.0, its key included, for a user fr
 - `make:halogen-resource` stops generating `columns!` declarations; applications remove their existing invocations.
 - `halogen::table` stops exporting `limited_total` and `reversed_window`.
 - `Export::into_queued` becomes private and `Resource::forget_imported_rows` leaves the public API. `halogen:prune` cleans up import receipts.
-- Core exports helpers by name. The [upgrade guide](https://halogenhq.dev/rust/docs/0.x/upgrade/0-3#removed-exports) lists the exports removed from `@halogenhq/core` and `@halogenhq/core/table`.
+- Core exports helpers by name. The [upgrade guide](https://github.com/halogenhq/halogen/blob/v0.5.0/docs/rust/upgrade/0-3.md#removed-exports) lists the exports removed from `@halogenhq/core` and `@halogenhq/core/table`.
 
 ### Fixed
 
@@ -1100,7 +1109,7 @@ An answer can lose a field that it had in 0.4.0, its key included, for a user fr
 
 ## [0.2.0] - 2026-12-10
 
-[Upgrade to 0.2](https://halogenhq.dev/rust/docs/0.x/upgrade/0-2).
+[Upgrade to 0.2](https://github.com/halogenhq/halogen/blob/v0.5.0/docs/rust/upgrade/0-2.md).
 
 ### Added
 
