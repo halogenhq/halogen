@@ -203,8 +203,8 @@ pub struct Skip(pub String);
 
 /// Fails one record of a bulk action's run, for its `reason`, as [`Skip`] skips one: its writes roll
 /// back, and its outcome is [`RecordOutcome::Failed`] with the reason, as in "1 failed: the mail
-/// server refused it (Weekly digest)". Any other error of `handle` fails its record too, without a
-/// reason. In an [`atomic`](ActionDefinition::atomic) run, a failure rolls every record back, and
+/// server refused it (Weekly digest)". Any other error of `handle` fails its record too, with the
+/// message of a client error, such as `abort_with(409, "..")`, and without a reason otherwise. In an [`atomic`](ActionDefinition::atomic) run, a failure rolls every record back, and
 /// the others' outcome is [`RecordOutcome::NotAttempted`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Fail(pub String);
@@ -266,10 +266,9 @@ impl RecordOutcome {
         match ran {
             Ok(true) => Self::Succeeded,
             Ok(false) => Self::Rejected(None),
-            Err(error) => match (error.downcast_ref::<Skip>(), error.downcast_ref::<Fail>()) {
-                (Some(Skip(reason)), _) => Self::Rejected(Some(reason.clone())),
-                (_, Some(Fail(reason))) => Self::Failed(Some(reason.clone())),
-                _ => Self::Failed(None),
+            Err(error) => match error.downcast_ref::<Skip>() {
+                Some(Skip(reason)) => Self::Rejected(Some(reason.clone())),
+                None => Self::Failed(reason_of(&error)),
             },
         }
     }
@@ -430,7 +429,7 @@ impl BulkOutcome {
 
     /// Counts the run of `handle` on the record whose route key is `key`: `Ok(true)` when the action
     /// ran on it, `Ok(false)` when it doesn't allow it, and an error, a [`Skip`] or a [`Fail`] with
-    /// its reason, or any other as a failure without one.
+    /// its reason, a client error as a failure for its message, or any other without a reason.
     pub fn record(&mut self, key: &str, title: Option<String>, ran: laravel::Result<bool>) {
         self.set(key, title, RecordOutcome::of(ran));
     }

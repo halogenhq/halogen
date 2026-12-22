@@ -426,7 +426,7 @@ func (r *resource) deleteChild(ctx context.Context, path string, children *bind.
 		}
 	}
 	deleted := r.model.Copy(record)
-	if err := r.deleteModel(ctx, record); err != nil {
+	if err := inUse(ctx, r.deleteModel(ctx, record)); err != nil {
 		return err
 	}
 	if children.AfterDelete == nil {

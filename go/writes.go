@@ -7,11 +7,13 @@ import (
 	"encoding/hex"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"maps"
 	"net/http"
 	"reflect"
 	"slices"
+	"strings"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/crypt"
@@ -447,7 +449,7 @@ func (r *resource) destroy(ctx context.Context, record any, replaced func(contex
 	if replaced == nil {
 		replaced = r.deleteRecord
 	}
-	if err := replaced(ctx, record); err != nil {
+	if err := inUse(ctx, replaced(ctx, record)); err != nil {
 		return err
 	}
 	// The event tells of the record as it was, whatever the hook does with it.
@@ -465,6 +467,27 @@ func (r *resource) destroy(ctx context.Context, record any, replaced func(contex
 	}
 
 	return dispatchWrite(ctx, deleted)
+}
+
+// inUse is a 409 that says so for the error of a delete that a foreign key refused, and err as it is otherwise.
+func inUse(ctx context.Context, err error) error {
+	if !isReferenced(err) {
+		return err
+	}
+
+	return &web.Error{Status: http.StatusConflict, Message: messages.Message(ctx, "resources.in_use"), Err: err}
+}
+
+// The framework classifies no constraint that restricts at once: PostgreSQL 18 reports one with a code of its own, MySQL
+// has one for a user who may not read the other table, and SQLite reports it as a trigger's, with no code.
+func isReferenced(err error) bool {
+	failed, ok := errors.AsType[*db.QueryError](err)
+	if !ok {
+		return false
+	}
+
+	return failed.Failure == db.ForeignKeyViolation || failed.Code == "23001" || failed.Code == "1217" ||
+		failed.Code == "" && strings.Contains(failed.Err.Error(), "FOREIGN KEY constraint failed")
 }
 
 // A hook sets any of the form's columns but a relationship's, whose links and related records are the request's.

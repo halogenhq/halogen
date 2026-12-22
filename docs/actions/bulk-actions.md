@@ -72,7 +72,7 @@ Your handler may find that a record needs nothing, or can't be changed. Return :
 
 ::include[../../go/examples/shop/docs/actions/bulk-actions/outcomes/orders.go#actions/bulk-actions/skip]{meta='title="admin/refund_selected.go"'}
 
-The toast groups the records by reason. It shows up to three reasons and names up to three records for each. Records with any other reason are counted together without it. Any other error also counts as a failure.
+The toast groups the records by reason. It shows up to three reasons and names up to three records for each. Records with any other reason are counted together without it. Any other error also counts as a failure. If it has a status such as `409`, its message is the reason.
 
 ### Understanding the result
 

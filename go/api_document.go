@@ -311,7 +311,7 @@ func (d describedResource) update(body map[string]any) map[string]any {
 
 func (d describedResource) delete() map[string]any {
 	operation := d.withParameters(d.operation("delete", "Delete one of the "+d.slug), pathParameter("key", "The record's key."))
-	refusals := d.overVersion(operation, ifMatchWrite, 401, 403, 404, 429)
+	refusals := d.overVersion(operation, ifMatchWrite, 401, 403, 404, 409, 429)
 	operation["responses"] = responses(map[int]any{204: plainResponse("The record is deleted.")}, refusals...)
 
 	return operation

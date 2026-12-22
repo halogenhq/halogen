@@ -507,6 +507,7 @@
     "resources.missing": "The record no longer exists, so nothing was saved.",
     "resources.failed": "Something went wrong, so nothing was saved. Try again.",
     "resources.deleted": "Deleted.",
+    "resources.in_use": "Still in use by other records, so it can't be deleted.",
     "resources.restored": "Restored.",
     "resources.force_deleted": "Deleted permanently.",
     "exports.too_many_rows.title": "Too many rows to export",

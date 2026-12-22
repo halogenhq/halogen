@@ -74,7 +74,10 @@ func toolErrorOf(r *web.Request, err error) (*toolError, bool) {
 	case http.StatusNotAcceptable:
 		code = "unsupported"
 	case http.StatusConflict:
-		code = "stale"
+		code = "refused"
+		if isStale(err) {
+			code = "stale"
+		}
 	case http.StatusGone:
 		code = "expired_cursor"
 	case http.StatusLocked:
@@ -88,6 +91,13 @@ func toolErrorOf(r *web.Request, err error) (*toolError, bool) {
 	}
 
 	return newToolError(code, "%s", web.PublicMessage(r, err)), true
+}
+
+func isStale(err error) bool {
+	_, changed := errors.AsType[*changedVersion](err)
+	_, stale := errors.AsType[*StaleRecordError](err)
+
+	return changed || stale
 }
 
 func invalidInput(invalid *web.InputError) *toolError {

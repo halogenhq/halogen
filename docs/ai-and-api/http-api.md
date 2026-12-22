@@ -185,6 +185,7 @@ An error has the type `application/problem+json` and one of these statuses:
 | `401` | The token is missing, expired or revoked. |
 | `403` | The token lacks a scope, or the policy refuses the user. |
 | `404` | The address is wrong, the operation is closed, or the user can't reach the record. |
+| `409` | The record can't be changed or deleted right now. `detail` says why, such as other records that still use it. |
 | `412`, `428` | The version is out of date or missing. |
 | `413` | The body is larger than 4 MiB. |
 | `422` | A value is wrong. `errors` points to it, as in `/input/note`. |

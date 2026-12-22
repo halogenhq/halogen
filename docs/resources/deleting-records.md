@@ -60,6 +60,16 @@ If the user may restore the customer, the [deletion notification](../actions/res
 
 A [replacement delete](lifecycle-hooks.md#replacing-writes) takes over the write, including the decision to set the timestamp.
 
+## When other records still use one
+
+Your database may refuse a delete. Suppose each order belongs to a customer, and the foreign key doesn't say what to do with the orders when the customer goes. The database then keeps the customer, because their orders would point to nobody.
+
+Your team sees the message "Still in use by other records, so it can't be deleted." and nothing changes. In a selection, the other records are deleted, and the message names the ones that stayed. An AI app gets the same reason with the error `refused`, and a script gets it with the status `409`.
+
+You choose this behavior in the migration. Leave the foreign key without a rule, or restrict it, to protect a record that others need. To let the delete go through, add :rust[`cascade_on_delete`]:go[`CascadeOnDelete`] to delete the other records too, or :rust[`null_on_delete`]:go[`NullOnDelete`] to empty their column.
+
+If you would rather explain what to do first, check it in a [`before_delete` hook](lifecycle-hooks.md) or in your policy. A soft delete never meets this rule, since the row stays in the table. A permanent delete does.
+
 ## Finding deleted records [#trashed-filter]
 
 The trash filter reads the column you chose on the resource. If you add it to a resource without soft deletes, the panel refuses to boot.

@@ -22,6 +22,7 @@ use crate::navigation::NavigationParent;
 use crate::resource::BoxFuture;
 #[cfg(feature = "dev-mcp")]
 use crate::resource::ResourceDevelopment;
+use crate::resource::engine::deletes::in_use;
 use crate::resource::engine::facts::RecordFacts;
 use crate::resource::engine::writes::{WriteFacts, field_changes};
 use crate::resource::{
@@ -673,13 +674,11 @@ pub async fn delete_record<R: StoreResource>(
     let changes = field_changes(&facts, &R::form(), Some(&erased), None)?;
     match using {
         Some(using) => {
-            trace
-                .write(using.call(ErasedRecord::owned(&slug, record), user))
-                .await?
+            in_use(trace.write(using.call(ErasedRecord::owned(&slug, record), user)).await).await?;
         }
         None => {
             let store = laravel::resolve::<R::Store>().await?;
-            trace.write(store.delete(&super::record_key(&record)?, user)).await?;
+            in_use(trace.write(store.delete(&super::record_key(&record)?, user)).await).await?;
         }
     }
     if let Some((hook, record)) = deleted {

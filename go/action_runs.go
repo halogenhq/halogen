@@ -1021,6 +1021,8 @@ func (pg *resourcePages) outcomeOf(r *web.Request, key string, record any, err e
 		outcome.Outcome, outcome.Reason = schema.OutcomeRejected, reason(skip.Reason)
 	} else if fail, ok := errors.AsType[*bind.Fail](err); ok {
 		outcome.Outcome, outcome.Reason = schema.OutcomeFailed, reason(fail.Reason)
+	} else if status := web.StatusOf(err); err != nil && status >= 400 && status < 500 && !db.IsNotFound(err) {
+		outcome.Outcome, outcome.Reason = schema.OutcomeFailed, reason(web.PublicMessage(r, err))
 	} else if err != nil {
 		r.Report(err)
 		outcome.Outcome = schema.OutcomeFailed
