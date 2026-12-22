@@ -1881,7 +1881,9 @@ mod tests {
             "{expanded}"
         );
         assert!(
-            expanded.contains("if is_through () { :: halogen :: relation_manager :: HeaderActions :: < IssuesRelationManager > :: new () }"),
+            expanded.contains(
+                "if is_through () { actions } else { actions . add :: < :: halogen :: action :: CreateAction > () }"
+            ),
             "{expanded}"
         );
     }
