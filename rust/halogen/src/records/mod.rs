@@ -1096,10 +1096,10 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         let properties = takes.get("properties").and_then(Value::as_object).unwrap_or(&empty);
         Ok(values
             .into_iter()
-            .filter(|(name, _)| {
-                properties
-                    .get(name)
-                    .is_some_and(|property| property.get("writeOnly") != Some(&Value::Bool(true)))
+            .filter(|(name, _)| properties.get(name).is_some_and(|property| !is_write_only(property)))
+            .map(|(name, mut value)| {
+                leave_out_secrets(&mut value, &properties[&name]);
+                (name, value)
             })
             .collect())
     }
@@ -1673,6 +1673,51 @@ fn first_line(text: &str) -> Option<String> {
     })
 }
 
+fn is_write_only(schema: &Value) -> bool {
+    schema.get("writeOnly") == Some(&Value::Bool(true))
+}
+
+// Takes the secrets of a list's items, a block's data and a related record out of `value`, which `schema` describes.
+fn leave_out_secrets(value: &mut Value, schema: &Value) {
+    for branches in ["anyOf", "oneOf"].iter().filter_map(|key| schema.get(key)?.as_array()) {
+        for branch in branches {
+            if is_of(value, branch) {
+                leave_out_secrets(value, branch);
+            }
+        }
+    }
+    match value {
+        Value::Array(items) => {
+            if let Some(schema) = schema.get("items") {
+                items.iter_mut().for_each(|item| leave_out_secrets(item, schema));
+            }
+        }
+        Value::Object(members) => {
+            let Some(properties) = schema.get("properties").and_then(Value::as_object) else {
+                return;
+            };
+            members.retain(|name, _| !properties.get(name).is_some_and(is_write_only));
+            for (name, member) in members {
+                if let Some(schema) = properties.get(name) {
+                    leave_out_secrets(member, schema);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+// Whether `branch` may describe `value`: a block's names its type.
+fn is_of(value: &Value, branch: &Value) -> bool {
+    let properties = branch.get("properties").and_then(Value::as_object);
+    properties.is_none_or(|properties| {
+        properties
+            .iter()
+            .filter_map(|(name, property)| Some((name, property.get("const")?)))
+            .all(|(name, constant)| value.get(name) == Some(constant))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -1694,6 +1739,32 @@ mod tests {
         assert_eq!(
             first_line(&long[..long.len() - 2]),
             Some("é".repeat(DESCRIPTION_CHARACTERS))
+        );
+    }
+
+    #[test]
+    fn a_shared_form_leaves_out_the_secrets_of_its_items_and_blocks() {
+        let secret = json!({ "type": "string", "writeOnly": true });
+        let item = json!({
+            "type": "object",
+            "properties": { "name": { "type": "string" }, "token": secret },
+        });
+        let block = |name: &str, data: Value| json!({ "type": "object", "properties": { "type": { "const": name }, "data": data } });
+        let list = json!({ "anyOf": [{ "type": "array", "items": item }, { "type": "null" }] });
+        let mut value = json!([{ "id": 1, "name": "Staging", "token": "s3cret" }]);
+        leave_out_secrets(&mut value, &list);
+        assert_eq!(value, json!([{ "id": 1, "name": "Staging" }]));
+
+        let open = json!({ "type": "object", "properties": { "token": { "type": "string" } } });
+        let blocks = json!({ "type": "array", "items": { "oneOf": [block("hook", item), block("quote", open)] } });
+        let mut value = json!([
+            { "type": "hook", "data": { "name": "Deploy", "token": "s3cret" } },
+            { "type": "quote", "data": { "token": "of thanks" } },
+        ]);
+        leave_out_secrets(&mut value, &blocks);
+        assert_eq!(
+            value,
+            json!([{ "type": "hook", "data": { "name": "Deploy" } }, { "type": "quote", "data": { "token": "of thanks" } }])
         );
     }
 
