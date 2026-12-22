@@ -41,6 +41,7 @@ import {
     SidebarMenuSubItem,
 } from '@/components/ui/sidebar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { useCurrentItemInView } from '@/hooks/use-current-item-in-view';
 import { useBrowserState } from '@/hooks/use-hydrated';
 import { usePendingPage } from '@/hooks/use-pending-page';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
@@ -164,6 +165,7 @@ export function NavMain() {
     const [isOpen, setOpen] = useGroupState(path);
     const t = useTranslator();
     const here = pathOf(url);
+    const nav = useCurrentItemInView(here);
     // The group of the current page shows it, whatever the browser kept, until the user closes the group on that page.
     const [closedOn, setClosedOn] = useState<string | null>(null);
     const changeOpen = useCallback(
@@ -178,7 +180,7 @@ export function NavMain() {
     );
 
     return (
-        <nav aria-label={t('layout.navigation')} data-halogen-navigation="">
+        <nav ref={nav} aria-label={t('layout.navigation')} data-halogen-navigation="">
             <SidebarGroup>
                 <NavLinks
                     path={path}
