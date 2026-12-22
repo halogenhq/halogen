@@ -995,6 +995,15 @@ func (pg *resourcePages) runOnRecord(r *web.Request, run actionRun, key string, 
 	case bind.BuiltinDelete:
 		return pg.deleteWithEvent(r, pg.resource, action, record, action.Schema.Name, batch)
 	case bind.BuiltinDetach, bind.BuiltinDissociate:
+		if action.Builtin == bind.BuiltinDissociate {
+			reason, err := pg.resource.formLockReason(r, record)
+			if err != nil {
+				return err
+			}
+			if reason != "" {
+				return &rejected{message: reason}
+			}
+		}
 		if err := pg.resource.unlink(r, action.Builtin, record); err != nil {
 			return err
 		}

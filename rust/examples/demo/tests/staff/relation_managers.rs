@@ -6,14 +6,19 @@
 use app::admin::actions::{Publish, PublishInput};
 use app::admin::relation_managers::{BeatsRelationManager, PostsRelationManager, ReviewsRelationManager};
 use app::admin::resources::StaffResource;
-use app::models::{Beat, Category, Post, Role, Stage, Tag, User};
+use app::models::{Beat, Category, Post, Role, Stage, Tag, User, UserPolicy};
 use halogen::Status;
-use halogen::action::{AssociateAction, DeleteAction, DissociateAction};
+use halogen::action::{
+    Actions, AssociateAction, BulkActions, DeleteAction, DissociateAction, DissociateBulkAction, EditAction,
+};
 use halogen::events::{RecordCreated, RecordUpdated};
-use halogen::table::SortDirection;
+use halogen::form::{Form, TextInput};
+use halogen::relation_manager::{HeaderActions, RelationManagers};
+use halogen::table::{SortDirection, Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::testing::{AssertableHalogenPage, FieldPath, TestRelationManager};
 use laravel::event;
+use laravel::foundation::Providers;
 use laravel::model::{create, joined};
 use laravel::testing::prelude::*;
 use laravel::time::civil;
@@ -1139,5 +1144,118 @@ async fn an_admin_exports_one_writers_posts_with_their_fees(app: Application) ->
         .acting_as_past_challenge(&viewer)
         .await
         .assert_forbidden();
+    Ok(())
+}
+
+const ALREADY_OUT: &str = "This post is already out, so its review is over.";
+
+#[halogen::relation_manager(
+    relationship = User::reviewed_posts,
+    user = User,
+    foreign_key = Post::reviewer_id,
+    record_title_attribute = Post::title
+)]
+impl halogen::RelationManagerHooks for LockedReviewsRelationManager {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((TextInput::new(Post::title).required(),))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title),))
+    }
+
+    async fn form_locked(post: &Post, _user: &User) -> Option<String> {
+        post.published.then(|| ALREADY_OUT.to_owned())
+    }
+
+    fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
+        actions.add::<AssociateAction>()
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<EditAction>().add::<DissociateAction>()
+    }
+
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.add::<DissociateBulkAction>()
+    }
+}
+
+#[halogen::resource(model = User, policy = UserPolicy, without_tenant_scope, user = User, slug = "reviewers")]
+impl halogen::ResourceHooks for ReviewerResource {
+    fn form(form: Form<User>) -> Form<User> {
+        form.components((TextInput::new(User::name).required(),))
+    }
+
+    fn table(table: Table<User>) -> Table<User> {
+        table.columns((TextColumn::new(User::name),))
+    }
+
+    fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
+        managers.add::<LockedReviewsRelationManager>()
+    }
+}
+
+fn with_locked_reviews() -> Application {
+    app::testing::configure()
+        .with_providers(|providers| {
+            *providers = Providers::default();
+            providers.add(app::admin::panel().resource::<ReviewerResource>());
+            providers.add(app::write::panel());
+        })
+        .create()
+}
+
+#[laravel::test(app = with_locked_reviews)]
+async fn a_locked_record_is_neither_associated_nor_dissociated(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let author = staff(Role::Author).await?;
+    let mut locked = review(&author, &author, "Out already").await?;
+    locked.update().published(true).await?;
+    let open = review(&author, &author, "Still a draft").await?;
+    let mut free = draft(&author, "Out without a review").await?;
+    free.update().published(true).await?;
+    let reviews = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .relation_manager::<ReviewerResource, LockedReviewsRelationManager>(author.id);
+
+    for request in [
+        reviews.update(locked.id, FormData::new().set(Post::title, "Changed")),
+        reviews.call_action::<DissociateAction>(locked.id, ()),
+        reviews.link::<AssociateAction>([free.id]),
+    ] {
+        request
+            .acting_as_past_challenge(&editor)
+            .from(&reviews.page_url())
+            .follow_redirects()
+            .await
+            .assert_halogen()
+            .assert_notified(Status::Danger, ALREADY_OUT);
+    }
+    // A check is refused as the run is.
+    for request in [
+        reviews.call_action::<DissociateAction>(locked.id, ()),
+        reviews.link::<AssociateAction>([free.id]),
+    ] {
+        request
+            .acting_as_past_challenge(&editor)
+            .precognitive()
+            .await
+            .assert_status(409);
+    }
+    assert_eq!(Post::find_or_fail(locked.id).await?.reviewer_id, Some(author.id));
+    assert_eq!(Post::find_or_fail(free.id).await?.reviewer_id, None);
+
+    // A selection releases the open record and rejects the locked one.
+    reviews
+        .call_bulk_action::<DissociateBulkAction>([locked.id, open.id], ())
+        .acting_as_past_challenge(&editor)
+        .submitted_from(&reviews.page_url())
+        .await
+        .assert_redirect();
+    assert_eq!(Post::find_or_fail(locked.id).await?.reviewer_id, Some(author.id));
+    assert_eq!(Post::find_or_fail(open.id).await?.reviewer_id, None);
     Ok(())
 }

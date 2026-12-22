@@ -315,7 +315,7 @@ Rules on a field work as usual. If a rule depends on the user or the record, ret
 
 ### Locking a record's form
 
-You may stop your team from editing some records using :rust[`form_locked`]:go[`FormLockedFunc`]. Return the reason, which appears above the form:
+You may stop your team from editing some records using :rust[`form_locked`]:go[`FormLockedFunc`]. Return the reason, which appears above the form. A locked record can't be associated or dissociated either:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/locked]{meta='title="src/admin/relation_managers/orders.rs"'}
 

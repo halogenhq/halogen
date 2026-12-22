@@ -666,6 +666,11 @@ func (pg *resourcePages) relationAction(r *web.Request) *web.Response {
 		if err := mp.offers(r, action, record); err != nil {
 			return web.Fail(err)
 		}
+		if action.Builtin == bind.BuiltinDissociate {
+			if err := mp.resource.checkFormLock(r, record); err != nil {
+				return web.Fail(err)
+			}
+		}
 		return mp.asked(r, action)
 	}
 	// A built-in's refusal, as a missing record's, goes back with its toast,
@@ -705,6 +710,11 @@ func (mp *managed) runBuiltin(r *web.Request, action *bind.Action, key string, r
 	}
 	if action.Builtin == bind.BuiltinDelete {
 		return mp.deleteWithEvent(r, mp.resource, action, record, action.Schema.Name, "")
+	}
+	if action.Builtin == bind.BuiltinDissociate {
+		if err := mp.resource.checkFormLock(r, record); err != nil {
+			return err
+		}
 	}
 	if err := mp.resource.unlink(r, action.Builtin, record); err != nil {
 		return err
@@ -861,6 +871,11 @@ func (mp *managed) link(r *web.Request, action *bind.Action, key string, joined 
 	}
 	if err := mp.resource.authorize(r, schema.RecordAbilityUpdate, record); err != nil {
 		return err
+	}
+	if action.Builtin == bind.BuiltinAssociate {
+		if err := mp.resource.checkFormLock(r, record); err != nil {
+			return err
+		}
 	}
 	if err := mp.resource.linkRecord(r, action.Builtin, record, joined); err != nil {
 		if action.Builtin == bind.BuiltinAttach && !action.Picker.AllowDuplicates && lostRace(err) {

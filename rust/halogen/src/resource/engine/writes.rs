@@ -935,12 +935,26 @@ async fn authorize_update(
         .authorize(engine.allows(record, RecordAbility::Update))
         .await?
         .authorize()?;
-    if engine.edit_form().writes.has_form_locked
-        && let Some(reason) = engine.form_locked(record).await?
-    {
-        return Err(laravel::abort_with(409, reason));
+    refuse_locked(engine, record).await
+}
+
+// Fails with the reason that the resource's `form_locked` gives for `record`.
+pub(super) async fn refuse_locked(engine: &dyn ResourceEngine, record: &ErasedRecord<'_>) -> laravel::Result<()> {
+    match lock_reason(engine, record).await? {
+        Some(reason) => Err(laravel::abort_with(409, reason)),
+        None => Ok(()),
     }
-    Ok(())
+}
+
+pub(super) async fn lock_reason(
+    engine: &dyn ResourceEngine,
+    record: &ErasedRecord<'_>,
+) -> laravel::Result<Option<String>> {
+    if engine.edit_form().writes.has_form_locked {
+        engine.form_locked(record).await
+    } else {
+        Ok(None)
+    }
 }
 
 // Boxed, since on the `sync` queue an import's whole run nests inside the request that starts it.

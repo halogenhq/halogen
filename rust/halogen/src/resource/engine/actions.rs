@@ -1,12 +1,13 @@
 use std::collections::{BTreeMap, HashMap};
 
+use laravel::auth::Access;
 use serde_json::Value;
 
 use super::ResourceEngine;
 use super::deletes::{DeleteWrite, delete_in};
 use super::finders::{find, find_locked};
 use super::writer::{Writer, Writing};
-use super::writes::{record_object, store_copy, transaction};
+use super::writes::{lock_reason, record_object, refuse_locked, store_copy, transaction};
 use crate::action::bulk::{BULK_CHUNK, BulkRecordAction, BulkRun};
 use crate::action::changes;
 use crate::action::queued::{self, TimeBudget};
@@ -256,10 +257,14 @@ async fn run_on_related(
         run.throttle(engine.slug(), key, input.check.as_ref()).await?;
         return run_locked(engine, run, key, input, version, database_transactions).await;
     }
+    let dissociates = is_one_of(&[BuiltinActionName::Dissociate]);
     // A check is authorized as the run is, and stops before it writes.
     if input.is_check() {
         let record = trace.query(find(engine, key)).await?;
         trace.authorize(run.authorize(&record)).await?;
+        if dissociates {
+            refuse_locked(engine, &record).await?;
+        }
     }
     engine.authorize_unlink(name).await?;
     if input.is_check() {
@@ -268,6 +273,9 @@ async fn run_on_related(
     transaction(engine.source(), database_transactions, async || {
         let mut record = find_locked(engine, key).await?.ok_or_else(|| laravel::abort(404))?;
         trace.authorize(run.authorize(&record)).await?;
+        if dissociates {
+            refuse_locked(engine, &record).await?;
+        }
         if deletes {
             let writer = run.writer();
             let mut hooks = engine.delete(record, run.delete_write())?;
@@ -496,8 +504,11 @@ impl<U: PanelUser> BulkRun<'_, U> {
         if let Some(rejected) = self.rejection(record).await? {
             return Ok(Some(rejected));
         }
-        let allowed = is_allowed(engine, self.name(), record).await?;
-        Ok((!allowed).then_some(RecordOutcome::Rejected(None)))
+        if !is_allowed(engine, self.name(), record).await? {
+            return Ok(Some(RecordOutcome::Rejected(None)));
+        }
+        let locked = dissociate_lock(engine, self.name(), record).await?;
+        Ok(locked.map(|reason| RecordOutcome::Rejected(Some(reason))))
     }
 
     async fn run_key(&self, running: Running<'_>, key: &str) -> laravel::Result<bool> {
@@ -517,6 +528,9 @@ impl<U: PanelUser> BulkRun<'_, U> {
             let current = engine.edit_form().version_beside(&record, sent).await?;
             self.check_version(key, current.as_ref()).await?;
         }
+        if let Some(reason) = dissociate_lock(engine, self.name(), &record).await? {
+            return Err(Skip(reason).into());
+        }
         let before = engine.source().record().copy(&record)?;
         let unlinked = match engine.unlink(self.name(), &mut record) {
             Some(unlink) => {
@@ -530,6 +544,19 @@ impl<U: PanelUser> BulkRun<'_, U> {
         }
         running.ran(self.name(), &before, &record).await?;
         Ok(true)
+    }
+}
+
+// Why `action` can't dissociate `record`, which writes the record's foreign key as an update does.
+async fn dissociate_lock(
+    engine: &dyn ResourceEngine,
+    action: &str,
+    record: &ErasedRecord<'_>,
+) -> laravel::Result<Option<String>> {
+    if action == BuiltinActionName::Dissociate.as_str() {
+        lock_reason(engine, record).await
+    } else {
+        Ok(None)
     }
 }
 
@@ -690,6 +717,11 @@ pub fn check_bulk<'a, U: PanelUser>(
                     && granted.allowed()
                 {
                     access = Some(engine.allows(&record, ability).await?);
+                }
+                if access.as_ref().is_some_and(Access::allowed)
+                    && let Some(reason) = dissociate_lock(&*engine, action.name(), &record).await?
+                {
+                    access = Some(Access::deny(reason));
                 }
                 accesses.insert(source.record().route_key_of(&record)?, access);
             }

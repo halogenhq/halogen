@@ -792,6 +792,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             quote! {
                 ::halogen::relation_manager::ManagerAction::Associate => {
                     allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
+                    refuse_locked(&record, user).await?;
                     associate(scope.owner, &mut record).await?;
                 }
             }
@@ -822,6 +823,26 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             let access = scope.related.schema().form_access(user).await?;
             if link_columns().into_iter().any(|column| access.is_locked(column)) {
                 return ::core::result::Result::Err(::laravel::abort(403));
+            }
+        }
+    });
+    let check_lock = uses.associate.map(|_| {
+        quote! {
+            if action == ::halogen::relation_manager::ManagerAction::Associate {
+                refuse_locked(&record, user).await?;
+            }
+        }
+    });
+    let refuse_locked_fn = uses.associate.map(|_| {
+        quote! {
+            /// Fails with the reason that the manager's `form_locked` gives for `record`.
+            async fn refuse_locked(record: &ResourceModel, user: &#user) -> ::laravel::Result<()> {
+                match form_locked(record, user).await {
+                    ::core::option::Option::Some(reason) => {
+                        ::core::result::Result::Err(::laravel::abort_with(409, reason))
+                    }
+                    ::core::option::Option::None => ::core::result::Result::Ok(()),
+                }
             }
         }
     });
@@ -930,6 +951,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                         };
                         let record = record.ok_or_else(invalid)?;
                         allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
+                        #check_lock
                     }
                     input.stop_check()?;
                 }
@@ -1446,6 +1468,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         #detach_fn
         #join_row_fns
         #link_fns
+        #refuse_locked_fn
         #linkable_fn
 
         /// What a run changed in `record` since `before`, as the related resource's write events
