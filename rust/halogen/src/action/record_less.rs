@@ -141,6 +141,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         configure: impl FnOnce(ActionDefinition<()>) -> ActionDefinition<()>,
     ) -> Self {
         let definition = configure(ActionDefinition::new());
+        definition.spec.assert_words_alone(name.as_str());
         let mut action = Self::defined(name.as_str(), name.as_str(), definition.spec);
         action.schema.resource_action = true;
         action
