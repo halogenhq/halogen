@@ -39,6 +39,11 @@ func impersonation(r *web.Request) (accountsession.Impersonation, bool) {
 	return state, ok && state.Target == auth.ID(r)
 }
 
+// IsImpersonated reports whether the session holds an impersonation.
+func IsImpersonated(r *web.Request) bool {
+	return r.HasSession() && r.Session().Has(accountsession.ImpersonatorKey)
+}
+
 // CheckImpersonator ends the session of an impersonation whose original user
 // changed their password, may no longer impersonate or may no longer enter
 // the panel that they started it from. It runs right after the guard, so the

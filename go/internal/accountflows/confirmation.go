@@ -146,10 +146,20 @@ func (a *Accounts) AllowRequiredSetUp(r *web.Request, next web.Next) *web.Respon
 	return next(r)
 }
 
+// CheckConfirmed refuses r unless the user confirmed their password
+// recently. The confirm page leads back to the page that sent r.
+func (a *Accounts) CheckConfirmed(r *web.Request) error {
+	if isPasswordConfirmed(r) {
+		return nil
+	}
+
+	return a.ConfirmationRequired(r, "")
+}
+
 // RequireConfirmation is Laravel's password.confirm.
 func (a *Accounts) RequireConfirmation(r *web.Request, next web.Next) *web.Response {
-	if !isPasswordConfirmed(r) {
-		return web.Fail(a.ConfirmationRequired(r, ""))
+	if err := a.CheckConfirmed(r); err != nil {
+		return web.Fail(err)
 	}
 
 	return next(r)
@@ -253,6 +263,9 @@ func (a *Accounts) resend(r *web.Request) *web.Response {
 // The next answer from the network waits as long for its turn.
 const confirmationTurn = 10 * time.Second
 
+// What a user answers from every network together.
+var confirmationsByUser = rate.Per(20, 10*time.Minute)
+
 func (a *Accounts) confirm(r *web.Request) *web.Response {
 	var answer struct {
 		Password string `json:"password"`
@@ -263,9 +276,6 @@ func (a *Accounts) confirm(r *web.Request) *web.Response {
 	if err := r.ValidateInto(&answer); err != nil {
 		return web.Fail(err)
 	}
-// What a user answers from every network together.
-var confirmationsByUser = rate.Per(20, 10*time.Minute)
-
 	panel := a.services.Path
 	user := a.users.Current(r)
 	enabled := a.enabled(user)
@@ -284,6 +294,10 @@ var confirmationsByUser = rate.Per(20, 10*time.Minute)
 	if _, err := rate.Attempt(r, own, rate.PerMinute(5)); err != nil {
 		return a.rateError(r, field, err)
 	}
+	anywhere := "halogen.password_confirmation.user:" + panel + "|" + auth.ID(r)
+	if _, err := rate.Attempt(r, anywhere, confirmationsByUser); err != nil {
+		return a.rateError(r, field, err)
+	}
 	byNetwork := "halogen.password_confirmation.ip:" + network
 	var valid bool
 	err := cache.Lock("halogen.password_confirmation.turn:"+network, confirmationTurn).BlockRun(r, confirmationTurn, func(context.Context) error {
@@ -294,10 +308,6 @@ var confirmationsByUser = rate.Per(20, 10*time.Minute)
 		switch field {
 		case "password":
 			valid = answer.Password != "" && auth.CheckPassword(r, answer.Password)
-	anywhere := "halogen.password_confirmation.user:" + panel + "|" + auth.ID(r)
-	if _, err := rate.Attempt(r, anywhere, confirmationsByUser); err != nil {
-		return a.rateError(r, field, err)
-	}
 		case "recovery_code":
 			valid, err = a.services.Factors.SpendRecoveryCode(r, user, recovery)
 		default:
