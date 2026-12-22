@@ -127,15 +127,20 @@ function Folding({ widgets, children }: { widgets: Widget[]; children: ReactNode
             <Button
                 variant="ghost"
                 size="sm"
-                className={cn('-ms-2.5 h-control-sm self-start text-sm text-muted-foreground', disclosureToggle)}
+                className={cn(
+                    '-ms-2.5 h-control-sm max-w-full self-start text-sm text-muted-foreground',
+                    disclosureToggle,
+                )}
                 aria-expanded={shown}
                 aria-controls={shown ? id : undefined}
                 onClick={toggle}
             >
                 <ChevronDownIcon aria-hidden className={shown ? 'rotate-180' : undefined} />
-                {headings.length > 0
-                    ? t(shown ? 'widgets.hide' : 'widgets.show', named)
-                    : t(shown ? 'widgets.hide_unnamed' : 'widgets.show_unnamed')}
+                <span className="truncate">
+                    {headings.length > 0
+                        ? t(shown ? 'widgets.hide' : 'widgets.show', named)
+                        : t(shown ? 'widgets.hide_unnamed' : 'widgets.show_unnamed')}
+                </span>
             </Button>
             {shown && <div id={id}>{children}</div>}
         </div>
