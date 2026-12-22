@@ -23,8 +23,12 @@ pub(crate) async fn store<U: PanelUser>(
         .await
         .map_err(|error| problem::general("values", error.into()))?;
     let location = call.record_url(place, &params, &saved.key);
+    if !call.reads() {
+        return Ok(StatusCode::CREATED
+            .into_response()
+            .with_header(header::LOCATION, location));
+    }
     let response = match call.records().read(&saved.key).await {
-        Ok(_) if !call.reads() => StatusCode::CREATED.into_response(),
         Ok(record) => {
             let tag = tag(&record);
             answer(StatusCode::CREATED, record, tag.as_deref())
