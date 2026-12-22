@@ -22,8 +22,8 @@ database-sqlite = ["laravel-rust/database-sqlite", "spatie-laravel-backup/databa
 s3 = ["laravel-rust/s3", "spatie-laravel-backup/s3"]
 
 [dependencies]
-halogen = { version = "0.5.0-dev.0", default-features = false }
-laravel-rust = { version = "0.4.0", default-features = false }
+halogen = { version = "0.6.0-dev.0", default-features = false }
+laravel-rust = { version = "0.5.0", default-features = false }
 serde = { version = "1", features = ["derive"] }
 spatie-laravel-backup = "0.1.8"
 tokio = { version = "1", default-features = false, features = ["sync"] }
@@ -31,10 +31,10 @@ tokio-util = { version = "0.7", features = ["rt"] }
 tracing = "0.1"
 
 [dev-dependencies]
-halogen = { version = "0.5.0-dev.0", default-features = false, features = ["contract-checks"] }
-halogen-react = "0.5.0-dev.0"
+halogen = { version = "0.6.0-dev.0", default-features = false, features = ["contract-checks"] }
+halogen-react = "0.6.0-dev.0"
 # The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
-laravel-rust = { version = "0.4.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
+laravel-rust = { version = "0.5.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
 serde_json = "1"
 spatie-laravel-package-tools = "0.1.9"
 tokio = { version = "1", features = ["macros", "rt", "time"] }
@@ -48,11 +48,8 @@ spatie-laravel-package-tools = "spatie_package_tools"
 [package.metadata.docs.rs]
 features = ["database-sqlite"]
 
-# Halogen 0.5.0-dev.0 is a commit between two releases, which crates.io doesn't have: the crate builds it from
-# its repository until it requires a release, on Laravel's 0.x as that commit builds until Laravel 0.5 is tagged, the
-# macros of its models included, which Spatie's ports name.
+# Halogen 0.6.0-dev.0 is a commit between two releases, which crates.io doesn't have: the crate builds it from
+# its repository until it requires a release.
 [patch.crates-io]
-halogen = { git = "https://github.com/halogenhq/halogen", rev = "93639c4284cdce03d5430ff60b9c2781a2c19232" }
-halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "93639c4284cdce03d5430ff60b9c2781a2c19232" }
-laravel-rust = { git = "https://github.com/laravel/rust-framework", branch = "0.x" }
-laravel-rust-database-macros = { git = "https://github.com/laravel/rust-framework", branch = "0.x" }
+halogen = { git = "https://github.com/halogenhq/halogen", rev = "116443ddd29a8f9e68a499cc1476c68eadc43589" }
+halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "116443ddd29a8f9e68a499cc1476c68eadc43589" }
