@@ -9,7 +9,11 @@ import {
     type FilterOption,
 } from '@halogenhq/core/filters';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
-import { ComboboxList as ListPrimitive, type ComboboxQueryChangeReason } from '@ui-sdk/react/combobox';
+import {
+    ComboboxList as ListPrimitive,
+    ComboboxTrigger as BareTrigger,
+    type ComboboxQueryChangeReason,
+} from '@ui-sdk/react/combobox';
 import { useCallback, useId, useRef, useState } from 'react';
 import { fieldSurface } from '@/components/fields/control-state';
 import { CHECKBOX_ITEM, CheckboxMark, type FilterProps } from '@/components/filters/filter-select';
@@ -36,6 +40,7 @@ export function FilterCombobox({
     optionsUrl,
     labelId,
     options,
+    popup,
 }: FilterProps<FilterOf<'SelectFilter'>> & { options: FilterOption[] }) {
     const t = useTranslator();
     const announcement = useListAnnouncement();
@@ -98,26 +103,33 @@ export function FilterCombobox({
 
     const content = (
         <>
-            {/* A button named by the filter's label above and by what it keeps, which it shows. */}
-            <ComboboxTrigger
-                ref={setButton}
-                aria-labelledby={`${labelId} ${summaryId}`}
-                render={
-                    <Button
-                        variant="outline"
-                        className={cn(
-                            'h-control w-full justify-between border-input font-normal',
-                            fieldSurface,
-                            value === undefined && 'text-muted-foreground',
-                        )}
-                    />
-                }
+            {popup ? (
+                <BareTrigger ref={setButton} aria-label={popup.label} render={popup.trigger} />
+            ) : (
+                // A button named by the filter's label above and by what it keeps, which it shows.
+                <ComboboxTrigger
+                    ref={setButton}
+                    aria-labelledby={`${labelId} ${summaryId}`}
+                    render={
+                        <Button
+                            variant="outline"
+                            className={cn(
+                                'h-control w-full justify-between border-input font-normal',
+                                fieldSurface,
+                                value === undefined && 'text-muted-foreground',
+                            )}
+                        />
+                    }
+                >
+                    <span id={summaryId} className="truncate">
+                        {chosenSummary(filter, value, labels, t)}
+                    </span>
+                </ComboboxTrigger>
+            )}
+            <ComboboxContent
+                anchor={button}
+                className={cn('responsive-dialog data-[presentation=sheet]:h-dvh', popup && 'w-72')}
             >
-                <span id={summaryId} className="truncate">
-                    {chosenSummary(filter, value, labels, t)}
-                </span>
-            </ComboboxTrigger>
-            <ComboboxContent anchor={button} className="responsive-dialog data-[presentation=sheet]:h-dvh">
                 <PopupSearch
                     autoFocus={!sheet}
                     label={t('table.filters.search', { label: filter.label })}
@@ -164,7 +176,9 @@ export function FilterCombobox({
             setQuery(text);
             if (remote && details.reason === 'input-change') found.setQuery(text);
         },
+        defaultOpen: popup?.defaultOpen,
         onOpenChange: (open: boolean) => {
+            popup?.onOpenChange?.(open);
             if (!open) return;
             setQuery('');
             setScrollTop(0);
@@ -172,6 +186,7 @@ export function FilterCombobox({
         },
         onOpenChangeComplete: (open: boolean) => {
             if (!open) button?.focus();
+            popup?.onOpenChangeComplete?.(open);
         },
         // A virtualized list scrolls the highlighted row into its view, which renders it.
         onHighlight: virtual

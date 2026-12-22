@@ -293,7 +293,7 @@ function FilterControl(props: Omit<FilterProps, 'labelId'>) {
     );
 }
 
-function filterControl(props: FilterProps) {
+function filterControl(props: FilterProps & { labelId: string }) {
     const { filter } = props;
     if (!isBuiltinFilter(filter)) {
         if (!isCustomFilter(filter)) return null;

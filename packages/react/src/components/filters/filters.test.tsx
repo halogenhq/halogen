@@ -227,6 +227,25 @@ describe('PromotedFilters', () => {
         expect(onApply).toHaveBeenLastCalledWith({ cover: '1', mine: '1' });
     });
 
+    it('opens the searching list of a filter that searches in one click', async () => {
+        const onApply = vi.fn();
+        render(
+            <PromotedFilters
+                filters={[{ ...stage, searchable: true }]}
+                values={{}}
+                labels={{}}
+                optionsUrl="/admin/posts"
+                onApply={onApply}
+            />,
+        );
+        const button = await screen.findByRole('button', { name: 'Stage', expanded: false });
+        fireEvent.click(button);
+        expect(await screen.findByRole('combobox', { name: 'Search Stage' })).toBeTruthy();
+        fireEvent.click(screen.getByRole('option', { name: 'Published' }));
+        expect(onApply).toHaveBeenCalledWith({ stage: 'published' });
+        await waitFor(() => expect(document.activeElement).toBe(button));
+    });
+
     it('says what it keeps, and gives the focus back to its button as it is cleared', () => {
         const onApply = promote({ stage: 'draft', mine: '1' });
         fireEvent.click(screen.getByRole('button', { name: 'Remove Stage: Draft' }));

@@ -17,8 +17,9 @@ export type FilterProps<F extends Filter = Filter> = {
     labels: Record<string, string>;
     // A relationship filter searches its options under the resource's URL.
     optionsUrl: string;
-    // The label above the control names it.
-    labelId: string;
+    // The label above the control names it, unless `popup` does.
+    labelId?: string;
+    popup?: FilterPopup;
 };
 
 // In place of the select's own trigger, a button that says what the filter keeps, such as "Stage: Draft".
@@ -55,10 +56,8 @@ export function FilterSelect({
     labelId,
     options,
     popup,
-}: Omit<FilterProps<FilterOf<'TernaryFilter' | 'TrashedFilter' | 'SelectFilter'>>, 'optionsUrl' | 'labelId'> & {
+}: Omit<FilterProps<FilterOf<'TernaryFilter' | 'TrashedFilter' | 'SelectFilter'>>, 'optionsUrl'> & {
     options: FilterOption[];
-    labelId?: string;
-    popup?: FilterPopup;
 }) {
     const t = useTranslator();
     const all = placeholder(filter, t);

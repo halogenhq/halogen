@@ -1,12 +1,13 @@
 import { sameJson, type Filter, type FilterValue } from '@halogenhq/core';
-import { isListed, listedOptions } from '@halogenhq/core/filters';
+import { isListed } from '@halogenhq/core/filters';
 import { useRef, useState } from 'react';
-import { FilterSelect, type FilterPopup } from '@/components/filters/filter-select';
+import type { FilterPopup } from '@/components/filters/filter-select';
+import { SelectFilter } from '@/components/filters/select-filter';
 import { FiltersForm } from '@/components/filters/table-filters';
+import { TernaryFilter } from '@/components/filters/ternary-filter';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { cn } from '@/lib/cn';
-import { useTranslator } from '@/lib/i18n';
 
 type Props = FilterPopup & {
     filter: Filter;
@@ -16,10 +17,9 @@ type Props = FilterPopup & {
     optionsUrl: string;
 };
 
-// One filter behind a button of its own, which applies as it changes: a short list opens by itself, and any other
+// One filter behind a button of its own, which applies as it changes: a list of choices opens by itself, and any other
 // control in a popover, or in a bottom sheet on a phone.
 export function QuickFilter({ filter, value, onChange, labels, optionsUrl, ...popup }: Props) {
-    const t = useTranslator();
     // What the list was last asked for, which its answer brings back.
     const [draft, setDraft] = useState(value);
     const [seen, setSeen] = useState(value);
@@ -27,19 +27,21 @@ export function QuickFilter({ filter, value, onChange, labels, optionsUrl, ...po
         setSeen(value);
         setDraft(value);
     }
-    if (!isListed(filter, t)) return <FilterPopover {...{ filter, value, onChange, labels, optionsUrl }} {...popup} />;
-    return (
-        <FilterSelect
-            filter={filter}
-            value={draft}
-            onChange={(next) => {
-                setDraft(next);
-                onChange(next);
-            }}
-            labels={labels}
-            options={listedOptions(filter, t)}
-            popup={popup}
-        />
+    if (!isListed(filter)) return <FilterPopover {...{ filter, value, onChange, labels, optionsUrl }} {...popup} />;
+    const control = {
+        value: draft,
+        onChange: (next: FilterValue | undefined) => {
+            setDraft(next);
+            onChange(next);
+        },
+        labels,
+        optionsUrl,
+        popup,
+    };
+    return filter.component === 'SelectFilter' ? (
+        <SelectFilter {...control} filter={filter} />
+    ) : (
+        <TernaryFilter {...control} filter={filter} />
     );
 }
 

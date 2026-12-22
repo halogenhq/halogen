@@ -198,21 +198,9 @@ export function searchesOptions(filter: SelectFilter, options: FilterOption[]): 
     return filter.searchable === true || searchesServer(filter) || options.length > SEARCH_THRESHOLD;
 }
 
-// A filter whose choices a short list holds, which a button can open by itself.
-export function isListed(
-    filter: Filter,
-    t: Translator,
-): filter is FilterOf<'TernaryFilter' | 'TrashedFilter' | 'SelectFilter'> {
-    if (!isBuiltinFilter(filter)) return false;
-    if (filter.component === 'SelectFilter') return !searchesOptions(filter, selectOptions(filter, t));
-    return filter.component === 'TernaryFilter' || filter.component === 'TrashedFilter';
-}
-
-export function listedOptions(
-    filter: FilterOf<'TernaryFilter' | 'TrashedFilter' | 'SelectFilter'>,
-    t: Translator,
-): FilterOption[] {
-    return filter.component === 'SelectFilter' ? selectOptions(filter, t) : ternaryOptions(filter, t);
+// A filter whose control is a list of choices, which a button can open by itself.
+export function isListed(filter: Filter): filter is FilterOf<'TernaryFilter' | 'TrashedFilter' | 'SelectFilter'> {
+    return isBuiltinFilter(filter) && ['SelectFilter', 'TernaryFilter', 'TrashedFilter'].includes(filter.component);
 }
 
 // A condition that a checkbox turns on, with nothing else to choose.
