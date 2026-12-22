@@ -97,6 +97,7 @@ func TestFormSamplesWithoutPreviewsBoot(t *testing.T) {
 		"forms/tags-input/processing":                          customer(tagsinput.ManyTagsForm),
 		"forms/tags-input/11":                                  customer(tagsinput.PlainTagsForm),
 		"forms/file-upload/disk":                               product(fileupload.StoredPhotosForm),
+		"forms/file-upload/3":                                  product(fileupload.PublicPhotosForm),
 		"forms/file-upload/types":                              product(fileupload.ManualTypeForm),
 		"forms/file-upload/image":                              product(fileupload.PhotoForm),
 		"forms/file-upload/image-editor":                       category(fileupload.CroppedBannerForm),
