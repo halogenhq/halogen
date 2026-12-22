@@ -41,8 +41,8 @@ async fn a_moderator_changes_a_comments_status_in_its_row(app: Application) -> l
         .index::<CommentResource>()
         .acting_as_past_challenge(&moderator)
         .await
-        .assert_halogen()
-        .missing("records.data.0.$cells.status");
+        .assert_halogen();
+    list.missing("records.data.0.$cells.status");
     let columns = list.prop("resource.table.columns").and_then(Value::as_array);
     let status = columns
         .and_then(|columns| columns.iter().find(|column| column["name"] == "status"))
