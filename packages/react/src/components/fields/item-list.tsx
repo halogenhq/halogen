@@ -185,13 +185,13 @@ export function ItemList({ keys, reorderable, onReorder, orientation, children, 
 
 // A `SortableItem` in a list that reorders, or a plain element.
 export function ListItem({ value, sortable, ...props }: { value: string; sortable: boolean } & PartProps<'div'>) {
-    if (sortable) return <SortableItem value={value} data-item={value} {...props} />;
+    if (sortable) return <SortableItem value={value} data-item="" {...props} />;
     const { render, className, children, ...rest } = props;
     return renderElement(
         'div',
         {
             ...rest,
-            'data-item': value,
+            'data-item': '',
             className: typeof className === 'string' ? className : undefined,
             children: typeof children === 'function' ? null : children,
         },

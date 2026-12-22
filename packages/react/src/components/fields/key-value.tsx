@@ -54,14 +54,14 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
         next.splice(to, 0, ...next.splice(index, 1));
         write(next);
     };
-    const { root, focusAdded, focusAfter } = useItemFocus(rows.map(({ id }) => `row-${id}`));
+    const { root, focusAdded, focusAfter } = useItemFocus(rows.map(({ id }) => String(id)));
     const offerBack = useOfferBack<Row>((index, row) => {
-        focusAdded(`row-${row.id}`);
+        focusAdded(String(row.id));
         write([...rows.slice(0, index), row, ...rows.slice(index)]);
     });
     const add = () => {
         const row = { id: (lastRow += 1), key: '', value: '' };
-        focusAdded(`row-${row.id}`);
+        focusAdded(String(row.id));
         setRows([...rows, row]);
     };
     const remove = (index: number) => {
@@ -146,11 +146,11 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
         );
         const className = 'col-span-full grid grid-cols-subgrid items-center';
         return sortable ? (
-            <SortableItem key={row.id} value={String(row.id)} data-item={`row-${row.id}`} className={className}>
+            <SortableItem key={row.id} value={String(row.id)} data-item="" className={className}>
                 {cells}
             </SortableItem>
         ) : (
-            <div key={row.id} data-item={`row-${row.id}`} className={className}>
+            <div key={row.id} data-item="" className={className}>
                 {cells}
             </div>
         );
