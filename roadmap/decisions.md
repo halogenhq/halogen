@@ -1029,7 +1029,7 @@ On 2026-12-22 the maintainer read D89's pages and found them hard to read: short
 
 Amends:
 
-- **D89:** its budgets, its feature-page template, its thirteen sections, its collapsed blocks for edge cases and its refusal of a heading and a demo per setter go. One source per page, no redirects, one upgrade guide per minor, and both branches stay.
+- **D89:** its budgets, its feature-page template, its thirteen sections, its collapsed blocks for edge cases and its refusal of a heading and a demo per setter go. One source per page, no redirects, one upgrade guide per minor, and both branches stay. The upgrade guides move to `prologue/upgrade`.
 
 ## Frontend and tooling
 
