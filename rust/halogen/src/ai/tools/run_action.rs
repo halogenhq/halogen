@@ -290,8 +290,8 @@ async fn proposed<U: PanelUser>(
     })
 }
 
-// The run's toast with its Undo, as the panel's pages offer it: the writes of an undoable action put back, or the
-// action that the run names to undo it, or the restore of what a delete trashed.
+// The run's toast with its Undo, as the panel's pages offer it: the action that the run names to undo it, or else the
+// writes of an undoable action put back, or the restore of what a delete trashed.
 async fn undoable<U: PanelUser>(
     toolbox: &Toolbox<'_, U>,
     resource: &dyn Resource<U>,
@@ -303,15 +303,18 @@ async fn undoable<U: PanelUser>(
     let slug = resource.identity().slug();
     Ok(match ran {
         RunResult::Ran(mut result) => {
-            let collected = undo::offer(panel, user, resource, slug, |key| keys.iter().any(|ran| ran == key)).await?;
-            let named = match (result.take_undo(), keys) {
-                (Some(name), [key]) => resource.actions().undo_offer(user, key, name).await?,
-                _ => None,
+            let offered = match (result.take_undo(), keys) {
+                (Some(name), [key]) => undo::offer_own(panel, user, resource, (&format!("/{slug}"), key), name)
+                    .await?
+                    .map(|undo| (undo, true)),
+                _ => undo::offer(panel, user, resource, slug, |key| keys.iter().any(|ran| ran == key))
+                    .await?
+                    .map(|undo| (undo, false)),
             };
-            let result = match (collected, named) {
-                (Some(undo), _) => result.with_toast_action(undo, panel),
-                (None, Some(undo)) => result.with_undo_action(undo, panel),
-                (None, None) => return Ok((RunResult::Ran(result), None)),
+            let result = match offered {
+                Some((undo, true)) => result.with_undo_action(undo, panel),
+                Some((undo, false)) => result.with_toast_action(undo, panel),
+                None => return Ok((RunResult::Ran(result), None)),
             };
             let toast = result.notification.clone().map(crate::schema::Notification::from);
             (RunResult::Ran(result), toast)

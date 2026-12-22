@@ -11,10 +11,9 @@ use crate::action::{QueuedRun, undo};
 use crate::export::owner;
 use crate::http::precognition::{self, Precognition};
 use crate::macro_support::boxed;
-use crate::panel::AnyPanel;
 use crate::resource::RunsOn;
 use crate::resource::pages::refuse_read_only;
-use crate::schema::{BuiltinActionName, Status};
+use crate::schema::Status;
 use crate::tenancy::Segments;
 use crate::{Notification, Panel, Resource};
 use crate::{PanelId, PanelUser};
@@ -93,14 +92,9 @@ async fn run<U: PanelUser, I: PanelId>(
             None => {
                 // The run's own undo may put back more than the record's values.
                 let result = if let Some(name) = result.take_undo() {
-                    match resource.actions().undo_offer(user, &key, name).await? {
-                        Some(action) => {
-                            let action = match builtin_label(panel, name) {
-                                Some(label) => action.label(label),
-                                None => action,
-                            };
-                            result.with_undo_action(action, panel)
-                        }
+                    let page = (&*format!("/{slug}"), &*key);
+                    match undo::offer_own(panel, user, &**resource, page, name).await? {
+                        Some(undo) => result.with_undo_action(undo, panel),
                         None => result,
                     }
                 } else {
@@ -166,11 +160,6 @@ pub(crate) async fn modal<U: PanelUser, I: PanelId>(
     let resource = panel.resource_at(&user, &slug).await?;
     let modal = resource.actions().action_modal(&user, &key, &action, input).await?;
     Ok(super::uncached(modal))
-}
-
-// The renderer can't word it there as it words the action's own trigger.
-fn builtin_label<U: PanelUser>(panel: &AnyPanel<U>, name: &str) -> Option<String> {
-    (name == BuiltinActionName::Restore.as_str()).then(|| panel.trans("actions.restore", &[]))
 }
 
 fn download_key(token: &str) -> String {

@@ -192,7 +192,7 @@ If cancelling an order also puts its items back in stock, write a second action 
 
 ::include[../../go/examples/shop/docs/actions/results/undo/cancel.go#actions/results/undo-2]{meta='title="admin/cancel.go"'}
 
-Add both actions to the resource. The second one must run on one record, without fields or a download. Halogen checks its policy before showing the button and again when someone presses it.
+Add both actions to the resource, or to the relation manager whose rows offer the first. The second one must run on one record, without fields or a download. Halogen checks its policy before showing the button and again when someone presses it.
 
 Reopening takes the items out of stock again. If someone bought them in the meantime, the action stops with "There isn't enough stock to reopen this order.". Turn on :rust[`database_transactions`]:go[`DatabaseTransactions`] so that the stock and the status change together.
 

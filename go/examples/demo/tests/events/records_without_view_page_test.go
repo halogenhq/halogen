@@ -14,6 +14,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -90,4 +91,32 @@ func TestAMeetupsProgrammeOpensWithoutItsViewPage(t *testing.T) {
 	}
 	author.Get(base + itoa(social.ID) + "/agenda-items").AssertNotFound()
 	author.Get(base + itoa(online.ID) + "/slots").AssertForbidden()
+}
+
+func TestTheSmokeTestSkipsThePagesThatAResourceLeavesOut(t *testing.T) {
+	venues := func(slug string) *halogen.Resource[models.Venue, models.User] {
+		return panels.NewResource[models.Venue]().Slug(slug).WithoutCreatePage().WithoutTenantScope().
+			Policy(Policy[models.Venue]{
+				ViewAny: policies.ViewAnyVenues, Create: policies.CreateVenue, Update: policies.UpdateVenue, Delete: policies.DeleteVenue,
+			}).
+			Form(func(v *models.Venue) *form.Form { return form.New(form.NewTextInput(&v.Name).Required()) }).
+			Table(func(v *models.Venue) *table.Table { return table.New(table.NewTextColumn(&v.Name)) })
+	}
+	for _, resource := range []*halogen.Resource[models.Venue, models.User]{
+		venues("programmes").WithoutViewPage(),
+		venues("rooms").WithoutEditPage(),
+		venues("addresses").WithoutViewPage().WithoutEditPage(),
+	} {
+		t.Run(resource.Labels().Slug, func(t *testing.T) {
+			client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+				options.Packages = append(options.Packages, halogen.NewPanel("halls", policies.ViewPanel).Renderer(react.New()).
+					Tenant[models.Publication]().Resources(resource))
+			}))
+			editor, author := tests.Staff(t, client.Context(), models.RoleEditor), tests.Staff(t, client.Context(), models.RoleAuthor)
+			halogentest.AssertResourceSmoke(t, client, "halls", resource, editor, func(ctx context.Context) (*models.Venue, error) {
+				venue := models.Venue{Name: "A smoke-tested hall", Address: "1 Tràng Tiền", City: "Hà Nội", CountryCode: "VN", Capacity: 40}
+				return &venue, model.Create(ctx, &venue)
+			}, author)
+		})
+	}
 }

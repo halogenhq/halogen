@@ -44,6 +44,10 @@ const DATES: &str = "1970-01-01..2999-12-31";
 ///   when the resource's `create_page_redirect` or the panel goes there, or go back to a simple
 ///   resource's list with its create modal open.
 ///
+/// A resource that leaves out its create or its edit page skips the steps that need it, and no user needs
+/// to be allowed its ability. Without an edit page, the test opens the record's View page if there is one,
+/// and it creates no record, since the edit page's form gives the values.
+///
 /// Each of the `denied` users must be denied one ability at least, by the resource's policy or the
 /// panel's, and is refused each that it is denied on a record that `factory` creates: the list for
 /// `view_any`, the create page and a create for `create`, the edit page and an update for `update`,
@@ -160,18 +164,15 @@ where
         );
         let key = smoke.route_key(&record)?;
         smoke.lists(user).await?;
-        smoke
-            .visit(
-                smoke.panel().create::<R>(),
-                user,
-                smoke.page("Create"),
-                "the create page",
-            )
-            .await;
-        let edit = smoke
-            .visit(smoke.panel().edit::<R>(&key), user, smoke.page("Edit"), "the edit page")
-            .await;
-        let input = edit.submitted_values();
+        if smoke.creates() {
+            let create = smoke.panel().create::<R>();
+            smoke.visit(create, user, smoke.page("Create"), "the create page").await;
+        }
+        let edit = smoke.edit_page(user, &key).await;
+        if edit.is_none() && smoke.has_view_page() {
+            let show = smoke.panel().show::<R>(&key);
+            smoke.visit(show, user, smoke.page("View"), "the View page").await;
+        }
 
         let (index_url, create_url, edit_url, show_url) = (
             smoke.panel().index_url::<R>(),
@@ -179,29 +180,29 @@ where
             smoke.panel().edit_url::<R>(&key),
             smoke.panel().show_url::<R>(&key),
         );
-        let updated = smoke
-            .panel()
-            .update_raw::<R>(&key, &input)
-            .acting_as_past_challenge(user)
-            .from(&index_url)
-            .await;
-        smoke.saved(&updated, "an update with the edit page's input", |to| {
-            [edit_url.as_str(), show_url.as_str(), index_url.as_str()].contains(&to)
-        });
+        if let Some(edit) = &edit {
+            let updated = smoke
+                .panel()
+                .update_raw::<R>(&key, edit.submitted_values())
+                .acting_as_past_challenge(user)
+                .from(&index_url)
+                .await;
+            smoke.saved(&updated, "an update with the edit page's input", |to| {
+                [edit_url.as_str(), show_url.as_str(), index_url.as_str()].contains(&to)
+            });
+        }
 
         let deleted = smoke
             .panel()
             .call_action::<R, DeleteAction>(&key, ())
             .acting_as_past_challenge(user)
-            .from(&edit_url)
+            .from(if edit.is_some() { &edit_url } else { &index_url })
             .await;
         smoke.saved(&deleted, "a delete", |to| to == index_url);
-        if R::SOFT_DELETES {
-            // The record is in the trash, where its pages still reach it for a restore.
+        // A record in the trash is still on its pages, for a restore.
+        if R::SOFT_DELETES || edit.is_none() {
             let list = smoke.panel().index::<R>().acting_as_past_challenge(user).await;
-            smoke.expect(&list, "the list after a delete into the trash", |status| {
-                status == StatusCode::OK
-            });
+            smoke.expect(&list, "the list after a delete", |status| status == StatusCode::OK);
             list.assert_halogen()
                 .load_table()
                 .await
@@ -213,19 +214,21 @@ where
             });
         }
 
-        let created = smoke
-            .panel()
-            .store_raw::<R>(create_input(&edit))
-            .acting_as_past_challenge(user)
-            .from(&create_url)
-            .await;
-        smoke.saved(&created, "a create of the deleted record's values", |to| {
-            if smoke.resource.identity().is_simple() {
-                to == create_url
-            } else {
-                (to == index_url || to.starts_with(&format!("{index_url}/"))) && to != create_url
-            }
-        });
+        if let Some(edit) = edit.filter(|_| smoke.creates()) {
+            let created = smoke
+                .panel()
+                .store_raw::<R>(create_input(&edit))
+                .acting_as_past_challenge(user)
+                .from(&create_url)
+                .await;
+            smoke.saved(&created, "a create of the deleted record's values", |to| {
+                if smoke.resource.identity().is_simple() {
+                    to == create_url
+                } else {
+                    (to == index_url || to.starts_with(&format!("{index_url}/"))) && to != create_url
+                }
+            });
+        }
 
         for denied in denied {
             smoke.refuses(user, denied, &factory().await?).await?;
@@ -283,8 +286,30 @@ where
         match (self.resource.identity().is_simple(), name) {
             (true, _) => "Halogen/Resources/Index",
             (false, "Create") => "Halogen/Resources/Create",
+            (false, "View") => "Halogen/Resources/View",
             (false, _) => "Halogen/Resources/Edit",
         }
+    }
+
+    // On a page, or in a simple resource's modal.
+    fn creates(&self) -> bool {
+        self.resource.authorization().creates_records()
+    }
+
+    fn has_edit_page(&self) -> bool {
+        self.resource.authorization().has_edit_page()
+    }
+
+    fn has_view_page(&self) -> bool {
+        self.resource.authorization().has_view_page()
+    }
+
+    async fn edit_page(&self, user: &R::User, key: &str) -> Option<AssertableHalogenPage> {
+        if !self.has_edit_page() {
+            return None;
+        }
+        let edit = self.panel().edit::<R>(key);
+        Some(self.visit(edit, user, self.page("Edit"), "the edit page").await)
     }
 
     async fn denied_abilities(&self, user: &R::User, record: &R::Model) -> laravel::Result<Vec<&'static str>> {
@@ -292,11 +317,12 @@ where
         if !self.resource.authorization().can_view_any(Some(user)).await? {
             denied.push("view_any");
         }
-        if !self.resource.authorization().can_create(user).await? {
+        if self.creates() && !self.resource.authorization().can_create(user).await? {
             denied.push("create");
         }
         for (ability, name) in [(RecordAbility::Update, "update"), (RecordAbility::Delete, "delete")] {
-            if !R::check(user, record, ability).await?.allowed() {
+            let is_asked = ability != RecordAbility::Update || self.has_edit_page();
+            if is_asked && !R::check(user, record, ability).await?.allowed() {
                 denied.push(name);
             }
         }
@@ -390,10 +416,7 @@ where
         );
         let all = panel_access.status() == StatusCode::FORBIDDEN;
         let is_denied = |ability: &str| all || abilities.contains(&ability);
-        let edit = self
-            .visit(self.panel().edit::<R>(&key), user, self.page("Edit"), "the edit page")
-            .await;
-        let input = edit.submitted_values();
+        let edit = self.edit_page(user, &key).await;
         let (index_url, create_url) = (self.panel().index_url::<R>(), self.panel().create_url::<R>());
 
         if is_denied("view_any") {
@@ -401,23 +424,23 @@ where
                 status == StatusCode::FORBIDDEN
             });
         }
-        if is_denied("create") {
+        if is_denied("create") && self.creates() {
             let page = self.panel().create::<R>().acting_as_past_challenge(denied).await;
             self.expect(&page, "the create page, to a denied user", refused);
             let created = self
                 .panel()
-                .store_raw::<R>(create_input(&edit))
+                .store_raw::<R>(edit.as_ref().map(create_input).unwrap_or_default())
                 .acting_as_past_challenge(denied)
                 .from(&create_url);
             self.refused_write(created, "a create by a denied user", &create_url)
                 .await;
         }
-        if is_denied("update") {
+        if let Some(edit) = edit.as_ref().filter(|_| is_denied("update")) {
             let page = self.panel().edit::<R>(&key).acting_as_past_challenge(denied).await;
             self.expect(&page, "the edit page, to a denied user", refused);
             let updated = self
                 .panel()
-                .update_raw::<R>(&key, &input)
+                .update_raw::<R>(&key, edit.submitted_values())
                 .acting_as_past_challenge(denied)
                 .from(&index_url);
             self.refused_write(updated, "an update by a denied user", &index_url)
@@ -431,12 +454,17 @@ where
                 .from(&index_url)
                 .await;
             self.expect(&deleted, "a delete by a denied user", refused);
-            let kept = self.panel().edit::<R>(&key).acting_as_past_challenge(user).await;
-            self.expect(
-                &kept,
-                "the edit page of a record that a denied user deleted",
-                |status| status == StatusCode::OK,
-            );
+            let step = "a record that a denied user deleted";
+            if edit.is_some() {
+                self.visit(self.panel().edit::<R>(&key), user, self.page("Edit"), step)
+                    .await;
+            } else if self.has_view_page() {
+                self.visit(self.panel().show::<R>(&key), user, self.page("View"), step)
+                    .await;
+            } else {
+                let list = self.visit(self.panel().index::<R>(), user, "Halogen/Resources/Index", step);
+                list.await.load_table().await.assert_can_see_table_records([&key]);
+            }
         }
         Ok(())
     }
