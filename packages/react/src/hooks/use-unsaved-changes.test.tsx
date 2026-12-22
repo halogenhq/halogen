@@ -67,6 +67,18 @@ describe('useUnsavedChanges', () => {
         expect(leave()).toBe(true);
     });
 
+    it("asks once for a visit that leaves two changed forms, a page's and its modal's", () => {
+        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+        renderHook(() => useUnsavedChanges(true));
+        renderHook(() => useUnsavedChanges(true));
+        expect(leave()).toBe(true);
+        expect(confirm).toHaveBeenCalledOnce();
+
+        confirm.mockReturnValue(false);
+        expect(leave()).toBe(false);
+        expect(confirm).toHaveBeenCalledTimes(2);
+    });
+
     it('asks nothing on a panel without the alerts', () => {
         mockPanel({ withoutUnsavedChangesAlerts: true });
         const confirm = vi.spyOn(window, 'confirm');
