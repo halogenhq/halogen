@@ -465,8 +465,9 @@ export function DataTableCalendar({
                         for (const hours of timed ? el.querySelectorAll<HTMLElement>('div') : []) {
                             if (getComputedStyle(hours).overflowY !== 'auto') continue;
                             hours.tabIndex = 0;
-                            hours.setAttribute('role', 'group');
-                            hours.setAttribute('aria-label', title);
+                            // The table's rows may not sit in a focusable element that is no part of the table.
+                            hours.closest('[role="rowgroup"]')?.setAttribute('role', 'none');
+                            hours.setAttribute('role', 'rowgroup');
                             hours.classList.add('focus-visible:outline-2', 'focus-visible:-outline-offset-2');
                             hours.classList.add('focus-visible:outline-ring');
                         }
