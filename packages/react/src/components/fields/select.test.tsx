@@ -380,7 +380,7 @@ describe('SelectField', () => {
         const trigger = screen.getByRole('combobox');
         expect(trigger).toHaveProperty('disabled', false);
         expect(trigger.getAttribute('aria-readonly')).toBe('true');
-        expect(trigger.classList).toContain('border-dashed');
+        expect(trigger.classList).toContain('border-border');
         expect(trigger.classList).toContain('bg-transparent!');
         expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
         cleanup();
@@ -396,7 +396,7 @@ describe('SelectField', () => {
         });
         const input = screen.getByRole('combobox');
         expect(input).toHaveProperty('disabled', false);
-        expect(input.closest('[data-slot=input-group]')?.classList).toContain('border-dashed');
+        expect(input.closest('[data-slot=input-group]')?.classList).toContain('border-border');
         expect(screen.queryByRole('button')).toBeNull();
     });
 

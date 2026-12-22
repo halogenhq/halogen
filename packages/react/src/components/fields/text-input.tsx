@@ -16,7 +16,7 @@ import { CopyIcon, EyeIcon, EyeOffIcon } from 'lucide-react';
 import { useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { AffixActions, useHasAffixActions } from '@/components/fields/form-actions';
-import { controlState, groupControlState } from '@/components/fields/control-state';
+import { controlState, groupControlState, quietEdge } from '@/components/fields/control-state';
 import { Icon } from '@/components/icon';
 import { Field, FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -64,6 +64,7 @@ export function TextInputField(props: FieldProps<TextInput>) {
     const suffixText = symbol?.side === 'end' ? symbol.symbol : suffix;
     const hasActions = useHasAffixActions(prefixActions, suffixActions);
     const listId = datalist?.length ? `${id}-suggestions` : undefined;
+    const locked = !!readOnly || disabled;
     const box = cn('h-control', controlState({ readOnly, disabled }), fieldWidth(component));
 
     const input = {
@@ -162,14 +163,20 @@ export function TextInputField(props: FieldProps<TextInput>) {
                 group(
                     <>
                         {(prefixText || prefixIcon) && (
-                            <InputGroupAddon align="inline-start" className={cn(prefixText && MUTED_PREFIX)}>
+                            <InputGroupAddon
+                                align="inline-start"
+                                className={cn(prefixText && MUTED_PREFIX, locked && quietEdge)}
+                            >
                                 {prefixText && <InputGroupText>{prefixText}</InputGroupText>}
                                 {prefixIcon && <Icon name={prefixIcon} aria-hidden="true" />}
                             </InputGroupAddon>
                         )}
                         <AffixActions actions={prefixActions} align="inline-start" />
                         {(suffixText || suffixIcon || revealable || copy) && (
-                            <InputGroupAddon align="inline-end" className={cn(suffixText && MUTED_SUFFIX)}>
+                            <InputGroupAddon
+                                align="inline-end"
+                                className={cn(suffixText && MUTED_SUFFIX, locked && quietEdge)}
+                            >
                                 {suffixIcon && <Icon name={suffixIcon} aria-hidden="true" />}
                                 {suffixText && <InputGroupText>{suffixText}</InputGroupText>}
                                 {copy}

@@ -26,12 +26,12 @@ describe('DateTimePickerField', () => {
         expect(onChange).toHaveBeenLastCalledWith(null);
     });
 
-    it('draws a disabled date and time as a disabled text input, behind the dashed edge on the surface under them', () => {
+    it('draws a disabled date and time as a disabled text input, inside the quiet edge on the surface under them', () => {
         controlled(null, (props) => <DateTimePickerField component={picker} {...props} />, { disabled: true });
         const date = screen.getByLabelText('Title').closest('[data-slot="input-group"]')!;
         for (const control of [date, screen.getByRole('group', { name: 'Time of Title' })]) {
             expect(control.className.split(' ')).toEqual(
-                expect.arrayContaining(['border-dashed', 'bg-transparent!', 'text-foreground', 'opacity-100!']),
+                expect.arrayContaining(['border-border', 'bg-transparent!', 'text-foreground', 'opacity-100!']),
             );
             expect(control.className.split(' ')).not.toContain('bg-card');
         }

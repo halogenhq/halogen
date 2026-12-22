@@ -23,12 +23,15 @@ export const outlineDisclosureToggle =
 // compact control. A chip that reorders takes the inset of the registry's own.
 export const chipsBox = 'min-h-control py-0.5 has-data-[slot=sortable-item]:px-1';
 
+export const quietEdge = 'border-border dark:border-border';
+
 // An editable control keeps the foreground for its value where the registry's invalid field colours it. A field that
-// the user can't change, read-only or disabled, has one look: its value in the foreground behind a dashed edge, at
-// full opacity where the registry fades the control. It wins over the registry's states as important utilities.
+// the user can't change, read-only or disabled, has one look: its value in the foreground inside a quiet edge, at full
+// opacity where the registry fades the control. It wins over the registry's states as important utilities. A dashed
+// edge is a drop target's.
 export function controlState({ readOnly, disabled }: { readOnly?: boolean | null; disabled?: boolean }) {
     return readOnly || disabled
-        ? 'border-dashed bg-transparent! text-foreground opacity-100!'
+        ? `${quietEdge} bg-transparent! text-foreground opacity-100!`
         : `text-foreground ${fieldSurface}`;
 }
 

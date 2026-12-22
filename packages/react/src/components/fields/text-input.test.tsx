@@ -17,7 +17,7 @@ vi.mock('@/lib/toast', async (original) => ({
 afterEach(cleanup);
 
 describe('TextInputField', () => {
-    it('reads as its value behind one dashed edge when read-only and when disabled, at full opacity (B18, U14, C3)', () => {
+    it('reads as its value inside one quiet edge when read-only and when disabled, at full opacity (B18, U14, C3)', () => {
         const look = (component: FieldBase, disabled = false) => {
             controlled('Hello', (props) => <TextInputField component={component} {...props} />, { disabled });
             const input = screen.getByLabelText('Title');
@@ -32,14 +32,14 @@ describe('TextInputField', () => {
         const editable = look(base);
         const readOnly = look({ ...base, readOnly: true });
         const disabled = look(base, true);
-        expect(editable.box).not.toContain('border-dashed');
+        expect(editable.box).not.toContain('border-border');
         // On the card, and in dark mode on the surface under it without the registry's translucent fill, inside the
         // field's boundary.
         expect(editable.box).toContain('bg-card');
         expect(editable.box).toContain('dark:bg-transparent');
         expect(editable.box).not.toContain('dark:bg-input/30');
         expect(editable.box).toContain('border-input');
-        expect(readOnly.box).toContain('border-dashed');
+        expect(readOnly.box).toContain('border-border');
         expect(readOnly.box).toContain('bg-transparent!');
         // Disabled looks as read-only does, its value in the foreground, with no inset slab and no fade.
         expect(disabled.box).toBe(readOnly.box);
@@ -56,7 +56,7 @@ describe('TextInputField', () => {
         const both = look({ ...base, prefix: '₫', suffix: 'VND' } as FieldBase, true).affixes.map((affix) =>
             affix.split(' '),
         );
-        expect(both.map((affix) => affix.includes('border-input'))).toEqual([true, true]);
+        expect(both.map((affix) => affix.includes('border-border'))).toEqual([true, true]);
         expect(look({ ...base, prefix: '₫' } as FieldBase).affixes[0].split(' ')).toContain('border-input');
     });
 
