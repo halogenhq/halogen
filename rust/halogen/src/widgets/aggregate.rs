@@ -817,7 +817,7 @@ pub(crate) fn zero_for_no_sum(aggregate: Aggregate, value: Value) -> Value {
 
 fn change(value: &Value, previous: &Value) -> Option<f64> {
     let number = |value: &Value| value.as_f64().or_else(|| value.as_str()?.parse().ok());
-    let (value, previous) = (number(value).unwrap_or(0.0), number(previous)?);
+    let (value, previous) = (number(value)?, number(previous)?);
     (previous != 0.0).then(|| (value - previous) / previous.abs())
 }
 
@@ -1110,6 +1110,8 @@ struct Bucket<'a> {
 }
 
 fn combined(function: Function, rows: &[Bucket<'_>]) -> f64 {
+    // One whose rows hold no value reads as 0, which would pass for the least or the greatest.
+    let rows: Vec<&Bucket<'_>> = rows.iter().filter(|row| row.count > 0.0).collect();
     if rows.is_empty() {
         return 0.0;
     }
@@ -1690,6 +1692,24 @@ mod tests {
     }
 
     #[test]
+    fn a_part_without_a_value_is_neither_the_least_nor_the_greatest() {
+        let start = datetime(2026, 12, 1, 0, 0, 0, 0);
+        let empty = || group(Value::Null, 0.0, 0.0);
+        for (function, value) in [(Function::Min, 5.0), (Function::Max, -5.0)] {
+            assert_eq!(
+                combine(function, [row(start, 0.0, 0.0), row(start, value, 1.0)].iter()),
+                value
+            );
+            assert_eq!(combine(function, [row(start, 0.0, 0.0)].iter()), 0.0);
+            assert_eq!(
+                other(function, &[empty(), group(json!("sent"), value, 1.0)]),
+                Some(value)
+            );
+            assert_eq!(other(function, &[empty()]), None);
+        }
+    }
+
+    #[test]
     fn related_records_rank_by_value_then_key_and_the_rest_counts_under_other() {
         let mut rows: Vec<GroupRow<Value>> = (1..=60).map(|key| group(json!(key), 1.0, 1.0)).collect();
         rows.push(group(json!(70), 5.0, 5.0));
@@ -1926,6 +1946,7 @@ mod tests {
         assert_eq!(change(&json!("50"), &json!("100")), Some(-0.5));
         assert_eq!(change(&json!(3), &json!(0)), None);
         assert_eq!(change(&json!(3), &Value::Null), None);
+        assert_eq!(change(&Value::Null, &json!(3)), None);
     }
 
     #[test]
