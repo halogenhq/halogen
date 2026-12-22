@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/hex"
+	"fmt"
 	"io"
 	"net/http"
 	"path"
@@ -37,16 +38,35 @@ type Archive struct {
 	stored spatie.Backup
 }
 
-// The application's disk of the name, which laravel-backup reads too unless
-// its ResolveDisk makes another, until spatie/laravel-backup-go#3.
-func (a *Archive) disk() *storage.Disk { return storage.Use(a.Disk) }
+// The disk that laravel-backup keeps the archive on, which its ResolveDisk may
+// make.
+func (a *Archive) disk(ctx context.Context) (spatie.Disk, error) {
+	return spatie.From(ctx).Disk(ctx, "", a.Disk)
+}
 
 func (a *Archive) open(ctx context.Context) (io.ReadCloser, error) {
-	return a.disk().ReadStream(ctx, a.stored.Path)
+	disk, err := a.disk(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// spatie.Disk writes and deletes, and doesn't ask a disk to read.
+	readable, ok := disk.(interface {
+		ReadStream(ctx context.Context, path string) (*storage.File, error)
+	})
+	if !ok {
+		return nil, fmt.Errorf("halogen-backup: the disk %q has no ReadStream to download from", a.Disk)
+	}
+
+	return readable.ReadStream(ctx, a.stored.Path)
 }
 
 func (a *Archive) delete(ctx context.Context) error {
-	return a.disk().Delete(ctx, a.stored.Path)
+	disk, err := a.disk(ctx)
+	if err != nil {
+		return err
+	}
+
+	return disk.Delete(ctx, a.stored.Path)
 }
 
 func archivesOf(statuses []spatie.Status) []Archive {

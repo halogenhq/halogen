@@ -50,15 +50,6 @@ The newest archive of a destination stays even for a role granted `BackupPolicy:
 
 In a panel with an [activity log](https://halogenhq.dev/rust/docs/0.x/resources/activity-log), the log keeps who started a backup, who downloaded which archive and who deleted one. The entries of a deleted archive show to whoever may list the backups.
 
-## Where Rust and Go differ
-
-laravel-backup's Go port keeps two things to itself that the crate gives, so the Go module does them on Laravel's side:
-
-| | Rust | Go |
-|---|---|---|
-| The disk of a download and a delete | The one that laravel-backup reads | Laravel's disk of the name, so a disk that a custom `ResolveDisk` makes is listed but not reached ([spatie/laravel-backup-go#3](https://github.com/spatie/laravel-backup-go/issues/3)) |
-| Back up now's lock | laravel-backup's own, through its `isolated` option | The lock that the port's `backup:run --isolated` takes, by its name, since the port's `Run` takes none ([spatie/laravel-backup-go#2](https://github.com/spatie/laravel-backup-go/issues/2)) |
-
 ## What it leaves out
 
 - **A partial backup.** Spatie's monitoring can't tell one from a whole backup, so a card would be green with no whole backup behind it. Give one a backup name and a monitor of its own.

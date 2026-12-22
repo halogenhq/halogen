@@ -3,6 +3,7 @@ package backup_test
 import (
 	"cmp"
 	"context"
+	"encoding/hex"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -292,6 +293,26 @@ func TestADownloadStreamsTheArchiveBehindItsAbilityAndThePassword(t *testing.T) 
 		t.Errorf("the download has %d bytes", got)
 	}
 	halogentest.CallAction(confirmed.Client, "/admin/backups/6574632f706173737764", "download-archive", nil).AssertNotFound()
+}
+
+// The application's configuration has no disk of the name "cold".
+func TestADiskThatResolveDiskMakesDownloadsAndDeletes(t *testing.T) {
+	client := newApp(t, func(cfg *spatie.Config) {
+		cfg.Monitors[0].Disks = []string{"cold"}
+		cfg.ResolveDisk = func(context.Context, string) (spatie.Disk, error) { return storage.Use("backups"), nil }
+	})
+	cold := func(name string) string {
+		return "/admin/backups/" + hex.EncodeToString([]byte("cold:shop/"+name))
+	}
+	confirmed := halogentest.WithPasswordConfirmed(client.ActingAs(&ada), &ada)
+	started := halogentest.CallAction(confirmed.WithHeader("X-Inertia", "true").Client, cold(older), "download-archive", nil)
+	started.AssertConflict()
+	confirmed.Get(started.Header.Get("X-Inertia-Location")).AssertOK().AssertDownload(older)
+
+	halogentest.CallAction(client.ActingAs(&ada).From("/admin/backups").Client, cold(older), "delete", nil).AssertOK()
+	if exists, err := storage.Use("backups").Exists(client.Context(), "shop/"+older); err != nil || exists {
+		t.Errorf("the archive is there: %t, %v", exists, err)
+	}
 }
 
 func TestTheNewestArchiveOfADestinationStays(t *testing.T) {

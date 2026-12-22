@@ -51,7 +51,7 @@ halogen.NewPanel("admin", viewPanel).
 | `NavigationGroup("Administration")` | Files the page in your sidebar group |
 | `Cluster(cluster)` | Files it in your cluster instead |
 
-The page downloads and deletes an archive through Laravel's disk of the destination's name, so keep your backups on disks of the application's configuration rather than ones that `cfg.ResolveDisk` makes, until [spatie/laravel-backup-go#3](https://github.com/spatie/laravel-backup-go/issues/3).
+A disk that `cfg.ResolveDisk` makes lists and deletes its archives. To download one, it also needs the `ReadStream` of Laravel's `*storage.Disk`.
 
 **Back up now** runs on the `backups` queue, where a long backup holds up no other job, so run a worker for it beside your others: `laravel queue:work --queue=backups`. The panel and the workers have to share the default cache store, such as `database` or `redis`, which keeps the reading of the disks and the locks.
 
