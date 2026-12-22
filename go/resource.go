@@ -1422,7 +1422,12 @@ func (r *resource) includingTrash(ctx context.Context) rows.Rows {
 // alone, so it fails outside a tenant, as in a command that no request
 // started: enter one with the panel's InTenant.
 func (r *Resource[M, U]) ScopedQuery(ctx context.Context) (*model.Builder[M], error) {
-	if _, ok := tenantOf(ctx); !ok && r.engine.resolved.ownedBy != nil {
+	_, inTenant := tenantOf(ctx)
+	if inTenant && r.engine.resolved.keyColumn == "" {
+		// Only a panel's boot tells which tenant owns the records.
+		return nil, fmt.Errorf("halogen: the %s resource is in no panel that has booted, so its records can't be kept to the tenant: query the value that the panel registers", r.engine.labels.Slug)
+	}
+	if !inTenant && r.engine.resolved.ownedBy != nil {
 		return nil, fmt.Errorf("halogen: the %s resource's records belong to tenants, and the context is under none: query them under a tenant's request, or enter one with the panel's InTenant", r.engine.labels.Slug)
 	}
 

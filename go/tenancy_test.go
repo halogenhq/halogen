@@ -325,6 +325,9 @@ func TestATenantsRecordsAreQueriedUnderATenantAlone(t *testing.T) {
 	if _, err := owned.ScopedQuery(ctx); err != nil {
 		t.Errorf("under a tenant, the query fails with %v", err)
 	}
+	if _, err := articles().ScopedQuery(ctx); err == nil || !strings.Contains(err.Error(), "resource is in no panel that has booted") {
+		t.Errorf("a resource in no panel answers with %v", err)
+	}
 	if _, err := panel.InTenant(context.Background(), &article{ID: 1}); err == nil || err.Error() != "halogen: the admin panel's tenants are *halogen_test.magazine, not *halogen_test.article" {
 		t.Errorf("a tenant of another model enters with %v", err)
 	}

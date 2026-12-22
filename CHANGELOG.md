@@ -36,6 +36,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In Go, a form's entries leave out the values of hidden fields, a list the description of a hidden column, and a computed column's own search the columns that the user can't see.
 - In Go, the options and the uploads of a related item's field answer to that field's ability.
 - In Go, a column group's label stays with its own request.
+- In Go, `ScopedQuery` under a tenant fails for a resource that no panel has booted. It returned the records of every tenant.
 - In Go, a dashboard's widget over a nested resource counts only the records of the parents that the user reaches.
 - In Go, a workbook with styled cells in a far column takes no more memory than its content.
 - In Go, a panic in a global search or in an assistant's read ends that request alone.
