@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"io/fs"
+	"maps"
 	"net/http"
 	"strings"
 	"unicode"
@@ -92,14 +93,19 @@ func (p *panel) apiDescription(ctx context.Context) (map[string]any, error) {
 		tags = append(tags, tag)
 		described := describedResource{slug: slug, nested: resource.parent() != nil}
 		described.row, described.record = resource.recordComponents(exposure, schemas)
-		described.add(resource, exposure, base, paths)
+		described.gated = p.needsSubscription(resource)
+		if parent := resource.parent(); parent != nil {
+			described.gated = described.gated || p.needsSubscription(parent)
+		}
+		described.add(p, resource, exposure, base, paths)
 	}
 	if api := p.ai.api; api != nil {
 		if api.Search {
 			pathItem(paths, "/search")["get"] = searchOperation()
 		}
 		for _, action := range api.Actions {
-			pathItem(paths, "/actions/"+action.Name)["post"] = panelActionOperation(action.Name)
+			run, open := p.panelRun(action.Name)
+			pathItem(paths, "/actions/"+action.Name)["post"] = gatedWhen(open && run.needsSubscription(), panelActionOperation(action.Name))
 		}
 	}
 	if hasActions {
@@ -170,13 +176,24 @@ type describedResource struct {
 	slug        string
 	row, record map[string]any
 	nested      bool
+	// gated is whether the resource, or its parent, needs the tenant's subscription.
+	gated bool
 }
 
-func (d describedResource) add(resource *resource, exposure bind.Exposure, base string, paths map[string]map[string]any) {
+// gatedWhen adds the 402 that a tenant without a subscription gets from operation.
+func gatedWhen(gated bool, operation map[string]any) map[string]any {
+	if gated {
+		maps.Copy(operation["responses"].(map[string]any), responses(nil, http.StatusPaymentRequired))
+	}
+
+	return operation
+}
+
+func (d describedResource) add(p *panel, resource *resource, exposure bind.Exposure, base string, paths map[string]map[string]any) {
 	record := base + "/{key}"
 	if exposure.Reads {
-		pathItem(paths, base)["get"] = d.list()
-		pathItem(paths, record)["get"] = d.read()
+		pathItem(paths, base)["get"] = gatedWhen(d.gated, d.list())
+		pathItem(paths, record)["get"] = gatedWhen(d.gated, d.read())
 	}
 	input := func(operation schema.Operation) map[string]any {
 		if exposure.InputType != nil {
@@ -186,7 +203,7 @@ func (d describedResource) add(resource *resource, exposure bind.Exposure, base 
 		return write.document()
 	}
 	if exposure.Creates {
-		pathItem(paths, base)["post"] = d.create(input(schema.OperationCreate))
+		pathItem(paths, base)["post"] = gatedWhen(d.gated, d.create(input(schema.OperationCreate)))
 	}
 	if exposure.Updates {
 		// An update saves the form's fields that it sends alone, so none is required. An input of its own is
@@ -195,20 +212,22 @@ func (d describedResource) add(resource *resource, exposure bind.Exposure, base 
 		if exposure.InputType == nil {
 			delete(body, "required")
 		}
-		pathItem(paths, record)["patch"] = d.update(body)
+		pathItem(paths, record)["patch"] = gatedWhen(d.gated, d.update(body))
 	}
 	if exposure.Deletes {
-		pathItem(paths, record)["delete"] = d.delete()
+		pathItem(paths, record)["delete"] = gatedWhen(d.gated, d.delete())
 	}
 	for _, action := range exposure.Actions {
-		pathItem(paths, base+"/actions/"+action.Name)["post"] = d.action(action.Name, false)
+		pathItem(paths, base+"/actions/"+action.Name)["post"] = gatedWhen(d.gated, d.action(action.Name, false))
 	}
 	for _, action := range exposure.BulkActions {
-		pathItem(paths, base+"/actions/"+action.Name)["post"] = d.action(action.Name, true)
+		pathItem(paths, base+"/actions/"+action.Name)["post"] = gatedWhen(d.gated, d.action(action.Name, true))
 	}
 	for _, relation := range exposure.RelationManagers {
 		item := pathItem(paths, record+"/relationships/"+relation)
-		item["post"], item["delete"] = d.relationship(relation, "attach"), d.relationship(relation, "detach")
+		related := p.relatedBy(resource, relation)
+		gated := d.gated || related != nil && p.needsSubscription(related)
+		item["post"], item["delete"] = gatedWhen(gated, d.relationship(relation, "attach")), gatedWhen(gated, d.relationship(relation, "detach"))
 	}
 }
 
@@ -274,7 +293,7 @@ func (d describedResource) read() map[string]any {
 func (d describedResource) create(body map[string]any) map[string]any {
 	operation := d.operation("create", "Create one of the "+d.slug)
 	operation["requestBody"] = requestBody(body)
-	operation["responses"] = responses(map[int]any{201: jsonResponse("The record, created.", d.record, true)}, 401, 403, 404, 422, 429)
+	operation["responses"] = responses(map[int]any{201: jsonResponse("The record, created. A credential or a user who may not read it gets no body and no `ETag`.", d.record, true)}, 401, 403, 404, 422, 429)
 
 	return operation
 }
@@ -284,7 +303,7 @@ func (d describedResource) update(body map[string]any) map[string]any {
 	operation["requestBody"] = requestBody(body)
 	operation["responses"] = responses(map[int]any{
 		200: jsonResponse("The record, updated.", d.record, true),
-		204: plainResponse("The record is updated, and out of what the user may read."),
+		204: plainResponse("The record is updated, and out of what the user or the credential may read."),
 	}, 401, 403, 404, 412, 422, 428, 429)
 
 	return operation

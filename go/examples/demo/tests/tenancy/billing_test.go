@@ -2,14 +2,17 @@ package tenancy
 
 import (
 	"context"
+	"net/http"
 	"strconv"
 	"testing"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/assistant"
@@ -18,6 +21,7 @@ import (
 	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/table"
 
 	medialibrary "github.com/halogenhq/halogen-media-library/go"
 	tags "github.com/halogenhq/halogen-tags/go"
@@ -247,4 +251,60 @@ func TestAProgramOfAnUnsubscribedTitleReachesWhatNeedsNoSubscriptionAlone(t *tes
 
 	// The subscribed title's program goes on.
 	halogentest.NewAPI(t, client, "press", "/press/forge/api", editor).Index("tags").AssertOK()
+}
+
+// Its staff need no subscription, and the sections that they cover do.
+func beatsDesk() *halogen.Panel[models.User] {
+	panels := halogen.For[models.User]()
+	staff := panels.NewResource[models.User]().Slug("staff").
+		WithoutTenantScope().
+		Policy(halogen.Policy[models.User, models.User]{
+			ViewAny: policies.ViewAnyStaff, View: policies.ViewStaffMember, Create: policies.InviteStaff, Update: policies.UpdateStaffMember, Delete: policies.DeleteStaffMember,
+		}).
+		API(func(u *models.User) *api.Access { return api.NewReadAccess().Update().RelationManager(&u.Categories) }).
+		Form(func(u *models.User) *form.Form { return form.New(form.NewTextInput(&u.Name).Required()) }).
+		Table(func(u *models.User) *table.Table { return table.New(table.NewTextColumn(&u.Name)) }).
+		RelationManagers(panels.NewRelationManager(func(u *models.User) *[]models.Category { return &u.Categories }).
+			RecordTitleAttribute(func(c *models.Category) *string { return &c.Name }).
+			Table(func(c *models.Category) *table.Table { return table.New(table.NewTextColumn(&c.Name)) }).
+			HeaderActions(action.NewAttachAction()).
+			ToolbarActions(action.NewDetachBulkAction()))
+
+	return halogen.NewPanel("press", policies.ViewPanel).Renderer(react.New()).
+		Tenant[models.Publication]().
+		TenantBillingProvider(subscriptions{}).
+		AccessTokens(admin.AccessTokens).
+		API(api.New()).
+		Resources(staff, admin.Categories().RequiresTenantSubscription())
+}
+
+func TestAProgramOfAnUnsubscribedTitleLinksNoneOfWhatNeedsTheSubscription(t *testing.T) {
+	client := tests.New(t, withPanel(beatsDesk()))
+	ctx := client.Context()
+	anvil := title(t, ctx, "anvil")
+	section := create(t, ctx, &models.Category{PublicationID: anvil.ID, Name: "Soldering"})
+	manager, writer := tests.Staff(t, ctx, models.RoleAdmin), tests.Staff(t, ctx, models.RoleAuthor)
+	script := halogentest.NewAPI(t, client, "press", "/press/anvil/api", manager).Scopes(ai.ScopeRead, ai.ScopeWrite)
+	path := "/staff/" + writer.AuthIdentifier() + "/relationships/categories"
+
+	script.Index("staff").AssertOK()
+	for _, method := range []string{http.MethodPost, http.MethodDelete} {
+		halogentest.AssertProblemStatus(t, script.Request(method, path, map[string]any{"keys": []int64{section.ID}}), http.StatusPaymentRequired)
+	}
+	if links, err := db.Table("category_user").WhereEq("category_id", section.ID).Count(ctx); err != nil || links != 0 {
+		t.Errorf("an unsubscribed title's program linked %d sections: %v", links, err)
+	}
+
+	paths := script.OpenAPI().AssertOK().JSON[struct {
+		Paths map[string]map[string]struct {
+			Responses map[string]any `json:"responses"`
+		} `json:"paths"`
+	}]().Paths
+	for path, gated := range map[string]bool{"/staff": false, "/staff/{key}": false, "/staff/{key}/relationships/categories": true} {
+		for method, operation := range paths[path] {
+			if _, documented := operation.Responses["402"]; documented != gated {
+				t.Errorf("%s %s documents a 402: %t", method, path, documented)
+			}
+		}
+	}
 }

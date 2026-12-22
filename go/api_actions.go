@@ -321,6 +321,9 @@ func (p *panel) relationships(r *web.Request, place apiPlace, key, relation stri
 	if !caller.grant.Allows(ai.ScopeWrite, slug) {
 		return p.insufficientScope(r, caller.grant.Needed(ai.ScopeWrite, slug)), nil
 	}
+	if err := p.refusesUnsubscribed(r, resource, bind.Operation{Kind: bind.OperationRelationship, Action: relation}); err != nil {
+		return nil, err
+	}
 	body, err := requestObject(r)
 	if err != nil {
 		return nil, err

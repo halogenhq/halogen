@@ -607,10 +607,10 @@ func (e exposed) selectedKeys(r *web.Request, action *bind.Action, selected prog
 	}
 	tooMany := invalidAt("selection", fmt.Sprintf("The selection holds more than %d records.", most))
 	if !selected.all {
-		keys := []string{}
+		keys, seen := []string{}, map[string]bool{}
 		for _, key := range selected.keys {
-			if !slices.Contains(keys, key) {
-				keys = append(keys, key)
+			if !seen[key] {
+				seen[key], keys = true, append(keys, key)
 			}
 		}
 		if len(keys) > most {
@@ -698,13 +698,19 @@ func (p *panel) panelRun(name string) (panelRun, bool) {
 	return panelRun{}, false
 }
 
-// subscribed refuses the action whose page, or else the panel, needs a subscription that the tenant lacks.
-func (o panelRun) subscribed(ctx context.Context) error {
+// needsSubscription reports whether the action's page, or else the panel, needs the tenant's subscription.
+func (o panelRun) needsSubscription() bool {
 	var own *bool
 	if o.page != nil {
 		own = subscriptionOf(o.page)
 	}
-	if !o.panel.requiresSubscription(own) {
+
+	return o.panel.requiresSubscription(own)
+}
+
+// subscribed refuses the action that needs a subscription which the tenant lacks.
+func (o panelRun) subscribed(ctx context.Context) error {
+	if !o.needsSubscription() {
 		return nil
 	}
 

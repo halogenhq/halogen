@@ -414,6 +414,22 @@ fn create_with_programs() -> Application {
 }
 
 #[laravel::test(app = create_with_programs)]
+async fn the_api_s_document_says_what_needs_a_subscription(app: Application) {
+    let api = app.halogen().tenant(&FORGE).api(&PUBLISHER);
+    let document = api.openapi().await.json();
+    let paths = document["paths"].as_object().unwrap();
+    let is_gated = |path: &str| -> Vec<bool> {
+        let operations = paths[path].as_object().unwrap().values();
+        operations
+            .filter_map(|operation| operation.get("responses"))
+            .map(|responses| responses.get("402").is_some())
+            .collect()
+    };
+    assert_eq!(is_gated("/pitches/{key}"), [true, true]);
+    assert_eq!(is_gated("/style-desk/{key}"), [false, false]);
+}
+
+#[laravel::test(app = create_with_programs)]
 async fn an_unsubscribed_tenants_programs_get_a_402(app: Application) {
     pitch(&app, "draft").await;
     let api = |tenant| {
