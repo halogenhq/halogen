@@ -9,7 +9,7 @@ use super::writer::{Writer, Writing};
 use super::writes::{record_object, store_copy, transaction};
 use crate::action::bulk::{BULK_CHUNK, BulkRecordAction, BulkRun};
 use crate::action::changes;
-use crate::action::queued::TimeBudget;
+use crate::action::queued::{self, TimeBudget};
 use crate::action::run::RunInput;
 use crate::action::undo::keep_version;
 use crate::action::{ActionResult, BulkCheck, BulkOutcome, DeleteAction, RecordAction, RecordOutcome, Replica, Skip};
@@ -731,21 +731,52 @@ fn run_on_keys<'a>(
                 }
                 break;
             }
-            let records = trace.query(source.find_all(chunk)).await?;
+            let records = match trace.query(source.find_all(chunk)).await {
+                Ok(records) => records,
+                // The records of the chunks before are written, so the user learns of them.
+                Err(error) if !together && index > 0 => {
+                    laravel::report(error);
+                    for key in &keys[index * BULK_CHUNK..] {
+                        outcome.set(key, None, RecordOutcome::NotAttempted(None));
+                    }
+                    break;
+                }
+                Err(error) => return Err(error),
+            };
             for record in records.iter(slug) {
                 let key = source.record().route_key_of(&record)?;
-                let title = title_of(engine, &record)?;
+                if !together {
+                    queued::record_started(&key);
+                }
+                let title = match title_of(engine, &record) {
+                    Ok(title) => title,
+                    Err(error) if together => return Err(error),
+                    Err(error) => {
+                        laravel::report(error);
+                        outcome.set(&key, None, RecordOutcome::Failed(None));
+                        queued::record_ended(&outcome, &key).await;
+                        continue;
+                    }
+                };
                 match run
                     .attempt(running, &record, &key, &budget, database_transactions, together)
-                    .await?
+                    .await
                 {
-                    Attempt::Rejected(rejected) => outcome.set(&key, title, rejected),
-                    Attempt::Held => {
-                        outcome.set(&key, title, RecordOutcome::NotAttempted(None));
-                        allowed.push(key);
+                    Err(error) if together => return Err(error),
+                    Err(error) => {
+                        laravel::report(error);
+                        outcome.set(&key, title, RecordOutcome::Failed(None));
                     }
-                    Attempt::NotAttempted => outcome.set(&key, title, budget.not_attempted()),
-                    Attempt::Ran(ran) => outcome.record(&key, title, ran),
+                    Ok(Attempt::Rejected(rejected)) => outcome.set(&key, title, rejected),
+                    Ok(Attempt::Held) => {
+                        outcome.set(&key, title, RecordOutcome::NotAttempted(None));
+                        allowed.push(key.clone());
+                    }
+                    Ok(Attempt::NotAttempted) => outcome.set(&key, title, budget.not_attempted()),
+                    Ok(Attempt::Ran(ran)) => outcome.record(&key, title, ran),
+                }
+                if !together {
+                    queued::record_ended(&outcome, &key).await;
                 }
             }
         }
@@ -754,6 +785,7 @@ fn run_on_keys<'a>(
         }
         if run.is_all_records() {
             run_all(running, run, &allowed, database_transactions, &mut outcome).await;
+            queued::records_ended(&outcome).await;
             return Ok(outcome);
         }
         // Each record of an atomic run writes in a savepoint of the run's transaction, so that a `Skip` rolls back its
@@ -777,6 +809,7 @@ fn run_on_keys<'a>(
         if let Err(error) = ran {
             outcome.roll_back(&allowed, failed.as_deref(), &error);
         }
+        queued::records_ended(&outcome).await;
         Ok(outcome)
     })
 }

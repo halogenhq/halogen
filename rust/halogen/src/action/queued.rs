@@ -1,7 +1,8 @@
 // A `Queueable` can't be generic, so the database notifications' derive generates the job and the callback in the host
 // crate, over its user model. Each job authorizes its records again.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use laravel::auth::Authenticatable;
@@ -15,7 +16,7 @@ use serde_json::{Map, Value, json};
 
 use super::definition::ActionSpec;
 use super::run::RunInput;
-use super::{BulkOutcome, RecordOutcome};
+use super::{BulkOutcome, BulkRecord, RecordOutcome};
 use crate::broadcast::gathered;
 use crate::form::has_uploads;
 use crate::hash::cache_key;
@@ -452,6 +453,81 @@ struct Outcomes {
     toast: Option<schema::Notification>,
 }
 
+tokio::task_local! {
+    static ENDED: Arc<Ended>;
+}
+
+// What a bulk job's run did with the records that it has ended, which a timeout and a worker that dies leave written.
+struct Ended {
+    cache_key: String,
+    state: Mutex<EndedRecords>,
+}
+
+#[derive(Default)]
+struct EndedRecords {
+    // Whether each record commits on its own. The others end together.
+    alone: bool,
+    running: Option<String>,
+    records: Vec<schema::RecordOutcome>,
+}
+
+impl Ended {
+    fn state(&self) -> MutexGuard<'_, EndedRecords> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    async fn keep(&self) {
+        let outcomes = Outcomes {
+            records: self.state().records.clone(),
+            toast: None,
+        };
+        if let Err(error) = cache::put(&self.cache_key, outcomes, LIFETIME).await {
+            laravel::report(error);
+        }
+    }
+}
+
+// Before the run of a queued action writes the record `key` alone.
+pub(crate) fn record_started(key: &str) {
+    let _ = ENDED.try_with(|ended| {
+        let mut state = ended.state();
+        state.alone = true;
+        state.running = Some(key.to_owned());
+    });
+}
+
+// An outcome isn't `Sync`, so no future holds it.
+pub(crate) fn record_ended(outcome: &BulkOutcome, key: &str) -> impl Future<Output = ()> + Send + use<> {
+    let ended = ENDED.try_with(Arc::clone).ok();
+    if let Some(ended) = &ended {
+        let mut state = ended.state();
+        state.running = None;
+        state.records.extend(
+            outcome
+                .records()
+                .iter()
+                .find(|record| record.key == key)
+                .map(BulkRecord::to_schema),
+        );
+    }
+    keep(ended)
+}
+
+// Once the transaction of a run that writes its records together has settled.
+pub(crate) fn records_ended(outcome: &BulkOutcome) -> impl Future<Output = ()> + Send + use<> {
+    let ended = ENDED.try_with(Arc::clone).ok();
+    if let Some(ended) = &ended {
+        ended.state().records = outcome.to_schema();
+    }
+    keep(ended)
+}
+
+async fn keep(ended: Option<Arc<Ended>>) {
+    if let Some(ended) = ended {
+        ended.keep().await;
+    }
+}
+
 /// Runs `run`, the part of a queued run that the job `chunk` runs (see [`QueuedRun::chunk`]), as
 /// `user` under the panel and the tenant of the request that ran the action, once the panel's
 /// access rule still lets them in and they still belong to the tenant, through the same path as a
@@ -469,11 +545,16 @@ pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> l
     laravel::context::add_hidden(crate::activity_log::BATCH, run.id.clone());
     // laravel-rust sets a job's timeout by its type alone (laravel/rust-framework#1292), so each run keeps its action's.
     let timeout = run.options.timeout.unwrap_or(DEFAULT_TIMEOUT);
-    let ran = tokio::time::timeout(timeout, panel.translating(outcomes_of(&panel, user, run))).await;
+    let ended = Arc::new(Ended {
+        cache_key: run.outcome_key(chunk),
+        state: Mutex::default(),
+    });
+    let running = ENDED.scope(Arc::clone(&ended), panel.translating(outcomes_of(&panel, user, run)));
+    let ran = tokio::time::timeout(timeout, running).await;
     let timed_out = ran.is_err();
     let outcomes = match ran {
         Ok(outcomes) => outcomes?,
-        Err(_) => Outcomes::out_of_time(&panel, run),
+        Err(_) => Outcomes::out_of_time(&panel, run, &ended.state()),
     };
     cache::put(&run.outcome_key(chunk), outcomes, LIFETIME).await?;
     progressed(&panel, user, &run.id).await;
@@ -500,18 +581,29 @@ async fn outcomes_of<U: PanelUser>(panel: &AnyPanel<U>, user: &U, run: &QueuedRu
 }
 
 impl Outcomes {
-    // The job's run holds its chunk's keys alone, which failed, and a toast says that a run on no record or on one didn't
+    // The job's run holds its chunk's keys alone. Those that ended keep their outcome, and the record that was running
+    // failed, or all of them in a run that writes them together. A toast says that a run on no record or on one didn't
     // finish.
-    fn out_of_time<U: PanelUser>(panel: &AnyPanel<U>, run: &QueuedRun) -> Self {
+    fn out_of_time<U: PanelUser>(panel: &AnyPanel<U>, run: &QueuedRun, ended: &EndedRecords) -> Self {
         let out_of_time = panel.trans("actions.queued.out_of_time", &[]);
         let records = run
             .keys
             .iter()
-            .map(|key| schema::RecordOutcome {
-                key: key.clone(),
-                title: None,
-                outcome: schema::Outcome::Failed,
-                reason: Some(out_of_time.clone()),
+            .map(|key| {
+                if let Some(record) = ended.records.iter().find(|record| record.key == *key) {
+                    return record.clone();
+                }
+                let is_not_attempted = ended.alone && ended.running.as_ref() != Some(key);
+                schema::RecordOutcome {
+                    key: key.clone(),
+                    title: None,
+                    outcome: if is_not_attempted {
+                        schema::Outcome::NotAttempted
+                    } else {
+                        schema::Outcome::Failed
+                    },
+                    reason: Some(out_of_time.clone()),
+                }
             })
             .collect();
         let toast = (run.kind != QueuedKind::Bulk).then(|| {
@@ -636,6 +728,11 @@ pub async fn finish_run<U: PanelUser>(user: &U, run: &QueuedRun, batch: &Batch) 
             }
             continue;
         };
+        // A worker that died left the outcomes of the records that ended.
+        let ended: HashSet<&str> = outcomes.records.iter().map(|record| record.key.as_str()).collect();
+        for key in run.chunk_keys(chunk).iter().filter(|key| !ended.contains(key.as_str())) {
+            outcome.set(key, None, RecordOutcome::NotAttempted(Some(not_run.clone())));
+        }
         for record in outcomes.records {
             outcome.set(&record.key, record.title, record_outcome(record.outcome, record.reason));
         }
