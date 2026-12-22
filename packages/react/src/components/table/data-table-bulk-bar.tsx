@@ -142,11 +142,14 @@ export function DataTableBulkBar({
                 tableProp,
             );
         }
-        if (builtinName(action) === 'delete') {
+        const builtin = builtinName(action);
+        if (builtin === 'delete' || builtin === 'force-delete') {
             options.description = t('table.bulk_delete.description', {
                 label: resource.pluralModelLabel,
             });
-            if (builtinLabel(action, t) !== undefined) {
+            // A delete that the trash can undo asks for no confirmation.
+            if (allMatching && action.requiresConfirmation) options.countToType = count;
+            if (builtin === 'delete' && builtinLabel(action, t) !== undefined) {
                 options.heading = t('table.bulk_delete.heading', {
                     records: label(count),
                 });

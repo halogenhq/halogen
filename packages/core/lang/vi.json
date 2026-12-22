@@ -432,7 +432,6 @@
     "actions.force_delete": "Xóa vĩnh viễn",
     "actions.save": "Lưu",
     "actions.more": "Thêm",
-    "actions.modal.confirmation": "Bạn có chắc muốn làm việc này?",
     "actions.modal.loading": "Đang tải :label…",
     "actions.modal.heading_record": ":label “:record”",
     "actions.modal.heading_records": ":label (:records)",
@@ -1077,6 +1076,7 @@
     "table.live.refresh": "Làm mới",
     "table.bulk_delete.heading": "Xóa :records?",
     "table.bulk_delete.description": "Các :label đã chọn sẽ bị xóa vĩnh viễn. Những mục bạn không được phép xóa sẽ được bỏ qua.",
+    "table.bulk_delete.type_count": "Nhập :number để xác nhận",
     "table.bulk_delete.submit": "Xóa :records",
 
     "bulk_actions.too_many": "Chỉ được chọn tối đa :max bản ghi mỗi lần.",

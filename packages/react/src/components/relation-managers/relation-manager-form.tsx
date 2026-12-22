@@ -19,9 +19,11 @@ import { RECORD_MODAL, recordModalUrl } from '@halogenhq/core/record-modal';
 import { router, usePage } from '@inertiajs/react';
 import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { DiscardDialog } from '@/components/actions/discard-dialog';
+import { FormSkeleton } from '@/components/actions/form-skeleton';
 import { recordHeading } from '@/components/actions/builtin-actions';
 import { controlSurface } from '@/components/fields/control-state';
 import { FormRenderer } from '@/components/form/form-renderer';
+import { hasWizard, MODAL_FOOTER, WizardActions } from '@/components/layouts/wizard-actions';
 import { SubmitButton } from '@/components/submit-button';
 import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
@@ -38,6 +40,7 @@ import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@
 import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { cn } from '@/lib/cn';
+import { focusFirstEmpty } from '@/lib/focus-first-empty';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { modalWidth } from '@/lib/modal-width';
@@ -68,14 +71,20 @@ type Props = {
     // The edit modal of a locked record shows it in place of the manager's form: every field read-only, under the
     // reason.
     lockedForm?: Form;
+    // `loading` shows the form's place until its record arrives, and `failed` closes the modal.
+    status?: 'loading' | 'failed';
+    // Where the focus returns, or `null` for UI SDK's own return.
+    finalFocus?: () => HTMLElement | null;
     // Runs once the modal's closing animation has ended.
     onClosed: () => void;
 };
 
 // The modal stays open with the fields' errors when the save fails, and a save that another overtook asks which values
 // to keep, as the edit page does.
-export function RelationManagerForm({ action, readOnly = false, onClosed, ...props }: Props) {
-    const { resource, record } = props;
+export function RelationManagerForm({ action, readOnly = false, finalFocus, onClosed, ...props }: Props) {
+    const { resource, record, status } = props;
+    // A form that failed to load keeps its skeleton as the modal closes.
+    const loading = status !== undefined;
     const t = useTranslator();
     const [open, setOpen] = useState(true);
     const [busy, setBusy] = useState(false);
@@ -96,15 +105,27 @@ export function RelationManagerForm({ action, readOnly = false, onClosed, ...pro
         if (!next && alerts && store.current?.getSnapshot().isDirty) setAsking(true);
         else setOpen(next);
     };
+    const heading = useRef<HTMLHeadingElement>(null);
+    // The focus waits on the heading for the record, then goes to the first empty field. The buttons that waited leave
+    // with the focus that one of them held.
+    const waited = useRef(loading);
+    useEffect(() => {
+        if (loading || !waited.current) return;
+        waited.current = false;
+        const { activeElement } = document;
+        if (activeElement !== heading.current && activeElement !== document.body) return;
+        if (readOnly || !focusFirstEmpty(store.current)) heading.current?.focus();
+    }, [loading, readOnly]);
     const root = {
-        open,
+        open: open && status !== 'failed',
         onOpenChange: change,
         onOpenChangeComplete: (next: boolean) => !next && onClosed(),
     };
     const form = (className: string, footer: (buttons: ReactNode) => ReactNode) => (
         <ManagerForm
-            key={round}
+            key={loading ? 'loading' : round}
             {...props}
+            title={title}
             readOnly={readOnly || props.lockedForm !== undefined}
             className={className}
             footer={footer}
@@ -131,9 +152,16 @@ export function RelationManagerForm({ action, readOnly = false, onClosed, ...pro
         const side = rtl ? 'left' : 'right';
         return (
             <Sheet {...root}>
-                <SheetContent side={side} className={modalWidth(action.modalWidth, 'md')}>
+                <SheetContent
+                    side={side}
+                    className={modalWidth(action.modalWidth, 'md')}
+                    initialFocus={loading ? () => heading.current : undefined}
+                    finalFocus={finalFocus}
+                >
                     <SheetHeader className="pe-12">
-                        <SheetTitle>{title}</SheetTitle>
+                        <SheetTitle ref={heading} tabIndex={-1} className="outline-none">
+                            {title}
+                        </SheetTitle>
                         {description && <SheetDescription>{description}</SheetDescription>}
                     </SheetHeader>
                     {form(SHEET_BODY, (buttons) => (
@@ -148,9 +176,15 @@ export function RelationManagerForm({ action, readOnly = false, onClosed, ...pro
     }
     return (
         <ResponsiveDialog {...root}>
-            <ResponsiveDialogContent className={modalWidth(action?.modalWidth, '2xl')}>
+            <ResponsiveDialogContent
+                className={modalWidth(action?.modalWidth, '2xl')}
+                initialFocus={loading ? () => heading.current : undefined}
+                finalFocus={finalFocus}
+            >
                 <DialogHeader className="pe-8">
-                    <DialogTitle>{title}</DialogTitle>
+                    <DialogTitle ref={heading} tabIndex={-1} className="leading-snug outline-none">
+                        {title}
+                    </DialogTitle>
                     {description && <DialogDescription>{description}</DialogDescription>}
                 </DialogHeader>
                 {form(DIALOG_BODY, (buttons) => (
@@ -195,7 +229,8 @@ export function RecordModal({ resource, modal, action, only }: RecordModalProps)
     );
 }
 
-type FormProps = Omit<Props, 'action' | 'onClosed'> & {
+type FormProps = Omit<Props, 'action' | 'finalFocus' | 'onClosed'> & {
+    title: string;
     readOnly: boolean;
     className: string;
     footer: (buttons: ReactNode) => ReactNode;
@@ -219,6 +254,8 @@ function ManagerForm({
     only,
     readOnly,
     lockedForm,
+    status,
+    title,
     className,
     footer,
     onBusy,
@@ -236,13 +273,15 @@ function ManagerForm({
     const live: LiveEndpoint = record
         ? { url: `${managerUrl}/form-state`, action: 'update', key: recordKey(resource, record) }
         : { url: `${managerUrl}/form-state`, action: 'create' };
+    const loading = status !== undefined;
     const operation = readOnly ? 'view' : record ? 'edit' : 'create';
     const form = lockedForm ?? resource.form;
     // The modal opens on the content locale that its page shows, which the page's `?locale=` names.
     const store = useFormStore({
         components: form.components,
         operation,
-        record,
+        // The table's row isn't the form's record.
+        record: loading ? undefined : record,
         endpoint: readOnly ? undefined : endpoint,
         live: readOnly ? undefined : live,
         locales: form.locales,
@@ -256,35 +295,43 @@ function ManagerForm({
     useEffect(() => onBusy(processing), [processing, onBusy]);
     const another = !record && !readOnly && resource.table.createAnother === true;
 
-    const buttons = readOnly ? (
-        <Button type="button" variant="outline" className={cn('h-control', controlSurface)} onClick={onCancel}>
-            {t('relation_managers.close')}
+    const cancel = (
+        <Button
+            type="button"
+            variant="outline"
+            className={cn('h-control', controlSurface)}
+            disabled={processing}
+            onClick={onCancel}
+        >
+            {t(readOnly ? 'relation_managers.close' : 'actions.cancel')}
         </Button>
-    ) : (
+    );
+    const submits = (label = submit) =>
+        !readOnly && (
+            <>
+                {another && (
+                    <Button
+                        type="submit"
+                        name={ANOTHER}
+                        variant="outline"
+                        className={cn('h-control', controlSurface)}
+                        disabled={processing}
+                    >
+                        {t('resources.form.create_another')}
+                    </Button>
+                )}
+                <SubmitButton pending={processing} disabled={loading}>
+                    {label ?? t(record ? 'resources.form.save' : 'resources.form.create')}
+                </SubmitButton>
+            </>
+        );
+    // A wizard draws the footer's buttons itself, in the modal's footer.
+    const wizard = !readOnly && !loading && hasWizard(form.components);
+    const [wizardFooter, setWizardFooter] = useState<HTMLDivElement | null>(null);
+    const buttons = (
         <>
-            <Button
-                type="button"
-                variant="outline"
-                className={cn('h-control', controlSurface)}
-                disabled={processing}
-                onClick={onCancel}
-            >
-                {t('actions.cancel')}
-            </Button>
-            {another && (
-                <Button
-                    type="submit"
-                    name={ANOTHER}
-                    variant="outline"
-                    className={cn('h-control', controlSurface)}
-                    disabled={processing}
-                >
-                    {t('resources.form.create_another')}
-                </Button>
-            )}
-            <SubmitButton pending={processing}>
-                {submit ?? t(record ? 'resources.form.save' : 'resources.form.create')}
-            </SubmitButton>
+            {cancel}
+            {submits()}
         </>
     );
 
@@ -294,7 +341,7 @@ function ManagerForm({
             noValidate
             onSubmit={(event) => {
                 event.preventDefault();
-                if (readOnly) return;
+                if (readOnly || loading) return;
                 const submitter = (event.nativeEvent as SubmitEvent).submitter;
                 const again = submitter?.getAttribute('name') === ANOTHER;
                 store.submit(endpoint.method, endpoint.url, {
@@ -305,23 +352,32 @@ function ManagerForm({
                 });
             }}
         >
-            <FieldGroup className={className}>
-                <FormRenderer
-                    store={store}
-                    resourceUrl={managerUrl}
-                    optionLabels={optionLabels}
-                    columns={form.columns}
-                    recordKey={record ? recordKey(resource, record) : undefined}
-                    files={
-                        fileUrls && {
-                            target: { resource: resource.slug, record: record && recordKey(resource, record) },
-                            urls: fileUrls,
-                            downloadUrls,
-                        }
-                    }
-                />
+            <FieldGroup className={className} aria-busy={loading || undefined}>
+                {loading ? (
+                    <>
+                        <span className="sr-only">{t('actions.modal.loading', { label: title })}</span>
+                        <FormSkeleton components={form.components} operation={operation} columns={form.columns} />
+                    </>
+                ) : (
+                    <WizardActions value={{ submit: submits, cancel, local: true, footer: wizardFooter }}>
+                        <FormRenderer
+                            store={store}
+                            resourceUrl={managerUrl}
+                            optionLabels={optionLabels}
+                            columns={form.columns}
+                            recordKey={record ? recordKey(resource, record) : undefined}
+                            files={
+                                fileUrls && {
+                                    target: { resource: resource.slug, record: record && recordKey(resource, record) },
+                                    urls: fileUrls,
+                                    downloadUrls,
+                                }
+                            }
+                        />
+                    </WizardActions>
+                )}
             </FieldGroup>
-            {footer(buttons)}
+            {footer(wizard ? <div ref={setWizardFooter} className={MODAL_FOOTER} /> : buttons)}
             {conflicts.length > 0 && (
                 <Suspense>
                     <ConflictDialog

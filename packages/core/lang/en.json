@@ -441,7 +441,6 @@
     "actions.force_delete": "Force delete",
     "actions.save": "Save",
     "actions.more": "More",
-    "actions.modal.confirmation": "Are you sure you would like to do this?",
     "actions.modal.loading": "Loading :label…",
     "actions.modal.heading_record": ":label “:record”",
     "actions.modal.heading_records": ":label (:records)",
@@ -1107,6 +1106,7 @@
     "table.live.refresh": "Refresh",
     "table.bulk_delete.heading": "Delete :records?",
     "table.bulk_delete.description": "The selected :label will be permanently deleted. Any you aren't allowed to delete are skipped.",
+    "table.bulk_delete.type_count": "Type :number to confirm",
     "table.bulk_delete.submit": "Delete :records",
 
     "bulk_actions.too_many": "Select at most :max records at once.",

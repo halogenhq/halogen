@@ -1,3 +1,4 @@
+import { colorClass } from '@halogenhq/core';
 import { controlSurface } from '@/components/fields/control-state';
 import {
     AlertDialog,
@@ -28,7 +29,7 @@ export function DiscardDialog({ open, onKeep, onDiscard }: Props) {
                     <AlertDialogCancel className={cn('h-control', controlSurface)}>
                         {t('actions.modal.unsaved.keep')}
                     </AlertDialogCancel>
-                    <AlertDialogAction variant="destructive" className="h-control" onClick={onDiscard}>
+                    <AlertDialogAction className={cn('h-control', colorClass('danger', 'solid'))} onClick={onDiscard}>
                         {t('actions.modal.unsaved.discard')}
                     </AlertDialogAction>
                 </AlertDialogFooter>

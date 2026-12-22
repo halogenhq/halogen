@@ -215,6 +215,16 @@ test("modals share one footer order, and a confirmation's icon sits by its headi
     await confirmation.getByRole('button', { name: 'Cancel' }).click();
 });
 
+test("a wizard's buttons are the modal's footer, and Enter in a field presses Next", async ({ page }) => {
+    await page.goto('/admin/forge/venues/1');
+    await page.getByRole('button', { name: 'Schedule a meetup' }).click();
+    const modal = page.getByRole('dialog', { name: /Schedule a meetup/ });
+    const footer = modal.locator('[data-slot=dialog-footer]');
+    await expect(footer.getByRole('button')).toHaveText(['Cancel', 'Next']);
+    await modal.getByRole('textbox').first().press('Enter');
+    await expect(modal.locator('[aria-invalid=true]').first(), 'the empty step stays, on its error').toBeFocused();
+});
+
 test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 

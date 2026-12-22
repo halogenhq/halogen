@@ -38,5 +38,6 @@ export {
     createSelection,
     selectionCount,
     isOfferedOnPage,
+    isTypedCount,
 } from './table-selection';
 export { MAX_SORT_LEVELS, levelParam, sortParam, defaultLevels, sortChoices } from './table-sort';
