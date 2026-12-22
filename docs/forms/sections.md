@@ -164,7 +164,7 @@ Tabs show one group of fields at a time. Add each one using :rust[`tab`]:go[`Tab
 
 ::include[../../go/examples/shop/docs/forms/sections/tabs/admin/forms.go#forms/sections/tabs-1]{meta='title="admin/products.go"'}
 
-Saving the form saves every tab. If the browser finds an invalid value, it opens the tab that holds it. If the server finds one, the open tab stays, and the label of the other tab shows the number of errors.
+Saving the form saves every tab. If a value is invalid, the form opens the tab that holds it and focuses the field. The label of a tab shows its number of errors.
 
 The address of the page holds the open tab, so you may share a link to it. Halogen uses the English label in small letters, with dashes between the words. For example, “Search engines” becomes `?tab=search-engines`.
 

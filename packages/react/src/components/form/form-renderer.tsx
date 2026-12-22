@@ -133,7 +133,8 @@ export function FormRenderer({
 }: Props) {
     const components = useFormSelector(store, (form) => form.components);
     const operation = useFormSelector(store, (form) => form.operation);
-    const processing = useFormSelector(store, (form) => form.processing);
+    // The form's own save moves no focus, since the user goes on typing.
+    const submitting = useFormSelector(store, (form) => form.processing && form.autosave !== 'saving');
     const failed = useFormSelector(store, (form) => Object.keys(form.errors).length > 0);
     const focused = useFormSelector(store, (form) => form.fields.find((field) => field.autofocus)?.name);
     const translates = useFormSelector(store, (form) => form.locales !== undefined);
@@ -151,7 +152,7 @@ export function FormRenderer({
         [given, store, operation],
     );
     const root = useRef<HTMLDivElement>(null);
-    useFocusFirstError(root, processing, failed);
+    useFocusFirstError(root, submitting, failed);
     useAutofocus(operation === 'view' ? undefined : (autofocus ?? focused));
     useEffect(() => preload(components, operation), [components, operation]);
     const fields = row ? (
