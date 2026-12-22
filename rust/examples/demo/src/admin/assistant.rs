@@ -7,12 +7,11 @@ use std::collections::BTreeMap;
 use std::future::Future;
 use std::sync::LazyLock;
 
-use halogen::assistant::Settings;
-use halogen::i18n::Catalog;
-use laravel::ai::{
-    ContentPart, FinishReason, Message, ProviderTarget, Role, StepEvent, StepRequest, StepResponse, StepStream,
-    TextProvider, ToolCall, ToolResult, custom_provider,
+use halogen::assistant::{
+    BoxTextProvider, ContentPart, FinishReason, Message, Role, Settings, StepEvent, StepRequest, StepResponse,
+    StepStream, TextProvider, ToolCall, ToolResult, is_failoverable,
 };
+use halogen::i18n::Catalog;
 use laravel::stream::StreamExt;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
@@ -103,21 +102,47 @@ pub fn screen(title: &str) -> Option<halogen::schema::Screen> {
         .and_then(|input| serde_json::from_value(input).ok())
 }
 
-/// The provider that `AI_PROVIDER` names, which the SDK fails over to the script for a step that it refuses as busy, or
-/// else the script, as `role` asks it.
-pub async fn provider(role: crate::models::Role) -> laravel::Result<ProviderTarget> {
+/// The provider that `AI_PROVIDER` names, with the script in its place for a step that it refuses as busy, or else the
+/// script, as `role` asks it.
+pub async fn provider(role: crate::models::Role) -> laravel::Result<BoxTextProvider> {
     let named = laravel::config()
         .section::<Settings>()
         .provider()
         .map_err(laravel::Error::msg)?;
     Ok(match named {
-        Some(live) => live.or(custom_provider(Busy(role))),
-        None => custom_provider(Scripted(role)),
+        Some(model) => BoxTextProvider::new(Live {
+            model,
+            busy: Busy(role),
+        }),
+        None => BoxTextProvider::new(Scripted(role)),
     })
 }
 
+// A model, with `busy` in its place for a step that it refuses before its first event.
+struct Live {
+    model: BoxTextProvider,
+    busy: Busy,
+}
+
+impl TextProvider for Live {
+    fn stream_step(&self, request: &StepRequest) -> impl Future<Output = laravel::Result<StepStream>> + Send {
+        let (model, busy, request) = (self.model.clone(), self.busy, request.clone());
+        async move {
+            let mut events = match model.stream_step(&request).await {
+                Err(error) if is_failoverable(&error) => return busy.stream_step(&request).await,
+                events => events?,
+            };
+            match events.next().await {
+                Some(Err(error)) if is_failoverable(&error) => busy.stream_step(&request).await,
+                Some(first) => Ok(laravel::stream::iter([first]).chain(events).boxed()),
+                None => Ok(events),
+            }
+        }
+    }
+}
+
 // The script in the model's place, for a step that the model refused as rate-limited, out of credits, overloaded or
-// unreachable, as the SDK's failover reads it. The turn's first such step opens with a line that says so. A turn whose
+// unreachable, as `is_failoverable` reads it. The turn's first such step opens with a line that says so. A turn whose
 // steps the model had begun ends there instead, with a line that asks for the question again in a minute.
 #[derive(Debug, Clone, Copy)]
 struct Busy(crate::models::Role);
@@ -171,13 +196,7 @@ fn noted(mut events: Vec<StepEvent>, note: &str) -> Vec<StepEvent> {
     } else {
         note.to_owned()
     };
-    events.insert(
-        0,
-        StepEvent::TextDelta {
-            id: "text".to_owned(),
-            delta,
-        },
-    );
+    events.insert(0, StepEvent::TextDelta { delta });
     events
 }
 
@@ -220,7 +239,7 @@ fn answer(messages: &[Message], role: crate::models::Role) -> laravel::Result<Ve
     let results: Vec<&ToolResult> = since.iter().flat_map(tool_results).collect();
     // The error's message is the panel's words for the model, so the answer says what its code means.
     if let Some(failed) = results.iter().find(|result| result.failed && !result.denied) {
-        let code = serde_json::from_str::<Value>(&failed.output.as_text())
+        let code = serde_json::from_str::<Value>(&failed.output)
             .ok()
             .and_then(|output| output.get("error").and_then(Value::as_str).map(str::to_owned));
         let words = code
@@ -250,7 +269,7 @@ fn answer(messages: &[Message], role: crate::models::Role) -> laravel::Result<Ve
     };
     let outputs: Vec<Value> = results
         .iter()
-        .map(|result| serde_json::from_str(&result.output.as_text()).unwrap_or(Value::Null))
+        .map(|result| serde_json::from_str(&result.output).unwrap_or(Value::Null))
         .collect();
     // Each step numbers its calls from 0 again, as some endpoints do: the panel names the calls itself.
     let calls = step
@@ -262,7 +281,6 @@ fn answer(messages: &[Message], role: crate::models::Role) -> laravel::Result<Ve
                 id: format!("call_{index}"),
                 name: call.tool.clone(),
                 arguments: resolved(&call.input, &outputs)?,
-                result_id: None,
             })
         })
         .collect::<laravel::Result<_>>()?;
@@ -406,12 +424,10 @@ fn finish(text: String, calls: Vec<ToolCall>) -> Vec<StepEvent> {
     if !text.is_empty() {
         let half = words.len().div_ceil(2);
         events.push(StepEvent::TextDelta {
-            id: "text".to_owned(),
             delta: words[..half].join(" "),
         });
         if half < words.len() {
             events.push(StepEvent::TextDelta {
-                id: "text".to_owned(),
                 delta: format!(" {}", words[half..].join(" ")),
             });
         }
@@ -442,7 +458,7 @@ mod tests {
         events
             .iter()
             .filter_map(|event| match event {
-                StepEvent::TextDelta { delta, .. } => Some(delta.as_str()),
+                StepEvent::TextDelta { delta } => Some(delta.as_str()),
                 _ => None,
             })
             .collect()
@@ -491,16 +507,13 @@ mod tests {
                     ContentPart::ToolResult(ToolResult {
                         id: format!("call_{index}"),
                         name: "run-action".to_owned(),
-                        arguments: json!({}),
-                        output: output.to_string().into(),
-                        result_id: None,
+                        output: output.to_string(),
                         failed: false,
                         denied: *denied,
                     })
                 })
                 .collect(),
             replay_blocks: Vec::new(),
-            replay_provider: None,
         }
     }
 
@@ -523,7 +536,6 @@ mod tests {
             role: Role::Assistant,
             content: Vec::new(),
             replay_blocks: Vec::new(),
-            replay_provider: None,
         };
         let published = |count: u64| {
             let messages = [
@@ -549,14 +561,11 @@ mod tests {
                     content: vec![ContentPart::ToolResult(ToolResult {
                         id: "call_0".to_owned(),
                         name: "list-records".to_owned(),
-                        arguments: json!({}),
-                        output: error.to_string().into(),
-                        result_id: None,
+                        output: error.to_string(),
                         failed: true,
                         denied: false,
                     })],
                     replay_blocks: Vec::new(),
-                    replay_provider: None,
                 },
             ];
             text_of(&answer(&messages, Staff::Moderator).unwrap())

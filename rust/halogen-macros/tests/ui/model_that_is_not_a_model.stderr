@@ -145,7 +145,7 @@ help: the following traits which provide `create` are implemented but not in sco
    |
  1 + use halogen::store::AccessTokenStore;
    |
-   = and 7 other candidates
+   = and 6 other candidates
 
 warning: method call on a diverging inference variable
   --> tests/ui/model_that_is_not_a_model.rs:11:1

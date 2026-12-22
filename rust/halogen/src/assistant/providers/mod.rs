@@ -1,118 +1,76 @@
-//! One step of the model through Laravel's AI SDK. The panel's tools go to it as client tools, whose calls end its
-//! loop after the step, so that the run makes each call itself.
+//! The three wires that a [`TextProvider`](super::TextProvider) speaks: Anthropic's Messages API,
+//! OpenAI's Responses API, and Chat Completions, which the compatible endpoints share. Each goes
+//! through the framework's HTTP client, whose fakes see every request.
 
+mod anthropic;
+mod openai;
+mod openai_compatible;
 #[cfg(test)]
 mod tests;
 
-use std::any::Any;
+use std::collections::VecDeque;
 use std::fmt;
 use std::future::Future;
 use std::time::Duration;
 
-use laravel::ai::{
-    self, AnonymousAgent, Event, IntoProvider, Overloaded, PendingPrompt, ProviderOptions, ProviderTarget, RateLimited,
-};
-use laravel::config::ai::{Anthropic, OpenAi, OpenAiCompatible};
-use laravel::http::client;
+use ammonia::url::Url;
+use laravel::http::client::{self, PendingRequest};
 use laravel::stream::{StreamExt, try_stream};
 use laravel::task;
-use serde_json::{Map, Value, json};
+use laravel::time::ToSpan;
+use serde_json::Value;
 
+pub use self::anthropic::Anthropic;
+pub use self::openai::OpenAi;
+pub use self::openai_compatible::OpenAiCompatible;
 use super::Settings;
-use super::provider::{
-    ContentPart, FinishReason, Message, ReplayBlock, Role, StepEvent, StepRequest, StepResponse, StepStream, ToolCall,
-    ToolDefinition, Usage,
-};
+use super::provider::{BoxTextProvider, ProviderError, StepEvent, StepRequest, StepStream, TextProvider};
 
-// `conformance/assistant/providers/limits.json` holds both implementations to these. Rust holds an event to no size,
-// as the SDK reads each whole, from an endpoint that the host chose.
+// `conformance/assistant/providers/limits.json` holds both implementations to these.
 const ATTEMPTS: u32 = 3;
-const IDLE_MINUTES: u64 = 5;
+const IDLE_MINUTES: i64 = 5;
+const EVENT_BYTES: usize = 1 << 20;
 
-/// The provider of a run, with the key that its errors never show where Halogen knows it: that of the SDK's settings
-/// that a host named in code, and the environment's.
-#[derive(Clone)]
-pub(crate) struct Provider {
-    target: ProviderTarget,
-    key: Option<String>,
+/// Streams one step of `request` from `provider`. A refusal before the model's first event is asked again, twice at
+/// most, after a 429, a 5xx or a lost connection, and a stream that sends nothing for five minutes fails. An error never
+/// shows a key of the environment's that the provider echoed. `waits` hears of each wait before a request is asked
+/// again.
+pub(crate) async fn stream_step(
+    provider: &BoxTextProvider,
+    request: &StepRequest,
+    waits: &(dyn Fn(Duration) + Sync),
+) -> laravel::Result<StepStream> {
+    let keys = keys();
+    let mut events = streamed(provider, request, waits)
+        .await
+        .map_err(|error| redacted_error(error, &keys))?;
+    Ok(Box::pin(try_stream! {
+        while let Some(event) = events.next().await {
+            yield event.map_err(|error| redacted_error(error, &keys))?;
+        }
+    }))
 }
 
-impl Provider {
-    pub(crate) fn new<P: IntoProvider + 'static>(provider: P) -> Self {
-        let named = &provider as &dyn Any;
-        let key = named
-            .downcast_ref::<Anthropic>()
-            .and_then(|settings| settings.api_key.clone())
-            .or_else(|| {
-                named
-                    .downcast_ref::<OpenAi>()
-                    .and_then(|settings| settings.api_key.clone())
-            })
-            .or_else(|| {
-                named
-                    .downcast_ref::<OpenAiCompatible>()
-                    .and_then(|settings| settings.api_key.clone())
-            });
-        Self {
-            target: provider.into_provider(),
-            key,
-        }
-    }
-
-    // Each key that an error might quote: the provider's own, and those of the environment, which a target that the
-    // host built from them doesn't show. An application without the section, as a unit test, has none of the latter.
-    fn keys(&self) -> Vec<String> {
-        let config = laravel::config();
-        let environment = config.get::<Settings>().into_iter().flat_map(|settings| {
+// The keys of the environment, which a provider that the host built from them may echo. An application without the
+// section, as a unit test, has none.
+fn keys() -> Vec<String> {
+    let config = laravel::config();
+    config
+        .get::<Settings>()
+        .into_iter()
+        .flat_map(|settings| {
             [
                 settings.anthropic_api_key.clone(),
                 settings.openai_api_key.clone(),
                 settings.ollama_api_key.clone(),
             ]
-        });
-        std::iter::once(self.key.clone())
-            .chain(environment)
-            .flatten()
-            .filter(|key| !key.trim().is_empty())
-            .collect()
-    }
+        })
+        .flatten()
+        .filter(|key| !key.trim().is_empty())
+        .collect()
 }
 
-/// Streams one step of `request` from `provider`. A refusal before the model's first event is asked again, twice at
-/// most, after a 429, a 5xx or a lost connection, and a stream that sends nothing for five minutes fails. An error never
-/// shows a key that the provider echoed. `waits` hears of each wait before a request is asked again.
-pub(crate) async fn stream_step(
-    provider: &Provider,
-    request: &StepRequest,
-    waits: &(dyn Fn(Duration) + Sync),
-) -> laravel::Result<StepStream> {
-    let keys = provider.keys();
-    let mut events = streamed(&provider.target, request, waits)
-        .await
-        .map_err(|error| redacted(error, &keys))?;
-    Ok(Box::pin(try_stream! {
-        while let Some(event) = events.next().await {
-            yield event.map_err(|error| redacted(error, &keys))?;
-        }
-    }))
-}
-
-/// A provider's failure whose words quoted a key, with the key replaced.
-#[derive(Debug)]
-struct Redacted {
-    statuses: Vec<u16>,
-    message: String,
-}
-
-impl fmt::Display for Redacted {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.message)
-    }
-}
-
-impl std::error::Error for Redacted {}
-
-fn redacted(error: laravel::Error, keys: &[String]) -> laravel::Error {
+fn redacted_error(error: laravel::Error, keys: &[String]) -> laravel::Error {
     let (shown, debug) = (error.to_string(), format!("{error:?}"));
     if !keys
         .iter()
@@ -120,53 +78,44 @@ fn redacted(error: laravel::Error, keys: &[String]) -> laravel::Error {
     {
         return error;
     }
-    let message = keys
-        .iter()
-        .fold(shown, |message, key| message.replace(key.as_str(), "[redacted]"));
-    Redacted {
-        statuses: statuses(&error),
-        message,
+    let message = keys.iter().fold(shown, |message, key| redacted(&message, Some(key)));
+    let mut failure = ProviderError::new(status(&error), message);
+    if let Some(refused) = error.downcast_ref::<ProviderError>() {
+        failure.retry_after = refused.retry_after;
+        failure.lost = refused.lost;
     }
-    .into()
+    failure.into()
 }
 
 async fn streamed(
-    provider: &ProviderTarget,
+    provider: &BoxTextProvider,
     request: &StepRequest,
     waits: &(dyn Fn(Duration) + Sync),
 ) -> laravel::Result<StepStream> {
     let mut attempt = 1;
     loop {
-        let mut events = Box::pin(prompt(provider, request).stream());
-        let first = loop {
-            match quiet(events.next()).await? {
-                Some(Ok(event)) => {
-                    let read = read(event);
-                    if !read.is_empty() {
-                        break Ok(read);
-                    }
-                }
-                Some(Err(error)) => break Err(error),
-                None => break Err(ended()),
-            }
+        let first = match quiet(provider.stream_step(request)).await? {
+            Ok(mut events) => match quiet(events.next()).await? {
+                Some(Ok(first)) => Ok((first, events)),
+                Some(Err(error)) => Err(error),
+                None => Err(ended()),
+            },
+            Err(error) => Err(error),
         };
         let error = match first {
-            Ok(first) => {
+            Ok((first, mut events)) => {
                 return Ok(Box::pin(try_stream! {
-                    let mut next = first;
-                    loop {
-                        let mut finished = false;
-                        for event in next {
-                            finished |= matches!(event, StepEvent::Finish(_));
-                            yield event;
-                        }
+                    let mut next = Some(first);
+                    while let Some(event) = next {
+                        let finished = matches!(event, StepEvent::Finish(_));
+                        yield event;
                         if finished {
                             break;
                         }
-                        next = match quiet(events.next()).await? {
-                            Some(event) => read(event?),
-                            None => Err::<Vec<StepEvent>, _>(ended())?,
-                        };
+                        next = Some(match quiet(events.next()).await? {
+                            Some(event) => event?,
+                            None => Err::<StepEvent, _>(ended())?,
+                        });
                     }
                 }));
             }
@@ -184,164 +133,271 @@ async fn streamed(
     }
 }
 
-/// The HTTP statuses that `error`, a provider's refusal, may have had, as far as the SDK keeps them.
-pub(crate) fn statuses(error: &laravel::Error) -> Vec<u16> {
-    if let Some(redacted) = error.downcast_ref::<Redacted>() {
-        redacted.statuses.clone()
-    } else if error.is::<RateLimited>() {
-        vec![429]
-    } else if error.is::<Overloaded>() {
-        vec![503, 529]
-    } else {
-        error
-            .downcast_ref::<ai::ProviderError>()
-            .and_then(|refused| refused.status)
-            .into_iter()
-            .collect()
-    }
+/// The HTTP status that `error`, a provider's refusal, had, if any.
+pub(crate) fn status(error: &laravel::Error) -> Option<u16> {
+    error.downcast_ref::<ProviderError>().and_then(|refused| refused.status)
 }
 
-// One step, which the SDK's loop ends after the model's first answer, whether it calls a tool or not. The Responses
-// API keeps nothing and gives its reasoning back for the next step, and Anthropic caches the conversation too.
-fn prompt(provider: &ProviderTarget, request: &StepRequest) -> PendingPrompt<AnonymousAgent<String>> {
-    let options = ProviderOptions::new()
-        .set("openai", "store", json!(false))
-        .set("openai", "include", json!(["reasoning.encrypted_content"]))
-        .set("anthropic", "cache_control", json!({ "type": "ephemeral" }));
-    let mut prompt = ai::agent(request.instructions.clone().unwrap_or_default())
-        .provider(provider.clone())
-        .messages(request.messages.iter().map(message).collect())
-        .max_steps(1)
-        .cache_instructions(true)
-        .provider_options(options);
-    for ToolDefinition::Function {
-        name,
-        description,
-        parameters,
-    } in &request.tools
-    {
-        prompt = prompt.tool(ai::Tool::client(name, description, parameters.clone()));
-    }
-    if let Some(model) = &request.model {
-        prompt = prompt.model(model.as_str());
-    }
-    if let Some(tokens) = request.max_tokens {
-        prompt = prompt.max_tokens(tokens);
-    }
-    prompt
-}
-
-fn message(message: &Message) -> ai::Message {
-    ai::Message {
-        role: match message.role {
-            Role::User => ai::Role::User,
-            Role::Assistant => ai::Role::Assistant,
-            Role::Tool => ai::Role::Tool,
-        },
-        content: message.content.iter().map(part).collect(),
-        replay_blocks: message
-            .replay_blocks
-            .iter()
-            .map(|block| ai::ReplayBlock::new(block.data.clone()))
-            .collect(),
-        replay_provider: None,
-    }
-}
-
-fn part(part: &ContentPart) -> ai::ContentPart {
-    match part {
-        ContentPart::Text { text } => ai::ContentPart::Text { text: text.clone() },
-        ContentPart::ToolCall(call) => ai::ContentPart::ToolCall(ai::ToolCall {
-            id: call.id.clone(),
-            name: call.name.clone(),
-            arguments: call.arguments.clone(),
-            result_id: None,
-        }),
-        ContentPart::ToolResult(result) => ai::ContentPart::ToolResult(ai::ToolResult {
-            id: result.id.clone(),
-            name: result.name.clone(),
-            arguments: Value::Object(Map::new()),
-            output: ai::ToolOutput::Text(result.output.clone()),
-            result_id: None,
-            failed: result.failed,
-            denied: result.denied,
-        }),
-    }
-}
-
-// What the step writes of an event of the SDK's stream: its text as it comes, each call once whole, and the step's end.
-fn read(event: Event<String>) -> Vec<StepEvent> {
-    match event {
-        Event::TextDelta { delta, .. } => vec![StepEvent::TextDelta { delta }],
-        Event::ToolCall(call) => vec![StepEvent::ToolCall(ToolCall {
-            id: call.id,
-            name: call.name,
-            arguments: call.arguments,
-        })],
-        Event::StepFinish(step) => vec![StepEvent::Finish(StepResponse {
-            text: step.text,
-            tool_calls: step
-                .tool_calls
-                .into_iter()
-                .map(|call| ToolCall {
-                    id: call.id,
-                    name: call.name,
-                    arguments: call.arguments,
-                })
-                .collect(),
-            finish_reason: match step.finish_reason {
-                ai::FinishReason::Stop => FinishReason::Stop,
-                ai::FinishReason::ToolCalls => FinishReason::ToolCalls,
-                ai::FinishReason::Length => FinishReason::Length,
-                ai::FinishReason::ContentFilter => FinishReason::ContentFilter,
-                _ => FinishReason::Unknown,
-            },
-            usage: usage(&step.usage),
-            replay_blocks: step
-                .replay_blocks
-                .into_iter()
-                .map(|block| ReplayBlock::new(block.data))
-                .collect(),
-        })],
-        _ => Vec::new(),
-    }
-}
-
-fn usage(usage: &ai::Usage) -> Usage {
-    let counted = |count: Option<u64>| count.filter(|count| *count > 0);
-    Usage {
-        input_tokens: usage.input_tokens,
-        output_tokens: usage.output_tokens,
-        cache_read_input_tokens: counted(usage.cache_read_input_tokens),
-        cache_write_input_tokens: counted(usage.cache_write_input_tokens),
-        reasoning_tokens: counted(usage.reasoning_tokens),
-    }
+/// Whether `error`, a provider's failure of a step before its first event, leaves the step to another provider: a rate
+/// limit, credits or a quota run out, a server that is overloaded, failing or timed out, or a provider that couldn't
+/// be reached. A provider of the host's that falls back to another while the first is busy asks it of what the first
+/// returned.
+pub fn is_failoverable(error: &laravel::Error) -> bool {
+    let Some(failed) = error.downcast_ref::<ProviderError>() else {
+        return false;
+    };
+    let said = failed.message().to_lowercase();
+    let out_of_credits = [
+        "credit balance is too low",
+        "insufficient_quota",
+        "insufficient credits",
+    ]
+    .iter()
+    .any(|words| said.contains(words));
+    failed.lost
+        || out_of_credits
+        || said.contains("overloaded")
+        || failed
+            .status
+            .is_some_and(|status| matches!(status, 402 | 408 | 429) || status >= 500)
 }
 
 // The wait before a refusal is asked again: `Some` for a 429, a 5xx or a lost connection, with the provider's
 // `Retry-After` when it gave one.
 fn transient(error: &laravel::Error) -> Option<Option<Duration>> {
-    if let Some(limited) = error.downcast_ref::<RateLimited>() {
-        return Some(limited.retry_after().map(Duration::from));
-    }
-    if let Some(overloaded) = error.downcast_ref::<Overloaded>() {
-        return Some(overloaded.retry_after().map(Duration::from));
-    }
-    let server = error
-        .downcast_ref::<ai::ProviderError>()
-        .is_some_and(|refused| refused.status.is_some_and(|status| status >= 500));
-    let lost = error
-        .downcast_ref::<client::Error>()
-        .is_some_and(|failed| matches!(failed, client::Error::Connection(_)));
-    (server || lost).then_some(None)
+    let refused = error.downcast_ref::<ProviderError>()?;
+    let again = refused.lost || refused.status.is_some_and(|status| status == 429 || status >= 500);
+    again.then_some(refused.retry_after)
 }
 
 async fn quiet<T>(next: impl Future<Output = T>) -> laravel::Result<T> {
-    task::timeout(Duration::from_secs(IDLE_MINUTES * 60), next)
+    task::timeout(Duration::from_secs(IDLE_MINUTES.unsigned_abs() * 60), next)
         .await
         .map_err(|_| laravel::Error::msg(format!("the provider sent nothing for {IDLE_MINUTES} minutes")))
 }
 
 fn ended() -> laravel::Error {
     laravel::Error::msg("the provider's answer ended before the step did")
+}
+
+/// What a wire makes of each event of its stream.
+trait Reader: Send + 'static {
+    /// The step's events that an event's `data` gives, or the provider's own words when it reports a failure.
+    fn read(&mut self, data: &str) -> Result<Vec<StepEvent>, String>;
+
+    /// Whether the stream reached its end.
+    fn is_done(&self) -> bool;
+}
+
+/// Sends `request` once as `wire` and streams what `reader` makes of its events. `key` never shows in an error.
+async fn send(
+    wire: &'static str,
+    key: Option<String>,
+    request: PendingRequest,
+    mut reader: impl Reader,
+) -> laravel::Result<StepStream> {
+    let response = request
+        .timeout(IDLE_MINUTES.minutes())
+        .ensure_successful()
+        .stream()
+        .await
+        .map_err(|error| refused(wire, key.as_deref(), &error))?;
+    let mut chunks = response.chunks();
+    let mut events = Events::default();
+    let failed =
+        move |what: String| ProviderError::new(None, redacted(&format!("{wire}'s stream {what}"), key.as_deref()));
+    Ok(Box::pin(try_stream! {
+        let mut arrived = VecDeque::new();
+        while !reader.is_done() {
+            let Some(data) = arrived.pop_front() else {
+                let Some(chunk) = chunks.next().await else {
+                    Err::<(), _>(failed("ended before the step did".to_owned()))?;
+                    break;
+                };
+                let chunk = chunk.map_err(|error| failed(format!("broke: {error}")))?;
+                arrived.extend(events.feed(&chunk).map_err(|said| failed(format!("failed: {said}")))?);
+                continue;
+            };
+            for event in reader.read(&data).map_err(|said| failed(format!("failed: {said}")))? {
+                yield event;
+            }
+        }
+    }))
+}
+
+// The data of each server-sent event, as the framework's `events()` reads it, but with an event held to
+// `EVENT_BYTES`, its line breaks included, so that a stream that never ends one can't grow without bound.
+#[derive(Default)]
+struct Events {
+    line: Vec<u8>,
+    data: String,
+    after_return: bool,
+    size: usize,
+    started: bool,
+}
+
+impl Events {
+    fn feed(&mut self, chunk: &[u8]) -> Result<Vec<String>, String> {
+        let mut events = Vec::new();
+        for &byte in chunk {
+            match byte {
+                b'\n' if self.after_return => {
+                    self.after_return = false;
+                    // The `\n` of a `\r\n` belongs to the line that the `\r` ended, if any.
+                    if self.size > 0 {
+                        self.size += 1;
+                    }
+                }
+                b'\n' | b'\r' => {
+                    self.after_return = byte == b'\r';
+                    let line = std::mem::take(&mut self.line);
+                    if line.is_empty() {
+                        self.size = 0;
+                        if !self.data.is_empty() {
+                            let mut data = std::mem::take(&mut self.data);
+                            data.pop();
+                            events.push(data);
+                        }
+                    } else {
+                        self.size += 1;
+                        self.field(&line);
+                    }
+                }
+                _ => {
+                    self.after_return = false;
+                    self.size += 1;
+                    self.line.push(byte);
+                }
+            }
+            if self.size > EVENT_BYTES {
+                return Err(format!("sent an event of more than {EVENT_BYTES} bytes"));
+            }
+        }
+        Ok(events)
+    }
+
+    // A comment, an `event:`, an `id:` or a `retry:` line says nothing that a wire reads.
+    fn field(&mut self, line: &[u8]) {
+        let line = String::from_utf8_lossy(line);
+        let line = if std::mem::replace(&mut self.started, true) {
+            &line
+        } else {
+            line.trim_start_matches('\u{feff}')
+        };
+        let value = match line.split_once(':') {
+            Some(("data", value)) => value.strip_prefix(' ').unwrap_or(value),
+            None if line == "data" => "",
+            _ => return,
+        };
+        self.data.push_str(value);
+        self.data.push('\n');
+    }
+}
+
+// The provider's own message, which the log gets, as a refusal's JSON body holds it, with its status and the wait that
+// it asked for.
+fn refused(wire: &str, key: Option<&str>, error: &client::Error) -> laravel::Error {
+    let failure = match error.response() {
+        Some(response) => {
+            let status = response.status().as_u16();
+            // The key goes before the message is read, so that no part of it stays in a body that the client cut.
+            let body = redacted(&response.text(), key);
+            let said = serde_json::from_str::<Value>(&body)
+                .ok()
+                .and_then(|body| said(&body))
+                .unwrap_or(body);
+            let message = redacted(&format!("{wire} answered {status}: {said}"), key);
+            let mut failure = ProviderError::new(Some(status), message);
+            failure.retry_after = retry_after(response);
+            failure
+        }
+        None => {
+            let message = redacted(&format!("{wire} couldn't be reached: {error}"), key);
+            let mut failure = ProviderError::new(None, message);
+            failure.lost = matches!(error, client::Error::Connection(_));
+            failure
+        }
+    };
+    failure.into()
+}
+
+// The wait that a refusal's `Retry-After` asks for: its seconds, or the time until its HTTP date.
+fn retry_after(response: &client::Response) -> Option<Duration> {
+    let value = response.header("retry-after")?.trim();
+    if let Ok(seconds) = value.parse() {
+        return Some(Duration::from_secs(seconds));
+    }
+    let date = laravel::time::fmt::rfc2822::DateTimeParser::new()
+        .parse_timestamp(value)
+        .ok()?;
+    Some(Duration::try_from(date.duration_since(laravel::now().timestamp())).unwrap_or(Duration::ZERO))
+}
+
+/// The message of a provider's error object, as each wire writes it: `{"error": {"message": ..}}`.
+fn said(body: &Value) -> Option<String> {
+    body.pointer("/error/message")
+        .or_else(|| body.get("message"))
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+}
+
+// `text` with `[redacted]` for each whole `key`, and for the start of one at its end, which a body that the client cut
+// short may hold.
+fn redacted(text: &str, key: Option<&str>) -> String {
+    let Some(key) = key.filter(|key| !key.is_empty()) else {
+        return text.to_owned();
+    };
+    let mut text = text.replace(key, "[redacted]");
+    if let Some(start) = (4..key.len())
+        .rev()
+        .filter(|end| key.is_char_boundary(*end))
+        .find(|end| text.ends_with(&key[..*end]))
+    {
+        text.truncate(text.len() - start);
+        text.push_str("[redacted]");
+    }
+    text
+}
+
+// A wire's base URL as `Debug` shows it, without the credentials that a gateway's user, query or fragment may hold.
+pub(super) fn shown_url(url: &str) -> String {
+    match Url::parse(url) {
+        Ok(mut url) => {
+            // Only a URL that can't have them refuses a user and a password, and it has neither.
+            let _ = url.set_username("");
+            let _ = url.set_password(None);
+            url.set_query(None);
+            url.set_fragment(None);
+            url.to_string()
+        }
+        Err(_) => "[an address that doesn't parse]".to_owned(),
+    }
+}
+
+/// A count of tokens, `None` for zero.
+fn tokens(value: Option<&Value>) -> Option<u64> {
+    value.and_then(Value::as_u64).filter(|count| *count > 0)
+}
+
+/// The JSON of an event's data, which a wire's stream always writes. A failure doesn't name the data, which may hold
+/// the conversation, which no log keeps.
+fn json(data: &str) -> Result<Value, String> {
+    serde_json::from_str(data).map_err(|_| "an event isn't JSON".to_owned())
+}
+
+/// The arguments of a tool call, from the text that a stream wrote them in: its JSON, or the text itself
+/// when it isn't JSON, which the run answers as a mistake that the model can correct.
+fn arguments(text: &str) -> Value {
+    if text.trim().is_empty() {
+        return Value::Object(serde_json::Map::new());
+    }
+    serde_json::from_str(text).unwrap_or_else(|_| Value::String(text.to_owned()))
+}
+
+// A wire's settings as `Debug` shows them: never the key.
+fn debug(f: &mut fmt::Formatter<'_>, name: &str, base_url: &str, default_model: Option<&str>) -> fmt::Result {
+    f.debug_struct(name)
+        .field("base_url", &shown_url(base_url))
+        .field("default_model", &default_model)
+        .finish_non_exhaustive()
 }
