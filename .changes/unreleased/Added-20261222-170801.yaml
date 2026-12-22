@@ -1,0 +1,3 @@
+kind: Added
+body: 'A table''s group may start folded: `Group::collapsed` in Rust and `Collapsed` in Go open the list on the groups'' titles alone.'
+time: 2026-12-22T17:08:01.616348+07:00

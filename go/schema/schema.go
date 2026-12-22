@@ -1767,6 +1767,8 @@ type Table struct {
 // TableGroup is a group that a table's records may be grouped by: its records follow each other, in
 // the group's order, under a row that names their group.
 type TableGroup struct {
+	// Collapsed is whether each collapsible group starts collapsed.
+	Collapsed *bool `json:"collapsed,omitzero"`
 	// Collapsible is whether each group's row collapses and expands its records.
 	Collapsible *bool `json:"collapsible,omitzero"`
 	// Date is whether the groups are days, whose titles are ISO 8601 dates that the renderer shows in

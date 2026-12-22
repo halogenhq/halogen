@@ -14660,6 +14660,10 @@ export interface Table {
  */
 export interface TableGroup {
     /**
+     * Whether each collapsible group starts collapsed.
+     */
+    collapsed?: boolean;
+    /**
      * Whether each group's row collapses and expands its records.
      */
     collapsible?: boolean;

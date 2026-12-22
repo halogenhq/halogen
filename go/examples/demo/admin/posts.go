@@ -427,10 +427,10 @@ func postsTable(p *models.Post) *table.Table {
 	).
 		// The editors' weekly plan: every stage's posts together, in
 		// the workflow's order, or every section's, when the desk plans
-		// the website's front pages.
+		// the website's front pages: it opens the ones it works on.
 		Groups(
-			table.NewGroup(&p.Stage).Labels(stageLabels()...).Collapsible(),
-			table.NewRelationshipGroup(&p.Category, "name").Label(newsroom.Words.Label("posts.section")).Collapsible(),
+			table.NewGroup(&p.Stage).EnumLabels(workflow...).Collapsible(),
+			table.NewRelationshipGroup(&p.Category, "name").Label(newsroom.Words.Label("posts.section")).Collapsed(),
 		).
 		// The desk's planning meeting moves the posts from an idea to
 		// ready, and a writer hands their own draft to it.

@@ -46,6 +46,10 @@ By default, each heading shows the value from the database. You may write your o
 
 ::include[../../go/examples/shop/docs/tables/grouping/admin/orders.go#tables/grouping/labels]{meta='title="admin/orders.go"'}
 
+:::go
+If your enum has a `Label` method, `EnumLabels` reads the headings from it, as in `EnumLabels(models.OrderStatuses...)`.
+:::
+
 The groups follow the order of your list. Any value that isn't on the list comes last, under its own name.
 
 ## Grouping by day
@@ -76,6 +80,14 @@ To let your team close the groups they don't need, use the :rust[`collapsible`]:
 
 ::include[../../go/examples/shop/docs/tables/grouping/admin/orders.go#tables/grouping/collapsible]{meta='title="admin/orders.go"'}
 
+A long list may be easier to read with every group closed. The :rust[`collapsed`]:go[`Collapsed`] method opens the list on its headings alone, and your team opens the groups they need:
+
+::include[../../rust/examples/shop/docs/tables/src/grouping.rs#tables/grouping/collapsed]{meta='title="src/admin/resources/orders.rs" preview="Orders grouped by country, with every group closed but the United Kingdom."'}
+
+::include[../../go/examples/shop/docs/tables/grouping/admin/orders.go#tables/grouping/collapsed]{meta='title="admin/orders.go"'}
+
+You don't need :rust[`collapsible`]:go[`Collapsible`] beside it.
+
 ## Adding totals to a group
 
 If your columns have [summaries](summaries.md), each group shows its own. For example, you may see the units in stock for each category.
@@ -90,6 +102,6 @@ If your columns have [summaries](summaries.md), each group shows its own. For ex
 | Day | `Group::date` | `NewDateGroup` | Group a date and time by its day. |
 | Related record | `Group::relationship` | `NewRelationshipGroup` | Group by a related record. |
 | Name | `label` | `Label` | Change the group's name in the select. |
-| Headings | `labels` | `Labels` | Write the headings and set their order. |
+| Headings | `labels` | `Labels`, `EnumLabels` | Write the headings and set their order. |
 | Order | `descending` | `Descending` | Start from the highest value. |
-| Folding | `collapsible` | `Collapsible` | Let your team close a group. |
+| Folding | `collapsible`, `collapsed` | `Collapsible`, `Collapsed` | Let your team close a group, or start with every group closed. |

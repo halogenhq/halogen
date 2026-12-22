@@ -895,6 +895,29 @@ describe('the table’s query', () => {
         expect(within(table).getByText('Rust in production')).not.toBeNull();
     });
 
+    it('starts groups folded that ask for it, until their row opens them', async () => {
+        const table = renderTable(
+            undefined,
+            { groups: [{ name: 'status', label: 'Status', collapsible: true, collapsed: true }] } as Partial<
+                Resource['table']
+            >,
+            {
+                query: { ...query, group: { name: 'status', descending: false } },
+                groups: [
+                    { key: 'published', title: 'Published', start: 0, count: 1 },
+                    { key: 'draft', title: 'Draft', start: 1, count: 1 },
+                ],
+            },
+        );
+        const draft = await within(table).findByRole('button', { name: 'Draft' });
+        expect(draft.getAttribute('aria-expanded')).toBe('false');
+        expect(within(table).queryByText('Rust in production')).toBeNull();
+        fireEvent.click(draft);
+        expect(draft.getAttribute('aria-expanded')).toBe('true');
+        expect(within(table).getByText('Draft: async traits')).not.toBeNull();
+        expect(within(table).queryByText('Rust in production')).toBeNull();
+    });
+
     it('groups by nothing with an empty group, which turns a default group off', async () => {
         renderTable(
             undefined,
