@@ -15,6 +15,7 @@ use serde_json::Value;
 
 use crate::events::PANEL;
 use crate::form::{FileStorage, LINK_LIFETIME_MINUTES};
+use crate::resource::keys::UNRESERVED;
 use crate::schema::props::{FileDetails, FileViewer};
 
 pub(crate) const PDF_PATH: &str = "/uploads/pdf";
@@ -237,7 +238,7 @@ pub(crate) async fn show_pdf(Query(query): Query<PdfQuery>) -> laravel::Result<R
         return Err(not_found());
     }
     let size = file.metadata.size;
-    let name = utf8_percent_encode(&token.name, NON_ALPHANUMERIC);
+    let name = utf8_percent_encode(&token.name, UNRESERVED);
     let body = laravel::axum::body::Body::from_stream(once(async move { Ok(head.into()) }).chain(file.stream));
     let headers = [
         (header::CONTENT_TYPE, PDF.to_owned()),
