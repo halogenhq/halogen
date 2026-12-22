@@ -131,9 +131,11 @@ type TableQuery struct {
 	// Locale is the content locale that the table's translatable columns show, `?locale=..`: one of
 	// the table's `locales`, or else their `active`. A table without translatable columns has none.
 	Locale string `json:"locale,omitzero"`
-	// Page is the page, `?page=..`.
+	// Page is the page that the query string asks for, `?page=..`, or nil when it asks for none: the
+	// paginator holds the one shown.
 	Page *int64 `json:"page"`
-	// PerPage is the page size, `?per_page=..`.
+	// PerPage is the page size that the query string asks for, `?per_page=..`, or the table's default
+	// for one that it doesn't offer; nil when it asks for none.
 	PerPage *int64 `json:"perPage"`
 	// Search is the search, `?search=..`.
 	Search *string `json:"search"`

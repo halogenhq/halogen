@@ -136,18 +136,20 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 	if open, ok := table.OpenTab(tab); ok {
 		query.Tab = &open.Name
 	}
+	if number, err := strconv.ParseInt(page, 10, 64); err == nil && number >= 0 {
+		query.Page = &number
+	}
 	if !table.Cursor {
-		number, _ := strconv.ParseInt(page, 10, 64)
-		query.Page = new(max(number, 1))
 		if counted, err := strconv.ParseInt(total, 10, 64); err == nil && counted >= 0 {
 			query.Total = &counted
 		}
 	}
-	size, _ := strconv.Atoi(perPage)
-	if !slices.Contains(table.PageSizes, size) {
-		size = table.PageSizes[0]
+	if size, err := strconv.ParseInt(perPage, 10, 64); err == nil && size >= 0 {
+		if !slices.Contains(table.PageSizes, int(size)) {
+			size = int64(table.PageSizes[0])
+		}
+		query.PerPage = &size
 	}
-	query.PerPage = new(int64(size))
 	// A layout groups and pages the records its own way.
 	if query.Layout != "" {
 		query.Group, query.Page, query.Total, query.Cursor = nil, nil, nil, nil
@@ -166,6 +168,16 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 	}
 
 	return query
+}
+
+// PageSize returns the size of the page that query asks for, or else the
+// table's default.
+func (t *Table) PageSize(query schema.TableQuery) int {
+	if query.PerPage == nil {
+		return t.PageSizes[0]
+	}
+
+	return int(*query.PerPage)
 }
 
 func (t *Table) defaultSort() []schema.SortLevel {

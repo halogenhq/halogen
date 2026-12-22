@@ -134,7 +134,7 @@ func (r *resource) boardRecords(ctx context.Context, list *bind.Table, listing b
 		return items, columns, err
 	}
 	for i, lane := range lanes {
-		limit := *query.PerPage
+		limit := int64(list.PageSize(query))
 		if asked, ok := query.Limits[lane.Key()]; ok {
 			limit = asked
 		}
