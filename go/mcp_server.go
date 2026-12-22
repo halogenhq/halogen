@@ -180,7 +180,11 @@ func (s *mcpServer) run(r *web.Request, tool aiTool, call mcpwire.Call) (mcpwire
 	if err := s.panel.countCall(r, s.caller, tool.writes(), settings.RateLimit, settings.WriteRateLimit, "halogen.mcp"); err != nil {
 		return mcpwire.Result{}, err
 	}
-	reply, err := s.toolbox().call(r, tool, call.Arguments, func(r *web.Request) (bool, error) { return s.confirmed(r, call) })
+	arguments, err := s.argumentsOf(r, call)
+	if err != nil {
+		return mcpwire.Result{}, err
+	}
+	reply, err := s.toolbox().call(r, tool, arguments, func(r *web.Request) (bool, error) { return s.confirmed(r, call) })
 	switch {
 	case err != nil:
 		return mcpwire.Result{}, err

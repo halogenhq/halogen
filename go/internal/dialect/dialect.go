@@ -45,6 +45,18 @@ func Like(d db.Dialect, column, pattern string, negated bool) (string, any) {
 	return d.Quote(column) + " " + not + "like ? escape '" + likeEscape + "'", pattern
 }
 
+// Whole returns the condition that compares column, an integer of any width,
+// with the int64 that it binds: PostgreSQL would read the value as the
+// column's own type, which a narrower column's can't hold.
+func Whole(d db.Dialect, column, operator string) string {
+	value := "?"
+	if d == db.Postgres {
+		value = "cast(? as bigint)"
+	}
+
+	return d.Quote(column) + " " + operator + " " + value
+}
+
 // Contains returns the condition that column contains term, with the value
 // that it binds. Folded, it ignores case and accents, so that "pho" finds
 // "Phở": unaccent and ilike on PostgreSQL, whose unaccent extension the

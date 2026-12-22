@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/event"
@@ -20,15 +21,78 @@ import (
 // ImpersonationBanner returns the link back to the original account for the
 // user whom an impersonation acts as, or nil.
 func (a *Accounts) ImpersonationBanner(r *web.Request) *schema.Impersonation {
-	if !r.HasSession() {
-		return nil
-	}
-	state, ok := r.Session().Value[accountsession.Impersonation](accountsession.ImpersonatorKey)
-	if !ok || state.Target != auth.ID(r) {
+	state, ok := impersonation(r)
+	if !ok {
 		return nil
 	}
 
-	return &schema.Impersonation{StopURL: urls.To(r, state.Panel+"/impersonation")}
+	return &schema.Impersonation{StopURL: urls.To(r, strings.TrimSuffix(state.Panel, "/")+"/impersonation")}
+}
+
+// impersonation returns the one that the session's user is in.
+func impersonation(r *web.Request) (accountsession.Impersonation, bool) {
+	if !r.HasSession() {
+		return accountsession.Impersonation{}, false
+	}
+	state, ok := r.Session().Value[accountsession.Impersonation](accountsession.ImpersonatorKey)
+
+	return state, ok && state.Target == auth.ID(r)
+}
+
+// IsImpersonated reports whether the session holds an impersonation.
+func IsImpersonated(r *web.Request) bool {
+	return r.HasSession() && r.Session().Has(accountsession.ImpersonatorKey)
+}
+
+// CheckImpersonator ends the session of an impersonation whose original user
+// changed their password, may no longer impersonate or may no longer enter
+// the panel that they started it from. It runs right after the guard, so the
+// request goes on as a guest's.
+func (a *Accounts) CheckImpersonator(r *web.Request) error {
+	state, ok := impersonation(r)
+	if !ok {
+		return nil
+	}
+	stands, err := a.standsFor(r, state)
+	if err != nil || stands {
+		return err
+	}
+
+	return a.endSession(r, state)
+}
+
+func (a *Accounts) standsFor(r *web.Request, state accountsession.Impersonation) (bool, error) {
+	actor := accountsession.ImpersonatorOf(r)
+	if actor == nil {
+		var err error
+		if actor, err = a.users.Find(r, state.Actor); err != nil || actor == nil {
+			return false, err
+		}
+	}
+	if can, ok := actor.(accounts.HasImpersonation); !ok || !can.CanImpersonate() {
+		return false, nil
+	}
+	if state.Fingerprint != "" {
+		if same, err := state.IsStillBy(r, actor); err != nil || !same {
+			return false, err
+		}
+	}
+	if state.Panel != a.services.Path {
+		return true, nil
+	}
+
+	return a.services.Access.Allows(a.users.With(r, actor))
+}
+
+// The user's other devices stay logged in: it's the impersonator whom this one belongs to.
+func (a *Accounts) endSession(r *web.Request, state accountsession.Impersonation) error {
+	if err := auth.LogoutCurrentDevice(r.WithContext(event.Muted(r.Context()))); err != nil {
+		return err
+	}
+	inertia.ClearHistory(r)
+	dispatch(r, accounts.ImpersonationStopped{Panel: state.Panel, Actor: state.Actor, Impersonated: state.Target})
+
+	return nil
 }
 
 // CheckImpersonation refuses an ImpersonateAction that owner offers in a
@@ -89,6 +153,10 @@ func (a *Accounts) start(r *web.Request) *web.Response {
 	if err := limitLink(r, "halogen.impersonation", panel, actor); err != nil {
 		return web.Fail(err)
 	}
+	// The action signed the link for the user who ran it.
+	if r.URL.Query().Get("by") != actor {
+		return web.Abort(http.StatusForbidden)
+	}
 	target, err := a.users.Find(r, r.PathValue("user"))
 	if err != nil {
 		return web.Fail(err)
@@ -99,16 +167,28 @@ func (a *Accounts) start(r *web.Request) *web.Response {
 	if err := a.authorizeSwitch(r, target); err != nil {
 		return web.Fail(err)
 	}
+	impersonator := a.users.Current(r)
+	state := accountsession.Impersonation{Panel: panel, Actor: actor, Target: target.AuthIdentifier(), Passed: HasPassed(r, panel, impersonator)}
+	if state.Fingerprint, err = accountsession.Fingerprint(r, impersonator); err != nil {
+		return web.Fail(err)
+	}
 	if err := a.loginQuietly(r, target); err != nil {
 		return web.Fail(err)
 	}
-	state := accountsession.Impersonation{Panel: panel, Actor: actor, Target: target.AuthIdentifier()}
 	r.Session().Put(accountsession.ImpersonatorKey, state)
-	Pass(r, target)
+	a.carry(r, state.Passed, target)
 	inertia.ClearHistory(r)
 	dispatch(r, accounts.ImpersonationStarted{Panel: panel, Actor: actor, Impersonated: state.Target, IP: r.IP()})
 
 	return web.Redirect(urls.To(r, panel))
+}
+
+// carry keeps the second factor that the impersonator passed, and no other.
+func (a *Accounts) carry(r *web.Request, passed bool, user auth.Authenticatable) {
+	Forget(r)
+	if passed {
+		Pass(r, user)
+	}
 }
 
 // Neither the impersonated user nor the one who comes back logged in, so a listener of Laravel's LoggedIn hears neither.
@@ -118,9 +198,17 @@ func (a *Accounts) loginQuietly(r *web.Request, user auth.Authenticatable) error
 
 func (a *Accounts) stop(r *web.Request) *web.Response {
 	panel := a.services.Path
-	state, ok := r.Session().Value[accountsession.Impersonation](accountsession.ImpersonatorKey)
-	if !ok || state.Panel != panel || state.Target != auth.ID(r) {
+	state, ok := impersonation(r)
+	if !ok || state.Panel != panel {
 		return web.Abort(404)
+	}
+	// Halogen 0.5.0 started it, which signed no password to compare.
+	if state.Fingerprint == "" {
+		if err := a.endSession(r, state); err != nil {
+			return web.Fail(err)
+		}
+
+		return web.Redirect(urls.To(r, panel))
 	}
 	actor, err := a.users.Find(r, state.Actor)
 	if err != nil {
@@ -133,7 +221,7 @@ func (a *Accounts) stop(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	r.Session().Forget(accountsession.ImpersonatorKey)
-	Pass(r, actor)
+	a.carry(r, state.Passed, actor)
 	inertia.ClearHistory(r)
 	dispatch(r, accounts.ImpersonationStopped{Panel: panel, Actor: state.Actor, Impersonated: state.Target})
 	a.notify(r, a.services.Trans(r, "auth.impersonation.stopped", nil), schema.StatusSuccess, false)

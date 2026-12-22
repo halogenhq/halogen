@@ -35,6 +35,10 @@ func (p *panel) ID() string {
 	return p.id
 }
 
+func (p *panel) UserType() reflect.Type {
+	return p.users.Type()
+}
+
 // ReadinessRoute answers GET {path}/ready with the checks of halogen:doctor:
 // 204 No Content when they find no problem, and 503 Service Unavailable when
 // they find one, which only the command tells. A deploy's readiness probe
@@ -51,7 +55,7 @@ func (p *panel) readinessRoute(route *routing.Router) {
 	if !p.readiness {
 		return
 	}
-	route.Get(p.path+"/ready", p.ready).Name("halogen." + p.id + ".ready").Middleware(readinessThrottle)
+	route.Get(p.basePath()+"/ready", p.ready).Name("halogen." + p.id + ".ready").Middleware(readinessThrottle)
 }
 
 func (p *panel) ready(r *web.Request) *web.Response {
@@ -59,7 +63,12 @@ func (p *panel) ready(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if report.Count() > 0 {
+	allowed := 0
+	if p.notifications.others != nil {
+		// A bell that is off keeps no release from its traffic.
+		allowed = 1
+	}
+	if report.Count() > allowed {
 		return web.NoContent().WithStatus(http.StatusServiceUnavailable)
 	}
 
@@ -121,6 +130,9 @@ func (p *panel) doctorFindings(ctx context.Context) ([]string, error) {
 			findings = append(findings, "The database has no table of notifications, which the bell reads: run its migration.")
 		}
 	}
+	if p.notifications.others != nil {
+		findings = append(findings, p.bellFinding())
+	}
 	findings = append(findings, p.credentialFindings(ctx)...)
 	findings = append(findings, p.activityFindings(ctx)...)
 	findings = append(findings, p.discussionFindings(ctx)...)
@@ -142,6 +154,10 @@ func (p *panel) doctorFindings(ctx context.Context) ([]string, error) {
 	}
 
 	return findings, nil
+}
+
+func (p *panel) bellFinding() string {
+	return fmt.Sprintf("The %s panel's notification bell is off: its store keeps the notifications of %s by key alone, and the panel's users are %s, so one would read the other's. Take DatabaseNotifications out of the panel, or give both panels one user type.", p.id, p.notifications.others, p.users.Type())
 }
 
 // An error may hold a connection's values, which only the log keeps.

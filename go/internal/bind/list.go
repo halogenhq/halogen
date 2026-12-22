@@ -171,12 +171,30 @@ const (
 	ConstraintAny
 	// The column equals one of the values that Sub selects.
 	ConstraintInSub
+	// No record passes, as for an integer that equals a fraction.
+	ConstraintNever
+	// Every record whose column holds a value passes, the inverse of Never.
+	ConstraintHeld
 )
+
+// Whole is an integer that a [Constraint] compares an integer column of any
+// width with.
+type Whole int64
+
+var wholeOperators = map[ConstraintOp]string{
+	ConstraintEq: "=", ConstraintNe: "!=", ConstraintGt: ">", ConstraintGe: ">=", ConstraintLt: "<", ConstraintLe: "<=",
+}
 
 // Constrain keeps q's records to those that pass every one of constraints,
 // for the request on ctx.
 func Constrain(ctx context.Context, q rows.Rows, constraints []Constraint) rows.Rows {
 	for _, constraint := range constraints {
+		if len(constraint.Values) == 1 {
+			if whole, ok := constraint.Values[0].(Whole); ok {
+				q = q.WhereRaw(dialect.Whole(db.From(ctx).Dialect(), constraint.Column, wholeOperators[constraint.Op]), int64(whole))
+				continue
+			}
+		}
 		switch constraint.Op {
 		case ConstraintEq:
 			q = q.Where(constraint.Column, "=", constraint.Values[0])
@@ -186,7 +204,9 @@ func Constrain(ctx context.Context, q rows.Rows, constraints []Constraint) rows.
 			q = q.WhereIn(constraint.Column, constraint.Sub(ctx))
 		case ConstraintNull:
 			q = q.WhereNull(constraint.Column)
-		case ConstraintNotNull:
+		case ConstraintNever:
+			q = q.WhereRaw("1 = 0")
+		case ConstraintNotNull, ConstraintHeld:
 			q = q.WhereNotNull(constraint.Column)
 		case ConstraintGt:
 			q = q.Where(constraint.Column, ">", constraint.Values[0])

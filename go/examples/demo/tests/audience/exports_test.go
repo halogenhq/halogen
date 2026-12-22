@@ -227,7 +227,9 @@ func TestAReaderWhoLeavesTheListWhileTheExportRunsIsLeftOutOfIt(t *testing.T) {
 		t.Fatalf("the seed's readers of The Forge: %v", err)
 	}
 	for i := range readers {
-		if err := model.Update(ctx, &readers[i], db.Values{"email": fmt.Sprintf("sponsor-%d@guild.example", i)}); err != nil {
+		if err := model.Update(ctx, &readers[i], db.Values{
+			"email": fmt.Sprintf("sponsor-%d@guild.example", i), "status": models.SubscriberStatusSubscribed, "confirmed_at": time.Now(),
+		}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -258,6 +260,13 @@ func TestAReaderWhoLeavesTheListWhileTheExportRunsIsLeftOutOfIt(t *testing.T) {
 	if len(parts) != 1 || !strings.Contains(parts[0], "sponsor-0@guild.example") || strings.Contains(parts[0], "elsewhere") || strings.Contains(parts[0], "sponsor-1") {
 		t.Errorf("the range holds %q", parts)
 	}
+
+	notifications := notificationtest.New(client)
+	halogentest.RunBatchThen(t, ctx, batch)
+	client.Attempt(halogentest.QueuedExportFinish(t, fake, "subscribers")).AssertSucceeded()
+	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, tests.Staff(t, ctx, models.RoleAdmin), func(n schema.Notification) bool {
+		return n.Body != nil && strings.HasPrefix(*n.Body, "1 ")
+	})
 }
 
 func TestAnExportRefusesMoreReadersThanASelectionHolds(t *testing.T) {

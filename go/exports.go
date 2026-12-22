@@ -202,7 +202,7 @@ func (r *resource) storeExport(p *panel, req *web.Request) *web.Response {
 	}
 	// An export that may queue whatever its size needs the notifications to boot, so only a list above the row cap gets
 	// here without them.
-	if p.notifications.store == nil {
+	if !p.notifications.isOn() {
 		return r.refuseLongExport(p, req, at, body, listQuery)
 	}
 	lock := cache.Lock(exportStartKey(at, body), exportStartLock)
@@ -781,8 +781,20 @@ func (r *resource) finishExport(ctx context.Context, p *panel, export *queuedExp
 		return disk.DeleteDirectory(ctx, export.work())
 	}
 	headers, protected := sheet.Headers()
+	// The plan's keys count the records that a range no longer found too.
+	written := 0
 	err = writeStored(ctx, disk, export.file(), func(w io.Writer) error {
-		return format.Write(w, headers, protected, export.rows(ctx, disk))
+		return format.Write(w, headers, protected, func(yield func([]bind.ExportCell, error) bool) {
+			written = 0
+			for cells, err := range export.rows(ctx, disk) {
+				if err == nil {
+					written++
+				}
+				if !yield(cells, err) {
+					return
+				}
+			}
+		})
 	})
 	if err != nil {
 		return err
@@ -792,7 +804,7 @@ func (r *resource) finishExport(ctx context.Context, p *panel, export *queuedExp
 		return err
 	}
 	notification := NewNotification(p.trans(ctx, "exports.completed.title", nil)).
-		Body(p.transChoice(ctx, "exports.completed.body", export.Rows)).
+		Body(p.transChoice(ctx, "exports.completed.body", written)).
 		Status(schema.StatusSuccess).
 		Actions(NewNotificationAction(p.trans(ctx, "exports.completed.download", nil)).URL(link).OpenURLInNewTab().MarkAsRead())
 	if err := p.notifyQueued(ctx, notification); err != nil {

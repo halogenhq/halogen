@@ -13,7 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/assistant"
-	"halogenhq.dev/halogen/internal/accountsession"
+	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/internal/providers"
 	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/internal/validate"
@@ -33,7 +33,7 @@ func (p *panel) assistantServes(r *web.Request) error {
 	if settings == nil || p.ai.conversations == nil || settings.Provider == nil && p.ai.provider == nil && providers.Fake(r) == nil {
 		return notFound
 	}
-	if r.HasSession() && r.Session().Has(accountsession.ImpersonatorKey) {
+	if accountflows.IsImpersonated(r) {
 		return notFound
 	}
 	if settings.VisibleFor != nil {

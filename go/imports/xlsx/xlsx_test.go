@@ -1,8 +1,11 @@
 package xlsx
 
 import (
+	"archive/zip"
+	"bytes"
 	"errors"
 	"math"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -128,4 +131,78 @@ func TestAWorkbookWhoseSharedStringsUnpackPastTheCapIsRefusedBeforeTheyAreRead(t
 	if err != nil || len(rows) != 8 {
 		t.Errorf("the workbook reads %d rows, %v", len(rows), err)
 	}
+}
+
+// Excel writes such cells for a border or a fill that runs across a sheet.
+func TestBlankCellsInAFarColumnTakeNoMemory(t *testing.T) {
+	sheet := strings.Builder{}
+	sheet.WriteString(`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>`)
+	sheet.WriteString(`<row r="1"><c r="A1" t="inlineStr"><is><t>Seats</t></is></c></row><row r="2"><c r="A2"><v>12</v></c></row>`)
+	for row := 3; row < 10_000; row++ {
+		at := strconv.Itoa(row)
+		sheet.WriteString(`<row r="` + at + `"><c r="XFD` + at + `"/></row>`)
+	}
+	sheet.WriteString(`</sheetData></worksheet>`)
+	data := replacing(t, workbook(t, func(*excelize.File, string) {}), "xl/worksheets/sheet1.xml", sheet.String())
+
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	rows, err := Reader{}.ReadWorkbook(data, imports.Limits{Rows: 10_000, Columns: 200, CellBytes: 64, Unpacked: math.MaxInt64})
+	runtime.ReadMemStats(&after)
+	if err != nil || !slices.EqualFunc(rows, [][]string{{"Seats"}, {"12"}}, slices.Equal) {
+		t.Errorf("the workbook reads %v, %v", rows, err)
+	}
+	if took := after.TotalAlloc - before.TotalAlloc; took > 1<<30 {
+		t.Errorf("reading the workbook took %d MiB", took>>20)
+	}
+}
+
+func TestANumberTakesTheDateStyleOfItsRowOrItsColumn(t *testing.T) {
+	data := workbook(t, func(file *excelize.File, sheet string) {
+		date, err := file.NewStyle(&excelize.Style{NumFmt: 14})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := errors.Join(file.SetColStyle(sheet, "B", date), file.SetRowStyle(sheet, 2, 2, date)); err != nil {
+			t.Fatal(err)
+		}
+	})
+	data = replacing(t, data, "xl/worksheets/sheet1.xml", `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+		<cols><col min="2" max="2" width="9" style="1"/></cols>
+		<sheetData><row r="1"><c><v>45000</v></c><c><v>45000</v></c></row><row r="2" s="1" customFormat="1"><c r="A2"><v>45000</v></c></row></sheetData></worksheet>`)
+	rows, err := Reader{}.ReadWorkbook(data, uncapped(math.MaxInt64))
+	if err != nil || !slices.EqualFunc(rows, [][]string{{"45000", "2023-03-15"}, {"2023-03-15"}}, slices.Equal) {
+		t.Errorf("the workbook reads %v, %v", rows, err)
+	}
+}
+
+// replacing is the workbook with another text in its part of name.
+func replacing(t *testing.T, data []byte, name, text string) []byte {
+	t.Helper()
+	archive, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var written bytes.Buffer
+	copied := zip.NewWriter(&written)
+	for _, part := range archive.File {
+		if part.Name != name {
+			if err := copied.Copy(part); err != nil {
+				t.Fatal(err)
+			}
+			continue
+		}
+		into, err := copied.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := into.Write([]byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := copied.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	return written.Bytes()
 }

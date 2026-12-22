@@ -78,7 +78,7 @@ func (a *Accounts) socialClient(ctx context.Context, name social.Provider) *conf
 		return nil
 	}
 	client := *configured
-	client.RedirectURI = a.services.Path + "/auth/" + string(name) + "/callback"
+	client.RedirectURI = a.services.url("/auth/" + string(name) + "/callback")
 
 	return &client
 }
@@ -103,7 +103,7 @@ func (a *Accounts) SocialButtons(ctx context.Context) []schema.SocialLoginProvid
 				label = name
 			}
 		}
-		buttons = append(buttons, schema.SocialLoginProvider{Name: name, Label: label, Icon: p.Icon, URL: urls.To(ctx, a.services.Path+"/auth/"+name+"/redirect")})
+		buttons = append(buttons, schema.SocialLoginProvider{Name: name, Label: label, Icon: p.Icon, URL: urls.To(ctx, a.services.url("/auth/"+name+"/redirect"))})
 	}
 
 	return buttons

@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
+	"slices"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/panelsession"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/tenancy"
@@ -195,15 +197,8 @@ func (p *panel) resourceGate(gated *resource) web.Middleware {
 				reached = append(reached, child)
 			}
 		}
-		if relation := r.PathValue("relation"); relation != "" {
-			for _, entry := range gated.relationManagers() {
-				if entry.manager.name() != relation {
-					continue
-				}
-				if related, ok := p.resourceOf(entry.manager.relatedModel()); ok {
-					reached = append(reached, related)
-				}
-			}
+		if related := p.relatedBy(gated, r.PathValue("relation")); related != nil {
+			reached = append(reached, related)
 		}
 		if r.PathValue("field") != "" {
 			for _, model := range gated.relatedModels() {
@@ -212,12 +207,8 @@ func (p *panel) resourceGate(gated *resource) web.Middleware {
 				}
 			}
 		}
-		for _, reachedResource := range reached {
-			if p.requiresSubscription(subscriptionOf(reachedResource)) {
-				return true
-			}
-		}
-		return false
+
+		return p.needsSubscription(reached...)
 	})
 }
 
@@ -232,4 +223,64 @@ func subscriptionOf(item any) *bool {
 
 type subscriptionHolder interface {
 	tenantSubscription() *bool
+}
+
+func (p *panel) needsSubscription(reached ...*resource) bool {
+	return slices.ContainsFunc(reached, func(resource *resource) bool { return p.requiresSubscription(subscriptionOf(resource)) })
+}
+
+// relatedBy is the resource whose records the relation manager named relation links in of, or nil.
+func (p *panel) relatedBy(of *resource, relation string) *resource {
+	for _, entry := range of.relationManagers() {
+		if entry.manager.name() == relation {
+			related, _ := p.resourceOf(entry.manager.relatedModel())
+			return related
+		}
+	}
+
+	return nil
+}
+
+type subscriptionDecision struct {
+	panel  *panel
+	tenant any
+}
+
+// unsubscribed is the 402 of ctx's tenant without a subscription, or nil. The provider answers once for each request.
+func (p *panel) unsubscribed(ctx context.Context) error {
+	current, ok := tenantOf(ctx)
+	if p.tenantOptions.billing == nil || !ok {
+		return nil
+	}
+	decisions, err := userDecisions(ctx)
+	if err != nil {
+		return err
+	}
+
+	return decisions.of(subscriptionDecision{p, current.Key}, "subscribed", func() error {
+		subscribed, err := p.tenantOptions.billing.isSubscribed(ctx)
+		if err != nil || subscribed {
+			return err
+		}
+		return web.Errorf(http.StatusPaymentRequired, "%s", p.trans(ctx, "tenancy.billing.unsubscribed", map[string]string{"tenant": current.Name}))
+	})
+}
+
+// refusesUnsubscribed is why a program's call of operation on res, which no route's gate covers, needs the tenant's
+// subscription first.
+func (p *panel) refusesUnsubscribed(ctx context.Context, res *resource, operation bind.Operation) error {
+	reached := []*resource{res}
+	if parent := res.parent(); parent != nil {
+		reached = append(reached, parent)
+	}
+	if operation.Kind == bind.OperationRelationship {
+		if related := p.relatedBy(res, operation.Action); related != nil {
+			reached = append(reached, related)
+		}
+	}
+	if !p.needsSubscription(reached...) {
+		return nil
+	}
+
+	return p.unsubscribed(ctx)
 }

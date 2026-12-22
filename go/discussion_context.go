@@ -351,7 +351,7 @@ func (p *panel) discussionOf(ctx context.Context, discussion *discussionContext)
 	if discussion == nil {
 		return nil, nil
 	}
-	latest, err := p.discussions.store.Latest(ctx, discussion.ref(p.path))
+	latest, err := p.discussions.store.Latest(ctx, discussion.ref(p.rowsPath()))
 	if err != nil {
 		return nil, err
 	}

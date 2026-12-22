@@ -83,9 +83,9 @@ type recordActions func(ctx context.Context, what string, named reflect.Type, ur
 
 func (r *resource) recordEntries(ctx context.Context, record any, operation schema.Operation, suffix recordActions) (recordEntries, error) {
 	shown := recordEntries{values: map[string]jsontext.Value{}, urls: map[string]string{}}
-	all := r.resolved.entries.form
+	all, inForm := r.resolved.entries.form, true
 	if operation == schema.OperationView && r.resolved.entries.infolist != nil {
-		all = r.resolved.entries.infolist.Entries
+		all, inForm = r.resolved.entries.infolist.Entries, false
 	}
 	hidden, err := r.refusedEntries(ctx, all, record)
 	if err != nil {
@@ -96,7 +96,12 @@ func (r *resource) recordEntries(ctx context.Context, record any, operation sche
 		return shown, err
 	}
 	shown.values, shown.urls = states.Values, states.URLs
-	if operation != schema.OperationView || r.resolved.entries.infolist == nil {
+	if inForm {
+		access, err := r.accessOn(ctx, pageReader, record)
+		if err != nil {
+			return shown, err
+		}
+		access.HideEntries(states)
 		return shown, nil
 	}
 	infolist := r.resolved.entries.infolist

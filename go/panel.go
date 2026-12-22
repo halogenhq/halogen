@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"html/template"
 	"io/fs"
+	"log/slog"
 	"reflect"
 	"slices"
 	"strings"
@@ -58,6 +59,7 @@ type panel struct {
 	presets        []*Theme
 	id             string
 	path           string
+	sharesPath     bool
 	brandName      string
 	loginField     string
 	userName       func(ctx context.Context, user auth.Authenticatable) string
@@ -327,6 +329,7 @@ func (p *panel) register(app *laravel.Registrar) error {
 	if err := registry.For(app).Add(p, p.serving.domain, p.path); err != nil {
 		return err
 	}
+	p.tellsApart(registry.For(app).All())
 	if err := p.registerIconSets(); err != nil {
 		return err
 	}
@@ -409,6 +412,13 @@ func (p *panel) registerWithoutUI(app *laravel.Registrar) error {
 func (p *panel) registerPackages(app *laravel.Registrar) error {
 	if p.renderer != nil {
 		app.Packages(p.renderer)
+	}
+	p.notifications.others = nil
+	if store := p.notifications.store; store != nil {
+		if users := registry.For(app).Bell(store, p.users.Type()); users != p.users.Type() {
+			p.notifications.others = users
+			slog.Warn(p.bellFinding())
+		}
 	}
 	for _, store := range []any{p.notifications.store, p.discussions.given} {
 		pkg, ok := store.(laravel.Package)

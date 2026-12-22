@@ -27,6 +27,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
@@ -124,6 +125,17 @@ func (run *queuedRun) outcomeKey(chunk int) string {
 type queuedOutcomes struct {
 	Records []schema.RecordOutcome `json:"records"`
 	Toast   *schema.Notification   `json:"toast,omitzero"`
+	// Running is the key of the record that a job which hasn't ended, or was killed, runs on.
+	Running string `json:"running,omitzero"`
+	// settled is whether Records tell what the job wrote, though it ran out of time.
+	settled bool
+}
+
+// isTimedOut reports whether the worker stopped the job of ctx at its timeout.
+func isTimedOut(ctx context.Context) bool {
+	_, timedOut := errors.AsType[*queue.TimeoutError](context.Cause(ctx))
+
+	return timedOut
 }
 
 func isQueued(action *bind.Action) bool {
@@ -195,12 +207,14 @@ func (pg *resourcePages) enqueue(r *web.Request, asked actionRun, kind queuedKin
 		Chunk:        chunkOf(action, len(keys)),
 		Queue:        action.Queue,
 		Timeout:      int64(action.Timeout),
+		// The program that asked may not read the records.
+		WithoutTitles: asked.withoutTitles,
 	}
 	if kind == queuedRecord {
 		run.Version = asked.version
 	}
 	if kind != queuedPage {
-		run.Origin, run.WithoutTitles = pg.resource.originAt(r, pg.panel), pg.resource.keptOut(r) != nil
+		run.Origin, run.WithoutTitles = pg.resource.originAt(r, pg.panel), run.WithoutTitles || pg.resource.keptOut(r) != nil
 		if parent, _, key, slug := pg.resource.parentRecord(); parent != nil {
 			run.Parent, run.ParentKey, run.Nested = parent.Labels().Slug, key, slug
 		}
@@ -226,7 +240,7 @@ func (pg *resourcePages) enqueue(r *web.Request, asked actionRun, kind queuedKin
 	if err != nil {
 		return "", "", errors.Join(err, run.release(r))
 	}
-	if err := followRun(r, followedRun{Batch: string(batch), Label: run.Label, Records: int64(len(keys))}); err != nil {
+	if err := pg.panel.followRun(r, followedRun{Batch: string(batch), Label: run.Label, Records: int64(len(keys))}); err != nil {
 		return "", "", err
 	}
 	started := startedRun{Run: run.ID, Owner: run.Origin.Owner, Workplace: run.Origin.workplace(), Action: run.Action}
@@ -352,13 +366,20 @@ func (run *queuedRun) runChunk(ctx context.Context, chunk int, user auth.Authent
 	}
 	gathered, tell := gather(req)
 	defer tell()
-	outcomes, err := pg.runQueued(req.WithContext(gathered), run)
-	// The worker stopped the job at its timeout, so its records fail as out of time, even where the run counted the
-	// cancelled context as a record's failure and went on.
-	_, timedOut := errors.AsType[*queue.TimeoutError](context.Cause(ctx))
+	storing := req.WithContext(context.WithoutCancel(req))
+	// A killed worker leaves what its records came to so far.
+	keep := func(ended []schema.RecordOutcome, running string) {
+		if err := cache.Put(storing, run.outcomeKey(chunk), queuedOutcomes{Records: ended, Running: running}, queuedRunLifetime); err != nil {
+			req.Report(err)
+		}
+	}
+	outcomes, err := pg.runQueued(req.WithContext(gathered), run, keep)
 	switch {
-	case timedOut:
-		outcomes, req, err = run.outOfTime(req, pg.panel), req.WithContext(context.WithoutCancel(req)), context.Cause(ctx)
+	case isTimedOut(ctx):
+		if err != nil || !outcomes.settled {
+			outcomes = run.outOfTime(req, pg.panel)
+		}
+		req, err = storing, context.Cause(ctx)
 	case err != nil:
 		return jobError(err)
 	}
@@ -373,18 +394,23 @@ func (run *queuedRun) runChunk(ctx context.Context, chunk int, user auth.Authent
 // The job's run holds its chunk's keys alone, which failed, and a toast says that a run on no record or on one
 // didn't finish.
 func (run *queuedRun) outOfTime(ctx context.Context, p *panel) queuedOutcomes {
-	reason := p.trans(ctx, "actions.queued.out_of_time", nil)
 	outcomes := queuedOutcomes{Records: []schema.RecordOutcome{}}
 	for _, key := range run.Keys {
-		outcomes.Records = append(outcomes.Records, schema.RecordOutcome{Key: key, Outcome: schema.OutcomeFailed, Reason: &reason})
+		outcomes.Records = append(outcomes.Records, p.outOfTime(ctx, key))
 	}
 	if run.Kind != queuedBulk {
 		outcomes.Toast = &NewNotification(p.trans(ctx, "actions.queued.not_finished", map[string]string{"label": run.Label})).
-			Body(reason).
+			Body(p.trans(ctx, "actions.queued.out_of_time", nil)).
 			Status(schema.StatusDanger).toast
 	}
 
 	return outcomes
+}
+
+func (p *panel) outOfTime(ctx context.Context, key string) schema.RecordOutcome {
+	reason := p.trans(ctx, "actions.queued.out_of_time", nil)
+
+	return schema.RecordOutcome{Key: key, Outcome: schema.OutcomeFailed, Reason: &reason}
 }
 
 func reachRun(ctx context.Context, run *queuedRun, user auth.Authenticatable) (*resourcePages, *web.Request, error) {
@@ -429,12 +455,12 @@ func reachRun(ctx context.Context, run *queuedRun, user auth.Authenticatable) (*
 }
 
 // The input is validated again, but the request already counted the run against the throttle.
-func (pg *resourcePages) runQueued(r *web.Request, queued *queuedRun) (queuedOutcomes, error) {
+func (pg *resourcePages) runQueued(r *web.Request, queued *queuedRun, keep func(ended []schema.RecordOutcome, running string)) (queuedOutcomes, error) {
 	values, err := validate.Members(queued.Input)
 	if err != nil {
 		return queuedOutcomes{}, err
 	}
-	run := actionRun{values: values, version: queued.Version, versions: queued.Versions, batch: queued.ID, queued: true}
+	run := actionRun{values: values, version: queued.Version, versions: queued.Versions, batch: queued.ID, queued: true, keep: keep}
 	var ok bool
 	switch queued.Kind {
 	case queuedRecord:
@@ -469,7 +495,13 @@ func (pg *resourcePages) runQueued(r *web.Request, queued *queuedRun) (queuedOut
 		return queuedOutcomes{}, err
 	}
 
-	return queuedOutcomes{Records: ran.outcomes, Toast: pg.queuedToast(r, ran.result)}, nil
+	// An atomic run and a collection's write every record or none.
+	together := run.action.Atomic || run.action.HandleCollection != nil
+	settled := !together || slices.ContainsFunc(ran.outcomes, func(outcome schema.RecordOutcome) bool {
+		return outcome.Outcome == schema.OutcomeSucceeded
+	})
+
+	return queuedOutcomes{Records: ran.outcomes, Toast: pg.queuedToast(r, ran.result), settled: settled}, nil
 }
 
 func (pg *resourcePages) runQueuedRecord(r *web.Request, run actionRun, key string) (queuedOutcomes, error) {
@@ -496,7 +528,7 @@ func (pg *resourcePages) runQueuedRecord(r *web.Request, run actionRun, key stri
 		outcome.Outcome, outcome.Reason = schema.OutcomeFailed, reason
 	}
 
-	return queuedOutcomes{Records: []schema.RecordOutcome{outcome}, Toast: toast}, nil
+	return queuedOutcomes{Records: []schema.RecordOutcome{outcome}, Toast: toast, settled: reason == nil}, nil
 }
 
 // runQueuedAlone runs an action on no record of a resource's or a page's header, as the request would have.
@@ -512,9 +544,9 @@ func (pg *resourcePages) runQueuedAlone(r *web.Request, run actionRun, place run
 		ran, err := pg.run(r, run.at(place))
 		return ran.result, err
 	}()
-	toast, _, err := pg.ranOnce(r, result, err)
+	toast, reason, err := pg.ranOnce(r, result, err)
 
-	return queuedOutcomes{Records: []schema.RecordOutcome{}, Toast: toast}, err
+	return queuedOutcomes{Records: []schema.RecordOutcome{}, Toast: toast, settled: reason == nil}, err
 }
 
 // A refusal is the run's outcome, as its toast during the request would say, with its reason.
@@ -592,6 +624,7 @@ func (p *panel) finishRun(ctx context.Context, run *queuedRun, cancelled bool) (
 	if cancelled {
 		notRun = p.trans(ctx, "actions.queued.cancelled", nil)
 	}
+	outOfTime := p.trans(ctx, "actions.queued.out_of_time", nil)
 	records := []schema.RecordOutcome{}
 	var toast *schema.Notification
 	missing := false
@@ -600,14 +633,20 @@ func (p *panel) finishRun(ctx context.Context, run *queuedRun, cancelled bool) (
 		if err != nil {
 			return nil, nil, err
 		}
-		if !ok {
-			missing = true
-			for _, key := range run.chunkKeys(chunk) {
-				records = append(records, schema.RecordOutcome{Key: key, Outcome: schema.OutcomeNotAttempted, Reason: &notRun})
-			}
-			continue
+		missing = missing || !ok
+		reason := &notRun
+		if ok && !cancelled {
+			reason = &outOfTime
 		}
 		records = append(records, outcomes.Records...)
+		// The records come in the order of their keys.
+		for _, key := range run.chunkKeys(chunk)[min(len(outcomes.Records), len(run.chunkKeys(chunk))):] {
+			if key == outcomes.Running {
+				records = append(records, p.outOfTime(ctx, key))
+			} else {
+				records = append(records, schema.RecordOutcome{Key: key, Outcome: schema.OutcomeNotAttempted, Reason: reason})
+			}
+		}
 		if toast == nil {
 			toast = outcomes.Toast
 		}
@@ -639,7 +678,7 @@ func (p *panel) announceRun(ctx context.Context, key, id string) {
 	if !p.broadcasting.isConnected() || key == "" || id == "" {
 		return
 	}
-	if err := broadcast.Send(ctx, userChannel(key), queuedRunEvent, map[string]string{"id": id}); err != nil {
+	if err := broadcast.Send(ctx, userChannel(ctx, p.users.Type(), key), queuedRunEvent, map[string]string{"id": id}); err != nil {
 		laravel.Report(ctx, err)
 	}
 }
@@ -674,13 +713,17 @@ func (f followedRun) id() string {
 	return f.Batch
 }
 
-func queuedRunsKey(user string) string {
+func (p *panel) queuedRunsKey(ctx context.Context, user string) string {
+	if name := registry.From(ctx).UserType(p.users.Type()); name != "" {
+		return names.CacheKey("halogen.queued-runs", name, user)
+	}
+
 	return names.CacheKey("halogen.queued-runs", user)
 }
 
 // An import that its user tries again before a page showed that it stopped is followed already.
-func followRun(ctx context.Context, run followedRun) error {
-	return changeRuns(ctx, queuedRunsKey(auth.ID(ctx)), func(_ context.Context, runs []followedRun) ([]followedRun, error) {
+func (p *panel) followRun(ctx context.Context, run followedRun) error {
+	return changeRuns(ctx, p.queuedRunsKey(ctx, auth.ID(ctx)), func(_ context.Context, runs []followedRun) ([]followedRun, error) {
 		return append(slices.DeleteFunc(runs, func(followed followedRun) bool { return followed.id() == run.id() }), run), nil
 	})
 }
@@ -743,7 +786,7 @@ func (f followedRun) state(ctx context.Context) (runState, bool, error) {
 // A run that ended shows once, after which it is no longer followed. It is read under the lock, so that one which its
 // user tries again meanwhile stays.
 func (p *panel) queuedRuns(ctx context.Context, user, base string) ([]schema.QueuedRun, error) {
-	key := queuedRunsKey(user)
+	key := p.queuedRunsKey(ctx, user)
 	shown := []schema.QueuedRun{}
 	if followed, err := cache.Has(ctx, key); err != nil || !followed {
 		return shown, err
@@ -787,15 +830,12 @@ func retryURL(run followedRun, state runState) *string {
 }
 
 // A panel with tenants cancels a run under a tenant, so a page outside them shows none.
-func (p *panel) shareQueuedRuns(props inertia.Props, user, base string) {
-	if base == "" {
-		return
-	}
+func (p *panel) shareQueuedRuns(ctx context.Context, props inertia.Props, user, base string) {
 	runs := inertia.Lazy(func(ctx context.Context) ([]schema.QueuedRun, error) {
 		return p.queuedRuns(ctx, user, base)
 	})
 	if p.broadcasting.isConnected() {
-		runs.LiveOn(userChannel(user), queuedRunBroadcast{})
+		runs.LiveOn(userChannel(ctx, p.users.Type(), user), queuedRunBroadcast{})
 	}
 	props["queuedRuns"] = runs
 }
@@ -807,7 +847,7 @@ func (p *panel) queuedRunRoutes(route *routing.Router) {
 
 func (p *panel) cancelQueuedRun(r *web.Request) *web.Response {
 	id := r.PathValue("run")
-	followed, _, err := cache.Get[[]followedRun](r, queuedRunsKey(auth.ID(r)))
+	followed, _, err := cache.Get[[]followedRun](r, p.queuedRunsKey(r, auth.ID(r)))
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -69,7 +69,7 @@ func (p *panel) apiRoutes(route *routing.Router) {
 
 // The API's root under the request's tenant, such as /admin/forge/api.
 func (p *panel) apiRoot(r *web.Request) string {
-	return p.basePath() + p.tenantPath(r) + apiPath
+	return p.base(r) + apiPath
 }
 
 func (p *panel) apiMetadataURL(r *web.Request) string {

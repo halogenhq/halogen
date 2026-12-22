@@ -3,6 +3,7 @@ package halogen
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"slices"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/internal/markdown"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/schema"
 )
@@ -228,8 +230,9 @@ func recipientContext(ctx context.Context, user auth.Authenticatable) context.Co
 // Broadcast shows the notification as a toast in each page that user has
 // open in a panel that broadcasts, and refreshes the count of their unread
 // notifications there. It goes on the user's private channel,
-// halogen-user.{key}, through the application's broadcast connection and its
-// queue, so a page that is closed misses it, and SendToDatabase keeps it for
+// halogen-user.{key}, or halogen-user.{type}.{key} where the application's
+// panels have users of several types, through the application's broadcast
+// connection and its queue, so a page that is closed misses it, and SendToDatabase keeps it for
 // them too. It reads in user's locale, as SendToDatabase picks it. It fails,
 // and broadcasts nothing, when an action opens a URL whose scheme isn't http,
 // https, mailto or tel, or when the queue fails.
@@ -241,12 +244,22 @@ func (n *Notification) Broadcast(ctx context.Context, user auth.Authenticatable)
 	toast := n.localized(recipientContext(ctx, user))
 	toast.IconNodes = icons.Of(toast)
 
-	return broadcast.Send(ctx, userChannel(user.AuthIdentifier()), notificationEvent, toast)
+	kind := reflect.TypeOf(user)
+	if kind.Kind() == reflect.Pointer {
+		kind = kind.Elem()
+	}
+
+	return broadcast.Send(ctx, userChannel(ctx, kind, user.AuthIdentifier()), notificationEvent, toast)
 }
 
 const notificationEvent = "halogen.notification"
 
-func userChannel(key string) broadcast.Channel {
+// Two user types may share a key, so their channels carry the type.
+func userChannel(ctx context.Context, kind reflect.Type, key string) broadcast.Channel {
+	if name := registry.From(ctx).UserType(kind); name != "" {
+		key = name + "." + key
+	}
+
 	return broadcast.Private("halogen-user." + key)
 }
 

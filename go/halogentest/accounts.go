@@ -1,6 +1,8 @@
 package halogentest
 
 import (
+	"context"
+	"fmt"
 	"net/url"
 	"testing"
 
@@ -31,8 +33,17 @@ func WithPasswordConfirmed(client *laraveltest.Client, user auth.Authenticatable
 // one, so that its pages show the banner that stops it. The session is a new
 // one, for a client that acts as user with ActingAs.
 func ImpersonatedBy(client *laraveltest.Client, panel string, impersonator, user auth.Authenticatable) *laraveltest.Client {
-	return client.WithSession(map[string]any{
-		accountsession.ImpersonatorKey: accountsession.Impersonation{Panel: panel, Actor: impersonator.AuthIdentifier(), Target: user.AuthIdentifier()},
+	fingerprint, err := accountsession.Fingerprint(client.Context(), impersonator)
+	if err != nil {
+		panic(fmt.Sprintf("halogentest: %v", err))
+	}
+
+	return client.WithContext(func(ctx context.Context) context.Context {
+		return accountsession.WithImpersonator(ctx, impersonator)
+	}).WithSession(map[string]any{
+		accountsession.ImpersonatorKey: accountsession.Impersonation{
+			Panel: panel, Actor: impersonator.AuthIdentifier(), Target: user.AuthIdentifier(), Fingerprint: fingerprint,
+		},
 	})
 }
 
