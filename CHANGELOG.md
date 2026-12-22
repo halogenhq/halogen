@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-22
+
 ### Upgrading
 
 - Impersonations that run during the upgrade end: in Rust at the next request, in Go when the admin stops them. Impersonation links signed by 0.5.0 answer `403`.
@@ -1520,7 +1522,8 @@ First public release.
 - Flash uses ordered `toasts` instead of `toast`; notification assertions match any item.
 - Login props replace `canResetPassword` with `requestPasswordResetUrl`.
 
-[Unreleased]: https://github.com/halogenhq/halogen/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/halogenhq/halogen/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/halogenhq/halogen/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/halogenhq/halogen/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/halogenhq/halogen/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/halogenhq/halogen/compare/v0.3.0...v0.4.0
