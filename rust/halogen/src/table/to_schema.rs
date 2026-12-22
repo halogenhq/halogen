@@ -138,6 +138,12 @@ impl TableSpec {
                 problems.push(format!("{owner}'s table has two tabs named `{}`: keep one", tab.name()));
             }
         }
+        for (index, column) in self.columns.iter().enumerate() {
+            let name = column.column().name();
+            if self.columns[..index].iter().any(|other| other.column().name() == name) {
+                problems.push(format!("{owner}'s table has two columns named `{name}`: keep one"));
+            }
+        }
         problems.extend(self.closure_problems(owner));
         problems.extend(self.filters.iter().flat_map(|filter| filter.problems(owner)));
         problems.extend(self.count_problems(owner));

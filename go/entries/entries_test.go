@@ -668,6 +668,9 @@ func TestAnAggregateEntryShowsTheFieldThatItsRelationshipFills(t *testing.T) {
 	_, err = form.New(entries.NewCountTextEntry(&d.Posts)).BindForm(probe)
 	wantProblem(t, err, "the posts_count entry aggregates related records, which the View page loads with its record")
 	probe, d = bind.NewProbe[desk]()
+	_, err = form.New(entries.NewRelationshipTextEntry(&d.Posts, "title")).BindForm(probe)
+	wantProblem(t, err, "the posts entry shows related records, which the View page loads with its record")
+	probe, d = bind.NewProbe[desk]()
 	_, err = entries.New(entries.NewAvgTextEntry(&d.Posts, "rating")).BindInfolist(probe)
 	wantProblem(t, err, "rating")
 }

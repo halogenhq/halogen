@@ -735,6 +735,21 @@ mod tests {
     }
 
     #[test]
+    fn a_shorter_create_form_keeps_the_columns_that_the_model_requires() {
+        let own = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE).required(),
+            TextInput::new(Post::VIEWS).required().hidden_on(Operation::Create),
+            TextInput::new(Post::BODY).required(),
+        ));
+        let shorter = Form::<Post>::new().components((TextInput::new(Post::TITLE).required(),));
+        assert_eq!(
+            own.spec.left_out_of(&shorter.spec, &["title", "views", "body"]),
+            ["body"]
+        );
+        assert!(own.spec.left_out_of(&shorter.spec, &["title"]).is_empty());
+    }
+
+    #[test]
     fn presentation_reaches_the_schema() {
         let input = TextInput::new(Post::TITLE)
             .hint("Shown in lists")

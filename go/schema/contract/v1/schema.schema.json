@@ -10063,8 +10063,8 @@
                     "type": "array"
                 },
                 "pollingInterval": {
-                    "description": "How often the list reloads its records, in milliseconds.",
-                    "minimum": 0,
+                    "description": "How often the list reloads its records, in milliseconds: once a second at most.",
+                    "minimum": 1000,
                     "type": "integer",
                     "maximum": 9007199254740991
                 },

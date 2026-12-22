@@ -71,7 +71,8 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
         for lens in &mut parts.lenses {
             lens.table.withhold_as(&parts.table);
         }
-        let problems = replica_problems(&parts);
+        let mut problems = replica_problems(&parts);
+        problems.extend(infolist_problems(&parts));
         parts.problems.extend(problems);
         Self {
             parts: Arc::new(parts),
@@ -347,6 +348,20 @@ impl<U: PanelUser> ResourceCapabilities<U> for DeclaredResource<'_, U> {
     fn nest(&self, parent: ParentRecord) -> laravel::Result<Arc<dyn Resource<U>>> {
         self.nested(parent)
     }
+}
+
+fn infolist_problems<U: Send + Sync + 'static>(parts: &ResourceParts<U>) -> Vec<String> {
+    let Some(infolist) = &parts.infolist else {
+        return Vec::new();
+    };
+    let runs = |name: &str| parts.record_actions.offers(name) || parts.view_actions.offers(name);
+    let mut problems = infolist.problems();
+    problems.extend(infolist.action_problems(runs));
+    let slug = &parts.labels.slug;
+    problems
+        .into_iter()
+        .map(|problem| format!("the resource `{slug}`: {problem}"))
+        .collect()
 }
 
 // A copy leaves out a related value by its field's name, which the form must keep.

@@ -14545,7 +14545,7 @@ export interface Table {
      */
     paginationPageOptions: number[];
     /**
-     * How often the list reloads its records, in milliseconds.
+     * How often the list reloads its records, in milliseconds: once a second at most.
      */
     pollingInterval?: number;
     /**

@@ -400,6 +400,10 @@ impl<U: Send + Sync + 'static> ActionsSpec<U> {
         Ok(states)
     }
 
+    pub(crate) fn offers(&self, name: &str) -> bool {
+        self.record_less().any(|action| action.name() == name) || self.actions().any(|action| action.name() == name)
+    }
+
     // The action named `name` as the place shows it to `user`, with its state on `record`: the policy answers for no
     // other action of the place.
     pub(crate) async fn entry_action(
