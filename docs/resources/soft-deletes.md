@@ -11,7 +11,7 @@ related:
 filament: TrashedFilter
 ---
 
-Soft deletes keep the record and its files until someone permanently deletes it.
+Soft deletes keep the record in the trash so an authorized user can restore it.
 
 ::include[../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/soft-deletes/3]{meta='title="src/admin/resources/customers.rs" preview="A Customers list with a Filters button and each customer’s name over their email."'}
 

@@ -1,6 +1,6 @@
 ---
-title: Icon, image, color, progress, code and key-value entries
-description: Present a status, photo gallery, palette, target, source listing or specification table on a record.
+title: Icon, image, color, code and key-value entries
+description: Present a status, photo gallery, palette, source listing or specification table on a record.
 type: reference
 related:
   - infolists/entry-basics
@@ -174,70 +174,6 @@ error[E0277]: a color column or entry can't show a column of type `i32`
 
 </details>
 :::
-
-## ProgressEntry [#progress-entry]
-
-`ProgressEntry` shows a number against a required maximum, with both values beside the bar.
-
-::include[../../rust/examples/shop/docs/infolists/src/icon_entry/progress_entry.rs#infolists/icon-entry/progress-entry-1]{meta='title="src/admin/resources/products.rs" preview="A product’s name beside its Stock entry, a quarter-full bar with the text 25 of 100."'}
-
-::include[../../go/examples/shop/docs/infolists/icon-entry/admin/progress_entry.go#infolists/icon-entry/progress-entry-1]{meta='title="admin/products.go"'}
-
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Maximum | `max_value`, `max`, `max_with` | `MaxValue`, `Max`, `MaxFunc` | Uses a positive constant, numeric column or calculation. |
-| Color | `color` | `Color` | Sets the color below the first threshold. |
-| Thresholds | `thresholds` | `Thresholds` | Uses the highest percentage reached. |
-| Quota | `lower_is_better` | `LowerIsBetter` | Warns from 75% and signals danger at 100%. |
-| Count | `count` | `NewCountProgressEntry` | Counts related records. |
-| Sum | `sum` | `NewSumProgressEntry` | Totals a related numeric column. |
-
-### Choose a maximum
-
-If the maximum is withheld, missing or nonpositive, only the number appears. Everyone who sees the bar can read a computed maximum.
-
-::include[../../rust/examples/shop/docs/infolists/src/icon_entry/progress_entry.rs#infolists/icon-entry/progress-entry-3]
-
-::include[../../go/examples/shop/docs/infolists/icon-entry/admin/progress_entry.go#infolists/icon-entry/progress-entry-3]{meta='title="admin/products.go"'}
-
-::include[../../rust/examples/shop/docs/infolists/src/icon_entry/progress_entry.rs#infolists/icon-entry/progress-entry-4]
-
-::include[../../go/examples/shop/docs/infolists/icon-entry/admin/progress_entry.go#infolists/icon-entry/progress-entry-4]{meta='title="admin/products.go"'}
-
-:::rust
-<details>
-<summary>Why a status can’t fill a bar</summary>
-
-::include[../../rust/examples/shop/tests/compile_fail/infolists/icon_entry/progress_entry_usage_2.rs#infolists/icon-entry/progress-entry-2]{lang="rust,compile_fail" meta='title="src/admin/resources/products.rs"'}
-
-```text
-error[E0277]: a number modifier or constraint can't apply to a column of type `ProductStatus`
-```
-
-</details>
-:::
-
-### Highlight low stock
-
-The default bar changes from primary to success when full. Use thresholds for low stock.
-
-::include[../../rust/examples/shop/docs/infolists/src/icon_entry/progress_entry.rs#infolists/icon-entry/progress-entry-5]{meta='preview="A Stock entry with an amber bar, a quarter full, and the text 25 of 100."'}
-
-::include[../../go/examples/shop/docs/infolists/icon-entry/admin/progress_entry.go#infolists/icon-entry/progress-entry-5]{meta='title="admin/products.go"'}
-
-### Measure customer activity
-
-:::go
-Tag the customer’s result fields `model:"count"` and `model:"sum=orders.total"`.
-:::
-
-::include[../../rust/examples/shop/docs/infolists/src/icon_entry/progress_entry.rs#infolists/icon-entry/progress-entry-6]
-
-::include[../../go/examples/shop/docs/infolists/icon-entry/admin/progress_entry.go#infolists/icon-entry/progress-entry-6]{meta='title="admin/customers.go"'}
-
-::include[../../rust/examples/shop/docs/infolists/src/icon_entry/progress_entry.rs#infolists/icon-entry/progress-entry-7]
-
-::include[../../go/examples/shop/docs/infolists/icon-entry/admin/progress_entry.go#infolists/icon-entry/progress-entry-7]{meta='title="admin/customers.go"'}
 
 ## CodeEntry [#code-entry]
 

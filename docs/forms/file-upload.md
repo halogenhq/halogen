@@ -1,6 +1,6 @@
 ---
 title: FileUpload
-description: Store one file or an ordered list of files, constrain uploads and control retention.
+description: Store one file or an ordered list of files, validate uploads and choose filenames.
 type: reference
 related:
   - forms/rich-editor
@@ -38,7 +38,6 @@ See [Field basics](field-basics.md) for shared options and [Setter grammar](sett
 | Links | `downloadable`, `openable` | `Downloadable`, `Openable` | Offer download or open controls. |
 | Panel | `panel_layout`, `without_previews` | `PanelLayout`, `WithoutPreviews` | Choose a layout or hide previews. |
 | Interaction | `without_deleting`, `without_pasting` | `WithoutDeleting`, `WithoutPasting` | Remove the delete control or disable pasting. |
-| Retention | `without_deleting_files_with_record` | `WithoutDeletingFilesWithRecord` | Keep files after permanent record deletion. |
 | Names | `store_file_names_in`, `file_name_with` | `StoreFileNamesIn`, `FileNameFunc` | Save original names separately or choose the stored filename. |
 
 ## Validate the upload
@@ -66,13 +65,9 @@ A browser crop helps users frame an image. Check the resulting file on the serve
 
 A save accepts upload tokens from this session and field, plus paths already on the record. Submitting another record's path fails validation. The save copies uploads to their destination and cleans up removed files after commit.
 
+When you delete a record, its files stay on disk. Handle cleanup in your application.
+
 For original filenames, add another field to the form. Store one name as text or map paths to names in a JSON object for multiple files.
-
-Use the retention option for published files that must survive permanent deletion. Removing the delete button controls what the user can do in the form.
-
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/8]{meta='title="src/admin/resources/products.rs"'}
-
-::include[../../go/examples/shop/docs/forms/file-upload/admin/uploads.go#forms/file-upload/8]{meta='title="admin/products.go"'}
 
 :::warning
 A filename based on user input can collide with an existing file. Keep generated names and store display names separately unless your naming function ensures uniqueness.

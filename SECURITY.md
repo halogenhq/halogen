@@ -4,7 +4,7 @@
 
 Before 1.0, security fixes go to the minor line of the [latest release](https://github.com/halogenhq/halogen/releases/latest) alone. This covers Rust and Go starting with Halogen 0.5.0, the first Go release.
 
-Check the [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy) for coverage by release and the [Rust](https://halogenhq.dev/rust/docs/0.x/getting-started/compatibility) and [Go](https://halogenhq.dev/go/docs/0.x/getting-started/compatibility) references for supported frameworks and databases.
+Check the [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy) for coverage by release and the [Rust](https://halogenhq.dev/rust/docs/0.x/getting-started/installation#requirements) and [Go](https://halogenhq.dev/go/docs/0.x/getting-started/installation#requirements) references for supported frameworks and databases.
 
 ## Report a vulnerability
 
@@ -20,4 +20,4 @@ Maintainers confirm the report and prepare fixes for supported versions. They pu
 
 Report defects in [Laravel Rust](https://github.com/laravel/rust-framework), [Laravel Go](https://github.com/laravel/go-framework) or another dependency to that project. If you're unsure which project owns the problem, report it here and the maintainers will forward it.
 
-Read the [security guide](https://halogenhq.dev/rust/docs/0.x/concepts/security) for the protections the panel provides and the responsibilities your application retains.
+Read the [security guide](https://halogenhq.dev/rust/docs/0.x/test-and-deploy/security) for the protections the panel provides and the responsibilities your application retains.

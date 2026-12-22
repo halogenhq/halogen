@@ -1,6 +1,6 @@
 ---
 title: Activity log
-description: Record panel activity, restrict access to a record's timeline and let editors restore earlier field values.
+description: Record panel activity and restrict access to a record's timeline.
 type: how-to
 related:
   - resources/lifecycle-hooks
@@ -40,7 +40,6 @@ Add the migration entry the installer prints to `All` in `database/migrations/mi
 | Retention | `activity_log_retention` | `ActivityLogRetention` | Set a positive age for pruning entries. |
 | Opt out | `without_activity_log` | `WithoutActivityLog` | Exclude a resource or schema page from the log. |
 | Timeline | `view_activity` | `ViewActivity` | Restrict history beyond permission to view the record. |
-| Recovery | `restorable` | `Restorable` | Let editors restore earlier form values. |
 
 Register the store before configuring the page or retention. Panels may share storage. Each reads its own entries. Run `laravel halogen:doctor` to check for a missing table.
 
@@ -60,7 +59,7 @@ Shop stores a product's reorder point separately. Report the old and saved value
 
 ::include[../../go/examples/shop/docs/resources/activity-log/reorder/set_reorder_point.go#resources/activity-log/reorder-point]{meta='title="admin/set_reorder_point.go"'}
 
-A bulk action reports each record's changes separately. These values appear beside the form changes. A restore can only write back form fields.
+A bulk action reports each record's changes separately. These values appear beside the form changes.
 
 ## Keep a secret out of the log [#keep-a-secret-out]
 
@@ -77,25 +76,6 @@ The timeline follows View access unless you add a separate ability. Halogen chec
 ::include[../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/3]{meta='title="src/models/order.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/activity-log/policies/activity.go#resources/activity-log/3]{meta='title="policies/policies.go"'}
-
-## Restore an earlier value
-
-Enable restoration on the resource. Open the order's timeline, choose **Restore** for the entry or a single field and review the proposed changes.
-
-::include[../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/restorable]{meta='title="src/admin/resources/orders.rs"'}
-
-::include[../../go/examples/shop/docs/resources/activity-log/restorable/orders.go#resources/activity-log/restorable]{meta='title="admin/orders.go"'}
-
-The preview compares earlier values with the current record. Keep any current values you want to preserve. The save checks update permission, field access, validation, [hooks and the record version](lifecycle-hooks.md). If someone edits the record after the preview, open the preview again.
-
-A successful restore creates its own entry linked to the source. For a translated value, restoration applies to the changed locale.
-
-<details>
-<summary>When a field can't be restored</summary>
-
-The field must still exist on Edit, have an earlier value in the entry and be writable by the reader. The log can't restore redacted values, files or relationship links. Use the ordinary form to replace them.
-
-</details>
 
 ## Expose the Activity page
 

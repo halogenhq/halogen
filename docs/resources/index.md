@@ -27,7 +27,7 @@ Start with a migrated model and its [policy](../users-and-access/authorization.m
 laravel make:halogen-resource Customer --generate
 ```
 
-Without `--generate` (`-G`), you get an empty form and table. With it, the command inspects the model and its database table, builds fields, columns and filters, and writes relation managers for supported collections.
+With `--generate`:rust[ (`-G`)], the command inspects the model and its database table to build :rust[fields, columns and filters]:go[fields and columns]. It also writes relation managers for `has_many` and `belongs_to_many` relationships. Without the flag, you get :rust[an empty form and table]:go[an empty form and a table with a sortable ID column].
 
 :::rust
 The command follows modules from `src/lib.rs`. Pass `--path` for a model in another file. You can supply the name with `--model` or answer the prompt. Review the generated tests too. Use `--force` (`-F`) only when you can overwrite the generated files.
@@ -41,7 +41,11 @@ Use `--all` without a model to generate missing resources. For one model, `--rec
 
 ### Review the fields
 
-Check which columns the team may edit. Remove private values and check the required fields, unique values and length limits against your business rules.
+Decide which columns the team may edit. Remove private values and check the required fields, unique values and length limits against your business rules.
+
+:::go
+Review the columns the command skips. Shop adds checkbox lists for newsletters and contact channels, a tag input and a column that displays tags as badges.
+:::
 
 ::include[../../rust/examples/shop/docs/resources/src/index.rs#resources/index/create-a-resource-3]{meta='title="src/admin/resources/customers.rs"'}
 

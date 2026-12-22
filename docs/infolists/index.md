@@ -44,6 +44,6 @@ Halogen uses Filament’s entry names. The type of the value determines which fo
 Start with [Entry basics](entry-basics.md) for layout, access and actions.
 
 - [TextEntry](text-entry.md) formats amounts, dates and lists, including values from related records.
-- Use an [icon](icon-entry.md#icon-entry) for status, a [photo](icon-entry.md#image-entry) for a product, a [swatch](icon-entry.md#color-entry) for a color or a [bar](icon-entry.md#progress-entry) for stock against capacity.
+- Use an [icon](icon-entry.md#icon-entry) for status, a [photo](icon-entry.md#image-entry) for a product or a [swatch](icon-entry.md#color-entry) for a color.
 - Show [source code](icon-entry.md#code-entry) when the text itself matters. Use [key-value pairs](icon-entry.md#key-value-entry) for specifications.
 - [RepeatableEntry](repeatable-entry.md) gives each order or address its own card or table row.

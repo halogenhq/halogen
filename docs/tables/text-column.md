@@ -197,7 +197,6 @@ Register the action among the resource’s record actions. When the user can’t
 | Amount | `numeric`, `money` | `Numeric`, `Money` | Set decimal places or an ISO currency code. |
 | Scale | `divide_by`, `compact` | `DivideBy`, `Compact` | Divide before formatting or abbreviate large numbers. |
 | Locale | `locale` | `Locale` | Use a BCP 47 language tag for formatting. |
-| Code names | `country_name`, `currency_name`, `language_name`, `time_zone_name` | `CountryName`, `CurrencyName`, `LanguageName`, `TimeZoneName` | Expand codes to names and show the UTC offset for a zone. |
 | Items | `list`, `bulleted`, `separator` | `List`, `Bulleted`, `Separator` | Put items on separate lines, add bullets or split stored text into items. |
 | Long lists | `limit_list`, `expandable_limited_list` | `LimitList`, `ExpandableLimitedList` | Show the first items and a count. Optionally let users reveal the rest. |
 | Rich text | `markdown`, `html` | `Markdown`, `HTML` | Render sanitized content using the rich editor’s allow-list. |
@@ -300,12 +299,6 @@ For prices stored in cents, divide by 100 before formatting. The divisor must be
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-17]
 
 ::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/products.go#tables/text-column/text-formatting-17]{meta='title="admin/products.go"'}
-
-### Expand a code [#country_name]
-
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-country-name]{meta='preview="A Country column with United States and United Kingdom for the stored codes US and GB."'}
-
-::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/customers.go#tables/text-column/text-formatting-country-name]{meta='title="admin/customers.go"'}
 
 ### Show a list
 

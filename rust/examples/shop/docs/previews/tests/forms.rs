@@ -494,14 +494,6 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(forms_fields::select::boolean::form(Form::new())),
         ),
         (
-            "forms/select/country",
-            form_scene(forms_fields::select::country::form(Form::new())),
-        ),
-        (
-            "forms/select/only",
-            form_scene(forms_fields::select::only::form(Form::new())),
-        ),
-        (
             "forms/select/11",
             form_scene(forms_fields::select::multiple::form(Form::new())),
         ),

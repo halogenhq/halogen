@@ -62,13 +62,12 @@ laravel make:halogen-resource Product --generate
 
 | Option | Rust | Go | Does |
 |---|---|---|---|
-| Model | `--model` | `--model` | Names the model when omitted from positional arguments. |
+| Model | `--model` | Positional argument | Names the model for the resource. |
 | Source | `--path` | `--dir` | Selects a Rust model file or a Go panel directory. |
-| Generate | `--generate`, `-G` | `--generate`, `-G` | Reads model columns. |
-| Overwrite | `--force`, `-F` | `--force`, `-F` | Replaces existing files where supported. |
+| Generate | `--generate`, `-G` | `--generate` | Reads model columns. |
 
 :::rust
-Pass `--path src/models/product.rs` when `src/lib.rs` doesn't lead to the model. Commands that read no model reject model flags.
+Pass `--path src/models/product.rs` when `src/lib.rs` doesn't lead to the model. Use `--force` (`-F`) to replace an existing resource. Commands that read no model reject model flags.
 :::
 
 :::go
@@ -79,13 +78,13 @@ Migrate before generation. Review generated policies. They let every panel user 
 
 | Command | Arguments and flags |
 |---|---|
-| `make:halogen-resource Product` | `--record-title-attribute sku` labels records. `--view` gives View its own ability. `--simple` uses list modals. `--generate` fills fields, columns, filters and relation managers. |
+| `make:halogen-resource Product` | `--record-title-attribute sku` labels records. `--view` gives View its own ability. `--simple` uses list modals. `--generate` creates fields, columns:rust[, filters] and relation managers. |
 | `make:halogen-resource --all` | Covers models without resources. Omit the model and title column.:rust[ Omit `--path` too.] |
-| :rust[`make:halogen-relation-manager Customer orders`]:go[`make:halogen-relation-manager Customer Orders`] | Names the owner and relationship field. Generate related fields with `-G`. |
-| `make:halogen-exporter Order` | Exports table columns as CSV. `-G` adds model columns. `--xlsx` queues a workbook :rust[instead of CSV]:go[alongside CSV]. |
+| :rust[`make:halogen-relation-manager Customer orders`]:go[`make:halogen-relation-manager Customer Orders`] | Names the owner and relationship field.:rust[ Generate related fields with `-G`.] |
+| `make:halogen-exporter Order` | Exports table columns as CSV. `--generate` adds model columns. `--xlsx` queues a workbook :rust[instead of CSV]:go[alongside CSV]. |
 | `make:halogen-importer Customer` | Writes rows through the resource form. Include each writable field there. |
 
-Relation managers support `has_many`, `has_many_through`, `morph_many`, `belongs_to_many`, `morph_to_many` and `morphed_by_many`:rust[, plus `has_one`]. Let the relationship supply the owner key.
+The relation manager generator accepts `has_many` and `belongs_to_many`:rust[, plus `has_one`]. Let the relationship supply the owner key.
 
 ## Actions, pages and widgets [#makehalogen-action]
 

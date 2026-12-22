@@ -241,41 +241,6 @@ pub mod period_comparisons {
     }
 }
 
-pub mod ranges {
-    use crate::models::{Customer, User};
-    use halogen::widgets::{Context, Stat, StatRange, StatsOverviewWidget, Widget};
-    #[derive(Widget)]
-    struct W;
-    impl Widget for W {
-        type User = User;
-        type Filters = ();
-        type Content = StatsOverviewWidget;
-        async fn content(
-            context: &Context<'_, Self>,
-        ) -> laravel::Result<StatsOverviewWidget> {
-            Ok(StatsOverviewWidget::new([
-                //#region widgets/stats/ranges
-                Stat::of(context.scope::<Customer>(Customer::query()))
-                    .label("New customers")
-                    .compare_previous(Customer::created_at, 30)
-                    .ranges(
-                        context,
-                        [
-                            StatRange::days(7),
-                            StatRange::days(30),
-                            StatRange::days(90),
-                            StatRange::MonthToDate,
-                            StatRange::YearToDate,
-                        ],
-                    )
-                    .count()
-                    .await?,
-                //#endregion widgets/stats/ranges
-            ]))
-        }
-    }
-}
-
 pub mod money {
     use halogen::widgets::Stat;
     pub fn stat() -> Stat {
@@ -313,44 +278,6 @@ pub mod description_values {
             .description("The last one :placed")
             .description_value("placed", Formatted::since(placed_at))
         //#endregion widgets/stats/description-values
-    }
-}
-
-pub mod targets {
-    use crate::models::{Order, User};
-    use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget};
-    #[derive(Widget)]
-    struct W;
-    impl Widget for W {
-        type User = User;
-        type Filters = ();
-        type Content = StatsOverviewWidget;
-        async fn content(
-            context: &Context<'_, Self>,
-        ) -> laravel::Result<StatsOverviewWidget> {
-            Ok(StatsOverviewWidget::new([
-                //#region widgets/stats/targets
-                Stat::of(context.scope::<Order>(Order::query()))
-                    .label("Revenue, last 30 days")
-                    .compare_previous(Order::placed_at, 30)
-                    .sum(Order::total)
-                    .await?
-                    .money("USD")
-                    .target(20_000),
-                //#endregion widgets/stats/targets
-            ]))
-        }
-    }
-}
-
-pub mod target_colors {
-    use halogen::widgets::Stat;
-    pub fn stat() -> Stat {
-        //#region widgets/stats/target-colors
-        Stat::new("Shelves in use", 88)
-            .target(100)
-            .lower_is_better()
-        //#endregion widgets/stats/target-colors
     }
 }
 

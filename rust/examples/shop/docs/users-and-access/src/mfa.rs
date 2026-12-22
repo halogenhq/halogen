@@ -38,28 +38,6 @@ pub mod configure_providers_required_enrollment {
     //#endregion users-and-access/mfa/1
 }
 
-pub mod sign_in_with_passkey {
-    //#region users-and-access/mfa/passkey-login
-    use halogen::Panel;
-    use halogen::auth::{MultiFactorAuthentication, PasskeyAuthentication};
-    use halogen_react::React;
-
-    use crate::admin::pages::ProfilePage;
-    use crate::models::User;
-    use crate::policies::AdminPolicy;
-
-    pub fn panel() -> Panel<User> {
-        Panel::new(AdminPolicy::view_panel)
-            .renderer::<React>()
-            .profile::<ProfilePage>()
-            .multi_factor_authentication(
-                MultiFactorAuthentication::new().passkeys(PasskeyAuthentication::new()),
-            )
-            .passkey_login()
-    }
-    //#endregion users-and-access/mfa/passkey-login
-}
-
 pub mod add_storage_user_model {
     //#region users-and-access/mfa/2
     use halogen::auth::{

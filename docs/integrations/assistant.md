@@ -72,7 +72,7 @@ For an Anthropic or OpenAI gateway, set :rust[`base_url`]:go[`BaseURL`]. For a C
 
 ### Choose a provider per user
 
-The callback runs for each message. :rust[Return `ProviderTarget` to combine provider types.]:go[Use `assistant.EnvironmentProvider(ctx)` to consult the environment inside the callback.]
+The callback runs for each message. :rust[Return `BoxTextProvider` when the branches use different provider types.]:go[Use `assistant.EnvironmentProvider(ctx)` to consult the environment inside the callback.]
 
 ::include[../../rust/examples/shop/docs/integrations/src/assistant.rs#integrations/assistant/providers-provider-for-each-user]{meta='title="src/admin/assistant.rs"'}
 
@@ -81,7 +81,7 @@ The callback runs for each message. :rust[Return `ProviderTarget` to combine pro
 ### Supply a provider
 
 :::rust
-Implement `TextProvider::stream_step` and register it through `custom_provider`. Stream `StepEvent::TextDelta` and complete `ToolCall` events before `Finish`. Use `ProviderTarget::or` for failover before the first event.
+Implement `halogen::assistant::TextProvider::stream_step` and pass the provider to `Assistant::provider`. Stream `StepEvent::TextDelta` and complete `ToolCall` events before `Finish`. Check `halogen::assistant::is_failoverable` before switching providers on an initial error.
 :::
 
 :::go

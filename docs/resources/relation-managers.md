@@ -43,10 +43,10 @@ Use `#[halogen::relation_manager]` on the manager's hooks. The table's `model_la
 
 :::go
 ```sh
-laravel make:halogen-relation-manager Customer Orders --generate
+laravel make:halogen-relation-manager Customer Orders
 ```
 
-Pass a function pointing to the owner's slice or pointer field. The registered related resource supplies the model labels. Use `FormWithExtra` when the form needs additional input.
+The generator uses the related model’s `name` or `title`. For orders it starts with an empty form and an ID column. Add the fields and columns your team needs. Pass a function pointing to the owner's slice or pointer field. The registered related resource supplies the model labels. Use `FormWithExtra` when the form needs additional input.
 :::
 
 Register the related resource so its scope and policy apply. The manager defines its own :rust[`form`]:go[`Form`], :rust[`table`]:go[`Table`] and :rust[`rules`]:go[`RulesFunc`]. Edit requires permission to update the owner. View shows read-only records. To give a manager its own destination, add a [relation page](record-pages.md#show-a-manager-on-its-own-page).
@@ -82,35 +82,13 @@ Supplier deliveries have their own lead time and preferred flag. Store both on t
 
 Include **Attach** when declaring a join row form. Keep `join_row` free in the main form. Enforce uniqueness with a database index. A save writes both parts together and includes the link in the version check.
 
-The same attach and detach actions work on polymorphic join tables. Each link includes the owner's type as well as its key.
-
 ## Associate through a foreign key
 
 Use :rust[`AssociateAction`]:go[`NewAssociateAction`] to assign an existing record to the owner. :rust[`DissociateAction`]:go[`NewDissociateAction`] and :rust[`DissociateBulkAction`]:go[`NewDissociateBulkAction`] clear the link, so its columns must accept null.
 
 :::rust
-Name the related record's `foreign_key` for a direct relationship. For a polymorphic relationship, name `morph_to` instead.
+Name the related record's `foreign_key`.
 :::
-
-## Associate through a morph
-
-A supplier note stores the owner's type and key together. Dissociating clears both.
-
-::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/supplier-notes-models]{meta='title="src/models/note.rs"'}
-
-::include[../../go/examples/shop/docs/resources/relation-managers/notes/models/note.go#resources/relation-managers/supplier-notes-models]{meta='title="models/note.go"'}
-
-::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/supplier-notes]{meta='title="src/admin/relation_managers/notes.rs"'}
-
-::include[../../go/examples/shop/docs/resources/relation-managers/notes/admin/suppliers.go#resources/relation-managers/supplier-notes]{meta='title="admin/supplier_notes.go"'}
-
-## List records through another relation
-
-Customers reach items through orders. To create an item here, supply :rust[`create_record`]:go[`CreateRecordFunc`] or :rust[`CreateAction::create_with`]:go[`CreateFunc`] so the write chooses an order.
-
-::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/customer-items]{meta='title="src/admin/relation_managers/items.rs"'}
-
-::include[../../go/examples/shop/docs/resources/relation-managers/purchases/items.go#resources/relation-managers/customer-items]{meta='title="admin/customer_items.go"'}
 
 ## Run application actions
 

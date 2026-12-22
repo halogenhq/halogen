@@ -67,7 +67,7 @@ Use [authorization](authorization.md) to narrow the orders each user can reach a
 
 - [Login and account pages](login.md) covers sign-in limits, custom forms and the application's login.
 - [Registration and password reset](registration.md) covers sign-up, email verification and recovery.
-- [Profile](profile.md) covers address changes, password confirmation and account deletion.
+- [Profile](profile.md) covers address changes and password confirmation.
 - [Social login](social-login.md) connects a provider's identity to a panel user.
 - [Multi-factor authentication](mfa.md) adds codes and passkeys.
 - [Impersonation](impersonation.md) lets support staff see a colleague's panel.

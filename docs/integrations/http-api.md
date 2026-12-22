@@ -77,7 +77,7 @@ Use `search`, `filter[name]`, `sort`, `group` and `summaries=true` to shape the 
 
 Keep the quoted `ETag` from a read. Send it in `If-None-Match` to revalidate (`304` when unchanged). Send it in `If-Match` for patches, deletes and versioned actions. A missing tag returns `428`. A stale tag returns `412` with the current record and tag for a single record.
 
-`If-Match: *` accepts any version. Resources using :rust[`without_version_check`]:go[`WithoutVersionCheck`] omit the tag and require none.
+`If-Match: *` accepts any version. :rust[With `without_version_check`, the response omits the tag and writes require none.]:go[With `WithoutVersionCheck`, record responses still carry an `ETag`, but writes skip the `If-Match` check.]
 
 ### Actions
 
@@ -123,7 +123,7 @@ Supply all required input members even on `PATCH`. Keep private values out of th
 
 ## Serve a resource without pages
 
-Replace the form and table with a resource representation. Add resource input for creation or updates. API input that fills a form can't serve this resource.
+Replace the form and table with a resource representation. For creates and updates, declare the complete input type on the resource.
 
 ::include[../../rust/examples/shop/docs/integrations/src/http_api.rs#integrations/http-api/10]{meta='title="src/admin/resources/coupons.rs"'}
 

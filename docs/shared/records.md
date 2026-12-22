@@ -1,6 +1,6 @@
 ---
 title: Records and queries
-description: Keep route keys intact, read permissions and pagination, and encode list controls, record navigation and saved views.
+description: Keep route keys intact, read permissions and pagination, and encode list controls and saved views.
 type: reference
 related:
   - shared/pages
@@ -58,18 +58,6 @@ Prefix embedded queries as `items[search]` or `table[search]`. Keep `locale` out
 ### Links to actions
 
 Open the modal named by `action`. Ask for confirmation even when the trigger normally runs immediately. Add `record` and optional `version`, or `records[]` and `versions[key]` for bulk selection. Remove these parameters when opening. Never execute on navigation.
-
-### Links to a list's records
-
-A link from a list to a record's page carries the list's query in `list`, such as `list=tab%3Dpending%26sort%3Dplaced_at`: the query without its page, as one value, empty for the list as it opens. A lens's list holds `lens`. The server reads it as the list's own URL, for the request's user, and a save sends it on so that its redirect keeps it.
-
-The page asks for `recordNavigation` after it shows:
-
-```json
-{ "previous": "10262", "next": "10264", "position": 2, "total": 40 }
-```
-
-`previous` and `next` are route keys, `null` at the ends. `position` is `null` when the list doesn't match the record, and both counts are `null` past what the server counts. The prop is `null` for a list the user can't open and absent without `list`.
 
 ### Returned state
 

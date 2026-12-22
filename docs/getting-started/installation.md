@@ -21,7 +21,7 @@ Install Halogen in a Laravel Go application with a `models.User` that implements
 ## Requirements
 
 :::rust
-For Halogen 0.5 use Rust 1.99 or later, a C compiler for the TLS dependencies and `laravel-rust = "0.4.0"`. Stay on Laravel Rust 0.4 patches. Halogen 0.6 targets Laravel 0.5. Check the [support policy](../shared/support-policy.md#laravel-versions) before changing minors.
+For Halogen 0.5 use Rust 1.99 or later, a C compiler for the TLS dependencies and `laravel-rust = "0.4.0"`. Stay on Laravel Rust 0.4 patches. Check the [support policy](../shared/support-policy.md#laravel-versions) before changing minors.
 
 Enable your [database feature](../reference/databases.md) on `laravel-rust`. Choose `database-postgres`, `database-mysql` for MySQL or MariaDB, or `database-sqlite`. Set `DB_CONNECTION` and `DATABASE_URL`.
 
@@ -29,7 +29,7 @@ Build for the production operating system and architecture.
 :::
 
 :::go
-For Halogen 0.5 use Go 1.27 or later and `go.laravel.com` v0.4.0 or a later 0.4 patch. Another dependency can select a higher minor. Halogen 0.6 targets Laravel 0.5. Check the [support policy](../shared/support-policy.md#laravel-versions) before changing minors.
+For Halogen 0.5 use Go 1.27 or later and `go.laravel.com` v0.4.0 or a later 0.4 patch. Another dependency can select a higher minor. Check the [support policy](../shared/support-policy.md#laravel-versions) before changing minors.
 
 List your [database driver](../reference/databases.md) in `laravel.Options.Drivers`. From `go.laravel.com/db` use `postgres.Driver`, `mysql.Driver` for MySQL or MariaDB, or `sqlite.Driver`. Match `DATABASE_URL` to the driver. Use `mariadb://` for MariaDB.
 

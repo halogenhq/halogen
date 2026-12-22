@@ -12,7 +12,7 @@
 | Rejected Rust samples | Shop's `tests/compile_fail/` | `cargo test -p halogen-shop --test compile_fail` |
 | Go samples | `go/examples/shop/docs/<section>/<page>/`, and `tests/samples` for those that no page includes | `go vet ./...` and `go test ./docs/...` in Go Shop |
 | Samples that need a database in both implementations | `conformance/http/samples/`, an HTTP case each, on Shop's seed | `cargo test -p halogen-shop --test samples`, and `go test ./tests/samplecases` in Go Shop |
-| The pages' structure | Front matter, navigation, the outline, includes, anchors and Go's coverage | `cargo test -p halogen-shop --test docs_pages`, with no database |
+| The pages' structure | Front matter, navigation, each language's rendering, includes, links, anchors and Go's pages | `npm run test:docs` at the repository's root, with no database |
 | A plugin crate and a theme | Shop's `tests/plugin_crate.rs` and `docs/extending` | `cargo test -p halogen-shop --test plugin_crate` |
 
 A target of the previews crate expands about 20 resources at most, as its `Cargo.toml` says, so a section with more splits into targets of their own.

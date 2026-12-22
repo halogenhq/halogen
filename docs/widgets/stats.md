@@ -1,6 +1,6 @@
 ---
 title: Stats
-description: Show a value or a scoped aggregate with a comparison, range picker, sparkline, target or link to the underlying records.
+description: Show a value or a scoped aggregate with a comparison, sparkline or link to the underlying records.
 type: reference
 related:
   - widgets
@@ -30,7 +30,6 @@ A stats overview shows labelled figures side by side.
 | Aggregate | `sum`, `avg`, `min`, `max` | `Sum`, `Avg`, `Min`, `Max` | Aggregates a numeric column. |
 | Label | `label` | `Label` | Overrides the plural model or column label. |
 | Comparison | `compare_previous` | `ComparePrevious` | Compares consecutive periods on a date column. |
-| Range picker | `ranges` | `Ranges` | Offers [periods](#ranges). |
 | Currency | `money` | `Money` | Uses an ISO 4217 code. |
 | Locale | `locale` | `Locale` | Overrides number formatting with a BCP 47 tag. |
 | Moments | `Formatted::date`, `date_time`, `time`, `since` | `widgets.Date`, `DateTime`, `Time`, `Since` | Shows local or relative time. |
@@ -39,10 +38,8 @@ A stats overview shows labelled figures side by side.
 | Description | `description`, `description_icon` | `Description`, `DescriptionIcon` | Adds context below the figure. |
 | Placeholder | `description_value` | `DescriptionValue` | Replaces `:name` with a formatted value. |
 | Sparkline | `chart` | `Chart` | Connects two or more points. |
-| Color | `color` | `Color` | Colors the description, sparkline and target bar. |
+| Color | `color` | `Color` | Colors the description and sparkline. |
 | Overrides | `description_color`, `chart_color` | `DescriptionColor`, `ChartColor` | Colors the description or line separately. |
-| Goal | `target` | `Target` | Fills a bar toward a positive target. |
-| Thresholds | `thresholds`, `lower_is_better` | `Thresholds`, `LowerIsBetter` | Colors the bar by percentage. |
 | Link | `url` | `URL` | Makes the card a link. |
 | Empty overview | `empty_state` | `EmptyState` | Replaces an overview without cards. |
 
@@ -102,19 +99,11 @@ With no records, sums return zero. Other numeric aggregates show a dash. Decimal
 
 ## Compare periods [#ranges]
 
-A zero or missing baseline hides the percentage change.
+Compare the last 30 days with the 30 days before them. A zero or missing baseline hides the percentage change.
 
 ::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/8]
 
 ::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/8]{meta='title="admin/widgets/stats.go"'}
-
-Offer :rust[`StatRange::days`, `StatRange::MonthToDate` and `StatRange::YearToDate`]:go[`schema.StatRangeDays`, `schema.StatRangeMonthToDate` and `schema.StatRangeYearToDate`]. Ranges require a comparison and must include its day count. Month and year comparisons start at midnight UTC and cover the same stretch of the preceding month or year.
-
-::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/ranges]
-
-::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/ranges]{meta='title="admin/widgets/stats.go"'}
-
-The selection (`shop-overview[range]=mtd`) reloads this widget alone. Stats share it and ignore unsupported ranges.
 
 ### Show the trend
 
@@ -127,20 +116,6 @@ A [trend](charts.md#trends) supplies one point per day. By default a compared st
 ::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/1]{meta='title="src/admin/widgets/shop_overview.rs"'}
 
 ::include[../../go/examples/shop/docs/widgets/stats/widgets/shop_overview.go#widgets/stats/1]{meta='title="admin/widgets/shop_overview.go"'}
-
-## Track a goal or limit [#targets]
-
-The bar stops at the target while the figure keeps its actual value.
-
-::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/targets]
-
-::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/targets]{meta='title="admin/widgets/stats.go"'}
-
-For a limit, the preset warns at 75% and signals danger at 100%.
-
-::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/target-colors]{meta='preview="A stat card labelled Shelves in use showing 88 of 100 above a nearly full bar."'}
-
-::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/target-colors]{meta='title="admin/widgets/stats.go"'}
 
 ## Open the matching records
 

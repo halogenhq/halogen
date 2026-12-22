@@ -45,10 +45,6 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             widget_scene(widgets::stats::money::stat()),
         ),
         (
-            "widgets/stats/target-colors",
-            widget_scene(widgets::stats::target_colors::stat()),
-        ),
-        (
             "widgets/stats/10",
             widget_scene(widgets::stats::icons::stat()),
         ),

@@ -1,6 +1,6 @@
 ---
 title: Profile
-description: Let users edit their details, verify an email change, confirm sensitive actions and delete their own accounts.
+description: Let users edit their details, verify an email change and confirm sensitive actions.
 type: how-to
 related:
   - users-and-access/login
@@ -24,7 +24,6 @@ Register a [schema page](../panels/pages.md) as the profile to give each signed-
 | Password check | `current_password` | `CurrentPassword` | Checks a supplied password against the signed-in user's hash. |
 | Address replacement | `email_change_verification` | `EmailChangeVerification` | Keeps the stored address until verification. |
 | Confirmation window | `password_confirmation` | `PasswordConfirmation` | Sets how long a confirmation lasts. |
-| Account closure | `account_deletion`, `account_deletion_for` | `AccountDeletion`, `AccountDeletionFor` | Enables deletion for everyone or for users a policy allows. |
 
 ## Edit account details
 
@@ -94,34 +93,8 @@ The default window is three hours for the same user in the same session. :rust[C
 
 ::include[../../go/examples/shop/docs/users-and-access/profile/password-confirmation/admin/panel.go#users-and-access/profile/password-confirmation-2]{meta='title="admin/panel.go"'}
 
-A user gets five attempts per minute from one network. A correct answer clears that count. Wrong answers also count toward the [network limit](login.md#limit-failed-logins). Listen for `PasswordConfirmed` and `PasswordConfirmationFailed` in :rust[`halogen::events`]:go[`accounts`].
+A user gets five attempts per minute from one network. A correct answer clears that count. Wrong answers count against a separate network limit set by the [login rate](login.md#limit-failed-logins). Listen for `PasswordConfirmed` and `PasswordConfirmationFailed` in :rust[`halogen::events`]:go[`accounts`].
 
 ::include[../../rust/examples/shop/docs/users-and-access/tests/samples/profile.rs#users-and-access/profile/password-confirmation-3]{meta='title="tests/accounts.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/profile/password-confirmation/admin/password_test.go#users-and-access/profile/password-confirmation-3]{meta='title="admin/password_test.go"'}
-
-## Delete the account
-
-:::warning
-Deleting an account also removes records whose foreign keys cascade on deletion. Review those relationships before enabling this option.
-:::
-
-:::rust
-Implement `HasAccountDeletion::delete_account` on the user.
-:::
-
-::include[../../rust/examples/shop/src/models/user.rs#users-and-access/profile/delete-account]{meta='title="src/models/user.rs"'}
-
-:::go
-Use `OnAccountDeletion` for cleanup before `model.Delete`. Enable deletion on the same panel.
-:::
-
-Restrict deletion to staff so admins must arrange a handover.
-
-::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/delete-account-panel]{meta='title="src/admin/mod.rs"'}
-
-::include[../../go/examples/shop/docs/users-and-access/profile/admin/panel.go#users-and-access/profile/delete-account-panel]{meta='title="admin/panel.go"'}
-
-Deletion requires a profile and recent confirmation. A denied user sees the reason in place of the button. A direct request returns `403`. Impersonators can't delete the account.
-
-The panel dispatches `AccountDeleted` and deletes the user in one transaction. It then ends the session and returns to login.

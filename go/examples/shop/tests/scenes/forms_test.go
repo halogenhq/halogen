@@ -73,8 +73,6 @@ func TestFormSamplesWithoutPreviewsBoot(t *testing.T) {
 		"forms/select/18":                                      order(selects.CarrierDeliversForm),
 		"forms/select/19":                                      order(selects.CustomerNotFoundForm),
 		"forms/select/20":                                      customer(selects.CountryAboveForm),
-		"forms/select/preferred":                               customer(selects.LeadingCountriesForm),
-		"forms/select/time-zone":                               member(selects.TimeZoneForm),
 		"forms/text-input/textarea-4":                          order(textarea.GrowingNotes),
 		"forms/text-input/textarea-6":                          order(textarea.PackingNotes),
 		"forms/text-input/textarea-7":                          order(textarea.TrimmedNotes),

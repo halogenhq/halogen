@@ -259,7 +259,7 @@ pub fn resource(args: TokenStream, item: TokenStream) -> TokenStream {
 /// }
 /// ```
 ///
-/// Read [Schema pages](https://halogenhq.dev/rust/docs/0.x/pages/schema-pages) for the arguments and
+/// Read [Schema pages](https://halogenhq.dev/rust/docs/0.x/panels/pages#schema-pages) for the arguments and
 /// the hooks.
 #[proc_macro_attribute]
 pub fn page(args: TokenStream, item: TokenStream) -> TokenStream {
@@ -373,7 +373,7 @@ fn rejected(error: syn::Error, item: proc_macro2::TokenStream) -> proc_macro2::T
 /// It also writes the queued actions' job and batch callback, `DatabaseNotificationQueuedRun`
 /// and `DatabaseNotificationQueuedRunFinished` for this model, which carry the user and tell them
 /// how the run went. Read
-/// [Database notifications](https://halogenhq.dev/rust/docs/0.x/notifications/database).
+/// [Database notifications](https://halogenhq.dev/rust/docs/0.x/panels/notifications#database).
 #[proc_macro_derive(DatabaseNotificationStore, attributes(database_notification))]
 pub fn database_notification_store(item: TokenStream) -> TokenStream {
     database_notification::expand(item.into())
@@ -403,7 +403,7 @@ pub fn activity_log_store(item: TokenStream) -> TokenStream {
 ///
 /// `user` is the panel's user model, `crate::models::User` by default, and `search` the user's
 /// columns that the mention picker searches, `[User::name]` by default. Read
-/// [Discussions](https://halogenhq.dev/rust/docs/0.x/realtime/discussions).
+/// [Discussions](https://halogenhq.dev/rust/docs/0.x/panels/collaboration#discussions).
 #[proc_macro_derive(DiscussionStore, attributes(discussion))]
 pub fn discussion_store(item: TokenStream) -> TokenStream {
     discussion::expand(item.into())
@@ -416,7 +416,7 @@ pub fn discussion_store(item: TokenStream) -> TokenStream {
 /// document, whose state a write replaces only at the version it read, so that no update is lost.
 /// `#[derive(halogen::CollaborationDraftStore)]` goes after
 /// `#[model(table = "halogen_collaboration_drafts")]` and takes no attribute. Read
-/// [Collaborative editing](https://halogenhq.dev/rust/docs/0.x/realtime/collaborative-editing).
+/// [Collaborative editing](https://halogenhq.dev/rust/docs/0.x/panels/collaboration#collaborative-editing).
 #[proc_macro_derive(CollaborationDraftStore)]
 pub fn collaboration_draft_store(item: TokenStream) -> TokenStream {
     collaboration_draft::expand(item.into())

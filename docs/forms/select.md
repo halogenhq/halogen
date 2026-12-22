@@ -29,8 +29,6 @@ See [Field basics](field-basics.md) for shared options and [Setter grammar](sett
 | Yes and no | `boolean` | `Boolean` | Offer both states of a boolean. |
 | Dependent choices | `options_with` | `OptionsFunc` | Reload from [other fields](expressions.md#dependent-options). |
 | Server search | `search_results_with`, `option_label_with` | `SearchResultsFunc`, `OptionLabelsFunc` | Find matches and resolve stored values. |
-| Standard codes | `Select::time_zone`, `Select::country`, `Select::currency`, `Select::language` | `NewTimeZoneSelect`, `NewCountrySelect`, `NewCurrencySelect`, `NewLanguageSelect` | Offer time zones, countries, currencies or languages. |
-| Code lists | `only`, `preferred` | `Only`, `Preferred` | Restrict accepted codes or put favourites first. |
 | List column | `multiple`, `min_items`, `max_items` | `Multiple`, `MinItems`, `MaxItems` | Declare multiple selection explicitly and bound the count. |
 | Order | `reorderable` | `Reorderable` | Save the order the user chooses. |
 | Request limit | `max_items_for_processing`, `without_max_items_for_processing` | `MaxItemsForProcessing`, `WithoutMaxItemsForProcessing` | Change or remove the 500-value processing limit. |
@@ -78,31 +76,6 @@ Use `form.Option` for each pair and `form.NewOptionGroup` for a labelled group.
 ::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/10]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/select/admin/order_forms.go#forms/select/10]{meta='title="admin/order_forms.go"'}
-
-</details>
-
-### Codes of a standard
-
-A country select stores `VN`, a currency select `VND`, a language select a BCP 47 tag and a time zone select an IANA identifier. Use the ordinary choices above for custom values.
-
-<details>
-<summary>Time zones, countries and preferred codes</summary>
-
-::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/time-zone]
-
-::include[../../go/examples/shop/docs/forms/select/admin/team_forms.go#forms/select/time-zone]{meta='title="admin/team_forms.go"'}
-
-::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/country]{meta='preview="A required Country select showing United States."'}
-
-::include[../../go/examples/shop/docs/forms/select/admin/customer_forms.go#forms/select/country]{meta='title="admin/customer_forms.go"'}
-
-::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/only]{meta='preview="A Locale select showing Spanish."'}
-
-::include[../../go/examples/shop/docs/forms/select/admin/team_forms.go#forms/select/only]{meta='title="admin/team_forms.go"'}
-
-::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/preferred]
-
-::include[../../go/examples/shop/docs/forms/select/admin/customer_forms.go#forms/select/preferred]{meta='title="admin/customer_forms.go"'}
 
 </details>
 

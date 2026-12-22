@@ -18,11 +18,11 @@ Paths below start at the panel unless they begin with `/`. Use the session and s
 | Method | Path and result |
 |---|---|
 | GET | Panel home, `activity`, `global-search?search=…`, `manifest.webmanifest`, `lang/{locale}.js`, `/vendor/halogen-{renderer}/{path}` or `ready` (`204` or `503`) |
-| GET, POST | `login`, `login/passkey`, `forgot-password`, `register`, `verify-email`, `confirm-password` |
-| GET | `reset-password/{token}`, `auth/{provider}/redirect`, `auth/{provider}/callback`, `email-change/verify`, `email-change/revert`, `impersonation/{user}`, `/.well-known/passkey-endpoints` |
+| GET, POST | `login`, `forgot-password`, `register`, `verify-email`, `confirm-password` |
+| GET | `reset-password/{token}`, `auth/{provider}/redirect`, `auth/{provider}/callback`, `email-change/verify`, `email-change/revert`, `impersonation/{user}` |
 | PUT | `locale`, `password` |
 | POST | `reset-password`, `confirm-password/codes`, `logout`, `access-tokens`, `broadcasting/auth`, `csp-reports`, `user-menu/actions/{action}`, `tenant-menu/actions/{action}` |
-| DELETE | Profile path, `impersonation`, `access-tokens/{id}`, `ai-clients/{id}`, `queued-runs/{id}` |
+| DELETE | `impersonation`, `access-tokens/{id}`, `ai-clients/{id}`, `queued-runs/{id}` |
 | PATCH, DELETE | Mark read or remove `database-notifications` together or by `/{id}` |
 
 Under `multi-factor-authentication`, GET and POST `challenge`. GET `set-up`, `app/create` or `passkeys/create`. POST `challenge/codes`, `app/recovery-codes`, `email/codes`, `passkeys` or `{provider}/actions/{action}`. POST or DELETE `app` and `email`. DELETE `passkeys/{id}`.
@@ -118,11 +118,14 @@ Defaults count attempts per minute. A network is an IPv4 address or IPv6 `/64`.
 |---|---|
 | Upload, global search, live validation | 60 per user, guest validation by network |
 | Discussion posts, exports, imports | 30, 10 and 5 per user respectively |
-| Failed login, confirmation, second-factor challenge | Five. Login also counts failures across the network. |
-| Registration, password reset request or submission | Two per network |
+| Failed login | Five per network and five per login on that network. |
+| Confirmation | Five attempts per user on a network and five failures across that network. |
+| Second-factor challenge | Five per user |
+| Registration | Two per network and two per login |
+| Password reset | Two requests and two submissions per network. Submissions also allow two per email address. |
 | Verification email, change request, emailed code | Two per user |
 | Email change links, impersonation | Six per user and network |
 | Readiness | Six per network |
-| Passkey options and endpoints, CSP reports | 60 per network. Reports allow 64 KiB. |
+| CSP reports | 60 per network. Reports allow 64 KiB. |
 | MCP | 600 per network, 4 MiB per body |
 | OAuth metadata, token, revocation | 60 per network, token also 60 per client. Registration allows ten per network. OAuth bodies allow 64 KiB. |

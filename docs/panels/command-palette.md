@@ -51,7 +51,7 @@ Bind `S` to the shipping action on the focused row. The shortcut uses the button
 | Primary modifier | `KeyBinding::primary` | `Primary` | Requires Command on Apple devices or Control elsewhere. |
 | Other modifiers | `alt`, `shift` | `Alt`, `Shift` | Requires the selected modifiers together. |
 
-Give each action on a page a distinct binding. Boot checks list headers and rows together, then Create, Edit and View separately. Leave `?` and the primary combinations with `K`, `J`, `B` and `S` free. An action of a View or Edit page also leaves bare `J` and `K` to record navigation, unless its resource turns that off.
+Give each action on a page a distinct binding. Boot checks list headers and rows together, then Create, Edit and View separately. Leave `?` and the primary combinations with `K`, `J`, `B` and `S` free.
 
 ## Keyboard shortcuts
 
@@ -64,7 +64,6 @@ Press `?` to inspect bindings or disable single-character shortcuts. Bare keys p
 | Assistant | `Cmd+J` or `Ctrl+J` | Opens, focuses or closes the composer. |
 | Composer | `Enter`, `Shift+Enter`, `Escape` | Sends, inserts a line break or returns to the page. |
 | Create or Edit | `Cmd+S` or `Ctrl+S` | Saves the form. |
-| Edit or View | `J`, `K` | Opens the next or the previous record of the list that the page was opened from. A resource that turns off [record navigation](../resources/pages.md#move-through-the-list) leaves the keys to its actions. |
 | Table | Up, Down, Home, End | Moves between rows or to either end. |
 | Row | `Enter`, Space, `x` | Opens the record or toggles selection. Use `x` from a row button. |
 | Reordering | Space or `Enter`, arrows, Home, End, `Escape` | Picks up or drops, moves, jumps to an end or cancels. |

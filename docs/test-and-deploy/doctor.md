@@ -76,9 +76,9 @@ Enable the panel's readiness route for the load balancer.
 | Span | Work |
 |---|---|
 | `halogen.authorize` | Policy and action checks |
-| `halogen.validate` | Form rules and imported rows |
-| `halogen.write` | Changes, deletes and action handlers |
-| `halogen.query` | Record reads, counts and export batches |
+| `halogen.validate` | Form rules:rust[ and imported rows] |
+| `halogen.write` | Changes:rust[, including reorders], deletes and action handlers |
+| `halogen.query` | Record reads and counts:rust[, global search and export batches] |
 
 ### Follow a security event
 

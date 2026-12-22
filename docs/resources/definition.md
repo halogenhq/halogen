@@ -28,7 +28,6 @@ A resource binds one record source to a policy and declares how people and clien
 | [Access](../users-and-access/authorization.md) | `policy`, `user` | `Policy`, `For` | Use the panel's user type. |
 | [Scope](../users-and-access/authorization.md) | `query`, `scoped_query` | `QueryFunc`, `ScopedQuery` | Narrow reads and reuse the restriction in your own queries. |
 | [Pages](pages.md) | `table`, `form`, `infolist` | `Table`, `Form`, `Infolist` | List records, edit fields and choose what View shows. |
-| [Record navigation](pages.md#move-through-the-list) | `without_record_navigation` | `WithoutRecordNavigation` | Hide previous and next records on View and Edit. |
 | [Extra input](../forms/field-basics.md) | `input` | `FormWithExtra` | Pass values outside the model to hooks. |
 | Validation | `rules` | `RulesFunc` | Add rules for the user or record. |
 | Row actions | `record_actions` | `RecordActions` | Replace the Edit and Delete menu. |
@@ -57,7 +56,7 @@ Start with `halogen.For[U]()` and build the resource with the panel's user type.
 Read `Labels()` for the slug and labels. Omit individual routes with `WithoutCreatePage`, `WithoutEditPage` or `WithoutViewPage`. Remove actions that need those pages.
 :::
 
-A form needs a table. To [serve a resource without pages](../integrations/http-api.md#serve-a-resource-without-pages), omit both. Provide a :rust[`representation`]:go[`Representation`] for reads and :rust[`input`]:go[`Input`] for writes.
+:rust[Declare both `form` and `table` for a model resource with pages.]:go[A form needs a table. You can declare a table alone for a list.] To [serve a resource without pages](../integrations/http-api.md#serve-a-resource-without-pages), omit both. Provide a :rust[`representation`]:go[`Representation`] for reads and :rust[`input`]:go[`Input`] for writes.
 
 ## Choose what to configure
 

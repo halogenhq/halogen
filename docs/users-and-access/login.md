@@ -39,11 +39,11 @@ The panel emits `LoginFailed`, `Lockout`, `LoggedIn` and `LoggedOut` in :rust[`h
 
 By default the panel allows five failures per minute from an IPv4 address or IPv6 `/64`. Behind a load balancer, configure trusted proxies so :rust[`request.ip()`]:go[`r.IP()`] reports the client address.
 
-A separate fixed limit allows five failures per minute for one login on that network. Case and accents don't distinguish logins. A successful login clears the pair's failures and leaves the network count intact. A refused passkey counts against the network alone. Over either limit the form shows the wait immediately.
+A separate fixed limit allows five failures per minute for one login on that network. Case and accents don't distinguish logins. A successful login clears the pair's failures and leaves the network count intact. Over either limit the form shows the wait immediately.
 
 ## Set a minimum response time [#make-every-attempt-take-as-long]
 
-Use at least one millisecond. Choose a budget above the slowest password check including user queries. The same budget applies to passkey sign-in and [reset link requests](registration.md#password-reset). An attempt that overruns the budget finishes normally and logs a warning.
+Use at least one millisecond. Choose a budget above the slowest password check including user queries. The same budget applies to [reset link requests](registration.md#password-reset). An attempt that overruns the budget finishes normally and logs a warning.
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/login.rs#users-and-access/login/2]{meta='title="src/admin/mod.rs"'}
 

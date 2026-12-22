@@ -63,10 +63,6 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             preview!(table: Order, OrderPolicy, tables_columns::text_column::text_formatting::locale::table),
         ),
         (
-            "tables/text-column/text-formatting-country-name",
-            preview!(table: Customer, CustomerPolicy, tables_columns::text_column::text_formatting::country_name::table),
-        ),
-        (
             "tables/text-column/text-formatting-18",
             preview!(table: Product, ProductPolicy, tables_columns::text_column::text_formatting::list::table),
         ),

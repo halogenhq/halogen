@@ -14,8 +14,6 @@ import (
 	"shop/database/factories"
 	managers "shop/docs/resources/relation-managers/admin"
 	badge "shop/docs/resources/relation-managers/badge"
-	notes "shop/docs/resources/relation-managers/notes/admin"
-	purchases "shop/docs/resources/relation-managers/purchases"
 	shipping "shop/docs/resources/relation-managers/shipping"
 	"shop/models"
 	"shop/policies"
@@ -42,11 +40,6 @@ func TestTheSuppliersManagerBoots(t *testing.T) {
 func TestTheShippingAndCountingManagersBoot(t *testing.T) {
 	serve(t, customers(shipping.OrdersManager()), shop.Orders(), shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags())
 	serve(t, customers(badge.OrdersManager()), shop.Orders(), shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags())
-}
-
-func TestTheNotesAndPurchasesManagersBoot(t *testing.T) {
-	serve(t, notes.Suppliers(), notes.Notes())
-	serve(t, customers(purchases.ItemsManager()), shop.Orders(), shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags())
 }
 
 func customers(manager halogen.RelationManagerItem) *Resource[models.Customer] {

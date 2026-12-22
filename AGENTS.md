@@ -44,7 +44,7 @@ One root per toolchain, beside the neutral files that they all read where they l
 | `packages/core` | `@halogenhq/core`: the types generated from the contract, the logic that every renderer runs, the registry, the custom elements' contract, the design tokens' CSS and the `en` catalog |
 | `packages/react` | `@halogenhq/react`: pages, layouts, components, hooks, and the generators' stubs in `stubs/` |
 | `packages/conformance` | `@halogenhq/conformance`: the suites that a renderer passes, over the corpus and the element fixtures |
-| `docs` | What halogenhq.dev renders: the `rust/` and `go/` pages, with the same slugs and headings, and `shared/`, which names neither language (D63). `go/known-missing.json` lists the Rust pages with no Go page yet |
+| `docs` | Pages in `docs/<section>` render for both languages through `scripts/docs-pages.mjs`. `docs/shared` covers renderer contracts. `docs/known-missing.json` tracks language coverage. |
 | `roadmap` | The roadmap, the phases' specs, the decisions, the research and the spikes' records |
 | `.agents/skills`, `rust/.agents/skills`, `go/.agents/skills` | The [skills](#skills): Halogen's at the root, each framework's in its language's directory |
 | `.claude/references` | Clones of the reference repositories, ignored by git |
@@ -58,7 +58,8 @@ Cargo runs in `rust/`, Go in each module's directory, npm at the root. These rep
 | Rust's format and lints | `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros --features laravel-rust/database-postgres`, `cargo machete`, `cargo deny check` |
 | Rust's tests | `cargo test -p halogen --test parity`, `cargo test -p halogen-schema --test contract`, or any crate's. CI runs them with cargo-nextest. The compile-fail cases expect the errors of the toolchain that `rust-toolchain.toml` pins |
 | The Rust Forge | `DATABASE_URL=postgres://.. cargo test -p halogen-demo --test posts`, one test crate for each area, and `--test conformance` for the HTTP cases. Another engine takes its feature (`--no-default-features --features mysql` or `sqlite`) |
-| Rust Shop and the docs' samples | `cargo test -p halogen-shop`, `cargo test --manifest-path examples/shop/docs/<section>/Cargo.toml` and, for the pages themselves, `cargo test -p halogen-shop --test docs_pages` |
+| Rust Shop and the docs' samples | `cargo test -p halogen-shop` and `cargo test --manifest-path examples/shop/docs/<group>/Cargo.toml` |
+| Docs pages | `npm run test:docs` at the repository root checks both renderings against both Shops |
 | Go's format and lints | `gofmt -l .`, `go tool -modfile=<path to go/tools/go.mod> golangci-lint run ./...` (`go/.golangci.yml`), the same with `govulncheck ./...`, and `go mod tidy -diff`, in each of the four modules |
 | Go's tests | `go test ./...` in `go/`, with no database, and `go test -tags halogen_dev_mcp ./console` for `halogen:mcp`. A local `go.work` over the modules is fine and never committed |
 | The Go Forge | `DATABASE_URL='sqlite::memory:' go test ./...` in `go/examples/demo`, then in `plugins/redirects`. A server engine takes its URL. `go test ./tests/conformance` runs the HTTP cases |

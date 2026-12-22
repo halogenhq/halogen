@@ -66,13 +66,3 @@ func NamedManual(p *models.Product) *form.FileUpload {
 }
 
 //#endregion forms/file-upload/6
-
-//#region forms/file-upload/8
-
-// KeptManual outlives its product: the confirmation emails of past orders
-// link to it.
-func KeptManual(p *models.Product) *form.FileUpload {
-	return form.NewFileUpload(&p.Manual).WithoutDeletingFilesWithRecord()
-}
-
-//#endregion forms/file-upload/8

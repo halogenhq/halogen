@@ -1,6 +1,6 @@
 ---
 title: Multi-factor authentication
-description: Offer authenticator codes, email codes and passkeys, require enrollment by role and let users sign in with a passkey.
+description: Offer authenticator codes, email codes and passkeys as second factors and require enrollment by role.
 type: how-to
 related:
   - users-and-access/profile
@@ -26,7 +26,6 @@ Give Shop's team a choice of second factors and require admins to enroll.
 | Replacement | `without_recovery_code_regeneration` | `WithoutRecoveryCodeRegeneration` | Removes the button to replace recovery codes. |
 | Email | `email`, `code_expiry` | `Email`, `CodeExpiry` | Offers emailed codes valid for four minutes by default. |
 | Passkeys | `passkeys` | `Passkeys` | Lets users enroll devices on their profile. |
-| Passwordless login | `passkey_login` | `PasskeyLogin` | Offers passkeys on the login page. |
 | Custom factor | `provider` | `Provider` | Adds a provider to the configuration. |
 | Panel extension | `multi_factor_authentication_provider` | `MultiFactorAuthenticationProvider` | Adds a provider directly to the panel. |
 
@@ -76,21 +75,11 @@ Email codes have six digits. Run a [queue worker](../test-and-deploy/workers.md)
 
 ## Offer passkeys
 
-:rust[Keep the default `passkeys` feature enabled.] Set `APP_URL` to the origin where users enroll, over HTTPS or on localhost. The browser has five minutes to finish registration or sign-in. Each challenge accepts one answer.
+:rust[Keep the default `passkeys` feature enabled.] Set `APP_URL` to the origin where users enroll, over HTTPS or on localhost. The browser has five minutes to finish enrollment or a second-factor challenge. Each challenge accepts one answer.
 
 :::warning
 Moving the panel to another host can leave users unable to use enrolled passkeys. Arrange another sign-in method before the move.
 :::
-
-### Sign in with a passkey [#sign-in-with-a-passkey]
-
-Enable both passkeys and the panel's own login page before offering **Sign in with a passkey**.
-
-::include[../../rust/examples/shop/docs/users-and-access/src/mfa.rs#users-and-access/mfa/passkey-login]{meta='title="src/admin/mod.rs"'}
-
-::include[../../go/examples/shop/docs/users-and-access/mfa/passkeylogin/panel.go#users-and-access/mfa/passkey-login]{meta='title="admin/panel.go"'}
-
-The device verifies the user. A successful sign-in skips the password and second challenge. [Login limits](login.md#limit-failed-logins) and the timebox still apply. Password managers discover the management page through `/.well-known/passkey-endpoints`.
 
 ## Add a provider of your own
 

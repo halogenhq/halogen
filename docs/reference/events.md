@@ -27,7 +27,6 @@ Listen to :rust[`halogen::events`]:go[events in `halogenhq.dev/halogen`] for wor
 | `RecordCreated` | Create, with values from `null` |
 | `RecordUpdated` | Changed Edit or record page values, restore or reorder |
 | `RecordDeleted` | Trash or permanent deletion |
-| `FilesNotDeleted` | File paths left behind after deletion commits |
 | `ActionRan` | Record action |
 | `BulkActionRan` | Each processed record, excluding skips:go[. `Batch` identifies the run] |
 | `PageSaved` | Schema page changes since mount |
@@ -95,7 +94,6 @@ Each includes the panel. Failed logins, lockouts, denials and failed imports log
 | `ImpersonationStopped` | Return | :rust[`impersonated`]:go[`Impersonated`] | info |
 | `PasswordConfirmed` | Confirmation | :rust[`ip`]:go[`IP`] | info |
 | `PasswordConfirmationFailed` | Refusal | :rust[`ip`]:go[`IP`] | warn |
-| `AccountDeleted` | Self-deletion | :rust[`ip`]:go[`IP`] | warn |
 
 ## Realtime events
 

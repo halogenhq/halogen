@@ -31,9 +31,8 @@ Give staff a recognizable mark in the sidebar, the browser tab and the installed
 | Initial mode | `default_theme_mode` | `DefaultThemeMode` | Follows the system unless set. |
 | Fixed mode | `without_dark_mode`, `force_dark_mode` | `WithoutDarkMode`, `ForceDarkMode` | Locks the panel to light or dark. |
 | Hide choice | `without_theme_switcher` | `WithoutThemeSwitcher` | Removes the switcher. |
-| Environment | `environment_indicator`, `environment_indicator_with` | `EnvironmentIndicator`, `EnvironmentIndicatorFunc` | Marks nonproduction environments or picks a label and color per environment. |
 
-Set the environment badge color with :rust[`color`]:go[`Color`]. Give the browser color a dark variant with :rust[`dark`]:go[`Dark`]. Supply a font stylesheet with :rust[`url`]:go[`URL`].
+Give the browser color a dark variant with :rust[`dark`]:go[`Dark`]. Supply a font stylesheet with :rust[`url`]:go[`URL`].
 
 ::include[../../rust/examples/shop/docs/panels/src/branding.rs#panels/branding/2]{meta='title="src/admin/mod.rs"'}
 
@@ -44,14 +43,6 @@ Compact density reduces the gaps between controls. The initial mode applies unti
 ::include[../../rust/examples/shop/docs/panels/src/branding.rs#panels/branding/3]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/branding/dark/panel.go#panels/branding/3]{meta='title="admin/panel.go"'}
-
-## Mark the environment
-
-Hide the indicator locally and give the live store a danger badge.
-
-::include[../../rust/examples/shop/docs/panels/src/branding.rs#panels/branding/environment]{meta='title="src/admin/mod.rs"'}
-
-::include[../../go/examples/shop/docs/panels/branding/environment/panel.go#panels/branding/environment]{meta='title="admin/panel.go"'}
 
 ## Colors
 

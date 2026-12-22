@@ -1,6 +1,6 @@
 ---
 title: Resource pages
-description: Configure list actions, redirects, section saves, read-only views, record navigation and modal forms.
+description: Configure list actions, redirects, section saves, read-only views and modal forms.
 type: how-to
 related:
   - resources/definition
@@ -111,7 +111,7 @@ Create opens Edit by default. Unavailable destinations fall back to Edit, View, 
 
 ### Return to the list
 
-Edit stays open by default. If a save returns you to Edit or View, press `J` to [continue through the list](#move-through-the-list).
+Edit stays open by default. Choose the list as the destination after a save on one resource or across the panel.
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/pages/edit-page-1]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -182,22 +182,6 @@ Open View in a modal with :rust[`add_with` and `in_modal`]:go[`NewViewAction` an
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/pages/view-page-5]{meta='title="src/admin/resources/categories.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/pages/view-page/admin/categories.go#resources/pages/view-page-5]{meta='title="admin/categories.go"'}
-
-## Move through the list
-
-Open an order from **Pending**. On View or Edit, choose **Next record** (`J`) or **Previous record** (`K`) in the header. Navigation continues across pages.
-
-The [`list` query parameter](../shared/records.md#links-to-a-lists-records) preserves the tab, search, filters, grouping, sort and [lens](lenses.md) across reloads and shared links. Without it, or on a [record store](record-stores.md), neither button appears.
-
-Halogen loads neighbours after the page opens, using the reader's tenant, scope and :rust[`view_any`]:go[`ViewAny`] permission. View skips records the reader cannot view. Edit skips those they cannot update. Each direction stops after 100 consecutive denials.
-
-The header shows a position like **2 of 40**. It hides the total, then the position, as each exceeds 10,000 or the table's lower :rust[`count_limit`]:go[`CountLimit`]. With a column sort, an order leaving **Pending** loses its position but keeps its neighbours. Named sorts and relevance searches cover the first 1,000 records.
-
-Use :rust[`without_record_navigation`]:go[`WithoutRecordNavigation`] when staff handle one customer per call. This frees `J` and `K` for actions.
-
-::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/pages/view-page-without-record-navigation]{meta='title="src/admin/resources/customers.rs"'}
-
-::include[../../go/examples/shop/docs/resources/pages/view-page/customers/customers.go#resources/pages/view-page-without-record-navigation]{meta='title="admin/customers.go"'}
 
 ## Simple resources
 

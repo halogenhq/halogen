@@ -19,7 +19,7 @@ Use the same Halogen release for the backend, renderer and frontend packages. Be
 | 0.3 and 0.2 | 0.3 | Ended |
 | 0.1 | 0.2 | Ended |
 
-Each Halogen minor targets one Laravel minor. Check the version your application resolves. Moving to Laravel 0.5 requires Halogen 0.6. A compatible Laravel patch needs no Halogen release.
+Each Halogen minor targets one Laravel minor. Check the version your application resolves. A compatible Laravel patch needs no Halogen release.
 
 A Halogen patch can add compatible features and optional fields to types that supply defaults. Use named fields and defaults when constructing them. A pre-1.0 minor can change public APIs without aliases. Read the upgrade guide before switching lines.
 

@@ -32,7 +32,6 @@ See [Field basics](field-basics.md) for shared options and [Setter grammar](sett
 | Storage | `file_attachments_disk`, `file_attachments_directory` | `FileAttachmentsDisk`, `FileAttachmentsDirectory` | Choose the disk and directory for images. |
 | Visibility | `file_attachments_visibility` | `FileAttachmentsVisibility` | Choose public or signed image URLs. |
 | Limits | `file_attachments_accepted_file_types`, `file_attachments_max_size` | `FileAttachmentsAcceptedFileTypes`, `FileAttachmentsMaxSize` | Restrict image MIME types and size in KiB. |
-| Retention | `without_deleting_files_with_record` | `WithoutDeletingFilesWithRecord` | Keep attachments after permanent record deletion. |
 | Images | `resizable_images` | `ResizableImages` | Let users resize images in the document. |
 | Blocks | `custom_block` | `CustomBlock` | Register a block with its own configuration form. |
 | Mentions | `mentions` | `Mentions` | Search records and insert references. |
@@ -146,7 +145,6 @@ For a customer email, resolve merge tags for the recipient when rendering with :
 | Height | `min_height`, `max_height` | `MinHeight`, `MaxHeight` | Set the minimum and maximum heights. |
 | Storage | `file_attachments_disk`, `file_attachments_directory` | `FileAttachmentsDisk`, `FileAttachmentsDirectory` | Choose where uploaded images live. |
 | Limits | `file_attachments_accepted_file_types`, `file_attachments_max_size` | `FileAttachmentsAcceptedFileTypes`, `FileAttachmentsMaxSize` | Restrict image types and size in KiB. |
-| Retention | `without_deleting_files_with_record` | `WithoutDeletingFilesWithRecord` | Preserve images on permanent record deletion. |
 
 To display the formatted source, use :rust[`markdown`]:go[`Markdown`] on a text column or text entry.
 

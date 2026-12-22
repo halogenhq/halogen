@@ -1,6 +1,6 @@
 ---
-title: IconColumn, ImageColumn, ColorColumn and ProgressColumn
-description: Show values as icons, images, color swatches or progress bars.
+title: IconColumn, ImageColumn and ColorColumn
+description: Show values as icons, images or color swatches.
 type: reference
 related:
   - tables/column-basics
@@ -165,63 +165,3 @@ Supply a CSS color such as `#2563eb` or a list of colors.
 |---|---|---|---|
 | Clipboard | `copyable` | `Copyable` | Copy a swatch’s color value. |
 | Several colors | `wrap` | `Wrap` | Continue a list of swatches on another line. |
-
-## ProgressColumn [#progress-column]
-
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-1]{meta='title="src/admin/resources/products.rs" preview="A list of products with a sortable Stock column: 25 of 100 beside a quarter-full bar, and 64 of 100 beside a bar that is about two thirds full."'}
-
-::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/products.go#tables/icon-column/progress-column-1]{meta='title="admin/products.go"'}
-
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Maximum | `max_value`, `max`, `max_with` | `MaxValue`, `Max`, `MaxFunc` | Supply a positive constant, another column or a value per record. |
-| Bar color | `color`, `thresholds`, `lower_is_better` | `Color`, `Thresholds`, `LowerIsBetter` | Set a base color, color by percentage or warn as the bar fills. |
-| Missing value | `placeholder` | `Placeholder` | Show text for a missing number. |
-| Context | `description_with`, `tooltip_with` | `DescriptionFunc`, `TooltipFunc` | Calculate text below the bar or on hover and focus. |
-| Related values | `ProgressColumn::count`, `ProgressColumn::sum` | `NewCountProgressColumn`, `NewSumProgressColumn` | Measure a related count or sum. |
-
-### Choose a maximum
-
-Supply a number and a maximum. A zero or missing maximum shows the number alone. The bar stops at either end. Sorting and text use the actual value.
-
-:::rust
-::include[../../rust/examples/shop/tests/compile_fail/tables/icon_column/usage_2.rs#tables/icon-column/progress-column-2]{lang="rust,compile_fail" meta='title="src/admin/resources/products.rs"'}
-
-```text
-error[E0277]: a number modifier or constraint can't apply to a column of type `ProductStatus`
-```
-:::
-
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-3]
-
-::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/stock.go#tables/icon-column/progress-column-3]{meta='title="admin/products.go"'}
-
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-4]
-
-::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/stock.go#tables/icon-column/progress-column-4]{meta='title="admin/products.go"'}
-
-### Warn as a limit approaches [#thresholds]
-
-The highest threshold reached wins. With no custom colors, the bar starts in the primary color and uses the success color at capacity. For a quota, :rust[`lower_is_better`]:go[`LowerIsBetter`] switches to warning at 75% and danger at 100%.
-
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-5]{meta='preview="A Stock column with an amber bar beside 25 of 100 and a green bar beside 64 of 100."'}
-
-::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/stock.go#tables/icon-column/progress-column-5]{meta='title="admin/products.go"'}
-
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-6]
-
-::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/stock.go#tables/icon-column/progress-column-6]{meta='title="admin/products.go"'}
-
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-7]{meta='preview="A Stock column with Running low under the bar of 25 of 100, and no text under the bar of 64 of 100."'}
-
-::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/stock.go#tables/icon-column/progress-column-7]{meta='title="admin/products.go"'}
-
-### Measure related records
-
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-8]{meta='preview="Customers with a Loyalty column: 7 of 10 for Ethan Carter and 1 of 10 for Poppy Turner, each beside its bar."'}
-
-::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/stock.go#tables/icon-column/progress-column-8]{meta='title="admin/customers.go"'}
-
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-9]
-
-::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/stock.go#tables/icon-column/progress-column-9]{meta='title="admin/customers.go"'}

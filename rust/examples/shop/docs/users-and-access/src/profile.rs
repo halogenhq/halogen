@@ -88,40 +88,6 @@ pub mod generate_account_page_2 {
     //#endregion users-and-access/profile/3
 }
 
-pub mod delete_the_account {
-    //#region users-and-access/profile/delete-account-panel
-    use halogen::{Panel, ability};
-    use halogen_react::React;
-    use laravel::auth::{Access, policy};
-
-    use crate::admin::pages::ProfilePage;
-    use crate::models::User;
-    use crate::policies::AdminPolicy;
-
-    pub struct AccountPolicy;
-
-    #[policy]
-    impl AccountPolicy {
-        /// The staff leave on their own, and an admin's account closes once another admin
-        /// takes the catalog over.
-        pub fn delete_own_account(user: &User) -> Access {
-            if user.is_admin() {
-                Access::deny("Ask another admin to close your account.")
-            } else {
-                Access::allow()
-            }
-        }
-    }
-
-    pub fn panel() -> Panel<User> {
-        Panel::new(AdminPolicy::view_panel)
-            .renderer::<React>()
-            .profile::<ProfilePage>()
-            .account_deletion_for(ability!(AccountPolicy::delete_own_account))
-    }
-    //#endregion users-and-access/profile/delete-account-panel
-}
-
 pub mod enable_flow_model_contract {
     //#region users-and-access/profile/email-change-1
     use halogen::Panel;

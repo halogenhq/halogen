@@ -82,7 +82,6 @@ Every renderer sets the same [hooks](https://github.com/halogenhq/halogen/blob/m
 | `data-halogen-density` | Density scope on a layout or table | `comfortable` or `compact` | |
 | `data-halogen-sidebar` | Sidebar docked beside the page or open over it | Empty | `expanded`, `collapsed` |
 | `data-halogen-topbar` | Bar above the page | Empty | |
-| `data-halogen-environment` | Mark of the application's environment: the line along the top of the window, or the badge that names it | `line` or `badge` | |
 | `data-halogen-navigation` | Navigation in the sidebar or topbar | Empty | |
 | `data-halogen-navigation-group` | Group of navigation items | Empty | `expanded`, `collapsed` in the sidebar |
 | `data-halogen-navigation-item` | Navigation item at any level | Empty | `active`, `inactive` |
@@ -100,7 +99,7 @@ Every renderer sets the same [hooks](https://github.com/halogenhq/halogen/blob/m
 | `data-halogen-sheet` | Panel over the page, such as an action slide-over, notifications or filters on a phone | Empty | |
 | `data-halogen-button` | Action trigger or panel button | `solid`, `outline`, `link`, `icon` or `badge` | |
 | `data-halogen-badge` | Column or entry badge, status badge or tab count | Empty | |
-| `data-halogen-color` | Color on the same element as a button, badge, toast or environment line hook | `primary`, `gray`, `success`, `warning`, `danger`, `info` or `custom:<name>` | |
+| `data-halogen-color` | Color on the same element as a button, badge or toast hook | `primary`, `gray`, `success`, `warning`, `danger`, `info` or `custom:<name>` | |
 | `data-halogen-form` | Form grid | Empty | |
 | `data-halogen-field` | Wrapper around a field's label, control, helper text and error | Component name, such as `TextInput` or a custom field's name | `valid`, `invalid` |
 | `data-halogen-table` | List region with its controls and pagination | Empty | |

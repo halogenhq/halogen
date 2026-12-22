@@ -95,14 +95,6 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             preview!(infolist: Product, ProductPolicy, infolists::icon_entry::key_value_entry::value_label::infolist),
         ),
         (
-            "infolists/icon-entry/progress-entry-1",
-            preview!(infolist: Product, ProductPolicy, infolists::icon_entry::progress_entry::usage::infolist),
-        ),
-        (
-            "infolists/icon-entry/progress-entry-5",
-            preview!(infolist: Product, ProductPolicy, infolists::icon_entry::progress_entry::thresholds::infolist),
-        ),
-        (
             "infolists/repeatable-entry/1",
             infolist_scene::<infolists::repeatable_entry::usage::CustomerResource>(),
         ),

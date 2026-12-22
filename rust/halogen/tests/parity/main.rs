@@ -327,7 +327,7 @@ fn the_builders_build_every_case_of_the_corpus() {
     }
     assert!(
         failures.is_empty(),
-        "the builders no longer build the frozen corpus, whose files never change (see docs/rust/getting-started/compatibility.md): \
+        "the builders differ from the frozen corpus, whose files never change (see docs/shared/support-policy.md): \
          {failures:#?}"
     );
 }

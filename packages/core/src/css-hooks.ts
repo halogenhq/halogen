@@ -19,7 +19,7 @@ export const CHART_LABELS_HOOK = 'data-halogen-chart-labels';
 // The attribute that gives a part of `CSS_HOOKS` its state, such as a navigation item's `active`.
 export const HOOK_STATE = 'data-halogen-state';
 
-// The frozen CSS hooks (`docs/shared/css-hooks.md`): the `data-halogen-*` attributes that every renderer sets on the
+// The frozen CSS hooks (`docs/shared/design-tokens.md`): the `data-halogen-*` attributes that every renderer sets on the
 // parts a theme restyles, the same in each, which are all of a renderer's markup that a theme may select. A hook joins
 // in a minor release; a rename waits for a major, after a minor that sets both names.
 export const CSS_HOOKS = {

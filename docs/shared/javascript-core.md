@@ -59,8 +59,8 @@ Append the [export name](https://github.com/halogenhq/halogen/blob/main/packages
 
 | Area | Entries |
 |---|---|
-| Input | `form-session`, `number-input`, `codes`, `date-time`, `content-locales`, `upload`, `image`, `markdown`, `rich-content`, `stepper` |
-| Lists | `table`, `rows`, `filters`, `date-filter`, `query-builder`, `record-summaries`, `sortable`, `formatted-value`, `progress` |
+| Input | `form-session`, `number-input`, `date-time`, `content-locales`, `upload`, `image`, `markdown`, `rich-content`, `stepper` |
+| Lists | `table`, `rows`, `filters`, `date-filter`, `query-builder`, `record-summaries`, `sortable`, `formatted-value` |
 | Actions | `action-link`, `action-run`, `record-modal`, `import` |
 | Presentation | `grid`, `heading`, `page-cards`, `chart`, `side-panel`, `screens` |
 | Panel | `assistant`, `assistant-context`, `collaboration`, `database-notifications`, `discussions`, `realtime`, `multi-factor-authentication`, `tenant-menu` |

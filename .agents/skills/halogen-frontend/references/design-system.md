@@ -1,6 +1,6 @@
 # Tokens, patterns and themes
 
-The design system is CSS in `packages/core/css/` (D45), which every renderer shares. `docs/shared/design-tokens.md` and `docs/shared/css-hooks.md` are its public pages, so a change to a token or a hook is a change to them.
+Every renderer uses the CSS in `packages/core/css/` (D45). Document token changes in `docs/shared/design-tokens.md` and changes to public selectors under `#css-hooks` on that page.
 
 | File | What it holds |
 |---|---|
@@ -14,7 +14,7 @@ The design system is CSS in `packages/core/css/` (D45), which every renderer sha
 
 ## Tokens
 
-A size, a duration, a layer or a colour that a component needs is a token or a utility of the preset. An arbitrary value fails the lint. shadcn's names keep their meaning, so that the registry's primitives draw in Halogen's colours unedited.
+A size, a duration, a layer or a colour that a component needs is a token or a utility of the preset. shadcn's names keep their meaning, so that the registry's primitives draw in Halogen's colours unedited.
 
 `tokens.test.ts` checks the values in both themes and densities: 4.5:1 for text, 3:1 for a boundary, a ring and a chart's mark, a visible step between the dark surfaces, the targets and the page's padding. When it fails, change the token.
 
@@ -52,7 +52,7 @@ The layers are raised, sticky, shell, overlay and toast. What opens in the brows
 
 A theme, a plugin and the browser suite may select only the attributes in `packages/core/src/css-hooks.ts`: a part, its value and its `data-halogen-state`. Every renderer sets them alike, and `runCorpus` checks each.
 
-- A hook joins in a minor release, with its row in `docs/shared/css-hooks.md` and its name in the theme contract.
+- Add hooks in a minor release. Put each name in the theme contract and describe its selector in `docs/shared/design-tokens.md#css-hooks`.
 - A rename starts the theme contract's next version. From 1.0 it waits for a major release, after a minor one that sets both names.
 - `data-slot` and every other attribute are the renderer's own.
 

@@ -41,7 +41,6 @@ See [Entry basics](entry-basics.md) for shared options.
 | Hover and focus | `date_tooltip`, `date_time_tooltip`, `time_tooltip`, `since_tooltip` | `DateTooltip`, `DateTimeTooltip`, `TimeTooltip`, `SinceTooltip` | Adds another time format. |
 | Zone | `timezone` | `Timezone` | Converts timestamps to an IANA zone. |
 | Numbers | `numeric`, `money`, `locale` | `Numeric`, `Money`, `Locale` | Sets decimal places, ISO 4217 currency and BCP 47 locale. |
-| Codes | `country_name`, `currency_name`, `language_name`, `time_zone_name` | `CountryName`, `CurrencyName`, `LanguageName`, `TimeZoneName` | Shows localized names. Unknown codes stay unchanged. |
 | Lists | `list`, `bulleted`, `separator` | `List`, `Bulleted`, `Separator` | Stacks items, adds bullets or splits text. |
 | More items | `limit_list`, `expandable_limited_list` | `LimitList`, `ExpandableLimitedList` | Counts or reveals hidden items. |
 | Rich text | `markdown`, `html` | `Markdown`, `HTML` | Renders sanitized HTML. |
@@ -159,7 +158,7 @@ Only timestamps shift between [time zones](../panels/languages.md#time-zones). U
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/22]{meta='title="admin/orders.go"'}
 
-## Format amounts and codes
+## Format amounts
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/24]{meta='title="src/admin/resources/products.rs" preview="Price shows 249.00 without a currency symbol."'}
 
@@ -172,10 +171,6 @@ Only timestamps shift between [time zones](../panels/languages.md#time-zones). U
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/26]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/26]{meta='title="admin/orders.go"'}
-
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/country-name]{meta='title="src/admin/resources/customers.rs" preview="A Country entry showing United States for the stored code US."'}
-
-::include[../../go/examples/shop/docs/infolists/text-entry/admin/customers.go#infolists/text-entry/country-name]{meta='title="admin/customers.go"'}
 
 ## Split and shorten lists
 

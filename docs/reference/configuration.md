@@ -96,7 +96,7 @@ Use `default-features = false` to select individual Cargo features.
 |---|---|---|
 | `xlsx` | On | `Xlsx` exports and workbook imports alongside CSV with `rust_xlsxwriter` and `calamine` |
 | `generators` | On | Installation, stubs and generators with `syn` and `proc-macro2` |
-| `passkeys` | On | `PasskeyAuthentication` and `passkey_login` with `webauthn-rs` |
+| `passkeys` | On | `PasskeyAuthentication` with `webauthn-rs` |
 | `search` | Off | `search_engine` for `#[model(searchable)]` |
 | `dev-mcp` | Off | `halogen:mcp`, macro support and `DevMcp` |
 | `contract-checks` | Off | Response validation in tests |
@@ -120,7 +120,7 @@ Inspect gated APIs with `cargo doc --open -p halogen --features search,testing`.
 | Export | `Export` defaults to CSV. Give `Formats` `export.CSV{}` and `xlsx.Workbook{}` from `export/xlsx` for both formats. |
 | Import | `Import` reads CSV. `WorkbookImports(xlsx.Reader{})` from `imports/xlsx` adds first-sheet support panel-wide. |
 | Search | `SearchMode(schema.SearchModeEngine)` and `laravel.Options.Searchable` |
-| Second factors | Profile, `MultiFactorAuthentication(accounts.NewMultiFactorAuthentication().App(...))` and optional `PasskeyLogin` |
+| Second factors | Profile, `MultiFactorAuthentication(accounts.NewMultiFactorAuthentication().App(...))` |
 | AI | `ai.NewAccessTokens`, `ai.NewOAuthServer` and the `mcp` server |
 | Agent tools | `halogen_dev_mcp` build tag |
 | Contract checks | `halogentest` validates props, flash and errors. |

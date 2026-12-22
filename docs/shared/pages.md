@@ -17,7 +17,7 @@ Prefix each name with `Halogen/`. The [page definitions](https://github.com/halo
 
 | Component | What to draw |
 |---|---|
-| `Auth/Login`, `Auth/Register`, `Auth/RequestPasswordReset`, `Auth/ResetPassword` | Render `form` and submit to `url`. Offer `socialProviders`, `passkeyLoginUrl`, `registrationUrl` and `requestPasswordResetUrl` when present. Check `isExpired` before a reset. |
+| `Auth/Login`, `Auth/Register`, `Auth/RequestPasswordReset`, `Auth/ResetPassword` | Render `form` and submit to `url`. Offer `socialProviders`, `registrationUrl` and `requestPasswordResetUrl` when present. Check `isExpired` before a reset. |
 | `Auth/EmailVerificationPrompt`, `Auth/ConfirmPassword` | Show `email` for verification. For confirmation read `providers`, `hasPassword`, `hasRecovery` and `cancelUrl`. |
 | `Auth/MultiFactorChallenge`, `Auth/SetUpRequiredMultiFactorAuthentication` | Challenge with `provider` from `providers`. Check `isLoggedIn` and `hasRecovery`. Setup reads `multiFactorAuthentication`. |
 | `Dashboard`, `Error` | A dashboard can have only shared props. Errors carry `error`. |
@@ -26,8 +26,6 @@ Prefix each name with `Halogen/`. The [page definitions](https://github.com/halo
 | `Resources/Create`, `Resources/Edit` | Initialize choices from `optionLabels` and render `formActions`. Edit supplies `record`. |
 | `Resources/View`, `Resources/Related` | Display the record with its entries and managers, or the named `relation`. |
 | `Screens/Index`, `Screens/Show` | List `screens` or draw `view` with `saved` or `source`. |
-
-An Edit or View page opened from a list asks for `recordNavigation` after it shows: its neighbours and place in [that list](records.md#links-to-a-lists-records), or `null` for a list the user can't open.
 
 Resolve a host page by its registered name. Pass `props` to the content. The layout takes `title`, `maxContentWidth`, `breadcrumbs`, `headerActions`, `actionStates` and `actionBadges`.
 
