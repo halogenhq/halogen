@@ -1192,6 +1192,11 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
         Ok(self.is_offered(record) && self.runner.authorize(user, record).await?.allowed())
     }
 
+    // What `authorize` answers alone, whether or not the record shows the action.
+    pub(crate) async fn is_authorized(&self, user: &U, record: &ErasedRecord<'_>) -> laravel::Result<bool> {
+        Ok(self.runner.authorize(user, record).await?.allowed())
+    }
+
     /// Why `user` may not run the action on `record`, as its outcome: rejected when its `visible`
     /// closure hides it or its `disabled` closure disables it, or with the denial's message when
     /// `authorize` denies it. None when the user may run it.

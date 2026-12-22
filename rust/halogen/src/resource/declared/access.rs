@@ -1,8 +1,11 @@
+use std::collections::BTreeSet;
+
 use laravel::auth::Access;
 
 use super::{DeclaredResource, RecordMethod, ResourceAuthorization};
 use crate::PolicyAbility;
-use crate::resource::{Abilities, BoxFuture, ErasedRecord, ModelQuery, RecordAbility, ResourceAbility};
+use crate::ai::Scope;
+use crate::resource::{Abilities, BoxFuture, ErasedRecord, Exposure, ModelQuery, RecordAbility, ResourceAbility};
 use crate::schema::props;
 use crate::trace::Trace;
 use crate::{PanelUser, ResourcePage};
@@ -273,6 +276,18 @@ impl<U: PanelUser> ResourceAuthorization<U> for DeclaredResource<'_, U> {
         ability: RecordAbility,
     ) -> BoxFuture<'a, Access> {
         Box::pin(self.allows(Some(user), record, ability))
+    }
+
+    fn usable_scopes<'a>(
+        &'a self,
+        user: &'a U,
+        accesses: &'a [&'a Exposure],
+        scopes: BTreeSet<Scope>,
+    ) -> BoxFuture<'a, BTreeSet<Scope>> {
+        if self.related_resource().is_some() {
+            return Box::pin(async { Ok(BTreeSet::new()) });
+        }
+        Box::pin(self.scopes_on_records(user, accesses, scopes))
     }
 
     fn revoke_ai_access<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, Access> {
