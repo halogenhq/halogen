@@ -3,7 +3,7 @@
 - **Status:** in progress: T21.5 is done (v0.3.0); T21.1 to T21.4 and T21.6 to T21.9 wait for the gate
 - **Effort:** about 12 lane-days (estimate) beside the fixes, which land in the phases that own them: the gate's ledger 0.5, the release candidate on CI 2, the audits 4, the Rust docs 1, 0.3.0 0.5, the changelog and guides 1.5, 1.0 0.5, the website and the demo 1.5, the announcements 0.5
 - **Source:** D8, D16, D38, D60, D62, D63; the parity research's sections 5 and 6 (`roadmap/research/filament-parity-2026-12-02.md`), whose addition for P21 is that 1.0 is published only after the gate; the roadmap's Releases section; `.craft.yml` and `.github/workflows/release.yml`
-- **Milestone:** Launch
+- **Milestone:** Halogen 1.0, step 4 of [the roadmap](../README.md#4-halogen-10). D91 sets when it comes: on Laravel 1.0 or later, after a candidate held for four weeks and outside use.
 - **Depends on:** the gate: every must-v1 phase of the roadmap's table complete and verified, wave Z last (P43 T43.10's coverage, P19 T19.7's pages, P18 T18.6's re-freeze of schema v1), on wave Y2's hardening (P36 T36.8, CI as the gate, and T36.9, the security review; P38 T38.5 and T38.8, the bench on the release candidate) and wave Y8's verification of what waves Y4 to Y7 added (P36 T36.10 to T36.12: CI as the gate for it, its security review, and accessibility and visual baselines per renderer). T21.5, the 0.3.0 release, depends only on the maintainer's setup of the release workflow and runs first.
 - **Upstream:** none of its own. T14.8 waits on U14 (laravel/rust-framework#1227, open), T45.7 on U31 (#1223, open), T55.1 on modelcontextprotocol/conformance#453 and P66 T66.8's retry on U10 (#1235, open). T45.3's SQLite folding and T51.6's invitation have no open ask, since U23 and U20 were closed on 2026-12-18 without a change, and T42.1 and T73.21 have none filed: T21.1 records the maintainer's decision on each under D38. Only Go's provider layer of P56 waits on an AI SDK, under D60's exception (U41, laravel/go-framework#741).
 - **Priority:** the launch (D8, D16)
@@ -19,12 +19,12 @@
 | Task | Scope | Owns | Status |
 |---|---|---|---|
 | T21.1 | **The gate's ledger.** See the notes below. | `roadmap/README.md` (the phase table, the milestones, the Backlog), the status lines of the phase specs | todo |
-| T21.2 | **The release candidate on CI.** See the notes below. | `roadmap/phases/p21-launch.md` (the runs), the fixes in the phases that own them | todo |
-| T21.3 | **Security, performance and accessibility audits.** See the notes below. | `roadmap/research/release-audit-<date>.md` (created), the fixes in the phases that own them | todo |
-| T21.4 | **The Rust docs, complete.** See the notes below. | `docs/rust/**`, `docs/shared/**`, `README.md`, the crates' and packages' READMEs, `rust/examples/shop/**` | todo |
+| T21.2 | **The release candidate on CI.** See the notes below. | `roadmap/phases/p21-launch.md` (the runs), the fixes in the phases that own them | todo: one green full round on the candidate, `cargo-semver-checks` and `gorelease` on release branches. D73, D75, D87 and D88 replace the engines, versions, sizes and baselines that its notes name |
+| T21.3 | **Security, performance and accessibility audits.** See the notes below. | `roadmap/research/release-audit-<date>.md` (created), the fixes in the phases that own them | todo: security and accessibility gate, and performance is measured and reported (D87) |
+| T21.4 | **The Rust docs, complete.** See the notes below. | `docs/rust/**`, `docs/shared/**`, `README.md`, the crates' and packages' READMEs, `rust/examples/shop/**` | todo: P80 wrote the docs. Left: the API docs and the READMEs, in both languages |
 | T21.5 | **0.3.0 through the release workflow.** See the notes below. | `CHANGELOG.md`, `docs/rust/upgrade/0-3.md`, `roadmap/README.md` (Releases) | done: `v0.3.0` |
 | T21.6 | **The changelog, the upgrade guide and the support terms for 1.0.** See the notes below. | `CHANGELOG.md`, `docs/rust/upgrade/{index,1-0}.md` and their `meta.json`, the docs skill's `outline.md`, `docs/shared/support-policy.md`, `SECURITY.md` | todo |
-| T21.7 | **The 1.0 release.** See the notes below. | the release workflow's run, `.craft.yml` (the Go target when P70 is done), `roadmap/README.md` (Releases, the milestones, P21's row) | todo |
+| T21.7 | **The 1.0 release.** See the notes below. | the release workflow's run, `.craft.yml` (the Go target when P70 is done), `roadmap/README.md` (Releases, the milestones, P21's row) | todo: `1.0.0-rc.1` first, held for four weeks |
 | T21.8 | **The website and the demo at 1.0.** See the notes below. | `halogenhq/website` (its own repository), the demo's deploy in `rust/examples/demo/deploy/cloudflare` | todo |
 | T21.9 | **The launch announcements, as drafts.** See the notes below. | none in this repository: the drafts go to the maintainer | todo |
 
