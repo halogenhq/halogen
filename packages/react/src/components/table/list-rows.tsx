@@ -20,16 +20,7 @@ type Props = Omit<ComponentProps<typeof DataTableGrid>, 'empty' | 'reordering'> 
 };
 
 // A list's records: as cards, or as the table's rows, with the empty state in their place.
-export function ListRows({
-    cards,
-    isEmpty,
-    selectable,
-    columns,
-    linkColumn,
-    emptyState,
-    reordering,
-    ...grid
-}: Props) {
+export function ListRows({ cards, isEmpty, selectable, columns, linkColumn, emptyState, reordering, ...grid }: Props) {
     const empty = (
         <Suspense>
             <DataTableEmpty {...emptyState} />

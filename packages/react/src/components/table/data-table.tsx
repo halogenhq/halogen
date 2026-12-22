@@ -139,8 +139,17 @@ export function ListTable({
         expands,
     });
     const { key, selectable } = rules;
-    const { layout, setLayout, schemaColumns, shownColumns, linkColumns, recordTitleColumn, title, columnPinning, ...elements } =
-        useTableLayout({ resource, base: listBase, namespace: embedded?.namespace, narrow, expands });
+    const {
+        layout,
+        setLayout,
+        schemaColumns,
+        shownColumns,
+        linkColumns,
+        recordTitleColumn,
+        title,
+        columnPinning,
+        ...elements
+    } = useTableLayout({ resource, base: listBase, namespace: embedded?.namespace, narrow, expands });
     // The render hooks of each row's actions share the actions' cell, whose column stays out while no row of the page
     // has anything to put in it.
     const hasRowHooks =

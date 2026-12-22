@@ -22,6 +22,7 @@ import {
     recordActionRun,
     RowActions,
     RowMenuItems,
+    foldedSlots,
     rowSlots,
     type SelectedRecords,
 } from '@/components/actions/record-actions';
@@ -151,11 +152,16 @@ export function useRowsContext({
     // View only show inline where no row opens its record, as in a table without a record URL.
     const rowsOpenRecords = records.data.some((record) => rules.rowTarget(record) !== null);
     const slots = useMemo(() => rowSlots(rowItems, rowsOpenRecords), [rowItems, rowsOpenRecords]);
-    const menus = useMemo(() => [slots.primary, slots.menu].flatMap((item) => (item ? menusOf(item) : [])), [slots]);
+    const folded = useMemo(() => foldedSlots(slots), [slots]);
+    const menus = useMemo(() => {
+        const items = [slots.primary, slots.menu, folded.menu].filter((item) => item !== undefined);
+        return [...new Set(items.flatMap(menusOf))];
+    }, [slots, folded]);
     const fills = (item: ActionItem | undefined) =>
         !!item && records.data.some((record) => isShown(item, recordActions[rules.key(record)] ?? NO_STATES));
     const hasPrimary = fills(slots.primary);
     const hasMenu = fills(slots.menu);
+    const hasFoldedMenu = fills(folded.menu);
     const { expands, expandToggle, expansion: expansionOf, toggleExpanded } = expansion;
     const tableProp = embedded?.prop;
     const withoutLinks = !!embedded?.choosing;
@@ -231,14 +237,15 @@ export function useRowsContext({
                 };
             },
             expandToggle,
-            actions: (row, inline) => {
+            actions: (row, place) => {
+                const isFolded = place === 'folded';
                 const actions = withSelected((selected) => (
                     <RowActions
                         {...runOf(row, selected)}
                         view="link"
-                        slots={slots}
-                        reserved={{ primary: hasPrimary, menu: hasMenu }}
-                        inline={inline}
+                        slots={isFolded ? folded : slots}
+                        reserved={{ primary: hasPrimary, menu: isFolded ? hasFoldedMenu : hasMenu }}
+                        inline={place === 'inline'}
                     />
                 ));
                 if (!hasRowHooks) return actions;
@@ -287,9 +294,11 @@ export function useRowsContext({
         expansionOf,
         toggleExpanded,
         slots,
+        folded,
         menus,
         hasPrimary,
         hasMenu,
+        hasFoldedMenu,
         hasRowHooks,
     ]);
     return { rows, stateOf };

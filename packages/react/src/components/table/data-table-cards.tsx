@@ -108,7 +108,7 @@ export const RecordCard = memo(
         const actions = (
             <>
                 {rows.expands && rows.expandToggle(state, true)}
-                {rows.actions(state, true)}
+                {rows.actions(state, 'inline')}
             </>
         );
         const content = (

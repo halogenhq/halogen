@@ -89,6 +89,15 @@ export function rowSlots(items: ActionItem[], rowsOpenRecords: boolean): RowSlot
     return { primary, menu };
 }
 
+// The slots of a table too narrow for its actions' words: the icon stands for the action that has one, and the menu
+// takes the one that has none.
+export function foldedSlots({ primary, menu }: RowSlots): RowSlots {
+    if (!primary || 'group' in primary) return { primary, menu };
+    if (primary.icon) return { primary: { ...primary, view: 'iconButton' }, menu };
+    if (!menu) return { menu: { group: [primary] } };
+    return { menu: { ...menu, group: [primary, ...menu.group] } };
+}
+
 export function isShown(item: ActionItem, states: Record<string, RecordActionState>) {
     return actionsOf([item]).some((action) => states[action.name]);
 }
@@ -118,7 +127,7 @@ export function RowActions(props: RowProps) {
         );
     };
     return (
-        <div className="flex items-center justify-end gap-3">
+        <div className="flex items-center justify-end gap-3 [&_[data-halogen-button=link]]:text-sm">
             {slot(slots.primary, reserved.primary, (item) => trigger(item, 0, drawn))}
             {slot(slots.menu, reserved.menu, (item) => trigger(item, 1, drawn))}
         </div>

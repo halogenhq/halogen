@@ -80,8 +80,8 @@ export type RowsContextValue = {
     title: string | undefined;
     // In a modal that chooses a record, a link would leave the form that the modal fills.
     withoutLinks: boolean;
-    // `inline` on a card's first line, which its triggers keep to.
-    actions: (row: RowState, inline?: boolean) => ReactNode;
+    // `inline` on a card's first line, which its triggers keep to, and `folded` in a table too narrow for their words.
+    actions: (row: RowState, place?: 'inline' | 'folded') => ReactNode;
     // The menus that the rows' actions open, and what each shows on a row.
     menus: ActionGroup[];
     menuItems: (row: RowState, group: ActionGroup, trigger: MenuTarget['trigger']) => ReactNode;
@@ -100,6 +100,8 @@ export type RowsContextValue = {
     click: (event: ReactMouseEvent<HTMLElement>, row: RowState) => void;
 };
 export const RowsContext = createContext<RowsContextValue | null>(null);
+// Whether the table is too narrow for its rows' actions in words, which it learns once they are laid out.
+export const FoldedContext = createContext(false);
 
 // For an action that reads the selection as it runs, and waits, disabled, for one: it renders as the selection starts
 // and ends.
@@ -162,6 +164,7 @@ function valueCell(
     const editable = isEditableColumn(column);
     const title = !card && column.name === rows.title;
     const ownClick = withoutClick(column) || editable || !!url;
+    const related = !card && !title && leadsToRecord(record, column, rows.panelPath);
     const cell = (
         <ColumnCell
             column={column}
@@ -169,7 +172,7 @@ function valueCell(
             record={record}
             link={wrap}
             edit={editable ? rows.edit(row, column.name) : undefined}
-            truncate={truncate || title}
+            truncate={truncate || title || related}
         />
     );
     const kept = ownClick ? (
@@ -179,6 +182,8 @@ function valueCell(
     ) : (
         cell
     );
+    // It repeats from row to row, so it leaves the room to the record's own columns. The padding holds its focus ring.
+    if (related) return <div className="-m-1 p-1 group-data-fluid/cell:max-w-58">{kept}</div>;
     if (!title) return kept;
     // The title's width keeps to the side of the cell that the column aligns its content to, as its header does, and
     // its text cuts itself with an ellipsis, which a box around its lines can't draw. The padding holds the outline of a
@@ -197,7 +202,7 @@ function valueCell(
 }
 
 export function ActionsCell() {
-    return use(RowsContext)!.actions(use(RowContext)!);
+    return use(RowsContext)!.actions(use(RowContext)!, use(FoldedContext) ? 'folded' : undefined);
 }
 
 export function ExpandCell() {
@@ -279,6 +284,13 @@ export function Fixed({ width, children }: { width: number | undefined; children
 function cellUrl(record: ResourceRecord, name: string) {
     const url = cellState(record, name)?.url;
     return url && isSafeUrl(url) ? url : undefined;
+}
+
+// Whether a cell of one line names a related record, by a link to it or a card of it.
+function leadsToRecord(record: ResourceRecord, column: Column, panelPath: string) {
+    const state = cellState(record, column.name);
+    if (!state?.peek && !(state?.url && isPanelUrl(state.url, panelPath))) return false;
+    return !['wrap', 'list', 'bulleted', 'html'].some((name) => (column as Record<string, unknown>)[name] === true);
 }
 
 function CellLink({ url, newTab, children }: { url: string; newTab: boolean; children: ReactNode }) {

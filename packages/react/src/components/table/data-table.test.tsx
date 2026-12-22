@@ -1787,12 +1787,52 @@ describe('the footer', () => {
     });
 });
 
-describe('the summaries of a group', () => {
-    const summed = (name: string, label: string) => ({ ...column(name, label), summarizers: [{ kind: 'count' }] });
-    const renderGroups = async (columns: unknown[], summaries: object) => {
+describe('a table too narrow for its actions’ words', () => {
+    const publish = { type: 'action', name: 'publish', label: 'Publish' };
+    const renderNarrow = (recordActions: unknown[], needed: number) => {
+        // The box scrolls while a row spells an action out.
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(700);
+        vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
+            return this.querySelector('[data-halogen-button=link]') ? needed : 700;
+        });
         renderTable(
             undefined,
-            { columns } as Partial<Resource['table']>,
+            { recordActions } as Partial<Resource['table']>,
+            {
+                recordActions: { 1: { publish: {} }, 2: { publish: {} } },
+            } as Partial<ComponentProps<typeof DataTable>>,
+        );
+    };
+
+    it('folds the worded one into the menu of its row, which every row then has', async () => {
+        renderNarrow([publish], 780);
+        expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
+        expect(screen.getAllByRole('button', { name: /^Open actions for / })).toHaveLength(2);
+        fireEvent.click(screen.getByRole('button', { name: 'Open actions for Rust in production' }));
+        expect(await screen.findByRole('menuitem', { name: 'Publish' })).toBeTruthy();
+    });
+
+    it('leaves the icon of the one that has an icon', () => {
+        renderNarrow([{ ...publish, icon: 'send' }], 780);
+        const [button] = screen.getAllByRole('button', { name: 'Publish' });
+        expect(button.getAttribute('data-halogen-button')).toBe('icon');
+        expect(screen.queryByRole('button', { name: /^Open actions for / })).toBeNull();
+    });
+
+    it('spells it out while the table fits', () => {
+        renderNarrow([publish], 700);
+        expect(screen.getAllByRole('button', { name: 'Publish' })).toHaveLength(2);
+    });
+});
+
+describe('the summaries of a group', () => {
+    const summed = (name: string, label: string) => ({ ...column(name, label), summarizers: [{ kind: 'count' }] });
+    const renderGroups = async (columns: unknown[], summaries: object, collapsed = false) => {
+        renderTable(
+            undefined,
+            { columns, groups: [{ name: 'status', label: 'Status', collapsible: true, collapsed }] } as Partial<
+                Resource['table']
+            >,
             {
                 groups: [{ key: 'draft', title: 'Draft', start: 0, count: 2, summaries }],
                 query: { ...query, group: { name: 'status', descending: false } },
@@ -1814,6 +1854,22 @@ describe('the summaries of a group', () => {
         });
         expect(within(plain).queryByRole('definition')).toBeNull();
         expect(screen.getByRole('rowheader', { name: 'Draft' })).toBeTruthy();
+    });
+
+    it("are all in a collapsed group's heading, which is all that shows of it", async () => {
+        const columns = [column('id', 'ID'), summed('title', 'Title'), summed('status', 'Status')];
+        const heading = await renderGroups(columns, { title: { count: 2 }, status: { count: 3 } }, true);
+        expect(
+            within(heading)
+                .getAllByRole('definition')
+                .map((value) => value.textContent),
+        ).toEqual(['2', '3']);
+        expect(
+            within(heading)
+                .getAllByRole('term')
+                .map((term) => term.textContent),
+        ).toEqual(['Title (Count)', 'Status (Count)']);
+        expect(screen.queryByRole('rowheader', { name: 'Draft' })).toBeNull();
     });
 });
 
