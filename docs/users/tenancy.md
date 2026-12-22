@@ -151,7 +151,7 @@ A resource that [reads from another service](../resources/custom-data-sources.md
 
 ## Checking unique values
 
-Two stores may both have a coupon named `WELCOME10`. The :rust[`unique`]:go[`Unique`] rule of a field knows this, and only looks at the current store. Match it in your database, with a unique index on `store_id` and `code` together.
+Two stores may both have a coupon named `WELCOME10`. The :rust[`unique`]:go[`Unique`] rule of a field knows this, and only looks at the current store, also in the form of a [relation manager](../resources/managing-relationships.md). Match it in your database, with a unique index on `store_id` and `code` together.
 
 The rule also works for records that belong to several stores. It then looks at the records of the current store.
 

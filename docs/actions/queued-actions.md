@@ -71,7 +71,12 @@ Then start a worker for that queue:
 laravel queue:work --queue=backups
 ```
 
-The time limit may be from one second to one day. :rust[Any other value panics at startup.]:go[Zero keeps the default. Any other value outside that range stops the panel from starting.] When the time is up, the job fails and its open transaction is rolled back. An all or none action does everything in one job, so give it enough time for the whole selection.
+The time limit may be from one second to one day. :rust[Any other value panics at startup.]:go[Zero keeps the default. Any other value outside that range stops the panel from starting.] When the time is up, the job stops and its open transaction is rolled back.
+
+What this means for a selection depends on how the action runs:
+
+- With one record at a time, the finished records stay changed. The one that was running counts as failed, and the rest as not reached.
+- An all or none action, or one that handles the selection in one call, does everything in one job. It fails for every record, so give it enough time for the whole selection.
 
 A time limit needs an action on the queue. The panel won't start if you call :rust[`timeout`]:go[`Timeout`] without :rust[`queued` or `queue`]:go[`Queued` or `Queue`].
 
