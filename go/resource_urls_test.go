@@ -239,7 +239,8 @@ func TestANestedResourceKeepsClearOfARecordsPathsAndCountsUnderItsParent(t *test
 
 func TestARelationURLLeadsToTheRelationsPageOfTheRecord(t *testing.T) {
 	bookshelf := func() *halogen.RelationManager[shelf, book, user] {
-		return panels.NewRelationManager(func(s *shelf) *[]book { return &s.Books }).HeaderActions().RecordActions()
+		return panels.NewRelationManager(func(s *shelf) *[]book { return &s.Books }).
+			Table(func(b *book) *table.Table { return table.New(table.NewTextColumn(&b.Title)) }).HeaderActions().RecordActions()
 	}
 	build := func() *halogen.Resource[shelf, user] {
 		return shelves().RecordSubNavigation(panels.NewSubNavigation[shelf]().View().Relation(bookshelf()))
