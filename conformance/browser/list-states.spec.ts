@@ -4,8 +4,8 @@
 // reaches the panel, and the suite runs one, so no poll shows here. The seed's queue holds pending, approved and spam
 // comments, each post's comments in one state. It files two comments from
 // readers named for the run as spam, then approves them, and saves a seeded comment unchanged. On a phone, the
-// selection bar takes the toolbar's row above the queue's cards, ungrouped, with the bulk actions, and selecting a card
-// moves no card.
+// selection bar takes the toolbar's row above the queue's cards, ungrouped, with the bulk actions, selecting a card
+// moves no card, and the bar stays in view, under the top bar, as the moderator scrolls the queue.
 import type { Page } from '@playwright/test';
 
 import { cards, expect, navigation, openDashboard, records, staff, test, toast } from './support';
@@ -131,9 +131,7 @@ test("the comments queue's tabs, remembered query and filter", async ({ page, ru
         .toBeGreaterThan(5);
 });
 
-test("on a phone, the selection bar takes the toolbar's row, and selecting moves no card", async ({
-    page,
-}) => {
+test("on a phone, the selection bar takes the toolbar's row, and selecting moves no card", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/admin/forge/comments?group=');
     // A phone shows the queue as cards.
@@ -151,4 +149,19 @@ test("on a phone, the selection bar takes the toolbar's row, and selecting moves
     const box = (await bar.boundingBox())!;
     const first = (await queue.first().boundingBox())!;
     expect(box.y + box.height, 'the bar sits above the cards').toBeLessThanOrEqual(first.y);
+});
+
+test('on a phone, the selection bar stays in view as the queue scrolls', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/admin/forge/comments?tab=approved&group=');
+    const queue = cards(page, 'Comments');
+    await queue.first().getByRole('checkbox', { name: 'Select row' }).check();
+    const bar = page.getByRole('region', { name: 'Selected comments' });
+    await expect(bar.getByRole('status')).toHaveText('1 selected');
+
+    await queue.last().scrollIntoViewIfNeeded();
+    await expect(queue.first(), 'the selected card scrolls away').not.toBeInViewport();
+    await expect(bar, 'the bar stays').toBeInViewport({ ratio: 1 });
+    // A trial click fails where the top bar or a card covers the button.
+    await bar.getByRole('button', { name: 'Approve' }).click({ trial: true });
 });

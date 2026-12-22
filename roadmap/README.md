@@ -235,7 +235,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [S5](phases/s5-typed-relations-spike.md) | Typed relations spike: decides the relationship form (D21) | M2 | R2 | done |
 | [P6](phases/p6-more-fields.md) | Remaining fields and layout | M3, M6 | P5, R4 | done |
 | [P7](phases/p7-reactivity.md) | Field conditions, dependent options | M3, M6 | P5, R4 (T7.3) | done |
-| [P8](phases/p8-actions.md) | Typed actions, modals, bulk actions, built-in actions | M3, M6 | P7, R2, P22 | in progress |
+| [P8](phases/p8-actions.md) | Typed actions, modals, bulk actions, built-in actions | M3, M6 | P7, R2, P22 | done |
 | [P9](phases/p9-relation-managers.md) | Relation managers, attach/detach | M3, M6 | P8, P22 | done |
 | [P10](phases/p10-test-helpers.md) | Test helpers | M3, M6 | P5, R3 | done |
 | [P22](phases/p22-resource-scoping-and-view-page.md) | Query scope, View page, transactions and hooks, table defaults, stale-write protection, write events | M3, M6 | R1, R2, R4 | done |
