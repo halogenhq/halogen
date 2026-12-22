@@ -94,7 +94,7 @@
                             "const": true
                         },
                         "except": {
-                            "description": "The route keys of the records deselected since.",
+                            "description": "The route keys of the records deselected since. Without it, none was.",
                             "type": "array",
                             "items": {
                                 "type": "string"
@@ -102,8 +102,7 @@
                         }
                     },
                     "required": [
-                        "all",
-                        "except"
+                        "all"
                     ]
                 }
             ]

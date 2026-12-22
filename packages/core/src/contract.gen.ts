@@ -6763,9 +6763,9 @@ export type BulkSelection =
            */
           all: true;
           /**
-           * The route keys of the records deselected since.
+           * The route keys of the records deselected since. Without it, none was.
            */
-          except: string[];
+          except?: string[];
       };
 /**
  * What a bulk action's run did with one selected record.
