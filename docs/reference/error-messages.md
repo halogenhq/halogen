@@ -470,6 +470,7 @@ A slider's :rust[`set a min_value below its max_value`]:go[`lowest value` … `i
 |---|---|
 | `filter out twice` | Place the filter once. |
 | `isn't among its table's filters` | Add the filter to the table before you arrange it. |
+| `filter offers no option` | Give the select filter its options, or load them with :rust[`options_with`]:go[`OptionsFunc`]. |
 | `isn't one of its tabs` | Give :rust[`default_tab`]:go[`DefaultTab`] the name of a tab that exists. |
 | `writes through the form's field` | Add a field for this column to the form, since an editable column uses its rules. |
 | `no page may hold more` | Choose smaller pages, or raise :rust[`max_selectable_records`]:go[`MaxSelectableRecords`]. |
