@@ -32,6 +32,7 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
             continue;
         }
         let decision = ai::can(
+            &panel,
             &caller.user,
             &caller.grant,
             &**resource,

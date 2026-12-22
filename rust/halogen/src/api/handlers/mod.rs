@@ -158,7 +158,7 @@ impl<'a, U: PanelUser> Call<'a, U> {
         crate::resource::bind_registration(&*resource);
         let access = resource.schema().api_access();
         let operation = operation(access);
-        let decision = ai::can(&caller.user, &caller.grant, &*resource, access, operation, None).await?;
+        let decision = ai::can(panel, &caller.user, &caller.grant, &*resource, access, operation, None).await?;
         auth::authorize(panel, request, decision)?;
         Ok(Self {
             panel,

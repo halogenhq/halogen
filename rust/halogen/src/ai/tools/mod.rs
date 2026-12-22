@@ -23,7 +23,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
-use super::{Decision, Grant, Operation, ResourceScope, Scope, can};
+use super::{Decision, Grant, Operation, ResourceScope, Scope, can, reads};
 use crate::activity_log::timeline::Narrowing;
 use crate::events::FieldChange;
 use crate::macro_support::pinned;
@@ -420,7 +420,20 @@ impl<U: PanelUser> Toolbox<'_, U> {
 
     async fn can(&self, resource: &dyn Resource<U>, operation: Operation<'_>) -> laravel::Result<Decision> {
         let exposure = Interface::Ai.exposure(resource);
-        can(self.user, self.grant, resource, exposure, operation, None).await
+        can(self.panel, self.user, self.grant, resource, exposure, operation, None).await
+    }
+
+    fn reads(&self, resource: &dyn Resource<U>) -> bool {
+        reads(self.grant, resource.identity().slug(), Interface::Ai.exposure(resource))
+    }
+
+    // What a question to the user names the records of `keys` by: their titles, or the keys where the client that gets
+    // the question reads no record of `resource`.
+    async fn named(&self, resource: &dyn Resource<U>, keys: &[String], limit: usize) -> Result<Vec<String>, Refusal> {
+        if self.reads(resource) {
+            return Ok(self.records(resource).titles(keys, limit).await?);
+        }
+        Ok(keys.iter().take(limit).cloned().collect())
     }
 
     // A nested resource without a parent is refused, never read as every parent's.
@@ -688,6 +701,7 @@ fn allowed(decision: Decision, slug: &str) -> Result<(), Refusal> {
         Decision::Allowed => Ok(()),
         Decision::Closed => Err(unknown_resource(slug)),
         Decision::InsufficientScope(scope) => Err(Refusal::StepUp(scope)),
+        Decision::Unsubscribed(message) => Err(laravel::abort_with(402, message).into()),
         Decision::Denied(access) => Err(access.authorize().err().map_or_else(
             || Refusal::Internal(laravel::Error::msg("a denial allowed the call")),
             Refusal::from,
@@ -734,15 +748,16 @@ pub(crate) enum Refusal {
 
 impl From<laravel::Error> for Refusal {
     /// A failure of the panel's own paths as the tool error it answers: the field errors of invalid
-    /// input, a `404` as "not found", a `403` with the policy's message, a `406` as what only the
-    /// panel's pages run, a `409` as a stale version, a `410` as an expired cursor, a `423` as the
-    /// user's password that only the panel takes, and a `429` as the limit it ran into. Any other is
-    /// the server's own failure.
+    /// input, a `404` as "not found", a `402` as a tenant that hasn't subscribed, a `403` with the
+    /// policy's message, a `406` as what only the panel's pages run, a `409` as a stale version, a
+    /// `410` as an expired cursor, a `423` as the user's password that only the panel takes, and a
+    /// `429` as the limit it ran into. Any other is the server's own failure.
     fn from(error: laravel::Error) -> Self {
         if let Some(invalid) = error.downcast_ref::<InvalidInput>() {
             return Self::Tool(ToolError::invalid(invalid));
         }
         let code = match error.status().as_u16() {
+            402 => "subscription_required",
             404 => {
                 return Self::Tool(ToolError::new(
                     "not_found",

@@ -357,6 +357,9 @@ async fn panel_action<U: PanelUser>(
         return Err(Refusal::StepUp(ResourceScope::every(Scope::Actions)));
     }
     let Toolbox { panel, user, .. } = *toolbox;
+    if let Some(message) = panel.unsubscribed_from(&open).await? {
+        return Err(laravel::abort_with(402, message).into());
+    }
     let action = open.exposed(panel, user, &name).await?;
     if action.input.is_none() {
         return Err(ToolError::new(
@@ -508,6 +511,9 @@ pub(super) async fn panel_actions<U: PanelUser>(toolbox: &Toolbox<'_, U>) -> lar
         let Some(open) = toolbox.panel.open_action(name) else {
             continue;
         };
+        if toolbox.panel.unsubscribed_from(&open).await?.is_some() {
+            continue;
+        }
         match open.exposed(toolbox.panel, toolbox.user, name).await {
             Ok(action) => actions.push(action),
             Err(error) if error.status().is_client_error() => {}
