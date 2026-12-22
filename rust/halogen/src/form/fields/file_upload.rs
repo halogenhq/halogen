@@ -774,8 +774,8 @@ impl<M, V> FileUpload<M, V> {
     }
 
     /// Keeps the files on their disk when their record is deleted for good, such as files that another
-    /// table or a published page names. Without it they go with the record, once its delete commits,
-    /// unless another file field of the panel holds them.
+    /// panel, a custom page or a table of the application's own names. Without it they go with the
+    /// record, once its delete commits, unless a file field of the panel's resources still holds them.
     pub fn without_deleting_files_with_record(mut self) -> Self {
         self.spec.upload_mut().without_deleting_with_record = true;
         self

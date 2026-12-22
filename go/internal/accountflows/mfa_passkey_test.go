@@ -184,6 +184,72 @@ func TestAnAssertionTakesOnlyTheAnswerToItsOwnCeremony(t *testing.T) {
 	}
 }
 
+type subscriber struct{ staffMember }
+
+func TestUsersOfTwoTypesWithOneIDHaveTwoHandles(t *testing.T) {
+	member := staffMember{ID: 1, Email: "linh@example.com"}
+	staff, err := newHolder(&member, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader, err := newHolder(&subscriber{member}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if staff.handle == reader.handle {
+		t.Errorf("both have %s", staff.handle)
+	}
+	// Written out, since a passkey keeps its handle for good.
+	if got := staff.handle.String(); got != "8e4fbb44-cb50-5952-b5d4-239fa71108e2" {
+		t.Errorf("the handle is %s", got)
+	}
+	if got := staff.formerHandle.String(); got != "dd79289b-13f6-54d7-bed4-e7fbb4494844" {
+		t.Errorf("the handle of Halogen 0.5 is %s", got)
+	}
+}
+
+func TestAnAssertionTakesTheHandleOfHalogen05AndNoOther(t *testing.T) {
+	party, err := newRelyingParty(passkeyURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	holder, err := newHolder(&staffMember{ID: 1, Email: "linh@example.com"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	registration, registering, err := party.BeginRegistration(holder)
+	options, state := begun(t, registration, registering, err)
+	created, err := laptop(t).Create(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	holder.credentials = []webauthn.Credential{*party.registered(holder, state, created)}
+	colleague, err := newHolder(&staffMember{ID: 2, Email: "minh@example.com"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, test := range map[string]struct {
+		handle []byte
+		passes bool
+	}{
+		"none":               {nil, true},
+		"the user's":         {holder.handle[:], true},
+		"the user's of 0.5":  {holder.formerHandle[:], true},
+		"a colleague's":      {colleague.handle[:], false},
+		"a colleague's, 0.5": {colleague.formerHandle[:], false},
+	} {
+		assertion, asserting, err := party.BeginLogin(holder)
+		options, state := begun(t, assertion, asserting, err)
+		answer, err := laptop(t, func(a *authenticator.Authenticator) { a.UserHandle = test.handle }).Get(options, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if passes := party.asserted(holder, state, answer) != nil; passes != test.passes {
+			t.Errorf("%s: passed %t", name, passes)
+		}
+	}
+}
+
 func TestACeremonysStateGoesToOneRequestWithinFiveMinutes(t *testing.T) {
 	client := laraveltest.New(t, laravel.Options{}).Freeze()
 	ctx := client.Context()
