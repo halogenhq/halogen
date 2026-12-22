@@ -42,6 +42,11 @@ pub trait EntrySpec: Send + Sync + 'static {
         None
     }
 
+    /// Whether the entry opens files over the page, which only the View page's infolist has.
+    fn opens_files(&self) -> bool {
+        false
+    }
+
     /// Whether the entry's value names the icon that it shows, as an icon picker stores it.
     fn names_icon(&self) -> bool {
         false
@@ -449,6 +454,14 @@ impl EntryBase {
 
     pub(crate) fn set_url(&mut self, url: RecordFn<Option<String>>) {
         self.url = Some(url);
+    }
+
+    /// What keeps an entry that opens files from linking its value too, as one press can't do both.
+    pub(crate) fn link_problem(&self) -> Option<String> {
+        let name = self.name();
+        self.url
+            .is_some()
+            .then(|| format!("the `{name}` entry opens its files and links to a URL: remove its `url_with`"))
     }
 
     pub(crate) fn open_url_in_new_tab(&mut self) {

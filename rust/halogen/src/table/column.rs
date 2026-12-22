@@ -40,6 +40,7 @@ pub struct Column {
     sort_columns: Vec<&'static str>,
     description: Option<&'static str>,
     storage: Option<FileStorage>,
+    opens_images: bool,
     nulls: Nulls,
     collation: Collation,
     search_folded: bool,
@@ -132,6 +133,7 @@ impl Column {
             sort_columns: Vec::new(),
             description: None,
             storage: None,
+            opens_images: false,
             nulls: Nulls::Last,
             collation: Collation::CaseInsensitive,
             search_folded: true,
@@ -425,6 +427,15 @@ impl Column {
 
     pub(crate) fn storage(&self) -> Option<&FileStorage> {
         self.storage.as_ref()
+    }
+
+    /// Whether the column's images open over the page.
+    pub(crate) fn opens_images(&self) -> bool {
+        self.opens_images
+    }
+
+    pub(crate) fn set_opens_images(&mut self) {
+        self.opens_images = true;
     }
 
     pub(crate) fn storage_mut(&mut self) -> &mut FileStorage {

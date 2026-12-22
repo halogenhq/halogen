@@ -4,7 +4,7 @@ use std::sync::Arc;
 use serde_json::Value;
 
 use super::{PageAnswer, PageForm, PageReader, Seen, option_labels};
-use crate::form::{FieldAccess, download_urls, file_urls, hydrate_extra_inputs};
+use crate::form::{FieldAccess, download_urls, file_details, file_urls, hydrate_extra_inputs};
 use crate::panel::AnyPanel;
 use crate::schema::{self, IconNodes, Operation};
 use crate::{PanelUser, Resource};
@@ -62,7 +62,8 @@ async fn record_view_of<U: PanelUser>(
         let fields = resource.schema().form_fields();
         view.option_labels = Some(serde_json::from_value(Value::Object(labels))?);
         view.file_urls = Some(file_urls(fields.iter().copied(), &record, seen.can_view()).await?);
-        view.download_urls = Some(download_urls(fields, &record, seen.can_view()).await?);
+        view.download_urls = Some(download_urls(fields.iter().copied(), &record, seen.can_view()).await?);
+        view.file_details = file_details(fields, &record, seen.can_view()).await?;
     }
     let nodes = value_icons(&**resource, &seen, &record);
     view.record = serde_json::from_value(record)?;

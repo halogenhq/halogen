@@ -133,6 +133,9 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
         if let Some(problem) = content.problems().first() {
             panic!("an action's modal content can't show: {problem}");
         }
+        if let Some(problem) = content.file_problems("an action's modal").first() {
+            panic!("{problem}");
+        }
         self.spec.record_modal.content = Some(content);
         self
     }
@@ -264,5 +267,13 @@ mod tests {
         let _ = ActionDefinition::<Post, ()>::new().content(
             Infolist::new().components((Section::new("Later").lazy().schema((TextEntry::new(Post::TITLE),)),)),
         );
+    }
+
+    #[test]
+    #[should_panic(expected = "an action's modal opens the files of its `body` entry: open them on the View page")]
+    fn a_modal_content_opens_no_files() {
+        use crate::entries::FileEntry;
+        let _ = ActionDefinition::<Post, ()>::new()
+            .content(Infolist::new().components((FileEntry::new(Post::BODY).disk("local"),)));
     }
 }
