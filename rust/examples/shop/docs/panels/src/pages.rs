@@ -1,4 +1,4 @@
-//! The samples of docs/panels/pages.md.
+//! The samples of docs/panels/custom-pages.md.
 
 pub mod write_settings_page {
     //#region panels/pages/1

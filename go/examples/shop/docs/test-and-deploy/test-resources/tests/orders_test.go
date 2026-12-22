@@ -1,4 +1,4 @@
-// Package tests holds the examples for docs/test-and-deploy/test-resources.md.
+// Package tests holds the examples for docs/testing/resources.md.
 package tests
 
 //#region test-and-deploy/test-resources/1

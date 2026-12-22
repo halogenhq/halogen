@@ -1,4 +1,4 @@
-// Package admin holds the samples for docs/users-and-access/impersonation.md.
+// Package admin holds the samples for docs/users/impersonation.md.
 package admin
 
 //#region users-and-access/impersonation/2

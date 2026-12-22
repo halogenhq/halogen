@@ -1,5 +1,5 @@
 ---
-title: TextColumn
+title: Text Column
 description: Format values as text, badges, money, dates or lists, and give cells a description or action.
 type: reference
 related:

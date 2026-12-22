@@ -1,5 +1,5 @@
 // Package admin holds the products that export from a selection of the page
-// "Exports and imports" (docs/resources/exports.md).
+// "Exports and imports" (docs/resources/exporting.md).
 package admin
 
 //#region resources/exports/6

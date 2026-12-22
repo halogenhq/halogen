@@ -1,4 +1,4 @@
-//! The samples of docs/users-and-access/tenant-pages.md.
+//! The samples of docs/users/tenant-domains-and-billing.md.
 
 pub mod switch_tenants_tenant_menu {
     //#region users-and-access/tenant-pages/1

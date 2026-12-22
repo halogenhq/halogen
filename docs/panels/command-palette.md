@@ -1,5 +1,5 @@
 ---
-title: Command palette and shortcuts
+title: Command Palette
 description: Search records, open pages and run authorized actions from the keyboard.
 type: how-to
 related:

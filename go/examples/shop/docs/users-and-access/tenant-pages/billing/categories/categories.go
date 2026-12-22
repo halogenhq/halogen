@@ -1,4 +1,4 @@
-// Package admin holds the samples for docs/users-and-access/tenant-pages.md.
+// Package admin holds the samples for docs/users/tenant-domains-and-billing.md.
 package admin
 
 //#region users-and-access/tenant-pages/billing-3

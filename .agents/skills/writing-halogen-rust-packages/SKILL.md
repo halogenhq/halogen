@@ -181,7 +181,7 @@ Apply body limits and throttles to these endpoints directly. `without_ui()` retu
 
 **Personal access tokens belong to the issuing panel.** Use `AnyPanel::channel_path` for the stored identity, such as `/admin` or `staff.example.com/admin`. In `ai/tokens.rs`, pass the panel first to `AccessTokens::create`, `tokens`, `revoke` and `authenticate`. Creation reads the panel's token settings. Keep the actor and token owner distinct during revocation.
 
-- Follow `docs/upgrade/0-5.md#token-panel` to assign tokens to the panel that issued them. A custom `AccessTokenStore` saves `AccessTokenRow.panel` and returns it in `PersonalAccessToken`. Scope `tokens(user, panel)` and `revoke(user, panel, id)` to the owner and panel. Treat another panel's token as missing. Compare the queries in `rust/halogen-macros/src/access_token.rs` with the model and migration stubs.
+- Follow `docs/prologue/upgrade/0-5.md#token-panel` to assign tokens to the panel that issued them. A custom `AccessTokenStore` saves `AccessTokenRow.panel` and returns it in `PersonalAccessToken`. Scope `tokens(user, panel)` and `revoke(user, panel, id)` to the owner and panel. Treat another panel's token as missing. Compare the queries in `rust/halogen-macros/src/access_token.rs` with the model and migration stubs.
 - `find(id)` loads the credential. Verify the secret and active state, then compare the issuer before touching last use. Preserve both levels of `laravel::Result<Result<(U, PersonalAccessToken), TokenRefusal>>`. Another issuer gives `TokenRefusal::Invalid`, an empty issuer `TokenRefusal::WithoutPanel`. Both get 401. Only the latter explains in `error_description` that the user must replace the token. Check `ai/resource_server.rs` and `api/auth.rs` together.
 - Keep the tenant out of the issuer key. Check membership and the grant on each call. A personal token can reach the owner's present and future memberships unless restricted by `Grant::only_tenants`. On a tenant panel, route MCP calls through the tenant URL shown when issuing a token. In `enter_tenant`, an authenticated call at the panel URL gets 403. A tenant outside membership or grant gets 404. Keep each URL's metadata consistent with the URL the client called.
 
@@ -292,7 +292,7 @@ Use `request.current_route()?.param(name)` for a path or domain parameter in an 
 
 ## The toolbox, assistant and screens
 
-Apply the user's resource scope, policies and field access to every tool call, including calls with arguments from saved queries or messages. Check the tools against `docs/integrations/mcp-server.md#ai-tools` and the assistant's stream against `docs/shared/assistant-protocol.md`.
+Apply the user's resource scope, policies and field access to every tool call, including calls with arguments from saved queries or messages. Check the tools against `docs/ai-and-api/mcp-server.md#ai-tools` and the assistant's stream against `docs/shared/assistant-protocol.md`.
 
 ### Toolbox
 

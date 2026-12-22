@@ -1,5 +1,5 @@
 // Package admin holds the samples of the page "React to input on the server"
-// (docs/forms/expressions.md).
+// (docs/forms/conditional-fields.md).
 package admin
 
 //#region forms/expressions/live-fields-1

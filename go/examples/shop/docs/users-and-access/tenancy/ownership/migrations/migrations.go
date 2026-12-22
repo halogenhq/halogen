@@ -1,4 +1,4 @@
-// Package migrations holds the samples for docs/users-and-access/tenancy.md.
+// Package migrations holds the samples for docs/users/tenancy.md.
 package migrations
 
 import (

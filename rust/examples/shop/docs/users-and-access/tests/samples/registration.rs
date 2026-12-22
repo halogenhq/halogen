@@ -1,4 +1,4 @@
-//! The test samples of docs/users-and-access/registration.md.
+//! The test samples of docs/users/registration.md.
 
 mod test_registration {
     //#region users-and-access/registration/5

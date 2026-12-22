@@ -1,5 +1,5 @@
 // Package policies holds the ability of the page "Exports and imports"
-// (docs/resources/exports.md).
+// (docs/resources/exporting.md).
 package policies
 
 //#region resources/exports/7

@@ -1,5 +1,5 @@
 // Package admin holds the customers whose import asks for a discount of the
-// page "Exports and imports" (docs/resources/exports.md).
+// page "Exports and imports" (docs/resources/exporting.md).
 package admin
 
 //#region resources/exports/imports-4

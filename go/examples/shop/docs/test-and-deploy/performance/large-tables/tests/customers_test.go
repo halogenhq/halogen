@@ -1,4 +1,4 @@
-// Package tests holds the examples for docs/test-and-deploy/performance.md.
+// Package tests holds the examples for docs/production/performance.md.
 package tests
 
 //#region test-and-deploy/performance/large-tables-8

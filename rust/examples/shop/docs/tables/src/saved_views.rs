@@ -1,4 +1,4 @@
-//! The samples of docs/tables/saved-views.md.
+//! The samples of docs/tables/tabs-and-saved-views.md.
 
 pub mod tabs;
 

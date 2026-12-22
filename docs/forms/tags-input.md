@@ -1,5 +1,5 @@
 ---
-title: TagsInput and KeyValue
+title: Tags Input
 description: Store a list of tags or edit text pairs with optional ordering.
 type: reference
 related:

@@ -1,4 +1,4 @@
-//! The samples of docs/extending/build-a-plugin.md.
+//! The samples of docs/plugins/build-a-plugin.md.
 
 pub mod generate_plugin {
     //#region extending/build-a-plugin/2

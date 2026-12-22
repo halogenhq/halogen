@@ -1,5 +1,5 @@
 // Package admin holds the panel of the page "Resource pages"
-// (docs/resources/pages.md), which adds a filter by tag to the products' list.
+// (docs/resources/listing-records.md), which adds a filter by tag to the products' list.
 package admin
 
 //#region resources/pages/tagged-filter

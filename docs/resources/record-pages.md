@@ -1,5 +1,5 @@
 ---
-title: Record pages
+title: Record Pages
 description: Add a form or related table to a record's navigation and choose who can open it and save changes.
 type: how-to
 related:

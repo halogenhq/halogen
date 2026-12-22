@@ -1,5 +1,5 @@
 // Package admin holds the products whose export lays out its own columns of the
-// page "Exports and imports" (docs/resources/exports.md).
+// page "Exports and imports" (docs/resources/exporting.md).
 package admin
 
 //#region resources/exports/2

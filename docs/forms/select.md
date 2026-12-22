@@ -1,11 +1,11 @@
 ---
 title: Select
-description: Offer fixed, grouped, dependent or searchable choices and store one value or a list.
+description: Let your team choose one or more options from a list.
 type: reference
 related:
   - forms/relationship-select
   - forms/checkbox-list
-  - forms/expressions
+  - forms/conditional-fields
   - forms/validation
 filament: Select
 api:
@@ -25,7 +25,7 @@ Each option has a value and a label. Your team sees the label, and only the valu
 
 You don't need to write a validation rule for the options. When the form is submitted, Halogen checks that the value is one of them and shows an error on the field if it isn't.
 
-Like every field, a select also has methods such as :rust[`label`]:go[`Label`], :rust[`required`]:go[`Required`] and :rust[`helper_text`]:go[`HelperText`]. You may read about them on the [fields page](field-basics.md).
+Like every field, a select also has methods such as :rust[`label`]:go[`Label`], :rust[`required`]:go[`Required`] and :rust[`helper_text`]:go[`HelperText`]. You may read about them on the [fields page](fields.md).
 
 ## Defining options
 
@@ -311,13 +311,13 @@ To show an icon instead, use :rust[`prefix_icon`]:go[`PrefixIcon`] or :rust[`suf
 
 ## Available methods
 
-This table lists every method on this page. A select also has the [methods that all fields share](field-basics.md).
+This table lists every method on this page. A select also has the [methods that all fields share](fields.md).
 
 | Option | Rust | Go | Does |
 |---|---|---|---|
 | Choices | `options`, `enum_options`, `option_groups` | `Options`, `EnumOptions`, `OptionGroups` | Supply value and label pairs, enum choices or named groups. |
 | Yes and no | `boolean` | `Boolean` | Offer both states of a boolean. |
-| Dependent choices | `options_with` | `OptionsFunc` | Reload from [other fields](expressions.md#dependent-options). |
+| Dependent choices | `options_with` | `OptionsFunc` | Reload from [other fields](conditional-fields.md#dependent-options). |
 | Server search | `search_results_with`, `option_label_with` | `SearchResultsFunc`, `OptionLabelsFunc` | Find matches and resolve stored values. |
 | Standard codes | `Select::time_zone`, `Select::country`, `Select::currency`, `Select::language` | `NewTimeZoneSelect`, `NewCountrySelect`, `NewCurrencySelect`, `NewLanguageSelect` | Offer time zones, countries, currencies or languages. |
 | Code lists | `only`, `preferred` | `Only`, `Preferred` | Restrict accepted codes or put favourites first. |

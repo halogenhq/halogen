@@ -1,4 +1,4 @@
-//! Samples for docs/test-and-deploy/test-actions.md.
+//! Samples for docs/testing/actions-and-accounts.md.
 
 mod check_reads_writes_across {
     //#region test-and-deploy/test-actions/tenancy-1

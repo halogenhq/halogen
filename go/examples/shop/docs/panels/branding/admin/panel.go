@@ -1,5 +1,5 @@
 // Package admin holds the panel with its logos and browser metadata for
-// docs/panels/branding.md.
+// docs/panels/appearance.md.
 package admin
 
 //#region panels/branding/1

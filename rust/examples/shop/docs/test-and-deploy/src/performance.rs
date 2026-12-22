@@ -1,4 +1,4 @@
-//! Samples for docs/test-and-deploy/performance.md.
+//! Samples for docs/production/performance.md.
 
 pub mod count_large_lists_limit {
     //#region test-and-deploy/performance/1

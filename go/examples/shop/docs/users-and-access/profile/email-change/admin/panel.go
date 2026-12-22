@@ -1,4 +1,4 @@
-// Package admin holds the samples for docs/users-and-access/profile.md.
+// Package admin holds the samples for docs/users/profile.md.
 package admin
 
 //#region users-and-access/profile/3

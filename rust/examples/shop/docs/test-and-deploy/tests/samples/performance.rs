@@ -1,4 +1,4 @@
-//! Samples for docs/test-and-deploy/performance.md.
+//! Samples for docs/production/performance.md.
 
 mod show_list_records_2 {
     //#region test-and-deploy/performance/large-tables-8

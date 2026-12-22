@@ -1,5 +1,5 @@
 // Package admin holds the products resource of the page "Build your first
-// resource" (docs/getting-started/tutorial.md).
+// resource" (docs/tutorial/catalog.md).
 package admin
 
 import (

@@ -1,4 +1,4 @@
-// Package admin holds the examples for docs/test-and-deploy/performance.md.
+// Package admin holds the examples for docs/production/performance.md.
 package admin
 
 import (

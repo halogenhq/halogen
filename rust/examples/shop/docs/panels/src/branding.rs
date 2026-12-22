@@ -1,4 +1,4 @@
-//! The samples of docs/panels/branding.md.
+//! The samples of docs/panels/appearance.md.
 
 pub mod name_identify_panel {
     //#region panels/branding/1

@@ -1,5 +1,5 @@
 ---
-title: Table layout
+title: Layout
 description: Arrange rows, responsive cards and column headings, and choose what to offer on an empty list.
 type: how-to
 related:

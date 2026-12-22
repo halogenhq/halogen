@@ -1,4 +1,4 @@
-//! Samples for docs/test-and-deploy/test-actions.md.
+//! Samples for docs/testing/actions-and-accounts.md.
 
 mod pass_multi_factor_challenge {
     //#region test-and-deploy/test-actions/accounts-1

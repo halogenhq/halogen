@@ -1,4 +1,4 @@
-//! The samples of docs/extending/publish-a-plugin.md.
+//! The samples of docs/plugins/publish-a-plugin.md.
 
 pub mod make_plugin_any_panel {
     const BUNDLE: laravel::embed::Embedded =

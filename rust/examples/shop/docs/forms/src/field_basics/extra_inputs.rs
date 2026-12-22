@@ -1,4 +1,4 @@
-//! The samples of docs/forms/field-basics.md.
+//! The samples of docs/forms/fields.md.
 
 pub mod add_input_resources_form {
     //#region forms/field-basics/extra-inputs-1

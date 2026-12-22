@@ -1,4 +1,4 @@
-//! The samples of docs/actions/placing-actions.md.
+//! The samples of docs/actions/index.md.
 
 pub mod list_resources_actions {
     //#region actions/placing-actions/1

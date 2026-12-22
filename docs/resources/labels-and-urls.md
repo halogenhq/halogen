@@ -1,5 +1,5 @@
 ---
-title: Labels and URLs
+title: Labels & URLs
 description: Name a resource, place it in navigation and build links for the right registration, panel and tenant.
 type: how-to
 related:

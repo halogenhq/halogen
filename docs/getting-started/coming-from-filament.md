@@ -1,5 +1,5 @@
 ---
-title: Coming from Filament
+title: Coming From Filament
 description: Map a Filament resource to a typed model, a policy and an Inertia page, then compare the work involved in moving a workflow.
 type: explanation
 related:

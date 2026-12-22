@@ -1,4 +1,4 @@
-//! The test samples of docs/tables/saved-views.md.
+//! The test samples of docs/tables/tabs-and-saved-views.md.
 
 mod test_tab {
     //#region tables/saved-views/tabs-5

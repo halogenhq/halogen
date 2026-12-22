@@ -1,5 +1,5 @@
 ---
-title: Dashboards and widgets
+title: Introduction
 description: Choose a widget, scope its query to the viewer and decide when to load and refresh its data.
 type: explanation
 related:

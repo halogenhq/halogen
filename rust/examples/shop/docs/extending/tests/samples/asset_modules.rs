@@ -1,4 +1,4 @@
-//! The samples of docs/extending/asset-modules.md: a renderer's crate over
+//! The samples of docs/customization/custom-components.md: a renderer's crate over
 //! the bundle in `tests/fixtures/svelte/dist`, with a template of each contract name.
 
 mod svelte_halogen {

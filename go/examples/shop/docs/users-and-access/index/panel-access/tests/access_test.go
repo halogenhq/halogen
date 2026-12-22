@@ -1,4 +1,4 @@
-// Package tests holds the tests for docs/users-and-access/index.md.
+// Package tests holds the tests for docs/users/index.md.
 package tests
 
 //#region users-and-access/index/panel-access-7

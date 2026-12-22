@@ -1,4 +1,4 @@
-// Package plugins contains the examples for docs/extending/build-a-plugin.md.
+// Package plugins contains the examples for docs/plugins/build-a-plugin.md.
 package plugins
 
 //#region extending/build-a-plugin/reference-7

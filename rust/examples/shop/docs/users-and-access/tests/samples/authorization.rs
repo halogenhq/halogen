@@ -1,4 +1,4 @@
-//! The samples of docs/users-and-access/authorization.md.
+//! The samples of docs/users/authorization.md.
 
 mod test_public_protected_endpoints {
     //#region users-and-access/authorization/guest-access-3

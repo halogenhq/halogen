@@ -1,4 +1,4 @@
-// Package ownership holds the tests for docs/users-and-access/tenancy.md.
+// Package ownership holds the tests for docs/users/tenancy.md.
 package ownership
 
 import (

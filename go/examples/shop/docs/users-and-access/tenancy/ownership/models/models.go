@@ -1,4 +1,4 @@
-// Package models holds the samples for docs/users-and-access/tenancy.md.
+// Package models holds the samples for docs/users/tenancy.md.
 package models
 
 import (

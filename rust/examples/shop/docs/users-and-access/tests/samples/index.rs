@@ -1,4 +1,4 @@
-//! The samples of docs/users-and-access/index.md.
+//! The samples of docs/users/index.md.
 
 mod test_direct_requests {
     //#region users-and-access/index/panel-access-7

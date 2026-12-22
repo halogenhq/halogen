@@ -1,5 +1,5 @@
 // Package admin holds the badge of the customers' orders manager of the page
-// "Relation managers" (docs/resources/relation-managers.md).
+// "Relation managers" (docs/resources/managing-relationships.md).
 package admin
 
 import (

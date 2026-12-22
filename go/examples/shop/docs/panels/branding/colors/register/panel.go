@@ -1,5 +1,5 @@
 // Package admin holds the panel that registers a teal beside its own colors for
-// docs/panels/branding.md.
+// docs/panels/appearance.md.
 package admin
 
 //#region panels/branding/colors-4

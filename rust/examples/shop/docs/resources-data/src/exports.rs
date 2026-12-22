@@ -1,4 +1,4 @@
-//! The samples of docs/resources/exports.md.
+//! The samples of docs/resources/exporting.md.
 
 pub mod offer_export {
     //#region resources/exports/1

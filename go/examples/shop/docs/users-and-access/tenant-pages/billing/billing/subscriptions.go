@@ -1,4 +1,4 @@
-// Package billing holds the samples for docs/users-and-access/tenant-pages.md.
+// Package billing holds the samples for docs/users/tenant-domains-and-billing.md.
 package billing
 
 import (

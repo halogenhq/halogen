@@ -1,5 +1,5 @@
 ---
-title: How a panel works
+title: How It Works
 description: Follow an order from its URL to the Edit form, then through authorization, validation, storage and events.
 type: explanation
 related:

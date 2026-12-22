@@ -1,4 +1,4 @@
-// Package admin holds the dark, compact panel for docs/panels/branding.md.
+// Package admin holds the dark, compact panel for docs/panels/appearance.md.
 package admin
 
 //#region panels/branding/3

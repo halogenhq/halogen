@@ -1,5 +1,5 @@
 ---
-title: Modals and confirmation
+title: Modals
 description: Collect typed input, show the record for review and require a decision or recent password confirmation before an action runs.
 type: how-to
 related:

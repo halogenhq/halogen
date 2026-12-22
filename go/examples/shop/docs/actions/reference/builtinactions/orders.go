@@ -1,4 +1,4 @@
-// Package admin holds the action samples for docs/actions/reference.md.
+// Package admin holds the action samples for docs/actions/built-in-actions.md.
 package admin
 
 //#region actions/reference/built-in-actions-1

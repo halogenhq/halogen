@@ -1,5 +1,5 @@
 // Package admin holds the products that a supplier's price list updates of the
-// page "Exports and imports" (docs/resources/exports.md).
+// page "Exports and imports" (docs/resources/exporting.md).
 package admin
 
 //#region resources/exports/imports-2

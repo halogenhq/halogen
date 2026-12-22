@@ -1,4 +1,4 @@
-//! Samples for docs/test-and-deploy/deployment.md.
+//! Samples for docs/production/deployment.md.
 
 pub mod trust_load_balancer_hosts {
     //#region test-and-deploy/deployment/3

@@ -1,4 +1,4 @@
-//! The samples of docs/users-and-access/profile.md.
+//! The samples of docs/users/profile.md.
 
 pub mod generate_account_page {
     //#region users-and-access/profile/2

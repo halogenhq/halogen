@@ -1,5 +1,5 @@
 ---
-title: Languages and time zones
+title: Languages & Time Zones
 description: Choose the interface language, translate application labels and display timestamps and amounts in the reader's conventions.
 type: how-to
 related:

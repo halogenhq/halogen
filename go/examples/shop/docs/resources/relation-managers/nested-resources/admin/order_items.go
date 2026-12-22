@@ -1,5 +1,5 @@
 // Package admin holds the orders' lines of the page "Relation managers"
-// (docs/resources/relation-managers.md).
+// (docs/resources/managing-relationships.md).
 package admin
 
 //#region resources/relation-managers/nested-resources-1

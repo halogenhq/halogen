@@ -1,5 +1,5 @@
 ---
-title: RichEditor, MarkdownEditor and CodeEditor
+title: Rich Editor
 description: Edit HTML, a Tiptap document, Markdown, source code or JSON.
 type: reference
 related:

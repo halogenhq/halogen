@@ -1,5 +1,5 @@
 ---
-title: Slider and ColorPicker
+title: Slider
 description: Choose a number, a range or a CSS color.
 type: reference
 related:

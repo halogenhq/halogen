@@ -1,5 +1,5 @@
 ---
-title: Groups and summaries
+title: Grouping
 description: Group records by value, day or relationship and summarize the records that match.
 type: how-to
 related:

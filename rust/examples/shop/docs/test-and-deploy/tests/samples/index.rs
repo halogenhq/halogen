@@ -1,4 +1,4 @@
-//! Samples for docs/test-and-deploy/index.md.
+//! Samples for docs/testing/index.md.
 
 mod first_request {
     //#region test-and-deploy/index/2

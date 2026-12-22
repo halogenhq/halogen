@@ -1,4 +1,4 @@
-//! The samples of docs/panels/configuration.md.
+//! The samples of docs/reference/panel-methods.md.
 
 pub mod registration {
     //#region panels/configuration/1

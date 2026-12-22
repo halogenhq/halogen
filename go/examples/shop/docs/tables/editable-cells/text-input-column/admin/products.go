@@ -1,5 +1,5 @@
 // Package admin holds the samples of the page "TextInputColumn"
-// (docs/tables/editable-cells.md).
+// (docs/tables/editable-columns.md).
 package admin
 
 //#region tables/editable-cells/text-input-column-1

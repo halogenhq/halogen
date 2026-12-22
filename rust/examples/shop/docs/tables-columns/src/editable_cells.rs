@@ -1,4 +1,4 @@
-//! The samples of docs/tables/editable-cells.md.
+//! The samples of docs/tables/editable-columns.md.
 
 pub mod checkbox_column;
 pub mod select_column;

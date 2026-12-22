@@ -1,5 +1,5 @@
 ---
-title: Panels
+title: Introduction
 description: Register a panel, choose who can enter it and give each team its own routes and pages.
 type: explanation
 related:

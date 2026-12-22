@@ -1,5 +1,5 @@
 ---
-title: RepeatableEntry
+title: Repeatable Entry
 description: Show related records or stored JSON items as cards, a plain list or rows in a table.
 type: reference
 related:

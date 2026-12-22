@@ -1,4 +1,4 @@
-//! Samples for docs/test-and-deploy/test-resources.md.
+//! Samples for docs/testing/resources.md.
 
 mod search_sort_filter_list {
     //#region test-and-deploy/test-resources/tables-1

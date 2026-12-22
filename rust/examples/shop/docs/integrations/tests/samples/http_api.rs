@@ -1,4 +1,4 @@
-//! The test samples of docs/integrations/http-api.md.
+//! The test samples of docs/ai-and-api/http-api.md.
 
 //#region integrations/http-api/9
 use app::models::{Order, User};

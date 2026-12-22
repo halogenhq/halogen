@@ -1,4 +1,4 @@
-//! The samples of docs/resources/soft-deletes.md.
+//! The samples of docs/resources/deleting-records.md.
 
 pub mod store_deletion_time {
     //#region resources/soft-deletes/1

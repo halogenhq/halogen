@@ -1,5 +1,5 @@
 ---
-title: Translatable fields
+title: Translatable Fields
 description: Edit a translation per content locale, require specific languages and find missing translations.
 type: how-to
 related:

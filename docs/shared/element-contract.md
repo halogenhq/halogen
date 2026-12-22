@@ -1,5 +1,5 @@
 ---
-title: Element and asset module contract
+title: Element Contract
 description: Register custom elements, pass typed properties and events, and load asset modules and styles for each page.
 type: reference
 related:

@@ -1,4 +1,4 @@
-//! The samples of docs/integrations/mcp-server.md.
+//! The samples of docs/ai-and-api/mcp-server.md.
 
 pub mod enable_server {
     //#region integrations/mcp-server/1

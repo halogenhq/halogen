@@ -1,4 +1,4 @@
-// Package verification holds the samples for docs/users-and-access/registration.md.
+// Package verification holds the samples for docs/users/registration.md.
 package verification
 
 //#region users-and-access/registration/email-verification-3

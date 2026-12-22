@@ -1,4 +1,4 @@
-//! The samples of docs/integrations/assistant.md.
+//! The samples of docs/ai-and-api/assistant.md.
 
 pub mod turn_on {
     use halogen::Panel;

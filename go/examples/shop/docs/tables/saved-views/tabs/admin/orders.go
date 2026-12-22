@@ -1,5 +1,5 @@
 // Package admin holds the samples of the page "Add tabs to a list"
-// (docs/tables/saved-views.md).
+// (docs/tables/tabs-and-saved-views.md).
 package admin
 
 //#region tables/saved-views/tabs-1

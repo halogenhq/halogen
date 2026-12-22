@@ -2,19 +2,24 @@
   "title": "Tables",
   "pages": [
     "index",
-    "search",
-    "saved-views",
+    "columns",
+    "searching",
+    "sorting-and-pagination",
+    "filters",
+    "query-builder",
     "grouping",
+    "summaries",
     "layout",
     "reordering",
+    "tabs-and-saved-views",
     "custom-data",
-    "---Columns---",
-    "column-basics",
+    "---Available columns---",
     "text-column",
-    "relationship-columns",
     "icon-column",
-    "editable-cells",
-    "---Filters---",
-    "filters"
+    "image-column",
+    "color-column",
+    "progress-column",
+    "relationship-columns",
+    "editable-columns"
   ]
 }

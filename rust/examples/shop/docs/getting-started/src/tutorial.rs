@@ -1,4 +1,4 @@
-//! The samples of docs/getting-started/tutorial.md.
+//! The samples of docs/tutorial/catalog.md.
 
 pub mod products_have_database_table {
     //#region getting-started/tutorial/quickstart-2

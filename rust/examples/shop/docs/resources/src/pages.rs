@@ -1,4 +1,4 @@
-//! The samples of docs/resources/pages.md.
+//! The samples of docs/resources/listing-records.md.
 
 pub mod offer_header_actions {
     //#region resources/pages/1

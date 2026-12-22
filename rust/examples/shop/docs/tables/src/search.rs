@@ -1,4 +1,4 @@
-//! The samples of docs/tables/search.md.
+//! The samples of docs/tables/searching.md.
 
 pub mod pagination;
 pub mod sort;

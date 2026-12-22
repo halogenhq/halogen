@@ -1,5 +1,5 @@
 ---
-title: Relationship selects
+title: Relationship Select
 description: Choose related records by title, search a resource, edit an option or browse a tree.
 type: reference
 related:

@@ -1,5 +1,5 @@
 ---
-title: Collaborative editing and discussions
+title: Collaboration
 description: Share rich text drafts and discuss a record or page with colleagues who can open it.
 type: how-to
 related:

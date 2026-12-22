@@ -314,7 +314,7 @@ CI gates no size: a page's JavaScript and The Forge's trace are measurements, ne
 
 | What | Where it shows | Who measures it |
 |---|---|---|
-| JavaScript loaded before the first paint | See `docs/test-and-deploy/performance.md#where-the-time-goes` for caching and transfer checks | Trace the initial chunks in the build's Vite manifest |
+| JavaScript loaded before the first paint | See `docs/production/performance.md#where-the-time-goes` for caching and transfer checks | Trace the initial chunks in the build's Vite manifest |
 | The round trips, requests and bytes of a page of The Forge, cold and repeated | The trace's summary on a run with the `e2e` label | The trace (`testing-halogen`) |
 | What a letter, a selection, a poll and a badge response render | `resource-form.test.tsx`, `data-table-renders.test.tsx` and `app-layout-renders.test.tsx` | `npm test` |
 

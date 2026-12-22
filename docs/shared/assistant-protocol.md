@@ -1,5 +1,5 @@
 ---
-title: Assistant protocol
+title: Assistant Protocol
 description: Stream an answer, replay a disconnected run and submit decisions for pending proposals.
 type: reference
 related:

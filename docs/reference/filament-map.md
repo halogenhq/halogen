@@ -1,5 +1,5 @@
 ---
-title: Filament map
+title: Filament Map
 description: Look up a Filament 6 declaration and find its Halogen builder, hook or command.
 type: reference
 related:

@@ -1,4 +1,4 @@
-//! The samples of docs/resources/definition.md.
+//! The samples of docs/reference/resource-methods.md.
 
 pub mod usage {
     //#region resources/definition/1

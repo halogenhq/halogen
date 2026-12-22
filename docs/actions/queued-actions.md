@@ -1,5 +1,5 @@
 ---
-title: Queued actions and rate limits
+title: Queued Actions
 description: Run work in the background, track progress, cancel pending jobs and limit how often a user can run an action.
 type: how-to
 related:

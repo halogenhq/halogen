@@ -1,4 +1,4 @@
-//! Samples for docs/test-and-deploy/test-actions.md.
+//! Samples for docs/testing/actions-and-accounts.md.
 
 mod assert_write_event {
     //#region test-and-deploy/test-actions/events-and-notifications-1

@@ -1,4 +1,4 @@
-//! Samples for docs/test-and-deploy/security.md.
+//! Samples for docs/production/security.md.
 
 pub mod allow_sources_content_needs {
     //#region test-and-deploy/security/csp-1

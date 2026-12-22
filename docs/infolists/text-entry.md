@@ -1,5 +1,5 @@
 ---
-title: TextEntry
+title: Text Entry
 description: Format a record’s text, dates, amounts and lists, or display a value from related records or another service.
 type: reference
 related:

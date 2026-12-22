@@ -1,5 +1,5 @@
 ---
-title: Repeater and Builder
+title: Repeater
 description: Repeat a form for JSON items or related rows, or mix block types in one list.
 type: reference
 related:

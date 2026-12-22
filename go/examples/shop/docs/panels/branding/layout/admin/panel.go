@@ -1,5 +1,5 @@
 // Package admin sets the widths and sidebar breakpoint in
-// docs/panels/branding.md.
+// docs/panels/appearance.md.
 package admin
 
 //#region panels/branding/layout-1

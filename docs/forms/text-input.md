@@ -1,5 +1,5 @@
 ---
-title: TextInput, Textarea and OneTimeCodeInput
+title: Text Input
 description: Collect one line, a number, multiline text or a fixed number of digits.
 type: reference
 related:

@@ -1,4 +1,4 @@
-//! The samples of docs/users-and-access/registration.md.
+//! The samples of docs/users/registration.md.
 
 pub mod generate_registration_page {
     //#region users-and-access/registration/2

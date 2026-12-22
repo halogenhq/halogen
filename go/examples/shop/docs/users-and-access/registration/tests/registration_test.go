@@ -1,4 +1,4 @@
-// Package tests holds the tests for docs/users-and-access/registration.md.
+// Package tests holds the tests for docs/users/registration.md.
 package tests
 
 import (

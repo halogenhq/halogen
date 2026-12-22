@@ -1,5 +1,5 @@
 // Package admin holds the customers' trash of the page "Soft deletes"
-// (docs/resources/soft-deletes.md).
+// (docs/resources/deleting-records.md).
 package admin
 
 //#region resources/soft-deletes/3

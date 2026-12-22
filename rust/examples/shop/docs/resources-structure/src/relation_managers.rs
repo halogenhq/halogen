@@ -1,4 +1,4 @@
-//! The samples of docs/resources/relation-managers.md.
+//! The samples of docs/resources/managing-relationships.md.
 
 pub mod declare_register_manager {
     //#region resources/relation-managers/3

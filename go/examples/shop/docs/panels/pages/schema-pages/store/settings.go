@@ -1,4 +1,4 @@
-// Package admin holds the settings page over a store for docs/panels/pages.md.
+// Package admin holds the settings page over a store for docs/panels/custom-pages.md.
 package admin
 
 import (

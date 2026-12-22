@@ -1,5 +1,5 @@
 ---
-title: Drafts and autosave
+title: Drafts & Autosave
 description: Recover edits from browser history, warn before leaving and save an Edit form after a pause.
 type: how-to
 related:

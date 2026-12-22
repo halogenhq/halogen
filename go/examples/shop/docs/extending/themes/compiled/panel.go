@@ -1,4 +1,4 @@
-// Package admin contains the examples for docs/extending/themes.md.
+// Package admin contains the examples for docs/customization/themes.md.
 package admin
 
 //#region extending/themes/4

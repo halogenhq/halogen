@@ -1,4 +1,4 @@
-//! The samples of docs/actions/results.md.
+//! The samples of docs/actions/results-and-undo.md.
 
 pub mod write_toast_buttons {
     //#region actions/results/1

@@ -1,4 +1,4 @@
-//! The samples of docs/extending/custom-components.md.
+//! The samples of docs/customization/custom-components.md.
 
 pub mod bind_field_column {
     //#region extending/custom-components/5

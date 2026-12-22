@@ -1,5 +1,5 @@
 // Package admin holds the samples of the page "Transform values on the way in
-// and out" (docs/forms/expressions.md) that a panel's package
+// and out" (docs/forms/conditional-fields.md) that a panel's package
 // holds.
 package admin
 

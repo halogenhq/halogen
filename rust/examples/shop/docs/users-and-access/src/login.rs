@@ -1,4 +1,4 @@
-//! The samples of docs/users-and-access/login.md.
+//! The samples of docs/users/login.md.
 
 pub mod limit_failed_logins {
     //#region users-and-access/login/1

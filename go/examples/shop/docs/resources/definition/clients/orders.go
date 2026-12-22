@@ -1,5 +1,5 @@
 // Package admin holds the orders that AI clients and scripts reach, of the
-// page "Resource definition" (docs/resources/definition.md).
+// page "Resource definition" (docs/reference/resource-methods.md).
 package admin
 
 //#region resources/definition/3

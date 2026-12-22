@@ -1,4 +1,4 @@
-//! The samples of docs/getting-started/tutorial-actions.md.
+//! The samples of docs/tutorial/actions-and-dashboard.md.
 
 pub mod policy_decides_whether_order {
     //#region getting-started/tutorial-actions/1

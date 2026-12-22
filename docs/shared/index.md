@@ -1,5 +1,5 @@
 ---
-title: Renderers and protocols
+title: Introduction
 description: Choose the contract for reading a page, drawing its components or following a live conversation.
 type: explanation
 related:

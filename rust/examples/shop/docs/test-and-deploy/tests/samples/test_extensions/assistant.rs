@@ -1,4 +1,4 @@
-//! Samples for docs/test-and-deploy/test-extensions.md.
+//! Samples for docs/testing/plugins-and-apis.md.
 
 mod answer {
     //#region test-and-deploy/test-extensions/assistant-answer

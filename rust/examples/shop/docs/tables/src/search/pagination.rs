@@ -1,4 +1,4 @@
-//! The samples of docs/tables/search.md.
+//! The samples of docs/tables/searching.md.
 
 pub mod pick_page_sizes {
     //#region tables/search/pagination-1

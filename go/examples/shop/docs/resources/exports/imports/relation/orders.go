@@ -1,5 +1,5 @@
 // Package admin holds the orders that a customer's page imports of the page
-// "Exports and imports" (docs/resources/exports.md).
+// "Exports and imports" (docs/resources/exporting.md).
 package admin
 
 //#region resources/exports/imports-3

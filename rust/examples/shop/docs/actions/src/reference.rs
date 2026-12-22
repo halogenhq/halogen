@@ -1,4 +1,4 @@
-//! The samples of docs/actions/reference.md.
+//! The samples of docs/actions/built-in-actions.md.
 
 pub mod actions_id {
     use crate::admin::resources::OrderResource;

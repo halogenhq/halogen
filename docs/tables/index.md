@@ -1,5 +1,5 @@
 ---
-title: Tables
+title: Introduction
 description: Choose the columns, filters and actions that help people find and work on records.
 type: explanation
 related:

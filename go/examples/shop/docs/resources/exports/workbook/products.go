@@ -1,5 +1,5 @@
 // Package admin holds the products that export a workbook of the page "Exports
-// and imports" (docs/resources/exports.md).
+// and imports" (docs/resources/exporting.md).
 package admin
 
 //#region resources/exports/3

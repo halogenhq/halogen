@@ -1,5 +1,5 @@
 // Package admin holds the samples of the page "Show, hide and disable fields"
-// (docs/forms/expressions.md) that a panel's package holds.
+// (docs/forms/conditional-fields.md) that a panel's package holds.
 package admin
 
 //#region forms/expressions/1

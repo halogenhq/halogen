@@ -1,5 +1,5 @@
 // Package admin holds the header action of the page "Resource pages"
-// (docs/resources/pages.md).
+// (docs/resources/listing-records.md).
 package admin
 
 //#region resources/pages/1

@@ -1,5 +1,5 @@
 ---
-title: Infolists
+title: Introduction
 description: Choose what users see on a record’s View page, in a confirmation modal or alongside editable fields.
 type: explanation
 related:

@@ -1,5 +1,5 @@
 // Package admin holds the samples of the page "Resource pages"
-// (docs/resources/pages.md) that a panel's package holds.
+// (docs/resources/listing-records.md) that a panel's package holds.
 package admin
 
 //#region resources/pages/edit-page-1

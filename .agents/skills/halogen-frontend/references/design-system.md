@@ -1,6 +1,6 @@
 # Tokens, patterns and themes
 
-Every renderer uses the CSS in `packages/core/css/` (D45). Document token changes in `docs/shared/design-tokens.md` and changes to public selectors under `#css-hooks` on that page.
+Every renderer uses the CSS in `packages/core/css/` (D45). Document token changes in `docs/customization/design-tokens.md` and changes to public selectors under `#css-hooks` on that page.
 
 | File | What it holds |
 |---|---|
@@ -52,7 +52,7 @@ The layers are raised, sticky, shell, overlay and toast. What opens in the brows
 
 A theme, a plugin and the browser suite may select only the attributes in `packages/core/src/css-hooks.ts`: a part, its value and its `data-halogen-state`. Every renderer sets them alike, and `runCorpus` checks each.
 
-- Add hooks in a minor release. Put each name in the theme contract and describe its selector in `docs/shared/design-tokens.md#css-hooks`.
+- Add hooks in a minor release. Put each name in the theme contract and describe its selector in `docs/customization/design-tokens.md#css-hooks`.
 - A rename starts the theme contract's next version. From 1.0 it waits for a major release, after a minor one that sets both names.
 - `data-slot` and every other attribute are the renderer's own.
 

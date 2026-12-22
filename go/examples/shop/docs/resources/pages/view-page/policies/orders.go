@@ -1,5 +1,5 @@
 // Package policies holds the order policy of the page "Resource pages"
-// (docs/resources/pages.md), with an ability to view.
+// (docs/resources/listing-records.md), with an ability to view.
 package policies
 
 //#region resources/pages/view-page-2

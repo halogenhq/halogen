@@ -1,4 +1,4 @@
-//! The samples of docs/integrations/oauth.md.
+//! The samples of docs/ai-and-api/oauth.md.
 
 pub mod enable_authorization_server {
     //#region integrations/oauth/1

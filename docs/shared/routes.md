@@ -1,5 +1,5 @@
 ---
-title: Routes and responses
+title: Routes
 description: Find a panel endpoint, choose the expected response and handle validation, stale saves and temporary uploads.
 type: reference
 related:

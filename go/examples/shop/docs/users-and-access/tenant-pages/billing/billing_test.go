@@ -1,4 +1,4 @@
-// Package billing holds the tests for docs/users-and-access/tenant-pages.md.
+// Package billing holds the tests for docs/users/tenant-domains-and-billing.md.
 package billing
 
 import (

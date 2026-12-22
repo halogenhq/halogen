@@ -1,5 +1,5 @@
 // Package admin holds the samples of the page "Make options follow other
-// fields" (docs/forms/expressions.md).
+// fields" (docs/forms/conditional-fields.md).
 package admin
 
 //#region forms/expressions/dependent-options-1

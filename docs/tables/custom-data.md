@@ -1,5 +1,5 @@
 ---
-title: Custom data
+title: Custom Data
 description: Read rows from a service on a page, or let the browser search and sort a bounded collection.
 type: how-to
 related:

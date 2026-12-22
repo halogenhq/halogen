@@ -1,4 +1,4 @@
-// Package statuslink contains the examples for docs/extending/build-a-plugin.md.
+// Package statuslink contains the examples for docs/plugins/build-a-plugin.md.
 package statuslink
 
 //#region extending/build-a-plugin/reference-15

@@ -1,5 +1,5 @@
 // Package admin holds the resource of the page "Record stores"
-// (docs/resources/record-stores.md).
+// (docs/resources/custom-data-sources.md).
 package admin
 
 //#region resources/record-stores/2

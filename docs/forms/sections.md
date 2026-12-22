@@ -1,5 +1,5 @@
 ---
-title: Section, Fieldset, Tabs and Wizard
+title: Sections, Tabs & Wizards
 description: Group fields by subject, save a section independently, switch tabs or validate a wizard step.
 type: reference
 related:

@@ -1,4 +1,4 @@
-//! The samples of docs/tables/search.md.
+//! The samples of docs/tables/searching.md.
 
 pub mod let_users_sort_column {
     //#region tables/search/sort-1

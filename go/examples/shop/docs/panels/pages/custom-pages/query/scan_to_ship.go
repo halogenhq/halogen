@@ -1,5 +1,5 @@
 // Package admin holds the packing station whose list goes back as far as its
-// URL says for docs/panels/pages.md.
+// URL says for docs/panels/custom-pages.md.
 package admin
 
 import (

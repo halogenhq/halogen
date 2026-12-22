@@ -1,5 +1,5 @@
 ---
-title: Forms
+title: Introduction
 description: Build a form from typed fields, follow a value through validation and choose a layout.
 type: explanation
 related:

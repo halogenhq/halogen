@@ -1,5 +1,5 @@
 ---
-title: Renderer contract
+title: Renderer Contract
 description: Check the files, runtime imports, Inertia behavior and accessibility guarantees a panel expects from its renderer.
 type: reference
 related:

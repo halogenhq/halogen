@@ -1,5 +1,5 @@
 // Package admin holds the customers' purchases manager of the page "Relation
-// managers" (docs/resources/relation-managers.md), which lists the items of
+// managers" (docs/resources/managing-relationships.md), which lists the items of
 // a customer's orders through them.
 package admin
 

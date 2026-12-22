@@ -1,5 +1,5 @@
 // Package admin holds the samples of the page "Add inputs the record doesn't
-// store" (docs/forms/field-basics.md) that a panel's package holds.
+// store" (docs/forms/fields.md) that a panel's package holds.
 package admin
 
 //#region forms/field-basics/extra-inputs-1

@@ -1,4 +1,4 @@
-// Package admin holds the samples for docs/users-and-access/tenancy.md.
+// Package admin holds the samples for docs/users/tenancy.md.
 package admin
 
 import (

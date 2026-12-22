@@ -1,5 +1,5 @@
 ---
-title: Global search
+title: Global Search
 description: Search several resources from the command palette and control which matches, links and additional sources each user sees.
 type: how-to
 related:

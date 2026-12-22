@@ -1,4 +1,4 @@
-// Package admin holds the samples for docs/users-and-access/login.md.
+// Package admin holds the samples for docs/users/login.md.
 package admin
 
 //#region users-and-access/login/1

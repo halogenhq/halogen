@@ -1,5 +1,5 @@
 ---
-title: Layout components
+title: Layout
 description: Arrange fields by available width and place explanatory content alongside inputs.
 type: reference
 related:

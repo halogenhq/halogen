@@ -1,4 +1,4 @@
-//! The samples of docs/users-and-access/policies.md.
+//! The samples of docs/users/policies.md.
 
 pub mod policy_signatures {
     //#region users-and-access/policies/1

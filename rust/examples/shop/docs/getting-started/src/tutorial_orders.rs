@@ -1,4 +1,4 @@
-//! The samples of docs/getting-started/tutorial-orders.md.
+//! The samples of docs/tutorial/customers-and-orders.md.
 
 pub mod relation_graph_has_typed {
     //#region getting-started/tutorial-orders/3

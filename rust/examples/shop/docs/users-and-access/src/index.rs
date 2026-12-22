@@ -1,4 +1,4 @@
-//! The samples of docs/users-and-access/index.md.
+//! The samples of docs/users/index.md.
 
 pub mod configure_account_area {
     //#region users-and-access/index/1

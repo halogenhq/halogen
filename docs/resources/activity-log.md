@@ -1,5 +1,5 @@
 ---
-title: Activity log
+title: Activity Log
 description: Record panel activity, restrict access to a record's timeline and let editors restore earlier field values.
 type: how-to
 related:

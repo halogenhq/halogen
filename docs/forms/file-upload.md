@@ -1,5 +1,5 @@
 ---
-title: FileUpload
+title: File Upload
 description: Store one file or an ordered list of files, constrain uploads and control retention.
 type: reference
 related:

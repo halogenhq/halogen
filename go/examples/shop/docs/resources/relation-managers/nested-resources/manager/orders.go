@@ -1,5 +1,5 @@
 // Package manager holds the orders whose lines show in a relation manager, of
-// the page "Relation managers" (docs/resources/relation-managers.md).
+// the page "Relation managers" (docs/resources/managing-relationships.md).
 package manager
 
 import (

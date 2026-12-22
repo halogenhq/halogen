@@ -1,5 +1,5 @@
 ---
-title: IconColumn, ImageColumn, ColorColumn and ProgressColumn
+title: Icon Column
 description: Show values as icons, images, color swatches or progress bars.
 type: reference
 related:

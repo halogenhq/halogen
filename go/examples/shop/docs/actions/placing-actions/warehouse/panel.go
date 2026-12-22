@@ -1,4 +1,4 @@
-// Package warehouse holds the warehouse panel for docs/actions/placing-actions.md.
+// Package warehouse holds the warehouse panel for docs/actions/index.md.
 package warehouse
 
 //#region actions/placing-actions/6

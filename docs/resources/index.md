@@ -1,5 +1,5 @@
 ---
-title: Resources
+title: Introduction
 description: Give a model a list, forms and a read-only page, then register the resource on your panel.
 type: explanation
 related:

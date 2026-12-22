@@ -1,5 +1,5 @@
 ---
-title: DateTimePicker, DateRangePicker and TimePicker
+title: Date & Time Picker
 description: Pick an instant, a calendar date, a range or a time of day.
 type: reference
 related:

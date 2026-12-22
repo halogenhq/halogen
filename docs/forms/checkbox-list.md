@@ -1,5 +1,5 @@
 ---
-title: CheckboxList, Radio and ToggleButtons
+title: Checkbox List
 description: Show choices together as checkboxes, radio buttons or toggle buttons.
 type: reference
 related:

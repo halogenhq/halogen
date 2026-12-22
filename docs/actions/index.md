@@ -1,5 +1,5 @@
 ---
-title: Actions
+title: Introduction
 description: Choose a target, authorize a record action and put it on a resource with a confirmation and a result.
 type: explanation
 related:

@@ -1,4 +1,4 @@
-// Package routes holds the samples for docs/users-and-access/registration.md.
+// Package routes holds the samples for docs/users/registration.md.
 package routes
 
 //#region users-and-access/registration/email-verification-3

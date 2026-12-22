@@ -1,4 +1,4 @@
-//! Samples for docs/test-and-deploy/test-actions.md.
+//! Samples for docs/testing/actions-and-accounts.md.
 
 mod accounts;
 mod events_and_notifications;

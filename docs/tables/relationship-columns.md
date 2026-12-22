@@ -1,5 +1,5 @@
 ---
-title: Relationship and aggregate columns
+title: Relationship Columns
 description: Show related values, aggregate records or load a page of computed values together.
 type: reference
 related:

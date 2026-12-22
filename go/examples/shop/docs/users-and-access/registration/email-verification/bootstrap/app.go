@@ -1,4 +1,4 @@
-// Package bootstrap holds the samples for docs/users-and-access/registration.md.
+// Package bootstrap holds the samples for docs/users/registration.md.
 package bootstrap
 
 import (

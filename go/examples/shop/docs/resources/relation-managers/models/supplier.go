@@ -1,5 +1,5 @@
 // Package models holds the supplier of the page "Relation managers"
-// (docs/resources/relation-managers.md), beside Shop's models that its
+// (docs/resources/managing-relationships.md), beside Shop's models that its
 // samples name.
 package models
 

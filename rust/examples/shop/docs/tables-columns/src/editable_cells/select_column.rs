@@ -1,4 +1,4 @@
-//! The samples of docs/tables/editable-cells.md.
+//! The samples of docs/tables/editable-columns.md.
 
 pub mod usage {
     //#region tables/editable-cells/select-column-1

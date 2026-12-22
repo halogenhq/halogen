@@ -1,4 +1,4 @@
-//! The samples of docs/users-and-access/tenancy.md.
+//! The samples of docs/users/tenancy.md.
 
 pub mod define_tenant_membership {
     //#region users-and-access/tenancy/set-up-1

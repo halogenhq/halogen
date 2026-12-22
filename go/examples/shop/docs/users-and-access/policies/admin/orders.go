@@ -1,4 +1,4 @@
-// Package admin holds the samples for docs/users-and-access/policies.md.
+// Package admin holds the samples for docs/users/policies.md.
 package admin
 
 //#region users-and-access/policies/1

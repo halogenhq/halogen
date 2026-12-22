@@ -1,4 +1,4 @@
-//! The samples of docs/users-and-access/authorization.md.
+//! The samples of docs/users/authorization.md.
 
 pub mod declare_operation_abilities {
     //#region users-and-access/authorization/1

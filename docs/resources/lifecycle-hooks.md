@@ -1,5 +1,5 @@
 ---
-title: Lifecycle hooks and writes
+title: Lifecycle Hooks
 description: Change form values, reject a write, replace a model operation and resolve competing edits.
 type: how-to
 related:

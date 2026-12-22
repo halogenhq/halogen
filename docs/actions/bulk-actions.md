@@ -1,5 +1,5 @@
 ---
-title: Bulk actions
+title: Bulk Actions
 description: Run an action for each selected record or handle the allowed records together, with control over failures and selection limits.
 type: how-to
 related:

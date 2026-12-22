@@ -1,4 +1,4 @@
-//! Samples for docs/test-and-deploy/test-extensions.md.
+//! Samples for docs/testing/plugins-and-apis.md.
 
 //#region test-and-deploy/test-extensions/http-api-1
 use app::models::{Order, User};

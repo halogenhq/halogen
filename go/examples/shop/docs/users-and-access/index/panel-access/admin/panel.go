@@ -1,4 +1,4 @@
-// Package admin holds the samples for docs/users-and-access/index.md.
+// Package admin holds the samples for docs/users/index.md.
 package admin
 
 //#region users-and-access/index/panel-access-2

@@ -1,5 +1,5 @@
 ---
-title: Toggle and Checkbox
+title: Toggle
 description: Edit a boolean with a switch or ask for explicit agreement with a checkbox.
 type: reference
 related:

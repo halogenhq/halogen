@@ -1,4 +1,4 @@
-// Package tests holds the tests for docs/users-and-access/authorization.md.
+// Package tests holds the tests for docs/users/authorization.md.
 package tests
 
 import (

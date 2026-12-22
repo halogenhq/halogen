@@ -1,4 +1,4 @@
-//! Samples for docs/test-and-deploy/test-extensions.md.
+//! Samples for docs/testing/plugins-and-apis.md.
 
 mod create_access_token {
     //#region test-and-deploy/test-extensions/mcp-1

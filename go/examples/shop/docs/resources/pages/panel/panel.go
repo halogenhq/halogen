@@ -1,5 +1,5 @@
 // Package admin holds the panel of the page "Resource pages"
-// (docs/resources/pages.md), which adds an action and a column to every
+// (docs/resources/listing-records.md), which adds an action and a column to every
 // resource's list.
 package admin
 

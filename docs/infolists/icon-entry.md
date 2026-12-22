@@ -1,5 +1,5 @@
 ---
-title: Icon, image, color, progress, code and key-value entries
+title: Icon Entry
 description: Present a status, photo gallery, palette, target, source listing or specification table on a record.
 type: reference
 related:

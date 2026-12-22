@@ -1,4 +1,4 @@
-// Package admin holds the samples for docs/users-and-access/authorization.md.
+// Package admin holds the samples for docs/users/authorization.md.
 package admin
 
 //#region users-and-access/authorization/guest-access-1
