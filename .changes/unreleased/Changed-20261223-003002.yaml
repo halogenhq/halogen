@@ -1,3 +1,0 @@
-kind: Changed
-body: 'Rust: a panel whose relation manager shows `ReplicateAction` in its rows fails to boot, as in Go'
-time: 2026-12-23T00:30:02+07:00

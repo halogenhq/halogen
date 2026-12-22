@@ -1,3 +1,0 @@
-kind: Added
-body: 'A peek at a related record, a card that hovering, focusing or pressing a relationship''s value opens, in Rust and Go: `TextColumn::relationship(Comment::post, Post::title).peek()` and `TextEntry`''s `peek` (`Peek`) draw the infolist of the related resource under its policy, and `peek_with` (`PeekFunc`) chooses its entries.'
-time: 2026-12-22T08:49:35.364409+07:00

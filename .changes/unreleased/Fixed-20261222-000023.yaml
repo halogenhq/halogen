@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'In Go, the JSON Schema of a list or a map in a column that isn''t a pointer takes no `null`, in `describe-resources` and the API''s document, as in Rust.'
-time: 2026-12-22T00:00:23Z

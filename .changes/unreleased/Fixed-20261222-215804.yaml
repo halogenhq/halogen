@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'Go: `RecordPage.URL` finds the resource that lists the page when two resources of a model have a record page with the same slug'
-time: 2026-12-22T21:58:07.856309+07:00

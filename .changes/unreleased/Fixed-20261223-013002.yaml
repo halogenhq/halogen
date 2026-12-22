@@ -1,3 +1,0 @@
-kind: Fixed
-body: "Rust: the modals of a relation manager's Edit and View follow the action's `visible_with` and `disabled_with` on each record, as its other actions do."
-time: 2026-12-23T01:30:02.000000+07:00

@@ -1,3 +1,0 @@
-kind: Removed
-body: '`without_item_label_truncation`, `without_block_label_truncation`, `without_block_numbers`, `block_picker_columns`, `block_picker_width` and `add_action_alignment` of the repeater and the builder, and the same setters in Go.'
-time: 2026-12-22T17:30:02.590053+07:00

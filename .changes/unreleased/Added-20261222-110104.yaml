@@ -1,3 +1,0 @@
-kind: Added
-body: In Go, the development server's `describe-resource` gives `jsonSchemas`, the JSON Schemas of what a resource takes to create and update a record, filter the list and run each action, as in Rust.
-time: 2026-12-22T11:01:04.488696+07:00

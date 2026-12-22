@@ -1,3 +1,0 @@
-kind: Added
-body: 'Go: `Panel.Records` opens a resource''s reads, writes and actions to the application''s own code and to plugins, and `panels.Panel(ctx, id)` finds a panel outside its requests.'
-time: 2026-12-22T00:00:07Z

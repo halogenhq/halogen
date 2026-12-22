@@ -1,3 +1,0 @@
-kind: Added
-body: 'A passkey signs its user in from the login page, in Rust and Go: `passkey_login()` (`PasskeyLogin` in Go) adds **Sign in with a passkey** and the browser''s passkey autofill in the login field, under the login''s timebox and its network''s limit of failed logins. The sign-in passes the second factor, since the passkey proves the device and its fingerprint, face or PIN. The profile asks the device to keep each passkey it adds, and `/.well-known/passkey-endpoints` points password managers at the profile. The contract''s `AuthLoginProps` takes `passkeyLoginUrl`. The Forge''s staff sign in with their passkeys. [Sign in with a passkey](https://halogenhq.dev/rust/docs/0.x/users-and-access/mfa#sign-in-with-a-passkey).'
-time: 2026-12-22T00:00:02Z

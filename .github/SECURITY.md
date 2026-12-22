@@ -14,7 +14,7 @@ Use [GitHub's private vulnerability reporting](https://github.com/halogenhq/halo
 - Give the steps to reproduce the problem.
 - Describe the access an attacker needs and what they could gain.
 
-Maintainers confirm the report and prepare fixes for supported versions. They publish a GitHub security advisory with the release that fixes the problem and credit you unless you decline.
+You get an answer within 7 days. Maintainers confirm the report and prepare fixes for supported versions, with no promised date. They publish a GitHub security advisory with the release that fixes the problem and credit you unless you decline.
 
 ## Other projects and your application
 

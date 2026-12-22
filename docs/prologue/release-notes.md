@@ -14,22 +14,26 @@ This page lists the features of each minor release, with links to the pages that
 
 Before you move to another minor release, follow its [upgrade guide](upgrade/index.md). [Support Policy](support-policy.md) tells you which releases receive fixes.
 
-## In development
+## Halogen 0.6
 
-These features are on the `main` branch and aren't part of a release yet. They come with Halogen 0.6, which runs on Laravel 0.5:
+Version 0.6.0 came out on December 23, 2026, and runs on Laravel 0.5:
 
+- **A board and a calendar.** A list may show its records as cards in columns, on a [board](../tables/board.md), or by date, on a [calendar](../tables/calendar.md). Users drag a record to change it.
 - **Deleting an account.** Users may delete their own account from their [profile](../users/profile.md), with :rust[`account_deletion`]:go[`AccountDeletion`].
 - **Logging in with a passkey.** :rust[`passkey_login`]:go[`PasskeyLogin`] adds a button and the browser's own suggestions to the [login page](../users/login.md).
-- **The name of the environment.** :rust[`environment_indicator`]:go[`EnvironmentIndicator`] shows a word such as "Staging" at the top of the [panel](../panels/appearance.md). By default, production shows nothing.
 - **Restoring a value.** Users may bring back an earlier value from the [activity log](../resources/activity-log.md) of a record.
 - **The next and the previous record.** Users may walk through a list from the Edit and View pages, with `J` and `K`.
-- **Progress bars.** Tables, View pages and [stats](../widgets/stats.md) may show how far a value is from its goal. [Progress column](../tables/progress-column.md) explains it for tables.
+- **Peeks.** A [related record](../tables/relationship-columns.md) may show its details in a card, without leaving the list.
+- **Progress bars and sparklines.** Show how far a value is from its goal with a [progress column](../tables/progress-column.md), and how it changes over time with a [sparkline](../tables/sparkline-column.md).
 - **Ranges on stats.** The user may choose the days that a [stat](../widgets/stats.md) compares.
-- **Ready-made choices.** A [select](../forms/select.md) may offer time zones, countries, currencies or languages.
+- **Ready-made choices.** A [select](../forms/select.md) may offer time zones, countries, currencies or languages, and an [icon picker](../forms/icon-picker.md) finds an icon by its name.
+- **Laravel's language files.** The texts of your panel are translated in the `lang` directory of your application. Read [Languages](../panels/languages.md).
+- **Emails in the reader's language.** The panel writes its own emails in the language that the reader chose.
 - **More relationships.** [Relation managers](../resources/managing-relationships.md) work with has-many-through and polymorphic relationships.
 - **Cleaning up files.** When a record is deleted for good, its [uploaded files](../forms/file-upload.md) are deleted too. A file that another record still uses stays, and so do the files of a field with :rust[`without_deleting_files_with_record`]:go[`WithoutDeletingFilesWithRecord`].
+- **The name of the environment.** :rust[`environment_indicator`]:go[`EnvironmentIndicator`] shows a word such as "Staging" at the top of the [panel](../panels/appearance.md). By default, production shows nothing.
 
-Some of these need a change in your code or your database. [Upgrade to 0.5](upgrade/0-5.md) lists them for the builds after 0.5.0.
+Follow [Upgrade to 0.6](upgrade/0-6.md) to move from 0.5.
 
 ## Halogen 0.5
 

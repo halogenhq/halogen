@@ -1,5 +1,0 @@
-kind: Feature
-body: 'A delete for good deletes the record''s uploaded files once it commits: those of its file fields, of their repeaters'' and builders'' items and of its rich text and Markdown attachments. A soft delete, its undo and a rolled back delete keep them, and so does a file that another row of the panel''s resources holds. Set `without_deleting_files_with_record()` (`WithoutDeletingFilesWithRecord()`) on a field whose files something else uses, and take out an `after_delete` that deleted them. [Files of a deleted record](https://halogenhq.dev/rust/docs/0.x/forms/file-upload#keep-or-remove-stored-files).'
-time: 2026-12-22T00:00:27Z
-custom:
-  Title: 'Files leave with their record'

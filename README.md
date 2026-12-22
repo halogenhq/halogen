@@ -129,7 +129,7 @@ Each Halogen minor runs on one Laravel minor, the same in Rust and Go.
 
 | Halogen | Laravel | Rust | Go |
 |---|---|---|---|
-| 0.6, on `main` until its release | 0.5 | 1.99 or later | 1.27 or later |
+| 0.6 | 0.5 | 1.99 or later | 1.27 or later |
 | 0.5 | 0.4 | 1.99 or later | 1.27 or later |
 
 Your application supplies a PostgreSQL, MySQL, MariaDB or SQLite driver.

@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'Go: the panel boots with what `--generate` writes over a bool, a column with a database default, or an `OrderItem` beside an `Order` with `Items`.'
-time: 2026-12-22T00:00:18Z

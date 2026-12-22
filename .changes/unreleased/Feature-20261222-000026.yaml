@@ -1,5 +1,0 @@
-kind: Feature
-body: 'A relation manager works over a has-many-through, a morph-many, a morph-to-many or a morphed-by-many relation, in Rust and Go. A morph-many manager associates through its `morph_to`, a morph-to-many one attaches with its join row''s form, and a has-many-through one lists, views and runs actions. `make:halogen-relation-manager` and `make:halogen-resource --generate` write them. [Relation managers](https://halogenhq.dev/rust/docs/0.x/resources/relation-managers).'
-time: 2026-12-22T00:00:26Z
-custom:
-  Title: 'Relation managers over every relation that lists records'
