@@ -10,7 +10,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.5.0-dev.0"
+version = "0.6.0-dev.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
@@ -20,8 +20,8 @@ keywords = ["admin", "admin-panel", "dashboard", "crud", "laravel"]
 categories = ["web-programming"]
 
 [workspace.dependencies]
-halogen-schema = { path = "halogen-schema", version = "=0.5.0-dev.0" }
-laravel-rust = "0.4.0"
+halogen-schema = { path = "halogen-schema", version = "=0.6.0-dev.0" }
+laravel-rust = "0.5.0"
 base64 = "0.23.1"
 # Validates JSON against Halogen's contract: halogen-schema's tests, and `halogen::testing` with `contract-checks`.
 jsonschema = { version = "0.65.0", default-features = false }
@@ -55,9 +55,6 @@ debug = false
 inertia-laravel-rust = "inertia"
 laravel-rust = "laravel"
 
-# A plugin of The Forge's from its own repository builds on this commit's Halogen, as the Forge does. Laravel's 0.x until
-# 0.5 is tagged (D75), the macros of its models included, which Spatie's ports name.
+# A plugin of The Forge's from its own repository builds on this commit's Halogen, as the Forge does.
 [patch.crates-io]
 halogen = { path = "halogen" }
-laravel-rust = { git = "https://github.com/laravel/rust-framework", branch = "0.x" }
-laravel-rust-database-macros = { git = "https://github.com/laravel/rust-framework", branch = "0.x" }
