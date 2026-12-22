@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
-import type { AutosaveStatus } from '@halogenhq/core';
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { FormActionsBar } from '@/components/form/form-actions-bar';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { FormActionsBar, FormStatus } from '@/components/form/form-actions-bar';
 import { english } from '@/test/catalog';
 
 beforeAll(() => {
@@ -12,39 +11,55 @@ beforeAll(() => {
 
 afterEach(cleanup);
 
-function bar(isDirty: boolean, autosave: AutosaveStatus | null = null, sticky = true) {
-    render(
-        <FormActionsBar sticky={sticky} isDirty={isDirty} autosave={autosave}>
-            <button type="submit">Save changes</button>
-        </FormActionsBar>,
-    );
-    return screen.getByRole('status');
+type Status = Parameters<typeof FormStatus>[0];
+
+const still: Status = { saving: false, failure: null, errors: 0, isDirty: false, saved: false, onRetry: () => {} };
+
+function status(form: Partial<Status>) {
+    cleanup();
+    render(<FormStatus {...still} {...form} />);
+    return screen.getByRole('status').textContent;
 }
 
+describe('FormStatus', () => {
+    it('shows the first that holds of saving, the errors, the unsaved changes and the autosave', () => {
+        const all = { errors: 2, isDirty: true, saved: true };
+        expect(status({ ...all, saving: true, failure: 'offline' })).toBe('Saving…');
+        expect(screen.queryByRole('alert'), 'a save in flight has not failed').toBeNull();
+        expect(status(all)).toBe('2 errors');
+        expect(status({ ...all, errors: 0 })).toBe('Unsaved changes');
+        expect(status({ saved: true })).toBe('Saved');
+        expect(status({})).toBe('');
+    });
+
+    it.each([
+        ['offline', "Not saved, you're offline"],
+        ['unreachable', "Not saved, the server couldn't be reached"],
+        ['refused', 'Not saved'],
+    ] as const)('says in one alert that a save failed, and offers to retry it (%s)', (failure, text) => {
+        const onRetry = vi.fn();
+        expect(status({ failure, errors: 1, isDirty: true, onRetry })).toBe('');
+        expect(screen.getByRole('alert').textContent).toBe(`${text}Retry`);
+        fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+        expect(onRetry).toHaveBeenCalledOnce();
+    });
+
+    it('goes to the next field with an error', () => {
+        const onNextError = vi.fn();
+        status({ errors: 1, onNextError });
+        fireEvent.click(screen.getByRole('button', { name: '1 error' }));
+        expect(onNextError).toHaveBeenCalledOnce();
+    });
+});
+
 describe('FormActionsBar', () => {
-    it('says nothing of a form that the user has not changed', () => {
-        expect(bar(false).textContent).toBe('');
-    });
-
-    it('says that a changed form is unsaved', () => {
-        expect(bar(true).textContent).toBe('Unsaved changes');
-    });
-
-    it('says where the autosave is, and that a failed one left the changes unsaved', () => {
-        expect(bar(true, 'saving').textContent).toBe('Saving…');
-        cleanup();
-        expect(bar(false, 'saved').textContent).toBe('Saved');
-        cleanup();
-        expect(bar(true, 'saved').textContent).toBe('Unsaved changes');
-        cleanup();
-        expect(bar(true, 'failed').textContent).toBe('Not saved');
-    });
-
     it('is the sticky action bar, under which the toasts rise, unless the resource opts out (B19)', () => {
-        const sticky = bar(false).parentElement!;
+        render(<FormActionsBar sticky>Save</FormActionsBar>);
+        const sticky = screen.getByText('Save');
         expect(sticky.hasAttribute('data-sticky-action-bar')).toBe(true);
         expect(sticky.className.split(' ')).toContain('sticky-action-bar');
         cleanup();
-        expect(bar(false, null, false).closest('[data-sticky-action-bar]')).toBeNull();
+        render(<FormActionsBar sticky={false}>Save</FormActionsBar>);
+        expect(screen.getByText('Save').closest('[data-sticky-action-bar]')).toBeNull();
     });
 });

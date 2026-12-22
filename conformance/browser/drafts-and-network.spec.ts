@@ -1,7 +1,7 @@
 // Drafts and network failures. A writer's unsaved post comes back when they return to its form through the browser's
 // history, from another page of the panel or from another site, under a bar that discards it; the Staff form's draft
 // never keeps a password. Offline, a banner says so, a click in the sidebar toasts with Retry, and a save keeps the form,
-// says that nothing was saved, and goes once the browser is back online. It creates a staff member named for the run,
+// says beside its buttons that nothing was saved, and goes once the browser is back online. It creates a staff member named for the run,
 // and two posts, which it deletes, as no writer holds more than 20 drafts.
 import type { Page } from '@playwright/test';
 
@@ -115,8 +115,8 @@ test('offline, the banner, a failed visit and a save that waits for the network'
 
     await title(page).fill(`Offline ${run}, saved later`);
     await page.getByRole('button', { name: 'Save changes', exact: true }).click();
-    const notSaved = page.getByRole('alert').filter({ hasText: "Not saved, you're offline." });
-    await expect(notSaved, 'an offline save says that nothing was saved').toBeVisible();
+    const notSaved = page.getByRole('alert').filter({ hasText: "Not saved, you're offline" });
+    await expect(notSaved, 'an offline save says that nothing was saved').toBeInViewport();
     await expect(notSaved.getByRole('button', { name: 'Retry' })).toBeVisible();
     await expect(title(page), 'and keeps the form').toHaveValue(`Offline ${run}, saved later`);
 

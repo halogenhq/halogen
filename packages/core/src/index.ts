@@ -90,6 +90,7 @@ export {
     type FieldSnapshot,
     type FormSnapshot,
     type FormStore,
+    type SaveFailure,
     changeField,
     leaveField,
 } from './form-store';

@@ -35,20 +35,22 @@ In React, `useFormStore({ components, operation, record, errors, endpoint, live,
 
 ## Drafts and autosave
 
-The session owns both timers. A renderer passes `draftKey` and `autosave`, and draws `isDirty` and `autosave`'s status.
+The session owns both timers. A renderer passes `draftKey` and `autosave`, and draws the [form's status](#saving).
 
 - **A draft** is the history entry's remembered state. Each write clones and encrypts the whole page, so one goes out `DRAFT_PAUSE` after the last change, before a visit (Inertia's `before`) and when the page becomes hidden (`visibilitychange`), never per keystroke.
 - **A page that lands** (`success`, `error`, `clientVisit`) carries the state that Inertia read before it, so the draft is kept or forgotten again.
 - **Back and forward** (`popstate`) drop the waiting write, since the browser already stands on the other page's entry.
 - **A running save** forgets the draft, and a failed one, or one that the CSRF check refused, remembers it again. Passwords, uploads and the lists that hold them are never kept.
-- **The autosave** waits `delay` after the last change that isn't to a field of `except`, where a live form puts its shared documents. Neither the form as it opens nor a restored draft starts it, and a failed one waits for the next change.
+- **The autosave** waits `delay` after the last change that isn't to a field of `except`, where a live form puts its shared documents. Neither the form as it opens nor a restored draft starts it, and a failed one waits for the next change or, when the network dropped it, for the browser to be back online.
 
 ## Saving
 
 - **What is sent** is `submitted`: never a locked or disabled field, nor one that a condition hides unless it has `dehydratedWhenHidden`. A field whose conditions never settle is left out and shows an error.
 - **A conflict** is the server's answer to a stale version (D24). The session merges, saves again when no field conflicts, and leaves the rest to the user's choice.
 - **Precognition** validates over the save's own endpoint with its `wrap`, for a wizard's step and as the user leaves a field.
-- **The focus** goes to the first invalid control after a failed save (`useFocusFirstError`), and stays where it is while the user types.
+- **A save that failed** leaves its reason in `failure`: `offline`, `unreachable` or `refused`. `retry` sends the same save again with the latest values.
+- **The status** beside the form's actions (`FormStatus`) is the first that holds of saving, `failure` with Retry, the count of `errors`, `isDirty` and the autosave's `saved`.
+- **The focus** goes to the first invalid control after a failed save (`useFocusFirstError`), and stays where it is after an autosave. `focusError` sends the control the `invalid` event of the browser's own validation, which opens the tabs, the sections and the items around it.
 - **An ended session** refuses the save, the autosave, the validation, the live change and the action with a `401`. The form keeps its values and stays unsaved, and [core's toast](../SKILL.md#an-ended-session) leads to the login.
 - **What a save waits for:** the uploads, the live changes, a validation, a form action and a visit in flight.
 
