@@ -2,6 +2,7 @@ package audience
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"net/http"
 	"reflect"
@@ -11,14 +12,20 @@ import (
 	"time"
 
 	"github.com/xuri/excelize/v2"
+	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/notificationtest"
 	"go.laravel.com/queuetest"
+	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/table"
 
 	"demo/admin"
 	"demo/models"
@@ -390,4 +397,48 @@ func TestAWorkbookExpiresAndLeavesThePrivateDiskAfterTwoDays(t *testing.T) {
 		client.Command("halogen:prune").AssertSuccessful()
 	}
 	files.AssertMissing(written[0])
+}
+
+type auditor struct{ ID int64 }
+
+func (a auditor) AuthIdentifier() string  { return strconv.FormatInt(a.ID, 10) }
+func (auditor) AuthPassword() string      { return "" }
+func (auditor) AuthRememberToken() string { return "" }
+
+// The auditors share the store that keeps the staff's notifications, so nothing tells them of a queue's file.
+func TestAUserWithoutTheBellDownloadsAnExportThatTheQueueWouldWrite(t *testing.T) {
+	anyone := func() auth.Ability[auditor] { return func(context.Context, *auditor) error { return nil } }
+	none := func(*models.Tag) auth.Ability[auditor] {
+		return func(context.Context, *auditor) error { return auth.Deny("The auditors read.") }
+	}
+	export := func(most int) *laraveltest.Client {
+		renderer := halogentest.NewFixtureRenderer()
+		return tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+			options.Packages = append(options.Packages, renderer, halogen.NewPanel("audit", anyone).
+				Renderer(renderer).
+				DatabaseNotifications(admin.Notifications).
+				Resources(halogen.For[auditor]().NewResource[models.Tag]().
+					Policy(halogen.Policy[models.Tag, auditor]{ViewAny: anyone, Create: anyone, Update: none, Delete: none}).
+					Table(func(m *models.Tag) *table.Table { return table.New(table.NewTextColumn(&m.Name)) }).
+					Export(func(m *models.Tag) *export.Exporter {
+						return export.New(export.NewColumn(&m.Name)).Queued().MaxRows(most)
+					})))
+		}))
+	}
+	as := func(client *laraveltest.Client) *webtest.Client {
+		return client.WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &auditor{ID: 1}) }).Client
+	}
+	choice := halogentest.ExportChoice{Columns: []string{"name"}}
+
+	client := export(1000)
+	count, err := model.Query[models.Tag]().Count(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows := halogentest.ExportRows(t, as(client), "/audit/tags", choice); len(rows) != count+1 {
+		t.Errorf("the file holds %d rows of %d tags", len(rows), count)
+	}
+
+	refused := halogentest.Export(as(export(1)).From("/audit/tags"), "/audit/tags", choice).AssertOK()
+	halogentest.AssertNotified(t, refused, schema.StatusDanger, "Too many rows to export")
 }

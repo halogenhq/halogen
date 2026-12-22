@@ -188,7 +188,10 @@ func (r *resource) storeExport(p *panel, req *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if !r.resolved.export.Queued && format.IsStreamed() && len(keys) <= r.resolved.export.MaxRows {
+	// A run of the queue tells its user where the file is by a notification, which only the first type of users that
+	// share a store has.
+	mayQueue := p.notifications.isOn()
+	if (!r.resolved.export.Queued && format.IsStreamed() || !mayQueue) && len(keys) <= r.resolved.export.MaxRows {
 		token := str.Random(40)
 		pending := pendingStream{Origin: at, Request: body}
 		if err := cache.Put(req, exportStreamKey(token), pending, exportStreamLifetime); err != nil {
@@ -200,9 +203,7 @@ func (r *resource) storeExport(p *panel, req *web.Request) *web.Response {
 		}
 		return inertia.Location(location)
 	}
-	// An export that may queue whatever its size needs the notifications to boot, so only a list above the row cap gets
-	// here without them.
-	if !p.notifications.isOn() {
+	if !mayQueue {
 		return r.refuseLongExport(p, req, at, body, listQuery)
 	}
 	lock := cache.Lock(exportStartKey(at, body), exportStartLock)
