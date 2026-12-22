@@ -4,16 +4,30 @@ All notable changes to `halogen-backup` are documented in this file. The format 
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-23
+
+### Changed
+
+- The plugin requires Halogen 0.6 and Laravel 0.5.
+- The plugin's texts are translated with Laravel's language files. Your application's own `lang` files reword a text or add a language.
+
+### Removed
+
+- `BackupText` in Rust and `backup.Catalog` in Go are gone. Move what you gave `catalog_translations` or `CatalogTranslations` to `lang/<locale>.json`, with the English text as the key.
+
+## [0.1.0] - 2026-12-21
+
 ### Added
 
-- Vietnamese, beside English, in Rust and Go, from the plugin's `lang/vi.json`. The application's own language files reword a text or add a language.
-- A Backups page with a card for each monitored destination, which says what is wrong with it, how old its newest archive is and how much room its archives take, and the archives of all of them in one list.
-- **Back up now**, which makes a whole backup on the `backups` queue, one at a time and five an hour for each user, which the panel follows and whose database notification says how it went. A run that fails as a whole, scheduled or not, shows on a card until a run succeeds.
-- Downloads streamed from the disk, behind an ability of their own and the user's password.
-- Deleting an archive, but for the newest of its destination.
-- The number of unhealthy destinations in the sidebar.
-- The same abilities under the same names in Rust and Go, which a panel lists and its grant hooks answer: `BackupPolicy::view_any`, `create`, `view`, `update` and `delete`, `DownloadArchive::authorize` and `BackUpNow::authorize`.
+- A Backups page, over Spatie's laravel-backup, has a card for each monitored destination that says what is wrong with it, how old its newest archive is and how much room its archives take, and one list of the archives of all of them.
+- **Back up now** makes a whole backup on the `backups` queue, one at a time and five an hour for each user, which the panel follows and whose database notification says how it went.
+- A run that fails as a whole, scheduled or not, shows on a card until a run succeeds, and laravel-backup's errors go to the application's log while the page words them in the plugin's catalog.
+- A download streams an archive from its disk, behind an ability of its own and the user's password.
+- A delete removes an archive, but for the newest of its destination.
+- The sidebar counts the unhealthy destinations.
+- The catalog speaks English and Vietnamese, and `catalog_translations::<BackupText>` (`CatalogTranslations(backup.Catalog, ...)`) rewords it or adds a locale.
+- The panel lists the plugin's checks among its abilities by the same names in both languages: `BackupPolicy::view_any`, `view`, `create`, `update` and `delete`, `DownloadArchive::authorize` and `BackUpNow::authorize`.
 
-### Fixed
-
-- The cards and **Back up now**'s notification say what went wrong in the plugin's words, in the reader's locale, and leave laravel-backup's English to the log: the run's error, the disk's and the messages of the application's own checks. A run of **Back up now** that fails is reported.
+[Unreleased]: https://github.com/halogenhq/halogen-backup/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/halogenhq/halogen-backup/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/halogenhq/halogen-backup/releases/tag/v0.1.0
