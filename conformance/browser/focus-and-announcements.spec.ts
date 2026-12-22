@@ -169,7 +169,8 @@ test('the focus follows visits, saves, dialogs and deletes', async ({ page, erro
 
 test('modals hold the focus and the page behind them is inert', async ({ page }) => {
 
-    // A draft offers Publish in its row, a dialog with a field, which Escape closes back to its trigger.
+    // A draft offers Publish in its row, where the table has the room, a dialog with a field, which Escape closes back to its trigger.
+    await page.setViewportSize({ width: 1920, height: 900 });
     await page.goto('/admin/forge/posts?search=in%20practice');
     const draft = records(page.getByRole('table', { name: 'Posts', exact: true }))
         .filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) })

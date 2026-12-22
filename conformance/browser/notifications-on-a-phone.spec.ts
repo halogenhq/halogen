@@ -3,7 +3,7 @@
 // notification's body, which holds the title, breaks the URL rather than pushing the drawer wider. The draft's title is
 // unique to the run, and the contributor ends with no notifications, as the seed has them.
 import { catalog } from './forge';
-import { expect, openDashboard, records, signIn, test, toast } from './support';
+import { expect, openDashboard, records, runFoldedAction, signIn, test, toast } from './support';
 
 const vi = catalog('vi');
 const BELL = vi['notifications.heading'];
@@ -26,7 +26,7 @@ test('the drawer fills a phone and breaks a long title', async ({ browser, run }
     await signIn(editing, 'admin');
     await editing.goto(`/admin/forge/posts?search=${encodeURIComponent(title)}`);
     const posts = editing.getByRole('table', { name: 'Posts', exact: true });
-    await records(posts).first().getByRole('button', { name: 'Publish', exact: true }).click();
+    await runFoldedAction(records(posts).first(), 'Publish');
     await editing
         .getByRole('dialog', { name: 'Publish' })
         .getByRole('button', { name: 'Publish', exact: true })

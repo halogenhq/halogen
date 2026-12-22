@@ -9,7 +9,7 @@
 import type { Browser, Page } from '@playwright/test';
 
 import { translated } from './forge';
-import { expect, navigation, openDashboard, records, type Role, sessionFile, test, toast } from './support';
+import { expect, navigation, openDashboard, records, type Role, runFoldedAction, sessionFile, test, toast } from './support';
 
 /** The number on the sidebar's Comments badge, which counts the pending comments. */
 const badge = async (page: Page) => {
@@ -147,11 +147,10 @@ test("a publish shows the post's author a toast", async ({ browser, run }) => {
 
     const editor = await staffPage(browser);
     await editor.goto(`/admin/forge/posts?search=${encodeURIComponent(title)}`);
-    await editor
-        .getByRole('table', { name: 'Posts', exact: true })
-        .getByRole('row', { name: new RegExp(title) })
-        .getByRole('button', { name: 'Publish', exact: true })
-        .click();
+    await runFoldedAction(
+        editor.getByRole('table', { name: 'Posts', exact: true }).getByRole('row', { name: new RegExp(title) }),
+        'Publish',
+    );
     await editor.getByRole('dialog', { name: 'Publish' }).getByRole('button', { name: 'Publish', exact: true }).click();
 
     // The toast says the notification's words in the contributor's Vietnamese, whoever publishes, in the region that

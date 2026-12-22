@@ -19,6 +19,7 @@ import {
     hold,
     openAssistant,
     records,
+    runFoldedAction,
     script,
     signIn,
     test,
@@ -144,9 +145,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
             await page.goto('/admin/forge/posts');
             const draft = records(page.getByRole('table', { name: 'Posts', exact: true }))
-                .filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) })
+                .filter({ has: page.getByText('Draft', { exact: true }) })
                 .first();
-            await draft.getByRole('button', { name: 'Publish', exact: true }).click();
+            await runFoldedAction(draft, 'Publish');
             await page.getByRole('dialog', { name: 'Publish' }).getByText('The date readers see, now if empty. To publish later, choose Schedule instead.').waitFor();
             await audit(page, 'the Publish modal');
             await page.keyboard.press('Escape');
@@ -442,13 +443,13 @@ async function walkControls(page: Page, check: (view: string) => Promise<void>) 
     const posts = records(page.getByRole('table', { name: 'Posts', exact: true }));
     await posts.first().waitFor();
     await check("the posts' list");
-    const draft = posts.filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) }).first();
+    const draft = posts.filter({ has: page.getByText('Draft', { exact: true }) }).first();
     await draft.getByRole('button', { name: 'Open actions' }).click();
     await page.getByRole('menu').waitFor();
     await check("a row's actions menu");
     await page.keyboard.press('Escape');
     await page.getByRole('menu').waitFor({ state: 'detached' });
-    await draft.getByRole('button', { name: 'Publish', exact: true }).click();
+    await runFoldedAction(draft, 'Publish');
     await page.getByRole('dialog').waitFor();
     await check('the Publish dialog');
     await page.keyboard.press('Escape');
@@ -533,7 +534,7 @@ test.describe('with reduced motion', () => {
         await page.goto('/admin/forge/posts');
         const posts = records(page.getByRole('table', { name: 'Posts', exact: true }));
         await posts.first().waitFor();
-        const draft = posts.filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) }).first();
+        const draft = posts.filter({ has: page.getByText('Draft', { exact: true }) }).first();
         await draft.getByRole('button', { name: 'Open actions' }).click();
         const menu = await motion(page.getByRole('menu'));
         expect(menu.slide, 'the menu does not slide').toEqual([0, 0]);
