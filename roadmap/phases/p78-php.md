@@ -1,12 +1,12 @@
 # P78: Halogen for Laravel PHP
 
-- **Status:** todo. It has no date: the maintainer schedules it and decides whether any release waits for it.
+- **Status:** next, once 0.6.0 is out (D91). No Halogen release for Rust or Go waits for it.
 - **Effort:** about 178 lane-days (estimate): PH0 8, PH1 16, PH2 14, PH3 12, PH4 14, PH5 13, PH6 13, PH7 13, PH8 12, PH9 12, PH10 14, PH11 12, PH12 18, PH13 4, PH14 3. P70 estimates 203 for the same scope in Go. PHP saves where Laravel PHP has the facility (Precognition, session blocking, maintenance mode, Passport, Socialite, the AI SDK, MCP, Spatie's packages) and pays for its declarations' checks (T78.3) and its per-request boot (T78.27).
 - **Source:** D85, D86 and D62; `roadmap/research/php-2026-12-21.md`; P69's suites; P70's spec, whose notes record each place where a port departs from Rust; the spec of each Rust phase that a wave ports; Laravel PHP's docs (`https://laravel.com/php/docs/<page>/full.md`) and the source in `vendor/` at the versions that `php/composer.json` resolves.
 - **Milestone:** Halogen for Laravel PHP
 - **Depends on:** P69 (done), and P70's G1 to G12, since PHP ports what Rust and Go both have. PH0 follows P79's T79.3, T79.5, T79.7, T79.8 and T79.9, so that PHP is one entry in each list of languages and one folder beside the shared examples rather than a third branch (D86). It waits for neither P21 nor 1.0. PH14 waits for P71, on hold by the maintainer.
 - **Upstream:** none yet. An ask to `laravel/framework`, `inertiajs/inertia-laravel`, `laravel/ai` or `laravel/mcp` takes an LP number in the roadmap's upstream tables. It follows AGENTS.md's rule: a reproduction in a scratch app, filed by the orchestrator, one at a time (D38).
-- **Priority:** the maintainer's.
+- **Priority:** first after 0.6.0 (D91).
 - **Goal:** Halogen for Laravel PHP at the level of Rust and Go. Every v1 phase is in `halogenhq/halogen`, in PHP's idiom, over Laravel PHP's public API. Every builder-parity case builds in PHP. Every HTTP case passes against The Forge in PHP, and Shop's smoke cases pass against PHP Shop. `docs/php` has a page for every Rust page that isn't Rust's alone. The browser suite passes with `HALOGEN_LANGUAGE=php`. The package is ready for Packagist at the product's version.
 
 **Binding rules.**
