@@ -235,6 +235,8 @@ If your team should only edit the items that are already there, you may remove t
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/22]{meta='title="admin/customers.go"'}
 
+When the items are kept in a column, these methods only change what the form offers. The server accepts a list with other items, so limit their number with :rust[`min_items` and `max_items`]:go[`MinItems` and `MaxItems`] too.
+
 ## Adding buttons to each item
 
 You may add your own buttons using :rust[`extra_item_actions`]:go[`ExtraItemActions`]. This one copies the street to the clipboard:
