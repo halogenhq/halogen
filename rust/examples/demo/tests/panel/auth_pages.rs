@@ -474,6 +474,32 @@ async fn a_new_email_needs_the_current_password_and_waits_for_its_link(app: Appl
 }
 
 #[laravel::test]
+async fn both_links_of_an_email_change_opened_at_once_leave_the_old_address(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let mail = mail::fake();
+    let ada =
+        create!(User::factory().has(User::publications, &forge) { name: "Ada", email: "ada@example.test" }).await?;
+    let input = profile()
+        .set(Profile::name, "Ada")
+        .set(Profile::email, "stolen@example.test")
+        .set(Profile::current_password, Some("password".to_owned()));
+    app.halogen()
+        .tenant(&forge)
+        .submit::<ProfilePage>(input)
+        .acting_as_past_challenge(&ada)
+        .await
+        .assert_redirect_to("/admin/forge/profile");
+    let verify = mail.email_change_verification_url("stolen@example.test");
+    let revert = mail.email_change_revert_url(&ada);
+    let _ = tokio::join!(
+        async { app.get(verify.as_str()).acting_as_past_challenge(&ada).await },
+        async { app.get(revert.as_str()).await },
+    );
+    assert_eq!(User::find_or_fail(ada.id).await?.email, "ada@example.test");
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_old_address_takes_an_email_change_back(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let mail = mail::fake();

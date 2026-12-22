@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"reflect"
 	"slices"
 	"strings"
@@ -15,6 +16,7 @@ import (
 	"go.laravel.com/middleware"
 	"go.laravel.com/model"
 	"go.laravel.com/routing"
+	"go.laravel.com/task"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -411,13 +413,34 @@ func (p *panel) globalSearch(r *web.Request) *web.Response {
 	}
 	groups := []GlobalSearchGroup{}
 	if text != "" {
-		var err error
-		groups, err = p.searchGroups(r, text, p.searched(), p.palette.providers)
+		// The route passes the panel's own gate alone.
+		searched, err := p.subscribedTo(r, p.searched())
+		if err != nil {
+			return web.Fail(err)
+		}
+		groups, err = p.searchGroups(r, text, searched, p.palette.providers)
 		if err != nil {
 			return web.Fail(err)
 		}
 	}
 	return web.JSON(groups).WithHeader("Cache-Control", "no-store")
+}
+
+// subscribedTo leaves out of resources those that need a subscription which ctx's tenant lacks.
+func (p *panel) subscribedTo(ctx context.Context, resources []*resource) ([]*resource, error) {
+	var open []*resource
+	for _, resource := range resources {
+		err := p.refusesUnsubscribed(ctx, resource, bind.Operation{Kind: bind.OperationSearch})
+		if web.StatusOf(err) == http.StatusPaymentRequired {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		open = append(open, resource)
+	}
+
+	return open, nil
 }
 
 // The resources that the global search reads: a clone beside its resource shows the same records again.
@@ -473,7 +496,12 @@ func searchAll[T any](ctx context.Context, searches []search[T]) ([]T, error) {
 		slots <- struct{}{}
 		wg.Go(func() {
 			defer func() { <-slots }()
-			result, err := search.find(ctx)
+			var result T
+			// A panic of the application's code on this goroutine would end the process.
+			err := task.Run(ctx, func(ctx context.Context) (err error) {
+				result, err = search.find(ctx)
+				return err
+			})
 			if ctx.Err() == context.DeadlineExceeded {
 				slog.WarnContext(ctx, "Global search timed out", search.kind, search.name)
 				return

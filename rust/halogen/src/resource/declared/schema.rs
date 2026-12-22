@@ -135,6 +135,15 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         self.parts.facts.relationships.clone()
     }
 
+    fn extra_inputs(&self) -> Vec<&'static str> {
+        self.parts
+            .form
+            .fields()
+            .filter(|field| field.is_extra_input())
+            .map(Field::name)
+            .collect()
+    }
+
     fn entry_relations(&self) -> Vec<(&'static str, TypeId)> {
         self.parts.facts.entry_relations.clone()
     }

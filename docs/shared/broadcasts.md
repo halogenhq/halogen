@@ -62,10 +62,14 @@ All channels are private or presence channels. The protocol adds `private-` to t
 | `halogen.{panel}.{page}` | Changes to the discussion of a page. |
 | `presence-halogen.{panel}.{resource}.{key}` | Who has the record open, and which field they are in. |
 | `halogen-navigation.{panel}` | Changes to the counts in the menu. |
-| `halogen-user.{key}` | Notifications and queued actions of one user. |
+| `halogen-user.{key}`, `halogen-user.{type}.{key}` | Notifications and queued actions of one user. |
 | `halogen-collaboration.{panel}.{resource}.{key}.{field}` | A text that several people edit. |
 
 For a panel at `/admin`, the list of orders listens to `halogen.admin.orders`. The order with the ID 42 has `halogen.admin.orders.42`. This is its primary key, even if the URL shows its number.
+
+If the panels of your application have several types of user, the user's channel names the type, as in `halogen-user.customer.1`. If two types have the same name, a hash follows it.
+
+The server checks access when the browser joins a channel. Events then arrive until the connection closes, even if the user loses access in the meantime. They only hold keys, and the server checks access again on each reload.
 
 ### Building a name
 

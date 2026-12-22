@@ -346,7 +346,7 @@ fn seeded<W: Widget<User = User, Filters = ()>>() -> Scene {
 }
 
 /// The scene names its icons, whose drawings the previews' frame loads, and its links start
-/// at the site's root.
+/// at the site's root. Its figures are whole, as SQLite keeps no scale of a decimal.
 fn from_the_root(data: &mut Value) {
     if let Value::Object(data) = data {
         data.remove("iconNodes");
@@ -357,6 +357,11 @@ fn from_the_root(data: &mut Value) {
             && let Some(at) = url.find("/admin")
         {
             url.drain(..at);
+        }
+        if let Some(Value::String(value)) = stat.get_mut("value")
+            && let Ok(figure) = value.parse::<f64>()
+        {
+            *value = figure.round().to_string();
         }
     }
 }

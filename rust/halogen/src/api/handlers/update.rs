@@ -24,6 +24,7 @@ pub(crate) async fn update<U: PanelUser>(
     };
     let values = body(&mut request).await?;
     match call.records().update(key, version, values).await {
+        Ok(_) if !call.reads() => Ok(NoContent.into_response()),
         Ok(saved) => match call.records().read(&saved.key).await {
             Ok(record) => {
                 let tag = tag(&record);

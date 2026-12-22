@@ -83,7 +83,7 @@ export const AppSidebarHeader = memo(function AppSidebarHeader({
             {toggle && place !== 'sidebar' && <ToggleDivider />}
             {place !== 'sidebar' && (
                 <PanelLink
-                    href={panel.homeUrl ?? panel.path}
+                    href={panel.homeUrl ?? (panel.path || '/')}
                     prefetch
                     className="me-2 flex shrink-0 items-center gap-2"
                 >

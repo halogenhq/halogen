@@ -1,6 +1,8 @@
 //! The "Undo" of an action that changes a field whose form holds another value than its column: a meetup's keywords, tags
 //! in the form and one text in the column. No action of The Forge writes such a field, so the resource is this test's.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use app::models::{Meetup, MeetupPolicy, Role, User};
 use halogen::action::Actions;
 use halogen::form::{Form, TagsInput, TextInput};
@@ -30,7 +32,17 @@ impl halogen::ResourceHooks for LeafletResource {
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
         actions.add::<Retag>()
     }
+
+    async fn after_save(meetup: &Meetup, _input: &(), _user: &User) -> laravel::Result<()> {
+        if meetup.title == "Rust Saigon" && !HAS_FAILED.swap(true, Ordering::Relaxed) {
+            return Err(laravel::Error::msg("the calendar's service is down"));
+        }
+        Ok(())
+    }
 }
+
+// Whether the calendar of the meetup titled "Rust Saigon" failed a save already.
+static HAS_FAILED: AtomicBool = AtomicBool::new(false);
 
 #[derive(Action)]
 struct Retag;
@@ -91,5 +103,39 @@ async fn an_undo_puts_back_the_tags_that_one_column_holds(app: Application) -> l
         .assert_notified(Status::Success, "Undone.");
     let keywords = Meetup::find_or_fail(meetup.id).await?.keywords;
     assert_eq!(keywords.as_deref(), Some("rust,hanoi"));
+    Ok(())
+}
+
+#[laravel::test(app = with_leaflets)]
+async fn an_undo_that_an_error_rolled_back_can_be_tried_again(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let mut meetup = meetup("Rust Saigon").await?;
+    meetup.update().keywords(Some("rust,saigon".to_owned())).await?;
+    let undo = app
+        .halogen()
+        .tenant(&forge)
+        .call_action::<LeafletResource, Retag>(meetup.id, ())
+        .acting_as_past_challenge(&editor)
+        .from("/admin/forge/leaflets")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .undo_url();
+    let keywords = async || Ok::<_, laravel::Error>(Meetup::find_or_fail(meetup.id).await?.keywords);
+    let request = async || {
+        app.halogen::<User>()
+            .undo(&undo)
+            .acting_as_past_challenge(&editor)
+            .from("/admin/forge/leaflets")
+            .header("x-inertia", "true")
+            .await
+    };
+
+    request().await.assert_status(500).assert_header("halogen-undo", "kept");
+    assert_eq!(keywords().await?.as_deref(), Some("go"));
+    request().await.assert_redirect();
+    assert_eq!(keywords().await?.as_deref(), Some("rust,saigon"));
+    request().await.assert_not_found();
     Ok(())
 }

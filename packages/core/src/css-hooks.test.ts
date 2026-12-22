@@ -32,7 +32,7 @@ describe('the frozen CSS hooks', () => {
     it('mark by their presence the parts whose value the page leaves empty, and take its words elsewhere', () => {
         for (const { hook, value } of rows) {
             const { values } = hookOf(hook);
-            if (value === 'Empty') expect(values, hook).toBeUndefined();
+            if (value === '') expect(values, hook).toBeUndefined();
             else expect(values, hook).toBeDefined();
             if (Array.isArray(values)) expect([...values].sort(), hook).toEqual(words(value).sort());
         }

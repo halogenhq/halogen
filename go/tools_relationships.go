@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"go.laravel.com/db"
+	"go.laravel.com/str"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -100,6 +101,23 @@ func (m *relationManager) joinRowSchema(ctx context.Context) (map[string]any, er
 	return write.document(), nil
 }
 
+// joinInput is what a card shows of input among the join row's fields.
+func (m *relationManager) joinInput(ctx context.Context, input map[string]jsontext.Value) ([]schema.ProposalInput, error) {
+	if m.joinForm == nil || len(input) == 0 {
+		return nil, nil
+	}
+	components, err := m.joinSchema(ctx)
+	if err != nil {
+		return nil, err
+	}
+	access, err := bind.ResolveAccess(ctx, m.joinFields.Inputs)
+	if err != nil {
+		return nil, err
+	}
+
+	return sentInput(components, access, input), nil
+}
+
 // runRelationship links the related records in keys to the record through the relation's manager, or unlinks them, as
 // the record's edit page binds the manager and as the HTTP API's relationships do: the record's policy decides on the
 // record and the related resource's on each related record. An unlink waits for the user's yes, as the panel's modal
@@ -134,15 +152,18 @@ func (b *toolbox) runRelationship(r *web.Request, asked runArguments, approved a
 	keys := keyTexts(asked.Keys)
 	var action *bind.Action
 	var joined db.Values
+	var shown []schema.ProposalInput
 	if isUnlink(bind.Builtin(asked.Action)) {
-		action, err = mp.unlinker()
+		action, err = mp.unlinker(owned)
 	} else if action, err = mp.linker(owned, asked.Action); err == nil {
 		input, encoded := json.Marshal(asked.Input)
 		if encoded != nil {
 			return toolReply{}, encoded
 		}
 		joined, err = mp.joinedFrom(owned, action, input)
-		err = runRefused(runsOnRecords, err)
+		if err = runRefused(runsOnRecords, err); err == nil {
+			shown, err = mp.manager.joinInput(owned, asked.Input)
+		}
 	}
 	if err != nil {
 		return toolReply{}, err
@@ -154,12 +175,41 @@ func (b *toolbox) runRelationship(r *web.Request, asked runArguments, approved a
 		}
 	}
 	if !confirmed {
-		related, _ := b.panel.resourceOf(mp.manager.relatedModel())
-		message, err := b.runQuestion(owned, exposed{panel: b.panel, resource: related, at: bind.InterfaceAI}, action, runsOnRecords, keys)
+		if isUnlink(action.Builtin) {
+			linked, err := mp.resource.selection(owned, keys)
+			if err != nil {
+				return toolReply{}, err
+			}
+			for _, key := range keys {
+				if linked[key] == nil {
+					return toolReply{}, newToolError("not_found", "The `%s` of the record hold no record `%s`: send the keys of linked records alone.", relation, key)
+				}
+			}
+		}
+		owner, err := e.title(owned, mp.owner)
 		if err != nil {
 			return toolReply{}, err
 		}
-		return toolReply{proposal: &proposal{message: message, label: b.panel.actionLabel(owned, action), keys: keys, resource: related.labels.Slug}}, nil
+		place := " (" + str.UpperFirst(e.resource.Labels().In(owned).ModelLabel) + " “" + owner + "”, " + mp.manager.tab(owned).Label + ")"
+		related, _ := b.panel.resourceOf(mp.manager.relatedModel())
+		// Who reads the record reads the titles of what it relates to, but none of a resource that is closed to AI.
+		of := exposed{panel: b.panel, resource: related, at: bind.InterfaceAI}
+		of.unnamed = !e.reads() || !of.exposure().Allows(bind.Operation{Kind: bind.OperationRead})
+		// The resource finds the records that it names by their route keys. A link takes the model's keys, as its form's
+		// select holds them.
+		shownKeys := keys
+		if !isUnlink(action.Builtin) {
+			if shownKeys, err = mp.resource.linkableRouteKeys(owned, action, keys); err != nil {
+				return toolReply{}, err
+			}
+		}
+		message, err := b.runQuestion(owned, of, action, runsOnRecords, shownKeys, place)
+		if err != nil {
+			return toolReply{}, err
+		}
+		return toolReply{proposal: &proposal{
+			message: message, label: b.panel.actionLabel(owned, action), keys: keys, shown: shownKeys, resource: related.labels.Slug, input: shown, place: place,
+		}}, nil
 	}
 	ran := ranAction{data: jsontext.Value("null")}
 	if isUnlink(action.Builtin) {

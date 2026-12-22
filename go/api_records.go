@@ -54,7 +54,7 @@ func (p *panel) apiCallOf(r *web.Request, place apiPlace, kind bind.OperationKin
 		return nil, web.Fail(decided.denial)
 	}
 
-	return &apiCall{panel: p, caller: caller, place: place, exposed: exposed{panel: p, resource: resource, at: bind.InterfaceAPI}}, nil
+	return &apiCall{panel: p, caller: caller, place: place, exposed: exposed{panel: p, resource: resource, at: bind.InterfaceAPI, caller: caller}}, nil
 }
 
 // RFC 6750, section 3.1.
@@ -145,15 +145,20 @@ func recordAnswer(status int, record exposedRecord) *web.Response {
 	return answer.WithHeader("ETag", record.etag)
 }
 
-// A record that the save moved out of what the user may read answers with no body.
+// A record that the save moved out of what the user may read, or that the credential doesn't read, answers with no
+// body.
 func (c *apiCall) reread(r *web.Request, status int, key string) *web.Response {
+	unread := web.NoContent()
+	if status != http.StatusOK {
+		unread = unread.WithStatus(status)
+	}
+	if !c.reads() {
+		return unread
+	}
 	record, err := c.read(r, key)
 	switch web.StatusOf(err) {
 	case http.StatusForbidden, http.StatusNotFound:
-		if status == http.StatusOK {
-			return web.NoContent()
-		}
-		return web.NoContent().WithStatus(status)
+		return unread
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -210,11 +215,15 @@ func (c *apiCall) precondition(r *web.Request, record any) (version string, stal
 	return current.String(), false, nil
 }
 
-// The 412 of a write over a version that changed, with the record as the user may read it now.
+// The 412 of a write over a version that changed, with the record as the user may read it now, or with its ETag alone
+// for a credential that doesn't read it.
 func (c *apiCall) stale(r *web.Request, key string) *web.Response {
 	record, err := c.read(r, key)
 	if err != nil {
 		return web.Fail(err)
+	}
+	if !c.reads() {
+		return httpapi.PreconditionFailed(nil, record.etag)
 	}
 	encoded, err := json.Marshal(record.attributes)
 	if err != nil {

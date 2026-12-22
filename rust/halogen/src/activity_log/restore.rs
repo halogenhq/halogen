@@ -242,7 +242,7 @@ impl<'a, U: PanelUser> Restore<'a, U> {
         let slug = resource.identity().slug();
         let stored = log
             .store
-            .find(&panel.path, &[id.to_owned()])
+            .find(panel.rows_place().key(), &[id.to_owned()])
             .await?
             .into_iter()
             .find(|stored| stored.resource.as_deref() == Some(slug) && stored.record_key.as_deref() == Some(&subject))

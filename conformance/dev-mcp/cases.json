@@ -432,7 +432,7 @@
                 "matches": {
                     "$contains": [
                         {
-                            "page": "resources/soft-deletes",
+                            "page": "resources/deleting-records",
                             "title": "$any",
                             "heading": "$any",
                             "excerpt": "$any"
@@ -444,8 +444,8 @@
         {
             "description": "A page of the docs reads as Markdown.",
             "tool": "read-doc",
-            "arguments": { "page": "resources/soft-deletes" },
-            "answer": { "page": "resources/soft-deletes", "title": "$any", "markdown": "$any" }
+            "arguments": { "page": "resources/deleting-records" },
+            "answer": { "page": "resources/deleting-records", "title": "$any", "markdown": "$any" }
         }
     ]
 }

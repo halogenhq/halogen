@@ -33,6 +33,8 @@ type askedConfirmation struct {
 	Digest     string    `json:"digest"`
 	InPanel    bool      `json:"inPanel"`
 	Expires    time.Time `json:"expires"`
+	// Holds is whether the cache holds what the question was about, which 0.5.0 didn't.
+	Holds bool `json:"holds"`
 }
 
 func (s *mcpServer) confirmationOf(r *web.Request, call mcpwire.Call) (askedConfirmation, error) {
@@ -59,6 +61,40 @@ func digestOf(arguments jsontext.Value) (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
+// binds reports whether asked is what an earlier question gave for the same call, and still holds.
+func (s *mcpServer) binds(r *web.Request, call mcpwire.Call, asked askedConfirmation) (bool, error) {
+	expected, err := s.confirmationOf(r, call)
+	expected.ID, expected.InPanel, expected.Expires, expected.Holds = asked.ID, asked.InPanel, asked.Expires, asked.Holds
+
+	return asked.ID != "" && asked == expected && asked.Expires.After(date.Now(r)), err
+}
+
+// askedArgumentsKey is where the cache holds the arguments of the question whose ID is id, with the keys and the version
+// of the records that it was about. They may be larger than what a client may send back.
+func askedArgumentsKey(id string) string { return "halogen.mcp.confirmation:" + id + ":arguments" }
+
+// argumentsOf are the arguments that a call runs on: those of its question once the user has answered it, since the
+// records that a selection matches, and what they hold, may have changed since. confirmed decides on the answer.
+func (s *mcpServer) argumentsOf(r *web.Request, call mcpwire.Call) (jsontext.Value, error) {
+	if call.State == "" {
+		return call.Arguments, nil
+	}
+	asked, err := crypt.Decrypt[askedConfirmation](r, call.State)
+	if err != nil {
+		return call.Arguments, nil
+	}
+	binds, err := s.binds(r, call, asked)
+	if err != nil || !binds || !asked.Holds {
+		return call.Arguments, err
+	}
+	held, ok, err := cache.Get[string](r, askedArgumentsKey(asked.ID))
+	if err != nil || !ok {
+		return call.Arguments, err
+	}
+
+	return jsontext.Value(held), nil
+}
+
 // confirmed reports whether the user accepted this call, which no later call can say again. It is false for a call that
 // brings no answer, so that the tool asks for one.
 func (s *mcpServer) confirmed(r *web.Request, call mcpwire.Call) (bool, error) {
@@ -70,12 +106,11 @@ func (s *mcpServer) confirmed(r *web.Request, call mcpwire.Call) (bool, error) {
 	if err != nil {
 		return false, invalid
 	}
-	expected, err := s.confirmationOf(r, call)
+	binds, err := s.binds(r, call, asked)
 	if err != nil {
 		return false, err
 	}
-	expected.ID, expected.InPanel, expected.Expires = asked.ID, asked.InPanel, asked.Expires
-	if asked.ID == "" || asked != expected || !asked.Expires.After(date.Now(r)) {
+	if !binds {
 		return false, invalid
 	}
 	answer, ok := call.Answers[confirmField]
@@ -86,6 +121,13 @@ func (s *mcpServer) confirmed(r *web.Request, call mcpwire.Call) (bool, error) {
 		return false, newToolError("confirm_in_panel", "The user confirms and runs this in the admin panel, which the link opened: it doesn't run from here.")
 	case !answer.Accepted || answer.Content[confirmField] != true:
 		return false, newToolError("cancelled", "Cancelled by the user: nothing ran.")
+	case !asked.Holds:
+		return false, nil
+	}
+	if held, err := cache.Has(r, askedArgumentsKey(asked.ID)); err != nil {
+		return false, err
+	} else if !held {
+		return false, invalid
 	}
 	first, err := cache.Add(r, "halogen.mcp.confirmation:"+asked.ID, true, confirmationLifetime)
 	if err != nil {
@@ -127,6 +169,10 @@ func (s *mcpServer) ask(r *web.Request, call mcpwire.Call, asks proposal) (mcpwi
 		return mcpwire.Result{}, err
 	}
 	asked.ID, asked.InPanel, asked.Expires = str.ULID(), question.URL != "", date.Now(r).Add(confirmationLifetime)
+	asked.Holds = true
+	if err := cache.Put(r, askedArgumentsKey(asked.ID), string(frozenArguments(call.Arguments, asks)), confirmationLifetime); err != nil {
+		return mcpwire.Result{}, err
+	}
 	if question.State, err = crypt.Encrypt(r, asked); err != nil {
 		return mcpwire.Result{}, err
 	}

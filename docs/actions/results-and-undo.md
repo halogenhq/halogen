@@ -172,7 +172,7 @@ Only the person who ran the action can undo it. The offer works once and lasts t
 
 Before it restores anything, Halogen checks that the user may update the record, that the values are still valid and that nobody changed the record since. In a selection, it restores the records it can and counts the others.
 
-The records are restored in one transaction. If something unexpected fails, none of them change. A [resource without a database table](../resources/custom-data-sources.md) saves each record on its own, so some may already be restored.
+The records are restored in one transaction. If something unexpected fails, none of them change, and the user may try again within the same ten minutes. A [resource without a database table](../resources/custom-data-sources.md) saves each record on its own, so some may already be restored.
 
 Hidden values, such as a password, can't come back. Halogen never keeps their old value.
 

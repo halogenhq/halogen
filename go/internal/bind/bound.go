@@ -735,6 +735,16 @@ func (t *Table) ForClient(ctx context.Context, without *KeptOut) (*Table, []stri
 	for _, name := range withheld {
 		delete(narrowed.Individual, name)
 	}
+	for name, searched := range narrowed.Individual {
+		if !slices.ContainsFunc(searched.Columns, out) {
+			continue
+		}
+		if searched.Columns = slices.DeleteFunc(slices.Clone(searched.Columns), out); len(searched.Columns)+len(searched.Related) == 0 {
+			delete(narrowed.Individual, name)
+			continue
+		}
+		narrowed.Individual[name] = searched
+	}
 	narrowed.SearchRelated = slices.DeleteFunc(slices.Clone(t.SearchRelated), func(column RelatedColumn) bool {
 		if without.Holds(column.Name()) {
 			return true

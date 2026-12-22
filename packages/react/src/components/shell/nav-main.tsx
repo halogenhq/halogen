@@ -105,11 +105,13 @@ export function useNavLinks() {
             children: (item.children ?? []).map(link),
         };
     };
+    // A panel at its host's root has an empty path.
+    const root = path || '/';
     const dashboard: NavLink = {
-        url: path,
+        url: root,
         label: t('pages.dashboard.title'),
         isDashboard: true,
-        active: matches(path, url),
+        active: matches(root, url),
         childActive: false,
         children: [],
     };

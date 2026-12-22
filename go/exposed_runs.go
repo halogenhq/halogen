@@ -515,7 +515,7 @@ func (e exposed) readyOnRecords(r *web.Request, pg *resourcePages, action *bind.
 	if err != nil {
 		return readyRun{}, err
 	}
-	asked.versions, asked.batch = versions, str.ULID()
+	asked.versions, asked.batch, asked.withoutTitles = versions, str.ULID(), !e.reads()
 
 	return readyRun{keys: keys, run: func() (ranAction, error) {
 		if isQueued(action) {
@@ -539,7 +539,7 @@ func (e exposed) readyOnRecords(r *web.Request, pg *resourcePages, action *bind.
 				return ranAction{}, err
 			}
 		}
-		if e.exposure().KeptOut != nil {
+		if e.exposure().KeptOut != nil || !e.reads() {
 			untitle(outcomes)
 		}
 		ran, err := ranWith(outcomes, result)
@@ -621,10 +621,10 @@ func (e exposed) selectedKeys(r *web.Request, action *bind.Action, selected prog
 	}
 	tooMany := invalidAt("selection", fmt.Sprintf("The selection holds more than %d records.", most))
 	if !selected.all {
-		keys := []string{}
+		keys, seen := []string{}, map[string]bool{}
 		for _, key := range selected.keys {
-			if !slices.Contains(keys, key) {
-				keys = append(keys, key)
+			if !seen[key] {
+				seen[key], keys = true, append(keys, key)
 			}
 		}
 		if len(keys) > most {
@@ -712,8 +712,30 @@ func (p *panel) panelRun(name string) (panelRun, bool) {
 	return panelRun{}, false
 }
 
+// needsSubscription reports whether the action's page, or else the panel, needs the tenant's subscription.
+func (o panelRun) needsSubscription() bool {
+	var own *bool
+	if o.page != nil {
+		own = subscriptionOf(o.page)
+	}
+
+	return o.panel.requiresSubscription(own)
+}
+
+// subscribed refuses the action that needs a subscription which the tenant lacks.
+func (o panelRun) subscribed(ctx context.Context) error {
+	if !o.needsSubscription() {
+		return nil
+	}
+
+	return o.panel.unsubscribed(ctx)
+}
+
 // shows asks whether the user may run the action, whatever password it asks for.
 func (o panelRun) shows(r *web.Request) error {
+	if err := o.subscribed(r); err != nil {
+		return err
+	}
 	if o.page != nil {
 		if err := o.page.allows(r); err != nil {
 			return err

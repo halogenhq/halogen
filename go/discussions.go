@@ -18,6 +18,7 @@ import (
 	"halogenhq.dev/halogen/databasenotifications"
 	"halogenhq.dev/halogen/discussions"
 	"halogenhq.dev/halogen/internal/discussion"
+	"halogenhq.dev/halogen/internal/doctor"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
@@ -166,8 +167,8 @@ func (p *panel) discussionProblems(booted map[*resource]bool) []error {
 	return problems
 }
 
-func (p *panel) discussionFindings(ctx context.Context) []string {
-	var findings []string
+func (p *panel) discussionFindings(ctx context.Context) []doctor.Finding {
+	var findings []doctor.Finding
 	if store := p.discussions.store; store != nil {
 		findings = append(findings, tableFinding(ctx, store.HasTable, "discussion messages", "the discussions keep")...)
 	}
@@ -178,13 +179,13 @@ func (p *panel) discussionFindings(ctx context.Context) []string {
 	return findings
 }
 
-func tableFinding(ctx context.Context, hasTable func(context.Context) (bool, error), rows, use string) []string {
+func tableFinding(ctx context.Context, hasTable func(context.Context) (bool, error), rows, use string) []doctor.Finding {
 	exists, err := hasTable(ctx)
 	if err != nil {
-		return []string{failedFinding(ctx, "The table of "+rows+" can't be read", err)}
+		return []doctor.Finding{failedFinding(ctx, "The table of "+rows+" can't be read", err)}
 	}
 	if !exists {
-		return []string{"The database has no table of " + rows + ", which " + use + ": run its migration."}
+		return []doctor.Finding{doctor.Blocker("The database has no table of " + rows + ", which " + use + ": run its migration.")}
 	}
 
 	return nil
@@ -202,7 +203,7 @@ func (p *panel) pruneDiscussions(ctx context.Context) error {
 			continue
 		}
 		slug := resource.Labels().Slug
-		keys, err := store.Keys(ctx, p.path, slug)
+		keys, err := store.Keys(ctx, p.rowsPath(), slug)
 		if err != nil {
 			return err
 		}
@@ -215,7 +216,7 @@ func (p *panel) pruneDiscussions(ctx context.Context) error {
 			if len(gone) == 0 {
 				continue
 			}
-			if _, err := store.Forget(ctx, p.path, slug, gone); err != nil {
+			if _, err := store.Forget(ctx, p.rowsPath(), slug, gone); err != nil {
 				return err
 			}
 		}
@@ -258,8 +259,10 @@ func (p *panel) deliverDiscussion(ctx context.Context, user string, d discussion
 	if err != nil || recipient == nil {
 		return err
 	}
-	if err := p.notifications.store.Store(ctx, user, databasenotifications.Message(toast)); err != nil {
-		return err
+	if p.notifications.isOn() {
+		if err := p.notifications.store.Store(ctx, user, databasenotifications.Message(toast)); err != nil {
+			return err
+		}
 	}
 	if !p.discussions.isMailed(DiscussionReason(d.Reason)) {
 		return nil

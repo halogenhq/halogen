@@ -506,6 +506,21 @@ async fn the_openapi_document_reads_in_the_fallback_locale_whoever_asks_first(ap
 }
 
 #[laravel::test(app = api_only_app)]
+async fn the_openapi_document_names_the_applications_host_whichever_host_asks_first(
+    app: Application,
+) -> laravel::Result<()> {
+    let token = app.halogen::<User>().access_token(&EDITOR).create().await?;
+    for host in ["http://other.example.com", "http://localhost"] {
+        app.get(format!("{host}/admin/api/openapi.json").as_str())
+            .token(&token)
+            .await
+            .assert_ok()
+            .assert_json_path("servers.0.url", "http://localhost/admin/api");
+    }
+    Ok(())
+}
+
+#[laravel::test(app = api_only_app)]
 async fn the_openapi_document_is_openapi_3_1_of_what_the_api_opens(app: Application) {
     let api = app.halogen::<User>().api(&EDITOR).scopes([Scope::Read]);
     let response = api.openapi().await;

@@ -207,7 +207,8 @@ async fn thread<U: PanelUser>(
     query: ThreadQuery,
 ) -> laravel::Result<Response> {
     let store = &discussions(panel)?.store;
-    let reference = context.as_ref(&panel.path);
+    let place = panel.rows_place();
+    let reference = context.as_ref(place.key());
     let mut page = store.page(reference, query.before.as_deref(), PER_PAGE + 1).await?;
     let before = (page.len() as u64 > PER_PAGE).then(|| {
         page.truncate(PER_PAGE as usize);
@@ -239,7 +240,8 @@ async fn post<U: PanelUser>(
     }
     throttle(user, context).await?;
     let discussions = discussions(panel)?;
-    let reference = context.as_ref(&panel.path);
+    let place = panel.rows_place();
+    let reference = context.as_ref(place.key());
     let parent = match input.parent_id.as_deref() {
         Some(id) => {
             let parent = discussions
@@ -263,7 +265,7 @@ async fn post<U: PanelUser>(
         .store
         .post(NewMessage {
             author: author.clone(),
-            panel: panel.path.to_string(),
+            panel: place.key().to_owned(),
             context_type: context.context_type.clone(),
             context_key: context.key.clone(),
             parent: parent.clone(),
@@ -349,7 +351,7 @@ async fn writable<U: PanelUser>(
 ) -> laravel::Result<StoredMessage<U>> {
     let stored = discussions(panel)?
         .store
-        .find(context.as_ref(&panel.path), id)
+        .find(context.as_ref(panel.rows_place().key()), id)
         .await?
         .filter(|stored| stored.deleted_at.is_none())
         .ok_or_else(|| laravel::abort(404))?;
@@ -369,7 +371,7 @@ async fn posted<U: PanelUser>(
 ) -> laravel::Result<schema::DiscussionPosted> {
     let stored = discussions(panel)?
         .store
-        .find(context.as_ref(&panel.path), id)
+        .find(context.as_ref(panel.rows_place().key()), id)
         .await?
         .ok_or_else(|| laravel::abort(404))?;
     Ok(schema::DiscussionPosted {

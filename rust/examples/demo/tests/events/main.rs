@@ -17,6 +17,7 @@ mod hidden_fields;
 mod list;
 mod mcp;
 mod meetup_photos;
+mod number_rules;
 mod photos;
 mod reactivity;
 mod selects;

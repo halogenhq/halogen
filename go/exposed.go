@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/httpapi"
 	"halogenhq.dev/halogen/internal/validate"
@@ -35,6 +36,15 @@ type exposed struct {
 	panel    *panel
 	resource *resource
 	at       bind.Interface
+	// caller is who reads the answers, nil where something else has decided what they read.
+	caller *caller
+	// unnamed keeps the titles out whatever the caller reads, as of records related to one that they don't.
+	unnamed bool
+}
+
+// reads reports whether the caller may read e's records, whose attributes and titles no answer holds else.
+func (e exposed) reads() bool {
+	return !e.unnamed && (e.caller == nil || e.exposure().Allows(bind.Operation{Kind: bind.OperationRead}) && e.caller.grant.Allows(ai.ScopeRead, e.resource.ownSlug()))
 }
 
 func (e exposed) exposure() bind.Exposure {

@@ -1,3 +1,4 @@
+use std::any::TypeId;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
@@ -535,6 +536,8 @@ pub struct NumberConstraint<M> {
 
 struct NumberConstraintSpec {
     base: Base,
+    // The least and the greatest of an integer column, which takes no fraction and nothing beyond them.
+    range: Option<(i128, i128)>,
 }
 
 impl<M> std::fmt::Debug for NumberConstraint<M> {
@@ -554,6 +557,7 @@ impl<M> NumberConstraint<M> {
         Self {
             spec: NumberConstraintSpec {
                 base: Base::new(column.name(), QueryConstraintKind::Number, &[IsMin, IsMax, Equals]),
+                range: integer_range(TypeId::of::<<C::Value as Numeric>::Number>()),
             },
             model: PhantomData,
         }
@@ -582,6 +586,86 @@ fn number(value: Option<&FilterValue>) -> Option<Value> {
     })
 }
 
+fn integer_range(number: TypeId) -> Option<(i128, i128)> {
+    macro_rules! range_of {
+        ($($ty:ty),*) => {
+            $(if number == TypeId::of::<$ty>() {
+                return Some((<$ty>::MIN as i128, <$ty>::MAX as i128));
+            })*
+        };
+    }
+    range_of!(i8, i16, i32, i64, u8, u16, u32, u64, usize);
+    None
+}
+
+// The whole numbers around the one that `text` writes, equal for a whole one, read from its digits: a float would round
+// a large one.
+fn whole_numbers(text: &str) -> Option<(i128, i128)> {
+    let text = text.trim();
+    if text.parse::<f64>().is_err() || !text.bytes().any(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    let (sign, text) = match text.strip_prefix('-') {
+        Some(text) => (-1, text),
+        None => (1, text.strip_prefix('+').unwrap_or(text)),
+    };
+    let (mantissa, exponent) = text.split_once(['e', 'E']).unwrap_or((text, "0"));
+    let exponent = exponent.parse::<i64>().unwrap_or(match exponent.strip_prefix('-') {
+        Some(_) => i64::MIN,
+        None => i64::MAX,
+    });
+    let (integer, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+    let digits: Vec<u8> = integer
+        .bytes()
+        .chain(fraction.bytes())
+        .map(|digit| digit - b'0')
+        .collect();
+    let point = i64::try_from(integer.len()).ok()?.saturating_add(exponent);
+    let is_before_point = |index: usize| i64::try_from(index).is_ok_and(|index| index < point);
+    let (mut whole, mut has_fraction) = (0i128, false);
+    for (index, digit) in digits.iter().enumerate() {
+        if is_before_point(index) {
+            whole = whole.saturating_mul(10).saturating_add(i128::from(*digit));
+        } else {
+            has_fraction |= *digit != 0;
+        }
+    }
+    let zeros = point.saturating_sub(i64::try_from(digits.len()).ok()?);
+    // An i128 holds 39 digits, so that more zeros change nothing.
+    for _ in 0..zeros.min(40) {
+        whole = whole.saturating_mul(10);
+    }
+    let away = whole.saturating_add(i128::from(has_fraction));
+    Some(if sign < 0 { (-away, -whole) } else { (whole, away) })
+}
+
+// A comparison that nothing or everything passes stays one with the column, so that it and its inverse both leave null
+// out.
+fn compare_whole(
+    column: &'static str,
+    operator: QueryOperator,
+    (floor, ceil): (i128, i128),
+    (least, greatest): (i128, i128),
+) -> Option<Constraint> {
+    let value = |number: i128| match i64::try_from(number) {
+        Ok(number) => Some(Value::from(number)),
+        Err(_) => u64::try_from(number).ok().map(Value::from),
+    };
+    let nothing = Constraint::Lt(column, value(least)?);
+    let anything = Constraint::Gte(column, value(least)?);
+    Some(match operator {
+        QueryOperator::IsMin if ceil > greatest => nothing,
+        QueryOperator::IsMin if ceil <= least => anything,
+        QueryOperator::IsMin => Constraint::Gte(column, value(ceil)?),
+        QueryOperator::IsMax if floor < least => nothing,
+        QueryOperator::IsMax if floor >= greatest => anything,
+        QueryOperator::IsMax => Constraint::Lte(column, value(floor)?),
+        QueryOperator::Equals if floor != ceil || floor < least || floor > greatest => nothing,
+        QueryOperator::Equals => Constraint::Equals(column, value(floor)?),
+        _ => return None,
+    })
+}
+
 impl ConstraintSpec for NumberConstraintSpec {
     fn name(&self) -> &'static str {
         self.base.column
@@ -597,6 +681,9 @@ impl ConstraintSpec for NumberConstraintSpec {
 
     fn constraint(&self, operator: QueryOperator, value: Option<&FilterValue>) -> Option<Constraint> {
         let column = self.base.column;
+        if let Some(range) = self.range.filter(|_| operator != QueryOperator::IsFilled) {
+            return compare_whole(column, operator, whole_numbers(value?.as_str()?)?, range);
+        }
         Some(match operator {
             QueryOperator::IsMin => Constraint::Gte(column, number(value)?),
             QueryOperator::IsMax => Constraint::Lte(column, number(value)?),
@@ -1136,10 +1223,7 @@ mod tests {
             )))
         };
         let only = |constraint: Constraint| Some(Constraint::All(vec![constraint]));
-        assert_eq!(
-            one("views", "equals", "2.5"),
-            only(Constraint::Equals("views", json!(2.5)))
-        );
+        assert_eq!(one("views", "equals", "2"), only(Constraint::Equals("views", json!(2))));
         assert_eq!(one("views", "is_max", "x"), None);
         assert_eq!(
             one("published", "is_true.inverse", ""),
@@ -1168,6 +1252,55 @@ mod tests {
             )),
             only(Constraint::In("id", vec![json!(1), json!(2)]))
         );
+    }
+
+    #[test]
+    fn a_bound_of_an_integer_column_is_a_whole_number_within_its_range() {
+        let range = integer_range(TypeId::of::<i32>()).unwrap();
+        let compare =
+            |operator, text| compare_whole("stock", operator, whole_numbers(text).expect(text), range).expect(text);
+        let nothing = Constraint::Lt("stock", json!(i32::MIN));
+        let anything = Constraint::Gte("stock", json!(i32::MIN));
+        for (text, at_least, at_most, equal) in [
+            (
+                "1.5",
+                Constraint::Gte("stock", json!(2)),
+                Constraint::Lte("stock", json!(1)),
+                nothing.clone(),
+            ),
+            (
+                "-1.5",
+                Constraint::Gte("stock", json!(-1)),
+                Constraint::Lte("stock", json!(-2)),
+                nothing.clone(),
+            ),
+            ("3000000000", nothing.clone(), anything.clone(), nothing.clone()),
+            ("-3000000000", anything.clone(), nothing.clone(), nothing.clone()),
+            ("1e400", nothing.clone(), anything.clone(), nothing.clone()),
+        ] {
+            assert_eq!(compare(QueryOperator::IsMin, text), at_least, "at least {text}");
+            assert_eq!(compare(QueryOperator::IsMax, text), at_most, "at most {text}");
+            assert_eq!(compare(QueryOperator::Equals, text), equal, "equals {text}");
+        }
+    }
+
+    #[test]
+    fn a_whole_number_is_read_from_its_digits() {
+        for (text, expected) in [
+            ("9007199254740993", (9_007_199_254_740_993, 9_007_199_254_740_993)),
+            ("9007199254740992.5", (9_007_199_254_740_992, 9_007_199_254_740_993)),
+            ("+1.50e1", (15, 15)),
+            ("125e-1", (12, 13)),
+            ("2.0", (2, 2)),
+            (".5", (0, 1)),
+            ("1e-99999999999999999999", (0, 1)),
+            ("0e99999999999999999999", (0, 0)),
+        ] {
+            assert_eq!(whole_numbers(text), Some(expected), "{text}");
+        }
+        for text in ["", "x", "inf", "nan", "1.2.3", "1e", "0x10"] {
+            assert_eq!(whole_numbers(text), None, "{text}");
+        }
     }
 
     #[test]

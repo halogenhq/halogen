@@ -24,6 +24,9 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         auth::authorize(&panel, &request, Decision::InsufficientScope(every))?;
     }
     let open = panel.open_action(&action).ok_or_else(|| laravel::abort(404))?;
+    if let Some(message) = panel.unsubscribed_from(&open).await? {
+        auth::authorize(&panel, &request, Decision::Unsubscribed(message))?;
+    }
     request.load_input().await?;
     let body: Map<String, Value> = request.json()?;
     let input = match body.get("input") {

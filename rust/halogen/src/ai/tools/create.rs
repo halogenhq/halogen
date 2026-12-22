@@ -41,7 +41,8 @@ pub(super) async fn call<U: PanelUser>(
             summary,
             ..toolbox.writes(&*resource, label, Vec::new(), &changes).await?
         }
-        .revealing(&values);
+        .revealing(&values)
+        .with_extra_inputs(records.extra_inputs(&values).await?);
         return Ok(Reply::Proposal(Proposal {
             message,
             deep_link: None,
@@ -54,7 +55,7 @@ pub(super) async fn call<U: PanelUser>(
         value: super::payload(super::Saved {
             resource: slug,
             key: saved.key,
-            title: saved.title,
+            title: saved.title.filter(|_| toolbox.reads(&*resource)),
         }),
     }
     .into())

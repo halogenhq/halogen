@@ -106,6 +106,7 @@ mod tests {
             current: Current {
                 model: "Publication".into(),
                 segment: segment.into(),
+                route_key: Some(segment.into()),
                 name: segment.into(),
                 avatar_url: None,
                 label: None,

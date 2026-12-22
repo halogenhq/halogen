@@ -17,7 +17,7 @@ use halogen::events::{
 };
 use halogen::store::OauthStore;
 use halogen::testing::prelude::*;
-use halogen::testing::{McpResponse, assert_security_event, assert_write_event};
+use halogen::testing::{McpResponse, app_authentication_code, assert_security_event, assert_write_event};
 use laravel::event;
 use laravel::http::client;
 use laravel::testing::TestResponse;
@@ -97,6 +97,7 @@ async fn allow_in(
         .to_owned();
     app.post("/admin/oauth/authorize")
         .acting_as_past_challenge(linh)
+        .with_password_confirmed(linh)
         .with_cookies_from(page)
         .json(json!({ "request": request, "allow": true, "scopes": scopes, "resources": [], "tenants": tenants }))
         .await
@@ -482,6 +483,7 @@ async fn a_denied_or_untrusted_request_issues_no_code(app: Application) -> larav
     // The pending request is answered once.
     app.post("/admin/oauth/authorize")
         .acting_as_past_challenge(&linh)
+        .with_password_confirmed(&linh)
         .with_cookies_from(&denied)
         .json(json!({ "request": request, "allow": true, "scopes": ["read"] }))
         .await
@@ -648,6 +650,76 @@ async fn the_token_endpoint_counts_a_client_s_budget_once_it_knows_the_client(ap
 }
 
 #[laravel::test]
+async fn a_consent_waits_for_a_confirmation_and_never_comes_from_an_impersonation(
+    app: Application,
+) -> laravel::Result<()> {
+    let linh = staff(Role::Admin).await?;
+    let writer = staff(Role::Author).await?;
+    let client_id = register(&app).await;
+    let page = app
+        .get(authorize_url(&client_id, "read"))
+        .acting_as_past_challenge(&linh)
+        .await;
+    let request = page.assert_inertia().page().props["request"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let answer = json!({ "request": request, "allow": true, "scopes": ["read"] });
+
+    // The confirm page leads back to the client's whole request.
+    let refused = app
+        .post("/admin/oauth/authorize")
+        .acting_as_past_challenge(&linh)
+        .with_cookies_from(&page)
+        .header("x-inertia", "true")
+        .header(
+            "referer",
+            format!("http://localhost{}", authorize_url(&client_id, "read")),
+        )
+        .json(&answer)
+        .await;
+    refused.assert_redirect_to("/admin/confirm-password");
+    let confirmed = app
+        .post("/admin/confirm-password")
+        .acting_as_past_challenge(&linh)
+        .with_cookies_from(&refused)
+        .json(json!({ "provider": "app", "code": app_authentication_code(&linh) }))
+        .await;
+    let back = confirmed.header("location").unwrap();
+    assert!(
+        back.contains("/admin/oauth/authorize?") && back.contains(CHALLENGE),
+        "{back}"
+    );
+    let page = app
+        .get(back)
+        .acting_as_past_challenge(&linh)
+        .with_cookies_from(&confirmed)
+        .await;
+    let request = page.assert_inertia().page().props["request"].clone();
+    let allowed = app
+        .post("/admin/oauth/authorize")
+        .acting_as_past_challenge(&linh)
+        .with_cookies_from(&page)
+        .json(json!({ "request": request, "allow": true, "scopes": ["read"], "resources": [], "tenants": [] }))
+        .await;
+    code_of(&allowed);
+
+    app.get(authorize_url(&client_id, "read"))
+        .acting_as_past_challenge(&writer)
+        .impersonated_by(&linh)
+        .await
+        .assert_forbidden();
+    app.post("/admin/oauth/authorize")
+        .acting_as_past_challenge(&writer)
+        .impersonated_by(&linh)
+        .with_password_confirmed(&writer)
+        .json(answer)
+        .await
+        .assert_forbidden();
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_consent_page_is_answered_in_the_session_that_opened_it(app: Application) -> laravel::Result<()> {
     let linh = staff(Role::Admin).await?;
     let client_id = register(&app).await;
@@ -664,6 +736,7 @@ async fn a_consent_page_is_answered_in_the_session_that_opened_it(app: Applicati
     // only the browser that opened the page answers it.
     app.post("/admin/oauth/authorize")
         .acting_as_past_challenge(&linh)
+        .with_password_confirmed(&linh)
         .json(json!({ "request": request, "allow": true, "scopes": ["read"] }))
         .await
         .assert_status(400);

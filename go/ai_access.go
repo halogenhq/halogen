@@ -16,6 +16,7 @@ import (
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/doctor"
 	"halogenhq.dev/halogen/internal/oauth"
 	"halogenhq.dev/halogen/internal/providers"
 	"halogenhq.dev/halogen/internal/registry"
@@ -569,8 +570,8 @@ func (p *panel) pruneCredentials(ctx context.Context) error {
 	return nil
 }
 
-func (p *panel) credentialFindings(ctx context.Context) []string {
-	var findings []string
+func (p *panel) credentialFindings(ctx context.Context) []doctor.Finding {
+	var findings []doctor.Finding
 	if p.ai.tokens != nil {
 		missing := tableFinding(ctx, p.ai.tokens.HasTable, "personal access tokens", "the MCP server checks")
 		findings = append(findings, missing...)
@@ -585,11 +586,11 @@ func (p *panel) credentialFindings(ctx context.Context) []string {
 	return findings
 }
 
-func tokensWithoutPanel(ctx context.Context, tokens *ai.AccessTokens) []string {
+func tokensWithoutPanel(ctx context.Context, tokens *ai.AccessTokens) []doctor.Finding {
 	count, err := tokens.CountWithoutPanel(ctx)
 	switch {
 	case err != nil:
-		return []string{failedFinding(ctx, "The personal access tokens can't be counted", err)}
+		return []doctor.Finding{failedFinding(ctx, "The personal access tokens can't be counted", err)}
 	case count == 0:
 		return nil
 	}
@@ -598,7 +599,7 @@ func tokensWithoutPanel(ctx context.Context, tokens *ai.AccessTokens) []string {
 		refused = "1 personal access token has no panel, so every panel refuses it"
 	}
 
-	return []string{refused + ": give each token that should keep working to the path of the panel that issued it, as https://halogenhq.dev/go/docs/0.x/prologue/upgrade/0-5#token-panel shows, and let the others' users create new ones."}
+	return []doctor.Finding{doctor.Advice(refused + ": give each token that should keep working to the path of the panel that issued it, as https://halogenhq.dev/go/docs/0.x/prologue/upgrade/0-5#token-panel shows, and let the others' users create new ones.")}
 }
 
 // The identity provider is the environment's, so one that is misconfigured stops the boot.

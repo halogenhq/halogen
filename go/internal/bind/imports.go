@@ -253,19 +253,25 @@ func (c ImportColumn) Value(text string) (jsontext.Value, bool) {
 		items := []jsontext.Value{}
 		for item := range strings.SplitSeq(text, separator) {
 			if item = strings.TrimSpace(item); item != "" {
-				items = append(items, textJSON(field.Elem(), item))
+				items = append(items, TextJSON(field.Elem(), item))
 			}
 		}
 		encoded, _ := json.Marshal(items)
 		return encoded, true
 	}
 
-	return textJSON(field, text), true
+	return TextJSON(field, text), true
 }
 
-// text is kept as it is when it reads as a t, such as a number, and else becomes a string.
-func textJSON(t reflect.Type, text string) jsontext.Value {
-	if t != nil && json.Unmarshal([]byte(text), reflect.New(t).Interface()) == nil {
+// TextJSON returns the JSON of text, a file's cell or a query string's value,
+// for a field of type t: as it is when it reads as a t, such as a number, and
+// else as a string. A text field takes it as a string whatever it reads as,
+// and no field takes the word null for a missing value.
+func TextJSON(t reflect.Type, text string) jsontext.Value {
+	for t != nil && t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if t != nil && t.Kind() != reflect.String && text != "null" && json.Unmarshal([]byte(text), reflect.New(t).Interface()) == nil {
 		return jsontext.Value(text)
 	}
 	quoted, _ := json.Marshal(text)

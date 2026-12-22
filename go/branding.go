@@ -542,7 +542,7 @@ func (p *panel) rootViewData(r *web.Request) {
 		return rootHead{Modules: modules, Stylesheets: moduleLinks, MarksModuleStylesheets: hasOnDemand, OwnStylesheets: own}
 	})
 	inertia.ViewData(r, "stylesheet", stylesheet)
-	inertia.ViewData(r, "branding", p.look.head(r, p.path, dark))
+	inertia.ViewData(r, "branding", p.look.head(r, p.basePath(), dark))
 	links := func(files []string) []string {
 		links := make([]string, len(files))
 		for i, file := range files {

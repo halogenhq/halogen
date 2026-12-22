@@ -16,6 +16,17 @@
             ],
             "additionalProperties": false
         },
+        "UndoHeaders": {
+            "description": "The header of an undo that failed, by its lowercase name. Without it, the undo can't run again.",
+            "type": "object",
+            "properties": {
+                "halogen-undo": {
+                    "description": "The failure left nothing written, and the same URL runs the undo again until its offer ends.",
+                    "const": "kept"
+                }
+            },
+            "additionalProperties": false
+        },
         "PrecognitionHeaders": {
             "description": "The headers of Precognition (D29) on a save's `store` and `update` routes, by their lowercase names. The request sends `Precognition: true`, and `Precognition-Validate-Only` to validate only the fields it names, joined by commas. Every answer carries `Precognition: true`: a `204` with `Precognition-Success: true` when the fields are valid, and otherwise what the save would answer, such as a `403`, or a `422` with a `ValidationErrorResponse`. A `204` to a request that validates exactly a wizard step's fields carries `Halogen-Form-State` when the step's `after_validation` ran.",
             "type": "object",

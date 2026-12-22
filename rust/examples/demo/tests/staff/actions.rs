@@ -213,3 +213,21 @@ async fn an_admin_downloads_a_writers_fee_statement_through_a_one_time_link(app:
         .assert_forbidden();
     Ok(())
 }
+
+#[laravel::test]
+async fn a_moderator_who_may_not_list_the_staff_runs_nothing_on_a_selection(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let writer =
+        create!(User::factory().has(User::publications, &forge).author() { name: "Ann", email: "ann@example.com" })
+            .await?;
+    let refused = app
+        .post("/admin/forge/staff/bulk-actions/delete")
+        .acting_as_past_challenge(&moderator)
+        .header("accept", "application/json")
+        .json(json!({ "keys": [writer.id.to_string()] }))
+        .await;
+    refused.assert_forbidden();
+    assert!(!refused.text().contains("Ann"), "{}", refused.text());
+    Ok(())
+}

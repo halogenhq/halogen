@@ -42,7 +42,7 @@ These don't need a user:
 |---|---|
 | `GET lang/{locale}.js` | The [translated messages](catalog-and-icons.md#the-catalogs-module). |
 | `GET manifest.webmanifest` | The manifest of the panel, if users may install it. |
-| `GET ready` | `204` if the panel can work, or `503`. |
+| `GET ready` | `204` if the panel can work, or `503` if a table, a column or the disk is missing. |
 | `POST csp-reports` | Takes the browser's reports about the security policy. |
 | `GET /vendor/halogen-{renderer}/{path}` | A file of the renderer. |
 

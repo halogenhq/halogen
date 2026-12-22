@@ -34,6 +34,11 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
             .ok_or_else(|| laravel::abort(404))
     }
 
+    // A bulk run names the selected records in its outcome, as the list does.
+    async fn authorize_selection(&self, user: &U) -> laravel::Result<()> {
+        laravel::abort_unless(self.can_view_any(Some(user)).await?, 403)
+    }
+
     // A page's header action or one of the toolbar's, on no record. A relation manager has none.
     fn record_less_action(&self, name: &str) -> laravel::Result<&RecordLessAction<U>> {
         if self.related_resource().is_some() {
@@ -288,9 +293,7 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
                 RunsOn::NoRecord => self.record_less_action(action)?.form_for(user).await,
                 RunsOn::Selection => {
                     let form = self.parts.toolbar_actions.find(action)?.form()?;
-                    if !self.can_view_any(Some(user)).await? {
-                        return Err(laravel::abort(403));
-                    }
+                    self.authorize_selection(user).await?;
                     Ok(form)
                 }
             }
@@ -312,10 +315,14 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
         input: RunInput,
     ) -> BoxFuture<'a, BulkOutcome> {
         if let Some(added) = self.added_action(action, is_bulk) {
-            return Box::pin(self.run_added_bulk_action(user, added, keys, input));
+            return Box::pin(async move {
+                self.authorize_selection(user).await?;
+                self.run_added_bulk_action(user, added, keys, input).await
+            });
         }
         Box::pin(async move {
             let bulk_action = self.parts.toolbar_actions.find(action)?;
+            self.authorize_selection(user).await?;
             let selected = Selected { keys, versions, input };
             let engine = self.engine(Some(user));
             let transactions = self.database_transactions().await;
@@ -325,10 +332,14 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
 
     fn check_bulk_action<'a>(&'a self, user: &'a U, action: &'a str, keys: &'a [String]) -> BoxFuture<'a, BulkCheck> {
         if let Some(added) = self.added_action(action, is_bulk) {
-            return Box::pin(self.check_added_bulk_action(user, added, keys));
+            return Box::pin(async move {
+                self.authorize_selection(user).await?;
+                self.check_added_bulk_action(user, added, keys).await
+            });
         }
         Box::pin(async move {
             let bulk_action = self.parts.toolbar_actions.find(action)?;
+            self.authorize_selection(user).await?;
             check_bulk(self.engine(Some(user)), user, bulk_action, keys).await
         })
     }

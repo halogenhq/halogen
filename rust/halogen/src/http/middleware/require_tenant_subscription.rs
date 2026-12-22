@@ -45,14 +45,8 @@ impl<U: PanelUser, P: PanelId> Middleware for RequireTenantSubscription<U, P> {
                         .and_then(|route| route.param(name))
                         .map(str::to_owned)
                 };
-                let requires = panel.tenancy.requires_subscription;
-                let required = reached(panel, param).map_or(requires, |reached| {
-                    reached.iter().any(|resource| {
-                        resource
-                            .tenancy()
-                            .and_then(|tenancy| tenancy.requires_tenant_subscription())
-                            .unwrap_or(requires)
-                    })
+                let required = reached(panel, param).map_or(panel.tenancy.requires_subscription, |reached| {
+                    panel.needs_subscription(&reached)
                 });
                 if !required {
                     return Ok(next.run(request).await);
@@ -61,10 +55,7 @@ impl<U: PanelUser, P: PanelId> Middleware for RequireTenantSubscription<U, P> {
             if billing.is_subscribed(&request).await? {
                 return Ok(next.run(request).await);
             }
-            let tenant = crate::tenancy::current()
-                .map(|current| current.name)
-                .unwrap_or_default();
-            let message = panel.trans("tenancy.billing.unsubscribed", &[("tenant", &tenant)]);
+            let message = panel.unsubscribed_message();
             if let Some(page) = whole_page(&request) {
                 return Ok(laravel::inertia::location(page)?.into_response());
             }
@@ -89,14 +80,6 @@ fn reached<U: PanelUser>(panel: &AnyPanel<U>, param: impl Fn(&str) -> Option<Str
             (resource, vec![&**resource])
         }
     };
-    let related = |relationship: &str| {
-        resource
-            .schema()
-            .relation_managers()
-            .iter()
-            .find(|registered| registered.manager().relationship() == relationship)
-            .and_then(|registered| panel.resource_of(registered.manager().related_model()))
-    };
     if let Some(page) = param("page") {
         let relation = resource
             .navigation()
@@ -115,7 +98,7 @@ fn reached<U: PanelUser>(panel: &AnyPanel<U>, param: impl Fn(&str) -> Option<Str
         );
     }
     if let Some(relation) = param("relation") {
-        reached.extend(related(&relation).map(|found| &**found));
+        reached.extend(panel.related_by(&**resource, &relation).map(|found| &**found));
     }
     if param("field").is_some() {
         reached.extend(panel.related_resources(&**resource).into_iter().map(|(_, found)| found));

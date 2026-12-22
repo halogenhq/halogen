@@ -83,6 +83,17 @@ function presenceDocument(document: Record<string, unknown>, testCase: PresenceC
     return { ...rest, [testCase.field]: testCase.state === 'null' ? null : testCase.value };
 }
 
+describe('the broadcast channels', () => {
+    it.each([
+        ['halogen-user.1', true],
+        ['halogen-user.customer.1', true],
+        ['halogen-user.', false],
+        ['halogen-user.shop.customer.1', false],
+    ])('%s is a channel of the contract: %s', (channel, isValid) => {
+        expect(validate('broadcast.schema.json#/$defs/BroadcastChannel', channel).length === 0).toBe(isValid);
+    });
+});
+
 describe('the presence cases', () => {
     for (const file of readdirSync(presence).filter((name) => name.endsWith('.json'))) {
         const { ref, document, cases } = json(join(presence, file)) as PresenceFile;

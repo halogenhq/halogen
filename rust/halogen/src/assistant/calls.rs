@@ -371,14 +371,7 @@ impl<U: PanelUser> Calls<'_, U> {
 
     fn proposed(&self, call: &ToolCall, tool: Tool, mut arguments: Map<String, Value>, proposal: Proposal) -> Called {
         let writes = proposal.writes;
-        // An approval runs on the records that the card names: those that the selection matched now, or those of the
-        // keys that the action takes now, and on a record at the version that the card found.
-        if tool == Tool::RunAction {
-            freeze_targets(&mut arguments, &writes.keys);
-        }
-        if let Some(version) = &writes.version {
-            arguments.insert("version".to_owned(), version.clone());
-        }
+        writes.freeze(tool, &mut arguments);
         let now = laravel::now();
         let expires_at = now
             .checked_add(PROPOSAL_LIFETIME_MINUTES.minutes())
@@ -768,31 +761,10 @@ fn key_text(key: &Value) -> String {
     }
 }
 
-// The records of a frozen run, which the card names. A bulk run stays one when a single record is left, which a record
-// action of the same name would take instead, and a relationship's action takes its related records as keys alone.
-fn freeze_targets(arguments: &mut Map<String, Value>, keys: &[String]) {
-    if arguments.contains_key("relationship") {
-        if arguments.contains_key("keys") {
-            arguments.insert("keys".to_owned(), json!(keys));
-        }
-        return;
-    }
-    let selected = arguments.remove("selection").is_some();
-    let sent = arguments.remove("keys").map(|sent| sent.as_array().map_or(0, Vec::len));
-    match (selected, sent) {
-        (true, _) | (false, Some(2..)) => {
-            arguments.insert("selection".to_owned(), json!({ "keys": keys }));
-        }
-        (false, Some(_)) => {
-            arguments.insert("keys".to_owned(), json!(keys));
-        }
-        (false, None) => {}
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ai::tools::freeze_targets;
 
     fn frozen(sent: Value, keys: &[&str]) -> Value {
         let mut arguments = sent.as_object().cloned().unwrap_or_default();
@@ -812,6 +784,21 @@ mod tests {
         assert_eq!(
             frozen(sent, &["7"]),
             json!({ "resource": "comments", "action": "approve", "selection": { "keys": ["7"] } })
+        );
+    }
+
+    #[test]
+    fn a_null_argument_is_one_left_out() {
+        let sent = json!({ "resource": "posts", "action": "publish", "keys": [3], "selection": null });
+        assert_eq!(
+            frozen(sent, &["3"]),
+            json!({ "resource": "posts", "action": "publish", "keys": ["3"] })
+        );
+        let sent =
+            json!({ "resource": "posts", "action": "publish", "relationship": null, "selection": { "all": true } });
+        assert_eq!(
+            frozen(sent, &["3", "4"]),
+            json!({ "resource": "posts", "action": "publish", "selection": { "keys": ["3", "4"] } })
         );
     }
 

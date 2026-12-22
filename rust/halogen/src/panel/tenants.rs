@@ -75,7 +75,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
 
     /// Adds middleware to the routes under a tenant, which runs once the panel found the tenant and
     /// checked that the user belongs to it, as Filament's `tenantMiddleware`: it may read the tenant
-    /// with [`tenancy::key`].
+    /// with [`tenancy::key`]. The HTTP API and the MCP server don't run it.
     pub fn tenant_middleware(mut self, middleware: impl IntoMiddleware) -> Self {
         self.tenancy.middleware.append(middleware);
         self

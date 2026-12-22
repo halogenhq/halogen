@@ -15,6 +15,7 @@ use crate::ai::oauth::{
     AuthorizationError, AuthorizationRequest, OauthClient, PendingAuthorization, is_redirect_uri, redirect_with,
 };
 use crate::ai::{Grant, Oauth, Scope};
+use crate::auth::{confirmation, impersonation};
 use crate::hash::sha256_hex;
 use crate::panel::AnyPanel;
 use crate::schema::{AiScope, ConsentResource, ConsentScope, OauthClientInfo, OauthServer, PageComponent};
@@ -49,6 +50,7 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
     request: Request,
 ) -> laravel::Result<Response> {
     let oauth = server(&panel)?;
+    refuse_impersonator(&request)?;
     let issuer = panel.root_url("");
     let invalid = |error: AuthorizationError| match error {
         AuthorizationError::Invalid(message) => laravel::abort_with(400, message),
@@ -153,8 +155,14 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     mut request: Request,
 ) -> laravel::Result<Response> {
     let oauth = server(&panel)?;
+    refuse_impersonator(&request)?;
     request.load_input().await?;
     let answer: ConsentAnswer = request.parse()?;
+    // The client keeps its access past the session, as an access token does. The confirm page leads back to the
+    // authorization request, which asks again.
+    if answer.allow && !confirmation::is_noted_recent() {
+        return Err(confirmation::refuse(&panel));
+    }
     let key = key(&panel.path, &user, &request.session()?.id(), &answer.request)?;
     let pending = take(&key)
         .await?
@@ -196,6 +204,11 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
 }
 
 pub(crate) const PATH: &str = "/oauth/authorize";
+
+// The client would act as the impersonated user for as long as it renews its token.
+fn refuse_impersonator(request: &Request) -> laravel::Result<()> {
+    laravel::abort_if(impersonation::is_impersonating(request.session()?), 403)
+}
 
 // The panel's authorization server, which issues tokens for its MCP server and its HTTP API.
 pub(crate) fn server<U>(panel: &AnyPanel<U>) -> laravel::Result<&Oauth<U>> {
