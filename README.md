@@ -37,7 +37,7 @@ Both languages include record actions, dashboards, notifications, imports, expor
 
 ### Rust
 
-Install the panel and renderer in your Laravel Rust 0.4 application.
+Install the panel and renderer in a Laravel Rust application of the version under [Requirements](#requirements).
 
 ```shell
 cargo add halogen halogen-react
@@ -70,10 +70,10 @@ Add `.resource::<ProductResource>()` to the panel. The [quickstart](https://halo
 
 ### Go
 
-Install Halogen 0.5.0 in your Laravel Go 0.4 application. The repository tag `go/v0.5.0` identifies the module version `v0.5.0`.
+Install the module in a Laravel Go application of the version under [Requirements](#requirements).
 
 ```shell
-go get halogenhq.dev/halogen@v0.5.0
+go get halogenhq.dev/halogen@latest
 ```
 
 Register `halogenhq.dev/halogen/console` with `console.New[models.User]()` in `Packages` in `bootstrap/app.go`. Run `go mod tidy` to resolve the command package's dependencies. Run `laravel halogen:install --renderer halogenhq.dev/halogen/react`, add `admin.Panel()` alongside the commands and run `go mod tidy` again.
@@ -125,7 +125,14 @@ Look up the Rust builders below or find the constructors in the [Go packages](ht
 
 ## Requirements
 
-Halogen 0.5 runs on Laravel 0.4 in Rust and Go. Use Rust 1.99 or later with `laravel-rust = "0.4.0"`, or Go 1.27 or later with `go.laravel.com v0.4.0`. Your application supplies a PostgreSQL, MySQL, MariaDB or SQLite driver.
+Each Halogen minor runs on one Laravel minor, the same in Rust and Go.
+
+| Halogen | Laravel | Rust | Go |
+|---|---|---|---|
+| 0.6, on `main` until its release | 0.5 | 1.99 or later | 1.27 or later |
+| 0.5 | 0.4 | 1.99 or later | 1.27 or later |
+
+Your application supplies a PostgreSQL, MySQL, MariaDB or SQLite driver.
 
 Before upgrading, check the [support policy](https://halogenhq.dev/rust/docs/0.x/prologue/support-policy#laravel-versions) and the requirements for [Rust](https://halogenhq.dev/rust/docs/0.x/getting-started/installation#requirements) or [Go](https://halogenhq.dev/go/docs/0.x/getting-started/installation#requirements).
 
