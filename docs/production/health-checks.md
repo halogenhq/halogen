@@ -24,19 +24,10 @@ It also checks your production settings, and it writes a small file to the panel
 
 Run the command after you migrate, with the settings of your production server. Add `--strict`, so that the release stops when it finds something:
 
-:::rust
-```sh
-./halogen-shop migrate --force
-./halogen-shop halogen:doctor --strict
-```
-:::
-
-:::go
 ```sh
 ./shop migrate --force
 ./shop halogen:doctor --strict
 ```
-:::
 
 These options change what the command does:
 

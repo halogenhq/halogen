@@ -26,7 +26,7 @@ npm run build
 cargo build --release --locked
 ```
 
-Copy the binary, such as `target/release/halogen-shop`, to the server. Send the files your application reads with it, such as `public` and your views.
+Copy the binary, such as `target/release/shop`, to the server. Send the files your application reads with it, such as `public` and your views.
 :::
 
 :::go
@@ -37,6 +37,8 @@ go build -o shop .
 
 Copy the binary, `shop` here, to the server. Send any files your application reads from the disk with it, such as `public`.
 :::
+
+:rust[The binary has the name of your package.]:go[The `-o` option names the binary.] These pages call it `shop`, and run its commands as `./shop migrate`.
 
 The panel's own scripts and styles are inside the binary. You only need Node on the server for [server rendering](performance.md#server-rendering).
 
@@ -148,25 +150,53 @@ Then migrate the database once and run the [health checks](health-checks.md):
 If the checks find nothing, bring the panels back and restart your queue workers:
 
 ```sh
-./halogen-shop halogen:up
-./halogen-shop queue:restart
-```
-:::
-
-:::go
-```sh
-./shop migrate --force
-./shop halogen:doctor --strict
-```
-
-If the checks find nothing, put your servers back in the load balancer and restart your queue workers:
-
-```sh
+./shop halogen:up
 ./shop queue:restart
 ```
-:::
+
+### Running two versions at once
+
+If you replace your servers one by one, two versions answer behind one address for a while. A page from one version may then ask for a script that only the other has. When the server finds that a visitor's page belongs to another version, it asks the browser to load the page in full. With two versions, this can happen on several visits in a row, and unsaved changes in a form may be lost.
+
+The simplest answer is to pause the panel, as above, until every server has the same version. If you can't pause it:
+
+- Keep each visitor on one server with your load balancer's sticky sessions, or switch all traffic from the old servers to the new ones at once.
+- Migrate the database first, and only add to it. Remove a column in a later release, once no server reads it.
+- Restart the workers last. A job from the old version may still be waiting in the queue, so don't rename what it reads in the same release.
 
 Your load balancer may use `/up` to see that the application is running. To see that the panel is ready too, use its [readiness route](health-checks.md#checking-a-server-before-it-gets-traffic). Send visitors to a server only after this route answers `204`.
+
+## Using a CDN
+
+A CDN may keep the panel's own files. It must never keep a page, because a page holds what one user may see. Let it follow the `Cache-Control` header, which Halogen sets on its files, and never keep a response that has none:
+
+| Address | A CDN may keep it |
+|---|---|
+| `/vendor/halogen-…`, with a version in the address | For a year. The address changes with the file. |
+| `/vendor/halogen-…`, without a version | Only if it asks the server each time |
+| `/admin/lang/…`, the panel's words | The same as the files above |
+| Every other address of the panel, with its API and MCP server | Never |
+
+Don't add a rule such as "cache everything" for the panel's address. One address of the panel answers with a page or with JSON, depending on the request's headers. A CDN that ignores this shows JSON to a visitor, or one user's records to another.
+
+Two more settings matter:
+
+- Turn off anything that rewrites HTML or scripts. It breaks the [content security policy](security.md#csp).
+- List the CDN's networks beside your load balancer's when you [trust your proxy](#trusting-your-proxy-and-hosts), or every visitor counts as one in your rate limits.
+
+## Creating the first administrator
+
+A new production database has no users, so nobody can log in yet. After the first migration, create your own account on the server:
+
+```sh
+./shop make:halogen-user --name "Olivia Martin" --email olivia@example.com --role admin --verified
+```
+
+The command asks for the password, so that it doesn't stay in your shell's history. Pass whatever your panel's [access rule](../users/index.md) reads. In this example, that is the role. If your users have an `is_admin` column instead, pass `--is-admin`.
+
+If no panel would let the user in, the command creates nothing and says so. The usual cause is the rule that the installer wrote, which lets nobody in outside local work. [Write your own](../getting-started/installation.md#choosing-who-may-open-the-panel), release it, and run the command again.
+
+Create the rest of your team in the panel, or let them [register](../users/registration.md).
 
 ## Deploying to Laravel Cloud
 

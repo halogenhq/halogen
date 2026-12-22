@@ -24,7 +24,7 @@ To see every option of a command, put `help` before its name:
 laravel help make:halogen-resource
 ```
 
-On a production server, run the same commands with your application's binary, as in :rust[`./halogen-shop halogen:doctor`]:go[`./shop halogen:doctor`].
+On a production server, run the same commands with your application's binary, as in `./shop halogen:doctor`.
 
 :::rust
 Before you have a panel, the commands come with `HalogenServiceProvider`. [Add it to your providers](../getting-started/installation.md) before you install Halogen. Once your application has a panel, the panel brings the same commands.
