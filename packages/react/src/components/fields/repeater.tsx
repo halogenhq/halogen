@@ -81,7 +81,7 @@ export function RepeaterField({ component, context, id, error, disabled }: ListF
         : { className: cn('grid grid-cols-1', component.compact ? 'gap-2' : 'gap-3') };
     const body = component.table?.length ? (
         <RepeaterTable component={component} sortable={can.reorder}>
-            <ItemList {...list} render={<TableBody />}>
+            <ItemList {...list} render={<TableBody className="@max-xl/rows:block" />}>
                 {(index, key, sortable) => <TableItem key={key} {...row(index, key, sortable)} />}
             </ItemList>
         </RepeaterTable>
@@ -204,7 +204,8 @@ function CardItem({ collapsed, addsBetween, ...props }: RowProps & { collapsed: 
 }
 
 // A cell holds one of the item's components, across the whole cell. The handle and the actions sit in a box of the
-// inputs' height, at their top, on their middle.
+// inputs' height, at their top, on their middle. Where the table is too narrow for its columns, a row's cells wrap,
+// each under its column's label.
 function TableItem(props: RowProps) {
     const { component, itemKey, instructions } = props;
     const { context, handle, actions, error, errorId } = useRow(props);
@@ -212,9 +213,15 @@ function TableItem(props: RowProps) {
     const cells = useMemo(() => component.children.map((child) => [inCell(child)]), [component]);
     const y = component.compact ? 'py-1' : 'py-2';
     return (
-        <ListItem value={itemKey} sortable={instructions !== undefined} render={<TableRow />}>
+        <ListItem
+            value={itemKey}
+            sortable={instructions !== undefined}
+            render={
+                <TableRow className="@max-xl/rows:flex @max-xl/rows:flex-wrap @max-xl/rows:items-end @max-xl/rows:gap-x-2 @max-xl/rows:gap-y-3 @max-xl/rows:p-3" />
+            }
+        >
             {handle && (
-                <TableCell className={cn('w-0 pe-0 align-top', y)}>
+                <TableCell className={cn('w-0 pe-0 align-top @max-xl/rows:w-auto', y, STACKED)}>
                     <div className={CONTROL_ROW}>{handle}</div>
                 </TableCell>
             )}
@@ -225,16 +232,36 @@ function TableItem(props: RowProps) {
                         'align-top',
                         component.compact ? 'p-1' : 'px-2 py-2',
                         CELL_ALIGNMENTS[component.table?.[column]?.alignment ?? 'start'],
+                        STACKED,
+                        component.table?.[column]?.width
+                            ? '@max-xl/rows:w-(--column-width)'
+                            : '@max-xl/rows:min-w-column @max-xl/rows:flex-1',
                     )}
+                    style={{ '--column-width': component.table?.[column]?.width } as CSSProperties}
                 >
+                    {component.table?.[column] && !component.table[column].hiddenHeaderLabel && (
+                        <StackedLabel column={component.table[column]} />
+                    )}
                     {context.renderItems(cell, columns, context)}
                 </TableCell>
             ))}
-            <TableCell className={cn('w-0 ps-0 align-top', y)}>
+            <TableCell className={cn('w-0 ps-0 align-top @max-xl/rows:ms-auto @max-xl/rows:w-auto', y, STACKED)}>
                 <div className={cn(CONTROL_ROW, 'justify-end gap-1')}>{actions}</div>
                 {error && <FieldError id={errorId}>{error}</FieldError>}
             </TableCell>
         </ListItem>
+    );
+}
+
+const STACKED = '@max-xl/rows:max-w-full @max-xl/rows:p-0';
+
+// Screen readers hear the field's own.
+function StackedLabel({ column }: { column: RepeaterColumn }) {
+    return (
+        <span aria-hidden="true" className="mb-1.5 hidden text-start text-sm font-medium @max-xl/rows:block">
+            {column.label}
+            {column.required && <RequiredMark />}
+        </span>
     );
 }
 
@@ -249,9 +276,9 @@ function RepeaterTable({
 }) {
     const t = useTranslator();
     return (
-        <div className="overflow-hidden rounded-lg border">
-            <Table className={cn('fields-fill', component.compact && 'text-sm')}>
-                <TableHeader>
+        <div className="@container/rows overflow-hidden rounded-lg border">
+            <Table className={cn('fields-fill @max-xl/rows:block', component.compact && 'text-sm')}>
+                <TableHeader className="@max-xl/rows:hidden">
                     <TableRow>
                         {sortable && (
                             <TableHead className="w-0 pe-0">
