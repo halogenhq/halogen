@@ -59,7 +59,11 @@ function drawn(
             return {
                 variant: 'ghost',
                 size,
-                className: cn(line && 'h-6', color && colorClass(color, 'text'), shared),
+                className: cn(
+                    line ? 'h-6' : size === 'sm' && 'h-control-sm',
+                    color && colorClass(color, 'text'),
+                    shared,
+                ),
                 'data-halogen-button': 'link',
                 ...hooks,
             };
@@ -68,7 +72,11 @@ function drawn(
                 variant: joined ? 'outline' : 'ghost',
                 size,
                 iconOnly: true,
-                className: cn(line && 'size-6', color && colorClass(color, 'text'), shared),
+                className: cn(
+                    line ? 'size-6' : size === 'sm' && 'size-control-sm',
+                    color && colorClass(color, 'text'),
+                    shared,
+                ),
                 'data-halogen-button': 'icon',
                 ...hooks,
             };

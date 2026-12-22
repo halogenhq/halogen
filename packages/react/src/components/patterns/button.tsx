@@ -59,11 +59,14 @@ export function Button({
 }: ButtonProps) {
     const look = variant === 'danger' && tinted ? TINTED : VARIANTS[variant];
     const box = SIZES[size];
+    // A small ghost button sits inside a bar, a heading or a card, whose room it keeps on a coarse pointer too: its hit
+    // area reaches the target. One in a row of controls sets `h-control-sm`.
+    const height = variant === 'ghost' && size === 'sm' ? 'text-sm' : iconOnly ? box.square : box.height;
     return (
         <RegistryButton
             variant={look.registry}
             size={iconOnly ? box.icon : box.label}
-            className={cn(iconOnly ? box.square : box.height, look.className, className)}
+            className={cn(height, look.className, className)}
             disabled={pending || disabled}
             focusableWhenDisabled={pending}
             aria-busy={pending || undefined}

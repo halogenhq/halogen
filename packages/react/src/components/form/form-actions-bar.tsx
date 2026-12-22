@@ -60,7 +60,7 @@ export function FormStatus({ saving, failure, errors, isDirty, saved, onRetry, o
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="text-destructive hover:text-destructive"
+                    className="h-control-sm text-destructive hover:text-destructive"
                     onClick={onNextError}
                 >
                     {count}

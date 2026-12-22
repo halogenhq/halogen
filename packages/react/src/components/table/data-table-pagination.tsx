@@ -209,7 +209,7 @@ function PageLinks({ records, onChange }: { records: Paginator; onChange: (chang
                                 variant="ghost"
                                 size="sm"
                                 className={cn(
-                                    'min-w-control-sm',
+                                    'h-control-sm min-w-control-sm',
                                     link.active &&
                                         'bg-(--row-hover) font-semibold text-foreground hover:bg-(--row-hover) dark:hover:bg-(--row-hover)',
                                 )}

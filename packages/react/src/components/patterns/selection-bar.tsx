@@ -38,7 +38,7 @@ export function SelectionBar({
                 variant="ghost"
                 iconOnly
                 size="sm"
-                className="relative hit-area"
+                className="relative size-control-sm hit-area"
                 aria-label={t('table.selection.clear')}
                 onClick={onClear}
             >
