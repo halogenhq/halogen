@@ -6,8 +6,8 @@ use halogen::store::AccessTokenStore;
 use laravel::model::model;
 use laravel::time::Timestamp;
 
-use super::tenants::PUBLISHER;
 use super::User;
+use super::tenants::PUBLISHER;
 
 /// The personal access tokens, as a host's table keeps them: the user's key, the token, with its panel, and its hash.
 static TOKENS: Mutex<Vec<(i64, PersonalAccessToken, String)>> = Mutex::new(Vec::new());
@@ -47,7 +47,10 @@ impl AccessTokenStore<User> for AccessTokens {
             .iter()
             .find(|(_, token, _)| token.id == id)
             .map(|(owner, token, hash)| TokenCredential {
-                user: User { id: *owner, ..PUBLISHER },
+                user: User {
+                    id: *owner,
+                    ..PUBLISHER
+                },
                 token: token.clone(),
                 token_hash: hash.clone(),
             }))

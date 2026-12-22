@@ -35,6 +35,10 @@ struct State {
     credential: String,
     tool: String,
     digest: String,
+    // The call as the user was asked about it: on the records and at the version that the question named. None in a
+    // question of Halogen 0.5.0, which is asked again.
+    #[serde(default)]
+    frozen: Option<JsonObject>,
     elicitation: Mode,
     expires: i64,
 }
@@ -60,14 +64,26 @@ impl<U: PanelUser> Approval for Confirmation<'_, U> {
 }
 
 impl<U: PanelUser> Confirmation<'_, U> {
-    async fn is_accepted(&self) -> Result<bool, Refusal> {
-        let Some(sealed) = self.round.request_state.as_deref() else {
-            return Ok(false);
-        };
-        let state = laravel::crypt::decrypt::<State>(sealed)
+    fn state(&self) -> Option<State> {
+        let sealed = self.round.request_state.as_deref()?;
+        laravel::crypt::decrypt::<State>(sealed)
             .ok()
             .filter(|state| state.binds(self))
-            .ok_or_else(invalid)?;
+    }
+
+    /// The arguments that the call runs with: `sent`, or those that the user was asked about.
+    pub(super) fn arguments(&self, sent: JsonObject) -> JsonObject {
+        self.state().and_then(|state| state.frozen).unwrap_or(sent)
+    }
+
+    async fn is_accepted(&self) -> Result<bool, Refusal> {
+        if self.round.request_state.is_none() {
+            return Ok(false);
+        }
+        let state = self.state().ok_or_else(invalid)?;
+        if state.frozen.is_none() {
+            return Ok(false);
+        }
         let Some(answer) = self.round.input_responses.get(REQUEST) else {
             return Ok(false);
         };
@@ -142,6 +158,8 @@ impl<U: PanelUser> Confirmation<'_, U> {
                 ));
             }
         };
+        let mut frozen = self.round.arguments.clone();
+        proposal.writes.freeze(self.tool, &mut frozen);
         let state = State {
             id: laravel::str::ulid().to_string(),
             panel: self.panel.path.to_string(),
@@ -150,6 +168,7 @@ impl<U: PanelUser> Confirmation<'_, U> {
             credential: self.caller.ai.credential_key(),
             tool: self.tool.name().to_owned(),
             digest: digest(&self.round.arguments),
+            frozen: Some(frozen),
             elicitation: mode,
             expires: now() + LIFETIME_SECONDS,
         };

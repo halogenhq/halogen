@@ -58,7 +58,7 @@ use crate::resource::{
     Update, Write, WriteKind,
 };
 use crate::schema::props::{ColumnSummaries, RecordGroup, TableSummaries};
-use crate::schema::{CardRole, EditSuggestion, EditSuggestions, RECORD_TITLE};
+use crate::schema::{CardRole, EditSuggestion, EditSuggestions, ProposalInput, RECORD_TITLE};
 use crate::table::PaginationMode;
 use crate::table::spec::TableSpec;
 use crate::{PanelUser, Resource, ResourcePage};
@@ -1053,6 +1053,30 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
             Preview::Changes(changes) => Ok(changes),
             Preview::Conflict(conflict) => Err(self.stale(conflict).await?),
         }
+    }
+
+    /// Those of `values` that the form takes without a field of the record's, under their labels.
+    pub(crate) async fn extra_inputs(&self, values: &Map<String, Value>) -> Result<Vec<ProposalInput>, ResourceError> {
+        let extra = self.resource().schema().extra_inputs();
+        if !values.keys().any(|name| extra.contains(&name.as_str())) {
+            return Ok(Vec::new());
+        }
+        let fields = self.described().await?.fields;
+        Ok(extra
+            .into_iter()
+            .filter_map(|name| {
+                let label = fields
+                    .iter()
+                    .find(|field| field.name == name)
+                    .map(|field| field.label.clone());
+                Some(ProposalInput {
+                    field: name.to_owned(),
+                    label: label.unwrap_or_else(|| name.to_owned()),
+                    value: values.get(name)?.clone(),
+                    component: None,
+                })
+            })
+            .collect())
     }
 
     /// The values of the user's form of the record of `key`, or of a create without one, that the model

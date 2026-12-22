@@ -319,6 +319,45 @@ impl Writes {
         }
         self
     }
+
+    // An approval runs on the records that the question names: those that the selection matched then, or those of the
+    // keys that the action took then, and on a record at the version that the question found.
+    pub(crate) fn freeze(&self, tool: Tool, arguments: &mut Map<String, Value>) {
+        if tool == Tool::RunAction {
+            freeze_targets(arguments, &self.keys);
+        }
+        if let Some(version) = &self.version {
+            arguments.insert("version".to_owned(), version.clone());
+        }
+    }
+
+    // What the form takes beside the record's fields, which its hooks act on and no change shows.
+    pub(crate) fn with_extra_inputs(mut self, inputs: Vec<ProposalInput>) -> Self {
+        self.input.extend(inputs);
+        self
+    }
+}
+
+// The records of a frozen run, which the question names. A bulk run stays one when a single record is left, which a record
+// action of the same name would take instead, and a relationship's action takes its related records as keys alone.
+pub(crate) fn freeze_targets(arguments: &mut Map<String, Value>, keys: &[String]) {
+    if arguments.contains_key("relationship") {
+        if arguments.contains_key("keys") {
+            arguments.insert("keys".to_owned(), json!(keys));
+        }
+        return;
+    }
+    let selected = arguments.remove("selection").is_some();
+    let sent = arguments.remove("keys").map(|sent| sent.as_array().map_or(0, Vec::len));
+    match (selected, sent) {
+        (true, _) | (false, Some(2..)) => {
+            arguments.insert("selection".to_owned(), json!({ "keys": keys }));
+        }
+        (false, Some(_)) => {
+            arguments.insert("keys".to_owned(), json!(keys));
+        }
+        (false, None) => {}
+    }
 }
 
 /// The records that a proposal names.
@@ -620,17 +659,13 @@ impl<U: PanelUser> Toolbox<'_, U> {
                 description,
             })
             .collect::<Vec<_>>();
-        let summary = match (keys.len(), records.first()) {
-            (1, Some(record)) => self.panel.trans(
-                "assistant.proposal.summary.record",
-                &[("action", &label), ("record", &format!("“{}”", record.title))],
-            ),
-            (0 | 1, _) => label.clone(),
-            (count, _) => crate::i18n::replace(
-                &self.panel.trans_choice("assistant.proposal.summary.records", count),
-                &[("action", &label), ("label", &resource.identity().plural_model_label())],
-            ),
-        };
+        let summary = self.summary(
+            &label,
+            keys.len(),
+            &records,
+            &resource.identity().plural_model_label(),
+            "",
+        );
         let changes = if changes.is_empty() {
             Vec::new()
         } else {
@@ -649,6 +684,21 @@ impl<U: PanelUser> Toolbox<'_, U> {
             version: None,
             input: Vec::new(),
         })
+    }
+
+    // One line of what a proposal writes. `place` says whose relation the records are linked to or unlinked from.
+    fn summary(&self, label: &str, count: usize, records: &[ProposalRecord], plural: &str, place: &str) -> String {
+        match (count, records.first()) {
+            (1, Some(record)) => self.panel.trans(
+                "assistant.proposal.summary.record",
+                &[("action", &label), ("record", &format!("“{}”{place}", record.title))],
+            ),
+            (0 | 1, _) => label.to_owned(),
+            (count, _) => crate::i18n::replace(
+                &self.panel.trans_choice("assistant.proposal.summary.records", count),
+                &[("action", &label), ("label", &format!("{plural}{place}"))],
+            ),
+        }
     }
 
     // Whether the user may take the records of `keys` out of the trash that a delete of `resource` puts them in.

@@ -1,17 +1,20 @@
 use std::collections::BTreeMap;
 
+use laravel::str::Str;
 use serde_json::{Map, Value, json};
 
-use super::run_action::Output;
-use super::{Answer, Approval, Key, Proposal, Refusal, Reply, ToolError, Toolbox, Writes};
+use super::run_action::{Output, proposed_input};
+use super::{Answer, Approval, Key, PROPOSED_RECORDS, Proposal, Refusal, Reply, ToolError, Toolbox, Writes};
 use crate::action::run::RunInput;
 use crate::action::{BulkOutcome, RecordOutcome};
 use crate::ai::Operation;
 use crate::broadcast::gathered;
+use crate::http::precognition;
+use crate::records::{ActionTarget, ExposedAction, Interface};
 use crate::relation_manager::ManagerAction;
 use crate::resource::engine::managers::BoundRelation;
 use crate::resource::key_segment;
-use crate::schema::{ActionItem, BuiltinActionName};
+use crate::schema::{ActionItem, BuiltinActionName, Component};
 use crate::{PanelUser, Resource};
 
 /// What run-action changes of a relation: the record whose relation it is, the related records and the join row's
@@ -99,16 +102,39 @@ pub(super) async fn call<U: PanelUser>(
     let Toolbox { panel, user, .. } = *toolbox;
     let record = record.into_text();
     let manager = crate::relation_manager::bind(panel, user, &whole, &record, &relation).await?;
-    let label = label(&*manager, user, &action).await?;
-    // The related resource names the records, as the manager's rows show them.
+    let (label, fields) = offered_as(&*manager, user, &action).await?;
     if (unlinks(&action) || approval.asks_every_write()) && !approval.is_given().await? {
-        let writes = Writes {
-            is_destructive: false,
-            is_undoable: Some(false),
-            ..toolbox.writes(&**related, label.clone(), keys, &[]).await?
-        };
+        if unlinks(&action) {
+            check_unlink(toolbox, &*manager, &action, &keys).await?;
+        } else {
+            let checking = RunInput::checking(input.clone());
+            precognition::check(manager.link(user, &action, &keys, &checking)).await?;
+        }
+        let title = toolbox
+            .named(&*resource, std::slice::from_ref(&record), 1)
+            .await?
+            .join("");
+        let place = format!(
+            " ({} “{title}”, {})",
+            resource.identity().model_label().upper_first(),
+            registered.map(|manager| manager.title()).unwrap_or_default()
+        );
+        // The related resource names the records, as the manager's rows show them, and finds them by their route keys.
+        let mut route_keys = Vec::new();
+        for key in keys.iter().take(PROPOSED_RECORDS) {
+            let route_key = related.reads().route_key_of(user, key).await?;
+            route_keys.push(route_key.ok_or_else(|| laravel::abort(404))?);
+        }
+        let mut writes = toolbox.writes(&**related, label.clone(), route_keys, &[]).await?;
+        writes.keys = keys;
+        writes.is_undoable = Some(false);
+        writes.input = proposed_input(&fields, &input);
+        let plural = related.identity().plural_model_label();
+        writes.summary = toolbox.summary(&label, writes.keys.len(), &writes.records, &plural, &place);
+        // A client that reads the post reads the tags on it, but none of a resource that is closed to it.
+        let is_named = toolbox.reads(&*resource) && Interface::Ai.exposure(&**related).allows(&Operation::Read);
         return Ok(Reply::Proposal(Proposal {
-            message: message(toolbox, &**related, &label, &writes),
+            message: message(toolbox, &**related, &label, &writes, &place, is_named),
             deep_link: None,
             writes,
         }));
@@ -132,17 +158,29 @@ pub(super) async fn call<U: PanelUser>(
     }))
 }
 
-// What the user is asked, as of a resource's action: the action on the records by their titles.
-fn message<U: PanelUser>(toolbox: &Toolbox<'_, U>, related: &dyn Resource<U>, label: &str, writes: &Writes) -> String {
+// What the user is asked, as of a resource's action: the action on the records by their titles, or their keys where the
+// client that gets the question can't read them.
+fn message<U: PanelUser>(
+    toolbox: &Toolbox<'_, U>,
+    related: &dyn Resource<U>,
+    label: &str,
+    writes: &Writes,
+    place: &str,
+    is_named: bool,
+) -> String {
     let panel = toolbox.panel;
     let named: Vec<String> = writes
         .records
         .iter()
-        .map(|record| format!("“{}”", record.title))
+        .zip(&writes.keys)
+        .map(|(record, key)| format!("“{}”", if is_named { &record.title } else { key }))
         .collect();
     let named = named.join(", ");
     match writes.keys.len() {
-        1 => panel.trans("ai.proposals.record", &[("action", &label), ("record", &named)]),
+        1 => panel.trans(
+            "ai.proposals.record",
+            &[("action", &label), ("record", &format!("{named}{place}"))],
+        ),
         count => {
             let records = match count.checked_sub(writes.records.len()) {
                 Some(more) if more > 0 => {
@@ -155,32 +193,36 @@ fn message<U: PanelUser>(toolbox: &Toolbox<'_, U>, related: &dyn Resource<U>, la
                 &[
                     ("action", &label),
                     ("label", &related.identity().plural_model_label()),
-                    ("records", &records),
+                    ("records", &format!("{records}{place}")),
                 ],
             )
         }
     }
 }
 
-// The action's label as the manager offers it to the user, or else its name.
-async fn label<U: PanelUser>(manager: &dyn BoundRelation<U>, user: &U, action: &str) -> laravel::Result<String> {
+// The action's label and its modal's fields as the manager offers it to the user, or else its name.
+async fn offered_as<U: PanelUser>(
+    manager: &dyn BoundRelation<U>,
+    user: &U,
+    action: &str,
+) -> laravel::Result<(String, Vec<Component>)> {
     let header = manager.header_actions_for(user).await?;
     let table = manager.schema().declared().table;
-    let label = header
+    let offered = header
         .iter()
         .chain(&table.record_actions)
         .chain(&table.toolbar_actions)
         .flat_map(ActionItem::actions)
         .find(|declared| declared.name == action)
-        .map(|declared| declared.label.clone());
+        .map(|declared| ExposedAction::of(declared.clone(), ActionTarget::Records, false, None));
     let linking = [ManagerAction::Attach, ManagerAction::Associate]
         .into_iter()
         .any(|linking| linking.name() == action);
-    match label {
-        Some(label) => Ok(label),
+    match offered {
+        Some(offered) => Ok((offered.label, offered.fields)),
         // A header that doesn't offer the user its attach or associate refuses them, as the panel's does.
         None if linking => Err(laravel::abort(403)),
-        None => Ok(action.to_owned()),
+        None => Ok((action.to_owned(), Vec::new())),
     }
 }
 
@@ -192,15 +234,9 @@ async fn unlink<U: PanelUser>(
     action: &str,
     keys: &[String],
 ) -> laravel::Result<Vec<Value>> {
-    let table = manager.schema().declared().table;
-    let in_toolbar = table
-        .toolbar_actions
-        .iter()
-        .flat_map(ActionItem::actions)
-        .any(|declared| declared.name == action);
     let actions = manager.actions();
     let user = toolbox.user;
-    let outcome = if in_toolbar {
+    let outcome = if is_in_toolbar(manager, action) {
         // The related records' titles are their own resource's, which may keep them from a program.
         let run = actions.run_bulk_action(user, action, keys, BTreeMap::new(), RunInput::default());
         let mut outcome = gathered(run).await?;
@@ -231,6 +267,35 @@ async fn unlink<U: PanelUser>(
         Value::Array(records) => Ok(records),
         _ => Ok(Vec::new()),
     }
+}
+
+// Whether `unlink` could take every record, asked before the user is: one that isn't linked is a 404.
+async fn check_unlink<U: PanelUser>(
+    toolbox: &Toolbox<'_, U>,
+    manager: &dyn BoundRelation<U>,
+    action: &str,
+    keys: &[String],
+) -> laravel::Result<()> {
+    let actions = manager.actions();
+    if is_in_toolbar(manager, action) {
+        let check = actions.check_bulk_action(toolbox.user, action, keys).await?;
+        if keys.iter().all(|key| check.keys.contains(key)) {
+            return Ok(());
+        }
+        return Err(check.refusal.unwrap_or_else(|| laravel::abort(404)));
+    }
+    let related = toolbox.panel.related_resources(manager);
+    for key in keys {
+        let checking = RunInput::checking(Map::new());
+        precognition::check(actions.run_action(toolbox.user, key, action, checking, None, &related)).await?;
+    }
+    Ok(())
+}
+
+fn is_in_toolbar<U: PanelUser>(manager: &dyn BoundRelation<U>, action: &str) -> bool {
+    let table = manager.schema().declared().table;
+    let mut offered = table.toolbar_actions.iter().flat_map(ActionItem::actions);
+    offered.any(|declared| declared.name == action)
 }
 
 fn invalid(message: &str) -> Refusal {
