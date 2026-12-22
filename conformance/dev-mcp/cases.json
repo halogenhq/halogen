@@ -221,10 +221,6 @@
                     },
                     "bulkActions": "$any"
                 }
-            },
-            "go": {
-                "replace": { "/answer/jsonSchemas": "$absent" },
-                "note": "Go has no JSON Schema of a resource's inputs until T70.64."
             }
         },
         {

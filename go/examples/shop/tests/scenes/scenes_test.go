@@ -83,6 +83,7 @@ import (
 	selects "shop/docs/forms/select/admin"
 	slider "shop/docs/forms/slider/admin"
 	colorpicker "shop/docs/forms/slider/color-picker/admin"
+	iconpicker "shop/docs/forms/slider/icon-picker/admin"
 	tagsinput "shop/docs/forms/tags-input/admin"
 	keyvalue "shop/docs/forms/tags-input/key-value/admin"
 	textinput "shop/docs/forms/text-input/admin"
@@ -302,6 +303,7 @@ var scenes = map[string]func() resource{
 	"forms/slider/1":                                        customer(slider.DiscountForm),
 	"forms/slider/3":                                        customer(slider.DiscountRangeForm),
 	"forms/slider/4":                                        product(slider.StockLevelsForm),
+	"forms/slider/icon-picker-1":                            func() resource { return iconpicker.Categories() },
 	"forms/slider/color-picker-1":                           category(colorpicker.AccentForm),
 	"forms/slider/color-picker-3":                           category(colorpicker.OklchAccentForm),
 	"forms/slider/color-picker-alpha":                       category(colorpicker.TranslucentAccentForm),
@@ -523,6 +525,7 @@ var scenes = map[string]func() resource{
 	"infolists/image-entry/wrap":                                productInfolist(iconentry.WrappedPhotosInfolist),
 	"infolists/icon-entry/color-entry-1":                        productInfolist(iconentry.ColorsInfolist),
 	"infolists/color-and-progress-entries/copyable":             productInfolist(iconentry.CopyableColorsInfolist),
+	"infolists/icon-entry/sparkline-entry-1":                    customerInfolist(iconentry.OrdersPerMonthInfolist),
 	"infolists/icon-entry/progress-entry-1":                     productInfolist(iconentry.StockInfolist),
 	"infolists/icon-entry/progress-entry-3":                     productInfolist(iconentry.CostInfolist),
 	"infolists/icon-entry/progress-entry-4":                     productInfolist(iconentry.KeptStockInfolist),
@@ -592,6 +595,7 @@ var scenes = map[string]func() resource{
 	"tables/icon-column/icon-only":                              productTable(iconcolumn.IconsOnlyTable),
 	"tables/icon-column/11":                                     orderTable(iconcolumn.NotedTable),
 	"tables/icon-column/12":                                     orderTable(iconcolumn.OverdueTable),
+	"tables/icon-column/sparkline-column-1":                     customerTable(progresscolumn.OrdersPerMonthTable),
 	"tables/icon-column/progress-column-3":                      productTable(progresscolumn.SaleTable),
 	"tables/icon-column/progress-column-4":                      productTable(progresscolumn.KeptStockTable),
 	"tables/icon-column/progress-column-6":                      productTable(progresscolumn.CostWarningTable),

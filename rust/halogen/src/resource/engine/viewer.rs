@@ -6,8 +6,9 @@ use laravel::db::Condition;
 use serde_json::{Map, Value};
 
 use crate::PanelUser;
+use crate::entries::PeekSpec;
 use crate::macro_support::{table_for, untrashed_condition};
-use crate::resource::{BoxFuture, ErasedRecord, UserTable};
+use crate::resource::{BoxFuture, ErasedRecord, RecordOptions, UserTable};
 use crate::schema;
 use crate::table::TableSpec;
 use crate::table::columns::select_column::label_related_cells;
@@ -64,9 +65,22 @@ pub trait Viewer: Send + Sync {
     /// Labels the cells of `table`'s relationship selects in a page of `records`.
     fn label_related_cells<'a>(&'a self, table: &'a TableSpec, records: &'a mut Value) -> BoxFuture<'a, ()>;
 
+    /// The first related records that `options` finds, through the related model's resource in the panel: none
+    /// for a guest, and for a user whom it doesn't allow to `view_any`.
+    fn related_options<'a>(&'a self, options: &'a RecordOptions) -> BoxFuture<'a, Vec<schema::SelectOption>>;
+
     /// For each of `keys`, JSON values of the key of the model `model`, the URL of the page of its
     /// record that they may open, through the model's resource in the panel. None for a guest.
     fn record_links<'a>(&'a self, model: TypeId, keys: &'a [Value]) -> BoxFuture<'a, Vec<Option<String>>>;
+
+    /// For each of `keys`, JSON values of the key of the model `model`, the URL that answers `peek` of its
+    /// record, through the model's resource in the panel, when they may view it. None for a guest.
+    fn peek_links<'a>(
+        &'a self,
+        model: TypeId,
+        peek: &'a PeekSpec,
+        keys: &'a [Value],
+    ) -> BoxFuture<'a, Vec<Option<String>>>;
 
     /// What `table`'s row expansion shows them of `record`.
     fn expansion_states<'a>(
@@ -103,6 +117,22 @@ impl<U: PanelUser> Viewer for Option<&U> {
         Box::pin(label_related_cells(table, *self, records))
     }
 
+    fn related_options<'a>(&'a self, options: &'a RecordOptions) -> BoxFuture<'a, Vec<schema::SelectOption>> {
+        Box::pin(async move {
+            let Some(user) = *self else {
+                return Ok(Vec::new());
+            };
+            let panel = crate::panel::current::<U>().await?;
+            let Some(related) = options.model().and_then(|model| panel.resource_of(model)) else {
+                return Ok(Vec::new());
+            };
+            if !related.authorization().can_view_any(Some(user)).await? {
+                return Ok(Vec::new());
+            }
+            Ok(related.reads().record_options(user, options).await?.into_items())
+        })
+    }
+
     fn record_links<'a>(&'a self, model: TypeId, keys: &'a [Value]) -> BoxFuture<'a, Vec<Option<String>>> {
         Box::pin(async move {
             let Some(user) = *self else {
@@ -113,6 +143,27 @@ impl<U: PanelUser> Viewer for Option<&U> {
                 Some(related) => related.reads().record_links(user, keys).await,
                 None => Ok(vec![None; keys.len()]),
             }
+        })
+    }
+
+    fn peek_links<'a>(
+        &'a self,
+        model: TypeId,
+        peek: &'a PeekSpec,
+        keys: &'a [Value],
+    ) -> BoxFuture<'a, Vec<Option<String>>> {
+        Box::pin(async move {
+            let Some(user) = *self else {
+                return Ok(vec![None; keys.len()]);
+            };
+            let panel = crate::panel::current::<U>().await?;
+            let related = panel.unnested_resource_of(model);
+            let Some((related, infolist)) = related.and_then(|related| Some((related, related.schema().infolist()?)))
+            else {
+                return Ok(vec![None; keys.len()]);
+            };
+            let pages = related.reads().peek_links(user, keys).await?.into_iter();
+            Ok(pages.map(|page| Some(peek.url(&page?, infolist))).collect())
         })
     }
 

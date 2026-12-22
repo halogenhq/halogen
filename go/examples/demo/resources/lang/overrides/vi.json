@@ -55,6 +55,7 @@
     "validation.attributes.handle": "hashtag",
     "validation.attributes.hashtags": "hashtag",
     "validation.attributes.headshot": "ảnh chân dung",
+    "validation.attributes.icon": "biểu tượng",
     "validation.attributes.interests": "ấn bản",
     "validation.attributes.intro": "lời ban biên tập",
     "validation.attributes.ip_address": "địa chỉ IP",

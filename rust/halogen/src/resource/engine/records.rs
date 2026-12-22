@@ -11,6 +11,8 @@ trait RecordList: Send + Sync {
 
     fn get<'a>(&'a self, resource: &'a str, index: usize) -> ErasedRecord<'a>;
 
+    fn append(&mut self, records: Box<dyn RecordList>);
+
     fn truncate(&mut self, len: usize);
 
     fn reverse(&mut self);
@@ -20,6 +22,8 @@ trait RecordList: Send + Sync {
     fn into_owned(self: Box<Self>, resource: &str) -> Vec<ErasedRecord<'static>>;
 
     fn as_any(&self) -> &dyn Any;
+
+    fn into_any(self: Box<Self>) -> Box<dyn Any>;
 
     fn type_name(&self) -> &'static str;
 }
@@ -31,6 +35,12 @@ impl<M: Send + Sync + 'static> RecordList for Vec<M> {
 
     fn get<'a>(&'a self, resource: &'a str, index: usize) -> ErasedRecord<'a> {
         ErasedRecord::new(resource, &self[index])
+    }
+
+    fn append(&mut self, records: Box<dyn RecordList>) {
+        if let Ok(records) = records.into_any().downcast::<Self>() {
+            self.extend(*records);
+        }
     }
 
     fn truncate(&mut self, len: usize) {
@@ -54,6 +64,10 @@ impl<M: Send + Sync + 'static> RecordList for Vec<M> {
     }
 
     fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn into_any(self: Box<Self>) -> Box<dyn Any> {
         self
     }
 
@@ -82,6 +96,11 @@ impl Records {
 
     pub(crate) fn get<'a>(&'a self, resource: &'a str, index: usize) -> ErasedRecord<'a> {
         self.0.get(resource, index)
+    }
+
+    // `records`, which are of the same model, after these.
+    pub(crate) fn append(&mut self, records: Self) {
+        self.0.append(records.0);
     }
 
     pub(crate) fn truncate(&mut self, len: usize) {

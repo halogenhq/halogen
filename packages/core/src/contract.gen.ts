@@ -4396,6 +4396,10 @@ export type ResourcesIndexProps = SharedProps & {
      */
     allSummaries?: ColumnSummaries | null;
     /**
+     * The columns of the table's board, in order, when the query lays the list out as one, whose `records` hold the first ones of each column.
+     */
+    boardColumns?: BoardColumnRecords[] | null;
+    /**
      * The bulk actions that each record of the page allows.
      */
     bulkActions?: BulkActionNames | null;
@@ -6095,6 +6099,26 @@ export interface OauthServer {
     url: string;
 }
 /**
+ * What a cell or an entry of a relationship shows of its related record in a card, `GET {resource}/{key}/peek`, under the policy's `view`: the infolist of the record's View page with the entries that `entries[]` names, in their order, or else with every entry outside a lazy section.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "RecordPeek".
+ */
+export interface RecordPeek {
+    /**
+     * The drawings of the icons that the infolist names. Absent without one.
+     */
+    iconNodes?: IconNodes;
+    /**
+     * The entries, as the user may see them on the record, without an action.
+     */
+    infolist: Infolist;
+    /**
+     * What the entries show.
+     */
+    states: EntryStates;
+}
+/**
  * What a record's View page shows of it in a modal, `GET {resource}/{key}/record-view`, which a `ViewAction` that opens in one and a row that previews its record read, under the policy's `view`: the record's infolist with every lazy section's entries, or else its form read-only with the labels and URLs that the form shows.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
@@ -6303,6 +6327,13 @@ export interface SelectOptionPaginator {
     total: number;
 }
 /**
+ * What a calendar shows around its date.
+ *
+ * This interface was referenced by `HalogenContractV1Query`'s JSON-Schema
+ * via the `definition` "CalendarView".
+ */
+export type CalendarView = 'month' | 'week' | 'day' | 'agenda';
+/**
  * A filter's value in the query string, in one of three forms: one value, `filter[name]=v`; a list, `filter[name][]=a&filter[name][]=b`; or fields by key, `filter[name][field]=v`, which a filter's form sends, nested at most sixteen deep. A filter takes at most 1000 values.
  *
  * This interface was referenced by `HalogenContractV1Query`'s JSON-Schema
@@ -6335,6 +6366,13 @@ export type FilterValue =
  * via the `definition` "GroupParam".
  */
 export type GroupParam = string;
+/**
+ * A layout of a list's records in place of its rows.
+ *
+ * This interface was referenced by `HalogenContractV1Query`'s JSON-Schema
+ * via the `definition` "ListLayout".
+ */
+export type ListLayout = 'board' | 'calendar';
 /**
  * A rule of a query builder, `filter[builder][i]`: a constraint's operator over its value, where an operator's name that ends in `.inverse` keeps the records the operator doesn't; or an "or" block, whose groups are rules of their own, joined by "and". A builder takes at most 100 rules, nested at most five deep.
  *
@@ -6540,9 +6578,17 @@ export interface SortLevel {
  */
 export interface TableQuery {
     /**
+     * What the calendar shows, `?calendar=week`, or else its default view. The other layouts have none.
+     */
+    calendar?: CalendarView;
+    /**
      * The page of a cursor-paginated table, `?cursor=..`.
      */
     cursor: string | null;
+    /**
+     * The date that the calendar shows, `?date=2026-12-24`, or else today in the panel's time zone. The other layouts have none.
+     */
+    date?: string;
     /**
      * The filters' values, by filter name.
      */
@@ -6554,6 +6600,18 @@ export interface TableQuery {
      * or `?group=-stage` for the groups from the highest value down.
      */
     group: SortLevel | null;
+    /**
+     * The layout in place of the rows, `?layout=board` or `?layout=calendar`, which the table must offer.
+     */
+    layout?: ListLayout;
+    /**
+     * How many records each column of the board shows, by its value, `?limits[draft]=50`: one page of the
+     * table's page size for a column without one. The column of the records without a value has the empty
+     * key.
+     */
+    limits?: {
+        [k: string]: number;
+    };
     /**
      * The content locale that the table's translatable columns show, `?locale=..`: one of the
      * table's `locales`, or else their `active`. A table without translatable columns has none.
@@ -6632,6 +6690,18 @@ export interface TableQueryString {
      * The content locale that the table's translatable columns show.
      */
     locale?: string;
+    layout?: ListLayout;
+    /**
+     * How many records each column of the board shows, by its value, at most the table's `maxSelectableRecords`.
+     */
+    limits?: {
+        [k: string]: string;
+    };
+    calendar?: CalendarView;
+    /**
+     * The date that the calendar shows. The list holds the records that the view around it may show: those of its month and a week on each side for `month`, of the six days before and after for `week`, of the day for `day` and of its month for `agenda`, at most the table's `maxSelectableRecords`.
+     */
+    date?: string;
     /**
      * The filters' values, by filter name, and a query builder's rules under its name, `builder` unless it sets another.
      */
@@ -6647,6 +6717,8 @@ export interface TableQueryString {
         | {
               [k: string]: string;
           }
+        | ListLayout
+        | CalendarView
         | {
               builder?: QueryBuilderRule[];
               [k: string]: FilterParam | QueryBuilderRule[] | undefined;
@@ -6729,6 +6801,26 @@ export type RecordVersion = number | string;
  */
 export interface HalogenContractV1Records {
     [k: string]: unknown;
+}
+/**
+ * A column of a board as the list's query fills it.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "BoardColumnRecords".
+ */
+export interface BoardColumnRecords {
+    /**
+     * The title of the related record that a board by a relation has as the column.
+     */
+    label?: string;
+    /**
+     * How many of the matching records the column holds, of which the page has the first ones.
+     */
+    total: number;
+    /**
+     * The column's value as text, or none for the records without a value.
+     */
+    value: string | null;
 }
 /**
  * The names of the bulk actions that each record of the list's page allows, by route key. A
@@ -6941,6 +7033,12 @@ export interface ResourceRecord {
      */
     $maxValues?: {
         [k: string]: number | string;
+    };
+    /**
+     * The URL that answers the `RecordPeek` of the related record of each entry that peeks at it, by name. A record that the user may not view isn't among them.
+     */
+    $peeks?: {
+        [k: string]: string;
     };
     /**
      * What the resource's `record_title` gives the record, which its pages and toasts show in place of its title attribute.
@@ -7255,7 +7353,10 @@ export type BuiltinColumn =
       } & TextInputColumn)
     | ({
           component: 'ProgressColumn';
-      } & ProgressColumn);
+      } & ProgressColumn)
+    | ({
+          component: 'SparklineColumn';
+      } & SparklineColumn);
 /**
  * A column that shows its value as text, or as a badge, a number in the viewer's locale and a
  * timestamp as a date. A list shows its items, separated by commas or one per line.
@@ -7304,8 +7405,8 @@ export type TextColumn = ColumnBase &
         withoutClick?: boolean;
     };
 /**
- * A column that shows its value as an icon: a check or a cross for a `bool`, or the icon that
- * `icons` names for the value.
+ * A column that shows its value as an icon: a check or a cross for a `bool`, the icon that
+ * `icons` names for the value, or without `icons`, the icon that the value itself names.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "IconColumn".
@@ -7615,6 +7716,28 @@ export type ProgressColumn = ColumnBase & {
     thresholds?: ProgressThreshold[];
 };
 /**
+ * A column that draws the record's values, an array of numbers in the order of time, such as a section's posts
+ * per week, as a line without axes. Its text alternative gives the lowest, the highest and the last value. `null` and an empty array show the placeholder.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "SparklineColumn".
+ */
+export type SparklineColumn = ColumnBase & {
+    /**
+     * The color of the line, `primary` unless set.
+     */
+    color?: Color;
+    /**
+     * Whether the values are ones that the server loads apart from the record, which the cell shows a
+     * placeholder for until the page's `lazyStates` holds them.
+     */
+    lazy?: boolean;
+    /**
+     * The text shown for a record without values.
+     */
+    placeholder?: string;
+};
+/**
  * A component that Halogen ships, with typed props. It converts into the open `Component` that a
  * `Form` carries, and the renderer tells built-ins apart by their `component`.
  *
@@ -7667,6 +7790,9 @@ export type BuiltinComponent =
     | ({
           component: 'ColorPicker';
       } & ColorPicker)
+    | ({
+          component: 'IconPicker';
+      } & IconPicker)
     | ({
           component: 'TimePicker';
       } & TimePicker)
@@ -7771,7 +7897,10 @@ export type BuiltinComponent =
       } & OneTimeCodeInput)
     | ({
           component: 'ProgressEntry';
-      } & ProgressEntry);
+      } & ProgressEntry)
+    | ({
+          component: 'SparklineEntry';
+      } & SparklineEntry);
 /**
  * A single-line input of text or a number. A number input's value is a JSON number, or `null` for
  * an empty input.
@@ -8586,6 +8715,19 @@ export type ColorPicker = FieldBase & {
     swatches?: string[];
 };
 /**
+ * An input that picks one of the panel's icons by its drawing. The wire carries the icon's name, as
+ * `Icon` spells it, and the field-options endpoint finds the icons.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "IconPicker".
+ */
+export type IconPicker = FieldBase & {
+    /**
+     * Whether the column takes `null`, which a button clears the icon to.
+     */
+    nullable?: boolean;
+};
+/**
  * A time of day input: a time input of segments for the hours, the minutes and the seconds, a list
  * of the times its steps allow, or with `native`, the browser's own input. The wire carries the time
  * as `HH:MM:SS`, or `HH:MM` without seconds, which no time zone shifts. An empty input sends `null`.
@@ -9111,7 +9253,8 @@ export type FileUpload = FieldBase & {
 };
 /**
  * An entry that shows its value as an icon, as an `IconColumn` does: a check
- * or a cross for a `bool`, or the icon that `icons` names for the value.
+ * or a cross for a `bool`, the icon that `icons` names for the value, or without `icons`, the icon that
+ * the value itself names.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "IconEntry".
@@ -9921,6 +10064,18 @@ export type ProgressEntry = EntryBase & {
      * wins.
      */
     thresholds?: ProgressThreshold[];
+};
+/**
+ * An entry that draws the record's values, an array of numbers, as a `SparklineColumn` does.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "SparklineEntry".
+ */
+export type SparklineEntry = EntryBase & {
+    /**
+     * The color of the line, `primary` unless set.
+     */
+    color?: Color;
 };
 /**
  * A filter that Halogen ships, with typed props. The renderer tells built-ins apart by their
@@ -10811,12 +10966,12 @@ export type Operation = 'create' | 'edit' | 'view';
 /**
  * What a relationship field has chosen: a record's label, or as options, a `belongs_to_many`
  * field's records, or the records that a select in a list's items chose across the items, those of a
- * polymorphic relation with their type as `parent`.
+ * polymorphic relation with their type as `parent`. An icon picker's is its icon's drawing.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "OptionLabel".
  */
-export type OptionLabel = string | SelectOption[];
+export type OptionLabel = string | SelectOption[] | IconNodes;
 /**
  * The fields whose values the options of a `Select` depend on: one field, sent to the
  * field-options endpoint as `?parent=3`, or several, sent as `?parent[]=3&parent[]=en` in their
@@ -12688,6 +12843,10 @@ export interface ActionModal {
  */
 export interface EntryStates {
     /**
+     * The drawings of the icons that the values of the icon entries name. Absent without one, and in the items of a repeated entry.
+     */
+    iconNodes?: IconNodes;
+    /**
      * The URLs that the entries link to, by entry name.
      */
     urls: {
@@ -12695,8 +12854,9 @@ export interface EntryStates {
     };
     /**
      * The entries' values, by entry name, under `$locales` the content locale that gave each translatable
-     * entry's value where the shown locale had none, and under `$maxValues` the maximum of each progress
-     * entry that has the record's own, as a record's `$locales` and `$maxValues`.
+     * entry's value where the shown locale had none, under `$maxValues` the maximum of each progress
+     * entry that has the record's own, and under `$peeks` the peek of each entry that has one, as a record's
+     * `$locales`, `$maxValues` and `$peeks`.
      */
     values: {
         [k: string]: unknown;
@@ -12712,6 +12872,46 @@ export interface EntryStates {
  */
 export interface OptionLabels {
     [k: string]: OptionLabel;
+}
+/**
+ * A layout that groups a table's records into the columns of a board, by the value of a column. A move of a card writes the column through `PATCH {panel}/{resource}/{key}/columns/{column}`, as a select column's cell does, and the page's `boardColumns` counts the records of each column.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Board".
+ */
+export interface Board {
+    /**
+     * The model's column that a move writes, whose value each record carries.
+     */
+    column: string;
+    /**
+     * The columns of a board by an enum, in order. A board by a relation has none: its columns are related records, which the page's `boardColumns` labels.
+     */
+    columns?: BoardColumn[];
+}
+/**
+ * A column of a board: a value of the board's column.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "BoardColumn".
+ */
+export interface BoardColumn {
+    /**
+     * The value's color.
+     */
+    color?: Color;
+    /**
+     * The value's icon.
+     */
+    icon?: Icon;
+    /**
+     * The value's label.
+     */
+    label: string;
+    /**
+     * The value, as text.
+     */
+    value: string;
 }
 /**
  * A link of a page's breadcrumbs: the page above it that it names, such as a record's list.
@@ -12966,6 +13166,42 @@ export interface QueryConstraint {
     options?: SelectOption[];
 }
 /**
+ * A layout that shows a table's records on a calendar, from the moment that a column of theirs holds. A record that the user moves writes its columns through `PATCH {panel}/{resource}/{key}/columns/{start}`, with its new end beside the `value`, and one that they resize through `PATCH {panel}/{resource}/{key}/columns/{end}`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Calendar".
+ */
+export interface Calendar {
+    /**
+     * The view that opens when the query names none, the month unless set.
+     */
+    defaultView?: CalendarView;
+    /**
+     * The model's column that holds when a record ends, which may be null: the moment itself, or the last day for a column of dates.
+     */
+    end?: string;
+    /**
+     * The model's column that holds when a record starts, whose value each record carries.
+     */
+    start: string;
+    /**
+     * The model's column that names a record, in place of the resource's record title.
+     */
+    title?: string;
+    /**
+     * Whether the records keep their place.
+     */
+    withoutMoves?: boolean;
+    /**
+     * Whether the columns hold dates, which take whole days.
+     */
+    withoutTime?: boolean;
+    /**
+     * Whether the columns hold wall times, which no time zone shifts.
+     */
+    withoutTimezone?: boolean;
+}
+/**
  * What a column's closures, such as `tooltip_with` or an editable column's `disabled_with`, give one
  * record's cell. The list's row carries it under `$cells`, and it wins over the column's own
  * props.
@@ -12996,6 +13232,11 @@ export interface CellState {
      * of the related record that a relationship select column's value keys.
      */
     label?: string;
+    /**
+     * The URL that answers the `RecordPeek` of the cell's related record, which a card beside the value
+     * shows. Absent where the user may not view the record.
+     */
+    peek?: string;
     /**
      * The text shown on hover or focus of the cell.
      */
@@ -13413,8 +13654,8 @@ export interface Widget {
      */
     columnSpan?: ResponsiveColumnSpan;
     /**
-     * The component that renders it: `StatsOverviewWidget`, `ChartWidget`, `TableWidget`, or the
-     * name that the host's asset module registers a custom widget under.
+     * The component that renders it: `StatsOverviewWidget`, `ChartWidget`, `TableWidget`,
+     * `CalendarWidget`, or the name that the host's asset module registers a custom widget under.
      */
     component: string;
     /**
@@ -13744,6 +13985,27 @@ export interface FormattedValue {
      * A timestamp under `moment`, a count of bytes under `bytes` and of seconds under `duration`.
      */
     value: number | string;
+}
+/**
+ * The icons that an `IconPicker` finds for a search, which the field-options endpoint answers a page
+ * at a time.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "IconOptions".
+ */
+export interface IconOptions {
+    /**
+     * The drawings of the icons.
+     */
+    iconNodes: IconNodes;
+    /**
+     * The icons, the closest matches first.
+     */
+    icons: Icon[];
+    /**
+     * How many icons the search finds over every page.
+     */
+    total: number;
 }
 /**
  * A column that an import writes, which the dialog maps to a column of the file.
@@ -14083,6 +14345,14 @@ export interface Table {
      * `paginationPageOptions` then holds.
      */
     allPaginationPageOption?: boolean;
+    /**
+     * The board that the list offers beside its rows, which `?layout=board` shows.
+     */
+    board?: Board;
+    /**
+     * The calendar that the list offers beside its rows, which `?layout=calendar` shows.
+     */
+    calendar?: Calendar;
     /**
      * Whether the browser sorts and searches the records, which the list receives all at once, up
      * to `maxSelectableRecords`, while its filters and tabs still ask the server. The browser sums up
@@ -14656,7 +14926,8 @@ export interface StatsOverview {
     stats: Stat[];
 }
 /**
- * The data of a `TableWidget`: its resource's schema and a page of its records, as a relation
+ * The data of a `TableWidget`, and of a `CalendarWidget`, whose `query` lays the records out on the
+ * table's calendar: its resource's schema and a page of its records, as a relation
  * manager's tab receives them, with the record actions that the widget offers, whether the table
  * has a pager, and its columns' summaries.
  *

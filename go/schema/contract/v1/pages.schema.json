@@ -2405,6 +2405,29 @@
             ],
             "unevaluatedProperties": false
         },
+        "RecordPeek": {
+            "additionalProperties": false,
+            "description": "What a cell or an entry of a relationship shows of its related record in a card, `GET {resource}/{key}/peek`, under the policy's `view`: the infolist of the record's View page with the entries that `entries[]` names, in their order, or else with every entry outside a lazy section.",
+            "properties": {
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the icons that the infolist names. Absent without one."
+                },
+                "infolist": {
+                    "$ref": "./schema.schema.json#/$defs/Infolist",
+                    "description": "The entries, as the user may see them on the record, without an action."
+                },
+                "states": {
+                    "$ref": "./schema.schema.json#/$defs/EntryStates",
+                    "description": "What the entries show."
+                }
+            },
+            "required": [
+                "infolist",
+                "states"
+            ],
+            "type": "object"
+        },
         "RecordView": {
             "additionalProperties": false,
             "description": "What a record's View page shows of it in a modal, `GET {resource}/{key}/record-view`, which a `ViewAction` that opens in one and a row that previews its record read, under the policy's `view`: the record's infolist with every lazy section's entries, or else its form read-only with the labels and URLs that the form shows.",
@@ -2873,6 +2896,16 @@
                                 }
                             ],
                             "description": "The summaries of all the records that the list's search, filters and tab match, which load after\nthe page: none for a table without any, for a client-side table, whose records the browser sums\nup, and for a table over a source whose page holds only some of them."
+                        },
+                        "boardColumns": {
+                            "description": "The columns of the table's board, in order, when the query lays the list out as one, whose `records` hold the first ones of each column.",
+                            "items": {
+                                "$ref": "./records.schema.json#/$defs/BoardColumnRecords"
+                            },
+                            "type": [
+                                "array",
+                                "null"
+                            ]
                         },
                         "bulkActions": {
                             "anyOf": [

@@ -6,6 +6,7 @@ import (
 	"maps"
 	"reflect"
 
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -43,6 +44,11 @@ type Entry struct {
 	// Aggregate, when set, is the aggregate of related records that it
 	// shows, which the page computes with the record.
 	Aggregate *Aggregate
+	// Trend, when set, is what a sparkline draws of related records, which
+	// the page computes with the record in place of State.
+	Trend *Trend
+	// Peek, when set, is the related record that its value opens a card of.
+	Peek *RelatedPeek
 	// Maximum, when set, is what fills a progress entry's bar on record.
 	Maximum *Maximum
 	// Items are the entries of each item of the list that it repeats, which
@@ -76,7 +82,7 @@ func TranslatableEntries(entries []Entry) []string {
 // IsComputed reports whether a function computes the entry's state, whatever
 // column has its name.
 func (e Entry) IsComputed() bool {
-	return e.Type == nil && len(e.Relations) == 0 && e.Aggregate == nil
+	return e.Type == nil && len(e.Relations) == 0 && e.Aggregate == nil && e.Trend == nil
 }
 
 // IsHiddenOn reports whether the page of operation leaves the entry out.
@@ -108,6 +114,8 @@ type Infolist struct {
 	Schema      schema.Infolist
 	Entries     []Entry
 	Adjustments []Adjustment
+	// Icons are the icon entries whose values name their icons.
+	Icons []icons.Entry
 }
 
 // AddEntry records entry, which the form or the infolist that binds it

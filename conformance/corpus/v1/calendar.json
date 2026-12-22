@@ -1,0 +1,255 @@
+{
+    "description": "A table's records on the days of a calendar.",
+    "cases": [
+        {
+            "name": "a month of the posts on the days that they are published, named by their title, which move",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "title"
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm",
+                    "calendar": {
+                        "start": "published_at",
+                        "title": "title"
+                    }
+                }
+            },
+            "records": [
+                {
+                    "id": 2,
+                    "title": "Draft: async traits",
+                    "status": "draft",
+                    "published": false,
+                    "featured": false,
+                    "published_at": null,
+                    "created_at": "2026-11-20T08:00:00Z",
+                    "embargo_on": null,
+                    "reading_time": null,
+                    "fee": null,
+                    "tags": [],
+                    "excerpt": null,
+                    "cover": null,
+                    "author_id": 4,
+                    "stage": "draft"
+                },
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3,
+                    "stage": "ready"
+                }
+            ],
+            "expect": [
+                {
+                    "role": "group",
+                    "name": "November 2026"
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "table.calendar.month"
+                    }
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "table.calendar.previous"
+                    }
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "table.calendar.today"
+                    }
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "table.calendar.next"
+                    }
+                },
+                {
+                    "text": "Rust in production"
+                }
+            ],
+            "props": {
+                "query": {
+                    "layout": "calendar",
+                    "calendar": "month",
+                    "date": "2026-11-10"
+                }
+            }
+        },
+        {
+            "name": "an agenda of the days that a date column holds, whose records keep their day",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "title"
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm",
+                    "calendar": {
+                        "start": "embargo_on",
+                        "defaultView": "agenda",
+                        "withoutMoves": true,
+                        "withoutTime": true
+                    }
+                }
+            },
+            "records": [
+                {
+                    "id": 2,
+                    "title": "Draft: async traits",
+                    "status": "draft",
+                    "published": false,
+                    "featured": false,
+                    "published_at": null,
+                    "created_at": "2026-11-20T08:00:00Z",
+                    "embargo_on": null,
+                    "reading_time": null,
+                    "fee": null,
+                    "tags": [],
+                    "excerpt": null,
+                    "cover": null,
+                    "author_id": 4,
+                    "stage": "draft"
+                },
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3,
+                    "stage": "ready"
+                }
+            ],
+            "expect": [
+                {
+                    "role": "group",
+                    "name": "November 2026"
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "table.calendar.agenda"
+                    }
+                },
+                {
+                    "text": "Rust in production"
+                }
+            ],
+            "props": {
+                "query": {
+                    "layout": "calendar",
+                    "calendar": "agenda",
+                    "date": "2026-11-10"
+                }
+            }
+        }
+    ]
+}

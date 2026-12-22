@@ -1,6 +1,7 @@
 import type {
     ActionItem,
     AiAccessState,
+    BoardColumnRecords,
     ColumnSummaries,
     Dashboard,
     Form,
@@ -115,7 +116,7 @@ export interface ActionScene {
     props?: SceneProps;
 }
 /**
- * The page's props beside a scene's schema, each a prop of the page that holds the scene, with the shape that the page's props give it: the entries' URLs, the labels of the options that a select shows, the errors of a failed save, what the form's actions that run on the server are for the user, and the endpoint that a live field sends the form's state to; for a list, what its query applies over the first page and the page size, the groups of its records, the summaries of its columns, the values of its lazy columns by route key, how many records each tab with a badge keeps, the numbered page that its records are, without its `data`, when they aren't all the records on one page, whether its search engine found more records than the list reads, and the user's saved views of it with whether they may share theirs; for a form that places the user's AI access, its state; and the render hooks' components that the panel shares, which render in the places of the parts that the scene draws.
+ * The page's props beside a scene's schema, each a prop of the page that holds the scene, with the shape that the page's props give it: the entries' URLs, the labels of the options that a select shows, the errors of a failed save, what the form's actions that run on the server are for the user, and the endpoint that a live field sends the form's state to; for a list, what its query applies over the first page and the page size, the groups of its records, the columns of their board, the summaries of its columns, the values of its lazy columns by route key, how many records each tab with a badge keeps, the numbered page that its records are, without its `data`, when they aren't all the records on one page, whether its search engine found more records than the list reads, and the user's saved views of it with whether they may share theirs; for a form that places the user's AI access, its state; and the render hooks' components that the panel shares, which render in the places of the parts that the scene draws.
  *
  * This interface was referenced by `HalogenConformanceCases`'s JSON-Schema
  * via the `definition` "SceneProps".
@@ -159,6 +160,10 @@ export interface SceneProps {
      * The groups of the page's records, in order.
      */
     groups?: RecordGroup[];
+    /**
+     * The columns of the records' board, in order.
+     */
+    boardColumns?: BoardColumnRecords[];
     /**
      * The summaries of the page's records, when they aren't all that match.
      */

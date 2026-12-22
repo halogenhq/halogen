@@ -157,6 +157,8 @@ const (
 	// TableFiltersForm is a section of the filters form, whose text is its
 	// description.
 	TableFiltersForm
+	// TableBoard is the table's board, whose options are its columns.
+	TableBoard
 )
 
 // TableAdjustment is what one of a table's columns, filters, tabs or groups, the
@@ -312,6 +314,15 @@ func (a AdjustedTable) Table(table schema.Table) (schema.Table, error) {
 			if heading, ok := part.Texts["heading"]; ok {
 				table.FiltersFormSchema[part.Index].Heading = &heading
 			}
+		case TableBoard:
+			board := *table.Board
+			board.Columns = slices.Clone(board.Columns)
+			for i, column := range board.Columns {
+				if label, ok := part.Options[column.Value]; ok {
+					board.Columns[i].Label = label
+				}
+			}
+			table.Board = &board
 		case TableSelf:
 			for prop, words := range part.Texts {
 				switch prop {

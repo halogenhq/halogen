@@ -263,7 +263,9 @@ func (e exposed) describedList(r *web.Request) (listDescription, error) {
 	for _, group := range shown.Table.Groups {
 		described.Groups = append(described.Groups, namedLabel{group.Name, group.Label})
 	}
-	described.Filters, err = e.filterSchemas(r, seen.list, shown.Table.Filters)
+	described.Filters, err = e.filterSchemas(seen.list, shown.Table.Filters, func(inputs []bind.Input) (bind.Access, error) {
+		return bind.ResolveAccess(r, inputs)
+	})
 
 	return described, err
 }

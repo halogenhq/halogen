@@ -44,4 +44,4 @@ Built in #306, with P70 T70.47, in both editions.
 - **One set of tools:** `conformance/dev-mcp` holds the tools (`server.json`), the docs search's rule (`search.json`) and the Forge's cases (`cases.json`), which both editions run.
 - **SDKs:** rmcp 3.13.0 and modelcontextprotocol/go-sdk v1.9.1, on the MCP specification of 2026-07-28.
 - **Scope:** Rust runs each call in `Application::scope`. Go has no public fresh scope, so its calls share the command's context.
-- **Left for later:** Go's `describe-resource` gives no JSON Schemas of a resource's inputs, which `conformance/dev-mcp/cases.json` leaves out for Go until P70 T70.59 adds them; its `list-resources` gives `aiAccess` and `apiAccess` as Rust's does. Rust finds the `as` user by the model's key column, since laravel-rust has no lookup by key (U18).
+- **Left for later:** Go's `describe-resource` gives the JSON Schemas of a resource's inputs since P70 T70.59, and its `list-resources` gives `aiAccess` and `apiAccess` as Rust's does. Rust finds the `as` user by the model's key column, since laravel-rust has no lookup by key (U18).

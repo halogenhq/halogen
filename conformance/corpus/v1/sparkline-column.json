@@ -1,0 +1,152 @@
+{
+    "description": "SparklineColumn.",
+    "cases": [
+        {
+            "name": "a line of each record's values with its lowest, its highest and its last as text, a level one of a single value, the placeholder without any, and a lazy column's values once the server loaded them",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "title"
+                        },
+                        {
+                            "component": "SparklineColumn",
+                            "name": "comments_trend_created_at",
+                            "label": "Comments per week",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "meta",
+                            "color": "info",
+                            "placeholder": "No comments"
+                        },
+                        {
+                            "component": "SparklineColumn",
+                            "name": "views",
+                            "label": "Views",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "meta",
+                            "lazy": true
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "comments_trend_created_at": [
+                        0,
+                        2,
+                        5,
+                        3
+                    ]
+                },
+                {
+                    "id": 2,
+                    "title": "Draft: async traits",
+                    "comments_trend_created_at": []
+                },
+                {
+                    "id": 3,
+                    "title": "Letters to the editor",
+                    "comments_trend_created_at": [
+                        4
+                    ]
+                }
+            ],
+            "expect": [
+                {
+                    "role": "img",
+                    "name": {
+                        "message": "values.sparkline",
+                        "replace": {
+                            "min": "0",
+                            "max": "5",
+                            "last": "3"
+                        }
+                    }
+                },
+                {
+                    "role": "img",
+                    "name": {
+                        "message": "values.sparkline",
+                        "replace": {
+                            "min": "4",
+                            "max": "4",
+                            "last": "4"
+                        }
+                    }
+                },
+                {
+                    "text": "No comments"
+                },
+                {
+                    "role": "img",
+                    "name": {
+                        "message": "values.sparkline",
+                        "replace": {
+                            "min": "80",
+                            "max": "120.5",
+                            "last": "99"
+                        }
+                    }
+                }
+            ],
+            "props": {
+                "lazyStates": {
+                    "1": {
+                        "views": [
+                            120.5,
+                            80,
+                            99
+                        ]
+                    },
+                    "2": {
+                        "views": null
+                    }
+                }
+            }
+        }
+    ]
+}

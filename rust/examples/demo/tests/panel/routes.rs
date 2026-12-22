@@ -253,7 +253,7 @@ async fn each_asset_module_loads_at_its_content_hash(app: Application) -> larave
             .all(|specifier| !specifier.starts_with('/') && !specifier.starts_with("http")),
         "{mapped:?}"
     );
-    // The Calendar's chunk, which the module loads with `import()`, at the name that the manifest gives it.
+    // The map picker's chunk, which the module loads with `import()`, at the name that the manifest gives it.
     let manifest: Value = serde_json::from_str(
         &std::fs::read_to_string(concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -262,11 +262,11 @@ async fn each_asset_module_loads_at_its_content_hash(app: Application) -> larave
         .expect("the module's manifest"),
     )
     .expect("a Vite manifest");
-    let calendar = manifest["resources/js/halogen/pages/calendar.tsx"]["file"]
+    let picker = manifest["resources/js/halogen/components/map-picker.tsx"]["file"]
         .as_str()
-        .expect("the Calendar's chunk");
-    assert_ne!(calendar, "calendar.js", "the chunk's name holds its hash");
-    app.get(format!("/build/halogen-extensions/{calendar}"))
+        .expect("the map picker's chunk");
+    assert_ne!(picker, "map-picker.js", "the chunk's name holds its hash");
+    app.get(format!("/build/halogen-extensions/{picker}"))
         .header("accept-encoding", "br")
         .await
         .assert_ok()

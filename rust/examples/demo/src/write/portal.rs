@@ -28,12 +28,18 @@ pub enum Portal {
     TooManyDrafts,
     #[key("drafts.slug_taken")]
     SlugTaken,
-    #[key("calendar.title")]
-    MeetupCalendar,
-    #[key("calendar.meetups")]
+    #[key("meetups.model")]
+    Meetup,
+    #[key("meetups.plural")]
     Meetups,
-    #[key("calendar.this_week")]
+    #[key("meetups.navigation")]
+    MeetupsItem,
+    #[key("meetups.this_week")]
     MeetupsThisWeek,
+    #[key("meetups.venue")]
+    Venue,
+    #[key("meetups.online")]
+    Online,
     #[key("profile.title")]
     Profile,
     #[key("profile.saved")]

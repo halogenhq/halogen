@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 
+	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/messages"
@@ -41,6 +42,7 @@ type TextColumn struct {
 	lazy         bool
 	newTab       bool
 	toRelated    bool
+	peek         *bind.Peek
 	translatable bool
 }
 
@@ -439,6 +441,34 @@ func (c *TextColumn) URLToRelated() *TextColumn {
 	return c
 }
 
+// Peek shows more of the related record in a card, which hovering or focusing
+// the cell's value opens, and pressing it: the entries of the infolist of its
+// model's resource, outside its lazy sections. The card loads as it first
+// opens, as that resource's View page would: under its query and its policy's
+// View, without which the cell has no card, and with the entries that the
+// infolist shows the user. The relationship must relate one record, and the
+// related model must have a resource with an infolist, which the panel's boot
+// checks. One query reads the related records of a page:
+//
+//	table.NewRelationshipTextColumn(&p.Customer, "name").Peek()
+func (c *TextColumn) Peek() *TextColumn {
+	c.peek = &bind.Peek{}
+
+	return c
+}
+
+// PeekFunc is Peek with the entries of the infolist that choose names over
+// the related model's probe, in its order:
+//
+//	table.NewRelationshipTextColumn(&c.Post, "title").PeekFunc(func(p *models.Post) *entries.Peek {
+//		return entries.NewPeek(&p.Title, &p.Status).Relationship(&p.Author, "name")
+//	})
+func (c *TextColumn) PeekFunc[M any](choose func(p *M) *entries.Peek) *TextColumn {
+	c.peek = bind.PeekFuncOf(func(p *M) bind.PeekBinder { return choose(p) })
+
+	return c
+}
+
 // URLFunc links each record's value to the URL that url returns for it, in
 // place of the row's link, or to none for "" or a URL that isn't safe to
 // follow. The list runs it on the server, for each row. A URL into the
@@ -527,13 +557,18 @@ func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
 		link, err = c.relatedLink(probe, field.Column)
 		problems = append(problems, err)
 	}
+	var peek *bind.RelatedPeek
+	if c.peek != nil {
+		peek, err = c.relatedPeek(probe, c.peek, field.Column)
+		problems = append(problems, err)
+	}
 	switch localeMap := isLocaleMap(field.Type); {
 	case c.translatable && !localeMap:
 		problems = append(problems, fmt.Errorf("the %s column is Translatable, which shows a value of a JSON map of content locales: make its field a db.JSON[any], or drop Translatable", field.Column))
 	case c.searchable && localeMap && !c.translatable:
 		problems = append(problems, fmt.Errorf("the %s column searches a JSON column, whose text only a translatable column reads: add Translatable", field.Column))
 	}
-	column := bound{base: &text.ColumnBase, text: true, badge: badge, label: c.shownLabel(), source: shown, builtin: schema.BuiltinColumn{TextColumn: text}, cell: cell, cellIcon: c.cells.icon != nil, link: link, action: c.action, summaries: summaries, render: render, labels: textformat.ValueLabels(&c.formatter), translatable: c.translatable}
+	column := bound{base: &text.ColumnBase, text: true, badge: badge, label: c.shownLabel(), source: shown, builtin: schema.BuiltinColumn{TextColumn: text}, cell: cell, cellIcon: c.cells.icon != nil, link: link, peek: peek, action: c.action, summaries: summaries, render: render, labels: textformat.ValueLabels(&c.formatter), translatable: c.translatable}
 
 	return column, errors.Join(problems...)
 }

@@ -188,6 +188,9 @@ func (e *RepeatableEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (s
 	// An item's relationships would load past their related resources'
 	// scopes, so the items show their own columns alone.
 	for _, child := range items.Entries {
+		if child.Trend != nil {
+			problems = append(problems, fmt.Errorf("%s's items show their own columns alone, but its %s entry draws their related records: load the numbers with NewLoadedSparklineEntry", what, child.Name))
+		}
 		if len(child.Relations) > 0 {
 			problems = append(problems, fmt.Errorf("%s's items show their own columns alone, but its %s entry reads their %s relationship: show a column of the item", what, child.Name, child.Relations[0].Name))
 		}

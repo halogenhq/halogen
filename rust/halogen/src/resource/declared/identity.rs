@@ -45,6 +45,10 @@ impl<U: PanelUser> ResourceIdentity<U> for DeclaredResource<'_, U> {
         self.parts.record.route_key
     }
 
+    fn record_key_name(&self) -> &'static str {
+        self.parts.record.key
+    }
+
     fn record_title_attribute(&self) -> Option<&'static str> {
         self.parts.facts.title_attribute
     }

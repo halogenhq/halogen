@@ -68,6 +68,8 @@ func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 					ColumnSpanFull(),
 				// How busy a venue is, counted by the query that finds it.
 				entries.NewCountTextEntry(&v.Meetups).Label(newsroom.Words.Label("venues.meetups_booked")).Numeric(0).ColumnSpan(1),
+				// The months when it is busy, which an organizer plans around.
+				entries.NewSparklineEntry(&v.Meetups, "starts_at").Per(schema.IntervalMonth).Last(12).Label(newsroom.Words.Label("venues.meetups_per_month")).ColumnSpan(1),
 				entries.NewRelationshipRepeatableEntry(&v.Meetups).
 					Label(newsroom.Words.Label("venues.meetups")).
 					Placeholder(newsroom.Words.Label("venues.no_meetups")).

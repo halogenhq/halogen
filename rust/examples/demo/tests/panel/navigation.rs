@@ -1,7 +1,7 @@
 //! The sidebar: the magazine's four desks with their sorted items, the panel's own items, the Activity
 //! page's item under Administration (T53.5), Categories under Posts (T50.7), the archive of posts
 //! beside them (T50.6), the Website cluster's one item (T50.3), the resources left out of it, the
-//! items each role may see (T23.1), the Calendar's badge and the sidebar's collapsed state (T23.6);
+//! items each role may see (T23.1), the meetups' badge and the sidebar's collapsed state (T23.6);
 //! beside it the resources that the command palette offers Create for on every page (T42.10); the saved
 //! screens, in the assistant's group after the desks for every member whom it admits (T56.8); and the Website
 //! cluster's sub-navigation and path, which lead each role to the members it may open: the
@@ -60,7 +60,7 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
                     "Media"
                 ]
             ],
-            ["Events", ["Meetups", "Venues", "Calendar", "Topics", "Photos"]],
+            ["Events", ["Meetups", "Venues", "Topics", "Photos"]],
             ["Audience", ["Overview", "Subscribers", "Issues"]],
             [
                 "Administration",
@@ -134,7 +134,7 @@ async fn each_role_sees_the_items_it_may_open(app: Application) -> laravel::Resu
                     "Newsroom",
                     [["Posts", ["Categories"]], "Archived posts", "New post", "Comments"]
                 ],
-                ["Events", ["Meetups", "Venues", "Calendar"]],
+                ["Events", ["Meetups", "Venues"]],
                 ["Audience", ["Issues"]],
                 ["Administration", ["Staff", "Website"]],
                 ["Assistant", ["Screens"]],
@@ -144,7 +144,7 @@ async fn each_role_sees_the_items_it_may_open(app: Application) -> laravel::Resu
             Role::Contributor,
             json!([
                 ["Newsroom", ["Posts", "Archived posts", "New post", "Comments"]],
-                ["Events", ["Meetups", "Venues", "Calendar"]],
+                ["Events", ["Meetups", "Venues"]],
                 ["Audience", ["Issues"]],
                 ["Administration", ["Staff"]],
                 ["Assistant", ["Screens"]],
@@ -154,7 +154,7 @@ async fn each_role_sees_the_items_it_may_open(app: Application) -> laravel::Resu
             Role::Moderator,
             json!([
                 ["Newsroom", [["Posts", ["Categories"]], "Archived posts", "Comments"]],
-                ["Events", ["Meetups", "Venues", "Calendar", "Photos"]],
+                ["Events", ["Meetups", "Venues", "Photos"]],
                 ["Audience", ["Overview", "Subscribers", "Issues"]],
                 ["Assistant", ["Screens"]],
             ]),
@@ -205,7 +205,7 @@ async fn a_members_sidebar_follows_their_role_and_not_their_other_attributes(app
         sidebar(&demoted),
         json!([
             ["Newsroom", ["Posts", "Archived posts", "New post", "Comments"]],
-            ["Events", ["Meetups", "Venues", "Calendar"]],
+            ["Events", ["Meetups", "Venues"]],
             ["Audience", ["Issues"]],
             ["Administration", ["Staff"]],
             ["Assistant", ["Screens"]],

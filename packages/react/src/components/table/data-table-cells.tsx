@@ -87,7 +87,7 @@ export type RowsContextValue = {
     focusableLinks: boolean;
     newTab: boolean;
     // `null` where the user may not change the record.
-    edit: (row: RowState, column: Column) => CellEdit | null;
+    edit: (row: RowState, column: string) => CellEdit | null;
     columnAction: (row: RowState, name: string, selected?: SelectedRecords) => ColumnAction | null;
     readsSelection: (action: string) => boolean;
     expands: boolean;
@@ -170,7 +170,7 @@ function valueCell(
             value={value}
             record={record}
             link={wrap}
-            edit={editable ? rows.edit(row, column) : undefined}
+            edit={editable ? rows.edit(row, column.name) : undefined}
             truncate={truncate || title}
         />
     );

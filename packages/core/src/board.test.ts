@@ -1,0 +1,109 @@
+// @vitest-environment jsdom
+import { checkServer, mount } from '@ui-sdk/core/testing';
+import { describe, expect, it, vi } from 'vitest';
+import { wordsOf } from '../test/words';
+import { board, boardLanes, boardMessage, movedOrder, withMovedCard, type BoardMove } from './board';
+
+const lists = { draft: ['a', 'b'], ready: ['c'] };
+
+const markup = `<root>
+    <column value="draft" label="Draft">
+        <item value="a" label="Doors"><handle value="a">Move</handle></item>
+        <item value="b" label="Keynote"><handle value="b">Move</handle></item>
+    </column>
+    <column value="ready" label="Ready">
+        <item value="c" label="Lunch"><handle value="c">Move</handle></item>
+    </column>
+</root>`;
+
+async function press(options: object, handle: string, ...keys: string[]) {
+    const onMove = vi.fn();
+    const view = mount(board, { value: lists, onMove, ...options }, markup);
+    try {
+        view.part('handle', handle)!.focus();
+        await view.keys(...keys);
+        return onMove.mock.calls.map(([move]) => move as BoardMove);
+    } finally {
+        view.unmount();
+    }
+}
+
+describe('board', () => {
+    it('moves a card to the next column from the keyboard, once it drops', async () => {
+        const moves = await press({}, 'a', 'Space', 'ArrowRight', 'Space');
+        expect(moves).toEqual([
+            { key: 'a', from: 'draft', to: 'ready', index: 0, value: { draft: ['b'], ready: ['a', 'c'] } },
+        ]);
+    });
+
+    it('changes places in a column only when the board keeps an order', async () => {
+        expect(await press({}, 'a', 'Space', 'ArrowDown', 'Space')).toEqual([]);
+        const [move] = await press({ ordered: true }, 'a', 'Space', 'ArrowDown', 'Space');
+        expect(move).toMatchObject({ from: 'draft', to: 'draft', index: 1, value: { draft: ['b', 'a'] } });
+    });
+
+    it('puts the card back on Escape, and renders on the server without a style', async () => {
+        expect(await press({}, 'a', 'Enter', 'ArrowRight', 'Escape')).toEqual([]);
+        expect(checkServer(board, { value: lists }, markup)).not.toContain('style=');
+    });
+});
+
+const stages = { column: 'stage', columns: [{ value: 'draft', label: 'Draft', color: 'gray' as const }] };
+const records = {
+    data: [
+        { id: 1, stage: 'draft' },
+        { id: 2, stage: 'draft' },
+        { id: 3, stage: 'ready' },
+    ],
+};
+
+describe('boardLanes', () => {
+    it("labels a column by its related record, then its value's declaration, and none for no value", () => {
+        const lanes = boardLanes(stages, [
+            { value: null, total: 1 },
+            { value: 'draft', total: 2 },
+            { value: '7', label: 'News', total: 0 },
+        ]);
+        expect(lanes.map(({ key, label, color }) => [key, label, color])).toEqual([
+            ['', null, undefined],
+            ['draft', 'Draft', 'gray'],
+            ['7', 'News', undefined],
+        ]);
+    });
+});
+
+describe('withMovedCard', () => {
+    it('writes the value, counts the columns and keeps the place that the card dropped in', () => {
+        const move = { key: '1', from: 'draft', to: 'ready', index: 1, value: { draft: ['2'], ready: ['3', '1'] } };
+        const boardColumns = [
+            { value: 'draft', total: 2 },
+            { value: 'ready', total: 1 },
+        ];
+        const moved = withMovedCard({ records, boardColumns }, stages, 'id', move);
+        expect(moved.records.data).toEqual([
+            { id: 2, stage: 'draft' },
+            { id: 3, stage: 'ready' },
+            { id: 1, stage: 'ready' },
+        ]);
+        expect(moved.boardColumns.map(({ total }) => total)).toEqual([1, 2]);
+    });
+});
+
+describe('movedOrder', () => {
+    it('moves the record beside the card that it dropped next to, among every column', () => {
+        const mixed = [{ id: 1 }, { id: 9 }, { id: 2 }, { id: 3 }];
+        const order = (keys: string[], index: number) =>
+            movedOrder(mixed, 'id', { key: '1', from: 'draft', to: 'draft', index, value: { draft: keys } });
+        expect(order(['2', '1', '3'], 1)).toEqual(['9', '2', '1', '3']);
+        expect(order(['2', '3', '1'], 2)).toEqual(['9', '2', '3', '1']);
+    });
+});
+
+describe('boardMessage', () => {
+    it("says a move in the panel's words", () => {
+        const say = boardMessage(wordsOf({ 'table.board.drop': 'Dropped :label in :column, :position of :total.' }));
+        expect(say({ type: 'drop', key: 'a', label: 'Doors', list: 'Ready', position: 1, total: 2 })).toBe(
+            'Dropped Doors in Ready, 1 of 2.',
+        );
+    });
+});

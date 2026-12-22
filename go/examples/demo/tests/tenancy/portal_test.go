@@ -161,7 +161,6 @@ func TestThePortalsLabelsAndTitlesFollowTheWritersLanguage(t *testing.T) {
 	if got := labels(drafts); !slices.Equal(got, []string{"Bài của tôi", "Gặp mặt"}) {
 		t.Errorf("the top bar reads %q", got)
 	}
-	writer.Get("/write/forge/calendar").AssertOK().AssertProp("title", "Lịch gặp mặt")
 
 	bao.PortalLocale = new("en")
 	reader := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context {
@@ -174,27 +173,16 @@ func TestThePortalsLabelsAndTitlesFollowTheWritersLanguage(t *testing.T) {
 	if got := labels(drafts); !slices.Equal(got, []string{"My posts", "Meetups"}) {
 		t.Errorf("the top bar reads %q", got)
 	}
-	reader.Get("/write/forge/calendar").AssertOK().AssertProp("title", "Meetup calendar")
-
-	// The staff's panel shows the page under its own title, which the editor reads in Vietnamese.
-	editor := tests.As(t, client, models.RoleEditor)
-	editor.Get("/admin/forge/calendar").AssertOK().AssertProp("title", "Lịch")
 }
 
-func TestThePortalsCalendarShowsTheMeetupsWithoutTheStaffsLinks(t *testing.T) {
+func TestThePortalsMeetupsKeepTheirTimeAndOpenNoPage(t *testing.T) {
 	client := tests.New(t)
 	writer := tests.As(t, client, models.RoleContributor)
 
-	calendar := writer.Get("/write/forge/calendar").AssertOK().AssertInertia("Calendar").AssertProp("props.moveUrl", nil)
-	for _, week := range calendar.Prop[[][]map[string]any]("props.weeks") {
-		for _, day := range week {
-			for _, event := range day["events"].([]any) {
-				if event := event.(map[string]any); event["kind"] != "meetup" || event["url"] != nil || event["meetup"] != nil {
-					t.Errorf("the portal's calendar shows %v", event)
-				}
-			}
-		}
-	}
+	writer.Get("/write/forge/meetups?layout=calendar").AssertOK().
+		AssertProp("resource.table.calendar.withoutMoves", true).
+		AssertProp("canCreate", false)
+	writer.PatchJSON("/write/forge/meetups/6/columns/starts_at", map[string]string{"value": "2031-03-10T11:00:00Z"}).AssertNotFound()
 }
 
 func TestADraftGoesToTheEditorsFromItsEditPage(t *testing.T) {

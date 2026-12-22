@@ -104,6 +104,12 @@ func Comments() *Resource[models.Comment] {
 			return table.New(
 				table.NewTextColumn(&c.AuthorName).Label(newsroom.Words.Label("comments.author")).Searchable().Description(&c.AuthorEmail).CardTitle(),
 				table.NewTextColumn(&c.Body).Searchable().Markdown().LineClamp(2).Grow().CardDescription(),
+				// What the comment answers, whose headline, stage and writer open
+				// beside it before a moderator approves it.
+				table.NewRelationshipTextColumn(&c.Post, "title").Label(newsroom.Words.Label("comments.post")).Limit(40).
+					PeekFunc(func(p *models.Post) *entries.Peek {
+						return entries.NewPeek(&p.Title, &p.Stage).Relationship(&p.User, "name")
+					}).CardMeta(),
 				table.NewSelectColumn(&c.Status).EnumOptions(moderation...).DisabledFunc(func(c *models.Comment) bool { return c.DeletedAt != nil }).Width("8rem").CardMeta(),
 				table.NewTextColumn(&c.CreatedAt).Label(newsroom.Words.Label("comments.received")).Since().DateTimeTooltip().Sortable().CardMeta().
 					Summarize(table.NewCount().Label(newsroom.Words.Label("comments.count"))),

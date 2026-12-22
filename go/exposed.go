@@ -121,7 +121,9 @@ func (e exposed) uncomputed(ctx context.Context, record any, values schema.Resou
 		shown = infolist.Entries
 	}
 	// What an entry shows of a relationship is the page's own value.
-	drawn := func(entry bind.Entry) bool { return len(entry.Relations) > 0 || entry.Aggregate != nil }
+	drawn := func(entry bind.Entry) bool {
+		return len(entry.Relations) > 0 || entry.Aggregate != nil || entry.Trend != nil
+	}
 	kept := schema.ResourceRecord{}
 	for name, shown := range values {
 		if value, ok := own[name]; ok {

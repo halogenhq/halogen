@@ -68,6 +68,7 @@ var All = []db.Migration{
 	{Name: "2026_12_20_090000_add_curated_to_product_tag_table", Run: addCuratedToProductTagTable},
 	{Name: "2026_12_20_151000_add_support_hours_to_settings_table", Run: addSupportHoursToSettingsTable},
 	{Name: "2026_12_22_090000_add_key_fob_serial_to_users_table", Run: addKeyFobSerialToUsersTable},
+	{Name: "2026_12_22_090000_add_icon_to_categories_table", Run: addIconToCategoriesTable},
 }
 
 //#region test-and-deploy/workers/3
@@ -357,6 +358,12 @@ func addPageToCategoriesTable(ctx context.Context) error {
 func addPositionToCategoriesTable(ctx context.Context) error {
 	return schema.Alter(ctx, "categories", func(table *schema.Blueprint) {
 		table.Integer("position").Default(0)
+	})
+}
+
+func addIconToCategoriesTable(ctx context.Context) error {
+	return schema.Alter(ctx, "categories", func(table *schema.Blueprint) {
+		table.String("icon").Nullable()
 	})
 }
 

@@ -19,6 +19,7 @@ export const chunks = {
     // Chart.js, which draws in the browser alone, after the chart's canvas and table.
     chartDrawing: () => import('@/components/widgets/chart-drawing'),
     tableWidget: () => import('@/components/widgets/table'),
+    tableCalendar: () => import('@/components/table/data-table-calendar'),
     screenTable: () => import('@/components/screens/screen-table'),
     dashboardFilters: () => import('@/components/widgets/dashboard-filters'),
     headerActions: () => import('@/components/actions/page-header-actions'),
@@ -72,9 +73,10 @@ const starts: { [Name in PageComponent]?: (props: Props<Name>, url: string) => v
         startForm(page.form, !page.submit ? 'view' : record ? 'edit' : 'create');
         if (table) void chunks.tableWidget();
     },
-    'Halogen/Resources/Index': ({ resource, recordModal, headerWidgets, footerWidgets }) => {
+    'Halogen/Resources/Index': ({ resource, query, recordModal, headerWidgets, footerWidgets }) => {
         startWidgets([...headerWidgets, ...footerWidgets]);
         startLocales(resource?.table);
+        if (query?.layout === 'calendar') void chunks.tableCalendar();
         if (recordModal) startRecordModal(resource?.form, recordModal.record ? 'edit' : 'create');
     },
     'Halogen/Screens/Show': ({ view }) => {
@@ -146,4 +148,8 @@ function startWidgets(widgets: Widget[]) {
     if (widgets.some((widget) => widget.component === 'StatsOverviewWidget')) void chunks.statsOverview();
     if (widgets.some((widget) => widget.component === 'ChartWidget')) startChart();
     if (widgets.some((widget) => widget.component === 'TableWidget')) void chunks.tableWidget();
+    if (widgets.some((widget) => widget.component === 'CalendarWidget')) {
+        void chunks.tableWidget();
+        void chunks.tableCalendar();
+    }
 }

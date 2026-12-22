@@ -95,6 +95,18 @@ type Description struct {
 	HeaderActions HeaderActions      `json:"headerActions"`
 	Widgets       []Widget           `json:"widgets"`
 	Abilities     []ComponentAbility `json:"abilities"`
+	JSONSchemas   JSONSchemas        `json:"jsonSchemas"`
+}
+
+// JSONSchemas are the JSON Schemas of what a resource takes, whoever sends it.
+type JSONSchemas struct {
+	Create  map[string]any `json:"create"`
+	Update  map[string]any `json:"update"`
+	Filters map[string]any `json:"filters"`
+	// Actions and BulkActions are the input of each action that takes one, by
+	// the action's name.
+	Actions     map[string]map[string]any `json:"actions"`
+	BulkActions map[string]map[string]any `json:"bulkActions"`
 }
 
 // HeaderActions are the actions in the header of each page.

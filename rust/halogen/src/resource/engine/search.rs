@@ -2,6 +2,7 @@ use laravel::db::{self, Condition, Expr};
 use serde_json::Value;
 
 use super::ResourceEngine;
+use super::board::{lanes, on_board};
 use super::conditions::{condition, related};
 use super::full_text::{Relevance, found, full_text_match, relevance};
 use super::model::ModelFacts;
@@ -52,6 +53,12 @@ pub(crate) async fn filtered(
             Constraint::Untranslated(name, locale) => records.filter(model.untranslated(name, &locale)?),
             constraint => records.filter_some(condition(model, constraint)),
         };
+    }
+    if let Some(board) = table.board_of(query) {
+        records = on_board(model, records, board, &lanes(engine, board).await?);
+    }
+    if let Some(calendar) = table.calendar_of(query) {
+        records = records.filter_some(calendar.constraint(query).and_then(|days| condition(model, days)));
     }
     Ok((trashed_scope(model, records, trashed), capped))
 }

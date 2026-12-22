@@ -540,6 +540,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             ),
         ),
         (
+            "forms/slider/icon-picker-1",
+            form_scene(forms_fields::slider::icon_picker::usage::form(Form::new())),
+        ),
+        (
             "forms/slider/1",
             form_scene(forms_fields::slider::usage::form(Form::new())),
         ),

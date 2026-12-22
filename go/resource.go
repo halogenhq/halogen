@@ -1267,7 +1267,17 @@ func (r *resource) missingAbilities(abilities ...policyNeed) []error {
 
 func indexColumns(routeKey, title string, table schema.Table) []string {
 	columns := []string{routeKey}
-	if title != "" && title != routeKey {
+	if table.Board != nil {
+		columns = append(columns, table.Board.Column)
+	}
+	if calendar := table.Calendar; calendar != nil {
+		for _, column := range []string{calendar.Start, calendar.End, calendar.Title} {
+			if column != "" && !slices.Contains(columns, column) {
+				columns = append(columns, column)
+			}
+		}
+	}
+	if title != "" && !slices.Contains(columns, title) {
 		columns = append(columns, title)
 	}
 	for _, column := range table.Columns {
@@ -1300,6 +1310,9 @@ func (r *resource) callbackProblems(table bind.Table) []error {
 		if tab.Query != nil {
 			problems = append(problems, tab.Query.Check("its table's "+tab.Name+" tab", model, user))
 		}
+	}
+	if board := table.Board; board != nil && board.Callback != nil && (board.Callback.Model != model || board.Callback.User != user) {
+		problems = append(problems, fmt.Errorf("its table's Board's CanMoveFunc takes a *%s and a *%s, but the resource lists %s for *%s: write it over *%s and *%s", board.Callback.User.Name(), board.Callback.Model.Name(), model.Name(), user.Name(), user.Name(), model.Name()))
 	}
 	if table.SearchQuery != nil {
 		problems = append(problems, table.SearchQuery.Callback.Check("its table's SearchFunc", model, user))
@@ -1495,6 +1508,9 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 	list := seen.list
 	query = seen.sorted(query)
 	filtered := r.aggregateQueries(req, list.Aggregates)
+	if query.Layout == schema.ListLayoutCalendar {
+		scoped = list.Calendar.On(req, scoped, query)
+	}
 	listing, err := bind.List(req, scoped, list, rowQuery(req, list, query), r.resolved.keyColumn, filtered)
 	if err != nil {
 		return recordList{}, err
@@ -1512,7 +1528,23 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 	var paginator json.Marshaler
 	var items []any
 	var scroll pagination.ScrollMetadata
+	var boardColumns []schema.BoardColumnRecords
 	switch {
+	case query.Layout == schema.ListLayoutBoard:
+		if items, boardColumns, err = r.boardRecords(req, list, listing, query); err != nil {
+			return recordList{}, err
+		}
+		total := 0
+		for _, column := range boardColumns {
+			total += int(column.Total)
+		}
+		paginator = pagination.New(items, total, pagination.Page{Number: 1, Size: max(total, 1)}).Map(bind.BlankRow)
+	case query.Layout == schema.ListLayoutCalendar:
+		var total int
+		if items, total, err = r.calendarRecords(req, list, listing); err != nil {
+			return recordList{}, err
+		}
+		paginator = pagination.New(items, total, pagination.Page{Number: 1, Size: max(total, 1)}).Map(bind.BlankRow)
 	case limit > 0:
 		page.Number, page.Size = 1, limit
 		found, err := listing.Get(req, 0, limit+1)
@@ -1547,6 +1579,10 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 	if err := r.leaveOutRelatedTrash(req, items, list.Relations()); err != nil {
 		return recordList{}, err
 	}
+	trends, err := listTrends(req, items, list.Trends)
+	if err != nil {
+		return recordList{}, err
+	}
 	joined, err := r.joinRowsOf(req, list.JoinRows, items)
 	if err != nil {
 		return recordList{}, err
@@ -1556,12 +1592,15 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 		return recordList{}, err
 	}
 	for i, row := range recordRows(records) {
+		for name, lines := range trends {
+			row[name] = lines[i]
+		}
 		if err := bind.TranslateRecord(req, items[i], row, list.Translatable); err != nil {
 			return recordList{}, err
 		}
 	}
 
-	return recordList{Records: records, scroll: scroll, Rows: items, FilterIndicators: indicators, SearchCapped: listing.Capped, CellIcons: list.CellIcons(recordRows(records))}, err
+	return recordList{Records: records, scroll: scroll, BoardColumns: boardColumns, Rows: items, FilterIndicators: indicators, SearchCapped: listing.Capped, CellIcons: list.CellIcons(recordRows(records))}, err
 }
 
 func (r *resource) paginate(ctx context.Context, listing bind.Listing, page pagination.Page, counted *int64) (*pagination.Paginator[any], error) {
@@ -1634,12 +1673,7 @@ func (r *resource) matching(ctx context.Context, query schema.TableQuery) (rows.
 	if err != nil {
 		return nil, err
 	}
-	builder, _, err := bind.Searches(ctx, r.listScope(ctx, query), table.list, query)
-	if err != nil {
-		return nil, err
-	}
-
-	return bind.Narrow(ctx, builder, table.list, query)
+	return r.summaryRows(ctx, r.listScope(ctx, query), table.list, query)
 }
 
 func project(record schema.ResourceRecord, columns []string) schema.ResourceRecord {

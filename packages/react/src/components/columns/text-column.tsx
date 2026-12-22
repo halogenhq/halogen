@@ -22,6 +22,7 @@ import type { ColumnCellProps, RowLinkWrapper } from '@/components/columns/colum
 import { forValue } from '@/components/columns/color';
 import { isBlank, LazyPlaceholder, Placeholder } from '@/components/columns/placeholder';
 import { Icon } from '@/components/icon';
+import { Peek } from '@/components/peek';
 import { FallbackLocale } from '@/components/patterns/fallback-locale';
 import { StatusBadge } from '@/components/patterns/status-badge';
 import { Tip } from '@/components/patterns/tip';
@@ -195,7 +196,14 @@ export function TextColumnCell({
 
     const block = (
         <span className={cn('inline-flex flex-col', CELL_ITEMS, truncate && 'min-w-0 *:max-w-full')}>
-            {wrap(content)}
+            <Peek
+                url={own?.peek}
+                label={column.label}
+                beside={!!link || !!tooltip || !!column.html}
+                className={cn(truncate && 'block max-w-full')}
+            >
+                {wrap(content)}
+            </Peek>
             {!isBlank(descriptionValue) && (
                 <span
                     data-cell-description=""

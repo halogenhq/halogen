@@ -2,6 +2,7 @@ import {
     userStorageKey,
     type BulkActionNames,
     type Column,
+    type ListLayout,
     type RecordActionState,
     type Records,
     type Resource,
@@ -74,6 +75,7 @@ type Props = {
     title: string | undefined;
     onSort: (sort: string | undefined) => void;
     onGroup: (group: SortLevel | null) => void;
+    onListLayout: (layout: ListLayout | undefined) => void;
     savedViews: SavedViews | null | undefined;
     // The page's, which tells the saved view that the list shows.
     url: string;
@@ -108,6 +110,7 @@ export function ListToolbar({
     title,
     onSort,
     onGroup,
+    onListLayout,
     savedViews,
     url,
     onApplyView,
@@ -148,9 +151,13 @@ export function ListToolbar({
     const polling = resource.table.pollingInterval ?? (live && !panel.broadcasting ? LIVE_POLLING : undefined);
     const bulkBar = !reorder?.reordering && (resource.table.toolbarActions.length > 0 || resource.table.selectable);
     // The View button holds the sort, the group, the columns and the saved views, and on a narrow list the filters.
-    const managesColumns = resource.table.columns.some((column) => column.toggleable);
+    // A calendar has its own order, and shows no column.
+    const inCalendar = query.layout === 'calendar';
+    const managesColumns = !inCalendar && resource.table.columns.some((column) => column.toggleable);
+    const hasLayouts = !embedded && !!(resource.table.board ?? resource.table.calendar);
     const view =
-        shownColumns.some((column) => column.sortable) ||
+        hasLayouts ||
+        (!inCalendar && shownColumns.some((column) => column.sortable)) ||
         !!resource.table.groups?.length ||
         managesColumns ||
         !!savedViews
@@ -159,6 +166,8 @@ export function ListToolbar({
                   columns: shownColumns,
                   sort: query.sort,
                   onSort,
+                  layout: query.layout ?? undefined,
+                  onLayout: hasLayouts ? onListLayout : undefined,
                   group: query.group,
                   onGroup,
                   columnManager: managesColumns ? { layout, measure, title, onApply: onLayout } : undefined,

@@ -26,6 +26,7 @@ func init() {
 		"v1/image-entry.json":              imageEntry,
 		"v1/key-value-entry.json":          keyValueEntry,
 		"v1/progress-entry.json":           progressEntry,
+		"v1/sparkline-entry.json":          sparklineEntry,
 		"v1/repeatable-entry.json":         repeatableEntry,
 		"v1/infolist-layouts.json":         infolistLayouts,
 		"v1/entry-presentation.json":       entryPresentation,
@@ -215,6 +216,18 @@ func progressEntry(t testing.TB) []conformance.Parts {
 				entries.NewProgressEntry(&p.Position).Label("Checklist").Max(&p.ReadingTime),
 				entries.NewProgressEntry(&p.ReadingTime).MaxValue(20).Color(schema.ColorInfo).Thresholds(table.ProgressThreshold(100, schema.ColorGray)),
 				entries.NewProgressEntry(&p.Fee).MaxFunc(func(*post) float64 { return 2000 }),
+			)
+		}))},
+	}
+}
+
+func sparklineEntry(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
+		{Infolist: new(infolistOf(t, func(p *post) *entries.Infolist {
+			return entries.New(
+				entries.NewSparklineEntry(&p.Comments, "created_at").Per(schema.IntervalWeek).Last(4).Label("Comments per week"),
+				entries.NewLoadedSparklineEntry("views", func(p *post) int64 { return p.ID }, dailyViews).
+					Color(schema.ColorInfo).Placeholder("Not measured"),
 			)
 		}))},
 	}

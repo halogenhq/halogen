@@ -380,7 +380,7 @@ async fn the_reserved_segments_are_those_of_the_registered_routes(app: Applicati
 #[laravel::test(app = application)]
 async fn a_records_json_reads_answer_under_the_record_where_no_key_is_their_name(app: Application) {
     let uris: BTreeSet<String> = app.routes().iter().map(|route| route.uri.clone()).collect();
-    for read in ["action-modal", "expansion", "record-view"] {
+    for read in ["action-modal", "expansion", "peek", "record-view"] {
         for (path, answers) in [
             ("/{resource}/{key}", true),
             ("/{parent}/{parent_key}/{resource}/{key}", true),

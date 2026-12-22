@@ -6,16 +6,18 @@ use halogen::custom::CustomField;
 use halogen::entries::{IconEntry, Infolist, ProgressEntry, RepeatableEntry, TableColumn, TextEntry};
 use halogen::form::{
     self, Callout, CheckboxList, DateRangePicker, DateTimePicker, Fieldset, FileUpload, FileVisibility, Form,
-    FormActions, FormState, Group, Hidden, Operation, Repeater, RichEditor, RichEditorTool, Select, SplitKey,
+    FormActions, FormData, FormState, Group, Hidden, Operation, Repeater, RichEditor, RichEditorTool, Select, SplitKey,
     TagsInput, TextInput, TimePicker, Toggle, ToggleButtons, field,
 };
 use halogen::i18n::{Catalog, Label, timezone};
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{
-    Alignment, Count, DateStyle, FontWeight, IconColumn, IconSize, Indicator, ProgressColumn, QueryFilter, Sort,
-    SortDirection, Table, TextColumn, TextSize,
+    Alignment, Calendar, Count, DateStyle, FontWeight, IconColumn, IconSize, Indicator, ProgressColumn, QueryFilter,
+    Sort, SortDirection, Table, TextColumn, TextSize,
 };
-use halogen::{Color, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Icon, Status, SubNavigation, Width};
+use halogen::{
+    Badge, Color, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Icon, Status, SubNavigation, Width,
+};
 use halogen_media_library::{MediaThumbnails, MediaUpload};
 use laravel::db::{Builder, Direction, expr};
 use laravel::time::{Dates, Timestamp, ToSpan};
@@ -60,6 +62,23 @@ fn levels<const N: usize>(levels: [Level; N]) -> [(Level, Label); N] {
     levels.map(|level| (level, level.label()))
 }
 
+/// The badge of the meetups of the next seven days, which organisers and writers plan around, with `tooltip`, which
+/// each panel words in its own language.
+pub async fn week_badge(tooltip: impl Into<Label>) -> laravel::Result<Option<Badge>> {
+    let today = laravel::now().with_time_zone(timezone()).date();
+    let from = today.to_zoned_datetime(timezone())?.start_of_day()?.timestamp();
+    let to = today
+        .plus(7.days())
+        .to_zoned_datetime(timezone())?
+        .start_of_day()?
+        .timestamp();
+    let meetups = Meetup::query()
+        .filter(Meetup::starts_at.ge(from) & Meetup::starts_at.lt(to))
+        .count()
+        .await?;
+    Ok((meetups > 0).then(|| Badge::new(meetups).tooltip(tooltip)))
+}
+
 /// The meetups whose venue is in the square that reaches `km` to each side of the place.
 fn near(query: Builder<Meetup>, _user: &User, Near { place, km }: &Near) -> Builder<Meetup> {
     // A degree of latitude is 111.32 km, and one of longitude narrows toward the poles.
@@ -94,6 +113,28 @@ fn near(query: Builder<Meetup>, _user: &User, Near { place, km }: &Near) -> Buil
     globally_searchable_attributes = [Meetup::title]
 )]
 impl halogen::ResourceHooks for MeetupResource {
+    async fn navigation_badge(_user: &User, _: &()) -> laravel::Result<Option<Badge>> {
+        week_badge(Newsroom::MeetupsThisWeek).await
+    }
+
+    /// Registration closes as long before a meetup as it did, when an organiser moves it on the calendar.
+    async fn mutate_before_save(
+        data: &mut FormData<Meetup>,
+        meetup: &Meetup,
+        _input: &(),
+        _user: &User,
+    ) -> laravel::Result<()> {
+        if let (Some(starts_at), None, Some(closes_at)) = (
+            data.get(Meetup::starts_at),
+            data.get(Meetup::registration_closes_at),
+            meetup.registration_closes_at,
+        ) {
+            let closes_at = closes_at + starts_at.duration_since(meetup.starts_at);
+            data.insert(Meetup::registration_closes_at, Some(closes_at));
+        }
+        Ok(())
+    }
+
     /// The details of a meetup that the global search finds: where and when, which tell this month's
     /// meetup from last month's of the same title.
     fn modify_global_search_query(query: Builder<Meetup>, _search: &str) -> Builder<Meetup> {
@@ -365,7 +406,14 @@ impl halogen::ResourceHooks for MeetupResource {
             TextEntry::relationship(Meetup::venue, Venue::name)
                 .label(Newsroom::Venue)
                 .icon(Icon::MapPin)
-                .placeholder(Newsroom::MeetupsOnlineOnly),
+                .placeholder(Newsroom::MeetupsOnlineOnly)
+                .peek_with(|venue| {
+                    venue
+                        .entry(Venue::address)
+                        .entry(Venue::city)
+                        .entry(Venue::capacity)
+                        .entry(Venue::phone)
+                }),
             IconEntry::new(Meetup::online).boolean().labels([
                 (true, Newsroom::MeetupsStreamed),
                 (false, Newsroom::MeetupsInTheRoomOnly),
@@ -557,6 +605,12 @@ impl halogen::ResourceHooks for MeetupResource {
             // Organisers look up what is on in a city, which the list shows only as the venue's name, and the
             // meetup of a talk on its agenda.
             .searchable(((Meetup::venue, Venue::city), (Meetup::agenda_items, AgendaItem::title)))
+            // Organisers spread the nights over the month, and drag one to the day that the venue has free.
+            .calendar(
+                Calendar::new(Meetup::starts_at)
+                    .end(Meetup::ends_at)
+                    .title(Meetup::title),
+            )
             // Those still to come, the soonest first, then the cancelled ones, then those past.
             .default_sort_by([Sort::named("next_occurrence", SortDirection::Asc).query_with(
                 |query: Builder<Meetup>, direction: Direction| {

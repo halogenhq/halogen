@@ -1,4 +1,5 @@
 import { linkCacheTags, recordCacheTag, resourceCacheTag } from './cache-tags';
+import { isObject } from './json';
 import { withList } from './record-navigation';
 import { isSafeUrl } from './url';
 import type {
@@ -42,6 +43,13 @@ export function recordTitle(resource: Resource, record: ResourceRecord) {
 // What the columns' closures, such as a tooltip's, give the row's cell of the column `name`.
 export function cellState(record: ResourceRecord, name: string): CellState | undefined {
     return record.$cells?.[name];
+}
+
+// The URL that answers the peek of the entry `name`, which an infolist's entry states carry.
+export function peekUrl(values: Readonly<Record<string, unknown>>, name: string): string | undefined {
+    const peeks = values.$peeks;
+    const url = isObject(peeks) ? peeks[name] : undefined;
+    return typeof url === 'string' ? url : undefined;
 }
 
 // `only` reloads the page's props alone, as a simple resource's row does to open its modal, with no prefetch.

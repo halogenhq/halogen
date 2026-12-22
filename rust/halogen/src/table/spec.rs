@@ -6,6 +6,8 @@ use schemars::Schema;
 use serde::Serialize;
 use serde_json::Value;
 
+use super::board::BoardSpec;
+use super::calendar::CalendarSpec;
 use super::callback::QueryClosure;
 use super::filters::custom::FilterInput;
 use super::pagination::Pagination;
@@ -22,6 +24,7 @@ use crate::i18n::Label;
 use crate::resource::engine::viewer::ErasedUser;
 use crate::resource::{BoxFuture, DeclarationId, ErasedRecord, Labels, RecordFn, RecordOptions};
 use crate::schema::{self, Color, ColumnLayout, Icon};
+use crate::sparkline::RelatedTrend;
 
 /// What the panel reads of a column of a table.
 pub trait ColumnSpec: Send + Sync + 'static {
@@ -57,6 +60,11 @@ pub trait ColumnSpec: Send + Sync + 'static {
         false
     }
 
+    /// Whether the column's value names the icon that its cells show, as an icon picker stores it.
+    fn names_icon(&self) -> bool {
+        false
+    }
+
     /// Renders `value`, the record's value of the column, as the row carries it, such as a Markdown
     /// column's text as sanitized HTML.
     fn render_value(&self, _value: &mut Value) {}
@@ -85,6 +93,12 @@ pub trait ColumnSpec: Send + Sync + 'static {
     /// The values of a column that one call reads for all of `records`, in their order, as a
     /// [`loaded`](TextColumn::loaded) column and a related value's do; none for any other column.
     fn load(&self, _records: &[ErasedRecord<'_>]) -> Option<BoxFuture<'static, Vec<Value>>> {
+        None
+    }
+
+    /// The trend of related records that a sparkline column draws, which the list reads for all of its
+    /// rows at once; none for any other column.
+    fn trend(&self) -> Option<&RelatedTrend> {
         None
     }
 }
@@ -202,6 +216,8 @@ pub struct TableSpec {
     pub(super) default_sort: Vec<DefaultLevel>,
     pub(super) reorder: Option<&'static str>,
     pub(super) reorder_direction: Option<SortDirection>,
+    pub(crate) board: Option<Arc<BoardSpec>>,
+    pub(crate) calendar: Option<CalendarSpec>,
     pub(super) groups: Vec<GroupSpec>,
     pub(super) default_group: Option<&'static str>,
     pub(super) record_url: RowLink,
@@ -271,6 +287,8 @@ impl Default for TableSpec {
             default_sort: Vec::new(),
             reorder: None,
             reorder_direction: None,
+            board: None,
+            calendar: None,
             groups: Vec::new(),
             default_group: None,
             record_url: RowLink::Page,
@@ -343,6 +361,8 @@ impl Clone for TableSpec {
             default_sort: self.default_sort.clone(),
             reorder: self.reorder,
             reorder_direction: self.reorder_direction,
+            board: self.board.clone(),
+            calendar: self.calendar,
             groups: self.groups.clone(),
             default_group: self.default_group,
             record_url: self.record_url.clone(),

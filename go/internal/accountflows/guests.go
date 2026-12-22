@@ -141,6 +141,9 @@ func (a *Accounts) GuestView(r *web.Request, record any, attributes schema.Resou
 			return web.Fail(err)
 		}
 	}
+	if page.EntryIcons != nil {
+		page.IconNodes = pages.Value(page.EntryIcons)
+	}
 
 	return inertia.RenderPage(page)
 }

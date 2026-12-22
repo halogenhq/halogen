@@ -335,6 +335,12 @@ func (r *resource) managedProblems() error {
 	if problem := r.managedRelatedProblem(); problem != nil {
 		problems = append(problems, problem)
 	}
+	if r.resolved.list.Board != nil {
+		problems = append(problems, errors.New("its table has a Board, which a resource's list and its lenses offer: remove it"))
+	}
+	if r.resolved.list.Calendar != nil {
+		problems = append(problems, errors.New("its table has a Calendar, which a resource's list, its lenses and a CalendarWidget offer: remove it"))
+	}
 	if r.resolved.list.Reorder != nil {
 		problems = append(problems, errors.New("its table is Reorderable, which orders every record of the related resource's scope: reorder the related records in their own resource"))
 	}

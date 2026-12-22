@@ -244,8 +244,8 @@ func (e *Exporter) Labels(ctx context.Context) []string {
 }
 
 // Sheet returns the columns of a table that the user sees, as columns holds
-// them, but its image columns, which have no text, with the export's own
-// columns, each changing the table's column of its name or added after them,
+// them, but its image and its sparkline columns, which have no text, with the
+// export's own columns, each changing the table's column of its name or added after them,
 // but those of the withheld columns. The dialog starts with the columns
 // checked unless the export is Unselected, but for a column that the table
 // hides until the user shows it. Labels are the export's own, as Labels
@@ -261,7 +261,7 @@ func (e *Exporter) Sheet(columns []schema.Column, labels, withheld []string) She
 		}
 		shown := SheetColumn{Protected: true}
 		switch {
-		case err == nil && builtin.ImageColumn != nil:
+		case err == nil && (builtin.ImageColumn != nil || builtin.SparklineColumn != nil):
 			continue
 		case err == nil && builtin.TextColumn != nil:
 			shown.Name, shown.Label, shown.text = builtin.TextColumn.Name, builtin.TextColumn.Label, builtin.TextColumn

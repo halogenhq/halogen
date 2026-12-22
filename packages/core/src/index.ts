@@ -103,7 +103,7 @@ export {
     chosenOptionLabel,
     siblingChoices,
 } from './form-values';
-export { iconNode, keepIconNodes, keepPageIconNodes } from './icon-nodes';
+export { iconLabel, iconNode, keepIconNodes, keepPageIconNodes } from './icon-nodes';
 export { loginLabel, frameDraft } from './login';
 export { formatMoney, parseMoney, formatPattern } from './mask';
 export { isMember } from './member';
@@ -116,7 +116,7 @@ export {
     mostUrgentBadge,
     backCrumb,
 } from './navigation';
-export { listUrl, recordKey, recordUrl, breadcrumbItems, recordTitle, cellState } from './record';
+export { listUrl, recordKey, recordUrl, breadcrumbItems, recordTitle, cellState, peekUrl } from './record';
 export { listOf, withList } from './record-navigation';
 export { formDraftKey, restoreDraft, rememberDraft } from './remember';
 export { type Place, placeOf, renderHooksAt } from './render-hooks';

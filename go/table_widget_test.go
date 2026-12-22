@@ -79,7 +79,7 @@ func TestATableWidgetsFiltersGiveWayToThoseThatItsQueryStringSets(t *testing.T) 
 
 func TestATableWidgetsTabGoesInTheQueryStringAsAClickOnItSendsIt(t *testing.T) {
 	for raw, want := range map[string]string{"": "tab=pending", "page=2": "page=2&tab=pending"} {
-		if got := withTab(widgetRequest(raw), "pending").URL.RawQuery; got != want {
+		if got := withQuery(widgetRequest(raw), "tab", "pending").URL.RawQuery; got != want {
 			t.Errorf("?%s opens the tab with ?%s, not ?%s", raw, got, want)
 		}
 	}

@@ -12,6 +12,7 @@ use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::engine::aggregates::{Aggregated, Aggregation};
+use super::engine::relations::RelatedPeek;
 use super::engine::writes::EditForm;
 use super::{
     BoxFuture, ErasedRecord, Exposure, IndexRecords, LensSpec, ModelQuery, Narrowing, PageHeader, PageHeaders,
@@ -195,6 +196,9 @@ pub trait ResourceIdentity<U>: Send + Sync + Sealed {
     /// The attribute that holds a record's route key, which the URLs of its pages carry.
     fn record_route_key_name(&self) -> &'static str;
 
+    /// The column of the model's key.
+    fn record_key_name(&self) -> &'static str;
+
     /// The attribute that titles a record, the resource's `record_title_attribute`, if it has one.
     fn record_title_attribute(&self) -> Option<&'static str>;
 
@@ -366,6 +370,12 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
     /// The table's columns that link their related record, by name, with their related models'
     /// `TypeId`s, through whose resources the list links them.
     fn related_links(&self) -> Vec<(&'static str, TypeId)> {
+        Vec::new()
+    }
+
+    /// The columns of the list and the entries of the infolist that peek at their one related record, by
+    /// name, with their related models' `TypeId`s.
+    fn peeks(&self) -> Vec<RelatedPeek<'_>> {
         Vec::new()
     }
 
@@ -581,6 +591,12 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
     /// [`header_widgets`](Self::header_widgets) are above them. None by default.
     fn footer_widgets(&self) -> &[WidgetConfiguration<U>] {
         &[]
+    }
+
+    /// The column that the table's board groups its records by, as the select column whose write a move of a
+    /// card is. None for a table without a board.
+    fn board_column(&self) -> Option<schema::SelectColumn> {
+        None
     }
 
     /// The host's broadcast events that refresh the list beside the panel's own writes (see
@@ -890,6 +906,14 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
     /// `update` does, which one `in (..)` query reads. None for a record outside the user's scope,
     /// and by default.
     fn record_links<'a>(&'a self, user: &'a U, keys: &'a [Value]) -> BoxFuture<'a, Vec<Option<String>>> {
+        let _ = user;
+        Box::pin(async move { Ok(vec![None; keys.len()]) })
+    }
+
+    /// For each of `keys`, JSON values of the model's key, the URL that answers a peek at its record,
+    /// which [`viewable_records`](Self::viewable_records) gives `user`. None for any other, and by
+    /// default.
+    fn peek_links<'a>(&'a self, user: &'a U, keys: &'a [Value]) -> BoxFuture<'a, Vec<Option<String>>> {
         let _ = user;
         Box::pin(async move { Ok(vec![None; keys.len()]) })
     }

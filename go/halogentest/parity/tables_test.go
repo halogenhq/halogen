@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest/conformance"
@@ -22,7 +23,9 @@ func init() {
 		"v1/icon-column.json":        iconColumn,
 		"v1/icon-column-labels.json": iconColumnLabels,
 		"v1/progress-column.json":    progressColumn,
+		"v1/sparkline-column.json":   sparklineColumn,
 		"v1/cell-links.json":         cellLinks,
+		"v1/record-peek.json":        recordPeek,
 		"v1/column-details.json":     columnDetails,
 		"v1/filters.json":            filters,
 		"v1/table-pagination.json":   tablePagination,
@@ -183,6 +186,21 @@ func progressColumn(t testing.TB) []conformance.Parts {
 	}
 }
 
+func sparklineColumn(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
+		{Resource: new(listOf(t, func(p *post) *table.Table {
+			return table.New(
+				table.NewTextColumn(&p.Title),
+				table.NewSparklineColumn(&p.Comments, "created_at").Per(schema.IntervalWeek).Last(4).
+					Label("Comments per week").Color(schema.ColorInfo).Placeholder("No comments"),
+				table.NewLoadedSparklineColumn("views", func(p *post) int64 { return p.ID }, dailyViews),
+			)
+		}))},
+	}
+}
+
+func dailyViews(context.Context, []int64) (map[int64][]float64, error) { return nil, nil }
+
 func iconColumnLabels(t testing.TB) []conformance.Parts {
 	return []conformance.Parts{
 		{Resource: new(listOf(t, func(p *post) *table.Table {
@@ -205,6 +223,20 @@ func cellLinks(t testing.TB) []conformance.Parts {
 				table.NewTextColumn(&p.Title),
 				table.NewTextColumn(&p.Status).URLFunc(func(*post) string { return "" }).OpenURLInNewTab(),
 			)
+		}))},
+	}
+}
+
+func recordPeek(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
+		{Resource: new(listOf(t, func(p *post) *table.Table {
+			return table.New(
+				table.NewTextColumn(&p.Title),
+				table.NewRelationshipTextColumn(&p.Author, "name").Label("Author").Peek(),
+			)
+		}))},
+		{Infolist: new(infolistOf(t, func(s *article) *entries.Infolist {
+			return entries.New(entries.NewRelationshipTextEntry(&s.Author, "name").Label("Author").Peek())
 		}))},
 	}
 }

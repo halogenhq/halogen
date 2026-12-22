@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/validation/rule"
@@ -52,6 +53,8 @@ func Meetups() *Resource[models.Meetup] {
 		NavigationLabel(newsroom.Words.Label("meetups.navigation")).
 		WithoutTenantScope().
 		GloballySearchableAttributes(func(p *models.Meetup) []any { return []any{&p.Title} }).ModifyGlobalSearchQueryFunc(searchMeetups).GlobalSearchResultDetailsFunc(searchMeetupDetails).
+		// The list's columns and its calendar use the whole window.
+		MaxContentWidth(schema.WidthFull).
 		RecordTitleAttribute(func(m *models.Meetup) *string { return &m.Title }).
 		Policy(Policy[models.Meetup]{
 			Owner:   "MeetupPolicy",
@@ -217,11 +220,57 @@ func Meetups() *Resource[models.Meetup] {
 		}).
 		Infolist(meetupInfolist).
 		Table(meetupTable).
+		NavigationBadgeFunc(WeekBadge(newsroom.Words.Label("meetups.this_week"))).
+		MutateBeforeSave(closeRegistrationWithTheStart).
 		// Most meetups come back monthly, so an organiser plans the next
 		// one from this one: the same meetup a month later, without this
 		// month's slides.
 		RecordActions(action.NewRecordAction(AddSpeakers{}), action.NewRecordAction(UploadSlides{}), action.NewActionGroup(action.NewEditAction(), nextMonth(), action.NewDeleteAction())).
 		ToolbarActions(action.NewBulkAction(AddSpeakersToSelected{}), action.NewDeleteBulkAction())
+}
+
+// Registration closes as long before a meetup as it did, when an organiser
+// moves it on the calendar.
+func closeRegistrationWithTheStart(_ context.Context, data *form.FormData[models.Meetup], meetup *models.Meetup) error {
+	moved := data.Record()
+	starts, starting := data.Get(&moved.StartsAt)
+	if _, closing := data.Get(&moved.RegistrationClosesAt); !starting || closing || meetup.RegistrationClosesAt == nil {
+		return nil
+	}
+	data.Set(&moved.RegistrationClosesAt, new(meetup.RegistrationClosesAt.Add(starts.Sub(meetup.StartsAt))))
+
+	return nil
+}
+
+// WeekBadge returns the badge that counts the meetups of the next seven
+// days, which organisers and writers plan around, from today in the panel's
+// time zone, with tooltip, which each panel words in its own language: words,
+// or a catalog's label.
+func WeekBadge[T i18n.Words](tooltip T) func(ctx context.Context, user *models.User) (*schema.NavigationBadge, error) {
+	return func(ctx context.Context, _ *models.User) (*schema.NavigationBadge, error) {
+		var words string
+		switch tooltip := any(tooltip).(type) {
+		case i18n.Label:
+			words = tooltip.Message(ctx)
+		case string:
+			words = tooltip
+		}
+		return weekBadge(ctx, words)
+	}
+}
+
+func weekBadge(ctx context.Context, tooltip string) (*schema.NavigationBadge, error) {
+	zone := i18n.Timezone(ctx)
+	today := date.TodayIn(ctx, zone)
+	meetups, err := model.Query[models.Meetup]().
+		WhereGe("starts_at", today.In(zone).UTC()).
+		WhereLt("starts_at", today.AddDays(7).In(zone).UTC()).
+		Count(ctx)
+	if err != nil || meetups == 0 {
+		return nil, err
+	}
+
+	return &schema.NavigationBadge{Label: fmt.Sprint(meetups), Tooltip: &tooltip}, nil
 }
 
 // The meetup as its organisers read it: what it is and for whom, when on
@@ -237,7 +286,10 @@ func meetupInfolist(m *models.Meetup) *entries.Infolist {
 		entries.NewTextEntry(&m.Level).Labels(labelsOf(models.Levels, models.Level.Label)...),
 		entries.NewTextEntry(&m.StartsAt).Label(newsroom.Words.Label("meetups.starts")).DateTime().DateStyle(schema.DateStyleLong).Timezone(meetupZone),
 		entries.NewTextEntry(&m.EndsAt).Label(newsroom.Words.Label("meetups.ends")).Time().Timezone(meetupZone).Placeholder(newsroom.Words.Label("meetups.open_end")),
-		entries.NewRelationshipTextEntry(&m.Venue, "name").Label(newsroom.Words.Label("search.venue")).Icon(schema.IconMapPin).Placeholder(newsroom.Words.Label("meetups.online_only")),
+		entries.NewRelationshipTextEntry(&m.Venue, "name").Label(newsroom.Words.Label("search.venue")).Icon(schema.IconMapPin).Placeholder(newsroom.Words.Label("meetups.online_only")).
+			PeekFunc(func(v *models.Venue) *entries.Peek {
+				return entries.NewPeek(&v.Address, &v.City, &v.Capacity, &v.Phone)
+			}),
 		entries.NewIconEntry(&m.Online).Boolean().
 			Labels(table.ValueLabel(true, newsroom.Words.Label("meetups.streamed")), table.ValueLabel(false, newsroom.Words.Label("meetups.in_the_room_only"))),
 		entries.NewTextEntry(&m.Capacity).Numeric(0).Placeholder(newsroom.Words.Label("meetups.unlimited")),
@@ -383,6 +435,9 @@ func meetupTable(m *models.Meetup) *table.Table {
 		// Organisers look up what is on in a city, which the list shows only
 		// as the venue's name, and the meetup of a talk on its agenda.
 		Searchable(table.NewRelatedSearch(&m.Venue, "city"), table.NewRelatedSearch(&m.AgendaItems, "title")).
+		// Organisers spread the nights over the month, and drag one to the
+		// day that the venue has free.
+		Calendar(table.NewCalendar(&m.StartsAt).End(&m.EndsAt).Title(&m.Title)).
 		DefaultSortBy(table.NewNamedSort("next_occurrence", table.SortDirectionAsc).QueryFunc(nextOccurrence))
 }
 

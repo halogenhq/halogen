@@ -10,11 +10,13 @@ use crate::schema::{self, Color, Icon, IconSize, ValueColor, ValueIcon, ValueLab
 
 /// Shows the record's value of a column as an icon, as an [`IconColumn`](crate::table::IconColumn)
 /// does. `V` is the column's value type: a `bool` column shows a check or a cross with
-/// [`boolean`](Self::boolean), and any other column the icon that [`icons`](Self::icons) names for
-/// its value.
+/// [`boolean`](Self::boolean), and any other column the icon that [`icons`](Self::icons) gives its
+/// value, or without `icons`, the icon that the value names, as an
+/// [`IconPicker`](crate::form::IconPicker) stores it.
 ///
 /// ```ignore
 /// IconEntry::new(Post::published).boolean()
+/// IconEntry::new(Category::icon)
 /// IconEntry::new(Post::status).icons(Status::icons()).labels(Status::options()).icon_only()
 /// ```
 ///
@@ -195,6 +197,10 @@ impl EntrySpec for IconEntrySpec {
 
     fn base_mut(&mut self) -> &mut EntryBase {
         &mut self.entry
+    }
+
+    fn names_icon(&self) -> bool {
+        !self.builtin.boolean && self.builtin.icons.is_empty()
     }
 
     fn to_builtin(&self) -> schema::Component {

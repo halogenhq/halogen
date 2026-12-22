@@ -79,11 +79,12 @@ pub(crate) const PANEL_SEGMENTS: [&str; 26] = [
 ];
 
 // No page of a record may take one of them.
-pub(crate) const RECORD_SEGMENTS: [&str; 12] = [
+pub(crate) const RECORD_SEGMENTS: [&str; 13] = [
     "edit",
     "action-modal",
     "expansion",
     "record-view",
+    "peek",
     "columns",
     "fields",
     "actions",
@@ -977,6 +978,7 @@ fn view_routes<U: PanelUser, I: PanelId>(route: &mut Router) {
     route.without_middleware::<WriteSession>().group(|route| {
         route.get("/{resource}/{key}/expansion", resources::expansion::<U, I>);
         route.get("/{resource}/{key}/record-view", resources::record_view::<U, I>);
+        route.get("/{resource}/{key}/peek", resources::peek::<U, I>);
     });
 }
 

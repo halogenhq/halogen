@@ -2,9 +2,9 @@
 // and a user logged in elsewhere.
 
 use laravel::auth::Auth;
+use laravel::http::header;
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
-use laravel::rate_limit::TooManyAttempts;
 use laravel::session::Session;
 use laravel::validation::{InvalidInput, Rule, Rules};
 
@@ -14,6 +14,7 @@ use crate::events::{LoggedIn, dispatch_security};
 use crate::form::Wording;
 use crate::http::handlers::dashboard;
 use crate::http::middleware::panel_access;
+use crate::http::throttled_toast;
 use crate::panel::AnyPanel;
 use crate::schema::PageComponent;
 use crate::schema::props::{MultiFactorChallengeInput, MultiFactorChallengeProvider};
@@ -232,10 +233,8 @@ pub(crate) fn code_sent<U: PanelUser>(panel: &AnyPanel<U>, prepared: &Prepared) 
             .status(Status::Success)
             .send(),
         Prepared::Throttled { retry_after } => {
-            let seconds = usize::try_from(*retry_after).unwrap_or(usize::MAX).max(1);
-            Notification::new(panel.trans_choice("auth.multi_factor.challenge.code_throttled", seconds))
-                .status(Status::Warning)
-                .send()
+            throttled_toast(panel, u128::from(*retry_after))?;
+            Err(laravel::abort(429).with_header(header::RETRY_AFTER, (*retry_after).max(1)))
         }
         Prepared::Ready | Prepared::Options(_) => Ok(()),
     }
@@ -253,19 +252,10 @@ pub(crate) async fn attempt<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> lara
     let id = serde_json::to_string(&user.auth_id())?;
     match attempt_challenge(&panel.path, &id).await? {
         Ok(()) => Ok(()),
-        Err(too_many) => Err(too_many_attempts(panel, too_many)),
-    }
-}
-
-fn too_many_attempts<U: PanelUser>(panel: &AnyPanel<U>, too_many: TooManyAttempts) -> laravel::Error {
-    let seconds = too_many.retry_after().as_millis().div_ceil(1000).max(1);
-    let toast = Notification::new(panel.trans("actions.throttled.title", &[]))
-        .body(panel.trans("actions.throttled.body", &[("seconds", &seconds)]))
-        .status(Status::Danger)
-        .send();
-    match toast {
-        Ok(()) => too_many.into(),
-        Err(error) => error,
+        Err(too_many) => {
+            throttled_toast(panel, too_many.retry_after().as_millis().div_ceil(1000))?;
+            Err(too_many.into())
+        }
     }
 }
 

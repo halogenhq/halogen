@@ -5,6 +5,7 @@ import {
     type IconColumn,
     type ImageColumn,
     type ProgressColumn,
+    type SparklineColumn,
     type ResourceRecord,
     type TextColumn,
 } from '@halogenhq/core';
@@ -292,6 +293,29 @@ describe('ImageColumnCell', () => {
     });
 });
 
+describe('SparklineColumnCell', () => {
+    const views: SparklineColumn & { component: 'SparklineColumn' } = { ...base, component: 'SparklineColumn' };
+    const cell = (value: unknown, record: ResourceRecord = {}, column: Partial<SparklineColumn> = {}) =>
+        render(<ColumnCell column={{ ...views, ...column }} value={value} record={record} />).container;
+
+    it('draws a line of the values, read as the lowest, the highest and the last', () => {
+        cell([2, 1200, 5]);
+        const line = screen.getByRole('img', { name: 'Lowest 2, highest 1,200, last 5' });
+        expect(line.querySelector('polyline')?.getAttribute('points')?.split(' ')).toHaveLength(3);
+    });
+
+    it('draws a single value as a level line', () => {
+        cell([4]);
+        const points = screen.getByRole('img').querySelector('polyline')?.getAttribute('points')?.split(' ') ?? [];
+        expect(points.map((point) => point.split(',')[1])).toEqual(['29', '29']);
+    });
+
+    it('shows the placeholder without values', () => {
+        expect(cell([], {}, { placeholder: 'No views' }).textContent).toBe('No views');
+        expect(screen.queryByRole('img')).toBeNull();
+    });
+});
+
 describe('ProgressColumnCell', () => {
     const seats: ProgressColumn & { component: 'ProgressColumn' } = {
         ...base,
@@ -379,6 +403,14 @@ describe('IconColumnCell', () => {
         expect((await screen.findByRole('img', { name: 'students' })).classList, 'large by default').toContain(
             'size-5',
         );
+    });
+
+    it('draws the icon that its value names when it maps no icons, and leaves a value without one blank', async () => {
+        render(<IconColumnCell column={base} value="graduation-cap" record={{}} />);
+        expect(await screen.findByRole('img', { name: 'Graduation cap' })).toBeTruthy();
+        cleanup();
+        render(<IconColumnCell column={icons} value="graduation-cap" record={{}} />);
+        expect(screen.queryByRole('img'), 'the mapping has no icon for it').toBeNull();
     });
 
     it('draws false as a gray cross, and true as a success check, unless the column names their colors', () => {

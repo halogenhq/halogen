@@ -2,7 +2,8 @@
 // editor-in-chief and a section editor have one post open. A save of the section editor's reloads the post alone in the
 // other form, whose untouched excerpt takes the saved value while the title being typed keeps the user's; where both
 // changed the excerpt, a banner says who saved and offers the choice of the value to keep, after which the user's save
-// goes through; and a delete tells the other form that the post is gone. The scenario writes a draft for the run.
+// goes through; and a delete tells the other form that the post is gone. A title typed while the response of that reload
+// is held back stays too. Each scenario writes a draft for the run.
 import type { Browser, Page } from '@playwright/test';
 
 import { expect, openDashboard, type Role, sessionFile, test, toast } from './support';
@@ -31,16 +32,56 @@ async function save(page: Page, label = 'Save changes') {
     await landed;
 }
 
-test("another editor's save goes into the fields the user left alone", async ({ browser, run }) => {
+/** Linh and Minh, each in a browser of their own, on the edit form of a draft that Linh writes. */
+async function twoEditors(browser: Browser, draft: string) {
     const linh = await staffPage(browser, 'admin');
     await linh.goto('/admin/forge/posts/create');
-    await title(linh).fill(`Live draft ${run}`);
+    await title(linh).fill(draft);
     await linh.getByRole('button', { name: 'Create', exact: true }).click();
     await linh.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
     const edit = linh.url().split('?')[0];
     const minh = await staffPage(browser, 'editor');
     await minh.goto(edit);
     await expect(linh.getByRole('group', { name: 'Also here' }), 'the other editor is shown').toBeVisible();
+    return { linh, minh, edit };
+}
+
+test('a title typed while the record reloads stays', async ({ browser, run }) => {
+    const { linh, minh, edit } = await twoEditors(browser, `Slow reload ${run}`);
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    let answer!: () => void;
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    await linh.route(
+        (url) => url.href.split('?')[0] === edit,
+        async (route) => {
+            const only = route.request().headers()['x-inertia-partial-data']?.split(',') ?? [];
+            if (!only.includes('record')) return route.fallback();
+            const response = await route.fetch();
+            answer();
+            await released;
+            return route.fulfill({ response });
+        },
+    );
+
+    await excerpt(minh).fill('A first teaser.');
+    await save(minh, 'Lưu thay đổi');
+    await answered;
+    await title(linh).fill(`Slow reload ${run}, retitled`);
+    await expect(excerpt(linh), 'the response is held back').toHaveValue('');
+    release();
+
+    await expect(excerpt(linh), 'the untouched excerpt takes the saved value').toHaveValue('A first teaser.');
+    await expect(title(linh), 'the title typed meanwhile stays').toHaveValue(`Slow reload ${run}, retitled`);
+    await expect(linh.getByRole('button', { name: 'Review changes' }), 'nothing conflicts').toHaveCount(0);
+    await save(linh);
+    await expect(toast(linh, /saved/i).first()).toBeVisible();
+    await minh.reload();
+    await expect(title(minh)).toHaveValue(`Slow reload ${run}, retitled`);
+});
+
+test("another editor's save goes into the fields the user left alone", async ({ browser, run }) => {
+    const { linh, minh } = await twoEditors(browser, `Live draft ${run}`);
 
     // Linh retitles the post while Minh, who reads the panel in Vietnamese, writes its excerpt and saves.
     await title(linh).fill(`Live draft ${run}, retitled`);

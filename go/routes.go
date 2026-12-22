@@ -76,7 +76,7 @@ func (p *panel) routes(route *routing.Router) {
 		p.accounts.Mount(open, guest, signedIn, challenged, member, accountflows.Services{
 			Path: p.path, Login: p.loginPath(), RegistrationSlug: p.registrationSlug(), LoginField: p.loginField, Intended: p.intendedKey(),
 			Access: p.access.Check, Factors: p.factors, LoginLimit: *cmp.Or(p.loginRateLimit, &loginLimit),
-			Trans: p.trans, Throttled: p.throttled, PasswordField: p.newPasswordSchema,
+			Trans: p.trans, Throttled: p.throttled, NotifyThrottled: p.throttledToast, PasswordField: p.newPasswordSchema,
 			AfterPassword: p.afterPassword, Verification: p.account.emailVerification, Verify: p.askVerificationLink,
 			LoginFailed: p.loginFailed, LockedOut: p.lockedOut,
 			Notify: func(ctx context.Context, toast schema.Notification) { (&Notification{toast: toast}).send(ctx) },
@@ -185,6 +185,7 @@ func (p *panel) recordRoutes(route *routing.Router, pages *resourcePages) {
 	// the place of the record whose key is its name.
 	part.Get("/{record}/action-modal", handle((*resourcePages).modal)).Name("action-modal")
 	part.Get("/{record}/record-view", handle((*resourcePages).recordView)).Name("record-view")
+	part.Get("/{record}/peek", handle((*resourcePages).peek)).Name("peek")
 	part.Post("/form-state", handle((*resourcePages).formState)).Name("form-state").Middleware(precognitionThrottle)
 	route.Post("/form-actions/{action}", handle((*resourcePages).formAction)).Name("form-actions")
 	route.Post("/undo/{token}", handle((*resourcePages).undo)).Name("undo")

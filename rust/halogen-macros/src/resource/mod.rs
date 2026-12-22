@@ -495,6 +495,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
     // What the list reads, with what an import or a relationship column looks a record up by: the form's columns.
     let read_columns = with_columns(&columns, search_columns(&args, tables, &table_columns).into_iter());
     let read_columns = with_columns(&read_columns, sort_columns(model, tables, &table_columns).into_iter());
+    let read_columns = with_columns(&read_columns, shown.iter().cloned());
     let entries = declaration
         .function("infolist")
         .filter(|_| manager.is_none())

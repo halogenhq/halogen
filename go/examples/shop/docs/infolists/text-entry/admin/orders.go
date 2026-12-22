@@ -270,3 +270,14 @@ func CurrencyInfolist(o *models.Order) *entries.Infolist {
 		//#endregion infolists/text-entry/currency-name
 	)
 }
+
+// CustomerCardInfolist opens a card of the order's customer beside their name.
+func CustomerCardInfolist(o *models.Order) *entries.Infolist {
+	return entries.New(
+		//#region infolists/text-entry/peek
+		entries.NewRelationshipTextEntry(&o.Customer, "name").
+			Label("Customer").
+			Peek(),
+		//#endregion infolists/text-entry/peek
+	)
+}

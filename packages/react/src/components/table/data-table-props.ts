@@ -1,5 +1,6 @@
 import type {
     ActionItem,
+    BoardColumnRecords,
     BulkActionNames,
     FilterIndicator,
     RecordAbilities,
@@ -67,6 +68,7 @@ export type DataTableProps = {
     headerActions?: ActionItem[];
     query: TableQuery;
     groups?: RecordGroup[] | null;
+    boardColumns?: BoardColumnRecords[] | null;
     summaries?: FooterSummaries | null;
     filterIndicators?: Record<string, FilterIndicator[]> | null;
     // Arrives as a deferred prop.

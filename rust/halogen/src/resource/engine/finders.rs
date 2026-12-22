@@ -91,8 +91,33 @@ pub fn record_links<'a, U: PanelUser>(
     })
 }
 
+/// For each of `keys`, the URL that answers a peek at its record, when [`viewable_records`] gives it.
+pub fn peek_links<'a, U: PanelUser>(
+    engine: Box<dyn ResourceEngine + 'a>,
+    declares_view: bool,
+    keys: &'a [Value],
+) -> BoxFuture<'a, Vec<Option<String>>> {
+    Box::pin(async move {
+        let (facts, slug) = (engine.query()?.model().record().clone(), engine.slug().to_owned());
+        let records = viewable_records(engine, declares_view, keys).await?;
+        let mut links = HashMap::new();
+        for record in records.iter().flatten() {
+            let route_key = facts.route_key_of(record)?;
+            let page = crate::resource_url::current_url::<U, str>(ResourcePage::View(&route_key), &slug, false)?;
+            if let Some(key) = facts.key_text(&facts.key_of(record)?) {
+                links.insert(key, format!("{page}/peek"));
+            }
+        }
+        Ok(keys
+            .iter()
+            .map(|key| links.get(&facts.key_text(key)?).cloned())
+            .collect())
+    })
+}
+
 /// For each of `keys`, JSON values of the model's key, its record of the viewer's scope when the policy's `view`
-/// allows it, or `update` for a policy without `view`, as one `in (..)` query reads them.
+/// allows it, or `update` for a policy without `view`, as one `in (..)` query reads them. A key that `keys` repeats
+/// gives its record once.
 pub fn viewable_records<'a>(
     engine: Box<dyn ResourceEngine + 'a>,
     declares_view: bool,

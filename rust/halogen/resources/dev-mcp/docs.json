@@ -1444,7 +1444,7 @@
     {
      "depth": 2,
      "heading": "Fields",
-     "markdown": "- Collect [text, numbers and codes](text-input.md).\n- Choose from a [list](select.md) or find [related records](relationship-select.md).\n- Show [all choices together](checkbox-list.md) or edit a [boolean](toggle.md).\n- Pick [dates and times](date-time-picker.md), [ranges and colors](slider.md).\n- [Upload files](file-upload.md) or [edit formatted content and code](rich-editor.md).\n- Store [tags and key-value pairs](tags-input.md) or [repeat forms and blocks](repeater.md)."
+     "markdown": "- Collect [text, numbers and codes](text-input.md).\n- Choose from a [list](select.md) or find [related records](relationship-select.md).\n- Show [all choices together](checkbox-list.md) or edit a [boolean](toggle.md).\n- Pick [dates and times](date-time-picker.md), [ranges, colors and icons](slider.md).\n- [Upload files](file-upload.md) or [edit formatted content and code](rich-editor.md).\n- Store [tags and key-value pairs](tags-input.md) or [repeat forms and blocks](repeater.md)."
     },
     {
      "depth": 2,
@@ -1862,12 +1862,12 @@
   },
   {
    "page": "forms/slider",
-   "title": "Slider and ColorPicker",
+   "title": "Slider, ColorPicker and IconPicker",
    "sections": [
     {
      "depth": 1,
-     "heading": "Slider and ColorPicker",
-     "markdown": "Choose a number, a range or a CSS color.\n\nUse a slider for a bounded quantity and a picker for a stored color."
+     "heading": "Slider, ColorPicker and IconPicker",
+     "markdown": "Choose a number, a range, a CSS color or an icon.\n\nUse a slider for a bounded quantity and a picker for a stored color or icon."
     },
     {
      "depth": 2,
@@ -1878,6 +1878,11 @@
      "depth": 2,
      "heading": "ColorPicker",
      "markdown": "`ColorPicker` writes CSS color text to a string column.\n\n```rs title=\"src/admin/resources/categories.rs\" preview=\"The Headphones category shows #1d4ed8 beside a blue swatch in Color.\"\nuse halogen::form::{ColorPicker, Derive, Form, TextInput};\nuse halogen::table::{ColorColumn, Table, TextColumn};\n\nuse crate::models::{Category, CategoryPolicy};\n\n/// The palette of the store's theme, which every shelf's accent comes from.\nconst PALETTE: [&str; 6] = [\n    \"#1d4ed8\", \"#0891b2\", \"#7c3aed\", \"#16a34a\", \"#ea580c\", \"#db2777\",\n];\n\n#[halogen::resource(\n    model = Category,\n    policy = CategoryPolicy,\n    simple,\n    record_title_attribute = Category::name\n)]\nimpl halogen::ResourceHooks for CategoryResource {\n    fn form(form: Form<Category>) -> Form<Category> {\n        form.components((\n            TextInput::new(Category::name).required().max_length(255),\n            TextInput::new(Category::slug)\n                .derive_from(Category::name, Derive::Slug)\n                .required()\n                .unique(),\n            ColorPicker::new(Category::color)\n                .swatches(PALETTE)\n                .helper_text(\"The shelf's accent on the store.\"),\n        ))\n    }\n\n    fn table(table: Table<Category>) -> Table<Category> {\n        table.columns((\n            TextColumn::new(Category::name).searchable(),\n            ColorColumn::new(Category::color).label(\"Accent\"),\n        ))\n    }\n}\n```\n\n| Option | Rust | Go | Does |\n|---|---|---|---|\n| Notation | `format` | `Format` | Choose a representation in place of hexadecimal. |\n| Opacity | `alpha` | `Alpha` | Allow an alpha channel. |\n| Palette | `swatches` | `Swatches` | Show suggested colors. |\n\n<details>\n<summary>Formats, swatches and initial color</summary>\n\n```rs title=\"src/admin/resources/categories.rs\"\n// The store's theme mixes its accents in OKLCH.\nColorPicker::new(Category::color).format(ColorFormat::Oklch),\n```\n\n```rs title=\"src/admin/resources/categories.rs\"\nColorPicker::new(Category::color).swatches([\"#1d4ed8\", \"#16a34a\", \"#ea580c\"]),\n```\n\n```rs title=\"src/admin/resources/categories.rs\" preview=\"Color starts with #1d4ed8 and a blue swatch on Create.\"\nColorPicker::new(Category::color).default(\"#1d4ed8\"),\n```\n\n</details>"
+    },
+    {
+     "depth": 2,
+     "heading": "IconPicker",
+     "markdown": "`IconPicker` writes an icon's name to a string column. An [icon column](../tables/icon-column.md#icon-column) or an [icon entry](../infolists/icon-entry.md#icon-entry) without a mapping draws it.\n\n```rs title=\"src/admin/resources/categories.rs\" preview=\"The Headphones category shows a headphones icon beside its name in Icon.\"\nuse halogen::form::{Form, IconPicker, TextInput};\nuse halogen::table::{IconColumn, Table, TextColumn};\n\nuse crate::models::{Category, CategoryPolicy};\n\n#[halogen::resource(\n    model = Category,\n    policy = CategoryPolicy,\n    simple,\n    record_title_attribute = Category::name\n)]\nimpl halogen::ResourceHooks for CategoryResource {\n    fn form(form: Form<Category>) -> Form<Category> {\n        form.components((\n            TextInput::new(Category::name).required().max_length(255),\n            TextInput::new(Category::slug).required().unique(),\n            IconPicker::new(Category::icon)\n                .helper_text(\"The shelf's icon in the store's menu.\"),\n        ))\n    }\n\n    fn table(table: Table<Category>) -> Table<Category> {\n        table.columns((\n            IconColumn::new(Category::icon),\n            TextColumn::new(Category::name).searchable(),\n        ))\n    }\n}\n```\n\nThe user searches the panel's [icon sets](../panels/branding.md#icon-sets), then [Lucide](https://lucide.dev/icons/), by the words of an icon's name. The server rejects a name that neither draws.\n\n| Option | Rust | Go | Does |\n|---|---|---|---|\n| Choices | `only` | `Only` | Offer these icons in this order and reject any other. |\n\n```rs title=\"src/admin/resources/categories.rs\"\nIconPicker::new(Category::icon).only([\n    Icon::Headphones,\n    Icon::Speaker,\n    Icon::Watch,\n    Icon::Camera,\n]),\n```"
     }
    ]
   },
@@ -2288,6 +2293,58 @@
    ]
   },
   {
+   "page": "tables/board",
+   "title": "Board",
+   "sections": [
+    {
+     "depth": 1,
+     "heading": "Board",
+     "markdown": "Show records as cards in columns by status or relation, and move them by dragging.\n\nGive the warehouse a board of orders by status beside the list. Users pick **Board** under **View**, and saved views remember it.\n\n```rs title=\"src/admin/resources/orders.rs\"\nuse halogen::form::{Form, Select};\nuse halogen::table::{Board, Table, TextColumn};\nuse halogen::{HasColor, HasIcon};\n\nuse crate::models::{Order, OrderPolicy, OrderStatus};\n\n#[halogen::resource(\n    model = Order,\n    policy = OrderPolicy,\n    record_title_attribute = Order::number\n)]\nimpl halogen::ResourceHooks for OrderResource {\n    fn form(form: Form<Order>) -> Form<Order> {\n        form.components((Select::new(Order::status).enum_options().required(),))\n    }\n\n    fn table(table: Table<Order>) -> Table<Order> {\n        table\n            .columns((\n                TextColumn::new(Order::number).card_title(),\n                TextColumn::new(Order::shipping_country).card_badge(),\n                TextColumn::new(Order::total).money(\"USD\").card_meta(),\n            ))\n            .board(\n                Board::new(Order::status)\n                    .colors(OrderStatus::colors())\n                    .icons(OrderStatus::icons()),\n            )\n    }\n}\n```\n\n| Option | Rust | Go | Does |\n|---|---|---|---|\n| Column | `Board::new` | `NewBoard` | Group by a text, number or enum column. |\n| Relation | `Board::relationship` | `Relationship` | Show a column for each of the first 50 related records the user may list. |\n| Columns | `columns` | `Columns` | Choose the values and their order. |\n| Look | `colors`, `icons` | `Colors`, `Icons` | Color a column's heading and give it an icon. |\n| Move rule | `can_move_with` | `CanMoveFunc` | Allow or refuse a move between two values. |\n\nCards use the table's [card roles](column-basics.md#cards). Search, filters and tabs narrow every column. Each column counts its records and loads more as it scrolls. A nullable column starts with the records that have no value."
+    },
+    {
+     "depth": 2,
+     "heading": "Choose the columns",
+     "markdown": "Every value of the enum gets a column by default. Records with any other value stay off the board.\n\n```rs title=\"src/admin/resources/orders.rs\"\ntable.board(Board::new(Order::status).columns([\n    OrderStatus::Pending,\n    OrderStatus::Processing,\n    OrderStatus::Shipped,\n]))\n```\n\nUse a relation to get a column for each category.\n\n```rs title=\"src/admin/resources/products.rs\"\ntable.board(Board::relationship(Product::category_id, Category::name))\n```"
+    },
+    {
+     "depth": 2,
+     "heading": "Move cards",
+     "markdown": "A move saves through the form's field of the same name, as an [editable cell](editable-cells.md) does. The form needs that field. The server checks the policy's `update` ability, the field's access and rules, and the record's version. A refused card goes back and the user reads why.\n\nUsers drag a card, or focus its handle and use the keyboard: Space picks it up, the arrow keys move it, Space drops it and Escape puts it back.\n\nRefuse some moves with a rule. It runs after the policy, on the locked record, and also covers a select column of the same attribute. The edit form doesn’t ask it, so keep a rule that must always hold in the policy.\n\n```rs title=\"src/admin/resources/orders.rs\"\nuse halogen::table::{Board, Table};\nuse laravel::auth::Access;\n\nuse crate::models::{Order, OrderStatus, User};\n\nfn table(table: Table<Order>) -> Table<Order> {\n    table.board(Board::new(Order::status).can_move_with(\n        |_order: &Order, from, _to, user: &User| match from {\n            OrderStatus::Delivered if !user.is_admin() => {\n                Access::deny(\"Only an admin reopens a delivered order.\")\n            }\n            _ => Access::allow(),\n        },\n    ))\n}\n```"
+    },
+    {
+     "depth": 2,
+     "heading": "Order cards in a column",
+     "markdown": "Cards follow the list's sort. In a [reorderable](reordering.md) table, users also drag a card up or down its column while the list is in its own order. Such a board needs a column for every value."
+    }
+   ]
+  },
+  {
+   "page": "tables/calendar",
+   "title": "Calendar",
+   "sections": [
+    {
+     "depth": 1,
+     "heading": "Calendar",
+     "markdown": "Show records by month, week, day or as an agenda, and move them by dragging.\n\nPlan each order's shipment on a calendar beside the list. Users pick **Calendar** under **View**, and saved views remember it.\n\n```rs title=\"src/admin/resources/orders.rs\"\nuse halogen::form::{DateTimePicker, Form};\nuse halogen::table::{Calendar, Table, TextColumn};\n\nuse crate::models::{Order, OrderPolicy};\n\n#[halogen::resource(\n    model = Order,\n    policy = OrderPolicy,\n    record_title_attribute = Order::number\n)]\nimpl halogen::ResourceHooks for OrderResource {\n    fn form(form: Form<Order>) -> Form<Order> {\n        form.components((DateTimePicker::new(Order::shipped_at),))\n    }\n\n    fn table(table: Table<Order>) -> Table<Order> {\n        table\n            .columns((\n                TextColumn::new(Order::number),\n                TextColumn::new(Order::shipped_at).date_time(),\n            ))\n            .calendar(Calendar::new(Order::shipped_at))\n    }\n}\n```\n\n| Option | Rust | Go | Does |\n|---|---|---|---|\n| Start | `Calendar::new` | `NewCalendar` | Place a record by a column of dates, wall times or timestamps. |\n| End | `end` | `End` | Show how long a record takes. The column holds the same kind of value as the start. |\n| Title | `title` | `Title` | Name records by a column other than the resource's record title. |\n| First view | `default_view` | `DefaultView` | Open on the week, the day or the agenda. |\n| No moves | `without_moves` | `WithoutMoves` | Keep every record in its place. |\n\nSearch, filters and tabs narrow the calendar. The list reads only the records of the visible days, up to the table's `max_selectable_records`, and says when there are more. A record without a start stays off the calendar. A record whose end is a date takes that whole day.\n\nTimestamps follow the user's [time zone](../panels/languages.md). The calendar can't be combined with cursor pagination or infinite scrolling.\n\nThe address keeps the view and the date, as in `?layout=calendar&calendar=week&date=2026-12-24`. Link to a day with it."
+    },
+    {
+     "depth": 2,
+     "heading": "Move and resize records",
+     "markdown": "Users drag a record to another time or drag its end to make it longer. From the keyboard, Space picks up the focused record, the arrow keys move it, Shift with the arrow keys changes its end, Space drops it and Escape puts it back.\n\nA move saves the start and the end through the form's fields of the same names, as an [editable cell](editable-cells.md) does. The form needs those fields. The server checks the policy's `update` ability, the fields' access and rules, the record's version and that the end follows the start. A refused record goes back and the user reads why.\n\nKeep records in place when the date is a fact, such as when an order was placed.\n\n```rs title=\"src/admin/resources/orders.rs\"\ntable.calendar(\n    Calendar::new(Order::placed_at)\n        .default_view(CalendarView::Week)\n        .without_moves(),\n)\n```"
+    },
+    {
+     "depth": 2,
+     "heading": "Open and create records",
+     "markdown": "Clicking a record opens what a row's click does. Selecting a day or a range of hours opens the create page with the start and the end filled in. Users who can't create records can't select."
+    },
+    {
+     "depth": 2,
+     "heading": "Put a calendar on a dashboard",
+     "markdown": "A calendar widget shows a resource's calendar over the records the user may list. The table must offer one.\n\n```rs title=\"src/admin/widgets/shipments.rs\"\nuse halogen::widgets::{CalendarView, CalendarWidget, Context, Widget};\n\nuse crate::models::User;\n\n/// The month's shipments, day by day.\n#[derive(Widget)]\npub struct Shipments;\n\nimpl Widget for Shipments {\n    type User = User;\n    type Filters = ();\n    type Content = CalendarWidget<OrderResource>;\n\n    const HEADING: Option<&'static str> = Some(\"Shipments\");\n\n    async fn content(\n        _context: &Context<'_, Self>,\n    ) -> laravel::Result<CalendarWidget<OrderResource>> {\n        Ok(CalendarWidget::new().view(CalendarView::Agenda))\n    }\n}\n```\n\nNarrow it with `query_with` and `filter`, as a [table widget](../widgets/dashboards.md#table-widgets)."
+    }
+   ]
+  },
+  {
    "page": "tables/reordering",
    "title": "Reordering",
    "sections": [
@@ -2356,7 +2413,7 @@
     {
      "depth": 2,
      "heading": "Options",
-     "markdown": "| Option | Rust | Go | Does |\n|---|---|---|---|\n| Heading | `label` | `Label` | Replace the label derived from the field name. |\n| Header help | `header_tooltip`, `wrap_header` | `HeaderTooltip`, `WrapHeader` | Explain a heading on hover or wrap it across lines. |\n| Order | `sortable`, `sort_nulls` | `Sortable`, `SortNulls` | Sort from the header. Nulls come last in both directions unless you put them first. |\n| Search | `searchable` | `Searchable` | Include the values in [search](search.md). |\n| User choice | `toggleable`, `toggleable_hidden_by_default` | `Toggleable`, `ToggleableHiddenByDefault` | Let users hide the column or opt into one that starts hidden. |\n| Access | `visible_for`, `hidden` | `VisibleFor`, `Hidden` | Require a policy ability or omit the column entirely. |\n| Container width | `visible_from` | `VisibleFrom` | Show the column from a chosen container size up. |\n| Alignment | `alignment`, `vertical_alignment` | `Alignment`, `VerticalAlignment` | Align the header and values horizontally and position values vertically. |\n| Space | `width`, `grow` | `Width`, `Grow` | Set a CSS width or take the space other columns leave. |\n| Card roles | `card_title`, `card_description`, `card_badge`, `card_meta` | `CardTitle`, `CardDescription`, `CardBadge`, `CardMeta` | Choose the heading, second line, badge and facts at the foot. |\n| Cell link | `url_with`, `open_url_in_new_tab` | `URLFunc`, `OpenURLInNewTab` | Link a text or icon cell per record and optionally open another tab. |\n| Related record | `url_to_related` | `URLToRelated` | Link a relationship’s text to the related resource. |"
+     "markdown": "| Option | Rust | Go | Does |\n|---|---|---|---|\n| Heading | `label` | `Label` | Replace the label derived from the field name. |\n| Header help | `header_tooltip`, `wrap_header` | `HeaderTooltip`, `WrapHeader` | Explain a heading on hover or wrap it across lines. |\n| Order | `sortable`, `sort_nulls` | `Sortable`, `SortNulls` | Sort from the header. Nulls come last in both directions unless you put them first. |\n| Search | `searchable` | `Searchable` | Include the values in [search](search.md). |\n| User choice | `toggleable`, `toggleable_hidden_by_default` | `Toggleable`, `ToggleableHiddenByDefault` | Let users hide the column or opt into one that starts hidden. |\n| Access | `visible_for`, `hidden` | `VisibleFor`, `Hidden` | Require a policy ability or omit the column entirely. |\n| Container width | `visible_from` | `VisibleFrom` | Show the column from a chosen container size up. |\n| Alignment | `alignment`, `vertical_alignment` | `Alignment`, `VerticalAlignment` | Align the header and values horizontally and position values vertically. |\n| Space | `width`, `grow` | `Width`, `Grow` | Set a CSS width or take the space other columns leave. |\n| Card roles | `card_title`, `card_description`, `card_badge`, `card_meta` | `CardTitle`, `CardDescription`, `CardBadge`, `CardMeta` | Choose the heading, second line, badge and facts at the foot. |\n| Cell link | `url_with`, `open_url_in_new_tab` | `URLFunc`, `OpenURLInNewTab` | Link a text or icon cell per record and optionally open another tab. |\n| Related record | `url_to_related` | `URLToRelated` | Link a relationship’s text to the related resource. |\n| Related card | `peek`, `peek_with` | `Peek`, `PeekFunc` | Show more of a related record in a card beside its text. |"
     },
     {
      "depth": 3,
@@ -2387,6 +2444,11 @@
      "depth": 3,
      "heading": "Link a related record",
      "markdown": "Use a relationship to one record with a registered resource. For a belongs-to relationship, the foreign key must hold its primary key.\n\n```rs\nTextColumn::relationship(Order::customer, Customer::name).url_to_related(),\n```"
+    },
+    {
+     "depth": 3,
+     "heading": "Peek at a related record",
+     "markdown": "A card shows what the reader would otherwise open the related page for. Resting the pointer or the keyboard’s focus on the value opens it, and so does pressing the value or, beside a link, its button.\n\n```rs\nTextColumn::relationship(Order::customer, Customer::name).peek_with(\n    |customer| {\n        customer\n            .entry(Customer::email)\n            .entry(Customer::phone)\n            .entry(Customer::country)\n    },\n),\n```\n\nThe card draws entries of the [infolist](../infolists/index.md) on the related resource, with their labels and access. `peek` takes those outside [lazy sections](../infolists/index.md), and `peek_with` names them in order: a field, a `relationship` or a `named` computed entry.\n\nIt loads as it first opens and stays until the page’s data changes. The related policy’s `view` and query scope decide each card, so a reader without access sees the text alone."
     }
    ]
   },
@@ -2514,17 +2576,17 @@
   },
   {
    "page": "tables/icon-column",
-   "title": "IconColumn, ImageColumn, ColorColumn and ProgressColumn",
+   "title": "IconColumn, ImageColumn, ColorColumn, ProgressColumn and SparklineColumn",
    "sections": [
     {
      "depth": 1,
-     "heading": "IconColumn, ImageColumn, ColorColumn and ProgressColumn",
-     "markdown": "Show values as icons, images, color swatches or progress bars.\n\nPair a familiar status icon with a readable label.\n\n```rs title=\"src/admin/resources/orders.rs\" preview=\"A list of orders: each number beside its status as a colored icon, a truck, a package and a clock.\"\nuse halogen::form::{Form, TextInput};\nuse halogen::table::{IconColumn, Table, TextColumn};\nuse halogen::{HasColor, HasIcon};\n\nuse crate::models::{Order, OrderPolicy, OrderStatus};\n\n#[halogen::resource(\n    model = Order,\n    policy = OrderPolicy,\n    record_title_attribute = Order::number\n)]\nimpl halogen::ResourceHooks for OrderResource {\n    fn form(form: Form<Order>) -> Form<Order> {\n        form.components((TextInput::new(Order::number).required().max_length(20),))\n    }\n\n    fn table(table: Table<Order>) -> Table<Order> {\n        table.columns((\n            TextColumn::new(Order::number).searchable(),\n            IconColumn::new(Order::status)\n                .icons(OrderStatus::icons())\n                .colors(OrderStatus::colors()),\n        ))\n    }\n}\n```"
+     "heading": "IconColumn, ImageColumn, ColorColumn, ProgressColumn and SparklineColumn",
+     "markdown": "Show values as icons, images, color swatches, progress bars or sparklines.\n\nPair a familiar status icon with a readable label.\n\n```rs title=\"src/admin/resources/orders.rs\" preview=\"A list of orders: each number beside its status as a colored icon, a truck, a package and a clock.\"\nuse halogen::form::{Form, TextInput};\nuse halogen::table::{IconColumn, Table, TextColumn};\nuse halogen::{HasColor, HasIcon};\n\nuse crate::models::{Order, OrderPolicy, OrderStatus};\n\n#[halogen::resource(\n    model = Order,\n    policy = OrderPolicy,\n    record_title_attribute = Order::number\n)]\nimpl halogen::ResourceHooks for OrderResource {\n    fn form(form: Form<Order>) -> Form<Order> {\n        form.components((TextInput::new(Order::number).required().max_length(20),))\n    }\n\n    fn table(table: Table<Order>) -> Table<Order> {\n        table.columns((\n            TextColumn::new(Order::number).searchable(),\n            IconColumn::new(Order::status)\n                .icons(OrderStatus::icons())\n                .colors(OrderStatus::colors()),\n        ))\n    }\n}\n```"
     },
     {
      "depth": 2,
      "heading": "IconColumn",
-     "markdown": "| Option | Rust | Go | Does |\n|---|---|---|---|\n| Mapping | `icons`, `colors`, `labels` | `Icons`, `Colors`, `Labels` | Choose an icon, color and accessible name per value. |\n| Presentation | `icon_only`, `size` | `IconOnly`, `Size` | Keep the label on hover and focus or adjust the icon size. |\n| Boolean | `boolean`, `true_icon`, `false_icon`, `true_color`, `false_color` | `Boolean`, `TrueIcon`, `FalseIcon`, `TrueColor`, `FalseColor` | Start with a check and a cross or customize either state. |\n| Per record | `icon_with`, `color_with`, `tooltip_with` | `IconFunc`, `ColorFunc`, `TooltipFunc` | Choose the icon, color or help from the whole record. |\n| List | `IconColumn::list`, `wrap` | `NewIconColumn`, `Wrap` | Map each item to an icon and allow wrapping. |\n| Relationship | `IconColumn::exists` | `NewExistsIconColumn` | Show whether a related record exists. |\n\nSee [Column basics](column-basics.md) for header, sort and link options.\n\n```rs preview=\"A Status column with a truck for Shipped, a package for Processing and a clock for Pending.\"\nIconColumn::new(Order::status).icons([\n    (OrderStatus::Pending, Icon::Clock),\n    (OrderStatus::Shipped, Icon::Truck),\n    (OrderStatus::Processing, Icon::Package),\n]),\n```\n\n```rs preview=\"A Status column with an amber clock for Pending and a truck and package in the text color.\"\nIconColumn::new(Order::status)\n    .icons(OrderStatus::icons())\n    .colors([(OrderStatus::Pending, Color::Warning)]),\n```\n\n```rs preview=\"A Status column of small icons in the text color: a truck, a package and a clock.\"\nIconColumn::new(Order::status)\n    .icons(OrderStatus::icons())\n    .size(IconSize::Small),\n```"
+     "markdown": "| Option | Rust | Go | Does |\n|---|---|---|---|\n| Mapping | `icons`, `colors`, `labels` | `Icons`, `Colors`, `Labels` | Choose an icon, color and accessible name per value. |\n| Presentation | `icon_only`, `size` | `IconOnly`, `Size` | Keep the label on hover and focus or adjust the icon size. |\n| Boolean | `boolean`, `true_icon`, `false_icon`, `true_color`, `false_color` | `Boolean`, `TrueIcon`, `FalseIcon`, `TrueColor`, `FalseColor` | Start with a check and a cross or customize either state. |\n| Per record | `icon_with`, `color_with`, `tooltip_with` | `IconFunc`, `ColorFunc`, `TooltipFunc` | Choose the icon, color or help from the whole record. |\n| List | `IconColumn::list`, `wrap` | `NewIconColumn`, `Wrap` | Map each item to an icon and allow wrapping. |\n| Relationship | `IconColumn::exists` | `NewExistsIconColumn` | Show whether a related record exists. |\n\nA text column without a mapping shows the icon that its value names, as an [icon picker](../forms/slider.md#icon-picker) stores it.\n\nSee [Column basics](column-basics.md) for header, sort and link options.\n\n```rs preview=\"A Status column with a truck for Shipped, a package for Processing and a clock for Pending.\"\nIconColumn::new(Order::status).icons([\n    (OrderStatus::Pending, Icon::Clock),\n    (OrderStatus::Shipped, Icon::Truck),\n    (OrderStatus::Processing, Icon::Package),\n]),\n```\n\n```rs preview=\"A Status column with an amber clock for Pending and a truck and package in the text color.\"\nIconColumn::new(Order::status)\n    .icons(OrderStatus::icons())\n    .colors([(OrderStatus::Pending, Color::Warning)]),\n```\n\n```rs preview=\"A Status column of small icons in the text color: a truck, a package and a clock.\"\nIconColumn::new(Order::status)\n    .icons(OrderStatus::icons())\n    .size(IconSize::Small),\n```"
     },
     {
      "depth": 3,
@@ -2585,6 +2647,21 @@
      "depth": 3,
      "heading": "Measure related records",
      "markdown": "```rs preview=\"Customers with a Loyalty column: 7 of 10 for Ethan Carter and 1 of 10 for Poppy Turner, each beside its bar.\"\nProgressColumn::count(Customer::orders)\n    .label(\"Loyalty\")\n    .max_value(10),\n```\n\n```rs\nProgressColumn::sum(Customer::orders, Order::total)\n    .label(\"Spent\")\n    .max_value(1_000.0),\n```"
+    },
+    {
+     "depth": 2,
+     "heading": "SparklineColumn",
+     "markdown": "Draw how a record’s related records come in, or any list of numbers, as a line without axes. Screen readers hear the lowest, the highest and the last value.\n\n```rs title=\"src/admin/resources/customers.rs\" preview=\"Customers beside a line of their orders per month: several peaks for Ethan Carter, and one at the end for Poppy Turner.\"\nfn table(table: Table<Customer>) -> Table<Customer> {\n    use halogen::table::SparklineColumn;\n    use halogen::widgets::Interval;\n\n    table.columns((\n        TextColumn::new(Customer::name),\n        SparklineColumn::trend(Customer::orders, Order::placed_at)\n            .per(Interval::Month)\n            .last(12)\n            .label(\"Orders per month\"),\n    ))\n}\n```\n\n| Option | Rust | Go | Does |\n|---|---|---|---|\n| Source | `SparklineColumn::trend`, `SparklineColumn::loaded` | `NewSparklineColumn`, `NewLoadedSparklineColumn` | Bucket related records by a date, or load the numbers by key. |\n| Value | `count`, `sum`, `avg`, `min`, `max` | `Count`, `Sum`, `Avg`, `Min`, `Max` | Compute each bucket. A count is the default. |\n| Buckets | `per`, `last` | `Per`, `Last` | Set the interval and how many buckets to draw, the current one included. The default is the last 30 days. |\n| Color | `color` | `Color` | Replace the primary color. |\n| Missing value | `placeholder` | `Placeholder` | Show text for a record without numbers. |"
+    },
+    {
+     "depth": 3,
+     "heading": "Draw related records over time",
+     "markdown": "One query reads the values of every record on the page. Buckets follow UTC, a week starts on Monday and a bucket without records is 0. Records in the trash stay out. The list can't sort or search the column, and an export leaves it out.\n\nA table takes one trend of a relationship by a date, since the column is named after both, as `orders_trend_placed_at`.\n\n```rs\nSparklineColumn::trend(Customer::orders, Order::placed_at)\n    .sum(Order::total)\n    .per(Interval::Month)\n    .last(12)\n    .label(\"Spent per month\"),\n```"
+    },
+    {
+     "depth": 3,
+     "heading": "Load the numbers from a service",
+     "markdown": "The loader takes the page’s keys and returns the numbers of each, in the order of time, as [`TextColumn` loads a value](relationship-columns.md#textcolumnloaded). The cells show a placeholder until the numbers arrive.\n\n```rs\nSparklineColumn::loaded(\"views\", |product: &Product| product.id, daily_views)\n    .placeholder(\"No visits yet\"),\n```"
     }
    ]
   },
@@ -2762,7 +2839,7 @@
     {
      "depth": 2,
      "heading": "Choose an entry",
-     "markdown": "Start with [Entry basics](entry-basics.md) for layout, access and actions.\n\n- [TextEntry](text-entry.md) formats amounts, dates and lists, including values from related records.\n- Use an [icon](icon-entry.md#icon-entry) for status, a [photo](icon-entry.md#image-entry) for a product, a [swatch](icon-entry.md#color-entry) for a color or a [bar](icon-entry.md#progress-entry) for stock against capacity.\n- Show [source code](icon-entry.md#code-entry) when the text itself matters. Use [key-value pairs](icon-entry.md#key-value-entry) for specifications.\n- [RepeatableEntry](repeatable-entry.md) gives each order or address its own card or table row."
+     "markdown": "Start with [Entry basics](entry-basics.md) for layout, access and actions.\n\n- [TextEntry](text-entry.md) formats amounts, dates and lists, including values from related records.\n- Use an [icon](icon-entry.md#icon-entry) for status, a [photo](icon-entry.md#image-entry) for a product, a [swatch](icon-entry.md#color-entry) for a color, a [bar](icon-entry.md#progress-entry) for stock against capacity or a [sparkline](icon-entry.md#sparkline-entry) for orders over time.\n- Show [source code](icon-entry.md#code-entry) when the text itself matters. Use [key-value pairs](icon-entry.md#key-value-entry) for specifications.\n- [RepeatableEntry](repeatable-entry.md) gives each order or address its own card or table row."
     }
    ]
   },
@@ -2873,6 +2950,11 @@
     },
     {
      "depth": 3,
+     "heading": "Peek at the record",
+     "markdown": "Open the related record’s infolist in a card beside its value. The card follows the rules of a [column’s peek](../tables/column-basics.md#peek), and `peek_with` chooses its entries.\n\n```rs title=\"src/admin/resources/orders.rs\"\nTextEntry::relationship(Order::customer, Customer::name)\n    .label(\"Customer\")\n    .peek(),\n```"
+    },
+    {
+     "depth": 3,
      "heading": "Summarize related records",
      "markdown": "With no values, the sum is zero and the average is empty.\n\n```rs title=\"src/admin/resources/orders.rs\"\nuse halogen::entries::{Infolist, TextEntry};\n\nuse crate::models::{Order, OrderItem};\n\nfn infolist(infolist: Infolist<Order>) -> Infolist<Order> {\n    infolist.components((\n        TextEntry::count(Order::items).label(\"Order lines\"),\n        TextEntry::sum(Order::items, OrderItem::quantity).label(\"Units\"),\n        TextEntry::avg(Order::items, OrderItem::unit_price)\n            .label(\"Average line price\")\n            .money(\"USD\"),\n        TextEntry::exists(Order::items).label(\"Has items\"),\n    ))\n}\n```"
     },
@@ -2890,17 +2972,17 @@
   },
   {
    "page": "infolists/icon-entry",
-   "title": "Icon, image, color, progress, code and key-value entries",
+   "title": "Icon, image, color, progress, sparkline, code and key-value entries",
    "sections": [
     {
      "depth": 1,
-     "heading": "Icon, image, color, progress, code and key-value entries",
-     "markdown": "Present a status, photo gallery, palette, target, source listing or specification table on a record.\n\nThese entries share the options in [Entry basics](entry-basics.md)."
+     "heading": "Icon, image, color, progress, sparkline, code and key-value entries",
+     "markdown": "Present a status, photo gallery, palette, target, trend, source listing or specification table on a record.\n\nThese entries share the options in [Entry basics](entry-basics.md)."
     },
     {
      "depth": 2,
      "heading": "IconEntry",
-     "markdown": "`IconEntry` pairs a symbol with its meaning.\n\n```rs title=\"src/admin/resources/products.rs\" preview=\"Green checks accompany Active and On the home page.\"\nuse halogen::entries::{IconEntry, Infolist};\nuse halogen::{HasColor, HasIcon, HasOptions};\n\nuse crate::models::{Product, ProductStatus};\n\npub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {\n    infolist.components((\n        IconEntry::new(Product::status)\n            .icons(ProductStatus::icons())\n            .colors(ProductStatus::colors())\n            .labels(ProductStatus::options()),\n        IconEntry::new(Product::featured)\n            .boolean()\n            .labels([(true, \"On the home page\"), (false, \"Not featured\")]),\n    ))\n}\n```\n\n| Option | Rust | Go | Does |\n|---|---|---|---|\n| Boolean | `boolean` | `Boolean` | Shows a check for **Yes** and a cross for **No**. |\n| Symbols | `true_icon`, `false_icon` | `TrueIcon`, `FalseIcon` | Enables boolean display and replaces either symbol. |\n| Tones | `true_color`, `false_color` | `TrueColor`, `FalseColor` | Enables boolean display and replaces success or gray. |\n| Values | `icons`, `colors`, `labels` | `Icons`, `Colors`, `Labels` | Maps each value to a symbol, color and accessible name. |\n| Compact | `icon_only` | `IconOnly` | Shows the name on hover and focus. |\n| Size | `size` | `Size` | Changes the default large icon. |\n| Wrapping | `wrap` | `Wrap` | Allows a list to span lines. |"
+     "markdown": "`IconEntry` pairs a symbol with its meaning.\n\n```rs title=\"src/admin/resources/products.rs\" preview=\"Green checks accompany Active and On the home page.\"\nuse halogen::entries::{IconEntry, Infolist};\nuse halogen::{HasColor, HasIcon, HasOptions};\n\nuse crate::models::{Product, ProductStatus};\n\npub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {\n    infolist.components((\n        IconEntry::new(Product::status)\n            .icons(ProductStatus::icons())\n            .colors(ProductStatus::colors())\n            .labels(ProductStatus::options()),\n        IconEntry::new(Product::featured)\n            .boolean()\n            .labels([(true, \"On the home page\"), (false, \"Not featured\")]),\n    ))\n}\n```\n\n| Option | Rust | Go | Does |\n|---|---|---|---|\n| Boolean | `boolean` | `Boolean` | Shows a check for **Yes** and a cross for **No**. |\n| Symbols | `true_icon`, `false_icon` | `TrueIcon`, `FalseIcon` | Enables boolean display and replaces either symbol. |\n| Tones | `true_color`, `false_color` | `TrueColor`, `FalseColor` | Enables boolean display and replaces success or gray. |\n| Values | `icons`, `colors`, `labels` | `Icons`, `Colors`, `Labels` | Maps each value to a symbol, color and accessible name. |\n| Compact | `icon_only` | `IconOnly` | Shows the name on hover and focus. |\n| Size | `size` | `Size` | Changes the default large icon. |\n| Wrapping | `wrap` | `Wrap` | Allows a list to span lines. |\n\nA text value without a mapping names its own icon, as an [icon picker](../forms/slider.md#icon-picker) stores it."
     },
     {
      "depth": 3,
@@ -2951,6 +3033,11 @@
      "depth": 3,
      "heading": "Measure customer activity",
      "markdown": "```rs\nProgressEntry::count(Customer::orders)\n    .label(\"Loyalty\")\n    .max_value(10),\n```\n\n```rs\nProgressEntry::sum(Customer::orders, Order::total)\n    .label(\"Spent\")\n    .max_value(1_000.0),\n```"
+    },
+    {
+     "depth": 2,
+     "heading": "SparklineEntry",
+     "markdown": "`SparklineEntry` draws how a record’s related records come in as a line without axes.\n\n```rs title=\"src/admin/resources/customers.rs\" preview=\"An Orders per month entry with a line of several peaks.\"\nSparklineEntry::trend(Customer::orders, Order::placed_at)\n    .per(Interval::Month)\n    .last(12)\n    .label(\"Orders per month\"),\n```\n\nIt takes the options of [SparklineColumn](../tables/icon-column.md#sparkline-column) and names its result the same way. The related resource’s policy and scope apply: a user who can’t list its records sees the placeholder."
     },
     {
      "depth": 2,
@@ -3425,7 +3512,7 @@
     {
      "depth": 2,
      "heading": "Table widgets",
-     "markdown": "The table keeps the registered resource's scope and requires `view_any` alongside widget access. Pack the oldest processing orders first.\n\n```rs title=\"src/admin/widgets/orders_to_pack.rs\"\nuse halogen::table::SortDirection;\nuse halogen::widgets::{Context, TableWidget, Widget};\n\nuse crate::admin::resources::OrderResource;\nuse crate::models::{Order, User};\n\n/// The paid orders that wait to be packed, oldest first, with the list's row actions.\n#[derive(Widget)]\npub struct OrdersToPack;\n\nimpl Widget for OrdersToPack {\n    type User = User;\n    type Filters = ();\n    type Content = TableWidget<OrderResource>;\n\n    const HEADING: Option<&'static str> = Some(\"To pack\");\n\n    async fn content(\n        _context: &Context<'_, Self>,\n    ) -> laravel::Result<TableWidget<OrderResource>> {\n        Ok(TableWidget::new()\n            .tab(\"processing\")\n            .default_sort(Order::placed_at, SortDirection::Asc)\n            .record_actions())\n    }\n}\n```\n\n| Option | Rust | Go | Does |\n|---|---|---|---|\n| Resource table | `TableWidget::new` | `widgets.NewTableWidget` | Omits header and toolbar actions. |\n| Columns | `columns` | `Columns` | Selects visible columns in order. |\n| Query | `query_with` | `QueryFunc` | Restricts records across tabs before search and filters. |\n| Defaults | `tab`, `filter` | `Tab`, `Filter` | Selects a tab or sets a named filter. |\n| Order | `default_sort` | `DefaultSort` | Starts on a sortable column. |\n| Page size | `per_page` | `PerPage` | Selects a size the resource offers. |\n| First page | `without_pagination` | `WithoutPagination` | Hides the pager. |\n| Limit | `limit` | `Limit` | Caps rows without a pager. Summaries still cover all matches. |\n| Row actions | `record_actions` | `RecordActions` | Enables authorized record actions. Inline editing stays off. |"
+     "markdown": "The table keeps the registered resource's scope and requires `view_any` alongside widget access. Pack the oldest processing orders first.\n\n```rs title=\"src/admin/widgets/orders_to_pack.rs\"\nuse halogen::table::SortDirection;\nuse halogen::widgets::{Context, TableWidget, Widget};\n\nuse crate::admin::resources::OrderResource;\nuse crate::models::{Order, User};\n\n/// The paid orders that wait to be packed, oldest first, with the list's row actions.\n#[derive(Widget)]\npub struct OrdersToPack;\n\nimpl Widget for OrdersToPack {\n    type User = User;\n    type Filters = ();\n    type Content = TableWidget<OrderResource>;\n\n    const HEADING: Option<&'static str> = Some(\"To pack\");\n\n    async fn content(\n        _context: &Context<'_, Self>,\n    ) -> laravel::Result<TableWidget<OrderResource>> {\n        Ok(TableWidget::new()\n            .tab(\"processing\")\n            .default_sort(Order::placed_at, SortDirection::Asc)\n            .record_actions())\n    }\n}\n```\n\n| Option | Rust | Go | Does |\n|---|---|---|---|\n| Resource table | `TableWidget::new` | `widgets.NewTableWidget` | Omits header and toolbar actions. |\n| Columns | `columns` | `Columns` | Selects visible columns in order. |\n| Query | `query_with` | `QueryFunc` | Restricts records across tabs before search and filters. |\n| Defaults | `tab`, `filter` | `Tab`, `Filter` | Selects a tab or sets a named filter. |\n| Order | `default_sort` | `DefaultSort` | Starts on a sortable column. |\n| Page size | `per_page` | `PerPage` | Selects a size the resource offers. |\n| First page | `without_pagination` | `WithoutPagination` | Hides the pager. |\n| Limit | `limit` | `Limit` | Caps rows without a pager. Summaries still cover all matches. |\n| Row actions | `record_actions` | `RecordActions` | Enables authorized record actions. Inline editing stays off. |\n\nFor records with dates, use a [calendar widget](../tables/calendar.md#put-a-calendar-on-a-dashboard)."
     },
     {
      "depth": 3,
@@ -5613,8 +5700,8 @@
     },
     {
      "depth": 3,
-     "heading": "Links, filters and edits",
-     "markdown": "| Message | Cause and fix |\n|---|---|\n| `relates several records` | Link through a relationship to one record. |\n| `only one nested under a parent record` | Register a standalone resource for the link or build its URL yourself. |\n| `filter out twice` | Place the filter once. |\n| `isn't among its table's filters` | Declare the filter before arranging it. |\n| `isn't one of its tabs` | Set `default_tab` to an existing tab. |\n| `writes through the form's field` | Add a writable Edit field for the column. |\n| `no page may hold more` | Lower the page size or raise `max_selectable_records`. |"
+     "heading": "Links, peeks, filters and edits",
+     "markdown": "| Message | Cause and fix |\n|---|---|\n| `relates several records` | Link or peek through a relationship to one record. |\n| `only one nested under a parent record` | Register a standalone resource, build the link's URL yourself or remove `peek`. |\n| `can't peek at the related record` … `with an infolist` | Add an infolist to the related resource. |\n| `the infolist of the` … `has no entry of` | Choose the entries of `peek_with` from that infolist. |\n| `filter out twice` | Place the filter once. |\n| `isn't among its table's filters` | Declare the filter before arranging it. |\n| `isn't one of its tabs` | Set `default_tab` to an existing tab. |\n| `writes through the form's field` | Add a writable Edit field for the column. |\n| `no page may hold more` | Lower the page size or raise `max_selectable_records`. |"
     },
     {
      "depth": 3,
@@ -6097,7 +6184,7 @@
     {
      "depth": 3,
      "heading": "Record reads",
-     "markdown": "GET these JSON responses under `{key}`. Each read checks access and uses `no-store`.\n\n| Suffix | Response |\n|---|---|\n| `action-modal?action=…` | `ActionModal` for an allowed action. For `publish.schedule-post`, pass the parent's JSON object as `input`. Malformed input returns `400`, failed validation `422`. |\n| `expansion` | `EntryStates` for a list reader |\n| `record-view` | `RecordView` for a record viewer |"
+     "markdown": "GET these JSON responses under `{key}`. Each read checks access and uses `no-store`.\n\n| Suffix | Response |\n|---|---|\n| `action-modal?action=…` | `ActionModal` for an allowed action. For `publish.schedule-post`, pass the parent's JSON object as `input`. Malformed input returns `400`, failed validation `422`. |\n| `expansion` | `EntryStates` for a list reader |\n| `record-view` | `RecordView` for a record viewer |\n| `peek?entries[]=…` | `RecordPeek` for a record viewer: the named entries of the infolist, or those outside its lazy sections |"
     },
     {
      "depth": 3,
@@ -6527,7 +6614,7 @@
     {
      "depth": 2,
      "heading": "Report a vulnerability",
-     "markdown": "[Report privately on GitHub](https://github.com/halogenhq/halogen/security/advisories/new). Include the package, version or commit, reproduction steps, required access and impact. Keep details out of public discussions. Report dependency defects upstream. If ownership is unclear, Halogen maintainers can forward the report.\n\nMaintainers confirm the report and publish an advisory with the fix. They credit reporters unless they decline. Read the [security policy](https://github.com/halogenhq/halogen/blob/main/SECURITY.md) for coverage."
+     "markdown": "[Report privately on GitHub](https://github.com/halogenhq/halogen/security/advisories/new). Include the package, version or commit, reproduction steps, required access and impact. Keep details out of public discussions. Report dependency defects upstream. If ownership is unclear, Halogen maintainers can forward the report.\n\nMaintainers confirm the report and publish an advisory with the fix. They credit reporters unless they decline. Read the [security policy](https://github.com/halogenhq/halogen/blob/main/.github/SECURITY.md) for coverage."
     }
    ]
   },
@@ -6573,7 +6660,7 @@
     {
      "depth": 2,
      "heading": "Submit the change",
-     "markdown": "Use one logical change per commit with an imperative subject. Include the docs and the example. Describe the behavior, compatibility impact and checks in the pull request. The `e2e` label adds browser coverage.\n\nMaintainers [prepare and publish](https://github.com/halogenhq/halogen/blob/main/.github/workflows/release.yml) from one changelog section. Preparation checks copies and writes versions on the release branch. Publication waits for the release checks and approval."
+     "markdown": "Use one logical change per commit with an imperative subject. Include the docs and the example. Describe the behavior, compatibility impact and checks in the pull request. The `e2e` label adds browser coverage.\n\nRun `npx changie new` for each change that a user notices. Pick its section, write one line and commit the file it adds to `.changes/unreleased`. A pull request can hold several entries in different sections. A release writes `CHANGELOG.md` from them, so leave that file alone.\n\nMaintainers [prepare and publish](https://github.com/halogenhq/halogen/blob/main/.github/workflows/release.yml) from one changelog section, which Changie gathers from the entries. Preparation checks copies and writes versions on the release branch. Publication waits for the release checks and approval."
     }
    ]
   }

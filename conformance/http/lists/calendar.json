@@ -1,0 +1,423 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The meetups' calendar reads the records of the days that its view may show around its date, in the panel's time zone: the ones that start on them, and the ones that started before and end later, under the list's search. A moderator moves a meetup by its start with its end beside it, and resizes it by its end, through the route of an editable column. An end before the start is invalid, a stale version moves nothing, a writer may not move a meetup, and the calendar writes no other column.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/6/columns/starts_at",
+                "json": {
+                    "value": "2031-03-04T17:30:00Z",
+                    "end": "2031-03-04T19:00:00Z"
+                }
+            },
+            "response": {
+                "status": 302
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/7/columns/starts_at",
+                "json": {
+                    "value": "2031-03-30T11:00:00Z",
+                    "end": "2031-04-02T11:00:00Z"
+                }
+            },
+            "response": {
+                "status": 302
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups",
+                "query": {
+                    "layout": "calendar",
+                    "date": "2031-03-15"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            {
+                                "id": 6,
+                                "starts_at": "2031-03-04T17:30:00Z",
+                                "ends_at": "2031-03-04T19:00:00Z",
+                                "$etc": true
+                            },
+                            {
+                                "id": 7,
+                                "starts_at": "2031-03-30T11:00:00Z",
+                                "ends_at": "2031-04-02T11:00:00Z",
+                                "$etc": true
+                            }
+                        ],
+                        "total": 2,
+                        "$etc": true
+                    },
+                    "query": {
+                        "layout": "calendar",
+                        "calendar": "month",
+                        "date": "2031-03-15",
+                        "page": null,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups",
+                "query": {
+                    "layout": "calendar",
+                    "calendar": "week",
+                    "date": "2031-03-05"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            {
+                                "id": 6,
+                                "starts_at": "2031-03-04T17:30:00Z",
+                                "ends_at": "2031-03-04T19:00:00Z",
+                                "$etc": true
+                            }
+                        ],
+                        "total": 1,
+                        "$etc": true
+                    },
+                    "query": {
+                        "layout": "calendar",
+                        "calendar": "week",
+                        "date": "2031-03-05",
+                        "page": null,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups",
+                "query": {
+                    "layout": "calendar",
+                    "calendar": "day",
+                    "date": "2031-03-05"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            {
+                                "id": 6,
+                                "starts_at": "2031-03-04T17:30:00Z",
+                                "ends_at": "2031-03-04T19:00:00Z",
+                                "$etc": true
+                            }
+                        ],
+                        "total": 1,
+                        "$etc": true
+                    },
+                    "query": {
+                        "layout": "calendar",
+                        "calendar": "day",
+                        "date": "2031-03-05",
+                        "page": null,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups",
+                "query": {
+                    "layout": "calendar",
+                    "calendar": "day",
+                    "date": "2031-03-04"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [],
+                        "total": 0,
+                        "$etc": true
+                    },
+                    "query": {
+                        "layout": "calendar",
+                        "calendar": "day",
+                        "date": "2031-03-04",
+                        "page": null,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups",
+                "query": {
+                    "layout": "calendar",
+                    "calendar": "day",
+                    "date": "2031-04-01"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            {
+                                "id": 7,
+                                "starts_at": "2031-03-30T11:00:00Z",
+                                "ends_at": "2031-04-02T11:00:00Z",
+                                "$etc": true
+                            }
+                        ],
+                        "total": 1,
+                        "$etc": true
+                    },
+                    "query": {
+                        "layout": "calendar",
+                        "calendar": "day",
+                        "date": "2031-04-01",
+                        "page": null,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups",
+                "query": {
+                    "layout": "calendar",
+                    "calendar": "agenda",
+                    "date": "2031-04-20"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            {
+                                "id": 7,
+                                "starts_at": "2031-03-30T11:00:00Z",
+                                "ends_at": "2031-04-02T11:00:00Z",
+                                "$etc": true
+                            }
+                        ],
+                        "total": 1,
+                        "$etc": true
+                    },
+                    "query": {
+                        "layout": "calendar",
+                        "calendar": "agenda",
+                        "date": "2031-04-20",
+                        "page": null,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups",
+                "query": {
+                    "layout": "calendar",
+                    "calendar": "day",
+                    "date": "2031-03-05",
+                    "search": "social"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [],
+                        "total": 0,
+                        "$etc": true
+                    },
+                    "query": {
+                        "layout": "calendar",
+                        "calendar": "day",
+                        "date": "2031-03-05",
+                        "page": null,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/6/columns/ends_at",
+                "json": {
+                    "value": "2031-03-04T20:00:00Z"
+                }
+            },
+            "response": {
+                "status": 302
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups",
+                "query": {
+                    "layout": "calendar",
+                    "calendar": "day",
+                    "date": "2031-03-05"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            {
+                                "id": 6,
+                                "starts_at": "2031-03-04T17:30:00Z",
+                                "ends_at": "2031-03-04T20:00:00Z",
+                                "$etc": true
+                            }
+                        ],
+                        "total": 1,
+                        "$etc": true
+                    },
+                    "query": {
+                        "layout": "calendar",
+                        "calendar": "day",
+                        "date": "2031-03-05",
+                        "page": null,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/6/columns/ends_at",
+                "json": {
+                    "value": "2031-03-04T10:00:00Z"
+                },
+                "inertia": false
+            },
+            "response": {
+                "status": 422
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/6/columns/starts_at",
+                "inertia": true,
+                "json": {
+                    "value": "2031-03-06T17:30:00Z",
+                    "end": "2031-03-06T19:00:00Z",
+                    "version": "2020-01-01T00:00:00Z"
+                }
+            },
+            "response": {
+                "status": 303
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups",
+                "query": {
+                    "layout": "calendar",
+                    "calendar": "day",
+                    "date": "2031-03-05"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            {
+                                "id": 6,
+                                "starts_at": "2031-03-04T17:30:00Z",
+                                "ends_at": "2031-03-04T20:00:00Z",
+                                "$etc": true
+                            }
+                        ],
+                        "total": 1,
+                        "$etc": true
+                    },
+                    "query": {
+                        "layout": "calendar",
+                        "calendar": "day",
+                        "date": "2031-03-05",
+                        "page": null,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/6/columns/starts_at",
+                "persona": "author",
+                "json": {
+                    "value": "2031-03-06T17:30:00Z"
+                }
+            },
+            "response": {
+                "status": 403
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/6/columns/title",
+                "json": {
+                    "value": "Another title"
+                }
+            },
+            "response": {
+                "status": 404
+            }
+        }
+    ]
+}

@@ -13,7 +13,7 @@ use crate::model_column::{IntoModelColumns, ModelColumn};
 use crate::panel::AnyPanel;
 use crate::resource::pages::{offer_related, summarizes};
 use crate::resource::{IndexRecords, ModelQuery, Narrow, Narrowing, TableQuery};
-use crate::schema::props::{SortLevel, TableSummaries};
+use crate::schema::props::{CalendarView, ListLayout, SortLevel, TableSummaries};
 use crate::schema::{self, ColumnSpan, Responsive};
 use crate::table::{FilterValue, SortDirection};
 use crate::{ModelResource, PanelUser, Resource};
@@ -69,6 +69,8 @@ pub(crate) struct TableDefaults {
     limit: Option<u64>,
     paginated: bool,
     with_actions: bool,
+    // The table's calendar in place of its rows, on this view unless the query string names one.
+    calendar: Option<Option<CalendarView>>,
 }
 
 impl TableDefaults {
@@ -89,7 +91,13 @@ impl TableDefaults {
             limit: None,
             paginated: true,
             with_actions: false,
+            calendar: None,
         }
+    }
+
+    pub(super) fn on_calendar(mut self, view: Option<CalendarView>) -> Self {
+        self.calendar = Some(view);
+        self
     }
 }
 
@@ -108,6 +116,7 @@ impl<R: ModelResource> TableWidget<R> {
                 limit: None,
                 paginated: true,
                 with_actions: false,
+                calendar: None,
             },
             resource: PhantomData,
         }
@@ -279,6 +288,18 @@ pub(crate) async fn page<U: PanelUser>(
             .collect();
     }
     let mut asked = TableQuery::parse(query_string);
+    asked.layout = None;
+    if let Some(view) = defaults.calendar {
+        if schema.table.calendar.is_none() {
+            return Err(laravel::Error::msg(format!(
+                "a `CalendarWidget` shows the calendar of the `{}` table, which has none, or none that the user sees: \
+                 give it one with `Table::calendar`",
+                resource.identity().slug(),
+            )));
+        }
+        asked.layout = Some(ListLayout::Calendar);
+        asked.calendar = asked.calendar.or(view);
+    }
     if asked.tab.is_none() {
         asked.tab = defaults.tab;
     }

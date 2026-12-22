@@ -1,6 +1,7 @@
 import {
     isCustomEntry,
     isSafeUrl,
+    peekUrl,
     unreachable,
     type Alignment,
     type CustomEntry,
@@ -17,10 +18,12 @@ import { IconEntryContent } from '@/components/entries/icon-entry';
 import { ImageEntryContent } from '@/components/entries/image-entry';
 import { KeyValueEntryContent } from '@/components/entries/key-value-entry';
 import { ProgressEntryContent } from '@/components/entries/progress-entry';
+import { SparklineEntryContent } from '@/components/entries/sparkline-entry';
 import { RepeatableEntryContent, type RenderSchema } from '@/components/entries/repeatable-entry';
 import { ENTRY_LABEL } from '@/components/entries/entry-label';
 import { CopyButton, TextEntryContent } from '@/components/entries/text-entry';
 import { HostComponent } from '@/components/host-component';
+import { Peek } from '@/components/peek';
 import { FallbackLocale } from '@/components/patterns/fallback-locale';
 import { Field, FieldDescription, FieldTitle } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -96,6 +99,12 @@ export function EntryView({
             </Tooltip>
         );
     }
+    const holdsControl = !!href || !!tooltip || ('html' in component && !!component.html);
+    content = (
+        <Peek url={values && peekUrl(values, name)} label={label} beside={holdsControl}>
+            {content}
+        </Peek>
+    );
     const copyable = !isCustomEntry(component) && 'copyable' in component && !!component.copyable;
     const suffix =
         !isCustomEntry(component) && component.suffixAction?.state && renderSuffixAction?.(component.suffixAction);
@@ -153,6 +162,8 @@ function EntryContent({ component, value, values, renderSchema, nested }: Omit<P
             return <ColorEntryContent component={component} value={value} />;
         case 'ProgressEntry':
             return <ProgressEntryContent component={component} value={value} values={values} />;
+        case 'SparklineEntry':
+            return <SparklineEntryContent component={component} value={value} />;
         case 'CodeEntry':
             return (
                 <BrowserSuspense fallback={<Skeleton aria-hidden className="h-16 w-full" />}>

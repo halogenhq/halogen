@@ -1,0 +1,53 @@
+{
+    "description": "SparklineEntry.",
+    "cases": [
+        {
+            "name": "a line of the record's values with its lowest, its highest and its last as text, and the placeholder of a line without any",
+            "infolist": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "SparklineEntry",
+                        "name": "comments_trend_created_at",
+                        "label": "Comments per week"
+                    },
+                    {
+                        "component": "SparklineEntry",
+                        "name": "views",
+                        "label": "Views",
+                        "placeholder": "Not measured",
+                        "color": "info"
+                    }
+                ]
+            },
+            "record": {
+                "comments_trend_created_at": [
+                    0,
+                    2,
+                    5,
+                    3
+                ],
+                "views": null
+            },
+            "expect": [
+                {
+                    "role": "img",
+                    "name": {
+                        "message": "values.sparkline",
+                        "replace": {
+                            "min": "0",
+                            "max": "5",
+                            "last": "3"
+                        }
+                    }
+                },
+                {
+                    "text": "Not measured"
+                }
+            ]
+        }
+    ]
+}

@@ -280,6 +280,12 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             ),
         ),
         (
+            "infolists/icon-entry/sparkline-entry-1",
+            infolist_scene::<
+                infolists::icon_entry::sparkline_entry::trend::CustomerResource,
+            >(),
+        ),
+        (
             "infolists/repeatable-entry/1",
             infolist_scene::<infolists::repeatable_entry::usage::CustomerResource>(),
         ),

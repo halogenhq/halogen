@@ -3,6 +3,7 @@
 pub mod color_column;
 pub mod image_column;
 pub mod progress_column;
+pub mod sparkline_column;
 
 pub mod usage {
     use halogen::form::{Form, TextInput};

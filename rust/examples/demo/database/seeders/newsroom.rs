@@ -16,15 +16,15 @@ use crate::models::{
     User, Visibility,
 };
 
-/// The sections, parents first: name, parent and accent.
-const CATEGORIES: [(&str, Option<&str>, &str); 7] = [
-    ("News", None, "#1d4ed8"),
-    ("Releases", Some("News"), "#0891b2"),
-    ("Industry", Some("News"), "#7c3aed"),
-    ("Tutorials", None, "#16a34a"),
-    ("Databases", Some("Tutorials"), "#0d9488"),
-    ("Web", Some("Tutorials"), "#ea580c"),
-    ("Opinion", None, "#db2777"),
+/// The sections, parents first: name, parent, accent and icon.
+const CATEGORIES: [(&str, Option<&str>, &str, &str); 7] = [
+    ("News", None, "#1d4ed8", "newspaper"),
+    ("Releases", Some("News"), "#0891b2", "package"),
+    ("Industry", Some("News"), "#7c3aed", "factory"),
+    ("Tutorials", None, "#16a34a", "graduation-cap"),
+    ("Databases", Some("Tutorials"), "#0d9488", "database"),
+    ("Web", Some("Tutorials"), "#ea580c", "globe"),
+    ("Opinion", None, "#db2777", "megaphone"),
 ];
 
 const TAGS: [(&str, &str); 12] = [
@@ -83,12 +83,12 @@ const SUBJECTS: [(&str, &str, Option<&str>, &[&str]); 12] = [
     ("open-source funding", "Opinion", None, &["Open Source"]),
 ];
 
-/// The Anvil's sections, parents first: name, parent and accent.
-const ANVIL_CATEGORIES: [(&str, Option<&str>, &str); 4] = [
-    ("News", None, "#c2410c"),
-    ("Boards", None, "#4d7c0f"),
-    ("Teardowns", Some("Boards"), "#a16207"),
-    ("Firmware", None, "#0369a1"),
+/// The Anvil's sections, parents first: name, parent, accent and icon.
+const ANVIL_CATEGORIES: [(&str, Option<&str>, &str, &str); 4] = [
+    ("News", None, "#c2410c", "newspaper"),
+    ("Boards", None, "#4d7c0f", "circuit-board"),
+    ("Teardowns", Some("Boards"), "#a16207", "wrench"),
+    ("Firmware", None, "#0369a1", "cpu"),
 ];
 
 const ANVIL_TAGS: [(&str, &str); 5] = [
@@ -419,10 +419,10 @@ async fn quarter_screen(forge: &Publication, admin: &User) -> laravel::Result<()
 /// and accent.
 async fn sections(
     publication: &Publication,
-    sections: &[(&str, Option<&str>, &str)],
+    sections: &[(&str, Option<&str>, &str, &str)],
 ) -> laravel::Result<Vec<Category>> {
     let mut categories: Vec<Category> = Vec::with_capacity(sections.len());
-    for (position, &(name, parent, color)) in (1..).zip(sections) {
+    for (position, &(name, parent, color, icon)) in (1..).zip(sections) {
         let parent_id = parent.and_then(|parent| categories.iter().find(|category| category.name == parent));
         let category = create!(Category {
             publication_id: publication.id,
@@ -430,6 +430,7 @@ async fn sections(
             name,
             slug: name.slug(),
             color,
+            icon,
             position,
         })
         .await?;

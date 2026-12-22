@@ -50,8 +50,8 @@ pub struct Dashboard {
 pub struct Widget {
     /// The widget's key, which names its page prop `widget:{name}`.
     pub name: String,
-    /// The component that renders it: `StatsOverviewWidget`, `ChartWidget`, `TableWidget`, or the
-    /// name that the host's asset module registers a custom widget under.
+    /// The component that renders it: `StatsOverviewWidget`, `ChartWidget`, `TableWidget`,
+    /// `CalendarWidget`, or the name that the host's asset module registers a custom widget under.
     pub component: String,
     /// The widget's heading.
     pub heading: Option<String>,
@@ -100,7 +100,8 @@ pub struct WidgetLink {
     pub url: String,
 }
 
-/// The data of a `TableWidget`: its resource's schema and a page of its records, as a relation
+/// The data of a `TableWidget`, and of a `CalendarWidget`, whose `query` lays the records out on the
+/// table's calendar: its resource's schema and a page of its records, as a relation
 /// manager's tab receives them, with the record actions that the widget offers, whether the table
 /// has a pager, and its columns' summaries.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

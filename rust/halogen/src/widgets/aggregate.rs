@@ -12,6 +12,7 @@ use crate::HasOptions;
 use crate::form::to_wire;
 use crate::i18n::Label;
 use crate::model_column::{DateTime, HasKey, HasQuery, KeyOf, ModelColumn, Text};
+use crate::resource::ModelQuery;
 use crate::resource::{BoxFuture, Labels};
 use crate::schema::{Interval, StatComparison, StatRange};
 
@@ -122,7 +123,7 @@ impl Aggregate {
         }
     }
 
-    fn of<M, C>(function: Function, column: C) -> Self
+    pub(crate) fn of<M, C>(function: Function, column: C) -> Self
     where
         C: ModelColumn<M>,
         C::Value: Summable,
@@ -287,64 +288,22 @@ impl<M: Model> Aggregates for M {
         from: Timestamp,
         to: Timestamp,
     ) -> BoxFuture<'static, Vec<TrendRow>> {
-        let meta = M::META;
-        let (table, connection) = (meta.table, meta.connection);
-        let date_column = date;
-        let date = col(format!("{table}.{date}"));
-        let exact = is_exact_average(aggregate);
-        let (value, count) = measured(table, aggregate);
+        let (table, connection) = (M::META.table, M::META.connection);
         Box::pin(async move {
-            let driver = match connection {
-                Some(name) => laravel::db::connection(name)?,
-                None => laravel::db::default_connection()?,
-            }
-            .driver();
-            let time = [
-                time_part(driver, table, date_column, "hour"),
-                time_part(driver, table, date_column, "minute"),
-            ];
-            // From the first bucket's start up to, and without, the end of the last, in UTC as
-            // Laravel stores times and its connections compare them, so that an index on the column
-            // finds the rows: the functions read only the buckets.
+            let trended = Trended {
+                table,
+                aggregate,
+                date,
+                interval,
+                driver: driver_of(connection)?,
+            };
             let query = query
                 .unordered()
-                .filter(date.clone().ge(from))
-                .filter(date.clone().lt(to))
-                .select_column(date.clone());
-            let rows = match aggregate.number {
-                Number::Float => buckets::<f64>(query, interval, time, date, value, count)
-                    .await?
-                    .into_iter()
-                    .map(|(start, value, count)| TrendRow {
-                        start,
-                        value: value.unwrap_or_default(),
-                        count: count as f64,
-                        sum: None,
-                    })
-                    .collect(),
-                Number::Integer | Number::Decimal => buckets::<Decimal>(query, interval, time, date, value, count)
-                    .await?
-                    .into_iter()
-                    .map(|(start, value, count)| {
-                        if exact {
-                            TrendRow {
-                                start,
-                                value: to_f64(decimal_average(value.clone(), count)),
-                                count: count as f64,
-                                sum: Some(value.unwrap_or_default()),
-                            }
-                        } else {
-                            TrendRow {
-                                start,
-                                value: to_f64(value),
-                                count: count as f64,
-                                sum: None,
-                            }
-                        }
-                    })
-                    .collect(),
-            };
-            Ok(rows)
+                .filter(trended.date().ge(from))
+                .filter(trended.date().lt(to))
+                .select_column(trended.date());
+            let rows = trended.select(query, None).into_query().select().await?;
+            rows.iter().map(|row| trended.row(row, 0)).collect()
         })
     }
 
@@ -422,7 +381,6 @@ pub(crate) fn grouped<M: Model, K: Send + 'static>(
     let table = M::META.table;
     let column = col(format!("{table}.{column}"));
     let (value, count) = measured(table, aggregate);
-    let exact = is_exact_average(aggregate);
     Box::pin(async move {
         let rows = query
             .unordered()
@@ -439,17 +397,7 @@ pub(crate) fn grouped<M: Model, K: Send + 'static>(
         rows.iter()
             .map(|row| {
                 let count = row.try_get::<Option<i64>>(2)?.unwrap_or_default();
-                let (value, sum) = match aggregate.number {
-                    Number::Float => (row.try_get::<Option<f64>>(1)?.unwrap_or_default(), None),
-                    Number::Integer | Number::Decimal => {
-                        let value = row.try_get::<Option<Decimal>>(1)?;
-                        if exact {
-                            (to_f64(decimal_average(value.clone(), count)), value)
-                        } else {
-                            (to_f64(value), None)
-                        }
-                    }
-                };
+                let (value, sum) = read_measure(row, 1, aggregate, count)?;
                 Ok(GroupRow {
                     key: key(row, 0)?,
                     value,
@@ -527,94 +475,182 @@ fn time_part(driver: Driver, table: &str, column: &str, part: &str) -> Expr {
     laravel::db::expr(laravel::db::raw!(AssertSqlSafe(sql)))
 }
 
-async fn buckets<T: Decode + Send + 'static>(
-    query: Builder,
+fn driver_of(connection: Option<&'static str>) -> laravel::Result<Driver> {
+    Ok(match connection {
+        Some(name) => laravel::db::connection(name)?,
+        None => laravel::db::default_connection()?,
+    }
+    .driver())
+}
+
+// An aggregate of a table's rows per bucket of their date column, as a trend's queries select it.
+#[derive(Clone, Copy)]
+struct Trended {
+    table: &'static str,
+    aggregate: Aggregate,
+    date: &'static str,
     interval: Interval,
-    time: [Expr; 2],
-    date: Expr,
-    value: Expr,
-    count: Expr,
-) -> laravel::Result<Vec<(civil::DateTime, Option<T>, i64)>> {
-    // Each bucket's parts, then the aggregate's value and its count of rows.
-    type Rows<K, T> = Vec<(K, Option<T>, Option<i64>)>;
-    type TwoPartRows<K, T> = Vec<(K, i64, Option<T>, Option<i64>)>;
-    type ThreePartRows<K, T> = Vec<(K, i64, i64, Option<T>, Option<i64>)>;
-    let (value, count) = (value.alias("aggregate"), count.alias("rows"));
-    let [hour, minute] = time;
-    let rows: Rows<civil::DateTime, T> = match interval {
-        Interval::Minute => {
-            let day = date.date();
-            let rows: ThreePartRows<civil::Date, T> = query
-                .select((
-                    day.clone().alias("bucket"),
-                    hour.clone().alias("hour"),
-                    minute.clone().alias("minute"),
-                    value,
-                    count,
-                ))
-                .group_by([day, hour, minute])
-                .get()
-                .await?;
-            rows.into_iter()
-                .map(|(day, hour, minute, value, count)| {
-                    Ok((day.at(hour.try_into()?, minute.try_into()?, 0, 0), value, count))
+    driver: Driver,
+}
+
+impl Trended {
+    fn date(&self) -> Expr {
+        col(format!("{}.{}", self.table, self.date))
+    }
+
+    // What the rows of a bucket share, which `start` reads back.
+    fn parts(&self) -> Vec<Expr> {
+        let date = self.date();
+        let time = |part| time_part(self.driver, self.table, self.date, part);
+        match self.interval {
+            Interval::Minute => vec![date.date(), time("hour"), time("minute")],
+            Interval::Hour => vec![date.date(), time("hour")],
+            Interval::Day | Interval::Week => vec![date.date()],
+            Interval::Month => vec![date.clone().year(), date.month()],
+            Interval::Year => vec![date.year()],
+        }
+    }
+
+    // `query`'s buckets: `of`, which tells several queries of one statement apart, then the bucket's parts, the
+    // aggregate's value and its count of rows.
+    fn select(&self, query: Builder, of: Option<Expr>) -> Builder {
+        let parts = self.parts();
+        let (value, count) = measured(self.table, self.aggregate);
+        let selected: Vec<_> = of
+            .map(|of| of.alias("record"))
+            .into_iter()
+            .chain(
+                parts
+                    .iter()
+                    .enumerate()
+                    .map(|(index, part)| part.clone().alias(format!("part_{index}"))),
+            )
+            .chain([value.alias("aggregate"), count.alias("rows")])
+            .collect();
+        query.select(selected).group_by(parts)
+    }
+
+    // The bucket whose parts start at the column `at` of `row`.
+    fn row(&self, row: &Row, at: usize) -> laravel::Result<TrendRow> {
+        let start = match self.interval {
+            Interval::Minute => {
+                let (hour, minute) = (row.try_get::<i64>(at + 1)?, row.try_get::<i64>(at + 2)?);
+                row.try_get::<civil::Date>(at)?
+                    .at(hour.try_into()?, minute.try_into()?, 0, 0)
+            }
+            Interval::Hour => row
+                .try_get::<civil::Date>(at)?
+                .at(row.try_get::<i64>(at + 1)?.try_into()?, 0, 0, 0),
+            Interval::Day | Interval::Week => row.try_get::<civil::Date>(at)?.at(0, 0, 0, 0),
+            Interval::Month => {
+                let (year, month) = (row.try_get::<i64>(at)?, row.try_get::<i64>(at + 1)?);
+                civil::Date::new(year.try_into()?, month.try_into()?, 1)?.at(0, 0, 0, 0)
+            }
+            Interval::Year => civil::Date::new(row.try_get::<i64>(at)?.try_into()?, 1, 1)?.at(0, 0, 0, 0),
+        };
+        let value = at + self.parts().len();
+        let count = row.try_get::<Option<i64>>(value + 1)?.unwrap_or_default();
+        let (value, sum) = read_measure(row, value, self.aggregate, count)?;
+        Ok(TrendRow {
+            start,
+            value,
+            count: count as f64,
+            sum,
+        })
+    }
+}
+
+// The value that `measured` selected into the column `at` of `row`, with the exact sum of a `Decimal` average.
+fn read_measure(row: &Row, at: usize, aggregate: Aggregate, count: i64) -> laravel::Result<(f64, Option<Decimal>)> {
+    Ok(match aggregate.number {
+        Number::Float => (row.try_get::<Option<f64>>(at)?.unwrap_or_default(), None),
+        Number::Integer | Number::Decimal => {
+            let value = row.try_get::<Option<Decimal>>(at)?;
+            if is_exact_average(aggregate) {
+                (
+                    to_f64(decimal_average(value.clone(), count)),
+                    Some(value.unwrap_or_default()),
+                )
+            } else {
+                (to_f64(value), None)
+            }
+        }
+    })
+}
+
+/// The rows that a [`Trends`] reads: those of the model whose table is `table`, on its `connection`.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct TrendTable {
+    pub(crate) table: &'static str,
+    pub(crate) connection: Option<&'static str>,
+}
+
+/// The last buckets of an aggregate over each of several queries of one table.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Trends {
+    pub(crate) aggregate: Aggregate,
+    pub(crate) date: &'static str,
+    pub(crate) interval: Interval,
+    pub(crate) last: u32,
+}
+
+// SQLite takes at most 500 queries in a compound one.
+const TREND_QUERIES: usize = 500;
+
+impl Trends {
+    /// The values of each of `queries`, in their order, which one statement reads for each `TREND_QUERIES` of them.
+    pub(crate) async fn of(self, table: TrendTable, queries: Vec<ModelQuery>) -> laravel::Result<Vec<Vec<f64>>> {
+        let calendar = Calendar {
+            interval: self.interval,
+            week_start: Weekday::Monday,
+        };
+        let now = laravel::now().datetime();
+        let (from, to) = calendar.range(Range::Last(self.last.max(1)), now)?;
+        let (since, until) = (utc(from)?, utc(to)?);
+        let trended = Trended {
+            table: table.table,
+            aggregate: self.aggregate,
+            date: self.date,
+            interval: self.interval,
+            driver: driver_of(table.connection)?,
+        };
+        let mut trends = Vec::with_capacity(queries.len());
+        let mut queries = queries.into_iter().peekable();
+        while queries.peek().is_some() {
+            let chunk: Vec<Builder> = queries
+                .by_ref()
+                .take(TREND_QUERIES)
+                .enumerate()
+                .map(|(index, query)| {
+                    let query = query
+                        .unordered()
+                        .filter(trended.date().ge(since))
+                        .filter(trended.date().lt(until))
+                        .select_column(trended.date());
+                    trended.select(query, Some(position(trended.driver, index)))
                 })
-                .collect::<laravel::Result<Vec<_>>>()?
+                .collect();
+            let mut rows: Vec<Vec<TrendRow>> = vec![Vec::new(); chunk.len()];
+            for row in &laravel::db::union_all(chunk).into_query().select().await? {
+                let index = usize::try_from(row.try_get::<i64>(0)?)?;
+                rows[index].push(trended.row(row, 1)?);
+            }
+            for rows in rows {
+                let filled = calendar.fill(self.aggregate.function, from, to, now, &rows)?;
+                trends.push(filled.into_iter().map(|value| value.aggregate).collect());
+            }
         }
-        Interval::Hour => {
-            let day = date.date();
-            let rows: TwoPartRows<civil::Date, T> = query
-                .select((day.clone().alias("bucket"), hour.clone().alias("hour"), value, count))
-                .group_by([day, hour])
-                .get()
-                .await?;
-            rows.into_iter()
-                .map(|(day, hour, value, count)| Ok((day.at(hour.try_into()?, 0, 0, 0), value, count)))
-                .collect::<laravel::Result<Vec<_>>>()?
-        }
-        Interval::Day | Interval::Week => {
-            let day = date.date();
-            let rows: Rows<civil::Date, T> = query
-                .select((day.clone().alias("bucket"), value, count))
-                .group_by([day])
-                .get()
-                .await?;
-            rows.into_iter()
-                .map(|(day, value, count)| (day.at(0, 0, 0, 0), value, count))
-                .collect()
-        }
-        Interval::Month => {
-            let (year, month) = (date.clone().year(), date.month());
-            let rows: TwoPartRows<i64, T> = query
-                .select((year.clone().alias("year"), month.clone().alias("month"), value, count))
-                .group_by([year, month])
-                .get()
-                .await?;
-            rows.into_iter()
-                .map(|(year, month, value, count)| {
-                    let day = civil::Date::new(year.try_into()?, month.try_into()?, 1)?;
-                    Ok((day.at(0, 0, 0, 0), value, count))
-                })
-                .collect::<laravel::Result<Vec<_>>>()?
-        }
-        Interval::Year => {
-            let year = date.year();
-            let rows: Rows<i64, T> = query
-                .select((year.clone().alias("year"), value, count))
-                .group_by([year])
-                .get()
-                .await?;
-            rows.into_iter()
-                .map(|(year, value, count)| {
-                    Ok((civil::Date::new(year.try_into()?, 1, 1)?.at(0, 0, 0, 0), value, count))
-                })
-                .collect::<laravel::Result<Vec<_>>>()?
-        }
+        Ok(trends)
+    }
+}
+
+// A number written into the statement, since a value bound into a selection has no type of its own.
+fn position(driver: Driver, index: usize) -> Expr {
+    let sql = match driver {
+        Driver::Postgres => format!("{index}::bigint"),
+        Driver::MySql | Driver::MariaDb | Driver::Sqlite => index.to_string(),
     };
-    Ok(rows
-        .into_iter()
-        .map(|(start, value, count)| (start, value, count.unwrap_or_default()))
-        .collect())
+    laravel::db::expr(laravel::db::raw!(AssertSqlSafe(sql)))
 }
 
 async fn groups<T: Decode + Send + 'static>(

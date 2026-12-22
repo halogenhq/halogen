@@ -15,6 +15,7 @@ use super::tab::TabSpec;
 use super::{ColumnSpec, FilterSpec, MAX_SEARCH_LENGTH, MAX_SEARCH_TERMS, TableSpec};
 #[cfg(feature = "dev-mcp")]
 use crate::dev_mcp::ComponentAbility;
+use crate::entries::PeekSpec;
 use crate::form::{OPTIONS_LIMIT, json_schema};
 use crate::icon_nodes;
 use crate::panel::AbilityList;
@@ -22,7 +23,7 @@ use crate::resource::engine::query::ModelQuery;
 use crate::resource::engine::viewer::ErasedUser;
 use crate::resource::{ErasedRecord, RecordOptions, TableQuery};
 use crate::schema;
-use crate::schema::props::SortLevel;
+use crate::schema::props::{ListLayout, SortLevel};
 
 impl TableSpec {
     pub(crate) fn shown_columns(&self) -> impl Iterator<Item = &Arc<dyn ColumnSpec>> {
@@ -77,15 +78,26 @@ impl TableSpec {
             .map(Column::name)
     }
 
+    // Those whose cells peek at their related record, whether a user sees them or not.
+    pub(crate) fn peek_columns(&self) -> impl Iterator<Item = (&'static str, &PeekSpec)> {
+        self.columns
+            .iter()
+            .filter_map(|column| Some((column.column().name(), column.column().peek()?)))
+    }
+
     /// The columns the table shows.
     pub fn iter_columns(&self) -> impl Iterator<Item = &Column> {
         self.shown_columns().map(|column| column.column())
     }
 
-    /// Whether a column's cells write the record, as a `ToggleColumn`'s do, so that each row carries
-    /// its version, which the write sends.
+    /// Whether a column's cells write the record, as a `ToggleColumn`'s do, or a move on its board or its
+    /// calendar does, so that each row carries its version, which the write sends.
     pub fn has_editable_columns(&self) -> bool {
-        self.iter_columns().any(Column::is_editable)
+        self.shown_board().is_some()
+            || self
+                .shown_calendar()
+                .is_some_and(|calendar| calendar.written().next().is_some())
+            || self.iter_columns().any(Column::is_editable)
     }
 
     /// Whether the table withholds the model column `name`: whether a column of it is hidden, or
@@ -576,8 +588,9 @@ impl TableSpec {
     }
 
     /// The drawings of the icons that the closures of the columns and of the record actions give the
-    /// page's records: `records` is the list's paginator, of which only the cells of those columns are
-    /// read, and `record_actions` what each action is on each record.
+    /// page's records, and that the values of the icon columns name: `records` is the list's
+    /// paginator, of which only the cells of those columns are read, and `record_actions` what each
+    /// action is on each record.
     pub fn record_icon_nodes(
         &self,
         records: &Value,
@@ -589,9 +602,13 @@ impl TableSpec {
             .filter(|column| column.has_cell_icons())
             .map(|column| column.column().name())
             .collect();
+        let rows = || records.get("data").and_then(Value::as_array).into_iter().flatten();
+        for column in self.shown_columns().filter(|column| column.names_icon()) {
+            let values = rows().filter_map(|row| row.get(column.column().name()));
+            nodes.extend(icon_nodes::of_names(values.flat_map(icon_nodes::names_in)));
+        }
         if !columns.is_empty() {
-            let rows = records.get("data").and_then(Value::as_array).into_iter().flatten();
-            let cells = rows.filter_map(|row| row.get(schema::CELL_STATES));
+            let cells = rows().filter_map(|row| row.get(schema::CELL_STATES));
             nodes.extend(icon_nodes::of_names(cells.flat_map(|cells| {
                 columns
                     .iter()
@@ -708,7 +725,14 @@ impl TableSpec {
             .lens_query
             .as_ref()
             .and_then(|(_, closure)| closure.user_problem::<U>(&format!("{owner}'s `query_with`")));
-        options.chain(filters).chain(tabs).chain(search).chain(lens).collect()
+        let board = self.board_user_problem::<U>(owner);
+        options
+            .chain(filters)
+            .chain(tabs)
+            .chain(search)
+            .chain(lens)
+            .chain(board)
+            .collect()
     }
 
     // A custom filter's value goes when its input refuses it, and a filter whose options the server finds keeps
@@ -924,6 +948,7 @@ impl TableQuery {
     /// - filtered by the filters' defaults when the query string sets none of the table's filters,
     ///   as when the list first opens. A list whose filters the user cleared sends an empty
     ///   `filter[]`, which sets none;
+    /// - on its calendar's default view and today, when the calendar's query names neither;
     /// - in the request's content locale, for a table with translatable columns.
     pub fn apply_defaults(mut self, table: &schema::Table, query_string: &str) -> Self {
         self.locale = table.locales.as_ref().and_then(|_| crate::form::translatable::shown());
@@ -978,6 +1003,17 @@ impl TableQuery {
                 };
                 self.filters.insert(filter.name.clone(), default);
             }
+        }
+        // A layout groups and pages the records its own way.
+        if self.layout.is_some() {
+            self.group = None;
+            self.page = None;
+            self.cursor = None;
+        }
+        if self.layout == Some(ListLayout::Calendar)
+            && let Some(calendar) = &table.calendar
+        {
+            super::calendar::shown(&mut self, calendar);
         }
         self
     }

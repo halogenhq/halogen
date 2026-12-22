@@ -142,6 +142,7 @@ Some parts of a page load on their own, as JSON. Each one checks the user's acce
 | `GET {key}/action-modal?action=…` | What the modal of an action starts with, for this record. |
 | `GET {key}/expansion` | The content below a row that the user opened. |
 | `GET {key}/record-view` | The record for the side panel. |
+| `GET {key}/peek?entries[]=…` | A few entries of the record for the card beside a related value. Without names, those outside the lazy sections. The answer is a `RecordPeek`. |
 | `GET {key}/activity/{entry}/restore` | What restoring an earlier value would change. A `POST` restores it. |
 
 An action may open another one from its modal. Name both with a dot, as in `publish.schedule-post`, and send the values of the first modal as a JSON object in `input`. If the JSON is broken the answer is `400`, and if a value is refused it is `422`.

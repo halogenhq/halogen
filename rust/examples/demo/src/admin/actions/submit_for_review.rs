@@ -15,7 +15,7 @@ pub struct SubmitForReview;
 impl SubmitForReview {
     /// Whether `user` may send `post` to review: a draft that they may edit, and nothing that the editors already
     /// have.
-    fn access(user: &User, post: &Post) -> Access {
+    pub(in crate::admin) fn access(user: &User, post: &Post) -> Access {
         match post.stage {
             Stage::Draft => PostPolicy::update(user, post),
             Stage::InReview => Access::deny(Records::AlreadyInReview.message()),

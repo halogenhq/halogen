@@ -1,7 +1,7 @@
 /// The staff panel's own words where its Vietnamese staff read them beside Halogen's messages: the
 /// desks of the sidebar with the links that the panel adds, the names of the newsroom's records, the
 /// words of each dashboard, list, form, page, action, toast and notification of the newsroom, the
-/// details under the global search's results, the Calendar's and the scripted assistant's words. Its
+/// details under the global search's results and the scripted assistant's words. Its
 /// English messages are the catalog's fallback.
 #[derive(Clone, Copy, halogen::i18n::Catalog)]
 #[catalog(
@@ -145,8 +145,6 @@ pub enum Newsroom {
     DashboardSection,
     #[key("dashboard.every_section")]
     DashboardEverySection,
-    #[key("calendar.title")]
-    CalendarTitle,
     #[key("settings.rebuild_search_index")]
     RebuildSearchIndex,
     #[key("subscribers.remind_pending_readers")]
@@ -563,10 +561,14 @@ pub enum Newsroom {
     CategoryParent,
     #[key("categories.color_help")]
     CategoryColorHelp,
+    #[key("categories.icon_help")]
+    CategoryIconHelp,
     #[key("categories.accent")]
     CategoryAccent,
     #[key("categories.posts")]
     CategoryPosts,
+    #[key("categories.posts_per_week")]
+    CategoryPostsPerWeek,
     #[key("media.file_name")]
     FileName,
     #[key("media.file_name_help")]
@@ -735,6 +737,8 @@ pub enum Newsroom {
     VenuesNoPhotos,
     #[key("venues.meetups_booked")]
     VenuesMeetupsBooked,
+    #[key("venues.meetups_per_month")]
+    VenuesMeetupsPerMonth,
     #[key("venues.meetups")]
     VenuesMeetups,
     #[key("venues.no_meetups")]
@@ -1059,24 +1063,8 @@ pub enum Newsroom {
     PostsMeetup,
     #[key("posts.meetup_card")]
     PostsMeetupCard,
-    #[key("calendar.this_week")]
-    CalendarThisWeek,
-    #[key("calendar.moved")]
-    CalendarMoved,
-    #[key("calendar.months")]
-    CalendarMonths,
-    #[key("calendar.events_in")]
-    CalendarEventsIn,
-    #[key("calendar.empty")]
-    CalendarEmpty,
-    #[key("calendar.empty_description")]
-    CalendarEmptyDescription,
-    #[key("calendar.stays")]
-    CalendarStays,
-    #[key("calendar.post")]
-    CalendarPost,
-    #[key("calendar.meetup")]
-    CalendarMeetup,
+    #[key("meetups.this_week")]
+    MeetupsThisWeek,
     #[key("topics.model")]
     TopicsModel,
     #[key("topics.plural")]

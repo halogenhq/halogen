@@ -1,5 +1,5 @@
 use std::any::{Any, TypeId};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::marker::PhantomData;
 use std::sync::LazyLock;
 
@@ -7,7 +7,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::{
-    EntryRelation, EntryRelationSpec, EntrySpec, ShownAction, SuffixAction, entry_states, resolve_states,
+    EntryPeek, EntryRelation, EntryRelationSpec, EntrySpec, ShownAction, SuffixAction, entry_states, resolve_states,
     translate_states,
 };
 use crate::action::ActionsSpec;
@@ -15,10 +15,12 @@ use crate::action::ActionsSpec;
 use crate::dev_mcp::ComponentAbility;
 use crate::form::field::FieldAbility;
 use crate::form::{IntoComponents, Shown, positions, tuples};
+use crate::icon_nodes;
 use crate::model_column::RelationValue;
 use crate::panel::AbilityList;
+use crate::panel_user::PanelUser;
 use crate::resource::unseen::Unseen;
-use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
+use crate::resource::{BoxFuture, ErasedRecord, RecordFn, Related};
 use crate::schema::{self, Operation, Responsive, Visibility};
 
 /// A component of an `Infolist<M>`: an entry, or a layout that holds entries.
@@ -199,6 +201,45 @@ impl<M> std::fmt::Debug for Infolist<M> {
     }
 }
 
+/// What a peek shows of an infolist: its schema, the names of its entries, and the keys of the lazy
+/// sections that load some of them.
+pub(crate) struct PeekedInfolist<'a> {
+    pub(crate) schema: schema::Infolist,
+    pub(crate) sections: BTreeSet<&'a str>,
+    entries: BTreeSet<&'static str>,
+}
+
+impl PeekedInfolist<'_> {
+    /// Adds to `states` what `values`, a record's, and `urls` hold of the peek's entries.
+    pub(crate) fn add_states(
+        &self,
+        states: &mut schema::EntryStates,
+        values: Map<String, Value>,
+        urls: BTreeMap<String, String>,
+    ) {
+        for (name, value) in values {
+            match value {
+                Value::Object(mut beside) if [schema::RECORD_LOCALES, schema::MAX_VALUES].contains(&name.as_str()) => {
+                    beside.retain(|entry, _| self.entries.contains(entry.as_str()));
+                    if let Some(kept) = states.values.get_mut(&name).and_then(Value::as_object_mut) {
+                        kept.extend(beside);
+                    } else if !beside.is_empty() {
+                        states.values.insert(name, Value::Object(beside));
+                    }
+                }
+                value if self.entries.contains(name.as_str()) => {
+                    states.values.insert(name, value);
+                }
+                _ => {}
+            }
+        }
+        let urls = urls
+            .into_iter()
+            .filter(|(name, _)| self.entries.contains(name.as_str()));
+        states.urls.extend(urls);
+    }
+}
+
 /// What one user may see of an infolist, on one record or on every record: the entries and layouts that their
 /// `visible_for` and `visible_with` hide, with the entries of those layouts, and on a record, the
 /// entries' suffix actions and the sections' header actions with their states.
@@ -243,6 +284,15 @@ impl InfolistAccess {
                 .visible_with
                 .as_ref()
                 .is_some_and(|check| self.rejected.iter().any(|(_, rejected)| rejected == check))
+    }
+
+    // The same access to every entry, whose suffix actions and sections' header actions a peek leaves out.
+    fn without_actions(&self) -> Self {
+        Self {
+            actions: BTreeMap::new(),
+            header_actions: BTreeMap::new(),
+            ..self.clone()
+        }
     }
 
     pub(crate) fn header_action(&self, action: &str) -> Option<&schema::EntryAction> {
@@ -291,6 +341,31 @@ impl InfolistAccess {
 
 fn entries_of(components: &[Box<dyn InfolistComponentSpec>]) -> impl Iterator<Item = InfolistEntry<'_>> {
     components.iter().flat_map(|component| component.entries())
+}
+
+// The items of a repeatable entry hold their own values, by entry name.
+fn named_icons<'v>(
+    components: &[Box<dyn InfolistComponentSpec>],
+    values: &'v Map<String, Value>,
+    names: &mut Vec<&'v str>,
+) {
+    for shown in entries_of(components) {
+        let Some(value) = values.get(shown.entry.base().name()) else {
+            continue;
+        };
+        if shown.entry.names_icon() {
+            names.extend(icon_nodes::names_in(value));
+        }
+        let items = shown.entry.items();
+        if items.is_empty() {
+            continue;
+        }
+        for item in value.as_array().into_iter().flatten() {
+            if let Some(values) = item.get("values").and_then(Value::as_object) {
+                named_icons(items, values, names);
+            }
+        }
+    }
 }
 
 fn layouts_of(components: &[Box<dyn InfolistComponentSpec>]) -> impl Iterator<Item = InfolistLayout<'_>> {
@@ -464,6 +539,45 @@ impl InfolistSpec {
         }
     }
 
+    /// What a peek shows of the infolist by `access`, the user's on the record: the entries that `chosen`
+    /// names, in their order and out of their layouts, or else those outside the lazy sections.
+    pub(crate) fn peeked(&self, access: &InfolistAccess, chosen: Option<&[String]>) -> PeekedInfolist<'_> {
+        let mut access = access.without_actions();
+        let Some(chosen) = chosen else {
+            for shown in self.all_entries().filter(|shown| shown.lazy.is_some()) {
+                access.hidden.hide(shown.entry.base().name());
+            }
+            let entries = self.all_entries().filter(|shown| shown.lazy.is_none());
+            return PeekedInfolist {
+                entries: entries.map(|shown| shown.entry.base().name()).collect(),
+                sections: BTreeSet::new(),
+                schema: schema::Infolist {
+                    locales: None,
+                    ..self.to_schema_for(&access)
+                },
+            };
+        };
+        let mut shown: Vec<InfolistEntry<'_>> = Vec::new();
+        for name in chosen {
+            let known = shown.iter().any(|shown| shown.entry.base().name() == name);
+            if !known && !access.is_hidden(name) {
+                shown.extend(self.all_entries().find(|shown| shown.entry.base().name() == name));
+            }
+        }
+        PeekedInfolist {
+            entries: shown.iter().map(|shown| shown.entry.base().name()).collect(),
+            sections: shown.iter().filter_map(|shown| shown.lazy).collect(),
+            schema: schema::Infolist {
+                columns: schema::Columns::from(1).into_responsive(),
+                components: shown
+                    .iter()
+                    .map(|shown| shown.entry.to_builtin_for(access.items(shown.entry.base().name())))
+                    .collect(),
+                locales: None,
+            },
+        }
+    }
+
     fn locales(&self) -> Option<schema::FormLocales> {
         self.translatable_entries()
             .next()
@@ -622,6 +736,112 @@ impl InfolistSpec {
             .any(|shown| shown.lazy == section && shown.entry.aggregate() == aggregate)
     }
 
+    /// `records` with the values of the sparkline entries that the View page receives with a record, or
+    /// with `section` when it is the key of a lazy section, over the related records that the resources
+    /// in `related` let `user` reach, and whether the user may view the records of each. One query
+    /// reads an entry's values for all of `records`.
+    ///
+    /// # Errors
+    ///
+    /// When a policy or a query fails.
+    pub async fn with_trends<'r, U: PanelUser>(
+        &self,
+        records: Vec<ErasedRecord<'r>>,
+        section: Option<&str>,
+        user: Option<&U>,
+        related: Related<'_, U>,
+    ) -> laravel::Result<(Vec<ErasedRecord<'r>>, bool)> {
+        let mut found = vec![Map::new(); records.len()];
+        let mut is_loaded = true;
+        for shown in self.all_entries().filter(|shown| shown.lazy == section) {
+            let Some(trend) = shown.entry.trend() else {
+                continue;
+            };
+            let resource = related.iter().find(|(relation, _)| *relation == trend.relation());
+            let authorization = resource.map(|(_, resource)| resource.authorization());
+            let values = match authorization {
+                Some(authorization) if !authorization.can_view_any(user).await? => {
+                    is_loaded = false;
+                    continue;
+                }
+                Some(authorization) => trend.values(&records, |query| authorization.scope(user, query)).await?,
+                None => trend.values(&records, |query| query).await?,
+            };
+            for (found, values) in found.iter_mut().zip(values) {
+                found.insert(shown.entry.base().name().to_owned(), values);
+            }
+        }
+        let records = records.into_iter().zip(found);
+        Ok((
+            records.map(|(record, trends)| record.with_trends(trends)).collect(),
+            is_loaded,
+        ))
+    }
+
+    /// `record` as [`with_trends`](Self::with_trends) gives it, with the URL of the peek of each entry
+    /// that shows a related record which `user` may view.
+    ///
+    /// # Errors
+    ///
+    /// As [`with_trends`](Self::with_trends).
+    pub async fn with_related_states<'r, U: PanelUser>(
+        &self,
+        record: ErasedRecord<'r>,
+        section: Option<&str>,
+        user: Option<&U>,
+        related: Related<'_, U>,
+    ) -> laravel::Result<ErasedRecord<'r>> {
+        let (mut records, _) = self.with_trends(vec![record], section, user, related).await?;
+        let record = records.remove(0);
+        let peeks = self.peeks_of(&record, section, user, related).await?;
+        Ok(record.with_peeks(peeks))
+    }
+
+    async fn peeks_of<U: PanelUser>(
+        &self,
+        record: &ErasedRecord<'_>,
+        section: Option<&str>,
+        user: Option<&U>,
+        related: Related<'_, U>,
+    ) -> laravel::Result<BTreeMap<&'static str, String>> {
+        let mut peeks = BTreeMap::new();
+        let Some(user) = user else {
+            return Ok(peeks);
+        };
+        for (name, relation, peek) in self
+            .peeks()
+            .filter(|(shown, ..)| shown.lazy == section)
+            .map(|(shown, relation, peek)| (shown.entry.base().name(), relation, peek))
+        {
+            let resource = related
+                .iter()
+                .find(|(known, _)| *known == relation)
+                .map(|(_, resource)| resource);
+            let Some((resource, infolist)) =
+                resource.and_then(|resource| Some((resource, resource.schema().infolist()?)))
+            else {
+                continue;
+            };
+            let key = peek.related_value(record, resource.identity().record_key_name());
+            if key.is_null() {
+                continue;
+            }
+            if let Some(Some(page)) = resource.reads().peek_links(user, &[key]).await?.pop() {
+                peeks.insert(name, peek.spec.url(&page, infolist));
+            }
+        }
+        Ok(peeks)
+    }
+
+    /// The entries that peek at their related record, each with its relation's name.
+    pub(crate) fn peeks(&self) -> impl Iterator<Item = (InfolistEntry<'_>, &'static str, &EntryPeek)> {
+        self.all_entries().filter_map(|shown| {
+            let (entry, name) = (shown.entry, shown.entry.base().name());
+            let (relation, _) = name.split_once("__")?;
+            Some((shown, relation, entry.peek()?))
+        })
+    }
+
     /// Lists in `list` the `visible_for` of the infolist's layouts, entries and URL actions.
     pub(crate) fn list_abilities<'p, U: Send + Sync + 'static>(&'p self, list: &mut AbilityList<'p, U>) {
         for layout in self.all_layouts() {
@@ -685,6 +905,13 @@ impl InfolistSpec {
             || self.all_entries().any(|shown| shown.entry.base().has_record_check())
     }
 
+    /// The drawings of the icons that `values`, a record's by entry name, name in the icon entries.
+    pub(crate) fn value_icons(&self, values: &Map<String, Value>) -> schema::IconNodes {
+        let mut names = Vec::new();
+        named_icons(&self.components, values, &mut names);
+        icon_nodes::of_names(names)
+    }
+
     pub(crate) fn all_entries(&self) -> impl Iterator<Item = InfolistEntry<'_>> {
         entries_of(&self.components)
     }
@@ -708,6 +935,7 @@ impl InfolistSpec {
         let mut states = entry_states(entries.iter().copied(), Operation::View, record, attributes, access)?;
         translate_states(entries.iter().copied(), record, &mut states).await?;
         resolve_states(entries, &mut states).await?;
+        states.icon_nodes = self.value_icons(&states.values);
         Ok(states)
     }
 }

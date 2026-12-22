@@ -1,12 +1,14 @@
-import type {
-    CodeEntry,
-    ColorEntry,
-    EntryComponent,
-    KeyValueEntry,
-    OptionLabel,
-    PresentedField,
-    SelectOption,
-    TextEntry,
+import {
+    type CodeEntry,
+    type ColorEntry,
+    type EntryComponent,
+    type IconEntry,
+    iconLabel,
+    type KeyValueEntry,
+    type OptionLabel,
+    type PresentedField,
+    type SelectOption,
+    type TextEntry,
 } from '@halogenhq/core';
 import { BrowserSuspense } from '@/components/suspense';
 import { isBlank } from '@/components/columns/placeholder';
@@ -69,6 +71,19 @@ export function FieldValue({
             return (
                 <EntryView
                     component={{ component: 'ColorEntry', ...base } as ColorEntry & EntryComponent}
+                    value={value}
+                />
+            );
+        case 'IconPicker':
+            return (
+                <EntryView
+                    component={
+                        {
+                            component: 'IconEntry',
+                            ...base,
+                            labels: typeof value === 'string' ? [{ value, label: iconLabel(value) }] : undefined,
+                        } as IconEntry & EntryComponent
+                    }
                     value={value}
                 />
             );
