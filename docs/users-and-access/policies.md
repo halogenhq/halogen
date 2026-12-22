@@ -20,7 +20,7 @@ Use these checks for a model resource. The list check can also be [guest-aware](
 
 | Option | Rust | Go | Does |
 |---|---|---|---|
-| List | `view_any` | `ViewAny` | Required for lists, search and related choices. |
+| List | `view_any` | `ViewAny` | Required for lists, search, bulk runs and related choices. |
 | Create | `create` | `Create` | Required for creation, including through a select. |
 | Edit | `update` | `Update` | Required for edits and editable cells. |
 | Delete | `delete` | `Delete` | Required for each deletion, including bulk selections. |

@@ -46,7 +46,7 @@ A record action runs in one job. So does a resource, page or dashboard action wi
 
 ### Set the queue and timeout [#queue-and-timeout]
 
-Each job gets one attempt. Give an atomic job enough time for the entire selection. A timeout fails the job and rolls back its open transaction.
+Each job gets one attempt. Give an atomic job enough time for the entire selection. A timeout stops the job and rolls back its open transaction. In a run per record, finished records keep their outcome, the running one fails and the rest count as unattempted. An atomic or collection run fails for every record.
 
 Set :rust[`queue("backups")` and `timeout(6.hours())`]:go[`Queue("backups")` and `Timeout(6 * time.Hour)`] for a long backup. Use a duration from one second to one day. :rust[An out-of-range timeout panics.]:go[Zero leaves the default in place. Other out-of-range values fail at boot.] Start a [worker](../test-and-deploy/workers.md) for each named queue.
 

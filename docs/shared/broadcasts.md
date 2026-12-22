@@ -21,12 +21,16 @@ The table omits the transport's `private-` prefix. Trim surrounding slashes from
 | `halogen.{panel}.{page}` | Page discussion |
 | `presence-halogen.{panel}.{resource}.{key}` | Members and focus |
 | `halogen-navigation.{panel}` | Navigation badges |
-| `halogen-user.{key}` | Notifications and queued runs |
+| `halogen-user.{key}`, `halogen-user.{type}.{key}` | Notifications and queued runs |
 | `halogen-collaboration.{panel}.{resource}.{key}.{field}` | Collaborative draft |
+
+The user's channel includes the type, as in `halogen-user.customer.1`, when the application's panels have several user types.
 
 For example, subscribe to `halogen.admin.orders` for the list under `/admin/orders`. Use `halogen.admin.orders.42` for the record with primary key 42, even when its route uses an order number.
 
 A record with a dot or an invalid channel character in its primary key has no individual channel.
+
+The server authorizes a channel when the browser joins it. Delivery continues until the connection closes, even if the user has since lost access. Events carry keys, and each reload applies the current policy.
 
 ## Events
 

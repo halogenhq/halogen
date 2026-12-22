@@ -40,13 +40,15 @@ Add the record action to the team directory and enable impersonation on its pane
 
 ::include[../../go/examples/shop/docs/users-and-access/impersonation/admin/team.go#users-and-access/impersonation/2]{meta='title="admin/team.go"'}
 
-The action returns a signed link valid for one minute. Opening it reloads the target and checks the actor, target eligibility and [panel admission](index.md#panel-access). Users can't switch to themselves or start another switch while acting as someone else.
+The action returns a signed link valid for one minute, for the admin who requested it. Opening it reloads the target and checks the actor, target eligibility and [panel admission](index.md#panel-access). Users can't switch to themselves or start another switch while acting as someone else.
 
 ## Keep the acting session visible
 
-A banner names the active user on every page. Requests use that user's policies and record scopes. The actor's second-factor check covers the colleague's challenge. [Password confirmation](profile.md#password-confirmation) remains specific to each user.
+A banner names the active user on every page. Requests use that user's policies and record scopes. The actor's second-factor check covers the colleague's challenge in this panel. [Password confirmation](profile.md#password-confirmation) remains specific to each user.
 
-Choose **Stop impersonating** to reload the original account and return to the panel. Logging out ends the session.
+Choose **Stop impersonating** to reload the original account and return to the panel. Stop from the panel where the switch started. Logging out ends the session.
+
+Every request checks the original account again. The session logs out once that account changes its password, loses panel access or may no longer impersonate.
 
 ## Record both identities
 
