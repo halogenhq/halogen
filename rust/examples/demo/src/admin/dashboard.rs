@@ -162,6 +162,7 @@ impl PageAction<AudienceDashboard> for RemoveBouncedReaders {
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
             .label("Remove bounced readers")
+            .past_label("Removed bounced readers")
             .requires_confirmation()
             .modal_description("The readers whose address bounced leave the mailing list for good.")
     }

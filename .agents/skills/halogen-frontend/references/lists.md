@@ -156,7 +156,9 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 
 - A widget's data is the prop `widget:<name>`, sent with the page, deferred or asked for in view, behind a skeleton of its size. One that fails offers to try again alone.
 - A widget draws again with its own data alone, a host's included, so no other answer draws a chart again.
-- A chart takes its card's width, a round one too, and its legend wraps in a narrow card. It has its table beside it for who can't see it, marks an empty and a partial bucket, and puts `CHART_LABELS_HOOK` on each label of its category axis.
+- A chart takes its card's width, a round one too, and its legend wraps in a narrow card. It has its table beside it for who can't see it, dashes the line to a partial bucket, and puts `CHART_LABELS_HOOK` on each label of its category axis.
+- **A widget stands in a `WidgetFrame`**, the page's `section-card` with its title and its actions in the header. A chart is `CHART_HEIGHT.regular` high, or `compact` above a list, and its placeholder holds that height, so a row of them lines up. A stats overview lays its tiles out by `statColumns` of core's `./grid`.
+- The widgets above a list fold behind a button, which `userStorageKey` keeps by user and list. Until the user chooses, a phone starts folded.
 - A screen's parts reuse what draws them elsewhere (`components/screens/screen-view.tsx`): figures as `StatsOverviewWidget`, a chart as `ChartWidget`, a table as `ScreenTable`, a record as `RecordView` and a host's widget as its registered component, each with the data of its part's own `dataUrl`.
 - A dashboard's filters validate on the server and persist by user and dashboard (D22).
 - Polling waits for a write.

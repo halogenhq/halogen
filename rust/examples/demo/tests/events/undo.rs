@@ -205,7 +205,7 @@ async fn an_undo_puts_back_the_tags_that_one_column_holds(app: Application) -> l
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Undone.");
+        .assert_notified(Status::Success, "Change undone");
     let keywords = Meetup::find_or_fail(meetup.id).await?.keywords;
     assert_eq!(keywords.as_deref(), Some("rust,hanoi"));
     Ok(())

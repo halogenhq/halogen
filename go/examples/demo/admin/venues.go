@@ -43,10 +43,10 @@ func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 			// The address beside the capacity, and the city beside its
 			// country: an entry spans both columns unless it takes one.
 			return entries.New(
-				entries.NewTextEntry(&v.Address).InlineLabel().Icon(schema.IconMapPin).ColumnSpan(1),
-				entries.NewTextEntry(&v.Capacity).InlineLabel().Numeric(0).Suffix(" seats").Alignment(schema.AlignmentEnd).ColumnSpan(1),
-				entries.NewTextEntry(&v.City).ColumnSpan(1),
-				entries.NewTextEntry(&v.CountryCode).Label("Country").CountryName().ColumnSpan(1),
+				entries.NewTextEntry(&v.Address).InlineLabel().Icon(schema.IconMapPin),
+				entries.NewTextEntry(&v.Capacity).InlineLabel().Numeric(0).Suffix(" seats").Alignment(schema.AlignmentEnd),
+				entries.NewTextEntry(&v.City),
+				entries.NewTextEntry(&v.CountryCode).Label("Country").CountryName(),
 				entries.NewTextEntry(&v.Phone).Placeholder("No phone"),
 				entries.NewImageEntry(&v.Photos).
 					Alt("Photo of the venue").
@@ -65,9 +65,9 @@ func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 					Props(LocationAt(16)).
 					ColumnSpanFull(),
 				// How busy a venue is, counted by the query that finds it.
-				entries.NewCountTextEntry(&v.Meetups).Label("Meetups booked").Numeric(0).ColumnSpan(1),
+				entries.NewCountTextEntry(&v.Meetups).Label("Meetups booked").Numeric(0),
 				// The months when it is busy, which an organizer plans around.
-				entries.NewSparklineEntry(&v.Meetups, "starts_at").Per(schema.IntervalMonth).Last(12).Label("Meetups per month").ColumnSpan(1),
+				entries.NewSparklineEntry(&v.Meetups, "starts_at").Per(schema.IntervalMonth).Last(12).Label("Meetups per month"),
 				entries.NewRelationshipRepeatableEntry(&v.Meetups).
 					Label("Meetups").
 					Placeholder("No meetups yet").
@@ -146,17 +146,17 @@ func meetupsNearby(meetups *Resource[models.Meetup]) *action.URLAction[models.Ve
 // wait for the venue's own page.
 func bookingForm(v *models.Venue) *form.Form {
 	return form.New(
-		form.NewTextInput(&v.Name).Required().MaxLength(255),
-		form.NewTextInput(&v.Capacity).Required().MinValue(1).Suffix("seats"),
+		form.NewTextInput(&v.Name).Required().MaxLength(255).ColumnSpan(1),
+		form.NewTextInput(&v.Capacity).Required().MinValue(1).Suffix("seats").ColumnSpan(1),
 		form.NewTextInput(&v.Address).Required().MaxLength(255).ColumnSpanFull(),
-		form.NewTextInput(&v.City).Required().MaxLength(100),
+		form.NewTextInput(&v.City).Required().MaxLength(100).ColumnSpan(1),
 		countrySelect(v),
 	).Columns(2)
 }
 
 // The countries where the magazine runs its meetups.
 func countrySelect(v *models.Venue) *form.Select {
-	return form.NewCountrySelect(&v.CountryCode).Label("Country").Only("VN", "SG", "TH").Required()
+	return form.NewCountrySelect(&v.CountryCode).Label("Country").Only("VN", "SG", "TH").Required().ColumnSpan(1)
 }
 
 // A meetup's venue select fixes a venue with it too.
@@ -168,8 +168,8 @@ func venueForm(v *models.Venue) *form.Form {
 	}
 
 	return form.New(
-		form.NewTextInput(&v.Name).Required().MaxLength(255),
-		form.NewTextInput(&v.Capacity).Required().MinValue(1).Suffix("seats"),
+		form.NewTextInput(&v.Name).Required().MaxLength(255).ColumnSpan(1),
+		form.NewTextInput(&v.Capacity).Required().MinValue(1).Suffix("seats").ColumnSpan(1),
 		// A heading over the address rather than a second box in the form's card.
 		form.NewFieldset("Address").WithoutBorder().Columns(2).ColumnSpanFull().Schema(
 			form.NewTextInput(&v.Address).Label("Street").Required().MaxLength(255).ColumnSpanFull(),
@@ -200,8 +200,8 @@ func venueForm(v *models.Venue) *form.Form {
 			form.NewActions(action.NewFormAction(LocateOnMap{})),
 		),
 		// Organisers paste the venue's number into their phones on the night.
-		form.NewTextInput(&v.Phone).Tel().MaxLength(30).Copyable(),
-		form.NewTextInput(&v.Website).URL().PrefixIcon(schema.IconGlobe).MaxLength(255),
+		form.NewTextInput(&v.Phone).Tel().MaxLength(30).Copyable().ColumnSpan(1),
+		form.NewTextInput(&v.Website).URL().PrefixIcon(schema.IconGlobe).MaxLength(255).ColumnSpan(1),
 		// The organisers know the amenities by their icons, and each one
 		// names itself on hover.
 		form.NewToggleButtons(&v.Amenities).

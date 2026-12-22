@@ -23,6 +23,8 @@ The log covers these events:
 - signing in, signing out, resetting a password and deleting an account
 - being refused access, if the user is signed in
 
+An entry says what happened, as "Deleted" or "Restored". For an action of your own, it says "Ran Cancel order", or the words that you give with [:rust[`past_label`]:go[`PastLabel`]](../actions/index.md#naming-what-it-did).
+
 If a write is inside a database transaction, its entry is too. When the write is undone, no entry remains.
 
 ## Setting up the log

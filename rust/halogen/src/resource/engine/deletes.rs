@@ -1,6 +1,7 @@
 use serde_json::Value;
 
 use super::ResourceEngine;
+use super::actions::title_of;
 use super::finders::find_locked;
 use super::model::ModelFacts;
 use super::record_files::RecordFiles;
@@ -280,12 +281,12 @@ pub fn may_restore<'a>(engine: Box<dyn ResourceEngine + 'a>, keys: &'a [String])
 }
 
 /// Takes the record of the viewer's scope whose route key is `key` out of the trash, once the
-/// policy lets the viewer restore it.
+/// policy lets the viewer restore it, and answers its title.
 pub fn restore_key<'a>(
     engine: Box<dyn ResourceEngine + 'a>,
     written_by: laravel::Result<(String, Value, Origin)>,
     key: &'a str,
-) -> BoxFuture<'a, ()> {
+) -> BoxFuture<'a, Option<String>> {
     Box::pin(async move {
         let engine = &*engine;
         let record = find_locked(engine, key).await?.ok_or_else(|| laravel::abort(404))?;
@@ -293,6 +294,8 @@ pub fn restore_key<'a>(
             return Err(laravel::abort(404));
         }
         engine.allows(&record, RecordAbility::Restore).await?.authorize()?;
-        restore(Deleting::of(engine)?, written_by, record).await
+        let title = title_of(engine, &record)?;
+        restore(Deleting::of(engine)?, written_by, record).await?;
+        Ok(title)
     })
 }

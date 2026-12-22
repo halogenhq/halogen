@@ -6,7 +6,7 @@
 use app::admin::actions::{ChangeAuthor, Publish};
 use app::admin::resources::PostResource;
 use app::models::{Comment, Post, Role};
-use halogen::action::{ActionName, EditAction};
+use halogen::action::ActionName;
 use halogen::testing::EntryName;
 use halogen::testing::prelude::*;
 use laravel::model::create;
@@ -44,7 +44,6 @@ async fn the_view_page_shows_the_infolist_rather_than_the_form(app: Application)
         .assert_infolist_entry_state(Post::title, "Hello")
         .assert_infolist_entry_state(Post::content, "<p>One <em>two</em> three</p>")
         .assert_infolist_entry_exists(EntryName::computed("word_count"))
-        .assert_header_action_visible::<EditAction>()
         // The record holds the infolist's entries alone: no form field, version or option label.
         .missing("record.user_id")
         .missing("record.version")

@@ -2044,22 +2044,40 @@ fn infolist_section_actions() -> Vec<Built> {
 }
 
 fn infolist_layouts() -> Vec<Built> {
-    vec![Built::infolist(
-        Infolist::<Post>::new()
-            .components((
-                Section::new("Details").schema((TextEntry::new(Post::title),)),
-                Section::new("Activity")
-                    .lazy()
-                    .schema((TextEntry::computed("comments", |_: &Post| 3).label("Comments"),)),
-                halogen::form::Fieldset::new("Money").schema((TextEntry::new(Post::fee).money("USD"),)),
-                Grid::new()
-                    .columns(2)
-                    .schema((TextEntry::new(Post::slug), TextEntry::new(Post::status))),
-                Group::new().schema((TextEntry::new(Post::keywords),)),
-                Tabs::new().tab(Tab::new("Search").schema((TextEntry::new(Post::excerpt),))),
-            ))
-            .to_schema(),
-    )]
+    vec![
+        Built::infolist(
+            Infolist::<Post>::new()
+                .components((
+                    Section::new("Details").schema((TextEntry::new(Post::title),)),
+                    Section::new("Activity")
+                        .lazy()
+                        .schema((TextEntry::computed("comments", |_: &Post| 3).label("Comments"),)),
+                    halogen::form::Fieldset::new("Money").schema((TextEntry::new(Post::fee).money("USD"),)),
+                    Grid::new()
+                        .columns(2)
+                        .schema((TextEntry::new(Post::slug), TextEntry::new(Post::status))),
+                    Group::new().schema((TextEntry::new(Post::keywords),)),
+                    Tabs::new().tab(Tab::new("Search").schema((TextEntry::new(Post::excerpt),))),
+                ))
+                .to_schema(),
+        ),
+        Built::infolist(
+            Infolist::<Post>::new()
+                .components((
+                    Section::new("Publishing").columns(3).schema((
+                        TextEntry::new(Post::slug),
+                        TextEntry::new(Post::status),
+                        TextEntry::new(Post::keywords),
+                    )),
+                    Tabs::new().tab(
+                        Tab::new("Search")
+                            .columns(2)
+                            .schema((TextEntry::new(Post::title), TextEntry::new(Post::excerpt))),
+                    ),
+                ))
+                .to_schema(),
+        ),
+    ]
 }
 
 fn text_column() -> Vec<Built> {

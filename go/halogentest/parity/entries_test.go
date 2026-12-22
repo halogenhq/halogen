@@ -285,6 +285,18 @@ func infolistLayouts(t testing.TB) []conformance.Parts {
 				form.NewTabs().Tab(form.NewTab("Search").Schema(entries.NewTextEntry(&s.Excerpt))),
 			)
 		}))},
+		{Infolist: new(infolistOf(t, func(s *article) *entries.Infolist {
+			return entries.New(
+				form.NewSection("Publishing").Columns(3).Schema(
+					entries.NewTextEntry(&s.Slug),
+					entries.NewTextEntry(&s.Status),
+					entries.NewTextEntry(&s.Keywords),
+				),
+				form.NewTabs().Tab(form.NewTab("Search").
+					Columns(2).
+					Schema(entries.NewTextEntry(&s.Title), entries.NewTextEntry(&s.Excerpt))),
+			)
+		}))},
 	}
 }
 

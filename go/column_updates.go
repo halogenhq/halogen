@@ -13,7 +13,6 @@ import (
 	"strings"
 
 	"go.laravel.com/db"
-	"go.laravel.com/str"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -172,13 +171,8 @@ func (pg *resourcePages) updateColumn(r *web.Request) *web.Response {
 	case err != nil:
 		return pg.failed(r, err)
 	default:
-		toast = NewNotification(str.UpperFirst(pg.panel.trans(r, "resources.notifications.saved", map[string]string{"label": labels.ModelLabel}))).Status(schema.StatusSuccess)
-		title, err := pg.resource.recordTitle(r, record)
-		if err != nil {
+		if toast, err = pg.recordToast(r, "resources.notifications.saved", record); err != nil {
 			return web.Fail(err)
-		}
-		if title != "" {
-			toast.Body(title)
 		}
 	}
 	if err := toast.Send(r); err != nil {

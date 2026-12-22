@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A post's View page offers its links beside its actions, in the order that the resource gives them. Open original leads to where the post first ran, Preview to the website's page of it, and Add comment to the comments' create page with the post filled in. A viewer, who files no comment, gets no link to it.",
+    "description": "A post's View page offers its links beside its actions, in the order that the resource gives them. Its tabs lead to the edit page. Open original leads to where the post first ran, Preview to the website's page of it, and Add comment to the comments' create page with the post filled in. A viewer, who files no comment, gets no link to it.",
     "persona": "moderator",
     "steps": [
         {
@@ -14,8 +14,7 @@
                         { "name": "change-author", "$etc": true },
                         { "name": "open-original", "openUrlInNewTab": true, "$etc": true },
                         { "name": "preview", "openUrlInNewTab": true, "$etc": true },
-                        { "name": "add-comment", "$etc": true },
-                        { "name": "edit", "$etc": true }
+                        { "name": "add-comment", "$etc": true }
                     ],
                     "actionStates": {
                         "open-original": { "url": "https://example.org/accessible-forms-in-practice" },

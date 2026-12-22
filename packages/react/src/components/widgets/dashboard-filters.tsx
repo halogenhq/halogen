@@ -1,7 +1,6 @@
 import { colorClass, type Dashboard, type FormValues, type OptionLabels, type ResourceRecord } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { FilterButton } from '@/components/patterns/filter-button';
 import { SubmitButton } from '@/components/submit-button';
@@ -31,15 +30,17 @@ export function DashboardFilters(props: Props) {
     if (phone) return <DashboardFilterTrigger {...props} />;
     return (
         <FiltersForm key={JSON.stringify([props.values, resetCount])} {...props} inline>
-            <SubmitButton>{t('widgets.filters.apply')}</SubmitButton>
-            <Button
-                type="button"
-                variant="outline"
-                className={cn('h-control', controlSurface)}
-                onClick={() => visit(props.dashboard, {}, () => setResetCount((count) => count + 1))}
-            >
-                {t('widgets.filters.reset')}
-            </Button>
+            <SubmitButton variant="outline">{t('widgets.filters.apply')}</SubmitButton>
+            {Object.keys(applied(props.values)).length > 0 && (
+                <Button
+                    type="button"
+                    variant="ghost"
+                    className="h-control"
+                    onClick={() => visit(props.dashboard, {}, () => setResetCount((count) => count + 1))}
+                >
+                    {t('widgets.filters.reset')}
+                </Button>
+            )}
         </FiltersForm>
     );
 }

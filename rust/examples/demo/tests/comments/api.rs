@@ -106,7 +106,7 @@ async fn the_queue_the_script_and_the_agent_count_pending_comments_on_one_post(
     pending_comment(&other).await?;
     create!(Comment::factory() { post: &post, status: CommentStatus::Spam }).await?;
 
-    let expected = json!({"created_at": {"count": 2}});
+    let expected = json!({"body": {"count": 2}});
     let panel = app.halogen().tenant(&forge);
     panel
         .clone()

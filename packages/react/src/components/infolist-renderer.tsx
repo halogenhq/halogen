@@ -1,4 +1,5 @@
 import {
+    entrySpan,
     isBuiltin,
     isCustomEntry,
     isCustomLayout,
@@ -14,6 +15,7 @@ import {
     type Infolist,
     type LayoutComponent,
     type ResourceRecord,
+    type ResponsiveCount,
 } from '@halogenhq/core';
 import { fallbackLocale } from '@halogenhq/core/content-locales';
 import { pageCards } from '@halogenhq/core/page-cards';
@@ -114,7 +116,8 @@ export function InfolistRenderer({
     );
 }
 
-// `fallback` is the span of a component without a `columnSpan`. An infolist holds no fields, so a field shows nothing.
+// `fallback` is the span of a component without a `columnSpan`, where a short fact still takes one column. An infolist
+// holds no fields, so a field shows nothing.
 function Items({
     components,
     columns,
@@ -169,7 +172,11 @@ function Items({
                 </div>
             );
         }
-        const span = gridItem(columns, placement(component), fallback);
+        const span = gridItem(
+            columns,
+            placement(component),
+            fallback === 'full' && isEntry(component) ? entrySpan(component) : fallback,
+        );
         if (isLayout(component)) {
             return (
                 <div
@@ -219,17 +226,21 @@ function Items({
     });
 }
 
-// A section's and a tab's components are laid out in the infolist's columns, and those of a grid, a group or a fieldset
-// in its own.
+// A section's, a tab's and a step's components are laid out in the infolist's columns unless they set their own, and
+// those of a grid, a group or a fieldset in its own.
 function Layout({ component, context }: { component: LayoutComponent; context: Context }) {
     const infolistColumns = (children: Component[], context: Context) => (
         <GridLayout columns={context.columns}>
             <Items components={children} columns={context.columns} fallback="full" context={context} />
         </GridLayout>
     );
-    const ownColumns = (children: Component[], columns: PerSize<number>) => (
+    const laidOut = (children: Component[], columns: ResponsiveCount | undefined, context: Context) =>
+        columns && Object.keys(columns).length > 0
+            ? ownColumns(children, gridColumns(columns), context)
+            : infolistColumns(children, context);
+    const ownColumns = (children: Component[], columns: PerSize<number>, within = context) => (
         <GridLayout columns={columns}>
-            <Items components={children} columns={columns} fallback={1} context={context} />
+            <Items components={children} columns={columns} fallback={1} context={within} />
         </GridLayout>
     );
     switch (component.component) {
@@ -243,10 +254,10 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
                 >
                     {component.lazy ? (
                         <LazySection section={component.lazy} heading={component.heading} context={context}>
-                            {(loaded) => infolistColumns(component.children, { ...loaded, nested: true })}
+                            {(loaded) => laidOut(component.children, component.columns, { ...loaded, nested: true })}
                         </LazySection>
                     ) : (
-                        infolistColumns(component.children, { ...context, nested: true })
+                        laidOut(component.children, component.columns, { ...context, nested: true })
                     )}
                 </SectionLayout>
             );
@@ -283,18 +294,20 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
                         )
                         .map((tab) => ({ tab, errors: 0 }))}
                     renderTab={(tab) =>
-                        infolistColumns(tab.children, {
+                        laidOut(tab.children, tab.columns, {
                             ...context,
                             nested: context.nested || (component.contained ?? true),
                         })
                     }
                 />
             );
-        // An infolist has no wizard and no fields, so one shows its steps' components as they are, and a date range
-        // shows nothing, as its pickers do.
-        case 'Wizard':
+        // Only tabs and a wizard hold a tab and a step, and an infolist has no wizard, so one anywhere else shows its
+        // components as they are.
         case 'Tab':
         case 'Step':
+            return laidOut(component.children, component.columns, context);
+        // A date range shows nothing, as its pickers do.
+        case 'Wizard':
         case 'DateRangePicker':
             return infolistColumns(component.children, context);
         default:

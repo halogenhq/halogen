@@ -1,11 +1,12 @@
 import { CHART_LABELS_HOOK, chartColor, formatNumber, trim, type Chart } from '@halogenhq/core';
 import { formatBucket, isChartEmpty, isPartialBucket } from '@halogenhq/core/chart';
 import { ChevronDownIcon } from 'lucide-react';
-import { useCallback, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useMemo, useRef, type CSSProperties } from 'react';
 import { disclosureToggle } from '@/components/fields/control-state';
 import { BrowserSuspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { CHART_HEIGHT, type ChartSize } from '@/components/widgets/chart-size';
 import { WidgetEmptyStateView } from '@/components/widgets/stats-overview';
 import { WidgetSelect } from '@/components/widgets/widget-select';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
@@ -13,52 +14,62 @@ import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { chunks } from '@/lib/page-chunks';
 
-type Props = {
+type ControlsProps = {
     data: Chart;
     // The query string carries the chart's filter under it, as `growth[filter]=yearly`.
     name: string;
     // Picking another filter reloads it alone.
     prop: string;
     heading?: string | null;
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+};
+
+// The chart's filter and its toggle, at the end of its card's header, whose title keeps its line's height beside them.
+export function ChartControls({ data, name, prop, heading, open, onOpenChange }: ControlsProps) {
+    const t = useTranslator();
+    if (!data.filter && !data.collapsible) return null;
+    return (
+        <div className="ms-auto flex shrink-0 items-center gap-2 pointer-fine:-my-0.5">
+            {data.filter && (
+                <WidgetSelect
+                    label={trim(t('widgets.chart.filter', { heading: heading ?? '' }))}
+                    reload={{ name, prop }}
+                    queryKey="filter"
+                    value={data.filter.value}
+                    items={data.filter.options.map((option) => ({ value: option.value, label: option.label }))}
+                    className="min-w-36"
+                />
+            )}
+            {data.collapsible && (
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className={disclosureToggle}
+                    aria-expanded={open}
+                    onClick={() => onOpenChange(!open)}
+                    aria-label={trim(
+                        t(open ? 'widgets.chart.collapse' : 'widgets.chart.expand', { heading: heading ?? '' }),
+                    )}
+                >
+                    <ChevronDownIcon aria-hidden className={open ? 'rotate-180' : undefined} />
+                </Button>
+            )}
+        </div>
+    );
+}
+
+type Props = {
+    data: Chart;
+    heading?: string | null;
+    size?: ChartSize;
     // One series over the groups of a column, rather than over time, colours each group's bar, as a pie its slices.
     colorsGroups?: boolean;
 };
 
 // The canvas is a picture named after the chart, so its table of values is the keyboard's and assistive technology's way
 // to what it shows.
-export function ChartWidget({ data, name, prop, heading, colorsGroups = false }: Props) {
-    const t = useTranslator();
-    const [open, setOpen] = useState(true);
-    const controls = data.filter || data.collapsible;
-    return (
-        <div className="flex flex-col gap-3">
-            {controls && (
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                    {data.filter && <Filter data={data} name={name} prop={prop} heading={heading} />}
-                    {data.collapsible && (
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            className={disclosureToggle}
-                            aria-expanded={open}
-                            onClick={() => setOpen(!open)}
-                            aria-label={trim(
-                                t(open ? 'widgets.chart.collapse' : 'widgets.chart.expand', {
-                                    heading: heading ?? '',
-                                }),
-                            )}
-                        >
-                            <ChevronDownIcon aria-hidden className={open ? 'rotate-180' : undefined} />
-                        </Button>
-                    )}
-                </div>
-            )}
-            {open && <Body data={data} heading={heading} colorsGroups={colorsGroups} />}
-        </div>
-    );
-}
-
-function Body({ data, heading, colorsGroups }: { data: Chart; heading?: string | null; colorsGroups: boolean }) {
+export function ChartWidget({ data, heading, size = 'regular', colorsGroups = false }: Props) {
     const t = useTranslator();
     if (isChartEmpty(data)) {
         return data.emptyState ? (
@@ -68,35 +79,28 @@ function Body({ data, heading, colorsGroups }: { data: Chart; heading?: string |
         );
     }
     return (
-        <>
-            <Figure data={data} heading={heading} colorsGroups={colorsGroups} />
+        <div className="flex flex-col gap-3">
+            <Figure data={data} heading={heading} size={size} colorsGroups={colorsGroups} />
             <details className="text-sm">
                 <summary className="relative hit-area cursor-pointer text-muted-foreground">
                     {t('widgets.chart.data')}
                 </summary>
-                {data.type === 'scatter' || data.type === 'bubble' ? (
-                    <PointsTable data={data} caption={heading} />
-                ) : (
-                    <DataTable data={data} caption={heading} />
-                )}
+                {/* Many rows scroll here, by the keyboard too, rather than stretch the widgets beside the chart. */}
+                <div
+                    role="group"
+                    aria-label={t('widgets.chart.values', { heading: heading || t('widgets.chart.unnamed') })}
+                    // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the keyboard scrolls what has the focus
+                    tabIndex={0}
+                    className="mt-2 max-h-64 overflow-y-auto overscroll-contain rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                    {data.type === 'scatter' || data.type === 'bubble' ? (
+                        <PointsTable data={data} caption={heading} />
+                    ) : (
+                        <DataTable data={data} caption={heading} />
+                    )}
+                </div>
             </details>
-        </>
-    );
-}
-
-// The reload waits for a save in flight, whose page would replace what loads before it.
-function Filter({ data, name, prop, heading }: Props) {
-    const t = useTranslator();
-    const filter = data.filter!;
-    return (
-        <WidgetSelect
-            label={trim(t('widgets.chart.filter', { heading: heading ?? '' }))}
-            reload={{ name, prop }}
-            queryKey="filter"
-            value={filter.value}
-            items={filter.options.map((option) => ({ value: option.value, label: option.label }))}
-            className="min-w-36"
-        />
+        </div>
     );
 }
 
@@ -149,13 +153,10 @@ export function chartMarks(data: Chart, colorsGroups: boolean): { groups: boolea
 const ROW = 20;
 const AXIS = 40;
 
-function box(data: Chart): CSSProperties {
-    const height =
-        data.type === 'bar' && data.horizontal
-            ? Math.max(320, data.labels.length * ROW + AXIS)
-            : isSliced(data) || data.type === 'radar'
-              ? 288
-              : 256;
+// Horizontal bars too many for the held height take the room that their labels need.
+function box(data: Chart, size: ChartSize): CSSProperties {
+    const held = CHART_HEIGHT[size];
+    const height = data.type === 'bar' && data.horizontal ? Math.max(held, data.labels.length * ROW + AXIS) : held;
     return { blockSize: `${Math.min(data.maxHeight ?? height, height)}px` };
 }
 
@@ -163,7 +164,7 @@ function box(data: Chart): CSSProperties {
 // values from the table.
 // A theme or a screenshot's stylesheet styles them through `CHART_LABELS_HOOK`, and the drawing writes each in its
 // element's colour, font and visibility.
-function Figure({ data, heading, colorsGroups }: { data: Chart; heading?: string | null; colorsGroups: boolean }) {
+function Figure({ data, heading, size, colorsGroups }: Required<Omit<Props, 'heading'>> & Pick<Props, 'heading'>) {
     const t = useTranslator();
     const format = useFormats(data);
     const canvas = useRef<HTMLCanvasElement>(null);
@@ -177,7 +178,7 @@ function Figure({ data, heading, colorsGroups }: { data: Chart; heading?: string
           ? data.datasets.map((dataset, index) => ({ label: dataset.label, color: marks[index] }))
           : [];
     return (
-        <div className="relative flex flex-col text-xs" style={box(data)}>
+        <div className="relative flex flex-col text-xs" style={box(data, size)}>
             <div className="relative min-h-0 flex-1">
                 <canvas ref={canvas} role="img" aria-hidden className="text-muted-foreground">
                     {axis &&
@@ -222,7 +223,7 @@ function DataTable({ data, caption }: { data: Chart; caption?: string | null }) 
     const format = useFormats(data);
     const datasets = isSliced(data) ? data.datasets.slice(0, 1) : data.datasets;
     return (
-        <Table className="mt-2">
+        <Table>
             {caption && <caption className="sr-only">{caption}</caption>}
             <TableHeader>
                 <TableRow>
@@ -259,7 +260,7 @@ function PointsTable({ data, caption }: { data: Chart; caption?: string | null }
     const format = useFormats(data);
     const bubble = data.type === 'bubble';
     return (
-        <Table className="mt-2">
+        <Table>
             {caption && <caption className="sr-only">{caption}</caption>}
             <TableHeader>
                 <TableRow>

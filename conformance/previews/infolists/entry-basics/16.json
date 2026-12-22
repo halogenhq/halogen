@@ -8,17 +8,11 @@
         "components": [
             {
                 "component": "TextEntry",
-                "columnSpan": {
-                    "default": 1
-                },
                 "name": "name",
                 "label": "Name"
             },
             {
                 "component": "TextEntry",
-                "columnSpan": {
-                    "default": 1
-                },
                 "name": "sku",
                 "label": "SKU"
             },
@@ -28,10 +22,7 @@
                     "decimalPlaces": 0
                 },
                 "name": "stock",
-                "label": "Stock",
-                "columnSpan": {
-                    "default": 1
-                }
+                "label": "Stock"
             }
         ]
     },

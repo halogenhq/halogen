@@ -1,0 +1,3 @@
+kind: Changed
+body: The generators write a checkbox for a boolean column. A switch stays the choice for what applies at once
+time: 2026-12-23T03:44:27.577976+07:00

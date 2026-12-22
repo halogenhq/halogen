@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 use super::form::field_problems;
 use super::{AnyPage, Navigation, PageOptions, PageTable, PanelPage, navigation, unique_in};
 use crate::action::{ActionResult, Input, PageActions, form_action};
-use crate::activity_log::timeline::Narrowing;
+use crate::activity_log::timeline::{Narrowing, RunLabel};
 use crate::cluster::ClusterInfo;
 use crate::form::options::{related_models, related_resources};
 use crate::form::state::{after_validation_problem, live_fields_problem};
@@ -543,7 +543,7 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
         Box::pin(Narrowing::of_page(self.title(), &self.form, self.action_labels(), user))
     }
 
-    fn action_labels(&self) -> Vec<(String, String)> {
+    fn action_labels(&self) -> Vec<(String, RunLabel)> {
         let mut labels = self.actions.labels();
         labels.extend(crate::activity_log::timeline::form_action_labels(self.form.actions()));
         labels

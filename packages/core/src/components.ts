@@ -175,6 +175,27 @@ export function unreachable(component: never): never {
 }
 
 // A tab and a step have no place of their own in their parent's grid.
+// How many of an infolist's columns an entry without a `columnSpan` spans: a short fact one, so that facts pair up, and
+// what may be long all of them.
+export function entrySpan(component: EntryComponent): 1 | 'full' {
+    switch (component.component) {
+        case 'TextEntry':
+            return component.html || component.list || component.bulleted || component.lineClamp ? 'full' : 1;
+        case 'IconEntry':
+        case 'ColorEntry':
+        case 'ImageEntry':
+        case 'ProgressEntry':
+        case 'SparklineEntry':
+            return 1;
+        case 'KeyValueEntry':
+        case 'RepeatableEntry':
+        case 'CodeEntry':
+            return 'full';
+        default:
+            return unreachable(component);
+    }
+}
+
 export function placement(component: BuiltinComponent) {
     return component.component === 'Tab' || component.component === 'Step' ? {} : component;
 }

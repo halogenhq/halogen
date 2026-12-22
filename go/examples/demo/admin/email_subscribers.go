@@ -24,7 +24,7 @@ type EmailSubscribersInput struct {
 
 // Definition collects the message once.
 func (EmailSelectedSubscribers) Definition(d *action.Definition[models.Subscriber, EmailSubscribersInput]) *action.Definition[models.Subscriber, EmailSubscribersInput] {
-	return d.Label("Email").Schema(func(in *EmailSubscribersInput) []form.Component {
+	return d.Label("Email").PastLabel("Emailed").Schema(func(in *EmailSubscribersInput) []form.Component {
 		return []form.Component{form.NewTextInput(&in.Subject).Required().MaxLength(150), form.NewTextarea(&in.Message).Required().Rows(6)}
 	}).ModalSubmitActionLabel("Send").Queued()
 }

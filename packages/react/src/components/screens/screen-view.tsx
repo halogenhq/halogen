@@ -8,9 +8,9 @@ import { controlSurface } from '@/components/fields/control-state';
 import { HostComponent } from '@/components/host-component';
 import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatsOverviewWidget } from '@/components/widgets/stats-overview';
+import { WidgetFrame } from '@/components/widgets/widget-frame';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
@@ -144,16 +144,9 @@ function DataPart({ part, index, place }: PartProps) {
     }
     return (
         <section aria-label={part.heading} className="h-full">
-            <Card data-halogen-card="" className="h-full">
-                {part.heading && (
-                    <CardHeader>
-                        <CardTitle>
-                            <Heading>{part.heading}</Heading>
-                        </CardTitle>
-                    </CardHeader>
-                )}
-                <CardContent>{body}</CardContent>
-            </Card>
+            <WidgetFrame heading={part.heading} headingAs={Heading}>
+                {body}
+            </WidgetFrame>
         </section>
     );
 }
@@ -181,7 +174,7 @@ function Data({
         case 'chart':
             return (
                 <Suspense fallback={fallback}>
-                    <ChartWidget data={data.chart} name={`part-${index}`} prop="" heading={part.heading} colorsGroups />
+                    <ChartWidget data={data.chart} heading={part.heading} colorsGroups />
                 </Suspense>
             );
         case 'table':

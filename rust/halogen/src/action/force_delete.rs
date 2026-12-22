@@ -46,9 +46,7 @@ impl<R: SoftDeletes<User: PanelUser>> Action<R> for ForceDeleteAction {
 
     async fn handle(record: &mut R::Model, user: &R::User, _input: ()) -> laravel::Result<ActionResult> {
         R::force_delete(user, record).await?;
-        let panel = crate::panel::current::<R::User>().await?;
-        Ok(ActionResult::success(panel.trans("resources.force_deleted", &[]))
-            .redirect(R::page_url(crate::ResourcePage::Index)?))
+        Ok(ActionResult::none().redirect(R::page_url(crate::ResourcePage::Index)?))
     }
 }
 

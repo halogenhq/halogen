@@ -151,7 +151,7 @@ func generate(models map[string]modelStruct, model modelStruct, table tableInfo,
 			input = fmt.Sprintf("form.NewRichEditor(%s)", ptr)
 		case field.goType == "bool":
 			required = false
-			input = fmt.Sprintf("form.NewToggle(%s)", ptr)
+			input = fmt.Sprintf("form.NewCheckbox(%s)", ptr)
 			if !given {
 				input += ".Default(false)"
 			}

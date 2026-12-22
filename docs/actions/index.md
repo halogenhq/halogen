@@ -124,8 +124,8 @@ Each place on a resource has its own method. Calling one replaces the default li
 | Toolbar and selection bar | `toolbar_actions` | `ToolbarActions` | **Delete** for the selection |
 | Above the list | `index_header_actions` | `IndexHeaderActions` | **Import** and **Export**, if you set them up and the toolbar doesn't have them |
 | Create page | `create_header_actions` | `CreateHeaderActions` | Nothing |
-| Edit page | `edit_header_actions` | `EditHeaderActions` | **View** and **Delete** |
-| View page | `view_header_actions` | `ViewHeaderActions` | **Edit** |
+| Edit page | `edit_header_actions` | `EditHeaderActions` | **View** and **Delete**. **View** stays out if the record's [tabs](../resources/record-pages.md) lead there |
+| View page | `view_header_actions` | `ViewHeaderActions` | **Edit**, unless the record's tabs lead there |
 | Dashboard or page | `header_actions` | `HeaderActions` | Nothing |
 
 :::rust
@@ -221,6 +221,10 @@ By default, an action's label comes from its name, so `CancelOrder` becomes "Can
 ::include[../../go/examples/shop/docs/actions/index/triggers/label.go#actions/index/trigger-label]{meta='title="admin/orders.go"'}
 
 You may call these methods in the action's definition to change it everywhere. :rust[Call them in `add_with`]:go[Call them on the listed action] to change one place.
+
+### Naming what it did
+
+The [activity log](../resources/activity-log.md) writes "Ran Cancel order" when someone runs this action. Use :rust[`past_label`]:go[`PastLabel`] in the definition to give it words of its own, such as "Cancelled the order".
 
 ### Choosing a style
 
@@ -420,6 +424,7 @@ This table lists the methods on this page. An action also has methods for its [m
 | Option | Rust | Go | Does |
 |---|---|---|---|
 | Text and color | `label`, `icon`, `color` | `Label`, `Icon`, `Color` | Name the button and set its icon and color. |
+| Activity | `past_label` | `PastLabel` | Say in the activity log what a run did. |
 | Per record | `label_with`, `icon_with`, `color_with`, `badge_with` | `LabelFunc`, `IconFunc`, `ColorFunc`, `BadgeFunc` | Read the text, icon, color or badge from the record. |
 | Style | `button`, `link`, `icon_button`, `badge` | `Button`, `Link`, `IconButton`, `Badge` | Choose how the action looks. |
 | Border and size | `outlined`, `size` | `Outlined`, `Size` | Draw a border or change the size. |

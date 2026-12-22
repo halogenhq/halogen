@@ -11,7 +11,7 @@ use halogen::export::{ExportAction, ExportColumn};
 use halogen::form::{
     AspectRatio, Checkbox, DatePicker, DateTimePicker, Derive, FileUpload, Flex, Form, FormActions, FormData, Grid,
     Group, Hidden, ImageDimensions, Operation, Radio, RichEditor, RichEditorNode, RichEditorTool, Section, Select,
-    Slot, Text, TextInput, Textarea, Toggle, ToggleButtons, ToolbarButtonGroup, ToolbarItem, field,
+    Slot, Text, TextInput, Textarea, ToggleButtons, ToolbarButtonGroup, ToolbarItem, field,
 };
 use halogen::i18n::Label;
 use halogen::import::{ImportAction, ImportColumn};
@@ -442,11 +442,7 @@ impl halogen::ResourceHooks for PostResource {
                         .collapsible()
                         .header_actions(FormActions::new().add::<PublishNow>())
                         .schema((
-                            Toggle::new(Post::published)
-                                .on_icon(Icon::Eye)
-                                .off_icon(Icon::EyeOff)
-                                .on_color(Color::Success)
-                                .editable_for(ability!(PostPolicy::publish_posts)),
+                            Checkbox::new(Post::published).editable_for(ability!(PostPolicy::publish_posts)),
                             DateTimePicker::new(Post::published_at)
                                 .min_date(Self::FOUNDED_ON)
                                 .visible_when(field(Post::published).is_true())
@@ -457,10 +453,7 @@ impl halogen::ResourceHooks for PostResource {
                                 .descriptions(Visibility::descriptions())
                                 .default(Visibility::Public)
                                 .inline(),
-                            Radio::new(Post::comments_enabled)
-                                .boolean()
-                                .default(true)
-                                .label("Comments"),
+                            Checkbox::new(Post::comments_enabled).default(true).label("Comments"),
                             Checkbox::new(Post::featured)
                                 .helper_text("Pin the post to the top of the home page.")
                                 .visible_for(ability!(PostPolicy::feature)),
@@ -941,14 +934,14 @@ impl halogen::ResourceHooks for PostResource {
 
     /// The editor publishes, hands over and opens the original of the post they're reading or
     /// editing, as from its row, and previews it as the website will show it. The post's tabs lead
-    /// to its View page.
+    /// to its other pages.
     fn edit_header_actions(actions: Actions<Self>) -> Actions<Self> {
         Self::post_header(actions).add::<DeleteAction>()
     }
 
     /// A moderator reading the post files a comment on it from here.
     fn view_header_actions(actions: Actions<Self>) -> Actions<Self> {
-        Self::post_header(actions).add_url(add_comment()).add::<EditAction>()
+        Self::post_header(actions).add_url(add_comment())
     }
 
     /// The export sits with the selection's actions, as it exports what the list above it selects.

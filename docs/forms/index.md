@@ -74,7 +74,7 @@ You may also ask whether to email the customer a confirmation. An [extra input](
 The value you want to save helps you choose a field:
 
 - For a name, price or quantity, use a [text input](text-input.md). For notes, use a [textarea](textarea.md).
-- For one or more choices, use a [select](select.md), a [relationship select](relationship-select.md) or a [checkbox list](checkbox-list.md). A [toggle](toggle.md) is enough for yes or no.
+- For one or more choices, use a [select](select.md), a [relationship select](relationship-select.md) or a [checkbox list](checkbox-list.md). A [checkbox](checkbox.md) is enough for yes or no.
 - For a delivery date, use a [date and time picker](date-time-picker.md). You may also offer a date range, a [slider](slider.md), a [color picker](color-picker.md) or an [icon picker](icon-picker.md).
 - For longer content, you may [upload files](file-upload.md), [format text](rich-editor.md) or edit code.
 - For a collection, use [tags](tags-input.md), key-value pairs, a [repeater](repeater.md) or a builder with several kinds of blocks.

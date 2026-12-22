@@ -134,7 +134,7 @@ impl<U: PanelUser> ResourceWrites<U> for DeclaredResource<'_, U> {
         may_restore(self.engine(Some(user)), keys)
     }
 
-    fn restore<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, ()> {
+    fn restore<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Option<String>> {
         if !self.has_soft_deletes() {
             return Box::pin(async { Err(laravel::abort(404)) });
         }

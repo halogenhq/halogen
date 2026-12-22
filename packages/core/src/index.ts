@@ -62,6 +62,7 @@ export {
     isLayout,
     unreachable,
     placement,
+    entrySpan,
     isEntry,
     isContent,
     isCustomField,

@@ -45,8 +45,7 @@ impl<R: SoftDeletes<User: PanelUser>> Action<R> for RestoreAction {
 
     async fn handle(record: &mut R::Model, user: &R::User, _input: ()) -> laravel::Result<ActionResult> {
         R::restore(user, record).await?;
-        let panel = crate::panel::current::<R::User>().await?;
-        Ok(ActionResult::success(panel.trans("resources.restored", &[])))
+        Ok(ActionResult::none())
     }
 }
 

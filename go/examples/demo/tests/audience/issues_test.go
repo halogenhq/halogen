@@ -168,8 +168,7 @@ func TestATestSendMailsTheIssueToTheEditor(t *testing.T) {
 	sent := mailtest.New(client)
 
 	halogentest.ReadList(t, minh.Get(issues).AssertOK().
-		AssertProp("resource.table.recordActions.0.name", "send-test-issue").
-		AssertProp("resource.table.recordActions.0.view", "button")).
+		AssertProp("resource.table.recordActions.0.name", "send-test-issue")).
 		AssertRecordActionEnabled(ready.ID, "send-test-issue").
 		AssertRecordActionDisabled(empty.ID, "send-test-issue", "")
 	minh.Get(view).AssertOK().

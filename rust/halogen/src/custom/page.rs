@@ -12,6 +12,7 @@ use serde::de::DeserializeOwned;
 
 use super::handler::{PageHandlers, Run};
 use crate::action::PageActions;
+use crate::activity_log::timeline::RunLabel;
 use crate::cluster::ClusterInfo;
 use crate::form::{FileRules, FormSpec, Operation};
 use crate::http::user_decisions::decided_once;
@@ -292,7 +293,7 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
         self.options.title_or(P::title).text()
     }
 
-    fn action_labels(&self) -> Vec<(String, String)> {
+    fn action_labels(&self) -> Vec<(String, RunLabel)> {
         self.actions.labels()
     }
 

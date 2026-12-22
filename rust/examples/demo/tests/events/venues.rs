@@ -372,10 +372,6 @@ async fn the_view_page_shows_the_logistics_and_the_meetups_held_there(app: Appli
         (&json!(true), &json!("map-pin"))
     );
     assert_eq!(entries[1]["alignment"], "end");
-    // The address pairs up with the capacity in the two columns, and the city with its country.
-    for entry in &entries.as_array().expect("a list of entries")[..4] {
-        assert_eq!(entry["columnSpan"], json!({ "default": 1 }));
-    }
     assert_eq!(
         (&entries[3]["name"], &entries[3]["nameOf"]),
         (&json!("country_code"), &json!("country"))

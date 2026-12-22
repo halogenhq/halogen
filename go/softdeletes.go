@@ -265,11 +265,18 @@ func (pg *resourcePages) recoverRecord(r *web.Request, a *bind.Action, record an
 	if err != nil {
 		return pg.actionFailed(r, err)
 	}
+	message := "resources.notifications.restored"
 	if a.Builtin == bind.BuiltinForceDelete {
-		NewNotification(pg.panel.trans(r, "resources.force_deleted", nil)).Status(schema.StatusSuccess).send(r)
+		message = "resources.notifications.force_deleted"
+	}
+	toast, err := pg.recordToast(r, message, record)
+	if err != nil {
+		return web.Fail(err)
+	}
+	toast.send(r)
+	if a.Builtin == bind.BuiltinForceDelete {
 		return pg.leaveRecord(r)
 	}
-	NewNotification(pg.panel.trans(r, "resources.restored", nil)).Status(schema.StatusSuccess).send(r)
 	return web.Back()
 }
 
