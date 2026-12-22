@@ -209,7 +209,7 @@ function Picker({
     );
 }
 
-type Found = { search: string; icons: IconName[]; page: number; hasMore: boolean };
+type Found = { search: string; icons: IconName[]; page: number; total: number };
 
 // The icons that `search` finds, a page at a time. Those of the last search stay until the next one's come.
 function useIcons(url: string, search: string) {
@@ -223,11 +223,11 @@ function useIcons(url: string, search: string) {
         const controller = new AbortController();
         loading.current = controller;
         getJson<IconOptions>(url, { params: search ? { search, page } : { page }, signal: controller.signal })
-            .then(({ icons, total, hasMore }) => {
+            .then(({ icons, total }) => {
                 // An answer that came as the search changed.
                 if (controller.signal.aborted) return;
                 setFailed(false);
-                setFound({ search, icons: [...before, ...icons], page, hasMore });
+                setFound({ search, icons: [...before, ...icons], page, total });
                 if (page > 1 || !search) return;
                 announce(total > 0 ? t('controls.results', { count: total }) : t('controls.no_results'));
             })
@@ -249,7 +249,7 @@ function useIcons(url: string, search: string) {
     }, [url, search]);
 
     const loadMore = () => {
-        if (found?.hasMore && found.search === search) load(found.page + 1, found.icons);
+        if (found && found.search === search && found.icons.length < found.total) load(found.page + 1, found.icons);
     };
     return { found, failed, loadMore };
 }

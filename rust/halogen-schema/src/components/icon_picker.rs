@@ -29,8 +29,6 @@ pub struct IconOptions {
     pub icon_nodes: IconNodes,
     /// How many icons the search finds over every page.
     pub total: usize,
-    /// Whether another page follows.
-    pub has_more: bool,
 }
 
 #[cfg(test)]
@@ -65,7 +63,7 @@ mod tests {
         });
         assert_eq!(
             found,
-            json!({ "icons": ["mic", "custom:forge-anvil"], "iconNodes": {}, "total": 2, "hasMore": false })
+            json!({ "icons": ["mic", "custom:forge-anvil"], "iconNodes": {}, "total": 2 })
         );
     }
 }

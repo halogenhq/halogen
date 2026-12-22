@@ -25,7 +25,7 @@ export function previewClient(scene: DocsPreview): HttpClient {
             const search = String(params?.search ?? '').toLowerCase();
             if (!Array.isArray(options)) {
                 const icons = Object.keys(options).filter((icon) => icon.includes(search)) as IconOptions['icons'];
-                const answer: IconOptions = { icons, iconNodes: options, total: icons.length, hasMore: false };
+                const answer: IconOptions = { icons, iconNodes: options, total: icons.length };
                 return { status: 200, headers: {}, data: JSON.stringify(answer) };
             }
             const found = options.filter((option) => option.label.toLowerCase().includes(search));

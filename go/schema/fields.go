@@ -173,8 +173,6 @@ type IconOptions struct {
 	IconNodes IconNodes `json:"iconNodes"`
 	// Total is how many icons the search finds over every page.
 	Total int `json:"total"`
-	// HasMore is whether another page follows.
-	HasMore bool `json:"hasMore"`
 }
 
 // DateRangePicker is a range of dates, or of dates and times, that one calendar picks from its start

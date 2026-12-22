@@ -5827,10 +5827,6 @@
             "description": "The icons that an `IconPicker` finds for a search, which the field-options endpoint answers a page\nat a time.",
             "type": "object",
             "properties": {
-                "hasMore": {
-                    "description": "Whether another page follows.",
-                    "type": "boolean"
-                },
                 "iconNodes": {
                     "$ref": "./icons.schema.json#/$defs/IconNodes",
                     "description": "The drawings of the icons."
@@ -5851,8 +5847,7 @@
             "required": [
                 "icons",
                 "iconNodes",
-                "total",
-                "hasMore"
+                "total"
             ],
             "additionalProperties": false
         },

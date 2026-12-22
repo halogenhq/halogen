@@ -39,16 +39,16 @@ func TestASearchFindsTheIconsOfTheVectors(t *testing.T) {
 func TestASearchPagesItsIconsWithTheirDrawings(t *testing.T) {
 	offered := Offered(nil)
 	first, last := Options(offered, "", 1), Options(offered, "", (len(offered)-1)/PerPage+1)
-	if len(first.Icons) != PerPage || !first.HasMore || first.Total != len(offered) {
-		t.Errorf("the first page has %d icons of %d, more: %t", len(first.Icons), first.Total, first.HasMore)
+	if len(first.Icons) != PerPage || first.Total != len(offered) {
+		t.Errorf("the first page has %d icons of %d", len(first.Icons), first.Total)
 	}
 	if len(first.IconNodes) != PerPage {
 		t.Errorf("the first page draws %d icons", len(first.IconNodes))
 	}
-	if last.HasMore || last.Icons[len(last.Icons)-1] != offered[len(offered)-1] {
-		t.Errorf("the last page ends on %v, more: %t", last.Icons, last.HasMore)
+	if last.Icons[len(last.Icons)-1] != offered[len(offered)-1] {
+		t.Errorf("the last page ends on %v", last.Icons)
 	}
-	if past := Options(offered, "", math.MaxInt); len(past.Icons) != 0 || past.HasMore {
+	if past := Options(offered, "", math.MaxInt); len(past.Icons) != 0 {
 		t.Errorf("a page past the last holds %v", past.Icons)
 	}
 }

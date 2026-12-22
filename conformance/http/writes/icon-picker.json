@@ -42,8 +42,7 @@
                             ]
                         ]
                     },
-                    "total": 1,
-                    "hasMore": false
+                    "total": 1
                 }
             }
         },
@@ -63,8 +62,7 @@
                 "json": {
                     "icons": [],
                     "iconNodes": {},
-                    "total": 0,
-                    "hasMore": false
+                    "total": 0
                 }
             }
         },
@@ -84,8 +82,7 @@
                 "json": {
                     "icons": [],
                     "iconNodes": {},
-                    "total": "$any",
-                    "hasMore": false
+                    "total": "$any"
                 }
             }
         },

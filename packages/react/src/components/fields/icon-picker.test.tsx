@@ -8,15 +8,14 @@ import { base, controlled } from '@/test/fields';
 const node = [['path', { d: 'M0 0' }]];
 const request = vi.fn();
 
-function answer(icons: string[], hasMore = false) {
+function answer(icons: string[], total = icons.length) {
     return {
         status: 200,
         headers: {},
         data: JSON.stringify({
             icons,
             iconNodes: Object.fromEntries(icons.map((icon) => [icon, node])),
-            total: icons.length,
-            hasMore,
+            total,
         }),
     };
 }
@@ -88,7 +87,7 @@ describe('IconPickerField', () => {
     });
 
     it('loads the next page as its last rows show', async () => {
-        request.mockResolvedValueOnce(answer(['anvil', 'bell'], true)).mockResolvedValueOnce(answer(['cat']));
+        request.mockResolvedValueOnce(answer(['anvil', 'bell'], 3)).mockResolvedValueOnce(answer(['cat'], 3));
         draw(null);
         fireEvent.click(screen.getByRole('button', { name: 'Title' }));
         expect(await screen.findByRole('gridcell', { name: 'Cat' })).toBeTruthy();

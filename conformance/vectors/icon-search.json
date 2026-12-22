@@ -8,10 +8,9 @@
         "house-plus",
         "lightbulb",
         "newspaper",
-        "price-tag",
+        "octagon",
         "tag",
         "tags",
-        "vintage-radio",
         "warehouse"
     ],
     "cases": [
@@ -26,10 +25,9 @@
                 "house-plus",
                 "lightbulb",
                 "newspaper",
-                "price-tag",
+                "octagon",
                 "tag",
                 "tags",
-                "vintage-radio",
                 "warehouse"
             ]
         },
@@ -40,8 +38,7 @@
                 "tag",
                 "tags",
                 "custom:phosphor-icons-tag",
-                "price-tag",
-                "vintage-radio"
+                "octagon"
             ]
         },
         {

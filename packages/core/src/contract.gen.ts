@@ -13847,10 +13847,6 @@ export interface FormattedValue {
  */
 export interface IconOptions {
     /**
-     * Whether another page follows.
-     */
-    hasMore: boolean;
-    /**
      * The drawings of the icons.
      */
     iconNodes: IconNodes;

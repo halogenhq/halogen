@@ -45,7 +45,6 @@ func Options(offered []schema.Icon, search string, page int) schema.IconOptions 
 		Icons:     append([]schema.Icon{}, found[start:end]...),
 		IconNodes: Named(found[start:end]...),
 		Total:     len(found),
-		HasMore:   end < len(found),
 	}
 	if options.IconNodes == nil {
 		options.IconNodes = schema.IconNodes{}

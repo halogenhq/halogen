@@ -132,7 +132,6 @@ pub(crate) fn options(offered: Vec<Icon>, search: &str, page: u64) -> IconOption
     IconOptions {
         icon_nodes: of_icons(icons.iter().copied()),
         total: found.len(),
-        has_more: skipped.saturating_add(PER_PAGE) < found.len(),
         icons,
     }
 }
@@ -263,9 +262,9 @@ mod tests {
     fn the_options_come_a_page_at_a_time_with_their_drawings() {
         let first = options(offered([]), "", 1);
         assert_eq!((first.icons.len(), first.icon_nodes.len()), (PER_PAGE, PER_PAGE));
-        assert!(first.has_more && first.total == LUCIDE.len());
+        assert_eq!(first.total, LUCIDE.len());
         let past = options(offered([]), "", u64::MAX);
-        assert!(past.icons.is_empty() && !past.has_more);
+        assert!(past.icons.is_empty());
     }
 
     struct Marks;
