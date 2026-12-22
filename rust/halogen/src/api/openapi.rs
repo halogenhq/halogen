@@ -379,11 +379,7 @@ impl Described<'_> {
         operation.responses = Some(responses(
             [(
                 201,
-                json_response(
-                    CREATED,
-                    self.record.clone().to_value(),
-                    self.is_versioned,
-                ),
+                json_response(CREATED, self.record.clone().to_value(), self.is_versioned),
             )],
             &[401, 403, 404, 422, 429],
         ));

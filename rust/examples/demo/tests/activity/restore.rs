@@ -141,7 +141,11 @@ async fn a_panel_that_shares_its_path_restores_its_own_change(app: Application) 
         .as_str()
         .expect("the editor may restore the edit")
         .to_owned();
-    let restore = if restore.starts_with('/') { format!("{DESK}{restore}") } else { restore };
+    let restore = if restore.starts_with('/') {
+        format!("{DESK}{restore}")
+    } else {
+        restore
+    };
     let preview = app
         .get(&restore)
         .header("accept", "application/json")

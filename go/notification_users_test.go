@@ -64,7 +64,7 @@ func TestAStoreKeepsTheNotificationsOfItsFirstPanelsUsers(t *testing.T) {
 	store := databasenotifications.New("notifications")
 	panels := &registry.Panels{}
 	for id, kind := range map[string]reflect.Type{"admin": reflect.TypeFor[member](), "portal": reflect.TypeFor[colleague]()} {
-		if err := panels.Add(listed{id, kind}, "", "/"+id); err != nil {
+		if err := panels.Add(mountedPanel{id, kind}, "", "/"+id); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -83,13 +83,13 @@ func TestAStoreKeepsTheNotificationsOfItsFirstPanelsUsers(t *testing.T) {
 	}
 }
 
-type listed struct {
+type mountedPanel struct {
 	id    string
 	users reflect.Type
 }
 
-func (l listed) ID() string             { return l.id }
-func (l listed) UserType() reflect.Type { return l.users }
+func (l mountedPanel) ID() string             { return l.id }
+func (l mountedPanel) UserType() reflect.Type { return l.users }
 
 // Two stores that hold the same rows, as two empty ones do, are two.
 func TestTheBellOfAStoreOfItsOwnStaysOn(t *testing.T) {

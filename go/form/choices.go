@@ -129,7 +129,7 @@ func (c *choices) booleanRules() []validation.Rule {
 		return []validation.Rule{sentBoolean}
 	}
 
-	return []validation.Rule{sentBoolean, c.rule()}
+	return []validation.Rule{sentBoolean, in(c.allowed()...)}
 }
 
 // Laravel Go's rule.In refuses an empty list, which Laravel's in rule passes.
