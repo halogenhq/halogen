@@ -44,10 +44,8 @@ use serde_json::{Map, Value};
 use column::Column;
 pub use column::ImportColumn;
 use laravel::workflow::RunId;
-pub use workflow::{
-    BATCH_CHECK_MINUTES, BATCH_CHUNKS, DurableImport, IMPORTED_ROWS_TABLE, RECORD_LOCK_SECONDS, is_run,
-};
-pub(crate) use workflow::{ImportedRow, cancel, import_run, in_turn, list_key, record_lock};
+pub use workflow::{BATCH_CHECK_MINUTES, BATCH_CHUNKS, DurableImport, IMPORTED_ROWS_TABLE, is_run};
+pub(crate) use workflow::{ImportedRow, RECORD_LOCK_SECONDS, cancel, import_run, in_turn, list_key, record_lock};
 
 use crate::action::Input;
 use crate::broadcast::gathered;
@@ -76,10 +74,10 @@ pub const MAX_BYTES: u64 = 20 << 20;
 pub const MAX_UNPACKED_RATIO: u64 = 10;
 
 /// The most columns a row of a file may hold.
-pub const MAX_COLUMNS: usize = 200;
+pub(crate) const MAX_COLUMNS: usize = 200;
 
 /// The most bytes a cell of a file may hold: 32 KiB.
-pub const MAX_CELL_BYTES: usize = 32 << 10;
+pub(crate) const MAX_CELL_BYTES: usize = 32 << 10;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Refused {
@@ -298,11 +296,6 @@ impl<M: 'static> ImportAction<M> {
         self
     }
 
-    /// Whether the import only updates records, which [`update_only`](Self::update_only) sets.
-    pub fn is_update_only(&self) -> bool {
-        self.importer.is_update_only
-    }
-
     /// Writes `value` to `column` when a row creates a record, as `"import"` to a subscriber's
     /// `source`. Its form field validates it as it does a column's.
     pub fn fill_on_create<C>(mut self, column: C, value: impl Into<<C::Value as FormValue>::Input>) -> Self
@@ -517,7 +510,7 @@ impl Importer {
     }
 
     /// The column that a row's record is looked up by, when the import updates records.
-    pub fn resolve_column(&self) -> Option<&'static str> {
+    pub(crate) fn resolve_column(&self) -> Option<&'static str> {
         self.resolve
     }
 

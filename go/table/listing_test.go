@@ -19,6 +19,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/langtest"
+	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
@@ -129,7 +130,7 @@ func TestADateFilterKeepsItsRangeOfDaysInTheRequestsZone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := i18n.WithTimezone(context.Background(), hanoi)
+	ctx := localize.WithTimezone(context.Background(), hanoi)
 	published, embargo := bound.Filters[0], bound.Filters[1]
 	day := func(text string) time.Time {
 		at, err := time.ParseInLocation("2006-01-02T15:04:05.999999999", text, hanoi)

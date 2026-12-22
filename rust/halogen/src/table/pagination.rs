@@ -3,7 +3,7 @@ use crate::schema;
 
 /// The page sizes that the per-page selector offers unless [`Table::paginated`] sets others. The
 /// first one is the default.
-pub const PER_PAGE_OPTIONS: [u64; 4] = [10, 25, 50, 100];
+pub(crate) const PER_PAGE_OPTIONS: [u64; 4] = [10, 25, 50, 100];
 
 /// The most records that a bulk action runs on unless [`Table::max_selectable_records`] sets
 /// another limit (D12). It is also the largest page: a page that the user selects whole never holds

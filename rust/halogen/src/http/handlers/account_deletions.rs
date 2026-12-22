@@ -2,7 +2,7 @@ use laravel::auth::Auth;
 use laravel::inertia;
 use laravel::prelude::*;
 
-use crate::auth::{HasAccountDeletion, confirmation};
+use crate::accounts::{HasAccountDeletion, confirmation};
 use crate::events::{AccountDeleted, SecurityEvent};
 use crate::macro_support::dispatch;
 use crate::model_database::transaction_on;

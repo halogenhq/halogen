@@ -23,7 +23,7 @@ impl<U: PanelUser, P: PanelId> Middleware for PageResponse<U, P> {
             };
             let impersonated = request
                 .session()
-                .is_ok_and(crate::auth::impersonation::is_impersonating);
+                .is_ok_and(crate::accounts::impersonation::is_impersonating);
             let response = match maintenance_page(&self.0, &request) {
                 Some(page) => page,
                 None => rendered(check_forgery(&self.0, request, next).await),

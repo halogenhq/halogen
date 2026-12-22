@@ -20,7 +20,7 @@ pub mod declare_who_can_act {
     }
 
     //#region users-and-access/impersonation/1
-    use halogen::auth::HasImpersonation;
+    use halogen::accounts::HasImpersonation;
 
     impl HasImpersonation for User {
         fn can_impersonate(&self) -> bool {
@@ -54,7 +54,7 @@ pub mod protect_targets {
     }
 
     //#region users-and-access/impersonation/can-be-impersonated
-    use halogen::auth::HasImpersonation;
+    use halogen::accounts::HasImpersonation;
 
     impl HasImpersonation for User {
         fn can_impersonate(&self) -> bool {

@@ -12,8 +12,8 @@ use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
 use crate::PanelId;
-use crate::auth::timebox::Timebox;
-use crate::auth::{
+use crate::accounts::timebox::Timebox;
+use crate::accounts::{
     LOGIN_PATH, Login, LoginFields, REQUEST_PASSWORD_RESET_PATH, confirmation, login_key, multi_factor_authentication,
     validate,
 };

@@ -3,7 +3,7 @@ use laravel::prelude::*;
 use laravel::session::Session;
 
 use crate::PanelId;
-use crate::auth::confirmation;
+use crate::accounts::confirmation;
 use crate::http::handlers::multi_factor_challenge::multi_factor_authentication;
 use crate::icon_nodes;
 use crate::schema::PageComponent;

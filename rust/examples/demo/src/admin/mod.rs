@@ -18,11 +18,11 @@ pub mod resources;
 pub mod topics;
 pub mod widgets;
 
+use halogen::accounts::social::Provider;
+use halogen::accounts::{AppAuthentication, EmailAuthentication, MultiFactorAuthentication, PasskeyAuthentication};
 use halogen::ai::Mcp;
 use halogen::api::Api;
 use halogen::assistant::Assistant;
-use halogen::auth::social::Provider;
-use halogen::auth::{AppAuthentication, EmailAuthentication, MultiFactorAuthentication, PasskeyAuthentication};
 use halogen::csp::Directive;
 use halogen::custom::{CustomColumn, CustomEntry, CustomField};
 use halogen::form::FormDefaults;

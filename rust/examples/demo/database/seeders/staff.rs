@@ -1,5 +1,5 @@
+use halogen::accounts::AppAuthentication;
 use halogen::ai::{Grant, Scope};
-use halogen::auth::AppAuthentication;
 use laravel::db::seeder;
 use laravel::model::create;
 use laravel::storage;

@@ -3,6 +3,7 @@ module demo
 go 1.27
 
 require (
+	github.com/google/uuid v1.6.0
 	github.com/halogenhq/halogen-backup/go v0.0.0-20261222142335-54bea74997e1
 	github.com/halogenhq/halogen-health/go v0.0.0-20261222142154-c79f75e54925
 	github.com/halogenhq/halogen-media-library/go v0.0.0-20261222142336-4c8fd874ef38
@@ -53,7 +54,6 @@ require (
 	github.com/google/go-cmp v0.7.0 // indirect
 	github.com/google/go-tpm v0.9.8 // indirect
 	github.com/google/jsonschema-go v0.4.4 // indirect
-	github.com/google/uuid v1.6.0 // indirect
 	github.com/gorilla/css v1.0.1 // indirect
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.31.0 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect

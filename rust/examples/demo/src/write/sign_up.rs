@@ -1,5 +1,5 @@
 use halogen::Status;
-use halogen::auth::{NewAccount, Registration, RegistrationFields};
+use halogen::accounts::{NewAccount, Registration, RegistrationFields};
 use halogen::form::{Callout, Form};
 use halogen::json::Value;
 use laravel::http::Request;

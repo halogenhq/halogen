@@ -63,15 +63,18 @@ func TestAGroupAddedTwiceKeepsItsPlaceAndTakesTheItemsOfBoth(t *testing.T) {
 	if strings.Join(placed, ",") != "/Home,Newsroom/Drafts,Newsroom/Ideas" {
 		t.Errorf("the items are %v", placed)
 	}
-	groups := builder.Groups()
-	if len(groups) != 2 || groups[0].Label().English() != "Newsroom" || groups[1].Label().English() != "Shop" {
+	groups := builder.BindGroups()
+	if len(groups) != 2 || groups[0].Label.English() != "Newsroom" || groups[1].Label.English() != "Shop" {
 		t.Fatalf("the groups are %+v", groups)
 	}
 	if merged := groups[0].Schema(context.Background()); merged.Icon != "newspaper" || merged.Collapsible == nil || merged.Collapsed != nil {
 		t.Errorf("the merged group is %+v", merged)
 	}
+	if folded := groups[1].Schema(context.Background()); folded.Collapsible == nil || folded.Collapsed == nil {
+		t.Errorf("the folded group is %+v", folded)
+	}
 	// The host's group stays as it declared it.
-	if declared := newsroom.Schema(context.Background()); declared.Icon != "" || declared.Collapsible != nil {
+	if declared := newsroom.BindGroup().Schema(context.Background()); declared.Icon != "" || declared.Collapsible != nil {
 		t.Errorf("the declared group became %+v", declared)
 	}
 }
@@ -82,7 +85,7 @@ func TestAGroupOfACatalogsLabelIsOneGroupByItsKey(t *testing.T) {
 	builder := navigation.NewBuilder().
 		Group(navigation.NewGroup(newsroom).Icon("newspaper"), navigation.NewItem("Posts").URL("/posts")).
 		Group(navigation.NewGroup(newsroom).Collapsible(), navigation.NewItem("Tags").URL("/tags"))
-	groups := builder.Groups()
+	groups := builder.BindGroups()
 	if len(groups) != 1 {
 		t.Fatalf("the groups are %+v", groups)
 	}

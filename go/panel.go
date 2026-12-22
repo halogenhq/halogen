@@ -699,11 +699,13 @@ func (p *Panel[U]) UserMenuPosition(position schema.UserMenuPosition) *Panel[U] 
 // by the host and a plugin, keeps its first place and settings and takes
 // from the second those that the first leaves unset.
 func (p *Panel[U]) NavigationGroups(groups ...*navigation.Group) *Panel[U] {
-	merged := navigation.NewBuilder()
-	for _, group := range append(p.engine.shell.groups, groups...) {
-		merged.Group(group)
+	if p.engine.shell.declaredGroups == nil {
+		p.engine.shell.declaredGroups = navigation.NewBuilder()
 	}
-	p.engine.shell.groups = merged.Groups()
+	for _, group := range groups {
+		p.engine.shell.declaredGroups.Group(group)
+	}
+	p.engine.shell.groups = p.engine.shell.declaredGroups.BindGroups()
 
 	return p
 }

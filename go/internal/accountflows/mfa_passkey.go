@@ -26,6 +26,7 @@ import (
 
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/internal/accountsession"
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/dialect"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
@@ -39,7 +40,7 @@ const (
 	ceremonyExpiry = 5 * time.Minute
 )
 
-// The namespace of the users' handles: an authenticator keeps one passkey for each, so a user's never changes.
+// The namespace of the users' handles. A passkey signs its user in only while theirs stays the same.
 var userHandles = uuid.MustParse("6a7c1f0e-4d2b-5e83-9c41-0b6f2d8a73e5")
 
 type passkeyFactor struct{ m *MultiFactor }
@@ -219,8 +220,14 @@ func (m *MultiFactor) FinishPasskeyLogin(ctx context.Context, panel, session, as
 			return nil, errNoPasskeyHolder
 		}
 		holder, err := newHolder(user, m.passkeys(user))
-		if err != nil || !bytes.Equal(holder.handle[:], handle) {
+		if err != nil {
 			failed = err
+			return nil, errNoPasskeyHolder
+		}
+		if bytes.Equal(holder.formerHandle[:], handle) {
+			holder.handle = holder.formerHandle
+		}
+		if !bytes.Equal(holder.handle[:], handle) {
 			return nil, errNoPasskeyHolder
 		}
 
@@ -398,6 +405,10 @@ func (p relyingParty) asserted(holder passkeyHolder, state webauthn.SessionData,
 	if err != nil {
 		return nil
 	}
+	// The library compares it with the ceremony's, the user's current handle.
+	if bytes.Equal(parsed.Response.UserHandle, holder.formerHandle[:]) {
+		parsed.Response.UserHandle = holder.WebAuthnID()
+	}
 	credential, err := p.ValidateLogin(holder, state, parsed)
 	if err != nil || credential.Authenticator.CloneWarning {
 		return nil
@@ -407,15 +418,19 @@ func (p relyingParty) asserted(holder passkeyHolder, state webauthn.SessionData,
 }
 
 type passkeyHolder struct {
-	handle      uuid.UUID
-	name        string
-	credentials []webauthn.Credential
+	// An authenticator keeps one passkey for each handle, so users of two types with the same ID need two.
+	handle uuid.UUID
+	// The handle that Halogen 0.5 gave the user's passkeys, the hash of their ID alone.
+	formerHandle uuid.UUID
+	name         string
+	credentials  []webauthn.Credential
 }
 
 func newHolder(user auth.Authenticatable, passkeys []accounts.Passkey) (passkeyHolder, error) {
 	holder := passkeyHolder{
-		handle: uuid.NewSHA1(userHandles, []byte(user.AuthIdentifier())), name: AccountName(user),
-		credentials: make([]webauthn.Credential, len(passkeys)),
+		handle:       uuid.NewSHA1(userHandles, []byte(bind.TableOf(reflect.TypeOf(user).Elem())+"\x00"+user.AuthIdentifier())),
+		formerHandle: uuid.NewSHA1(userHandles, []byte(user.AuthIdentifier())),
+		name:         AccountName(user), credentials: make([]webauthn.Credential, len(passkeys)),
 	}
 	for i, passkey := range passkeys {
 		if err := json.Unmarshal(passkey.Credential, &holder.credentials[i]); err != nil {

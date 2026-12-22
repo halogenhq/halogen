@@ -57,7 +57,7 @@ pub const TIMEOUT: Duration = Duration::from_secs(300);
 
 /// How many records an export reads with each query, which loads the relations that its columns show
 /// with them, whether it streams or a job of a queued export reads its range.
-pub const CHUNK_SIZE: u64 = 500;
+pub(crate) const CHUNK_SIZE: u64 = 500;
 
 /// The export of a resource's list, which its `fn export` configures.
 ///

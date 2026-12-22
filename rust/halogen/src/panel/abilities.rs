@@ -486,7 +486,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     ///
     /// A check whose `true` restricts the user runs without the hooks, named or not, since a hook that
     /// denies what a role lacks would lift the restriction: the second factor's
-    /// [`required_for`](crate::auth::MultiFactorAuthentication::required_for) and a table's
+    /// [`required_for`](crate::accounts::MultiFactorAuthentication::required_for) and a table's
     /// [`read_only_for`](crate::table::Table::read_only_for).
     ///
     /// The hooks run in the order they were added, the host's and its plugins', and the first that

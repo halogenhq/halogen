@@ -4,7 +4,7 @@ use laravel::routing::Router;
 use laravel::session::Session;
 
 use crate::PanelUser;
-use crate::auth::impersonation;
+use crate::accounts::impersonation;
 use crate::page::denial;
 use crate::panel::AnyPanel;
 use crate::resource::BoxAbility;
@@ -31,7 +31,7 @@ use crate::schema::props::AccountDeletionState;
 /// stay without an author, as a discussion's messages and the activity log's entries do.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` can't delete their own account",
-    note = "implement `halogen::auth::HasAccountDeletion` for `{Self}`, whose `delete_account` deletes the user"
+    note = "implement `halogen::accounts::HasAccountDeletion` for `{Self}`, whose `delete_account` deletes the user"
 )]
 pub trait HasAccountDeletion: PanelUser + Sized {
     /// Hands the user's records over or anonymizes them, then deletes the user.

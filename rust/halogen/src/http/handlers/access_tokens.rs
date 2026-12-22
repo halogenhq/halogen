@@ -6,8 +6,8 @@ use laravel::prelude::*;
 
 use laravel::validation::{InvalidInput, Rule, Rules};
 
+use crate::accounts::confirmation;
 use crate::ai::account::{self, Offer, Refusal};
-use crate::auth::confirmation;
 use crate::form::Wording;
 use crate::panel::AnyPanel;
 use crate::schema::Status;

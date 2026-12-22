@@ -10,11 +10,11 @@ pub mod resources;
 pub mod search;
 pub mod widgets;
 
-use halogen::assistant::Assistant;
-use halogen::auth::{
+use halogen::accounts::{
     AppAuthentication, EmailAuthentication, MultiFactorAuthentication,
     PasskeyAuthentication,
 };
+use halogen::assistant::Assistant;
 use halogen::form::FormDefaults;
 use halogen::{Icon, NavigationGroup, Panel};
 use halogen_react::React;

@@ -7,6 +7,7 @@
 //! the generated code lives in the application's crate, and they change with the macros, outside the
 //! stability promise of the rest of the crate.
 
+pub use crate::accounts::app_authentication::remaining_recovery_codes;
 pub use crate::action::actions::ActionsSpec;
 pub use crate::action::bulk::{BulkActionsSpec, BulkOutcome};
 pub use crate::action::form_action::{FormActionEntry, form_actions_problem};
@@ -17,7 +18,6 @@ pub use crate::action::undo::keep_version as keep_undo_version;
 pub use crate::activity_log::page::ActivityReach;
 pub use crate::activity_log::store::key_text;
 pub use crate::activity_log::timeline::opened_pages;
-pub use crate::auth::app_authentication::remaining_recovery_codes;
 pub use crate::console::default_order::default_order;
 pub use crate::console::doctor::{DatabaseColumn, DatabaseIndex, Inspection, relation_keys};
 #[cfg(feature = "dev-mcp")]

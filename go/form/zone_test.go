@@ -10,6 +10,7 @@ import (
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -30,7 +31,7 @@ func TestAPickerWithoutAZoneBoundsItsDaysInTheRequestsZone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	inHanoi := i18n.WithTimezone(context.Background(), hanoi)
+	inHanoi := localize.WithTimezone(context.Background(), hanoi)
 	passes := func(ctx context.Context, instant time.Time) bool {
 		for _, bound := range bounds {
 			if bound.Validate(ctx, validation.Field{Path: "published_at", Value: instant, Present: true}) != nil {
@@ -81,8 +82,8 @@ func TestAPickerWithoutAZoneChecksItsDisabledDaysAndStepsInTheRequestsZone(t *te
 		}
 		return true
 	}
-	inHanoi, inNewYork := i18n.WithTimezone(context.Background(), hanoi), i18n.WithTimezone(context.Background(), newYork)
-	inKolkata := i18n.WithTimezone(context.Background(), kolkata)
+	inHanoi, inNewYork := localize.WithTimezone(context.Background(), hanoi), localize.WithTimezone(context.Background(), newYork)
+	inKolkata := localize.WithTimezone(context.Background(), kolkata)
 	disabled := func(picker *form.DateTimePicker) *form.DateTimePicker { return picker.DisabledDates(fifth) }
 	stepped := func(picker *form.DateTimePicker) *form.DateTimePicker { return picker.MinutesStep(45) }
 	dateOnly := func(picker *form.DateTimePicker) *form.DateTimePicker {

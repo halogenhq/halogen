@@ -23,8 +23,8 @@ mod table;
 mod widget;
 
 pub use aggregate::{
-    Aggregate, AggregateQuery, Aggregates, Function, GroupRow, Grouped, Groups, MAX_GROUPS, Number, Partition,
-    PartitionLabels, PartitionValue, StatAggregate, Summable, Trend, TrendRow, TrendValue, Within,
+    Aggregate, AggregateQuery, Aggregates, Function, GroupRow, Grouped, Groups, Number, Partition, PartitionLabels,
+    PartitionValue, StatAggregate, Summable, Trend, TrendRow, TrendValue, Within,
 };
 pub(crate) use aggregate::{
     OTHER, TrendTable, Trends, arranged, compared, decimal_average, grouped, last_buckets, other, ranked,

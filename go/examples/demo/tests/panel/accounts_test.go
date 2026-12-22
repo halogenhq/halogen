@@ -71,7 +71,7 @@ func TestAccountsEmailChangeWaitsForVerificationAndCanBeReverted(t *testing.T) {
 	author.PatchJSON(page, profile).AssertUnprocessable().AssertInvalid("current_password")
 	profile["current_password"] = "wrong"
 	author.PatchJSON(page, profile).AssertUnprocessable().AssertInvalid("current_password")
-	emails.AssertQueuedTimes[accounts.EmailChangeLink](0)
+	emails.AssertQueuedTimes[accounts.EmailChangeVerification](0)
 	profile["current_password"] = "password"
 	author.WithHeader("Referer", page).PatchJSON(page, profile).AssertRedirect(page)
 	verify, revert := halogentest.EmailChangeLinks(t, emails, "author@example.com", "other@example.test")
@@ -106,7 +106,7 @@ func TestAnAccountMailIsInItsReadersLanguage(t *testing.T) {
 	const page = "/admin/forge/profile"
 	profile := map[string]any{"name": "An Pham", "email": "other@example.test", "locale": "vi", "avatar": nil, "bio": nil, "current_password": "password"}
 	tests.AsUser(client, author).WithoutRedirects().WithHeader("Referer", page).PatchJSON(page, profile).AssertRedirect(page)
-	emails.AssertQueued(func(_ accounts.EmailChangeLink, email mail.QueuedEmail) bool {
+	emails.AssertQueued(func(_ accounts.EmailChangeVerification, email mail.QueuedEmail) bool {
 		return email.HasTo("other@example.test") && email.Subject == "Xác minh địa chỉ email mới của bạn" && strings.Contains(email.Text, "Liên kết này hết hạn sau 60 phút.")
 	})
 	emails.AssertQueued(func(_ accounts.EmailChangeNotice, email mail.QueuedEmail) bool {

@@ -2,7 +2,7 @@
 
 pub mod generate_registration_page {
     //#region users-and-access/registration/2
-    use halogen::auth::{NewAccount, Registration, RegistrationFields};
+    use halogen::accounts::{NewAccount, Registration, RegistrationFields};
     use halogen::form::Form;
     use halogen::json::Value;
     use laravel::http::Request;
@@ -87,7 +87,7 @@ pub mod register_page_verification_gate {
 pub mod collect_additional_requirements {
     //#region users-and-access/registration/4
     use halogen::Input;
-    use halogen::auth::{NewAccount, Registration, RegistrationFields};
+    use halogen::accounts::{NewAccount, Registration, RegistrationFields};
     use halogen::form::{Checkbox, Form};
     use halogen::json::Value;
     use laravel::http::Request;

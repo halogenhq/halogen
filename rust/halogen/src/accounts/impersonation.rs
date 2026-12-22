@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::PanelUser;
-use crate::auth::multi_factor_authentication as mfa;
+use crate::accounts::multi_factor_authentication as mfa;
 use crate::hash::keyed_hash;
 use crate::http::middleware::panel_access;
 use crate::panel::{self, AnyPanel, Panels};
@@ -52,7 +52,7 @@ pub(crate) struct Impersonation {
 /// ```
 #[diagnostic::on_unimplemented(
     message = "`{Self}` can't impersonate or be impersonated",
-    note = "implement `halogen::auth::HasImpersonation` for `{Self}`"
+    note = "implement `halogen::accounts::HasImpersonation` for `{Self}`"
 )]
 pub trait HasImpersonation: PanelUser + Sized {
     /// Whether the user may act as others. No one, unless the host says otherwise.

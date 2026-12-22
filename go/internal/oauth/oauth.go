@@ -52,7 +52,9 @@ type Server struct {
 
 // New returns the server that declared describes.
 func New(declared *ai.OAuthServer) *Server {
-	return &Server{store: store{declared.TablePrefix()}, Registration: declared.HasDynamicClientRegistration()}
+	settings := declared.BindOAuthServer()
+
+	return &Server{store: store{settings.TablePrefix}, Registration: settings.Registration}
 }
 
 // HashOf returns the SHA-256 of secret, in lowercase hex.

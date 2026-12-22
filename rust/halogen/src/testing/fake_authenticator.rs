@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 use webauthn_rs::prelude::Url;
 
 /// A platform authenticator, such as a laptop's, with one passkey, which answers the ceremonies of a
-/// panel's [`PasskeyAuthentication`](crate::auth::PasskeyAuthentication) as the browser's
+/// panel's [`PasskeyAuthentication`](crate::accounts::PasskeyAuthentication) as the browser's
 /// `navigator.credentials` does: it makes its credential with WebAuthn's `none` attestation and signs
 /// its assertions once the user verified themselves, for the relying party of `APP_URL`, as the panel
 /// is. It keeps the user handle that it made its passkey for, which its assertions return, so that the

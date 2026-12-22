@@ -61,7 +61,7 @@ impl halogen::Page for ProfilePage {
                 .field("email", [Rule::unique(User::email).ignore(user.id)])
                 .validate(&input)
                 .await?;
-            halogen::auth::request_email_change(user, &profile.email).await?;
+            halogen::accounts::request_email_change(user, &profile.email).await?;
         }
 
         user.clone().update().name(profile.name).await?;

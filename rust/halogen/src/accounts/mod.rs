@@ -43,8 +43,8 @@ pub use self::impersonation::HasImpersonation;
 #[cfg(feature = "passkeys")]
 pub use self::mfa::passkey::{HasPasskeys, Passkey, PasskeyAuthentication};
 pub use self::mfa::provider::{
-    BoxMultiFactorAuthenticationProvider, Challenge, ChallengeInput, MultiFactorAuthenticationProvider, Prepared,
-    ProviderActions, attempt_challenge,
+    Challenge, ChallengeInput, MultiFactorAuthenticationProvider, MultiFactorAuthenticationProviderActions, Prepared,
+    attempt_challenge,
 };
 pub use self::multi_factor_authentication::MultiFactorAuthentication;
 pub(crate) use self::pages::{

@@ -8,7 +8,9 @@ use app::admin::profile::ProfilePage;
 use app::admin::resources::StaffResource;
 use app::models::{Role, User};
 use app::policies::AdminPolicy;
-use halogen::auth::{
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use halogen::accounts::{
     AppAuthentication, HasAppAuthentication, HasEmailAuthentication, HasPasskeys, MultiFactorAuthentication,
     PasskeyAuthentication,
 };
@@ -19,6 +21,7 @@ use halogen::testing::{FakeAuthenticator, app_authentication_code, assert_securi
 use halogen::{Panel, PanelId, Status, ability};
 use halogen_react::React;
 use laravel::model::create;
+use laravel::str::Uuid;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
@@ -126,6 +129,10 @@ fn passkey_options(response: &TestResponse) -> Value {
 
 /// Adds `laptop`'s passkey to `member`'s profile, as its dialog does.
 async fn add_passkey(app: &Application, member: &User, laptop: &FakeAuthenticator) {
+    add_passkey_with(app, member, |options| laptop.create(options)).await;
+}
+
+async fn add_passkey_with(app: &Application, member: &User, create: impl FnOnce(&Value) -> String) {
     let created = app
         .get("/admin/multi-factor-authentication/passkeys/create")
         .acting_as_past_challenge(member)
@@ -137,7 +144,7 @@ async fn add_passkey(app: &Application, member: &User, laptop: &FakeAuthenticato
         .with_cookies_from(&created)
         .acting_as_past_challenge(member)
         .with_password_confirmed(member)
-        .json(json!({ "name": "Work laptop", "credential": laptop.create(&created.json()) }))
+        .json(json!({ "name": "Work laptop", "credential": create(&created.json()) }))
         .from("/admin/forge/profile")
         .await
         .assert_redirect_to("/admin/forge/profile");
@@ -228,6 +235,46 @@ async fn a_passkey_signs_its_writer_in_from_the_login_page_until_they_remove_it(
     assert_security_event::<LoginFailed>(&events, |event| {
         event.login == "passkey" && event.reason == LoginFailure::Credentials
     });
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_passkey_of_halogen_0_5_answers_the_challenge_and_signs_its_writer_in(
+    app: Application,
+) -> laravel::Result<()> {
+    let author = staff(Role::Author).await?;
+    let laptop = FakeAuthenticator::with_id(b"forge-former-laptop");
+    // 0.5 made the handle of the ID alone.
+    let former = Uuid::new_v5(
+        &Uuid::from_u128(0x6a7c_1f0e_4d2b_5e83_9c41_0b6f_2d8a_73e5),
+        author.id.to_string().as_bytes(),
+    );
+    add_passkey_with(&app, &author, |options| {
+        let mut options = options.clone();
+        options["publicKey"]["user"]["id"] = json!(URL_SAFE_NO_PAD.encode(former));
+        laptop.create(&options)
+    })
+    .await;
+
+    let login = log_in(&app, &author).await;
+    let options = passkey_options(
+        &app.get(format!("{CHALLENGE}?provider=passkey"))
+            .with_cookies_from(&login)
+            .await,
+    );
+    answer(
+        &app,
+        &login,
+        json!({ "provider": "passkey", "code": laptop.get(&options, 1) }),
+    )
+    .await
+    .assert_redirect_to("/admin");
+    let options = app.get("/admin/login/passkey").await;
+    app.post("/admin/login/passkey")
+        .with_cookies_from(&options)
+        .json(json!({ "credential": laptop.get(&options.json(), 2), "remember": false }))
+        .await
+        .assert_redirect_to("/admin");
     Ok(())
 }
 

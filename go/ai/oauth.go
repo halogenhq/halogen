@@ -1,5 +1,9 @@
 package ai
 
+import "halogenhq.dev/halogen/internal/credentials"
+
+type oauthBinding = credentials.OAuthBinding
+
 // OAuthServer is the panel's OAuth 2.1 authorization server, which a panel
 // takes with OAuth. A client such as Claude, or a script, sends a user to it,
 // the user chooses on the consent page what the client may do as them at the
@@ -12,6 +16,8 @@ package ai
 // client's ID is the HTTPS URL of its Client ID Metadata Document, unless
 // DynamicClientRegistration lets clients register.
 type OAuthServer struct {
+	oauthBinding
+
 	prefix       string
 	registration bool
 }
@@ -21,7 +27,12 @@ type OAuthServer struct {
 // _authorization_codes, _tokens and _identities. They keep a code's and a
 // token's SHA-256 alone.
 func NewOAuthServer(prefix string) *OAuthServer {
-	return &OAuthServer{prefix: prefix}
+	s := &OAuthServer{prefix: prefix}
+	s.oauthBinding = func() credentials.OAuth {
+		return credentials.OAuth{TablePrefix: s.prefix, Registration: s.registration}
+	}
+
+	return s
 }
 
 // DynamicClientRegistration lets a client register itself at the panel's
@@ -32,10 +43,3 @@ func (s *OAuthServer) DynamicClientRegistration() *OAuthServer {
 
 	return s
 }
-
-// HasDynamicClientRegistration reports whether clients may register
-// themselves.
-func (s *OAuthServer) HasDynamicClientRegistration() bool { return s.registration }
-
-// TablePrefix returns what the names of the server's tables start with.
-func (s *OAuthServer) TablePrefix() string { return s.prefix }

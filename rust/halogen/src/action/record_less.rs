@@ -243,7 +243,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     }
 
     /// Whether the action destroys or unlinks what it runs on (see [`ActionDefinition::destructive`]).
-    pub fn is_destructive(&self) -> bool {
+    pub(crate) fn is_destructive(&self) -> bool {
         self.destructive
     }
 
@@ -465,7 +465,7 @@ impl<U: PanelUser> RecordLessAction<U> {
         if self.schema.queued && super::queued::is_running() {
             return Ok(());
         }
-        crate::auth::confirmation::require::<U>(&self.schema, None, check).await?;
+        crate::accounts::confirmation::require::<U>(&self.schema, None, check).await?;
         throttle(
             self.rate_limit.as_ref(),
             user,

@@ -1,6 +1,8 @@
 package staff
 
 import (
+	"encoding/base64"
+	"encoding/json"
 	"encoding/json/jsontext"
 	"net/http"
 	"slices"
@@ -9,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/pquerna/otp/totp"
 	"go.laravel.com/db"
 	"go.laravel.com/eventtest"
@@ -340,6 +343,32 @@ func TestAPasskeySignsItsWriterInFromTheLoginPageUntilTheyRemoveIt(t *testing.T)
 	halogentest.AssertSecurityEvent(t, events, func(e halogen.LoginFailed) bool {
 		return e.Login == "passkey" && e.Reason == halogen.LoginFailureCredentials
 	})
+}
+
+func TestAPasskeyOfHalogen05AnswersTheChallengeAndSignsItsWriterIn(t *testing.T) {
+	client := tests.New(t).Freeze()
+	ctx, author := client.Context(), tests.Staff(t, client.Context(), models.RoleAuthor)
+	laptop := halogentest.NewFakeAuthenticator()
+	browser := confirmed(client, author).From(profile)
+	var options map[string]map[string]any
+	if err := json.Unmarshal(browser.GetJSON(base + "/passkeys/create").AssertOK().JSON[jsontext.Value](), &options); err != nil {
+		t.Fatal(err)
+	}
+	// 0.5 made the handle of the ID alone.
+	former := uuid.NewSHA1(uuid.MustParse("6a7c1f0e-4d2b-5e83-9c41-0b6f2d8a73e5"), []byte(author.AuthIdentifier()))
+	options["publicKey"]["user"].(map[string]any)["id"] = base64.RawURLEncoding.EncodeToString(former[:])
+	asked, err := json.Marshal(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	browser.PostJSON(base+"/passkeys", map[string]string{"name": "Work laptop", "credential": laptop.Create(t, ctx, asked)}).AssertRedirect(profile)
+
+	browser = passwordStep(client, author)
+	browser.PostJSON(challenge, map[string]string{"provider": "passkey", "code": laptop.Get(t, ctx, passkeyOptions(browser, challenge), 1)}).
+		AssertRedirect("/admin")
+	browser = client.Client.NewBrowser().WithoutRedirects()
+	login := browser.GetJSON("/admin/login/passkey").AssertOK().JSON[jsontext.Value]()
+	browser.PostJSON("/admin/login/passkey", map[string]any{"credential": laptop.Get(t, ctx, login, 2), "remember": false}).AssertRedirect("/admin")
 }
 
 func TestAPasskeyWhoseCounterDoesntGrowIsACopys(t *testing.T) {

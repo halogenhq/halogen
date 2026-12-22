@@ -86,7 +86,7 @@ func (p *panel) readLabels(ctx context.Context) error {
 		cluster.group.Message(ctx)
 	}
 	for _, group := range p.shell.groups {
-		group.Label().Message(ctx)
+		group.Label.Message(ctx)
 	}
 	for _, item := range p.shell.items {
 		message(ctx, item.Label, item.LabelKey)

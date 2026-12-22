@@ -10,6 +10,8 @@ use laravel::url::RouteParam;
 use serde::Serialize;
 
 use super::{PANEL_SEGMENTS, RECORD_SEGMENTS, TENANT_ROOT_SEGMENTS, is_record_segment};
+use crate::accounts::social::Provider;
+use crate::accounts::{HasEmailChangeVerification, HasImpersonation, HasSocialLogin, MultiFactorAuthentication};
 use crate::ai::oauth::enterprise::EnterpriseIdentity;
 use crate::ai::oauth::{
     AuthorizationCode, AuthorizationCodeRow, ConnectedClient, Consent, OauthClient, OauthClientRow, OauthCredential,
@@ -17,8 +19,6 @@ use crate::ai::oauth::{
 };
 use crate::ai::{AccessTokenRow, Mcp, PersonalAccessToken, TokenCredential};
 use crate::api::Api;
-use crate::auth::social::Provider;
-use crate::auth::{HasEmailChangeVerification, HasImpersonation, HasSocialLogin, MultiFactorAuthentication};
 use crate::database_notifications::{DatabaseNotificationPage, NotifiableKey};
 use crate::form::Form;
 use crate::macro_support::HasKey;

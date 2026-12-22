@@ -6,10 +6,11 @@
 
 use std::sync::{LazyLock, Mutex};
 
-use halogen::action::PanelAction;
-use halogen::auth::{
-    Challenge, ChallengeInput, MultiFactorAuthentication, MultiFactorAuthenticationProvider, Prepared, ProviderActions,
+use halogen::accounts::{
+    Challenge, ChallengeInput, MultiFactorAuthentication, MultiFactorAuthenticationProvider,
+    MultiFactorAuthenticationProviderActions, Prepared,
 };
+use halogen::action::PanelAction;
 use halogen::custom::BoxFuture;
 use halogen::form::{Form, OneTimeCodeInput};
 use halogen::testing::prelude::*;
@@ -74,7 +75,10 @@ impl MultiFactorAuthenticationProvider<User> for SmsAuthentication {
         Box::pin(async { Ok(()) })
     }
 
-    fn actions(&self, actions: ProviderActions<User>) -> ProviderActions<User> {
+    fn actions(
+        &self,
+        actions: MultiFactorAuthenticationProviderActions<User>,
+    ) -> MultiFactorAuthenticationProviderActions<User> {
         actions.add::<SetUpSms>().add::<DisableSms>()
     }
 }

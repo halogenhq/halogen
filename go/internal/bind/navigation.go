@@ -19,6 +19,26 @@ type NavigationTarget struct {
 	Member any
 }
 
+// NavigationGroup is a group of the sidebar, as package navigation binds it.
+type NavigationGroup struct {
+	Label       i18n.Label
+	Icon        schema.Icon
+	Collapsible bool
+	Collapsed   bool
+}
+
+// Schema returns the group as the sidebar receives it in the locale of ctx,
+// with no items yet.
+func (g *NavigationGroup) Schema(ctx context.Context) schema.NavigationGroup {
+	return schema.NavigationGroup{
+		Label:       new(g.Label.Message(ctx)),
+		Icon:        g.Icon,
+		Collapsible: optional.Of(g.Collapsible),
+		Collapsed:   optional.Of(g.Collapsed),
+		Items:       []schema.NavigationItem{},
+	}
+}
+
 // NavigationItem is an item of the sidebar, as package navigation binds it.
 type NavigationItem struct {
 	Label string

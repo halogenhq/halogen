@@ -2,7 +2,7 @@ use laravel::prelude::*;
 use laravel::session::Session;
 
 use crate::PanelId;
-use crate::auth::Challenge;
+use crate::accounts::Challenge;
 use crate::http::handlers::email_authentication::email;
 use crate::http::handlers::multi_factor_challenge::code_sent;
 use crate::{Panel, PanelUser};

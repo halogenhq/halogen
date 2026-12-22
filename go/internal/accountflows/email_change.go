@@ -36,7 +36,7 @@ func (a *Accounts) requestChange(r *web.Request, user accounts.HasEmailChangeVer
 		return err
 	}
 	locale := a.services.ReaderLocale(r, user)
-	if err := mail.To(mail.Addr(email)).Locale(locale).Queue(r, accounts.EmailChangeLink{URL: verify, Email: email}); err != nil {
+	if err := mail.To(mail.Addr(email)).Locale(locale).Queue(r, accounts.EmailChangeVerification{URL: verify, Email: email}); err != nil {
 		return err
 	}
 	if err := mail.To(user).Locale(locale).Queue(r, accounts.EmailChangeNotice{URL: revert, Email: email}); err != nil {

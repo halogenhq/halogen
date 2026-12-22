@@ -32,17 +32,17 @@ type EmailChanged struct{ Panel, Actor, IP string }
 // EmailChangeReverted records a cancelled or reversed change.
 type EmailChangeReverted struct{ Panel, Actor, IP string }
 
-// EmailChangeLink asks the proposed address to verify itself, in the
+// EmailChangeVerification asks the proposed address to verify itself, in the
 // language of the user who asked for the change.
-type EmailChangeLink struct{ URL, Email string }
+type EmailChangeVerification struct{ URL, Email string }
 
 // Build returns the verification mail.
-func (link EmailChangeLink) Build(ctx context.Context) mail.Message {
+func (verification EmailChangeVerification) Build(ctx context.Context) mail.Message {
 	return mail.Message{
 		Subject: messages.Message(ctx, "mail.email_change.subject"),
 		Text: paragraphs(
-			mailText(ctx, "mail.email_change.intro", link.Email),
-			link.URL,
+			mailText(ctx, "mail.email_change.intro", verification.Email),
+			verification.URL,
 			mailExpiry(ctx, "mail.email_change.expiry", 60)+" "+messages.Message(ctx, "mail.email_change.unexpected"),
 		),
 	}

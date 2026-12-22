@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use super::{AnyPanel, LOGIN_PAGE, Panel, any_panel, root};
 use crate::PanelUser;
-use crate::auth::PanelLogin;
+use crate::accounts::PanelLogin;
 use crate::boot::short_name;
 use crate::http::routes;
 use crate::panel_id::{PanelId, PanelKey};

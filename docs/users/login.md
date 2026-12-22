@@ -9,7 +9,7 @@ related:
   - users/social-login
   - reference/events
 api:
-  rust: halogen::auth::Login
+  rust: halogen::accounts::Login
   go: halogenhq.dev/halogen/accounts.NewLogin
 ---
 

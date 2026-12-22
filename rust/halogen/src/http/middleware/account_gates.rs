@@ -2,7 +2,7 @@ use laravel::http::{Middleware, Next, StatusCode};
 use laravel::prelude::*;
 
 use super::{AllowGuests, Authenticate, detour, is_session_read_only, request_user, whole_page};
-use crate::auth::{confirmation, impersonation};
+use crate::accounts::{confirmation, impersonation};
 use crate::http::handlers::multi_factor_challenge::PATH as CHALLENGE_PATH;
 use crate::http::handlers::verification::SEND_LINK;
 use crate::{Admin, Panel, PanelId, PanelUser};

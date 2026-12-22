@@ -286,6 +286,17 @@ func (b ParentItemBinding) BindParentItem() NavigationTarget {
 	return NavigationTarget{Member: b.member}
 }
 
+// NavigationGroupBinding is the group that a navigation.Group holds.
+type NavigationGroupBinding struct{ group *NavigationGroup }
+
+// NavigationGroupOf returns the binding of group.
+func NavigationGroupOf(group *NavigationGroup) NavigationGroupBinding {
+	return NavigationGroupBinding{group}
+}
+
+// BindGroup returns the group as the panel reads it.
+func (b NavigationGroupBinding) BindGroup() *NavigationGroup { return b.group }
+
 // NavigationItemBinding is the item that a navigation.Item holds.
 type NavigationItemBinding struct{ item *NavigationItem }
 
@@ -302,13 +313,20 @@ type GroupedItem struct {
 	Item  *NavigationItem
 }
 
-// NavigationItemsBinding is the items that a navigation.Builder adds.
-type NavigationItemsBinding struct{ items *[]GroupedItem }
-
-// NavigationItemsOf returns the binding of items.
-func NavigationItemsOf(items *[]GroupedItem) NavigationItemsBinding {
-	return NavigationItemsBinding{items}
+// NavigationItemsBinding is the groups and the items that a
+// navigation.Builder adds.
+type NavigationItemsBinding struct {
+	groups *[]*NavigationGroup
+	items  *[]GroupedItem
 }
+
+// NavigationItemsOf returns the binding of groups and items.
+func NavigationItemsOf(groups *[]*NavigationGroup, items *[]GroupedItem) NavigationItemsBinding {
+	return NavigationItemsBinding{groups, items}
+}
+
+// BindGroups returns the groups, in their order.
+func (b NavigationItemsBinding) BindGroups() []*NavigationGroup { return *b.groups }
 
 // BindItems returns each item with the label of its group, in the order that
 // the builder adds them.
