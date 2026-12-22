@@ -1,14 +1,14 @@
+use laravel::lang;
 use std::collections::BTreeSet;
 use std::marker::PhantomData;
 
 use halogen::form::{Change, Offer, Read, RelatedOption, RelatedOptions, RelatedValue, Save};
-use halogen::i18n::Catalog;
 use halogen::{AbilitySubject, PolicyAbility};
 use spatie_permission::{GrantModel, Identifier};
 
 use crate::grants;
 use crate::roles::registrar;
-use crate::{PanelRole, PermissionsText, PermissionsUser};
+use crate::{PanelRole, PermissionsUser};
 
 /// The abilities that a role grants, by their names, which the roles form lists as the panel checks them: under each
 /// part of the panel that they guard, and apart those that the panel no longer checks. An ability that the editor
@@ -72,7 +72,7 @@ impl<U: PermissionsUser, R: PanelRole> RelatedValue<R> for Abilities<U, R> {
             None => Vec::new(),
         };
         if !stale.is_empty() {
-            options = options.group(PermissionsText::NoLongerChecked.message(), stale);
+            options = options.group(lang::get!("No longer checked"), stale);
         }
         Ok(options)
     }
@@ -126,15 +126,34 @@ async fn granted<R: PanelRole>(role: &R) -> laravel::Result<BTreeSet<String>> {
         .collect())
 }
 
-/// The words of `ability` in the request's locale: the catalog's for a method that most policies declare, such as
+/// The words of `ability` in the request's locale: the plugin's for a method that most policies declare, such as
 /// "Edit" for `update`, an action's or a page's own name for its `authorize`, as "Publish post", or else the method's
 /// own, as "View cost" for `view_cost`.
 fn label(ability: PolicyAbility) -> String {
-    match PermissionsText::of_method(ability.method()) {
-        Some(text) => text.message(),
+    match label_of(ability.method()) {
+        Some(label) => lang::get!(label),
         None if ability.method() == "authorize" => words(ability.owner()),
         None => words(ability.method()),
     }
+}
+
+/// The words of a method that most policies and pages declare, such as `update`.
+fn label_of(method: &str) -> Option<&'static str> {
+    Some(match method {
+        "view_any" => "List",
+        "view" => "View",
+        "create" => "Create",
+        "update" => "Edit",
+        "delete" => "Delete",
+        "restore" => "Restore",
+        "force_delete" => "Delete permanently",
+        "export" => "Export",
+        "import" => "Import",
+        "reorder" => "Reorder",
+        "share_views" => "Share views",
+        "authorize_submit" => "Save",
+        _ => return None,
+    })
 }
 
 /// `name`, in snake or Pascal case, as words in sentence case: `PublishPost` and `publish_post` are "Publish post".

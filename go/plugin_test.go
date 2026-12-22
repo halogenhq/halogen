@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/db/mysql"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/db/sqlite"
+	"go.laravel.com/lang"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/schema"
@@ -180,6 +181,7 @@ var migrations = []db.Migration{
 			table.String("tenant").Nullable()
 			table.JSON("origin").Nullable()
 			table.JSON("changes")
+			table.ULID("restored_from").Nullable()
 			table.Timestamp("created_at")
 		})
 	}},
@@ -363,4 +365,11 @@ func (q *queries) take() []string {
 	q.sql = nil
 
 	return taken
+}
+
+func TestThePluginBringsItsVietnamese(t *testing.T) {
+	ctx := lang.WithLocale(newApp(t, panel()).Context(), "vi")
+	if label := lang.Get(ctx, "roles"); label != "vai trò" {
+		t.Errorf("the label is %q", label)
+	}
 }

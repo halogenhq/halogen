@@ -1,11 +1,13 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
 use halogen::PolicyAbility;
 use laravel::db::{self, col};
+use laravel::lang;
 use laravel::model::Model;
 use spatie_permission::{GrantModel, Registrar, RoleModel, Subject};
 
+use crate::roles::{in_scope, super_admin_name};
 use crate::scope::Scope;
 use crate::{PanelRole, Permissions, PermissionsUser};
 
@@ -27,9 +29,63 @@ impl Grants {
 
 /// What `user`'s roles hold in the request's scope.
 pub(crate) async fn of<U: PermissionsUser, R: PanelRole>(user: &U) -> laravel::Result<Arc<Grants>> {
-    let scope = Scope::current::<U>().await?;
-    laravel::once_for(Key(scope.subject(user)), |Key(subject)| async move {
-        read::<R>(subject).await
+    held::<R>(Scope::current::<U>().await?.subject(user)).await
+}
+
+async fn held<R: PanelRole>(subject: Subject) -> laravel::Result<Arc<Grants>> {
+    laravel::once_for(Key(subject), |Key(subject)| async move { read::<R>(subject).await }).await
+}
+
+/// Why `editor` can't give or take `role`: only a super admin does so with the super-admin role, and any other role
+/// takes an editor who holds each of its abilities.
+pub(crate) async fn refusal<U: PermissionsUser, R: PanelRole>(editor: &U, role: &R) -> laravel::Result<Option<String>> {
+    if of::<U, R>(editor).await?.super_admin {
+        return Ok(None);
+    }
+    let super_admin = super_admin_name::<R>().await?;
+    if is_super_admin(role, &super_admin) {
+        return Ok(Some(lang::get!(
+            "Only a super admin gives or changes the :role role.",
+            role = super_admin
+        )));
+    }
+    Ok((!holds_each_of(editor, role).await?).then(|| {
+        lang::get!(
+            "You can't give the :role role: you don't hold each of its abilities.",
+            role = role.grant_name()
+        )
+    }))
+}
+
+/// Whether `editor` holds each ability of `role`, as a super admin does.
+pub(crate) async fn holds_each_of<U: PermissionsUser, R: PanelRole>(editor: &U, role: &R) -> laravel::Result<bool> {
+    Ok(!beyond::<U, R>(editor).await?.contains(&role.grant_key()))
+}
+
+/// The keys of the request's roles that hold an ability which `user` lacks, read once for each request, since the roles
+/// page asks about each of its rows.
+async fn beyond<U: PermissionsUser, R: PanelRole>(user: &U) -> laravel::Result<Arc<HashSet<i64>>> {
+    let subject = Scope::current::<U>().await?.subject(user);
+    laravel::once_for(Key(subject), |Key(subject)| async move {
+        let scope = Scope::current::<U>().await?;
+        let grants = held::<R>(subject).await?;
+        let abilities: Vec<(i64, String)> = db::table(R::Permission::META.table)
+            .select((R::Permission::META.key.name(), R::Permission::NAME.name()))
+            .filter(col(R::Permission::GUARD.name()).eq(scope.guard))
+            .get()
+            .await?;
+        let lacked: Vec<i64> = abilities
+            .into_iter()
+            .filter(|(_, name)| !grants.holds(name))
+            .map(|(key, _)| key)
+            .collect();
+        let roles = in_scope::<R>(R::query(), &scope).select_column(R::META.key);
+        let keys: Vec<i64> = db::table(R::ROLE_PERMISSIONS)
+            .filter(col(R::PERMISSION_PIVOT_KEY).is_in(lacked) & col(R::ROLE_PIVOT_KEY).is_in(roles))
+            .distinct()
+            .pluck(R::ROLE_PIVOT_KEY)
+            .await?;
+        Ok(Arc::new(keys.into_iter().collect()))
     })
     .await
 }

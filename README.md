@@ -7,20 +7,29 @@ Roles and permissions in a [Halogen](https://github.com/halogenhq/halogen) panel
 | [Laravel Rust](rust/README.md) | `halogen-permissions` |
 | [Laravel Go](go/README.md) | `github.com/halogenhq/halogen-permissions/go` |
 
-Neither package has a release yet. Each language's README has its installation from this repository, its settings, its compatibility and its tests.
+## Installation
+
+The plugin requires Halogen 0.6 on Laravel 0.5.
+
+```shell
+cargo add halogen-permissions
+go get github.com/halogenhq/halogen-permissions/go
+```
+
+Each language's README has its setup, its settings, its compatibility and its tests.
 
 ## What it does
 
 - **A hook before every check.** The plugin answers each ability that the panel names, such as `PostPolicy::update`. A super admin holds every ability, and the policy still decides. A user whose roles don't hold an ability is denied it, and the ability's policy decides the rest. A grant only narrows, so a policy's state and owner rules hold for everyone: a granted `update` still meets the policy's owner rule, and a super admin can't delete a record that the policy keeps. A check that the panel doesn't name, such as a closure, runs as written.
 - **One read for each request.** A user's roles and their abilities are read once, and every check of the request answers from them. A change takes effect on the next request.
-- **The roles page.** Each role has a name and a matrix of the panel's abilities, grouped under the panel, each resource and each page, with the usual methods in words, such as **Edit** for `update`. A note beside the matrix's label says that a role's abilities are what the policies may allow its holders, not what they will. A name that a role stores and the panel no longer checks shows under **No longer checked**, where an admin unchecks it.
-- **Nobody grants what they lack.** A role's editor checks only the abilities that they hold. A save writes only what changed, and keeps the grants that the editor can't change.
+- **The roles page.** Each role has a name and a matrix of the panel's abilities, grouped under the panel, each resource and each page, with the usual methods in words, such as **Edit** for `update`. A note beside the matrix's label says that a role's abilities are what the policies may allow its holders, not what they will. A name that a role stores and the panel doesn't check shows under **No longer checked**, where an admin unchecks it.
+- **Nobody grants what they lack.** A role's editor checks only the abilities that they hold. A save writes only what changed, and keeps the grants that the editor can't change. An editor gives, takes away or deletes a role only when they hold each of its abilities.
 - **Roles on the users.** **Roles**, a record action and a bulk action on the resource whose model is the panel's user, gives and takes roles. The editor gives only the roles whose abilities they all hold. The list gets a **Roles** column and a filter by role. The activity log records who gave whom which role, and who changed which role's grants.
 - **The super admin.** The role that the plugin names, `super-admin` by default, holds every ability. Only a super admin gives it or edits it, nobody renames or deletes it, and its last holder keeps it.
 - **The roles page's own policy.** `RolePolicy::view_any`, `view`, `create`, `update` and `delete` are abilities like any other, so at first only a super admin opens the page, until a role grants them.
 - **Each panel's own roles.** A panel keeps its roles under a guard named for the panel, so a staff panel and a portal keep apart. In a panel with tenants, a role belongs to its tenant through Spatie's teams, and a role without a team is the whole application's, which only a super admin changes. Every role is given under a tenant, so a check outside one, such as the panel's access rule, which runs before the tenant is known, is its policy's alone.
 
-The plugin draws with Halogen's own pages, fields, actions and columns, so it has no frontend of its own and runs on every renderer. Its texts are in its catalog, `lang/en.json` and `lang/vi.json`, the same in Rust and Go, in the request's locale.
+The plugin draws with Halogen's own pages, fields, actions and columns, so it has no frontend of its own and runs on every renderer. It speaks English and Vietnamese, the same in Rust and Go.
 
 ## Give the first super admin a role
 
@@ -41,14 +50,14 @@ What no role holds is denied, so a panel that adds the plugin lets nobody throug
 
 ## Requires
 
-Halogen 0.5.0, whose two additions the plugin stands on:
+The plugin stands on two parts of Halogen 0.6:
 
 - A checkbox list over a plugin's own rows, whose options come for each request and each record, grouped, with options that the user can't check. The roles form's matrix is one.
 - In Rust, `halogen::tenancy::key_as`, the request's tenant's key without its model's type, which Spatie's team column holds. Go has `tenancy.Key`.
 
 ## Releases
 
-A tag `vX.Y.Z` releases the crate and the Go module at that version, once `CHANGELOG.md` has a section of it, the manifest is at it and both build. The first one follows Halogen 0.5.0, which the crate requires.
+A tag `vX.Y.Z` releases the crate at that version and tags the Go module `go/vX.Y.Z`, once `CHANGELOG.md` has a section of it, the manifest is at it and both build.
 
 ## Reporting a vulnerability
 

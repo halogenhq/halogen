@@ -4,10 +4,10 @@ Roles and permissions in a [Halogen](https://github.com/halogenhq/halogen) panel
 
 ## Installation
 
-The module has no release yet. It requires Halogen 0.5.0, which is on Halogen's `main` until its release and builds on Laravel Go's `0.x` until Laravel 0.5.0. Add it from its repository, and `go get` takes the versions of Halogen and Laravel that its `go.mod` requires:
+The module requires Halogen 0.6 on Laravel 0.5:
 
 ```shell
-go get github.com/halogenhq/halogen-permissions/go@main
+go get github.com/halogenhq/halogen-permissions/go
 ```
 
 Add the plugin to the panel, in `admin/panel.go`:
@@ -49,9 +49,9 @@ The roles page, at `/admin/roles`, lists the panel's roles with how many abiliti
 - A note beside **Abilities** says that they are what the policies may allow the role's holders, not what they will.
 - An ability that the editor's roles don't hold shows, and can't be checked.
 - A save writes what changed, and keeps the grants that the editor doesn't hold.
-- A name that the role stores and the panel no longer checks, such as one of a renamed resource, shows under **No longer checked**, where an editor who holds it unchecks it.
+- A name that the role stores and the panel doesn't check, such as one of a renamed resource, shows under **No longer checked**, where an editor who holds it unchecks it.
 
-The hook answers each named check before its ability: it denies an ability that none of the user's roles holds, and leaves every other to the ability, so a granted `update` still meets its owner and state rules. A function that you pass without `ability.New`, or a policy function as it is, has no name, so no role grants it and the hook leaves it alone. The [authorization guide](https://github.com/halogenhq/halogen/blob/main/docs/go/resources/authorization.md#list-the-abilities-that-the-panel-checks) says how to name one. The panel's own access is one of them when `NewPanel` takes a named ability, and in a panel without tenants a user then enters the panel only through a role that holds it.
+The hook answers each named check before its ability: it denies an ability that none of the user's roles holds, and leaves every other to the ability, so a granted `update` still meets its owner and state rules. A function that you pass without `ability.New`, or a policy function as it is, has no name, so no role grants it and the hook leaves it alone. The [authorization guide](https://halogenhq.dev/go/docs/0.x/users/authorization#list-the-abilities-that-the-panel-checks) says how to name one. The panel's own access is one of them when `NewPanel` takes a named ability, and in a panel without tenants a user then enters the panel only through a role that holds it.
 
 ## Give users roles
 
@@ -67,7 +67,7 @@ The roles page's policy is `RolePolicy`, whose abilities a role grants like any 
 | `RolePolicy::view` | View a role |
 | `RolePolicy::create` | Create a role |
 | `RolePolicy::update` | Edit a role, except the super-admin role and, under a tenant, the application's roles, which are a super admin's |
-| `RolePolicy::delete` | Delete a role, except the super-admin role, which nobody deletes, and, under a tenant, the application's roles |
+| `RolePolicy::delete` | Delete a role whose abilities the user holds each, except the super-admin role, which nobody deletes, and, under a tenant, the application's roles |
 
 The Rust crate names them the same. Give a policy of your own another `Owner` than `RolePolicy`, since one grant would answer both.
 
@@ -113,19 +113,23 @@ laravel-permission reads its settings from the environment, such as `PERMISSION_
 
 Spatie's port keeps a user's key as text. On PostgreSQL, the **Roles** filter compares it with an integer key by casting it, and with a text key as it is.
 
-The plugin's texts are in its catalog, `lang/en.json`, which the crate's matches key for key. Give it each other locale of your panel from a file with the same keys:
+## Languages
 
-```go
-//go:embed lang/vendor/halogen-permissions/vi.json
-var permissionsVi []byte
+The plugin speaks English and Vietnamese. To add a language or change a wording, put the English text and your translation in your application's [language files](https://laravel.com/go/docs/0.x/localization), which come before the plugin's:
 
-panel.CatalogTranslations(permissions.Catalog, "vi", permissionsVi)
+```json
+{
+    "Whole application": "Toda la aplicación"
+}
 ```
+
+[`lang/vi.json`](lang/vi.json) lists every text. One without a translation shows in English.
 
 ## Compatibility
 
 | halogen | halogen-permissions |
 |---|---|
+| 0.6 | 0.2 |
 | 0.5 | 0.1 |
 
 `go list -m halogenhq.dev/halogen` prints the version that a release was built and tested on. The `compatibility` workflow runs the [plugin directory](https://github.com/halogenhq/plugins)'s check, which signs in `CheckUser`.

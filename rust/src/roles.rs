@@ -2,19 +2,20 @@ use std::collections::HashMap;
 
 use halogen::cluster::ClusterInfo;
 use halogen::form::{CheckboxList, Form, FormData, TextInput};
-use halogen::i18n::{Catalog, Label};
+use halogen::i18n::Label;
 use halogen::table::{Table, TextColumn};
 use halogen::{Icon, Panel, PanelId, Placement, ResourceConfiguration};
 use laravel::auth::Access;
 use laravel::db::{self, Builder, col};
+use laravel::lang;
 use laravel::validation::InvalidInput;
 use serde::Serialize;
 use spatie_permission::{GrantModel, Registrar, Role, RoleModel, TeamRole};
 
+use crate::PermissionsUser;
 use crate::abilities::Abilities;
 use crate::grants::{self, is_super_admin};
 use crate::scope::{self, Scope};
-use crate::{PermissionsText, PermissionsUser};
 
 mod sealed {
     use halogen::{Panel, PanelId};
@@ -68,7 +69,8 @@ impl ResourceConfiguration for RoleRegistration {
 
 /// Who manages the panel's roles: whom the panel's roles grant `RolePolicy::view_any` and the rest, which only a super
 /// admin holds at first. A role that the application owns under a tenant's panel, and the super-admin role, are a super
-/// admin's alone, and nobody deletes the super-admin role.
+/// admin's alone, and nobody deletes the super-admin role. An editor deletes a role only when they hold each of its
+/// abilities, as they give and take one.
 pub struct RolePolicy;
 
 impl RolePolicy {
@@ -90,9 +92,14 @@ impl RolePolicy {
         Ok(if grants.super_admin {
             Access::allow()
         } else if is_super_admin(role, &super_admin) {
-            Access::deny(PermissionsText::SuperAdminOnly.message_with(&[("role", &super_admin)]))
+            Access::deny(lang::get!(
+                "Only a super admin gives or changes the :role role.",
+                role = super_admin
+            ))
         } else if is_the_applications(role) {
-            Access::deny(PermissionsText::GlobalRole.message())
+            Access::deny(lang::get!(
+                "This role is the whole application's, which only a super admin changes."
+            ))
         } else {
             Access::allow()
         })
@@ -101,16 +108,23 @@ impl RolePolicy {
     pub async fn delete<U: PermissionsUser, R: PanelRole>(user: &U, role: &R) -> laravel::Result<Access> {
         let super_admin = super_admin_name::<R>().await?;
         if is_super_admin(role, &super_admin) {
-            return Ok(Access::deny(
-                PermissionsText::DeleteSuperAdmin.message_with(&[("role", &super_admin)]),
-            ));
+            return Ok(Access::deny(lang::get!(
+                "The :role role can't be deleted.",
+                role = super_admin
+            )));
         }
-        let grants = grants::of::<U, R>(user).await?;
-        Ok(if is_the_applications(role) && !grants.super_admin {
-            Access::deny(PermissionsText::GlobalRole.message())
-        } else {
-            Access::allow()
-        })
+        if is_the_applications(role) && !grants::of::<U, R>(user).await?.super_admin {
+            return Ok(Access::deny(lang::get!(
+                "This role is the whole application's, which only a super admin changes."
+            )));
+        }
+        if !grants::holds_each_of(user, role).await? {
+            return Ok(Access::deny(lang::get!(
+                "You can't delete the :role role: you don't hold each of its abilities.",
+                role = role.grant_name()
+            )));
+        }
+        Ok(Access::allow())
     }
 }
 
@@ -123,9 +137,9 @@ macro_rules! role_resource {
             model = $role,
             slug = "roles",
             policy = RolePolicy,
-            model_label = PermissionsText::Role,
-            plural_model_label = PermissionsText::Roles,
-            navigation_label = PermissionsText::Navigation,
+            model_label = "role",
+            plural_model_label = "roles",
+            navigation_label = "Roles",
             without_tenant_scope,
             navigation_icon = Icon::ShieldCheck,
             configuration = RoleRegistration
@@ -143,12 +157,12 @@ macro_rules! role_resource {
             fn form(form: Form<$role>) -> Form<$role> {
                 form.components((
                     TextInput::new($role::name)
-                        .label(PermissionsText::Name)
+                        .label("Name")
                         .required()
                         .max_length(255),
                     CheckboxList::related("abilities", Abilities::<U, $role>::default())
-                        .label(PermissionsText::Abilities)
-                        .hint(PermissionsText::AbilitiesHint)
+                        .label("Abilities")
+                        .hint("What the policies may allow, not what they will")
                         .searchable()
                         .bulk_toggleable()
                         .columns(2),
@@ -158,14 +172,14 @@ macro_rules! role_resource {
             fn table(table: Table<$role>) -> Table<$role> {
                 table.columns((
                     TextColumn::new($role::name)
-                        .label(PermissionsText::NameColumn)
+                        .label("Name")
                         .searchable()
                         .sortable()
                         .description_with(described::<$role>),
                     TextColumn::loaded("abilities", GrantModel::grant_key, abilities_granted::<$role>)
-                        .label(PermissionsText::AbilitiesColumn),
+                        .label("Abilities"),
                     TextColumn::loaded("users", GrantModel::grant_key, holders_counted::<$role>)
-                        .label(PermissionsText::UsersColumn),
+                        .label("Users"),
                 ))
             }
 
@@ -214,7 +228,7 @@ role_resource!(
 
 /// What the roles list says under a role's name: that the whole application owns it, in a panel with tenants.
 fn described<R: PanelRole>(role: &R) -> Option<String> {
-    is_the_applications(role).then(|| PermissionsText::GlobalColumn.message())
+    is_the_applications(role).then(|| lang::get!("Whole application"))
 }
 
 async fn created<U: PermissionsUser, R: PanelRole>(data: &FormData<R>) -> laravel::Result<()> {
@@ -229,7 +243,7 @@ async fn saved<U: PermissionsUser, R: PanelRole>(data: &FormData<R>, role: &R) -
         return Err(InvalidInput::new()
             .with(
                 R::NAME.name(),
-                PermissionsText::RenameSuperAdmin.message_with(&[("role", &super_admin)]),
+                lang::get!("The :role role keeps its name.", role = super_admin),
             )
             .into());
     }
@@ -271,10 +285,7 @@ async fn named_apart<R: PanelRole>(name: &str, role: Option<&R>, scope: &Scope) 
     let reserved = role.is_none_or(|role| !is_super_admin(role, &super_admin)) && name == super_admin;
     if reserved || others.exists().await? {
         return Err(InvalidInput::new()
-            .with(
-                R::NAME.name(),
-                PermissionsText::NameTaken.message_with(&[("name", &name)]),
-            )
+            .with(R::NAME.name(), lang::get!("Another role is named :name.", name = name))
             .into());
     }
     Ok(())

@@ -13,14 +13,16 @@
 // plugin creates no role and gives none, so the application seeds the first
 // super admin with Spatie's API.
 //
-// Every word that the plugin shows is a key of Catalog, which an application
-// translates with the panel's CatalogTranslations.
+// The plugin speaks English and Vietnamese, and the application's language
+// files reword it or add a language.
 package permissions
 
 import (
 	"context"
+	"embed"
 	"errors"
 	"fmt"
+	"io/fs"
 	"strconv"
 	"strings"
 
@@ -31,6 +33,12 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/i18n"
 )
+
+//go:embed lang/*.json
+var langFiles embed.FS
+
+// fs.Sub fails only on a path that isn't valid, which this one is.
+var translations, _ = fs.Sub(langFiles, "lang")
 
 // Plugin keeps a panel's roles and answers its checks from them. Its setters
 // hold what the application decides in code for one panel.
@@ -65,7 +73,7 @@ func (p *Plugin[U]) Cluster(cluster *halogen.Cluster) *Plugin[U] {
 }
 
 // NavigationGroup files the Roles page under the application's sidebar group
-// labeled label, words or a catalog's label.
+// labeled label.
 func (p *Plugin[U]) NavigationGroup[T i18n.Words](label T) *Plugin[U] {
 	p.placement.NavigationGroup(label)
 
@@ -87,11 +95,13 @@ func (p *Plugin[U]) CheckSettings() error {
 	return nil
 }
 
-// Install registers Spatie's package, with its tables' migration and its
-// commands, once for the application. Spatie's team is the request's tenant,
-// and its wildcards stay off: a panel's ability names aren't patterns, and a
-// dot, a comma or a star in one would make a grant cover others.
+// Install registers the plugin's translations and Spatie's package, with its
+// tables' migration and its commands, once for the application. Spatie's team
+// is the request's tenant, and its wildcards stay off: a panel's ability names
+// aren't patterns, and a dot, a comma or a star in one would make a grant cover
+// others.
 func (*Plugin[U]) Install(app *laravel.Registrar) error {
+	app.Translations(translations)
 	var wildcards bool
 	err := spatie.New(func(config *spatie.Config) {
 		config.TeamResolver = team
@@ -119,13 +129,11 @@ func (p *Plugin[U]) Boot(app *laravel.Registrar, panel halogen.PanelInfo) error 
 	return nil
 }
 
-// Register adds the plugin's catalog, the Roles page, the hook that answers
-// the panel's checks from the user's roles, and the users resource's Roles
-// actions, column and filter.
+// Register adds the Roles page, the hook that answers the panel's checks from
+// the user's roles, and the users resource's Roles actions, column and filter.
 func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 	p.panel = panel
 	panel.
-		Catalog(Catalog).
 		Resources(p.roles()).
 		AuthorizeFunc(p.answer).
 		ResourcesFunc(p.addToUsers)

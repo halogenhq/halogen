@@ -8,12 +8,10 @@ use std::sync::{Arc, Mutex};
 
 use halogen::events::{ActionChange, ActionRan, BulkActionRan, RecordUpdated};
 use halogen::form::{Form, TextInput};
-use halogen::i18n::Catalog;
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::testing::{assert_plugin_conforms, assert_plugin_conforms_in, plugin_app};
 use halogen::{HasTenants, Panel, PanelId, PanelUser, Tenant, ability, any_user};
-use halogen_permissions::PermissionsText;
 use halogen_permissions::spatie_permission::{
     GrantModel, Identifier, PermissionRegistrar, Registrar, Role, RoleModel, Subject, TeamRole,
 };
@@ -25,6 +23,7 @@ use laravel::db;
 use laravel::event;
 use laravel::foundation::ApplicationBuilder;
 use laravel::hash::PasswordHash;
+use laravel::lang;
 use laravel::model::model;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -216,11 +215,6 @@ fn on_database<U: PanelUser>(panel: Panel<U>, suffix: &str) -> ApplicationBuilde
 
 fn create() -> Application {
     configure(newsroom()).create()
-}
-
-/// The application calls the roles "duties", as it keeps the words in `lang/vendor/permissions/en.json`.
-fn reworded() -> Application {
-    configure(newsroom().catalog_translations::<PermissionsText>("en", r#"{ "roles": "duties" }"#)).create()
 }
 
 /// The newsroom beside the members' portal, each with its own roles.
@@ -432,6 +426,37 @@ async fn a_user_editor_cannot_give_a_role_that_holds_an_ability_they_lack(app: A
         .await
         .assert_redirect();
     assert_eq!(roles_of(&cleo).await?, ["readers"]);
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn a_role_editor_cannot_delete_a_role_that_holds_an_ability_they_lack(app: Application) -> laravel::Result<()> {
+    let (ada, bao) = (ada().await?, bao().await?);
+    let publishers = role("publishers", &["PostPolicy::view_any", "PostPolicy::delete"]).await?;
+    let readers = role("readers", &["PostPolicy::view_any"]).await?;
+    let retired = role("retired", &["PostPolicy::archive"]).await?;
+    let delete = |role: &Role, editor: &Member| {
+        app.post(format!("/admin/roles/{}/actions/delete", role.id))
+            .json(json!({}))
+            .acting_as(editor)
+    };
+
+    delete(&publishers, &bao)
+        .await
+        .assert_forbidden()
+        .assert_see("You can't delete the publishers role: you don't hold each of its abilities.");
+    app.post("/admin/roles/bulk-actions/delete")
+        .json(json!({ "keys": [publishers.id.to_string(), readers.id.to_string()] }))
+        .acting_as(&bao)
+        .await
+        .assert_redirect();
+    let left = Role::query().order_by(Role::name).pluck(Role::name).await?;
+    assert_eq!(left, ["editors", "publishers", "retired", "super-admin"]);
+
+    for role in [&publishers, &retired] {
+        delete(role, &ada).await.assert_redirect();
+    }
+    assert_eq!(Role::query().count().await?, 2);
     Ok(())
 }
 
@@ -1011,17 +1036,12 @@ async fn the_roles_actions_record_who_gave_whom_which_role(app: Application) -> 
     Ok(())
 }
 
-#[laravel::test(app = reworded)]
-async fn the_application_rewords_the_plugins_catalog(app: Application) -> laravel::Result<()> {
-    let reworded = app
-        .halogen::<Member>()
-        .scope(async || Ok(PermissionsText::Roles.message()))
-        .await?;
-    assert_eq!(reworded, "duties");
-    assert_eq!(
-        PermissionsText::Roles.message(),
-        "roles",
-        "outside the panel's work, the plugin's own words"
-    );
-    Ok(())
+#[laravel::test(app = create)]
+async fn the_plugin_brings_its_vietnamese(app: Application) -> laravel::Result<()> {
+    app.scope(async || {
+        lang::set_locale("vi");
+        assert_eq!(lang::get!("roles"), "vai trò");
+        Ok(())
+    })
+    .await
 }

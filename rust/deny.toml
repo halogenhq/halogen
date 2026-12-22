@@ -27,9 +27,8 @@ allow = [
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
-# Halogen between two releases, and the laravel-rust that it builds on until Laravel's next release, which the
-# manifest patches from their repositories.
-allow-git = ["https://github.com/halogenhq/halogen", "https://github.com/laravel/rust-framework"]
+# Halogen between two releases, which the manifest patches from its repository.
+allow-git = ["https://github.com/halogenhq/halogen"]
 
 [bans]
 deny = [

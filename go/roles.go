@@ -7,6 +7,7 @@ import (
 	spatie "github.com/spatie/laravel-permission-go"
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
@@ -39,9 +40,9 @@ func (Role) TableName() string { return "roles" }
 func (p *Plugin[U]) roles() *halogen.Resource[Role, U] {
 	return halogen.For[U]().NewResource[Role]().
 		Slug("roles").
-		ModelLabel(Catalog.Label(textRole)).
-		PluralModelLabel(Catalog.Label(textRoles)).
-		NavigationLabel(Catalog.Label(textNavigation)).
+		ModelLabel("role").
+		PluralModelLabel("roles").
+		NavigationLabel("Roles").
 		NavigationIcon(schema.IconShieldCheck).
 		Placement(&p.placement).
 		WithoutTenantScope().
@@ -52,23 +53,23 @@ func (p *Plugin[U]) roles() *halogen.Resource[Role, U] {
 		RecordTitleAttribute(func(r *Role) *string { return &r.Name }).
 		Form(func(r *Role) *form.Form {
 			return form.New(
-				form.NewTextInput(&r.Name).Label(Catalog.Label(textFormName)).Required().MaxLength(191),
-				form.NewRelatedCheckboxList[Role](&r.Abilities, abilities[U]{p}).Label(Catalog.Label(textFormAbilities)).
-					Hint(Catalog.Label(textFormAbilitiesHint)).Searchable().BulkToggleable().Columns(2),
+				form.NewTextInput(&r.Name).Label("Name").Required().MaxLength(191),
+				form.NewRelatedCheckboxList[Role](&r.Abilities, abilities[U]{p}).Label("Abilities").
+					Hint("What the policies may allow, not what they will").Searchable().BulkToggleable().Columns(2),
 			)
 		}).
 		RulesFunc(func(r *Role) *string { return &r.Name }, p.nameRules).
 		Table(func(r *Role) *table.Table {
 			return table.New(
-				table.NewTextColumn(&r.Name).Label(Catalog.Label(textColumnName)).Searchable().Sortable().
+				table.NewTextColumn(&r.Name).Label("Name").Searchable().Sortable().
 					DescriptionFunc(func(ctx context.Context, role *Role) string {
 						if isTheApplications(ctx, role) {
-							return Catalog.Message(ctx, textColumnGlobal)
+							return lang.Get(ctx, "Whole application")
 						}
 						return ""
 					}),
-				table.NewLoadedTextColumn("abilities", roleKey, granted).Label(Catalog.Label(textColumnAbilities)),
-				table.NewLoadedTextColumn("users", roleKey, p.holders).Label(Catalog.Label(textColumnUsers)),
+				table.NewLoadedTextColumn("abilities", roleKey, granted).Label("Abilities"),
+				table.NewLoadedTextColumn("users", roleKey, p.holders).Label("Users"),
 			).DefaultSort(&r.Name, table.SortDirectionAsc)
 		}).
 		RecordActions(action.NewEditAction(), action.NewDeleteAction()).
@@ -110,7 +111,8 @@ func (p *Plugin[U]) isSuperAdminRole(role *Role) bool {
 // The roles page is open to whom the panel's roles grant RolePolicy's
 // abilities, which only a super admin holds at first. The super-admin role
 // and, under a tenant, the application's roles are a super admin's alone, and
-// nobody deletes the super-admin role.
+// nobody deletes the super-admin role. An editor deletes a role only when they
+// hold each of its abilities, as they give and take one.
 func (p *Plugin[U]) policy() halogen.Policy[Role, U] {
 	return halogen.Policy[Role, U]{
 		Owner:   "RolePolicy",
@@ -125,9 +127,15 @@ func (p *Plugin[U]) policy() halogen.Policy[Role, U] {
 		Delete: func(role *Role) auth.Ability[U] {
 			return func(ctx context.Context, user *U) error {
 				if p.isSuperAdminRole(role) {
-					return auth.Deny(Catalog.MessageWith(ctx, textDeleteSuperAdmin, map[string]string{"role": role.Name}))
+					return auth.Deny(lang.Get(ctx, "The :role role can't be deleted.", "role", role.Name))
 				}
-				return p.superAdminChanges(ctx, user, role)
+				if err := p.superAdminChanges(ctx, user, role); err != nil {
+					return err
+				}
+				if holds, err := p.holdsEachOf(ctx, user, role); err != nil || holds {
+					return err
+				}
+				return auth.Deny(lang.Get(ctx, "You can't delete the :role role: you don't hold each of its abilities.", "role", role.Name))
 			}
 		},
 	}
@@ -150,10 +158,10 @@ func (p *Plugin[U]) superAdminChanges(ctx context.Context, user *U, role *Role) 
 	case found.superAdmin:
 		return nil
 	case p.isSuperAdminRole(role):
-		return auth.Deny(Catalog.MessageWith(ctx, textSuperAdminOnly, map[string]string{"role": role.Name}))
+		return auth.Deny(lang.Get(ctx, "Only a super admin gives or changes the :role role.", "role", role.Name))
 	}
 
-	return auth.Deny(Catalog.Message(ctx, textGlobalRole))
+	return auth.Deny(lang.Get(ctx, "This role is the whole application's, which only a super admin changes."))
 }
 
 // nameRules keep a role's name its own among the roles that ctx sees, and the
@@ -189,9 +197,9 @@ func (n roleName) Validate(ctx context.Context, field validation.Field) error {
 	name, _ := field.Value.(string)
 	switch {
 	case n.kept != "" && name != n.kept:
-		return &validation.Failure{Rule: "kept", Message: Catalog.MessageWith(ctx, textRenameSuperAdmin, map[string]string{"role": n.kept})}
+		return &validation.Failure{Rule: "kept", Message: lang.Get(ctx, "The :role role keeps its name.", "role", n.kept)}
 	case n.taken[name]:
-		return &validation.Failure{Rule: "unique", Message: Catalog.MessageWith(ctx, textNameTaken, map[string]string{"name": name})}
+		return &validation.Failure{Rule: "unique", Message: lang.Get(ctx, "Another role is named :name.", "name", name)}
 	}
 
 	return nil
@@ -200,7 +208,7 @@ func (n roleName) Validate(ctx context.Context, field validation.Field) error {
 // nameTaken is the refusal of a name that another role took as the save ran.
 func nameTaken(ctx context.Context, name string) error {
 	var invalid validation.Errors
-	invalid.Add("name", Catalog.MessageWith(ctx, textNameTaken, map[string]string{"name": name}))
+	invalid.Add("name", lang.Get(ctx, "Another role is named :name.", "name", name))
 
 	return &web.InputError{Fields: invalid}
 }

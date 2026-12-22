@@ -13,6 +13,7 @@ import (
 	spatie "github.com/spatie/laravel-permission-go"
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/model"
 	"go.laravel.com/str"
 	"go.laravel.com/validation"
@@ -38,17 +39,17 @@ func (p *Plugin[U]) addToUsers(resource halogen.PanelResource[U], additions *hal
 
 	return additions.
 		AddRecordAction(action.NewPanelRecordAction(AssignRoles[U]{plugin: p, users: users}).
-			Label(Catalog.Label(textAssignLabel)).Icon(schema.IconShieldCheck).
-			ModalHeading(Catalog.Label(textAssignHeading)).ModalDescription(Catalog.Label(textAssignDescription))).
+			Label("Roles").Icon(schema.IconShieldCheck).
+			ModalHeading("Roles").ModalDescription("You give a role only when you hold each of its abilities.")).
 		AddBulkAction(action.NewPanelBulkAction(AssignRolesInBulk[U]{plugin: p, users: users}).
-			Label(Catalog.Label(textAssignLabel)).Icon(schema.IconShieldCheck).
-			ModalHeading(Catalog.Label(textAssignHeading)).ModalDescription(Catalog.Label(textAssignDescription))).
+			Label("Roles").Icon(schema.IconShieldCheck).
+			ModalHeading("Roles").ModalDescription("You give a role only when you hold each of its abilities.")).
 		AddColumn(halogen.NewPanelColumn("roles", func(ctx context.Context, _ string, keys []string, _ *U) (map[string]any, error) {
 			return p.roleNames(ctx, users, keys)
-		}).Label(Catalog.Label(textUsersColumn))).
+		}).Label("Roles")).
 		AddFilter(halogen.NewPanelFilter("roles", func(ctx context.Context, _ string, roles []string, _ *U) *db.Query {
 			return p.holdersOf(ctx, roles)
-		}).Label(Catalog.Label(textUsersFilter)).Multiple().SearchResultsFunc(p.search).OptionLabelsFunc(p.labels))
+		}).Label("Roles").Multiple().SearchResultsFunc(p.search).OptionLabelsFunc(p.labels))
 }
 
 // RolesInput is what the Roles actions' modal collects: the keys of the
@@ -86,7 +87,7 @@ func (a AssignRoles[U]) Handle(ctx context.Context, editor *U, _, key string, in
 		return nil, &web.InputError{Fields: invalid}
 	}
 
-	return action.Success(Catalog.Message(ctx, textAssignSaved)), nil
+	return action.Success(lang.Get(ctx, "Roles saved.")), nil
 }
 
 // AssignRolesInBulk gives the selected users roles and takes others, as
@@ -114,8 +115,8 @@ func (a AssignRolesInBulk[U]) Handle(ctx context.Context, editor *U, _, key stri
 
 func (p *Plugin[U]) rolesModal(in *RolesInput) []form.Component {
 	return []form.Component{
-		form.NewSelect(&in.Give).Label(Catalog.Label(textAssignGive)).Multiple().SearchResultsFunc(p.search).OptionLabelsFunc(p.labels),
-		form.NewSelect(&in.Take).Label(Catalog.Label(textAssignTake)).Multiple().SearchResultsFunc(p.search).OptionLabelsFunc(p.labels),
+		form.NewSelect(&in.Give).Label("Give").Multiple().SearchResultsFunc(p.search).OptionLabelsFunc(p.labels),
+		form.NewSelect(&in.Take).Label("Take away").Multiple().SearchResultsFunc(p.search).OptionLabelsFunc(p.labels),
 	}
 }
 
@@ -127,10 +128,6 @@ type refusal struct {
 // gives, and takes those that it takes but doesn't give, as editor may, and
 // reports the change to the activity log.
 func (p *Plugin[U]) assign(ctx context.Context, editor *U, users *halogen.Resource[U, U], key string, input RolesInput) (*refusal, error) {
-	grants, err := p.grantsOf(ctx, editor)
-	if err != nil {
-		return nil, err
-	}
 	roles, err := p.inScope(ctx).WhereIn("id", slices.Concat(input.Give, input.Take)).Get(ctx)
 	if err != nil {
 		return nil, err
@@ -146,9 +143,9 @@ func (p *Plugin[U]) assign(ctx context.Context, editor *U, users *halogen.Resour
 		for _, key := range chosen.keys {
 			role, ok := byKey[key]
 			if !ok {
-				return &refusal{chosen.field, Catalog.Message(ctx, textUnknownRole)}, nil
+				return &refusal{chosen.field, lang.Get(ctx, "The role isn't one of this panel's.")}, nil
 			}
-			message, err := p.refusal(ctx, &role, grants)
+			message, err := p.refusal(ctx, editor, &role)
 			if err != nil {
 				return nil, err
 			}
@@ -188,7 +185,7 @@ func (p *Plugin[U]) assign(ctx context.Context, editor *U, users *halogen.Resour
 				return nil, err
 			}
 			if last {
-				return &refusal{"take", Catalog.MessageWith(ctx, textLastSuperAdmin, map[string]string{"role": role.Name})}, nil
+				return &refusal{"take", lang.Get(ctx, "The :role role keeps its last holder.", "role", role.Name)}, nil
 			}
 		}
 		take = append(take, spatie.ID(role.ID))
@@ -213,30 +210,7 @@ func (p *Plugin[U]) assign(ctx context.Context, editor *U, users *halogen.Resour
 		return nil, nil
 	}
 
-	return nil, action.Changed(ctx, action.NewChange("roles", Catalog.Label(textChangesRoles), before, after))
-}
-
-// refusal says why the editor whose grants are grants can't give or take
-// role: only a super admin gives the super-admin role, and an editor gives a
-// role only when they hold each of its abilities.
-func (p *Plugin[U]) refusal(ctx context.Context, role *Role, grants *grants) (string, error) {
-	switch {
-	case grants.superAdmin:
-		return "", nil
-	case p.isSuperAdminRole(role):
-		return Catalog.MessageWith(ctx, textSuperAdminOnly, map[string]string{"role": role.Name}), nil
-	}
-	abilities, err := abilities[U]{p}.granted(ctx, role)
-	if err != nil {
-		return "", err
-	}
-	for _, name := range abilities {
-		if !grants.holds(name) {
-			return Catalog.MessageWith(ctx, textLacksRole, map[string]string{"role": role.Name}), nil
-		}
-	}
-
-	return "", nil
+	return nil, action.Changed(ctx, action.NewChange("roles", "Roles", before, after))
 }
 
 // isLastHolder reports whether one user alone holds role in the panel's

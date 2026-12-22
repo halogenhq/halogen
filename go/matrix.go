@@ -8,6 +8,7 @@ import (
 
 	spatie "github.com/spatie/laravel-permission-go"
 	"go.laravel.com/auth"
+	"go.laravel.com/lang"
 	"go.laravel.com/str"
 
 	"halogenhq.dev/halogen"
@@ -148,7 +149,7 @@ func (a abilities[U]) Options(ctx context.Context, record *Role) (schema.Checkbo
 		group := &options.OptionGroups[len(options.OptionGroups)-1]
 		group.Options = append(group.Options, option(ability.Name))
 	}
-	stale := schema.OptionGroup{Label: Catalog.Message(ctx, textNoLongerChecked)}
+	stale := schema.OptionGroup{Label: lang.Get(ctx, "No longer checked")}
 	for _, name := range stored {
 		if !listed[name] {
 			stale.Options = append(stale.Options, option(name))
@@ -162,19 +163,19 @@ func (a abilities[U]) Options(ctx context.Context, record *Role) (schema.Checkbo
 }
 
 // methods are the words of the methods that most policies and pages declare.
-var methods = map[string]text{
-	"view_any":         textAbilityViewAny,
-	"view":             textAbilityView,
-	"create":           textAbilityCreate,
-	"update":           textAbilityUpdate,
-	"delete":           textAbilityDelete,
-	"restore":          textAbilityRestore,
-	"force_delete":     textAbilityForceDelete,
-	"export":           textAbilityExport,
-	"import":           textAbilityImport,
-	"reorder":          textAbilityReorder,
-	"share_views":      textAbilityShareViews,
-	"authorize_submit": textAbilityAuthorizeSave,
+var methods = map[string]string{
+	"view_any":         "List",
+	"view":             "View",
+	"create":           "Create",
+	"update":           "Edit",
+	"delete":           "Delete",
+	"restore":          "Restore",
+	"force_delete":     "Delete permanently",
+	"export":           "Export",
+	"import":           "Import",
+	"reorder":          "Reorder",
+	"share_views":      "Share views",
+	"authorize_submit": "Save",
 }
 
 // abilityLabel labels name, Owner::method, by its method's words, or for an
@@ -182,8 +183,8 @@ var methods = map[string]text{
 // for PublishPost::authorize, or else by its method in words.
 func abilityLabel(ctx context.Context, name string) string {
 	owner, method, _ := strings.Cut(name, "::")
-	if key, ok := methods[method]; ok {
-		return Catalog.Message(ctx, key)
+	if label, ok := methods[method]; ok {
+		return lang.Get(ctx, label)
 	}
 	if method == "authorize" {
 		return words(owner)

@@ -17,14 +17,13 @@
 //! A hook of the panel answers each check that the panel names: a user whose roles don't hold it is denied it, and the
 //! check's own policy decides the rest, for a super admin too, who holds every ability. So a granted `update` still
 //! meets its owner rule, and a policy's state rules hold for a super admin. The plugin reads a user's grants once for
-//! each request. It brings Spatie's tables, which `migrate` runs with the application's, and says every word from its
-//! catalog, `lang/en.json`.
+//! each request. It brings Spatie's tables, which `migrate` runs with the application's, and speaks English and
+//! Vietnamese.
 
 mod abilities;
 mod grants;
 mod roles;
 mod scope;
-mod text;
 mod users;
 
 use std::any::TypeId;
@@ -42,7 +41,6 @@ pub use spatie_permission;
 use spatie_permission::{PermissionConfig, Role, TeamRole};
 
 pub use self::roles::{PanelRole, RolePolicy, RoleRegistration, RoleResource, TeamRoleResource};
-pub use self::text::PermissionsText;
 pub use self::users::{AssignRoles, AssignRolesInBulk, AssignRolesInput};
 
 laravel::db::migrations!(fn migrations = "database/migrations");
@@ -140,7 +138,7 @@ where
 
     fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
         let registration = RoleRegistration::new(P::ID, self.placement.clone());
-        R::register(panel.catalog::<PermissionsText>(), registration)
+        R::register(panel, registration)
             .authorize_with(grants::granted::<U, R>)
             .resources_with(|resource, additions| {
                 if resource.model() != TypeId::of::<U>() || resource.parent_model().is_some() {
@@ -149,12 +147,10 @@ where
                 additions
                     .add_record_action::<AssignRoles<R>>()
                     .add_bulk_action::<AssignRolesInBulk<R>>()
-                    .add_column(
-                        PanelColumn::new("roles", users::roles_of::<U, R>).label(PermissionsText::UsersRolesColumn),
-                    )
+                    .add_column(PanelColumn::new("roles", users::roles_of::<U, R>).label("Roles"))
                     .add_filter(
                         PanelFilter::new("roles", users::holders::<U, R>(P::ID))
-                            .label(PermissionsText::UsersRolesFilter)
+                            .label("Roles")
                             .multiple()
                             .search_results_with(roles::matching::<U, R>)
                             .option_labels_with(roles::labelled::<U, R>),
@@ -199,6 +195,7 @@ pub struct PermissionsServiceProvider;
 impl ServiceProvider for PermissionsServiceProvider {
     fn register(&self, app: &mut Registrar) {
         app.migrations().add(migrations());
+        app.translations(laravel::embed!("lang"));
     }
 }
 

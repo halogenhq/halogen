@@ -8,6 +8,7 @@ import (
 	spatie "github.com/spatie/laravel-permission-go"
 	laravel "go.laravel.com"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
@@ -124,8 +125,77 @@ func (p *Plugin[U]) grantsOf(ctx context.Context, user *U) (*grants, error) {
 		return &grants{}, nil
 	}
 
-	return held(ctx, holder{subject: p.subjectOf((*user).AuthIdentifier()), team: team(ctx), superAdmin: p.superAdmin})
+	return held(ctx, p.holderOf(ctx, user))
 }
+
+func (p *Plugin[U]) holderOf(ctx context.Context, user *U) holder {
+	return holder{subject: p.subjectOf((*user).AuthIdentifier()), team: team(ctx), superAdmin: p.superAdmin}
+}
+
+// refusal says why editor can't give or take role: only a super admin does so
+// with the super-admin role, and any other role takes an editor who holds each
+// of its abilities.
+func (p *Plugin[U]) refusal(ctx context.Context, editor *U, role *Role) (string, error) {
+	grants, err := p.grantsOf(ctx, editor)
+	switch {
+	case err != nil || grants.superAdmin:
+		return "", err
+	case p.isSuperAdminRole(role):
+		return lang.Get(ctx, "Only a super admin gives or changes the :role role.", "role", role.Name), nil
+	}
+	if holds, err := p.holdsEachOf(ctx, editor, role); err != nil || holds {
+		return "", err
+	}
+
+	return lang.Get(ctx, "You can't give the :role role: you don't hold each of its abilities.", "role", role.Name), nil
+}
+
+// holdsEachOf reports whether editor holds each ability of role, as a super
+// admin does and a guest never.
+func (p *Plugin[U]) holdsEachOf(ctx context.Context, editor *U, role *Role) (bool, error) {
+	if editor == nil {
+		return false, nil
+	}
+	roles, err := beyond(ctx, p.holderOf(ctx, editor))
+
+	return err == nil && !roles[role.ID], err
+}
+
+// beyond reads the keys of the request's roles that hold an ability which a
+// user lacks, once per request, since the roles page asks about each of its
+// rows.
+var beyond = laravel.OnceFor(func(ctx context.Context, key holder) (map[int64]bool, error) {
+	grants, err := held(ctx, key)
+	if err != nil {
+		return nil, err
+	}
+	type ability struct {
+		ID   int64  `db:"id"`
+		Name string `db:"name"`
+	}
+	abilities, err := db.Table("permissions").WhereEq("guard_name", key.subject.Guard).Select("id", "name").Get[ability](ctx)
+	if err != nil {
+		return nil, err
+	}
+	lacked := []int64{}
+	for _, ability := range abilities {
+		if !grants.holds(ability.Name) {
+			lacked = append(lacked, ability.ID)
+		}
+	}
+	roles := db.Table("roles").WhereEq("guard_name", key.subject.Guard).WhereIn("team_id", teams(ctx)).Select("id")
+	ids, err := db.Table("role_has_permissions").WhereIn("permission_id", lacked).WhereIn("role_id", roles).
+		Distinct().Pluck[int64](ctx, "role_id")
+	if err != nil {
+		return nil, err
+	}
+	found := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		found[id] = true
+	}
+
+	return found, nil
+})
 
 // answer denies an ability that none of the user's roles holds, including one
 // that a release adds, until an admin grants it, and leaves the rest to the
