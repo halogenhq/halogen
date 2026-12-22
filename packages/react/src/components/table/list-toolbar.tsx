@@ -6,7 +6,6 @@ import {
     type RecordActionState,
     type Records,
     type Resource,
-    type SavedViews,
     type SortLevel,
     type TableLayout,
     type TableQuery,
@@ -77,10 +76,8 @@ type Props = {
     onSort: (sort: string | undefined) => void;
     onGroup: (group: SortLevel | null) => void;
     onListLayout: (layout: ListLayout | undefined) => void;
-    savedViews: SavedViews | null | undefined;
-    // The page's, which tells the saved view that the list shows.
-    url: string;
-    onApplyView: (url: string) => void;
+    // The saved views' menu, which a phone keeps in View.
+    viewsMenu?: ReactNode;
     // The searches that the inputs start from, which change only when something other than the inputs changes them.
     searched: Record<string, string>;
     onSearch: (searches: Record<string, string>) => void;
@@ -113,9 +110,7 @@ export function ListToolbar({
     onSort,
     onGroup,
     onListLayout,
-    savedViews,
-    url,
-    onApplyView,
+    viewsMenu,
     searched,
     onSearch,
 }: Props) {
@@ -158,7 +153,7 @@ export function ListToolbar({
     const live = !embedded ? resource.table.live : undefined;
     const polling = resource.table.pollingInterval ?? (live && !panel.broadcasting ? LIVE_POLLING : undefined);
     const bulkBar = !reorder?.reordering && (resource.table.toolbarActions.length > 0 || resource.table.selectable);
-    // The View button holds the sort, the group, the columns and the saved views.
+    // The View button holds the sort, the group and the columns.
     // A calendar has its own order, and shows no column.
     const inCalendar = query.layout === 'calendar';
     const managesColumns = !inCalendar && resource.table.columns.some((column) => column.toggleable);
@@ -168,7 +163,7 @@ export function ListToolbar({
         (!inCalendar && shownColumns.some((column) => column.sortable)) ||
         !!resource.table.groups?.length ||
         managesColumns ||
-        !!savedViews
+        (narrow && !!viewsMenu)
             ? {
                   table: resource.table,
                   columns: shownColumns,
@@ -179,9 +174,7 @@ export function ListToolbar({
                   group: query.group,
                   onGroup,
                   columnManager: managesColumns ? { layout, measure, title, onChange: onLayout } : undefined,
-                  savedViews: savedViews
-                      ? { views: savedViews, url, base, layout, onApply: onApplyView, onLayout }
-                      : undefined,
+                  viewsMenu: narrow ? viewsMenu : undefined,
               }
             : undefined;
     const columnSearches = shownColumns.filter((column) => column.searchableIndividually);
@@ -194,6 +187,7 @@ export function ListToolbar({
         !!reorder ||
         !!filters ||
         !!view ||
+        !!viewsMenu ||
         !!selectPage ||
         !!panel.renderHooks?.some((item) => item.hook === 'tableToolbarStart' || item.hook === 'tableToolbarEnd');
 
@@ -218,6 +212,7 @@ export function ListToolbar({
                             )}
                         >
                             {!reorder?.reordering && selectPage}
+                            {!selecting && !narrow && viewsMenu}
                             {!selecting && <RenderHook hook="tableToolbarStart" />}
                             {!selecting && resource.table.searchable && (
                                 <ListSearch

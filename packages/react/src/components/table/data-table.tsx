@@ -1,6 +1,13 @@
 import { listUrl, type ActionGroup } from '@halogenhq/core';
 import { actionsOf } from '@halogenhq/core/action-run';
-import { carriedList, listsTableOrder, opensDefaultView, RECORD_PROPS, shownTab } from '@halogenhq/core/table';
+import {
+    carriedList,
+    listsTableOrder,
+    opensDefaultView,
+    RECORD_PROPS,
+    shownTab,
+    shownView,
+} from '@halogenhq/core/table';
 import { memo, useMemo, useRef, useState } from 'react';
 import { Suspense } from '@/components/suspense';
 import { SharedMenus, type MenuTarget } from '@/components/actions/action-group-menu';
@@ -41,6 +48,7 @@ import { useKept } from '@/hooks/use-kept';
 import { useListSession } from '@/hooks/use-list-session';
 import { useSelection } from '@/hooks/use-selection';
 import { useSnapshot } from '@/hooks/use-snapshot';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { chunks } from '@/lib/page-chunks';
@@ -53,6 +61,8 @@ const ClientDataTable = lazyExport(() => import('@/components/table/client-data-
 const FilterIndicators = lazyExport(() => import('@/components/filters/filter-indicators'), 'FilterIndicators');
 // A board's columns and the drag and drop of its cards.
 const DataTableBoard = lazyExport(() => import('@/components/table/data-table-board'), 'DataTableBoard');
+// The saved views' menu loads with a list that keeps them.
+const SavedViewsMenu = lazyExport(() => import('@/components/table/saved-views-menu'), 'SavedViewsMenu');
 // The calendar with its library and stylesheet.
 const DataTableCalendar = lazyExport(chunks.tableCalendar, 'DataTableCalendar');
 // Only a list with translatable columns shows it.
@@ -271,6 +281,27 @@ export function ListTable({
         },
         toolbar,
     );
+    // The view that the list was last in, which a change of the list leaves the user in.
+    const [chosenView, setChosenView] = useState<string>();
+    const shownSaved = views
+        ? shownView(views.views, { url, layout, columns: resource.table.columns }, chosenView)
+        : undefined;
+    if (shownSaved && !shownSaved.isEdited && shownSaved.view.id !== chosenView) setChosenView(shownSaved.view.id);
+    const hasTabs = !!tabs?.length;
+    const viewsMenu = views && (
+        <Suspense fallback={<Skeleton aria-hidden="true" className="h-control w-28" />}>
+            <SavedViewsMenu
+                views={views}
+                shown={shownSaved}
+                url={url}
+                base={listBase}
+                layout={layout}
+                onApply={session.open}
+                onLayout={setLayout}
+                className={cn(narrow && 'w-full justify-start')}
+            />
+        </Suspense>
+    );
     const rowsBody = (
         <ListRows
             cards={cards}
@@ -395,9 +426,7 @@ export function ListTable({
                     onSort={session.sort}
                     onGroup={session.group}
                     onListLayout={session.showLayout}
-                    savedViews={views}
-                    url={url}
-                    onApplyView={session.open}
+                    viewsMenu={narrow || !hasTabs ? viewsMenu : undefined}
                     searched={searched}
                     onSearch={session.search}
                 />
@@ -463,6 +492,7 @@ export function ListTable({
             savedViews={views}
             url={url}
             onLayout={setLayout}
+            viewsMenu={!narrow && hasTabs ? viewsMenu : undefined}
             tab={pending.tab ?? shown}
             onTab={session.showTab}
             sidebar={listed.sidebar}

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { SavedView, SavedViews, TableLayout } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SavedViewsMenu } from '@/components/table/saved-views-menu';
 
@@ -34,6 +34,7 @@ async function open(props: Partial<Parameters<typeof SavedViewsMenu>[0]> = {}) {
     render(
         <SavedViewsMenu
             views={views}
+            shown={undefined}
             url="/admin/posts"
             base="/admin/posts"
             layout={layout}
@@ -58,7 +59,7 @@ describe('SavedViewsMenu', () => {
     });
 
     it("names the view that the list shows, and offers its owner's changes", async () => {
-        await open({ url: '/admin/posts?filter[stage]=draft&page=2' });
+        await open({ shown: { view: views.views[0], isEdited: false } });
         expect(screen.getByRole('button', { name: 'Views: Drafts' })).toBeTruthy();
         expect(await screen.findByRole('menuitem', { name: 'Rename…' })).toBeTruthy();
         expect(screen.getByRole('menuitem', { name: 'Stop opening the list with this view' })).toBeTruthy();
@@ -66,8 +67,19 @@ describe('SavedViewsMenu', () => {
         expect(screen.queryByRole('menuitem', { name: 'Save a copy…' })).toBeNull();
     });
 
+    it('marks a view that the list has changed since, which its name opens again', async () => {
+        const onApply = vi.fn();
+        await open({ shown: { view: views.views[0], isEdited: true }, onApply });
+        const trigger = screen.getByRole('button', { name: 'Views: Drafts, Edited' });
+        expect(within(trigger).getByText('Edited')).not.toBeNull();
+        const drafts = await screen.findByRole('menuitemradio', { name: /^Drafts/ });
+        expect(drafts.getAttribute('aria-checked')).toBe('false');
+        await act(async () => fireEvent.click(drafts));
+        expect(onApply).toHaveBeenCalledOnce();
+    });
+
     it('lets others copy a shared view, but not change it', async () => {
-        await open({ url: '/admin/posts?sort=-published_at' });
+        await open({ shown: { view: views.views[1], isEdited: false } });
         expect(await screen.findByRole('menuitem', { name: 'Save a copy…' })).toBeTruthy();
         expect(screen.queryByRole('menuitem', { name: 'Rename…' })).toBeNull();
         expect(screen.queryByRole('menuitem', { name: 'Delete…' })).toBeNull();

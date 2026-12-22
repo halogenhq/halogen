@@ -872,6 +872,7 @@
     "table.layout.no_columns": "No column matches.",
     "table.views.label": "Views",
     "table.views.trigger": "Views: :name",
+    "table.views.edited": "Edited",
     "table.views.mine": "My views",
     "table.views.shared": "Shared with the team",
     "table.views.empty": "No saved views yet.",

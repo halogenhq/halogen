@@ -849,6 +849,7 @@
     "table.layout.no_columns": "Không có cột nào khớp.",
     "table.views.label": "Chế độ xem",
     "table.views.trigger": "Chế độ xem: :name",
+    "table.views.edited": "Đã thay đổi",
     "table.views.mine": "Chế độ xem của tôi",
     "table.views.shared": "Được chia sẻ với nhóm",
     "table.views.empty": "Chưa có chế độ xem nào được lưu.",

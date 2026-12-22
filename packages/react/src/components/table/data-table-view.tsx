@@ -8,9 +8,8 @@ import {
 } from '@halogenhq/core';
 import { defaultLevels, levelParam, sortChoices } from '@halogenhq/core/table';
 import { CalendarDaysIcon, KanbanIcon, Rows3Icon } from 'lucide-react';
-import { useId, type ComponentProps } from 'react';
+import { useId, type ComponentProps, type ReactNode } from 'react';
 import { ColumnManager } from '@/components/table/column-manager';
-import { SavedViewsMenu } from '@/components/table/saved-views-menu';
 import { Label } from '@/components/ui/label';
 import { PopoverTitle } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -36,8 +35,8 @@ type Props = {
     onGroup: (group: SortLevel | null) => void;
     // When the table has a column to show or hide.
     columnManager?: Pick<ComponentProps<typeof ColumnManager>, 'layout' | 'measure' | 'title' | 'onChange'>;
-    // When the panel keeps saved views.
-    savedViews?: ComponentProps<typeof SavedViewsMenu>;
+    // The saved views' menu, on a phone.
+    viewsMenu?: ReactNode;
 };
 
 // In a popover, or in a bottom sheet on a phone.
@@ -51,7 +50,7 @@ export function DataTableView(props: Props) {
             {props.onLayout && <LayoutChoice {...props} />}
             {sortable && <SortSelect {...props} />}
             {!!table.groups?.length && !props.layout && <GroupSelect {...props} />}
-            {props.savedViews && <SavedViewsMenu {...props.savedViews} />}
+            {props.viewsMenu}
             {props.columnManager && (
                 <>
                     <DensityChoice {...props.columnManager} />

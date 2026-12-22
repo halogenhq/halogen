@@ -24,6 +24,8 @@ type Props = {
     savedViews: SavedViews | null | undefined;
     url: string;
     onLayout: (layout: TableLayout) => void;
+    // The saved views' menu, at the start of the tabs' row.
+    viewsMenu?: ReactNode;
     // The query's tab, or the table's default, or its first, and from a click on another, that one.
     tab: string | undefined;
     onTab: (name: string) => void;
@@ -43,6 +45,7 @@ export function ListFrame({
     savedViews,
     url,
     onLayout,
+    viewsMenu,
     tab,
     onTab,
     sidebar,
@@ -93,18 +96,26 @@ export function ListFrame({
                 // The tabs' list loads beside the panel, never
                 // around it, so that the list stays mounted as it does.
                 <Tabs value={tab} onValueChange={(name) => name !== null && onTab(name)} className="gap-4">
-                    <Suspense
-                        fallback={
-                            <Skeleton aria-hidden="true" className="h-9 w-64 max-w-full pointer-coarse:h-13.25" />
-                        }
-                    >
-                        <CountedTabs
-                            tabs={tabs}
-                            active={tab}
-                            countLimit={resource.table.countLimit}
-                            label={resource.navigationLabel}
-                        />
-                    </Suspense>
+                    <div className="flex min-w-0 items-center gap-3">
+                        {viewsMenu}
+                        <div className="min-w-0 flex-1">
+                            <Suspense
+                                fallback={
+                                    <Skeleton
+                                        aria-hidden="true"
+                                        className="h-9 w-64 max-w-full pointer-coarse:h-13.25"
+                                    />
+                                }
+                            >
+                                <CountedTabs
+                                    tabs={tabs}
+                                    active={tab}
+                                    countLimit={resource.table.countLimit}
+                                    label={resource.navigationLabel}
+                                />
+                            </Suspense>
+                        </div>
+                    </div>
                     {!embedded && <RenderHook hook="listRecordsTabsEnd" />}
                     <TabsContent value={tab} className="flex flex-col">
                         {list}
