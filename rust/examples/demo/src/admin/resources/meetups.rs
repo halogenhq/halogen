@@ -60,9 +60,8 @@ fn levels<const N: usize>(levels: [Level; N]) -> [(Level, Label); N] {
     levels.map(|level| (level, level.label()))
 }
 
-/// The badge of the meetups of the next seven days, which organisers and writers plan around, with `tooltip`, which
-/// each panel words in its own language.
-pub async fn week_badge(tooltip: impl Into<Label>) -> laravel::Result<Option<Badge>> {
+/// The badge of the meetups of the next seven days, which organisers and writers plan around.
+pub async fn week_badge() -> laravel::Result<Option<Badge>> {
     let today = laravel::now().with_time_zone(timezone()).date();
     let from = today.to_zoned_datetime(timezone())?.start_of_day()?.timestamp();
     let to = today
@@ -74,7 +73,7 @@ pub async fn week_badge(tooltip: impl Into<Label>) -> laravel::Result<Option<Bad
         .filter(Meetup::starts_at.ge(from) & Meetup::starts_at.lt(to))
         .count()
         .await?;
-    Ok((meetups > 0).then(|| Badge::new(meetups).tooltip(tooltip)))
+    Ok((meetups > 0).then(|| Badge::new(meetups).tooltip("Meetups this week")))
 }
 
 /// The meetups whose venue is in the square that reaches `km` to each side of the place.
@@ -112,7 +111,7 @@ fn near(query: Builder<Meetup>, _user: &User, Near { place, km }: &Near) -> Buil
 )]
 impl halogen::ResourceHooks for MeetupResource {
     async fn navigation_badge(_user: &User, _: &()) -> laravel::Result<Option<Badge>> {
-        week_badge("Meetups this week").await
+        week_badge().await
     }
 
     /// Registration closes as long before a meetup as it did, when an organiser moves it on the calendar.

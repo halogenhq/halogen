@@ -250,7 +250,7 @@ func WeekBadge(ctx context.Context, _ *models.User) (*schema.NavigationBadge, er
 		return nil, err
 	}
 
-	return &schema.NavigationBadge{Label: fmt.Sprint(meetups), Tooltip: &tooltip}, nil
+	return &schema.NavigationBadge{Label: fmt.Sprint(meetups), Tooltip: new(lang.Get(ctx, "Meetups this week"))}, nil
 }
 
 // The meetup as its organisers read it: what it is and for whom, when on

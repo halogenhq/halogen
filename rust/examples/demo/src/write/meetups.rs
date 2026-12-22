@@ -19,7 +19,7 @@ use crate::models::{Meetup, MeetupPolicy, User, Venue};
 )]
 impl halogen::ResourceHooks for MeetupResource {
     async fn navigation_badge(_user: &User, _: &()) -> laravel::Result<Option<Badge>> {
-        week_badge("Meetups this week").await
+        week_badge().await
     }
 
     fn table(table: Table<Meetup>) -> Table<Meetup> {
