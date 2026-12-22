@@ -34,8 +34,7 @@ mod workflows;
 use halogen::i18n::Label;
 use halogen::{Cluster, Panel, PanelId, Placement, Plugin};
 use laravel::auth::Authenticatable;
-use laravel::config::{Config, Env};
-use laravel::container::{Container, Registrar};
+use laravel::container::Registrar;
 use laravel::foundation::{Providers, ServiceProvider};
 use laravel::hash::PasswordHash;
 use serde::{Deserialize, Serialize};
@@ -110,7 +109,7 @@ impl<U: OperationsUser, P: PanelId> Plugin<U, P> for Operations {
     fn providers(&self, providers: &mut Providers) {
         providers.add(OperationsServiceProvider);
         if let Some(monitor) = &self.schedule_monitor {
-            providers.add(Spatie(spatie_schedule_monitor::service_provider(monitor.clone())));
+            providers.add(spatie_schedule_monitor::service_provider(monitor.clone()));
         }
     }
 
@@ -137,28 +136,6 @@ impl ServiceProvider for OperationsServiceProvider {
         app.instance(Batches);
         app.instance(WorkflowRuns);
         app.translations(laravel::embed!("lang"));
-    }
-}
-
-// Every Spatie package's provider is one type, `Package`, and Laravel registers a provider type once, until
-// spatie/laravel-package-tools-rust#18.
-struct Spatie<P>(P);
-
-impl<P: ServiceProvider> ServiceProvider for Spatie<P> {
-    fn providers(&self, providers: &mut Providers) {
-        self.0.providers(providers);
-    }
-
-    fn config(&self, config: &mut Config, env: &Env) {
-        self.0.config(config, env);
-    }
-
-    fn register(&self, app: &mut Registrar) {
-        self.0.register(app);
-    }
-
-    fn boot(&self, app: &Container) -> impl Future<Output = laravel::Result<()>> + Send {
-        self.0.boot(app)
     }
 }
 

@@ -12,6 +12,8 @@ All notable changes to `halogen-operations` are documented in this file. The for
 - The plugin's texts are translated with Laravel's language files. Your application's own `lang` files reword a text or add a language.
 - The date of a failed job is labelled **Failed at**.
 - The date that a batch finished is labelled **Finished at**.
+- Rust: the plugin requires spatie-laravel-schedule-monitor 0.1.8. A task that isn't synced leaves the health of the others on the Schedule page.
+- Go: the plugin requires laravel-schedule-monitor-go 0.1.3, whose migration installs on MySQL and MariaDB.
 
 ### Removed
 

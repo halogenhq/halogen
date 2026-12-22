@@ -94,7 +94,10 @@ fn application(panel: Panel<Member>) -> Application {
 }
 
 fn configure(panel: Panel<Member>) -> ApplicationBuilder {
-    let app = plugin_app(env!("CARGO_MANIFEST_DIR"), panel).with_migrations(migrations());
+    let app = plugin_app(env!("CARGO_MANIFEST_DIR"), panel)
+        .with_migrations(migrations())
+        // Nothing answers here, whatever Redis the machine runs.
+        .with_env("REDIS_URL", "redis://127.0.0.1:1");
     match std::env::var("DATABASE_URL") {
         Ok(url) => app.with_env("DATABASE_URL", url),
         Err(_) => app,
@@ -592,6 +595,32 @@ async fn the_schedule_says_which_task_is_not_synced(app: Application) -> laravel
     Ok(())
 }
 
+/// The application whose monitor follows a task more than `monitor()`, which a test syncs alone.
+fn create_with_a_second_task() -> Application {
+    let tasks = [("digest", "0 8 * * *"), ("newsletter", "0 7 * * *")];
+    let monitor = ScheduleMonitor::new(tasks.map(|(name, runs)| MonitoredTask::new(name, runs).expect("a task")));
+    application(
+        Panel::new(any_user::<Member>)
+            .renderer::<React>()
+            .plugin_with(Operations::default().schedule_monitor(monitor.expect("a monitor"))),
+    )
+}
+
+#[laravel::test(app = create_with_a_second_task)]
+async fn a_task_that_is_not_synced_leaves_the_health_of_the_others(app: Application) -> laravel::Result<()> {
+    monitor().sync(false).await?;
+    app.get("/admin/schedule")
+        .acting_as(&bao())
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("table.records.data.0.name", "digest")
+        .equals("table.records.data.0.health", "not_synced")
+        .equals("table.records.data.1.name", "newsletter")
+        .equals("table.records.data.1.health", "healthy");
+    Ok(())
+}
+
 /// The settings of the other package.
 #[derive(Clone, Debug, PartialEq)]
 struct OtherConfig(&'static str);
@@ -606,7 +635,7 @@ impl Plugin<Member> for OtherPackage {
     type Config = ();
 
     fn providers(&self, providers: &mut Providers) {
-        providers.add(Package::new("other").config_defaults(OtherConfig("other")));
+        providers.add(Package::<OtherConfig>::new("other").config_defaults(OtherConfig("other")));
     }
 
     fn register(&self, panel: Panel<Member>, _config: &()) -> Panel<Member> {
@@ -614,7 +643,7 @@ impl Plugin<Member> for OtherPackage {
     }
 }
 
-/// The application whose panel adds the other plugin first, since Laravel keeps the first provider of a type.
+/// The application whose panel adds the other plugin first: Laravel would keep the first of two providers of one type.
 fn create_beside_another_package() -> Application {
     application(
         Panel::new(any_user::<Member>)

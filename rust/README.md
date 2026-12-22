@@ -84,7 +84,7 @@ pub async fn migrate(_connection: &Connection) -> laravel::Result<()> {
 }
 ```
 
-Run `schedule-monitor:sync` after each deploy: until every task is synced, the monitor answers for none of them, so the page shows each as "Not synced" and the sidebar counts them.
+Run `schedule-monitor:sync` after each deploy: until then, a task is "Not synced" and the sidebar counts it.
 
 ## Compatibility
 

@@ -97,20 +97,18 @@ func nightly(_ context.Context, s *schedule.Schedule) {
 
 // newApp returns an application with the panel, on SQLite in memory or on
 // the database that DATABASE_URL names, with the queue's and the workflows'
-// tables, and the schedule monitor's but on MySQL and MariaDB: every
-// application of the tests has the same tables, since a test database is
-// migrated once. Its jobs run as they're dispatched, as the workflows' steps
-// do, unless options say otherwise.
+// tables and the schedule monitor's. Its jobs run as they're dispatched, as the
+// workflows' steps do, unless options say otherwise.
 func newApp(t testing.TB, options ...laraveltest.Option) *laraveltest.Client {
 	t.Helper()
 	plugin := operations.New[user]().
-		Queues(operations.Queue{Connection: "database", Name: "mail"}, operations.Queue{Connection: "redis", Name: "mail"})
-	if !onMySQL() {
-		plugin.ScheduleMonitor()
-	}
+		Queues(operations.Queue{Connection: "database", Name: "mail"}, operations.Queue{Connection: "redis", Name: "mail"}).
+		ScheduleMonitor()
 	env := laraveltest.Env(map[string]string{
 		"DATABASE_URL":   cmp.Or(os.Getenv("DATABASE_URL"), "sqlite::memory:"),
 		"WORKFLOW_STORE": "database",
+		// Nothing answers here, whatever Redis the machine runs.
+		"REDIS_URL": "redis://127.0.0.1:1",
 	})
 
 	return laraveltest.New(t, laravel.Options{
@@ -124,25 +122,6 @@ func newApp(t testing.TB, options ...laraveltest.Option) *laraveltest.Client {
 			{Name: "0001_01_01_000003_create_workflow_tables", Run: workflow.CreateTables},
 		},
 	}, append([]laraveltest.Option{env, laraveltest.RefreshDatabase}, options...)...)
-}
-
-// newScheduledApp returns the application of newApp with a Schedule page.
-func newScheduledApp(t testing.TB) *laraveltest.Client {
-	t.Helper()
-	if onMySQL() {
-		t.Skip("laravel-schedule-monitor-go's migration doesn't run on MySQL and MariaDB")
-	}
-
-	return newApp(t)
-}
-
-// laravel-schedule-monitor-go's migration names a foreign key longer than the
-// 64 characters that MySQL and MariaDB allow, so it doesn't install there
-// (spatie/laravel-schedule-monitor-go#2).
-func onMySQL() bool {
-	url := os.Getenv("DATABASE_URL")
-
-	return strings.HasPrefix(url, "mysql:") || strings.HasPrefix(url, "mariadb:")
 }
 
 // newQueuedApp returns the application of newApp whose jobs wait on the
@@ -480,7 +459,7 @@ func TestARunThatGoesOnIsCancelledUnlessItIsAPanelsImport(t *testing.T) {
 }
 
 func TestTheScheduleSaysWhichTaskIsNotSynced(t *testing.T) {
-	client := newScheduledApp(t)
+	client := newApp(t)
 	client.ActingAs(&viewer).Get("/admin/schedule").AssertOK().AssertProp("panel.navigation.0.items.4.label", "Schedule")
 	client.ActingAs(&writer).Get("/admin/schedule").AssertForbidden()
 	health := func() string {

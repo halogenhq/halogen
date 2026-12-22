@@ -55,8 +55,6 @@ The plugin speaks English and Vietnamese. To add a language or change a wording,
 
 `ScheduleMonitor()` installs [laravel-schedule-monitor-go](https://github.com/spatie/laravel-schedule-monitor-go), with its commands and its tables, so your application doesn't list the package. It follows every named task of your `Options.Schedule`, Halogen's own among them. Run `laravel migrate`, and `schedule-monitor:sync` after each deploy: until then, a task is "Not synced" and the sidebar counts it.
 
-On MySQL and MariaDB, the package's second migration fails, since it names a foreign key longer than the 64 characters that they allow ([spatie/laravel-schedule-monitor-go#2](https://github.com/spatie/laravel-schedule-monitor-go/issues/2)). There, install the package without its migrations, `ScheduleMonitor(func(cfg *monitor.Config) { cfg.Migrations = false })`, and create its two tables from a migration of your own, with a shorter name for the key of `monitored_scheduled_task_log_items.monitored_scheduled_task_id`.
-
 ## Compatibility
 
 | halogen | halogen-operations |
