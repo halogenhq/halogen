@@ -1,0 +1,55 @@
+# Halogen for Laravel PHP
+
+What is particular to the PHP implementation. The [root guide](../AGENTS.md) holds everything that the languages share and applies here too. Run Composer in this directory, the package `halogenhq/halogen`. P78 builds it in waves, and nothing is published.
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `src` | `Resource`, and `Declarations`, the boot check that lists every problem in one `InvalidDeclarations` |
+| `src/Eloquent` | How a declaration names a model's columns and relations: `Columns`, `Column`, `Relation` and `RelatedColumn` |
+| `src/Form`, `src/Table` | The builders |
+| `src/PHPStan`, `extension.neon` | The extension that types `$post->title` for a host's analysis. `phpstan/extension-installer` loads it |
+| `tests` | Pest, under Testbench. `Fixtures/Faults` holds the declarations that analysis and the boot check must refuse |
+
+## Commands
+
+| Area | Command |
+|---|---|
+| Install | `composer install` |
+| Format and lints | `vendor/bin/pint --test`, `vendor/bin/phpstan analyse`, `composer validate --strict` and `composer audit` |
+| Tests | `vendor/bin/pest`, or one file's path |
+
+Before a push, run Pint, PHPStan and the tests of what you changed.
+
+A pull request runs them on PHP 8.4 with the versions of `composer.lock`. The full round runs the tests on the oldest versions that `composer.json` allows, and on the latest with PHP 8.6.
+
+## Rules
+
+- **Never use what `laravel/framework`, PHPStan or Larastan marks `@internal`,** and never reach private state through reflection or `Closure::bind`. All of Larastan is internal.
+- **Pin Laravel's floor in `composer.lock`.** Raise it and `composer.json` together. PHPStan, Larastan and Pint are exact in `composer.json`, since a release of each changes what it reports.
+- **Take a release once it's a week old,** unless the older ones have an advisory.
+- **Declare a model's column through `Columns`.** A builder states the values that it takes in its `@param`, as `Column<Model, bool>`, and in `accepts()` for the boot check.
+- **Write `@extends \Halogen\Resource<Post>`** in full. Pint turns `Resource<Post>` into `resource<Post>`.
+
+## Names
+
+| A setter takes | Name |
+|---|---|
+| A fixed value, or nothing for a flag | `x($value)`, `x()` |
+| Nothing, to turn off a default | `withoutX()` |
+| An `Operation` | `xOn` |
+| An expression, evaluated in the browser and on the server | `xWhen` |
+| A closure, run on the server | `xUsing` |
+| A policy's ability | `xFor` |
+| A container's size | `xFrom` |
+
+- Construct with `make()` or a named constructor such as `Select::relationship`.
+- Name a callback `onX`, `beforeX` or `afterX`.
+- A parameter's name is API, since a host may pass it by name.
+
+## Code style
+
+- Follow Pint's Laravel preset, with `declare(strict_types=1)` in every file but a migration.
+- Keep PHPStan at its highest level with no baseline.
+- Write a doc block only for a type that PHP can't express.

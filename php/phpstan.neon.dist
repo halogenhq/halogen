@@ -1,0 +1,14 @@
+includes:
+    - extension.neon
+
+parameters:
+    level: max
+    parseModelCastsMethod: true
+    paths:
+        - src
+        - tests
+    excludePaths:
+        analyse:
+            - tests/Fixtures/Faults
+    databaseMigrationsPath:
+        - tests/Fixtures/database/migrations
