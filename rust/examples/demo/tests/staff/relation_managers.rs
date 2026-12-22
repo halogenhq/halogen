@@ -220,7 +220,7 @@ async fn a_post_written_under_a_staff_record_never_takes_another_posts_address(
     posts
         .update(kept.id, taken())
         .acting_as_past_challenge(&owner)
-        .submitted_from(&from)
+        .from(&from)
         .follow_redirects()
         .await
         .assert_halogen()
