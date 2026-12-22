@@ -59,6 +59,7 @@ type panel struct {
 	presets        []*Theme
 	id             string
 	path           string
+	sharesPath     bool
 	brandName      string
 	loginField     string
 	userName       func(ctx context.Context, user auth.Authenticatable) string
@@ -328,6 +329,7 @@ func (p *panel) register(app *laravel.Registrar) error {
 	if err := registry.For(app).Add(p, p.serving.domain, p.path); err != nil {
 		return err
 	}
+	p.tellsApart(registry.For(app).All())
 	if err := p.registerIconSets(); err != nil {
 		return err
 	}

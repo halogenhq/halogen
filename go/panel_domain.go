@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/urls"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/internal/tenant"
 )
 
@@ -61,6 +62,26 @@ func (p *panel) mounted(route *routing.Router) *routing.Router {
 // Two panels on two hosts may share a path, so the domain leads it.
 func (p *panel) channelPath() string {
 	return strings.ToLower(p.serving.domain) + p.path
+}
+
+// rowsPath names the panel in the rows of its saved views, discussions, drafts and activity: by its path, which the rows
+// of every version hold, with the domain only where another panel has the same path.
+func (p *panel) rowsPath() string {
+	if p.sharesPath {
+		return p.channelPath()
+	}
+
+	return p.path
+}
+
+// tellsApart notes the panels, among others, whose rows only their domains tell from p's.
+func (p *panel) tellsApart(others []registry.Panel) {
+	p.sharesPath = false
+	for _, other := range others {
+		if other, ok := other.(*panel); ok && other != p && strings.TrimSuffix(other.path, "/") == strings.TrimSuffix(p.path, "/") {
+			p.sharesPath, other.sharesPath = true, true
+		}
+	}
 }
 
 // A request may be on a tenant's domain, which the panel's own pages aren't on.

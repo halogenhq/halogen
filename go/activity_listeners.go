@@ -30,7 +30,7 @@ func (p *panel) listenForActivity(app *laravel.Registrar) {
 		if activity.Panel != p.path || ctx.Value(panelKey{}) != p || unlogged[activity.Resource] || activity.Actor == "" && activity.RecordKey == "" {
 			return nil
 		}
-		activity.Origin = OriginOf(ctx)
+		activity.Panel, activity.Origin = p.rowsPath(), OriginOf(ctx)
 		if tenant, ok := tenancy.Key[any](ctx); ok {
 			activity.Tenant = fmt.Sprint(tenant)
 		}

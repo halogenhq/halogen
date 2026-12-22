@@ -71,7 +71,7 @@ func (p *panel) activityIndex(r *web.Request) *web.Response {
 	}
 	query := bind.ParseQuery(r.URL.RawQuery, &list)
 	asked := ActivityQuery{
-		Panel: p.path, Resources: slices.Sorted(maps.Keys(listing.projections)), WithoutRecord: true,
+		Panel: p.rowsPath(), Resources: slices.Sorted(maps.Keys(listing.projections)), WithoutRecord: true,
 		RecordKey: optional.Value(query.Search), Limit: activityChunk,
 	}
 	for _, filter := range list.Filters {
@@ -99,7 +99,7 @@ func (p *panel) activityIndex(r *web.Request) *web.Response {
 }
 
 func (p *panel) activityListing(ctx context.Context) (*activityListing, bind.Table, error) {
-	actors, err := p.activity.log.actors(ctx, p.path)
+	actors, err := p.activity.log.actors(ctx, p.rowsPath())
 	if err != nil {
 		return nil, bind.Table{}, err
 	}

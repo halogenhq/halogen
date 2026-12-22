@@ -124,7 +124,7 @@ func (p *panel) thread(r *web.Request, resolve func() (*discussionContext, error
 	if err != nil {
 		return web.Fail(err)
 	}
-	store, ref := p.discussions.store, discussed.ref(p.path)
+	store, ref := p.discussions.store, discussed.ref(p.rowsPath())
 	page, err := store.page(r, ref, query.Before, discussionPage+1)
 	if err != nil {
 		return web.Fail(err)
@@ -173,7 +173,7 @@ func (p *panel) postMessage(r *web.Request, resolve func() (*discussionContext, 
 	if err := p.throttleDiscussion(r, user, discussed); err != nil {
 		return web.Fail(err)
 	}
-	store, ref := p.discussions.store, discussed.ref(p.path)
+	store, ref := p.discussions.store, discussed.ref(p.rowsPath())
 	parent := ""
 	if input.ParentID != "" {
 		replied, err := store.find(r, ref, input.ParentID)
@@ -220,7 +220,7 @@ func (p *panel) postMessage(r *web.Request, resolve func() (*discussionContext, 
 }
 
 func (p *panel) repliedParticipants(ctx context.Context, discussed *discussionContext, thread, author string, notified []jsontext.Value) ([]auth.Authenticatable, error) {
-	participants, err := p.discussions.store.participants(ctx, discussed.ref(p.path), thread)
+	participants, err := p.discussions.store.participants(ctx, discussed.ref(p.rowsPath()), thread)
 	if err != nil {
 		return nil, err
 	}
@@ -381,7 +381,7 @@ func (p *panel) readers(ctx context.Context, author auth.Authenticatable, discus
 }
 
 func (p *panel) writableMessage(ctx context.Context, discussed *discussionContext, id, author string) (*storedMessage, error) {
-	stored, err := p.discussions.store.find(ctx, discussed.ref(p.path), id)
+	stored, err := p.discussions.store.find(ctx, discussed.ref(p.rowsPath()), id)
 	if err != nil {
 		return nil, err
 	}
@@ -396,7 +396,7 @@ func (p *panel) writableMessage(ctx context.Context, discussed *discussionContex
 }
 
 func (p *panel) posted(ctx context.Context, discussed *discussionContext, id, author string, mentioned, notified []jsontext.Value) (schema.DiscussionPosted, error) {
-	stored, err := p.discussions.store.find(ctx, discussed.ref(p.path), id)
+	stored, err := p.discussions.store.find(ctx, discussed.ref(p.rowsPath()), id)
 	if err != nil {
 		return schema.DiscussionPosted{}, err
 	}

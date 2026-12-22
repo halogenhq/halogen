@@ -239,7 +239,7 @@ func (p *panel) pruneActivity(ctx context.Context) error {
 	if p.activity.retention == 0 {
 		return nil
 	}
-	_, err := p.activity.log.Prune(ctx, p.path, date.Now(ctx).UTC().Add(-p.activity.retention))
+	_, err := p.activity.log.Prune(ctx, p.rowsPath(), date.Now(ctx).UTC().Add(-p.activity.retention))
 
 	return err
 }

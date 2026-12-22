@@ -202,7 +202,7 @@ func (p *panel) pruneDiscussions(ctx context.Context) error {
 			continue
 		}
 		slug := resource.Labels().Slug
-		keys, err := store.Keys(ctx, p.path, slug)
+		keys, err := store.Keys(ctx, p.rowsPath(), slug)
 		if err != nil {
 			return err
 		}
@@ -215,7 +215,7 @@ func (p *panel) pruneDiscussions(ctx context.Context) error {
 			if len(gone) == 0 {
 				continue
 			}
-			if _, err := store.Forget(ctx, p.path, slug, gone); err != nil {
+			if _, err := store.Forget(ctx, p.rowsPath(), slug, gone); err != nil {
 				return err
 			}
 		}
