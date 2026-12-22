@@ -30,7 +30,11 @@ type ImpersonationStopped struct{ Panel, Actor, Impersonated string }
 
 // ImpersonateAction opens the panel as a user of its user resource, behind
 // a signed link that lasts a minute.
-type ImpersonateAction struct{ actionBinding }
+type ImpersonateAction struct {
+	actionBinding
+
+	check bind.RecordCheck
+}
 
 // Its own name keeps the binding's type out of the documentation.
 type actionBinding = bind.ActionBinding
@@ -44,7 +48,15 @@ func NewImpersonateAction() *ImpersonateAction {
 	return a
 }
 
-func (*ImpersonateAction) bindAction(target bind.ActionTarget) (bind.ActionItem, error) {
+// VisibleFunc shows the action on the users for whom visible holds, and
+// hides it on the others, on whom a run is refused.
+func (a *ImpersonateAction) VisibleFunc[U any](visible func(user *U) bool) *ImpersonateAction {
+	a.check = bind.NewRecordCheck(visible)
+
+	return a
+}
+
+func (a *ImpersonateAction) bindAction(target bind.ActionTarget) (bind.ActionItem, error) {
 	if target.Model != target.User {
 		return bind.ActionItem{}, errors.New("halogen: ImpersonateAction belongs on the panel's user resource")
 	}
@@ -66,6 +78,10 @@ func (*ImpersonateAction) bindAction(target bind.ActionTarget) (bind.ActionItem,
 			return nil, err
 		}
 		return &bind.Result{Redirect: link, Leads: bind.LeadsExternal}, nil
+	}
+
+	if err := a.check.ShowOn(action, target); err != nil {
+		return bind.ActionItem{}, err
 	}
 
 	return bind.ActionItem{Action: action}, nil

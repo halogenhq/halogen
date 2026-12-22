@@ -180,18 +180,19 @@ func (a *AssociateAction) bindAction(bind.ActionTarget) (bind.ActionItem, error)
 // resource's policy lets update it. The record itself stays.
 type DetachAction struct {
 	builtin[*DetachAction]
+	visibility[*DetachAction]
 }
 
 // NewDetachAction returns a relation manager's built-in Detach.
 func NewDetachAction() *DetachAction {
-	a := &DetachAction{builtin[*DetachAction]{kind: bind.BuiltinDetach}}
-	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
+	a := &DetachAction{builtin: builtin[*DetachAction]{kind: bind.BuiltinDetach}}
+	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, a.bindAction
 
 	return a
 }
 
-func (a *DetachAction) bindAction(bind.ActionTarget) (bind.ActionItem, error) {
-	return bind.ActionItem{Action: a.bind(bind.ActionRecord)}, nil
+func (a *DetachAction) bindAction(target bind.ActionTarget) (bind.ActionItem, error) {
+	return a.shown(a.bind(bind.ActionRecord), target)
 }
 
 // DetachBulkAction is a relation manager's toolbar action that detaches the
@@ -199,18 +200,19 @@ func (a *DetachAction) bindAction(bind.ActionTarget) (bind.ActionItem, error) {
 // once they confirm.
 type DetachBulkAction struct {
 	builtin[*DetachBulkAction]
+	visibility[*DetachBulkAction]
 }
 
 // NewDetachBulkAction returns a relation manager's built-in bulk Detach.
 func NewDetachBulkAction() *DetachBulkAction {
-	a := &DetachBulkAction{builtin[*DetachBulkAction]{kind: bind.BuiltinDetach}}
-	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
+	a := &DetachBulkAction{builtin: builtin[*DetachBulkAction]{kind: bind.BuiltinDetach}}
+	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, a.bindAction
 
 	return a
 }
 
-func (a *DetachBulkAction) bindAction(bind.ActionTarget) (bind.ActionItem, error) {
-	return bind.ActionItem{Action: a.bind(bind.ActionBulk)}, nil
+func (a *DetachBulkAction) bindAction(target bind.ActionTarget) (bind.ActionItem, error) {
+	return a.shown(a.bind(bind.ActionBulk), target)
 }
 
 // DissociateAction is a relation manager's row action that dissociates a
@@ -220,18 +222,19 @@ func (a *DetachBulkAction) bindAction(bind.ActionTarget) (bind.ActionItem, error
 // itself stays.
 type DissociateAction struct {
 	builtin[*DissociateAction]
+	visibility[*DissociateAction]
 }
 
 // NewDissociateAction returns a relation manager's built-in Dissociate.
 func NewDissociateAction() *DissociateAction {
-	a := &DissociateAction{builtin[*DissociateAction]{kind: bind.BuiltinDissociate}}
-	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
+	a := &DissociateAction{builtin: builtin[*DissociateAction]{kind: bind.BuiltinDissociate}}
+	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, a.bindAction
 
 	return a
 }
 
-func (a *DissociateAction) bindAction(bind.ActionTarget) (bind.ActionItem, error) {
-	return bind.ActionItem{Action: a.bind(bind.ActionRecord)}, nil
+func (a *DissociateAction) bindAction(target bind.ActionTarget) (bind.ActionItem, error) {
+	return a.shown(a.bind(bind.ActionRecord), target)
 }
 
 // DissociateBulkAction is a relation manager's toolbar action that
@@ -239,17 +242,18 @@ func (a *DissociateAction) bindAction(bind.ActionTarget) (bind.ActionItem, error
 // the user update, once they confirm.
 type DissociateBulkAction struct {
 	builtin[*DissociateBulkAction]
+	visibility[*DissociateBulkAction]
 }
 
 // NewDissociateBulkAction returns a relation manager's built-in bulk
 // Dissociate.
 func NewDissociateBulkAction() *DissociateBulkAction {
-	a := &DissociateBulkAction{builtin[*DissociateBulkAction]{kind: bind.BuiltinDissociate}}
-	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
+	a := &DissociateBulkAction{builtin: builtin[*DissociateBulkAction]{kind: bind.BuiltinDissociate}}
+	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, a.bindAction
 
 	return a
 }
 
-func (a *DissociateBulkAction) bindAction(bind.ActionTarget) (bind.ActionItem, error) {
-	return bind.ActionItem{Action: a.bind(bind.ActionBulk)}, nil
+func (a *DissociateBulkAction) bindAction(target bind.ActionTarget) (bind.ActionItem, error) {
+	return a.shown(a.bind(bind.ActionBulk), target)
 }

@@ -259,6 +259,7 @@ These methods name resources, build links and keep paths stable across the panel
 | Registration | `resource`, `with_configuration`, `configured_resource` | `Resources` | Register the default and the alternative. |
 | Registration links | `configured_url`, `configured_url_in` | `IndexURL`, `IndexURLIn` | Link to the queue. |
 | Page | `url` | `IndexURL`, `CreateURL`, `ViewURL`, `EditURL` | Build a link to a resource page. |
+| [Related records](record-pages.md#linking-to-the-related-records) | `relation_url`, `relation_url_in` | `RelationURL`, `RelationURLIn` | Link to a manager's page of a record. |
 | Nested page | `url` | `Under` | Name the parent when you link to a nested page. |
 | Other panel | `url_in` | `IndexURLIn`, `CreateURLIn`, `ViewURLIn`, `EditURLIn` | Choose the panel explicitly. |
 | Action | `action_url`, `NotificationAction::run` | `ActionURL`, `RunURL` | Open a modal or run an action from a notification. |

@@ -62,3 +62,38 @@ func TestAnActionSaysWhetherItDestroys(t *testing.T) {
 		t.Error("an action that only asks first destroys something")
 	}
 }
+
+func TestABuiltinShowsOnTheRecordsThatItsVisibleFuncHoldsFor(t *testing.T) {
+	probe, _ := bind.NewProbe[comment]()
+	target := bind.ActionTarget{Probe: probe, Model: probe.Type()}
+	pinned := func(c *comment) bool { return c.Pinned }
+	for name, item := range map[string]Item{
+		"edit":              NewEditAction().VisibleFunc(pinned),
+		"view":              NewViewAction().VisibleFunc(pinned),
+		"delete":            NewDeleteAction().VisibleFunc(pinned),
+		"bulk delete":       NewDeleteBulkAction().VisibleFunc(pinned),
+		"restore":           NewRestoreAction().VisibleFunc(pinned),
+		"bulk restore":      NewRestoreBulkAction().VisibleFunc(pinned),
+		"force-delete":      NewForceDeleteAction().VisibleFunc(pinned),
+		"bulk force-delete": NewForceDeleteBulkAction().VisibleFunc(pinned),
+		"replicate":         NewReplicateAction().VisibleFunc(pinned),
+		"detach":            NewDetachAction().VisibleFunc(pinned),
+		"bulk detach":       NewDetachBulkAction().VisibleFunc(pinned),
+		"dissociate":        NewDissociateAction().VisibleFunc(pinned),
+		"bulk dissociate":   NewDissociateBulkAction().VisibleFunc(pinned),
+	} {
+		bound, err := item.BindAction(target)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		visible := bound.Action.Visible
+		if visible == nil || !visible(t.Context(), &comment{Pinned: true}) || visible(t.Context(), &comment{}) {
+			t.Errorf("%s doesn't show on the pinned comments alone", name)
+		}
+	}
+
+	_, err := NewDissociateAction().VisibleFunc(func(*note) bool { return true }).BindAction(target)
+	if err == nil || !strings.Contains(err.Error(), "its VisibleFunc reads a note: the records are comment, so give it a func(*comment) bool") {
+		t.Errorf("a check on another model binds with %v", err)
+	}
+}

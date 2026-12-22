@@ -73,6 +73,21 @@ func TestAMeetupsTabAssociatesAnUnsentIssueAndDissociatesIt(t *testing.T) {
 		AssertCanNotSeeTableRecords(5)
 }
 
+func TestASentIssueKeepsTheMeetupItLedWith(t *testing.T) {
+	client := tests.New(t)
+	editor := tests.As(t, client, models.RoleEditor)
+	issues := halogentest.NewRelationManager("/admin/forge/meetups/2", "issues")
+
+	halogentest.ReadRelationManager(t, issues.Reload(editor), "issues").
+		AssertRecordActionVisible(2, "edit").
+		AssertRecordActionHidden(2, "dissociate")
+	issues.CallAction(editor.WithoutRedirects(), 2, "dissociate", nil).AssertFound()
+	halogentest.AssertActionHalted(t, issues.Page(editor))
+	if lead := client.Find[models.Issue](2).LeadID; lead == nil || *lead != 2 {
+		t.Fatalf("the sent issue leads with %v", lead)
+	}
+}
+
 func TestOnlyAnEditorLinksAnIssueToAMeetup(t *testing.T) {
 	client := tests.New(t)
 	moderator := tests.As(t, client, models.RoleModerator)

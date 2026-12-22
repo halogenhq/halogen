@@ -1095,6 +1095,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
 
         impl ::halogen::relation_manager::OwnedBy<OwnerModel> for #resource {
             type Related = #model;
+            const RELATIONSHIP: &'static str = #relation_name;
         }
 
         // The built-in actions of the rows and the toolbar check their records under the related

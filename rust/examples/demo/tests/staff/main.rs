@@ -7,7 +7,8 @@
 //! their profile and that an admin revokes from a colleague's Staff page, the AI clients that staff
 //! connect to the newsroom's MCP server with OAuth, what those clients read of the staff, and the
 //! Access page, which shows what a member's role may do of every ability that the panel checks, and the
-//! Permissions plugin's roles, which the editor-in-chief narrows and gives on the Roles page and the Staff list.
+//! Permissions plugin's roles, which the editor-in-chief narrows and gives on the Roles page and the Staff list,
+//! and the scopes that a token offers a user who creates no record.
 
 #[path = "../support/mod.rs"]
 mod support;
@@ -28,4 +29,5 @@ mod oauth;
 mod permissions;
 mod relation_managers;
 mod roles;
+mod token_scopes;
 mod top_writers;

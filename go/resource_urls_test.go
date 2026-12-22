@@ -236,3 +236,27 @@ func TestANestedResourceKeepsClearOfARecordsPathsAndCountsUnderItsParent(t *test
 		}
 	}
 }
+
+func TestARelationURLLeadsToTheRelationsPageOfTheRecord(t *testing.T) {
+	bookshelf := func() *halogen.RelationManager[shelf, book, user] {
+		return panels.NewRelationManager(func(s *shelf) *[]book { return &s.Books }).HeaderActions().RecordActions()
+	}
+	build := func() *halogen.Resource[shelf, user] {
+		return shelves().RecordSubNavigation(panels.NewSubNavigation[shelf]().View().Relation(bookshelf()))
+	}
+	panel := halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).Resources(build(), books())
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+	ctx := client.Context()
+
+	// Both may be built for the link alone.
+	if got, err := build().RelationURLIn(ctx, panel, &shelf{ID: 7}, bookshelf()); err != nil || got != "http://localhost/admin/shelves/7/books" {
+		t.Errorf("the shelf's books are at %q, %v", got, err)
+	}
+	pins := panels.NewRelationManager(func(s *shelf) *[]pin { return &s.Pins })
+	if _, err := build().RelationURLIn(ctx, panel, &shelf{ID: 7}, pins); err == nil || err.Error() != "halogen: the shelves resource has no page for pins: list its manager in RecordSubNavigation" {
+		t.Errorf("a relation without a page links with %v", err)
+	}
+	if _, err := build().RelationURL(ctx, &shelf{ID: 7}, bookshelf()); err == nil || !strings.Contains(err.Error(), "the context carries none") {
+		t.Errorf("outside a request, the request's panel links with %v", err)
+	}
+}

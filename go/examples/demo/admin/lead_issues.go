@@ -64,5 +64,8 @@ func leadIssues[O any](manager *halogen.RelationManager[O, models.Issue, models.
 				return query.Where("status", "!=", models.IssueStatusSent)
 			}),
 		).
-		RecordActions(action.NewEditAction(), action.NewDissociateAction())
+		RecordActions(
+			action.NewEditAction(),
+			action.NewDissociateAction().VisibleFunc(func(i *models.Issue) bool { return i.Status != models.IssueStatusSent }),
+		)
 }
