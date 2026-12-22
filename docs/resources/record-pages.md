@@ -133,6 +133,20 @@ The orders of customer 12 are then at `/admin/customers/12/orders`. The last par
 
 If the manager has :rust[`is_visible`]:go[`VisibleFunc`], the page follows it. A customer without the manager has no link to the page, and opening its address answers `404`.
 
+### Linking to the related records
+
+Use the resource's :rust[`relation_url`]:go[`RelationURL`] to link to this page from an action or a notification. Pass :rust[the manager as a type and the customer's route key]:go[the customer and the manager]:
+
+::include[../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/relation-url]{meta='title="src/admin/links.rs"'}
+
+::include[../../go/examples/shop/docs/resources/record-pages/relation/customers.go#resources/record-pages/relation-url]{meta='title="admin/links.go"'}
+
+:rust[This links to the `Admin` panel. Use `relation_url_in::<Support, OrdersRelationManager>` to choose another one.]:go[This links to the request's panel. Use `RelationURLIn` to choose another one.]
+
+:::go
+If the resource has no page for the manager, you get an error.
+:::
+
 ## Moving the sub-navigation
 
 By default, the links appear in a column before the content. You may move them for every record in the panel using :rust[`sub_navigation_position`]:go[`SubNavigationPosition`]:
@@ -160,6 +174,7 @@ These methods build a record's pages and arrange their links.
 | Permission to open | `policy`, `authorize` | `VisibleFor` | Check another ability than the resource's View. |
 | Permission to save | `authorize_submit` | `SubmitFor` | Check another ability than the resource's Update. |
 | URL | `slug`, `url` | `Slug`, `URL` | Change the path or link to the page. |
+| Related records' URL | `relation_url`, `relation_url_in` | `RelationURL`, `RelationURLIn` | Link to a manager's page. |
 | Link | `navigation_label`, `navigation_icon` | `NavigationLabel`, `NavigationIcon` | Change the link's text and icon. |
 | Heading | `heading` | `HeadingFunc` | Write the heading from the record. |
 | Width | `max_content_width` | `MaxContentWidth` | Limit the width of the content. |
