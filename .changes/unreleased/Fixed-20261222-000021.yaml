@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'In Go, a create checks the value of a `Default` or a `DefaultFunc` against its field''s rules, as in Rust. It wrote the value unchecked where the request left the field out.'
+time: 2026-12-22T00:00:21Z

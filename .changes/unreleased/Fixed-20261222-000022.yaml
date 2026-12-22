@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'In Go, a `Select` on a list column chooses several with or without `Multiple`, as toggle buttons do and as in Rust. Without it, the select sent one value, which every save refused.'
+time: 2026-12-22T00:00:22Z

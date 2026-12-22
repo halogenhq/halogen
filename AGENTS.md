@@ -46,6 +46,7 @@ Each toolchain has its own root. All three read the neutral files in place. A pa
 | `packages/react` | `@halogenhq/react`: pages, layouts, components, hooks, and the generators' stubs in `stubs/` |
 | `packages/conformance` | `@halogenhq/conformance`: the suites that a renderer passes, over the corpus and the element fixtures |
 | `docs` | Write each page once in `<section>/<page>.md` and render it for Rust and Go (D89). `meta.json` orders the sections and each section's `meta.json` orders its pages. `shared/` has its own sidebar and names no language. `known-missing.json` lists Rust pages without a Go rendering, except upgrade guides. |
+| `.changes` | The [changelog](#changelog): an entry a file in `unreleased/`, a file for each release, and `header.md`. `.changie.yaml` holds the format |
 | `roadmap` | The roadmap, the phases' specs, the decisions, the research and the spikes' records |
 | `.agents/skills`, `rust/.agents/skills`, `go/.agents/skills` | The [skills](#skills): Halogen's at the root, each framework's in its implementation's directory |
 | `.claude/references` | Clones of the reference repositories, ignored by git |
@@ -99,7 +100,16 @@ Check formatting, lints and types for the areas you touched. Catching a failure 
 | A crate | `cargo fmt --all`, and `cargo clippy -p <crate> --all-targets -- -D warnings` in place of `cargo check`, which costs the same |
 | A Go package | `gofmt -l .` and golangci-lint on the package, as `go tool -modfile=<path to go/tools/go.mod> golangci-lint run ./form/...` |
 | `packages/`, `conformance/`, `contract/` or a host's frontend code | `npm run check` and `npm run types:check` |
+| `.changes/` or `.changie.yaml` | `npm run changelog:check` |
 | `.github/` | `zizmor --config .github/zizmor.yml .github` |
+
+### Changelog
+
+- Add an entry for each change that a user notices, in the pull request that makes it: `npx changie new --kind Fixed --body '..' --interactive=false`. Commit the file it writes to `.changes/unreleased`. One pull request may add several.
+- Pick the kind by its section: `Security`, `Added`, `Changed`, `Removed` or `Fixed`, whose body is one line. `Feature` takes a paragraph and its heading in `--custom Title='..'`. `Upgrade` is the sentence that links the upgrade guide.
+- Never edit `CHANGELOG.md`. Changie writes it from `.changes`, and `npm run changelog:check` refuses anything else. Correct a past release in its file there, then run `npx changie merge`.
+- A release gathers its entries with `npx changie batch X.Y.Z --allow-no-changes=false && npx changie merge` before `prepare` (`release.yml`). Preview them with `npx changie batch minor --dry-run`.
+- On a release line, batch on the line's branch. When its files reach `main`, delete the entries that they release and run `npx changie merge`, which also settles a conflict in `CHANGELOG.md`. `release/0.5` keeps its changelog by hand, so save each patch's section on `main` as `.changes/0.5.N.md` first, with its link reference at the end.
 
 ### CI
 
@@ -179,7 +189,7 @@ Consult `.agents/skills/halogen-components/references/vocabulary.md` for Halogen
 
 ### Docs and skills
 
-Every pass starts with a blank file. Rewrite the whole page as one account of the current state, including during review, a code change or conflict resolution. Never patch or append. Keep release history in git and `CHANGELOG.md`. Use the present tense. Never use "now", "new", "no longer" or "previously".
+Every pass starts with a blank file. Rewrite the whole page as one account of the current state, including during review, a code change or conflict resolution. Never patch or append. Keep release history in git and the [changelog](#changelog). Use the present tense. Never use "now", "new", "no longer" or "previously".
 
 Apply this rule to `docs/**`, READMEs, GitHub community files and templates, this file, the root skills and the skills shipped in `rust/halogen/resources/agents` and `go/console/agents`.
 

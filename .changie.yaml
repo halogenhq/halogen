@@ -1,0 +1,40 @@
+# The changelog's entries, a file each in .changes/unreleased, and the releases that `changie batch` and
+# `changie merge` write from them. Changie's docs are at https://changie.dev.
+changesDir: .changes
+unreleasedDir: unreleased
+headerPath: header.md
+changelogPath: CHANGELOG.md
+versionExt: md
+
+# Craft and the website read `## [X.Y.Z] - date`. The reference that closes the section gives the heading its link.
+versionFormat: '## [{{.VersionNoPrefix}}] - {{.Time.Format "2006-01-02"}}'
+footerFormat: '[{{.VersionNoPrefix}}]: https://github.com/halogenhq/halogen/compare/v{{.PreviousVersion}}...v{{.VersionNoPrefix}}'
+
+# A release has its sections in this order.
+kindFormat: "\n\n### {{.Kind}}\n"
+changeFormat: '- {{.Body}}'
+kinds:
+  # The sentence that links the upgrade guide, with no heading. An empty format would fall back to `kindFormat`.
+  - label: Upgrade
+    format: '{{""}}'
+    changeFormat: "\n{{.Body}}"
+  # A feature that takes a paragraph, under a heading of its own.
+  - label: Feature
+    format: '{{""}}'
+    changeFormat: "\n### {{.Custom.Title}}\n\n{{.Body}}"
+    additionalChoices:
+      - key: Title
+        type: string
+        minLength: 1
+  - label: Security
+  - label: Added
+  - label: Changed
+  - label: Removed
+  - label: Fixed
+
+newlines:
+  # The formats above write the lines before a heading.
+  beforeKind: -1
+  beforeFooterTemplate: 1
+  endOfVersion: 1
+  beforeChangelogVersion: 1

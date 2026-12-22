@@ -17,6 +17,7 @@
         "test": "npm run test --workspaces --if-present",
         "test:docs": "node --test scripts/docs-pages.test.mjs",
         "build": "npm run build --workspaces --if-present",
+        "changelog:check": "changie batch minor --dry-run > /dev/null && test \"$(changie merge --dry-run)\" = \"$(cat CHANGELOG.md)\"",
         "copies": "npm run copies:clean && npm run build && node scripts/copies.mjs copy && node scripts/docs.mjs",
         "copies:clean": "node scripts/copies.mjs clean",
         "copies:check": "node scripts/copies.mjs check",
@@ -26,6 +27,7 @@
         "node": ">=26"
     },
     "devDependencies": {
+        "changie": "1.27.0",
         "eslint-plugin-i18next": "^6.1.5",
         "fumadocs-core": "16.20.5",
         "json-schema-to-typescript": "^16.0.0",

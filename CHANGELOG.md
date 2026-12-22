@@ -2,53 +2,6 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
-
-### Added
-
-- A user deletes their own account from the profile, in Rust and Go: `account_deletion()` and `account_deletion_for(ability)` (`AccountDeletion` and `AccountDeletionFor` in Go) ask for a recent confirmation, hand the user's records over in the deletion's transaction through `HasAccountDeletion` (`OnAccountDeletion` in Go), dispatch `AccountDeleted`, log the user out and lead to the login page. A policy's denial shows its reason in the section.
-- A passkey signs its user in from the login page, in Rust and Go: `passkey_login()` (`PasskeyLogin` in Go) adds **Sign in with a passkey** and the browser's passkey autofill in the login field, under the login's timebox and its network's limit of failed logins. The sign-in passes the second factor, since the passkey proves the device and its fingerprint, face or PIN. The profile asks the device to keep each passkey it adds, and `/.well-known/passkey-endpoints` points password managers at the profile. The contract's `AuthLoginProps` takes `passkeyLoginUrl`. The Forge's staff sign in with their passkeys. [Sign in with a passkey](https://halogenhq.dev/rust/docs/0.x/users-and-access/mfa#sign-in-with-a-passkey).
-- `environment_indicator()` (`EnvironmentIndicator()`) shows the environment's name, such as "Staging", in the top bar and on the guest pages, and nothing in production, and `environment_indicator_with` (`EnvironmentIndicatorFunc`) picks each environment's label and color.
-- A compared stat's `ranges` (`Ranges`) lets the user pick the last days, the month so far or the year so far, and its comparison follows the pick.
-- A file that the disk keeps when its record is deleted dispatches `FilesNotDeleted` and shows in the activity log.
-- The panel's translations word the events that the application writes in the activity log, under `activity.event.<event>`.
-- Go: `Panel.Records` opens a resource's reads, writes and actions to the application's own code and to plugins, and `panels.Panel(ctx, id)` finds a panel outside its requests.
-- Go: `make:halogen-resource --generate` writes the fields, columns and filters that Rust's writes, and `make:halogen-relation-manager` takes `--generate`, short `-G`.
-- Restore an earlier value from a record's timeline, in Rust and Go: `restorable` on `#[halogen::resource]` (`Restorable()` in Go) offers **Restore** on an entry that kept old values, for the whole change or one field. The preview reads the record as it stands in the stale save's merge dialog, and the restore runs through the resource's update, with its policy, field access, validation, hooks and version check. A secret, a file, a relationship, a value that the entry didn't keep and a field that the reader can't write are refused, each under its field. The restore's own entry, `values_restored`, names the entry it restored from. The contract's `ActivityEntry` takes `restoreUrl` and `restoredFrom`, `ActivityChange` takes `restorable`, and `ActivityRestorePreview` and `ActivityRestoreWrite` describe the restore's routes. The activity log's table takes a `restored_from` column and its store a `find` ([upgrade](https://halogenhq.dev/rust/docs/0.x/upgrade/0-5#restored-from)). The Forge's editors restore a post's headline and teaser, and its admins a colleague's details. [Restore an earlier value](https://halogenhq.dev/rust/docs/0.x/resources/activity-log#restore-an-earlier-value).
-- A select of time zones, countries, currencies or languages, in Rust and Go: `Select::time_zone(User::timezone)`, `country`, `currency` and `language` in Rust, and `form.NewTimeZoneSelect(&u.Timezone)`, `NewCountrySelect`, `NewCurrencySelect` and `NewLanguageSelect` in Go. Each writes the standard's code, checks it on the server and shows its name in the viewer's language, a time zone with its offset. `only` offers some codes and `preferred` puts some first. `country_name` (`CountryName` in Go) and its like show a code's name in a `TextColumn` or a `TextEntry`.
-- **Previous record** and **Next record** on the Edit and View pages, on `K` and `J`, lead through the list that the page was opened from, in Rust and Go: its tab, search, filters, sort and group, or its lens, under the same scope and policy, with the record's place in it. The record's link carries the list in `list`, and a save keeps it. `without_record_navigation` (`WithoutRecordNavigation`) turns it off for a resource. The Forge's moderators work the pending comments with it. [Move through the list](https://halogenhq.dev/rust/docs/0.x/resources/view-page#move-through-the-list).
-
-### Changed
-
-- **Breaking:** Rust: a resource without pages refuses `ApiAccess::input` at boot, as in Go, and names its input with `input = ..` on `#[halogen::resource]`.
-- Rust: a resource may declare its `table` without a `form`, as in Go, and its Create and Edit pages have no fields.
-- A select, a radio, toggle buttons or a checkbox list that starts with a value that none of its fixed options holds, or that it disables, fails the boot, in Rust and Go, since no create could save it: add the option, or start with another.
-- **Breaking:** `J` and `K` open the next and the previous record on the Edit and View pages, so an action of their header that binds either alone fails the boot, in Rust and Go. Give the action another key, or set `without_record_navigation` (`WithoutRecordNavigation`) on the resource.
-
-### Fixed
-
-- A page's widgets that draw nothing, such as a stats overview without figures, leave no gap.
-- Go: the HTTP API sends no `ETag` for a resource `WithoutVersionCheck`, as in Rust.
-- Go: the panel boots with what `--generate` writes over a bool, a column with a database default, or an `OrderItem` beside an `Order` with `Items`.
-- Go: the `halogen.*` spans cover an export, a reorder, the global search and an imported row's check, query and write, as in Rust.
-- Rust: `--generate` writes a text input and a column for a `Decimal`, as in Go.
-- In Go, a create checks the value of a `Default` or a `DefaultFunc` against its field's rules, as in Rust. It wrote the value unchecked where the request left the field out.
-- In Go, a `Select` on a list column chooses several with or without `Multiple`, as toggle buttons do and as in Rust. Without it, the select sent one value, which every save refused.
-- In Go, the JSON Schema of a list or a map in a column that isn't a pointer takes no `null`, in `describe-resources` and the API's document, as in Rust.
-- A select, a radio or toggle buttons save no blank text, in Rust and Go. A text of spaces, which Laravel's rules skip, is a `422`, and an empty text chooses nothing, which is `null`. In Go, such a field of a column that isn't a pointer refuses a save with nothing chosen, as Rust does, where it wrote the column's empty value: give "" an option of its own where the column takes it.
-
-### Progress bars
-
-A bar fills toward a maximum in a table's `ProgressColumn`, in a View page's or a form's `ProgressEntry` and on a stat with `target` (`table.NewProgressColumn`, `entries.NewProgressEntry` and `Target` in Go). Its value is a number column or the count or sum of related records, its maximum another column, a fixed number or a function of the record, and `thresholds` or `lower_is_better` color it by its share. A user from whom the panel keeps the maximum's column sees the value alone. [Progress column](https://halogenhq.dev/rust/docs/0.x/tables/progress-column).
-
-### Relation managers over every relation that lists records
-
-A relation manager works over a has-many-through, a morph-many, a morph-to-many or a morphed-by-many relation, in Rust and Go. A morph-many manager associates through its `morph_to`, a morph-to-many one attaches with its join row's form, and a has-many-through one lists, views and runs actions. `make:halogen-relation-manager` and `make:halogen-resource --generate` write them. [Relation managers](https://halogenhq.dev/rust/docs/0.x/resources/relation-managers).
-
-### Files leave with their record
-
-A delete for good deletes the record's uploaded files once it commits: those of its file fields, of their repeaters' and builders' items and of its rich text and Markdown attachments. A soft delete, its undo and a rolled back delete keep them, and so does a file that another row of the panel's resources holds. Set `without_deleting_files_with_record()` (`WithoutDeletingFilesWithRecord()`) on a field whose files something else uses, and take out an `after_delete` that deleted them. [Files of a deleted record](https://halogenhq.dev/rust/docs/0.x/forms/file-upload#without_deleting_files_with_record).
-
 ## [0.5.0] - 2026-12-21
 
 Upgrade to 0.5 in [Rust](https://halogenhq.dev/rust/docs/0.x/upgrade/0-5) and, from a development build, in [Go](https://halogenhq.dev/go/docs/0.x/upgrade/0-5).
@@ -347,6 +300,8 @@ Every check that names its ability, such as a record page's `policy`, an action'
 - Go: `halogen:prune` reports each failing part and prunes the rest, `halogen:install` runs a flag on an existing panel, and `APP_DEBUG` reloads after a build.
 - Go: the edit page of a resource with `MutateBeforeFill` shows the record's title, which the hook's values dropped.
 
+[0.5.0]: https://github.com/halogenhq/halogen/compare/v0.4.1...v0.5.0
+
 ## [0.4.1] - 2026-12-17
 
 ### Security
@@ -374,6 +329,8 @@ An answer can lose a field that it had in 0.4.0, its key included, for a user fr
 - In Rust, a schema page's table over a source, `PageTable::source`, shows its computed columns, what `icon_with`, `tooltip_with` and the like give its cells, and the images of a public disk. It left the first two empty, and sent an image's path where its URL goes.
 - A Go panel without a home dashboard boots with a plugin that adds a widget, and shows none, as a Rust panel does.
 - `runPluginElements` runs under Vitest from the published `@halogenhq/conformance`. Node refused the package's import of the `en` catalog, so a plugin's element cases failed before the first one.
+
+[0.4.1]: https://github.com/halogenhq/halogen/compare/v0.4.0...v0.4.1
 
 ## [0.4.0] - 2026-12-17
 
@@ -864,6 +821,8 @@ An answer can lose a field that it had in 0.4.0, its key included, for a user fr
 - The dates of access tokens, connected AI clients and passkeys follow the panel's formatting locale, not the browser's.
 - The table of contents marks a section whose heading holds a line break.
 
+[0.4.0]: https://github.com/halogenhq/halogen/compare/v0.3.0...v0.4.0
+
 ## [0.3.0] - 2026-12-15
 
 [Upgrade to 0.3](https://halogenhq.dev/rust/docs/0.x/upgrade/0-3).
@@ -1143,6 +1102,8 @@ An answer can lose a field that it had in 0.4.0, its key included, for a user fr
 - `TextColumn::relationship` over a to-many relation leaves out the related records in the trash when the related resource soft-deletes them.
 - The React renderer's class merge keeps the type roles before a text color, so the brand monogram keeps `text-small`.
 
+[0.3.0]: https://github.com/halogenhq/halogen/compare/v0.2.0...v0.3.0
+
 ## [0.2.0] - 2026-12-10
 
 [Upgrade to 0.2](https://halogenhq.dev/rust/docs/0.x/upgrade/0-2).
@@ -1338,6 +1299,8 @@ An answer can lose a field that it had in 0.4.0, its key included, for a user fr
 - Catalog keys `errors.page_expired`, `errors.descriptions.page_expired`, `layout.sidebar.description` and `table.selection.more` are removed.
 - Crates stop shipping the docs directory and `docs-path.sh`.
 
+[0.2.0]: https://github.com/halogenhq/halogen/compare/v0.1.0...v0.2.0
+
 ## [0.1.0] - 2026-12-08
 
 First public release.
@@ -1512,10 +1475,4 @@ First public release.
 - Flash uses ordered `toasts` instead of `toast`; notification assertions match any item.
 - Login props replace `canResetPassword` with `requestPasswordResetUrl`.
 
-[Unreleased]: https://github.com/halogenhq/halogen/compare/v0.5.0...HEAD
-[0.5.0]: https://github.com/halogenhq/halogen/compare/v0.4.1...v0.5.0
-[0.4.1]: https://github.com/halogenhq/halogen/compare/v0.4.0...v0.4.1
-[0.4.0]: https://github.com/halogenhq/halogen/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/halogenhq/halogen/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/halogenhq/halogen/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/halogenhq/halogen/releases/tag/v0.1.0

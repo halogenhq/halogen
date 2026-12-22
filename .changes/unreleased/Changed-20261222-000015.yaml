@@ -1,0 +1,3 @@
+kind: Changed
+body: '**Breaking:** `J` and `K` open the next and the previous record on the Edit and View pages, so an action of their header that binds either alone fails the boot, in Rust and Go. Give the action another key, or set `without_record_navigation` (`WithoutRecordNavigation`) on the resource.'
+time: 2026-12-22T00:00:15Z

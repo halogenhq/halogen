@@ -1,0 +1,3 @@
+kind: Changed
+body: 'A select, a radio, toggle buttons or a checkbox list that starts with a value that none of its fixed options holds, or that it disables, fails the boot, in Rust and Go, since no create could save it: add the option, or start with another.'
+time: 2026-12-22T00:00:14Z

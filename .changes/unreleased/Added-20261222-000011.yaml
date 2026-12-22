@@ -1,0 +1,3 @@
+kind: Added
+body: '**Previous record** and **Next record** on the Edit and View pages, on `K` and `J`, lead through the list that the page was opened from, in Rust and Go: its tab, search, filters, sort and group, or its lens, under the same scope and policy, with the record''s place in it. The record''s link carries the list in `list`, and a save keeps it. `without_record_navigation` (`WithoutRecordNavigation`) turns it off for a resource. The Forge''s moderators work the pending comments with it. [Move through the list](https://halogenhq.dev/rust/docs/0.x/resources/view-page#move-through-the-list).'
+time: 2026-12-22T00:00:11Z

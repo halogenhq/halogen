@@ -6,8 +6,8 @@ github:
   owner: halogenhq
   repo: halogen
 
-# The changelog is written by hand: `craft prepare` checks that CHANGELOG.md has the version's section, and the GitHub
-# release takes its notes from it.
+# Changie writes the changelog (.changie.yaml): `craft prepare` checks that CHANGELOG.md has the version's section, and
+# the GitHub release takes its notes from it.
 changelog:
   policy: simple
 versioning:
