@@ -119,7 +119,7 @@ func (p *panel) doctorFindings(ctx context.Context) ([]doctor.Finding, error) {
 		findings = append(findings, doctor.Advice("The sessions live in a cookie, which browsers keep only up to 4 KB, so what a write flashes can be lost, such as a conflict's values: set `SESSION_DRIVER` to a server-side store, such as `database`."))
 	}
 	for _, problem := range p.languages.wordless(ctx) {
-		findings = append(findings, str.UpperFirst(problem.Error())+".")
+		findings = append(findings, doctor.Advice(str.UpperFirst(problem.Error())+"."))
 	}
 	findings = append(findings, p.ssrFindings(ctx)...)
 	if store := p.notifications.store; store != nil {
