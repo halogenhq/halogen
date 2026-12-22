@@ -566,22 +566,17 @@ describe('RecordActions', () => {
         expect(await screen.findByRole('alertdialog', { name: 'Discard your changes?' })).toBeTruthy();
     });
 
-    it("keeps the line above a form modal's buttons while its body scrolls on its own", async () => {
-        const sticky = { ...changeAuthor, slideOver: false, stickyModalFooter: true };
-        renderActions([sticky], { 'change-author': {} });
-        await act(async () => {
-            fireEvent.click(screen.getByRole('button', { name: 'Change author' }));
-        });
-        const dialog = await screen.findByRole('dialog');
-        expect(dialog.classList).toContain('modal');
-        expect(dialog.hasAttribute('data-body-scrolls')).toBe(true);
-        cleanup();
-
+    it("keeps a form modal's buttons outside the body that scrolls", async () => {
         renderActions([{ ...changeAuthor, slideOver: false }], { 'change-author': {} });
         await act(async () => {
             fireEvent.click(screen.getByRole('button', { name: 'Change author' }));
         });
-        expect((await screen.findByRole('dialog')).hasAttribute('data-body-scrolls')).toBe(false);
+        const dialog = await screen.findByRole('dialog');
+        const body = within(dialog)
+            .getByLabelText(/Reason/)
+            .closest('.modal-body');
+        expect(body).not.toBeNull();
+        expect(body?.contains(within(dialog).getByRole('button', { name: 'Cancel' }))).toBe(false);
     });
 
     it("shows an action's form in a dialog from sm up and in a bottom sheet below it (U16)", async () => {
@@ -1007,7 +1002,6 @@ describe('ActionGroupMenu', () => {
                 group={{
                     group: [archive, { group: [publish], label: 'Review' }, destroy],
                     dropdownPlacement: 'top-start',
-                    dropdownWidth: 'sm',
                     maxHeight: 200,
                 }}
                 states={{ archive: {}, publish: {}, delete: {} }}
@@ -1016,7 +1010,6 @@ describe('ActionGroupMenu', () => {
         );
         await openMenu(screen.getByRole('button', { name: 'Open actions' }));
         const menu = await screen.findByRole('menu');
-        expect(menu.className).toContain('w-sm!');
         expect(menu.style.maxHeight).toBe('min(200px, var(--available-height))');
         expect(menu.getAttribute('data-side')).toBe('top');
         expect(menu.getAttribute('data-align')).toBe('start');

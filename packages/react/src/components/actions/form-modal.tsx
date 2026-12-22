@@ -134,7 +134,7 @@ export function FormModal(props: ModalProps) {
 
     if (action.slideOver) {
         const rtl = document.documentElement.dir === 'rtl';
-        const side = (action.slideOverPosition === 'start') !== rtl ? 'left' : 'right';
+        const side = rtl ? 'left' : 'right';
         return (
             <Sheet {...root}>
                 <SheetContent
@@ -158,12 +158,10 @@ export function FormModal(props: ModalProps) {
             </Sheet>
         );
     }
-    const sticky = action.stickyModalHeader || action.stickyModalFooter;
     return (
         <ResponsiveDialog {...root}>
             <ResponsiveDialogContent
                 className={cn('@container', modalWidth(action.modalWidth, '2xl'))}
-                data-body-scrolls={sticky ? '' : undefined}
                 initialFocus={initialFocus}
                 finalFocus={finalFocus}
             >
@@ -175,7 +173,7 @@ export function FormModal(props: ModalProps) {
                     {text.description && <DialogDescription>{text.description}</DialogDescription>}
                 </DialogHeader>
                 {content(
-                    sticky ? DIALOG_BODY : '',
+                    DIALOG_BODY,
                     (buttons) => (
                         <DialogFooter>{buttons}</DialogFooter>
                     ),
