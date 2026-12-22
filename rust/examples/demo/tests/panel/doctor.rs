@@ -3,7 +3,8 @@
 //! the title's column, a migration that drops the index of the posts' writer, the table of
 //! notifications or a table that the subscribers import writes through is caught, the tokens that
 //! the 0.5 upgrade left without a panel are counted, and the report lists the panel's plugins, for a
-//! person and as JSON, with what a plugin's bug report asks for.
+//! person and as JSON, with what a plugin's bug report asks for. The route holds traffic for a
+//! missing table alone.
 
 use app::admin::resources::PostResource;
 use app::models::{AccessToken, Role, User};
@@ -227,7 +228,7 @@ async fn a_writers_posts_without_an_index_are_flagged(app: Application) -> larav
         .await
         .assert_exit_code(1)
         .assert_error_output_contains(flagged);
-    app.get("/admin/ready").await.assert_status(503);
+    app.get("/admin/ready").await.assert_no_content();
     Ok(())
 }
 
@@ -261,7 +262,7 @@ async fn tokens_without_a_panel_are_counted(app: Application) -> laravel::Result
         .await
         .assert_exit_code(1)
         .assert_error_output_contains(counted);
-    app.get("/admin/ready").await.assert_status(503);
+    app.get("/admin/ready").await.assert_no_content();
     Ok(())
 }
 
@@ -276,6 +277,7 @@ async fn a_missing_table_of_notifications_is_flagged(app: Application) -> larave
         .await
         .assert_successful()
         .assert_error_output_contains("The database has no table of notifications");
+    app.get("/admin/ready").await.assert_status(503);
     Ok(())
 }
 

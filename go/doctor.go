@@ -35,11 +35,17 @@ func (p *panel) ID() string {
 	return p.id
 }
 
+func (p *panel) UserType() reflect.Type {
+	return p.users.Type()
+}
+
 // ReadinessRoute answers GET {path}/ready with the checks of halogen:doctor:
-// 204 No Content when they find no problem, and 503 Service Unavailable when
-// they find one, which only the command tells. A deploy's readiness probe
-// reads it. Each request inspects every resource's table and counts its
-// rows, so a probe asks seldom, and the route allows 6 requests a minute.
+// 503 Service Unavailable when a table or a column that the panel reads is
+// missing, or its files disk can't be written to, and 204 No Content
+// otherwise. The command alone tells what is wrong, and what is only advice.
+// A deploy's readiness probe reads it. Each request inspects every
+// resource's table and counts its rows, so a probe asks seldom, and the
+// route allows 6 requests a minute.
 func (p *Panel[U]) ReadinessRoute() *Panel[U] {
 	p.engine.readiness = true
 
@@ -51,7 +57,7 @@ func (p *panel) readinessRoute(route *routing.Router) {
 	if !p.readiness {
 		return
 	}
-	route.Get(p.path+"/ready", p.ready).Name("halogen." + p.id + ".ready").Middleware(readinessThrottle)
+	route.Get(p.basePath()+"/ready", p.ready).Name("halogen." + p.id + ".ready").Middleware(readinessThrottle)
 }
 
 func (p *panel) ready(r *web.Request) *web.Response {
@@ -59,7 +65,7 @@ func (p *panel) ready(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if report.Count() > 0 {
+	if !report.IsReady() {
 		return web.NoContent().WithStatus(http.StatusServiceUnavailable)
 	}
 
@@ -78,7 +84,7 @@ func (p *panel) Checkup(ctx context.Context) (doctor.Report, error) {
 	}
 	report := doctor.Report{Findings: findings, Plugins: p.pluginReports(), Themes: p.themeReports(), IconSets: p.iconSetReports(), Resources: []doctor.Resource{}}
 	for _, resource := range p.resources {
-		checked := doctor.Resource{Slug: resource.Labels().Slug, Policy: []doctor.Policy{}, Findings: []string{}}
+		checked := doctor.Resource{Slug: resource.Labels().Slug, Policy: []doctor.Policy{}, Findings: []doctor.Finding{}}
 		findings, policy, err := resource.inspect(ctx)
 		if err != nil {
 			return doctor.Report{}, err
@@ -91,21 +97,21 @@ func (p *panel) Checkup(ctx context.Context) (doctor.Report, error) {
 	return report, nil
 }
 
-func (p *panel) doctorFindings(ctx context.Context) ([]string, error) {
+func (p *panel) doctorFindings(ctx context.Context) ([]doctor.Finding, error) {
 	cfg := config.From(ctx)
-	findings := []string{}
+	findings := []doctor.Finding{}
 	isDevelopment := cfg.App.Env == config.Local || cfg.App.Env == config.Testing
 	if !p.encryptHistory {
-		findings = append(findings, "WithoutHistoryEncryption lets a browser's history restore the pages a user saw after they log out.")
+		findings = append(findings, doctor.Advice("WithoutHistoryEncryption lets a browser's history restore the pages a user saw after they log out."))
 	}
 	if p.allowsPublicFilesDisk {
-		findings = append(findings, "AllowPublicFilesDisk lets anyone with a link download the uploads, exports and failed import rows.")
+		findings = append(findings, doctor.Advice("AllowPublicFilesDisk lets anyone with a link download the uploads, exports and failed import rows."))
 	}
 	if connection, ok := cfg.Queue.Connections[cfg.Queue.Default]; ok && connection.Driver == "sync" && !isDevelopment {
-		findings = append(findings, fmt.Sprintf("The default queue `%s` is `sync`, so queued actions, exports, imports and notifications run inside the request.", cfg.Queue.Default))
+		findings = append(findings, doctor.Advice(fmt.Sprintf("The default queue `%s` is `sync`, so queued actions, exports, imports and notifications run inside the request.", cfg.Queue.Default)))
 	}
 	if cfg.Session.Driver == "cookie" && !isDevelopment {
-		findings = append(findings, "The sessions live in a cookie, which browsers keep only up to 4 KB, so what a write flashes can be lost, such as a conflict's values: set `SESSION_DRIVER` to a server-side store, such as `database`.")
+		findings = append(findings, doctor.Advice("The sessions live in a cookie, which browsers keep only up to 4 KB, so what a write flashes can be lost, such as a conflict's values: set `SESSION_DRIVER` to a server-side store, such as `database`."))
 	}
 	rendered, err := p.ssrFindings(ctx)
 	if err != nil {
@@ -118,8 +124,11 @@ func (p *panel) doctorFindings(ctx context.Context) ([]string, error) {
 			return nil, err
 		}
 		if !exists {
-			findings = append(findings, "The database has no table of notifications, which the bell reads: run its migration.")
+			findings = append(findings, doctor.Blocker("The database has no table of notifications, which the bell reads: run its migration."))
 		}
+	}
+	if p.notifications.others != nil {
+		findings = append(findings, p.bellFinding())
 	}
 	findings = append(findings, p.credentialFindings(ctx)...)
 	findings = append(findings, p.activityFindings(ctx)...)
@@ -128,7 +137,7 @@ func (p *panel) doctorFindings(ctx context.Context) ([]string, error) {
 		findings = append(findings, tableFinding(ctx, p.savedViews.HasTable, "saved views", "the lists' Views menus read")...)
 	}
 	if p.ai.providerProblem != nil {
-		findings = append(findings, p.ai.providerProblem.Error()+".")
+		findings = append(findings, doctor.Advice(p.ai.providerProblem.Error()+"."))
 	}
 	if p.ai.conversations != nil {
 		findings = append(findings, tableFinding(ctx, p.ai.conversations.HasTable, "conversations", "the assistant keeps each user's messages in")...)
@@ -144,11 +153,15 @@ func (p *panel) doctorFindings(ctx context.Context) ([]string, error) {
 	return findings, nil
 }
 
+func (p *panel) bellFinding() doctor.Finding {
+	return doctor.Advice(fmt.Sprintf("The %s panel's notification bell is off: its store keeps the notifications of %s by key alone, and the panel's users are %s, so one would read the other's. Take DatabaseNotifications out of the panel, or give both panels one user type.", p.id, p.notifications.others, p.users.Type()))
+}
+
 // An error may hold a connection's values, which only the log keeps.
-func failedFinding(ctx context.Context, what string, err error) string {
+func failedFinding(ctx context.Context, what string, err error) doctor.Finding {
 	slog.WarnContext(ctx, what, "error", err)
 
-	return what + ": the application's log has the error."
+	return doctor.Blocker(what + ": the application's log has the error.")
 }
 
 type schemaVersioned interface {
@@ -244,7 +257,7 @@ func moduleVersion(modules []*debug.Module, value any) *string {
 }
 
 // Laravel Go keeps workflows in the database with WORKFLOW_STORE=database, or with no store outside the tests.
-func (p *panel) importFindings(ctx context.Context) []string {
+func (p *panel) importFindings(ctx context.Context) []doctor.Finding {
 	var imports []string
 	for _, resource := range p.resources {
 		imports = append(imports, resource.doctorImports()...)
@@ -252,13 +265,13 @@ func (p *panel) importFindings(ctx context.Context) []string {
 	if len(imports) == 0 {
 		return nil
 	}
-	var findings []string
+	var findings []doctor.Finding
 	exists, err := db.From(ctx).Schema().HasTable(ctx, importedRowsTable)
 	switch {
 	case err != nil:
 		findings = append(findings, failedFinding(ctx, "The imported_rows table can't be read", err))
 	case !exists:
-		findings = append(findings, fmt.Sprintf("The database has no imported_rows table, which %s records its written rows in: run `halogen:install --imports` and migrate.", imports[0]))
+		findings = append(findings, doctor.Blocker(fmt.Sprintf("The database has no imported_rows table, which %s records its written rows in: run `halogen:install --imports` and migrate.", imports[0])))
 	}
 	cfg := config.From(ctx)
 	if store := cfg.Workflow.Store; store != "database" && (store != "" || cfg.App.Env == config.Testing) {
@@ -267,7 +280,7 @@ func (p *panel) importFindings(ctx context.Context) []string {
 	workflow := ctx
 	if name := cfg.Workflow.Connection; name != "" {
 		if _, ok := cfg.Database.Connections[name]; !ok {
-			return append(findings, fmt.Sprintf("DB_WORKFLOW_CONNECTION names %s, which isn't a connection of the application's.", name))
+			return append(findings, doctor.Blocker(fmt.Sprintf("DB_WORKFLOW_CONNECTION names %s, which isn't a connection of the application's.", name)))
 		}
 		workflow = db.Connection(ctx, name)
 	}
@@ -279,7 +292,7 @@ func (p *panel) importFindings(ctx context.Context) []string {
 		case err != nil:
 			findings = append(findings, failedFinding(ctx, fmt.Sprintf("The `%s` table can't be read", table), err))
 		case !exists:
-			findings = append(findings, fmt.Sprintf("The database has no `%s` table, which the imports' workflow runs in: run `halogen:install --imports` and migrate.", table))
+			findings = append(findings, doctor.Blocker(fmt.Sprintf("The database has no `%s` table, which the imports' workflow runs in: run `halogen:install --imports` and migrate.", table)))
 		}
 	}
 
@@ -317,7 +330,7 @@ func probeFilesDisk(ctx context.Context, disk files.Storage) error {
 // A field that implements it reads the database's value itself, NULL included.
 var scannerType = reflect.TypeFor[sql.Scanner]()
 
-func (r *resource) inspect(ctx context.Context) ([]string, []doctor.Policy, error) {
+func (r *resource) inspect(ctx context.Context) ([]doctor.Finding, []doctor.Policy, error) {
 	if !r.records.inDatabase() {
 		return nil, r.policyFunctions(), nil
 	}

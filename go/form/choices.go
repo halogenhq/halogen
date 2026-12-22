@@ -96,6 +96,14 @@ func (c *choices) rule() validation.Rule {
 	return in(slices.DeleteFunc(c.values(), func(value string) bool { return slices.Contains(disabled, value) })...)
 }
 
+func (c *choices) booleanRules() []validation.Rule {
+	if len(c.disabledValues()) == 0 {
+		return []validation.Rule{sentBoolean}
+	}
+
+	return []validation.Rule{sentBoolean, c.rule()}
+}
+
 // Laravel Go's rule.In refuses an empty list, which Laravel's in rule passes.
 func in(values ...string) validation.Rule {
 	return listIn{in: rule.In(values...)}

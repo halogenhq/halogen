@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"html/template"
 	"io/fs"
+	"log/slog"
 	"reflect"
 	"slices"
 	"strings"
@@ -20,6 +21,7 @@ import (
 	"go.laravel.com/routing"
 
 	"halogenhq.dev/halogen/accounts"
+	"halogenhq.dev/halogen/databasenotifications"
 	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/layout"
@@ -58,6 +60,7 @@ type panel struct {
 	presets        []*Theme
 	id             string
 	path           string
+	sharesPath     bool
 	brandName      string
 	loginField     string
 	userName       func(ctx context.Context, user auth.Authenticatable) string
@@ -327,6 +330,7 @@ func (p *panel) register(app *laravel.Registrar) error {
 	if err := registry.For(app).Add(p, p.serving.domain, p.path); err != nil {
 		return err
 	}
+	p.tellsApart(registry.For(app).All())
 	if err := p.registerIconSets(); err != nil {
 		return err
 	}
@@ -405,10 +409,26 @@ func (p *panel) registerWithoutUI(app *laravel.Registrar) error {
 	return p.bootExtensions(app)
 }
 
+// Halogen's own store is a value that tells its table, and a host's is itself alone.
+func notificationRows(store DatabaseNotificationStore) any {
+	if kept, ok := store.(*databasenotifications.Notifications); ok {
+		return *kept
+	}
+
+	return store
+}
+
 // An application lists its panels alone, so each one adds what it is drawn and kept with.
 func (p *panel) registerPackages(app *laravel.Registrar) error {
 	if p.renderer != nil {
 		app.Packages(p.renderer)
+	}
+	p.notifications.others = nil
+	if store := p.notifications.store; store != nil {
+		if users := registry.For(app).Bell(notificationRows(store), p.users.Type()); users != p.users.Type() {
+			p.notifications.others = users
+			slog.Warn(p.bellFinding().Text)
+		}
 	}
 	for _, store := range []any{p.notifications.store, p.discussions.given} {
 		pkg, ok := store.(laravel.Package)

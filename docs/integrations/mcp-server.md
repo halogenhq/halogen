@@ -86,7 +86,7 @@ Use `get-record` for View values and the version. Request one `field` to read te
 
 ### Writes and actions
 
-Send changed fields in `values`. Return the version on updates. Supply `version` on a delete to guard against intervening edits. On `stale`, compare `current` and its version before retrying.
+Send changed fields in `values`. Return the version on updates. Supply `version` on a delete to guard against intervening edits. On a `stale` update, compare `current` and its version before retrying. Without `read`, only the version comes back. On a `stale` delete, read the record again for its version.
 
 For a record action send one key in `keys`. For bulk actions send keys or a `selection` with `all`, optional `read`, `search`, `filters` and `except`. Versioned actions take `version` or `versions` by key. Omit keys for a resource action and omit `resource` for a panel action. Check `data` and each of the returned `outcomes` for `succeeded`, `rejected`, `failed` or `notAttempted`.
 
@@ -94,7 +94,7 @@ For `attach`, `associate`, `detach` or `dissociate`, supply `relationship`, the 
 
 ### Confirmation [#confirmation]
 
-Deletes, unlinks and actions requiring confirmation first return `input_required`. Present `inputRequests.confirm`. With form elicitation, repeat the same arguments under a fresh request ID with `requestState` and `inputResponses.confirm`. Acceptance works once within five minutes. Declining changes nothing.
+Deletes, unlinks and actions requiring confirmation first return `input_required`. Present `inputRequests.confirm`. With form elicitation, repeat the same arguments under a fresh request ID with `requestState` and `inputResponses.confirm`. Acceptance works once within five minutes, for the records and versions that the question named. Declining changes nothing.
 
 A reused or expired state returns `invalid_confirmation`. Declining returns `cancelled`. URL elicitation opens a panel page for up to 100 records. The action finishes there and the tool returns `confirm_in_panel`. Without a suitable page or form, or before protocol `2026-07-28`, the client gets `confirmation_unavailable`. Run the action in the panel on `password_confirmation_required` or `unsupported`.
 
@@ -114,4 +114,4 @@ The [assistant](assistant.md) also offers `get-shared-context` for shared items,
 
 The route accepts 600 requests per minute per network and up to 4 MiB per request. Listing tools doesn't count against the user's allowance.
 
-On `rate_limited`, wait `retryAfter` seconds. A `401` calls for a valid credential. A `403` with `insufficient_scope` names the missing grant. Check `fields` on `invalid`, permissions on `forbidden` and record scope on `not_found`.
+On `rate_limited`, wait `retryAfter` seconds. A `401` calls for a valid credential. A `403` with `insufficient_scope` names the missing grant. On `subscription_required`, the tenant needs a [subscription](../users-and-access/tenant-pages.md). Check `fields` on `invalid`, permissions on `forbidden` and record scope on `not_found`.

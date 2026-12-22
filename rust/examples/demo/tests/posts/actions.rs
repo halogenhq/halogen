@@ -1101,7 +1101,10 @@ impl halogen::ResourceHooks for UnhurriedPostResource {
     }
 
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
-        actions.add::<PublishUnhurried>()
+        actions
+            .add::<PublishUnhurried>()
+            .add::<PublishEach>()
+            .add::<PublishChecked>()
     }
 }
 
@@ -1122,6 +1125,54 @@ impl BulkAction<UnhurriedPostResource> for PublishUnhurried {
     async fn handle(post: &mut Post, _user: &User, _input: &()) -> laravel::Result<()> {
         post.update().published(true).await?;
         tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        Ok(())
+    }
+}
+
+// A queued run writes each of these posts alone, and waits at the one titled "Slow" past its timeout.
+#[derive(halogen::Action)]
+pub struct PublishEach;
+
+impl BulkAction<UnhurriedPostResource> for PublishEach {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Post>) -> ActionDefinition<Post> {
+        definition.label("Publish each").queued().timeout(4.seconds())
+    }
+
+    async fn authorize(_user: &User, _post: &Post) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(post: &mut Post, _user: &User, _input: &()) -> laravel::Result<()> {
+        if post.title == "Slow" {
+            tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+        }
+        post.update().published(true).await?;
+        Ok(())
+    }
+}
+
+// The policy of the post titled "Broken" can't answer.
+#[derive(halogen::Action)]
+pub struct PublishChecked;
+
+impl BulkAction<UnhurriedPostResource> for PublishChecked {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Post>) -> ActionDefinition<Post> {
+        definition.label("Publish checked")
+    }
+
+    async fn authorize(_user: &User, post: &Post) -> laravel::Result<Access> {
+        if post.title == "Broken" {
+            return Err(laravel::Error::msg("the policy's service is down"));
+        }
+        Ok(Access::allow())
+    }
+
+    async fn handle(post: &mut Post, _user: &User, _input: &()) -> laravel::Result<()> {
+        post.update().published(true).await?;
         Ok(())
     }
 }
@@ -1184,5 +1235,109 @@ async fn a_queued_atomic_run_past_its_timeout_publishes_nothing(app: Application
             && notification.body.as_deref() == Some("2 failed: out of time.")
             && notification.status == Status::Danger
     });
+    Ok(())
+}
+
+/// A post of The Forge's for each of `titles`, in their order.
+async fn drafts(editor: &User, titles: [&str; 3]) -> laravel::Result<Vec<Post>> {
+    let forge = forge().await?;
+    let mut posts = Vec::new();
+    for title in titles {
+        posts.push(
+            create!(Post::factory() { user: editor, title: title, published: false })
+                .recycle(&forge)
+                .await?,
+        );
+    }
+    Ok(posts)
+}
+
+#[laravel::test(app = with_unhurried_posts)]
+async fn a_queued_run_past_its_timeout_reports_the_records_that_it_wrote(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let posts = drafts(&editor, ["Quick", "Slow", "Last"]).await?;
+    let queue = queue::fake();
+    let notifications = notification::fake();
+
+    app.halogen()
+        .tenant(&forge().await?)
+        .call_bulk_action::<UnhurriedPostResource, PublishEach>(posts.iter().map(|post| post.id), ())
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_redirect();
+    let (jobs, finished) = queue.queued_run::<UnhurriedPostResource, DatabaseNotification, _>();
+    for job in jobs {
+        assert!(app.job(job).await.error().is_some());
+    }
+    app.callback(finished).failed_jobs(1).finally().await?;
+
+    assert!(Post::find_or_fail(posts[0].id).await?.published);
+    for post in &posts[1..] {
+        assert!(!Post::find_or_fail(post.id).await?.published, "{}", post.title);
+    }
+    notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
+        notification.title == "Publish each: done for 1, skipped 2."
+            && notification
+                .body
+                .as_deref()
+                .is_some_and(|body| body.contains("1 failed: out of time.") && body.contains("1 not attempted"))
+    });
+    Ok(())
+}
+
+#[laravel::test(app = with_unhurried_posts)]
+async fn a_queued_run_whose_worker_died_reports_the_records_that_it_wrote(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let posts = drafts(&editor, ["Quick", "Slow", "Last"]).await?;
+    let queue = queue::fake();
+    let notifications = notification::fake();
+
+    app.halogen()
+        .tenant(&forge().await?)
+        .call_bulk_action::<UnhurriedPostResource, PublishEach>(posts.iter().map(|post| post.id), ())
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_redirect();
+    let (jobs, finished) = queue.queued_run::<UnhurriedPostResource, DatabaseNotification, _>();
+    for job in jobs {
+        let killed = std::time::Duration::from_secs(3);
+        assert!(tokio::time::timeout(killed, app.job(job)).await.is_err());
+    }
+    app.callback(finished).failed_jobs(1).finally().await?;
+
+    assert!(Post::find_or_fail(posts[0].id).await?.published);
+    notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
+        notification.title == "Publish each: done for 1, skipped 2."
+            && notification
+                .body
+                .as_deref()
+                .is_some_and(|body| body.contains("1 failed: out of time.") && body.contains("1 not attempted"))
+    });
+    Ok(())
+}
+
+#[laravel::test(app = with_unhurried_posts)]
+async fn a_bulk_run_keeps_what_it_wrote_when_a_later_records_policy_fails(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let posts = drafts(&editor, ["First", "Broken", "Last"]).await?;
+    let ran = app
+        .halogen()
+        .tenant(&forge().await?)
+        .call_bulk_action::<UnhurriedPostResource, PublishChecked>(posts.iter().map(|post| post.id), ())
+        .acting_as_past_challenge(&editor)
+        // The posts' own list can't show the one whose policy fails.
+        .from("/admin/forge/posts")
+        .follow_redirects()
+        .await;
+    ran.assert_halogen()
+        .flash("toasts.0.title", "Publish checked: done for 2, skipped 1.");
+    for (post, is_published) in posts.iter().zip([true, false, true]) {
+        assert_eq!(
+            Post::find_or_fail(post.id).await?.published,
+            is_published,
+            "{}",
+            post.title
+        );
+    }
     Ok(())
 }

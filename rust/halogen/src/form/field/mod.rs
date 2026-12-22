@@ -451,6 +451,9 @@ impl Field {
             value = nullable(value);
         }
         value.insert("title".into(), self.label().into());
+        if self.password {
+            value.insert("writeOnly".into(), true.into());
+        }
         let description = self.helper_text.as_ref().and_then(Text::plain_text);
         let attaches = self.upload.as_ref().and_then(Upload::content).is_some();
         let attachments = attaches.then_some("Images can't be attached here: attach them in the panel.");

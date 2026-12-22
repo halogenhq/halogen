@@ -16,6 +16,8 @@ use crate::records::DescribedRecords;
 use crate::resource::{Exposure, Resource};
 use crate::{Panel, PanelId, PanelUser};
 
+const CREATED: &str = "The record, created. A credential or a user who may not read it gets no body and no `ETag`.";
+
 const BEARER: &str = "accessToken";
 
 pub(crate) async fn show<U: PanelUser, I: PanelId>(panel: Inject<Panel<U, I>>) -> laravel::Result<Response> {
@@ -91,15 +93,16 @@ pub(crate) fn document<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<Ope
             input: input.as_ref(),
             is_nested: resource.identity().parent_model().is_some(),
         };
-        described.add(&**resource, access, &mut paths);
+        described.add(panel, &**resource, access, &mut paths);
     }
     if let Some(api) = &panel.ai.api {
         if api.has_search {
             insert(&mut paths, "/search".to_owned(), |item| item.get = Some(search()));
         }
         for &name in &api.actions {
+            let is_gated = panel.open_action(name).is_some_and(|action| panel.gates(&action));
             insert(&mut paths, format!("/actions/{name}"), |item| {
-                item.post = Some(panel_action(name));
+                item.post = Some(gated(panel_action(name), is_gated));
             });
         }
     }
@@ -134,26 +137,30 @@ pub(crate) fn is_first<U>(panel: &AnyPanel<U>, resource: &dyn Resource<U>) -> bo
 }
 
 fn server<U: PanelUser>(panel: &AnyPanel<U>) -> Server {
+    // One document answers every host, so its URLs are the application's own and not the request's.
+    let app = laravel::config().app.url.trim_end_matches('/').to_owned();
+    let scheme = app.split_once("://").map_or("https", |(scheme, _)| scheme);
+    let path = panel.path.trim_end_matches('/');
+    let root = match panel.domain.as_deref() {
+        Some(domain) => format!("{scheme}://{domain}{path}"),
+        None => format!("{app}{path}"),
+    };
     let tenancy = &panel.tenancy;
     if !tenancy.is_enabled() {
         return Server {
-            url: panel.root_url("/api"),
+            url: format!("{root}/api"),
             ..Default::default()
         };
     }
     let url = match tenancy.domain.as_deref() {
-        Some(domain) => {
-            let app = laravel::config().app.url.clone();
-            let scheme = app.split_once("://").map_or("https", |(scheme, _)| scheme).to_owned();
-            format!("{scheme}://{domain}{}/api", panel.path.trim_end_matches('/'))
-        }
+        Some(domain) => format!("{scheme}://{domain}{path}/api"),
         None => {
             let prefix = tenancy
                 .route_prefix
                 .as_deref()
                 .map(|prefix| format!("/{prefix}"))
                 .unwrap_or_default();
-            panel.root_url(&format!("{prefix}/{{tenant}}/api"))
+            format!("{root}{prefix}/{{tenant}}/api")
         }
     };
     Server {
@@ -182,12 +189,19 @@ struct Described<'a> {
 }
 
 impl Described<'_> {
-    fn add<U>(&self, resource: &dyn Resource<U>, access: &Exposure, paths: &mut Paths) {
+    fn add<U: PanelUser>(&self, panel: &AnyPanel<U>, resource: &dyn Resource<U>, access: &Exposure, paths: &mut Paths) {
         let base = self.base;
         let record = format!("{base}/{{key}}");
+        let mut reached = vec![resource];
+        reached.extend(panel.parent_of(resource).map(|parent| &**parent));
+        let is_gated = panel.needs_subscription(&reached);
         if access.reads {
-            insert(paths, base.to_owned(), |item| item.get = Some(self.list()));
-            insert(paths, record.clone(), |item| item.get = Some(self.read()));
+            insert(paths, base.to_owned(), |item| {
+                item.get = Some(gated(self.list(), is_gated))
+            });
+            insert(paths, record.clone(), |item| {
+                item.get = Some(gated(self.read(), is_gated))
+            });
         }
         // A field that the API keeps out is no input of its writes either.
         let fields = || {
@@ -204,7 +218,9 @@ impl Described<'_> {
         };
         if access.creates {
             let body = input(Write::Create);
-            insert(paths, base.to_owned(), |item| item.post = Some(self.create(body)));
+            insert(paths, base.to_owned(), |item| {
+                item.post = Some(gated(self.create(body), is_gated))
+            });
         }
         if access.updates {
             // An update saves the form's fields that it sends alone, so none is required. An input of its own is
@@ -213,21 +229,27 @@ impl Described<'_> {
             if self.input.is_none() {
                 body.remove("required");
             }
-            insert(paths, record.clone(), |item| item.patch = Some(self.update(body)));
+            insert(paths, record.clone(), |item| {
+                item.patch = Some(gated(self.update(body), is_gated))
+            });
         }
         if access.deletes {
-            insert(paths, record.clone(), |item| item.delete = Some(self.delete()));
+            insert(paths, record.clone(), |item| {
+                item.delete = Some(gated(self.delete(), is_gated))
+            });
         }
         for &name in access.actions().iter().chain(access.bulk_actions()) {
             let is_bulk = access.bulk_actions().contains(&name);
             insert(paths, format!("{base}/actions/{name}"), |item| {
-                item.post = Some(self.action(name, is_bulk));
+                item.post = Some(gated(self.action(name, is_bulk), is_gated));
             });
         }
         for &relation in access.relation_managers() {
+            let related = panel.related_by(resource, relation);
+            let is_gated = is_gated || related.is_some_and(|related| panel.needs_subscription(&[&**related]));
             insert(paths, format!("{record}/relationships/{relation}"), |item| {
-                item.post = Some(self.relationship(relation, "attach"));
-                item.delete = Some(self.relationship(relation, "detach"));
+                item.post = Some(gated(self.relationship(relation, "attach"), is_gated));
+                item.delete = Some(gated(self.relationship(relation, "detach"), is_gated));
             });
         }
     }
@@ -333,10 +355,7 @@ impl Described<'_> {
         let mut operation = self.operation("create", format!("Create one of the {}", self.slug));
         operation.request_body = Some(request_body(body.to_value()));
         operation.responses = Some(responses(
-            [(
-                201,
-                json_response("The record, created.", self.record.clone().to_value(), true),
-            )],
+            [(201, json_response(CREATED, self.record.clone().to_value(), true))],
             &[401, 403, 404, 422, 429],
         ));
         operation
@@ -355,7 +374,7 @@ impl Described<'_> {
                 ),
                 (
                     204,
-                    plain_response("The record is updated, and out of what the user may read."),
+                    plain_response("The record is updated, and out of what the user or the credential may read."),
                 ),
             ],
             &[401, 403, 404, 412, 422, 428, 429],
@@ -838,6 +857,15 @@ fn responses<const N: usize>(own: [(u16, Answer); N], problems: &[u16]) -> Respo
         );
     }
     responses
+}
+
+// An operation that a tenant without a subscription gets a `402` from.
+fn gated(mut operation: Operation, is_gated: bool) -> Operation {
+    if let (true, Some(responses)) = (is_gated, &mut operation.responses) {
+        let problem = ReferenceOr::ref_("#/components/responses/Problem");
+        responses.responses.insert(StatusCode::Code(402), problem);
+    }
+    operation
 }
 
 fn capitalized(word: &str) -> String {

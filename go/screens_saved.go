@@ -14,7 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/assistant"
-	"halogenhq.dev/halogen/internal/accountsession"
+	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
 )
@@ -27,7 +27,7 @@ func (p *panel) screensServe(r *web.Request) error {
 	if settings == nil || p.ai.screens == nil {
 		return notFound
 	}
-	if r.HasSession() && r.Session().Has(accountsession.ImpersonatorKey) {
+	if accountflows.IsImpersonated(r) {
 		return notFound
 	}
 	if settings.VisibleFor != nil && settings.VisibleFor.Check(r) != nil {

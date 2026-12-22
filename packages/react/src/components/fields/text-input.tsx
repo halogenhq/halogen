@@ -102,7 +102,10 @@ export function TextInputField(props: FieldProps<TextInput>) {
             if (!move?.direction) return;
             event.preventDefault();
             const range = { min: minValue ?? -Infinity, max: maxValue ?? Infinity, step: step ?? 1 };
-            const next = stepBy(typeof value === 'number' ? value : (minValue ?? 0), move, range);
+            // Text whose digits a number would round, or that isn't one, stays as it is.
+            const from = typeof value === 'string' ? readNumber(value) : value;
+            if (typeof from === 'string') return;
+            const next = stepBy(typeof from === 'number' ? from : (minValue ?? 0), move, range);
             setNumberText(show(next), next);
             onChange(next);
         },

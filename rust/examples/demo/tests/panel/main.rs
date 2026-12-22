@@ -32,6 +32,7 @@ mod notifications;
 mod operations;
 mod plugins;
 mod realtime;
+mod root_path;
 mod routes;
 mod schema_keys;
 mod security_events;

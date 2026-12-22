@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/config"
 
 	"halogenhq.dev/halogen/internal/bundle"
+	"halogenhq.dev/halogen/internal/doctor"
 	"halogenhq.dev/halogen/internal/ssr"
 )
 
@@ -60,7 +61,7 @@ func (p *panel) ssrProblems() []error {
 	return []error{fmt.Errorf("halogen: the %s panel: the renderer %s's bundle has no %s, which SSR renders the pages with: update the renderer, or drop SSR", p.id, p.rendererBundle.ID, ssr.File)}
 }
 
-func (p *panel) ssrFindings(ctx context.Context) ([]string, error) {
+func (p *panel) ssrFindings(ctx context.Context) ([]doctor.Finding, error) {
 	cfg := config.From(ctx)
 	rendering, ok, err := p.ServerRendering()
 	if !ok || !cfg.Inertia.SSR {
@@ -72,5 +73,5 @@ func (p *panel) ssrFindings(ctx context.Context) ([]string, error) {
 		return nil, nil
 	}
 
-	return []string{"`bootstrap/ssr` lacks this build's pages, which SSR renders on the server, so the browser draws them: run `halogen:ssr`, then start its server again."}, nil
+	return []doctor.Finding{doctor.Advice("`bootstrap/ssr` lacks this build's pages, which SSR renders on the server, so the browser draws them: run `halogen:ssr`, then start its server again.")}, nil
 }

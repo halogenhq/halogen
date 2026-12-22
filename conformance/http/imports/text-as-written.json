@@ -1,0 +1,44 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An import keeps a text cell as the sheet has it: a reader whose first name is Null, in small letters, and one whose last name keeps its quotation marks, though both cells read as JSON.",
+    "persona": "admin",
+    "env": { "QUEUE_CONNECTION": "sync" },
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/subscribers" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/subscribers/imports",
+                "inertia": true,
+                "from": "/admin/forge/subscribers",
+                "form": { "mapping[email]": "Email", "mapping[first_name]": "First name", "mapping[last_name]": "Last name" },
+                "files": { "file": { "name": "import.csv", "content": "Email,First name,Last name\r\nzz-null@example.com,null,\"\"\"Heroes\"\"\"\r\n" } }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/subscribers" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers",
+                "query": { "search": "zz-null@example.com", "filter[status]": "pending", "filter[confirmed_at]": "0" },
+                "partial": { "component": "Halogen/Resources/Index", "only": ["records"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "data": [{ "id": { "$capture": "key" }, "$etc": true }], "$etc": true } }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/subscribers/{key}/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "email": "zz-null@example.com", "first_name": "null", "last_name": "\"Heroes\"", "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

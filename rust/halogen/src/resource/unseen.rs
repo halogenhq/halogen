@@ -177,6 +177,11 @@ impl Unseen {
         self.leave_out_of_items(attributes);
     }
 
+    /// Takes the URLs of what is hidden out of `urls`, a record's entries' by name.
+    pub(crate) fn leave_out_of_urls(&self, urls: &mut BTreeMap<String, String>) {
+        urls.retain(|name, _| !self.holds(name) && !matches!(self.fields.get(name), Some(None)));
+    }
+
     fn leave_out_of_items(&self, attributes: &mut Map<String, Value>) {
         for (name, hidden) in &self.fields {
             let Some(hidden) = hidden else {

@@ -71,11 +71,11 @@ Use `search`, `filter[name]`, `sort`, `group` and `summaries=true` to shape the 
 
 | Request | Body | Success |
 |---|---|---|
-| `POST /orders` | JSON fields | `201` and `Location` |
-| `PATCH /orders/10263` | Changed fields | `200` with the record or `204` if it left the caller's scope |
+| `POST /orders` | JSON fields | `201` and `Location`, with the record under `read` |
+| `PATCH /orders/10263` | Changed fields | `200` with the record or `204` if it left the caller's scope or the caller lacks `read` |
 | `DELETE /orders/10263` | None | `204` |
 
-Keep the quoted `ETag` from a read. Send it in `If-None-Match` to revalidate (`304` when unchanged). Send it in `If-Match` for patches, deletes and versioned actions. A missing tag returns `428`. A stale tag returns `412` with the current record and tag for a single record.
+Keep the quoted `ETag` from a read. Send it in `If-None-Match` to revalidate (`304` when unchanged). Send it in `If-Match` for patches, deletes and versioned actions. A missing tag returns `428`. For a single record, a stale tag returns `412` with the current tag, and the current record under `read`.
 
 `If-Match: *` accepts any version. :rust[With `without_version_check`, the response omits the tag and writes require none.]:go[With `WithoutVersionCheck`, record responses still carry an `ETag`, but writes skip the `If-Match` check.]
 
@@ -105,7 +105,7 @@ Send `keys` to `/{resource}/{key}/relationships/{relation}` under `write`. Use `
 
 Read `application/problem+json`. Bodies over 4 MiB return `413`. The API allows 600 requests per minute per network before authentication.
 
-Check credentials on `401`, scopes and policies on `403`, paths and record scope on `404`. Fix invalid JSON on `400`. For `422`, follow `errors` pointers such as `/input/note`. On `429`, wait `Retry-After` seconds.
+Check credentials on `401`, the tenant's [subscription](../users-and-access/tenant-pages.md) on `402`, scopes and policies on `403`, paths and record scope on `404`. Fix invalid JSON on `400`. For `422`, follow `errors` pointers such as `/input/note`. On `429`, wait `Retry-After` seconds.
 
 ## Shape what scripts read and write
 

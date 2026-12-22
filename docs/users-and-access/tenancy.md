@@ -96,7 +96,7 @@ To share a supplier with selected stores, point ownership at its belongs-to-many
 
 ### Check uniqueness within a store
 
-:rust[`unique()`]:go[`Unique()`] checks the selected store for direct and join-table ownership. Match the database constraint to the rule, such as a unique index on `store_id` and `code`. With parent ownership, automatic uniqueness fails boot. Use :rust[an explicit `Rule::unique` with the intended conditions]:go[`UniqueWhere`] or a direct key.
+:rust[`unique()`]:go[`Unique()`] checks the selected store for direct and join-table ownership, in a relation manager's form too. Match the database constraint to the rule, such as a unique index on `store_id` and `code`. With parent ownership, automatic uniqueness fails boot. Use :rust[an explicit `Rule::unique` with the intended conditions]:go[`UniqueWhere`] or a direct key.
 
 ### Work outside a request
 

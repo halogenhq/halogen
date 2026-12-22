@@ -2,6 +2,7 @@ package halogen_test
 
 import (
 	"context"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -60,6 +61,22 @@ func TestAProvidersResultsComeAsAGroupOfTheirOwnAfterTheResources(t *testing.T) 
 	halogentest.AssertGlobalSearchProviderResults(t, groups, "help-center", "Writing a post")
 	halogentest.AssertGlobalSearchProviderResults(t, groups, "unsafe-help", "Safe")
 	help.AssertSearched(t, "post")
+}
+
+type brokenHelp struct{ unsafeHelp }
+
+func (brokenHelp) Results(context.Context, *member, string) ([]halogen.GlobalSearchResult, error) {
+	var author *member
+	return []halogen.GlobalSearchResult{{Title: author.Email}}, nil
+}
+
+func TestASearchThatPanicsFailsItsRequestAlone(t *testing.T) {
+	panel := halogen.NewPanel("admin", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).
+		Renderer(halogentest.NewFixtureRenderer()).
+		GlobalSearchProviders(brokenHelp{})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+
+	halogentest.GlobalSearch(client.ActingAs(&member{ID: 1}).Client, "/admin", "post").AssertStatus(http.StatusInternalServerError)
 }
 
 func TestAPaletteThatWaitsPastFiveSecondsStopsTheBoot(t *testing.T) {

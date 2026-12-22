@@ -112,10 +112,14 @@ Pass the provider to `TenantBillingProvider` on the stores panel. Add `RequiresT
 ::include[../../go/examples/shop/docs/users-and-access/tenant-pages/billing/admin/panel.go#users-and-access/tenant-pages/billing-2]{meta='title="admin/panel.go"'}
 
 :::rust
+The HTTP API answers `402` and an AI tool fails with `subscription_required`.
+
 Override the default with `requires_tenant_subscription = false` or `true` on a resource or schema page. Custom pages use `REQUIRES_TENANT_SUBSCRIPTION`. An explicit setting requires a billing provider.
 :::
 
 :::go
+The HTTP API answers `402` and an AI tool fails with `subscription_required`.
+
 Override the default with `WithoutTenantSubscription` or `RequiresTenantSubscription` on a resource, schema page or custom page. Even an exemption requires a billing provider.
 :::
 

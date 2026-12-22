@@ -107,7 +107,7 @@ Offer **Undo** when a record or bulk action changes form fields. Include both st
 
 ::include[../../go/examples/shop/docs/actions/results/undo/ship.go#actions/results/undo-1]{meta='title="admin/ship.go"'}
 
-The offer belongs to the user who ran the action. It works once, until the toast closes or ten minutes pass. An expired or reused offer returns `404`, as does an offer for another user. Halogen checks update access, field rules and the version left by the action. It restores eligible values in one transaction and reports skipped records. Disabling [version checks](../resources/lifecycle-hooks.md) with :rust[`without_version_check`]:go[`WithoutVersionCheck`] removes protection against later edits.
+The offer belongs to the user who ran the action. It works once, until the toast closes or ten minutes pass. If an error rolls the restore back, the user can try again within those ten minutes. An expired or reused offer returns `404`, as does an offer for another user. Halogen checks update access, field rules and the version left by the action. It restores eligible values in one transaction and reports skipped records. Disabling [version checks](../resources/lifecycle-hooks.md) with :rust[`without_version_check`]:go[`WithoutVersionCheck`] removes protection against later edits.
 
 ### Reverse related writes
 

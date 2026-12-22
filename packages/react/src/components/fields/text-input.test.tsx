@@ -166,6 +166,19 @@ describe('TextInputField on a number column', () => {
         expect(onChange).toHaveBeenLastCalledWith(null);
     });
 
+    it('steps a number that arrives as text, and leaves digits that a step would round', () => {
+        const decimal = { ...base, type: 'number' as const, minValue: 1 };
+        const { onChange, set } = controlled('12.50', (props) => <TextInputField component={decimal} {...props} />);
+        const input = screen.getByLabelText('Title');
+        fireEvent.keyDown(input, { key: 'ArrowUp' });
+        expect(onChange).toHaveBeenLastCalledWith(13);
+        onChange.mockClear();
+        set('9007199254740993');
+        fireEvent.keyDown(input, { key: 'ArrowUp' });
+        expect(onChange).not.toHaveBeenCalled();
+        expect(input).toHaveProperty('value', '9007199254740993');
+    });
+
     it('keeps the text as typed, and shows a value written elsewhere', () => {
         const decimal = { ...base, type: 'number' as const, inputMode: 'decimal' as const };
         const { onChange, set } = controlled(null, (props) => <TextInputField component={decimal} {...props} />);

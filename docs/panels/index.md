@@ -64,6 +64,8 @@ Before writing session data, check :rust[`halogen::is_session_read_only(request)
 
 ::include[../../go/examples/shop/docs/panels/index/middleware/cache/panel.go#panels/index/middleware-3]{meta='title="admin/panel.go"'}
 
+The HTTP API and the MCP server run none of these middlewares. Put a rule that they share in a policy.
+
 Both route groups stay at the panel root even when a tenant has a path prefix. Check record access in the handler. For live validation, mark the route :rust[`.precognitive()`]:go[`.Precognitive()`].
 
 ## Multiple panels

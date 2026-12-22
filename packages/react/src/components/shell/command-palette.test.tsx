@@ -121,6 +121,12 @@ describe('CommandPalette', () => {
         await choose('Create post');
         expect(visit).toHaveBeenLastCalledWith('/admin/posts/create');
 
+        // A panel that serves its host whole has an empty path.
+        page({}, 1, { path: '' }, '/posts');
+        await choose('Dashboard');
+        expect(visit).toHaveBeenLastCalledWith('/');
+        page({}, 1, { creatableResources }, '/admin/comments');
+
         // A list opens on the query that the user left it with.
         rememberQuery('list', { auth: { user: { id: 1 } } }, '/admin/posts', 'search=rust');
         await choose('Posts');

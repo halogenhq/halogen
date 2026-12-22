@@ -68,7 +68,7 @@ func (p *panel) tableOf(r *web.Request, resource *resource, defaults bind.TableD
 			limit = int(*query.PerPage)
 		}
 	}
-	scoped := resource.scoped(r)
+	scoped := resource.withinParents(r, resource.scoped(r))
 	if defaults.Narrow != nil {
 		scoped = defaults.Narrow(scoped)
 	}

@@ -84,7 +84,7 @@ Include **Attach** when declaring a join row form. Keep `join_row` free in the m
 
 ## Associate through a foreign key
 
-Use :rust[`AssociateAction`]:go[`NewAssociateAction`] to assign an existing record to the owner. :rust[`DissociateAction`]:go[`NewDissociateAction`] and :rust[`DissociateBulkAction`]:go[`NewDissociateBulkAction`] clear the link, so its columns must accept null.
+Use :rust[`AssociateAction`]:go[`NewAssociateAction`] to assign an existing record to the owner. :rust[`DissociateAction`]:go[`NewDissociateAction`] and :rust[`DissociateBulkAction`]:go[`NewDissociateBulkAction`] clear the link, so its columns must accept null. All three need edit access to the related record, and write access to the foreign key where the related form has a field for it.
 
 :::rust
 Name the related record's `foreign_key`.

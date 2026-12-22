@@ -1,0 +1,109 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An admin who acts as a writer lets no client act as them, since it would keep doing so after the admin stops.",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/register",
+                "json": {
+                    "client_name": "Claude",
+                    "redirect_uris": ["http://127.0.0.1:3000/callback"]
+                }
+            },
+            "response": {
+                "status": 201,
+                "json": {
+                    "client_id": {
+                        "$capture": "client"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/login",
+                "json": {
+                    "email": "test@example.com",
+                    "password": "password"
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/multi-factor-authentication/challenge"
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/multi-factor-authentication/challenge",
+                "json": {
+                    "recovery_code": "forgeadmin-singlecode"
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin"
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/3/actions/impersonate",
+                "json": {},
+                "followRedirects": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/oauth/authorize?response_type=code&client_id={client}&redirect_uri=http%3A%2F%2F127.0.0.1%3A3000%2Fcallback&state=xyz&scope=read&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&resource=http%3A%2F%2Flocalhost%2Fadmin%2Fmcp"
+            },
+            "response": {
+                "status": 403
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/authorize",
+                "json": {
+                    "request": "x",
+                    "allow": true,
+                    "scopes": ["read"],
+                    "resources": [],
+                    "tenants": []
+                }
+            },
+            "response": {
+                "status": 403
+            }
+        },
+        {
+            "request": {
+                "method": "DELETE",
+                "path": "/admin/impersonation"
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/oauth/authorize?response_type=code&client_id={client}&redirect_uri=http%3A%2F%2F127.0.0.1%3A3000%2Fcallback&state=xyz&scope=read&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&resource=http%3A%2F%2Flocalhost%2Fadmin%2Fmcp"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/OAuth/Authorize"
+            }
+        }
+    ]
+}

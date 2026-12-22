@@ -93,7 +93,7 @@ The default window is three hours for the same user in the same session. :rust[C
 
 ::include[../../go/examples/shop/docs/users-and-access/profile/password-confirmation/admin/panel.go#users-and-access/profile/password-confirmation-2]{meta='title="admin/panel.go"'}
 
-A user gets five attempts per minute from one network. A correct answer clears that count. Wrong answers count against a separate network limit set by the [login rate](login.md#limit-failed-logins). Listen for `PasswordConfirmed` and `PasswordConfirmationFailed` in :rust[`halogen::events`]:go[`accounts`].
+A user gets five attempts per minute from one network and 20 per ten minutes across networks. A correct answer clears both counts. Wrong answers count against a separate network limit set by the [login rate](login.md#limit-failed-logins). Listen for `PasswordConfirmed` and `PasswordConfirmationFailed` in :rust[`halogen::events`]:go[`accounts`].
 
 ::include[../../rust/examples/shop/docs/users-and-access/tests/samples/profile.rs#users-and-access/profile/password-confirmation-3]{meta='title="tests/accounts.rs"'}
 

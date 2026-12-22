@@ -33,6 +33,7 @@
 //! `roadmap/research/collaborative-text-transport-2026-12-08.md`.
 
 pub(crate) mod drafts;
+mod nesting;
 pub(crate) mod sync;
 
 pub use self::drafts::{Document, Draft};

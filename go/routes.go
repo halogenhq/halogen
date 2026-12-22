@@ -25,7 +25,7 @@ func (p *panel) routes(route *routing.Router) {
 	if p.csp.reports == reportsPanel {
 		// Browsers send the reports without the page's cookies or CSRF
 		// token, so the route runs outside the panel's session.
-		route.Post(p.path+cspReportsPath, csp.StoreReport).Name("halogen." + p.id + ".csp-reports").
+		route.Post(p.basePath()+cspReportsPath, csp.StoreReport).Name("halogen." + p.id + ".csp-reports").
 			Middleware(throttlePerMinute(60, "halogen.csp-reports")).
 			Limits(web.Limits{Body: 64 << 10})
 	}
@@ -45,7 +45,7 @@ func (p *panel) routes(route *routing.Router) {
 		}
 	}
 	// The browser fetches the manifest without the user's cookies.
-	route.Get(p.path+"/manifest.webmanifest", p.showManifest).Name("halogen." + p.id + ".manifest")
+	route.Get(p.basePath()+"/manifest.webmanifest", p.showManifest).Name("halogen." + p.id + ".manifest")
 	route.Prefix(p.path).Name("halogen." + p.id + ".").Middleware(p.stack()...).Group(func(route *routing.Router) {
 		unknown := func(*web.Request) *web.Response { return web.Abort(http.StatusNotFound) }
 		route.Fallback(unknown)

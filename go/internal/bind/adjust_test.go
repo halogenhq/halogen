@@ -51,3 +51,14 @@ func TestAFormLeavesOutTheComponentsThatARequestDeniesAndSetsTheOthersProps(t *t
 		t.Error("adjusting the form changed the bound one")
 	}
 }
+
+func TestAColumnGroupsLabelStaysTheRequestsOwn(t *testing.T) {
+	bound := schema.Table{ColumnGroups: []schema.ColumnGroup{{Label: "Dates"}}}
+	adjusted, err := bind.AdjustedTable{{Part: bind.TableColumnGroup, Label: new("Ngày")}}.Table(bound)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if adjusted.ColumnGroups[0].Label != "Ngày" || bound.ColumnGroups[0].Label != "Dates" {
+		t.Errorf("the request's label is %q and the bound one's %q", adjusted.ColumnGroups[0].Label, bound.ColumnGroups[0].Label)
+	}
+}

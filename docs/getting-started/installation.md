@@ -53,10 +53,10 @@ Add the temporary provider alongside your existing providers. Its type argument 
 :::
 
 :::go
-The module includes the commands and renderer. Its repository tag is `go/v0.5.0`.
+The module includes the commands and renderer. Its repository tag is `go/v0.5.1`.
 
 ```sh
-go get halogenhq.dev/halogen@v0.5.0
+go get halogenhq.dev/halogen@v0.5.1
 go list -m halogenhq.dev/halogen go.laravel.com
 ```
 

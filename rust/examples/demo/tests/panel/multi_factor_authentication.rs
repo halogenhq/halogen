@@ -486,6 +486,38 @@ async fn a_session_logged_in_elsewhere_meets_the_challenge_first(app: Applicatio
 }
 
 #[laravel::test]
+async fn the_challenge_and_the_set_up_share_nothing_of_the_users_panel(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let without_one = User::factory()
+        .has(User::publications, &forge)
+        .without_multi_factor_authentication()
+        .create()
+        .await?;
+    for (page, user) in [(CHALLENGE, &editor), (SET_UP, &without_one)] {
+        let shared = app
+            .get(page)
+            .acting_as(user)
+            .header("accept", "text/html")
+            .await
+            .assert_ok()
+            .assert_halogen()
+            .page()
+            .props
+            .clone();
+        for prop in ["databaseNotifications", "navigationBadges", "queuedRuns", "tenants"] {
+            assert!(shared.get(prop).is_none_or(Value::is_null), "{page} shares `{prop}`");
+        }
+        let navigation = &shared["panel"]["navigation"];
+        assert!(
+            navigation.is_null() || navigation.as_array().is_some_and(Vec::is_empty),
+            "{page} shares {navigation}"
+        );
+    }
+    Ok(())
+}
+
+#[laravel::test]
 async fn admins_and_editors_set_a_second_factor_up_before_anything_else(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     app.freeze_time();
@@ -529,6 +561,31 @@ async fn admins_and_editors_set_a_second_factor_up_before_anything_else(app: App
         .acting_as_past_challenge(&editor)
         .await
         .assert_ok();
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_user_confirms_twenty_times_in_ten_minutes_whatever_their_network(app: Application) -> laravel::Result<()> {
+    app.freeze_time();
+    let editor = staff(Role::Editor).await?;
+    let confirm = async |network: u8, password: &str| {
+        app.post("/admin/confirm-password")
+            .acting_as_past_challenge(&editor)
+            .with_ip([10, 0, network, 1])
+            .header("accept", "application/json")
+            .json(json!({ "password": password }))
+            .await
+    };
+    for network in 0..20 {
+        confirm(network, "wrong")
+            .await
+            .assert_json_missing_path("errors.password.1");
+    }
+    let refused = confirm(20, "password").await;
+    refused.assert_status(422);
+    assert!(refused.text().contains("Too many"), "{}", refused.text());
+    app.travel(10.minutes());
+    assert!(!confirm(21, "password").await.text().contains("Too many"));
     Ok(())
 }
 

@@ -11,8 +11,9 @@ use laravel::http::{HeaderValue, Method, Middleware, Next};
 use laravel::prelude::*;
 use serde_json::{Map, Value};
 
-use super::{BlockSession, request_user};
+use super::{BlockSession, is_held, request_user};
 use crate::PanelUser;
+use crate::auth::impersonation;
 use crate::macro_support::boxed;
 
 // The renderer sends it with a write and with a visit that the user starts on the page, such as a filter's. The browser
@@ -171,11 +172,15 @@ impl<U: PanelUser> Middleware for SessionLoaded<U> {
         crate::macro_support::boxed(move || async move {
             let mut request = request;
             let session = request.session()?.clone();
+            let before = contents(&session);
+            if !is_held(&request) && impersonation::is_impersonating(&session) {
+                request = boxed(|| impersonation::end_refused::<U>(request)).await?;
+            }
             if is_session_read_only(&request) {
                 let loaded = request.extensions_mut().remove::<Loaded>();
-                let before = contents(&session);
                 request_user::<U>(&request).await?;
-                // The guard logged a remembered user in again, or out since their password changed, which is saved.
+                // The guard logged a remembered user in again, or out since their password changed
+                // or their impersonator may no longer act as them, which is saved.
                 if contents(&session) != before {
                     request.extensions_mut().remove::<ReadOnly>();
                     return Ok(next.run(request).await);

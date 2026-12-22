@@ -55,7 +55,7 @@ Clients without a document can use `POST /admin/oauth/register` if you enable dy
 ## Keep a consent per server
 
 1. Send the browser to `/admin/oauth/authorize` with `response_type=code`, the client ID, an exact redirect URI, `state`, requested `scope`, `resource` and a PKCE challenge using `S256`.
-2. The user signs in and reviews the client, redirect URI and server. They can narrow the offered scopes, resources and tenants before choosing **Allow**. Additional access prompts again.
+2. The user signs in and reviews the client, redirect URI and server. They can narrow the offered scopes, resources and tenants before choosing **Allow**. Additional access prompts again. **Allow** requires a [recent confirmation](../users-and-access/profile.md#password-confirmation). A user [impersonating a colleague](../users-and-access/impersonation.md) gets `403`.
 3. Check the returned `state` and issuer. Exchange the code at `POST /admin/oauth/token` with the verifier and the same `resource`. A code lasts five minutes. Even a failed exchange consumes it.
 
 Set `resource` to the full server URL, such as `https://shop.example.com/admin/mcp`. MCP consent grants nothing at `/admin/api`. An unknown target yields `invalid_target`.

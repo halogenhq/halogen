@@ -4,6 +4,61 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-22
+
+### Upgrading
+
+- Impersonations that run during the upgrade end: in Rust at the next request, in Go when the admin stops them. Impersonation links signed by 0.5.0 answer `403`.
+- **Allow** on the OAuth consent page asks for a recent password confirmation. A test that approves a client needs `with_password_confirmed` (`WithPasswordConfirmed`).
+- In a panel with several user types, each user passes the second factor and confirms the password once more, and reloads the pages that they have open. A queued run that began before the upgrade loses its progress and its cancel button, and still finishes.
+- In a Go panel with several user types, a notification store keeps the messages of the first type alone. The bell is off for a second type that shares it. That type's exports under the row cap download at once, and larger ones are refused.
+- Two panels at one path on two hosts start with no saved views, drafts, discussions or activity. The old rows stay in the tables.
+- The HTTP API answers a write by a token without `read` with an empty `201` or `204`, and `402` for a tenant without its subscription.
+- The `panel.path` prop of a panel at its host's root is `""`.
+- In Go, an `Updating` hook sees a `db.Expr` for the version column, and a proposal's preview with related values runs the model's hooks in a transaction that rolls back.
+
+### Security
+
+- A second factor, a password confirmation and a recent login count for the user type that passed them alone. Two users of different types with one key shared them within a session.
+- With several user types, the private channel names the type, as `halogen-user.{type}.{key}`. Users of two types with one key received each other's notifications.
+- Each request of an impersonation checks the original user again, and the link works only for the admin who asked for it. In Rust, `can_impersonate` is asked on each request too.
+- An OAuth consent needs a recent password confirmation and is refused while impersonating.
+- Password confirmations are limited to 20 in ten minutes for each user, across networks. The limit counted each network alone.
+- In Rust, a user's shared props wait until they pass the second factor.
+- A bulk run asks `view_any` (`ViewAny`) first.
+- Associate and Dissociate need write access to the foreign key.
+- In a relation manager's form, `unique` checks within the tenant.
+- The HTTP API, the MCP server and the assistant ask for a tenant's subscription, as the panel does.
+- A write by a token without `read` answers without the record.
+- The assistant and the MCP server show the owner, the join values and an action's extra inputs before a write, and an approval covers only the records and the versions that it named.
+- What a user shares of a form with the assistant leaves out the secrets in its items.
+- Two panels at one path on different hosts keep their saved views, drafts, discussions and activity apart.
+- In Rust, a draft update nested more than 100 levels deep answers `422`. It stopped the process.
+- In Rust, an infolist leaves out the URL of an entry whose field the user can't see.
+- In Go, a form's entries leave out the values of hidden fields, a list the description of a hidden column, and a computed column's own search the columns that the user can't see.
+- In Go, the options and the uploads of a related item's field answer to that field's ability.
+- In Go, a column group's label stays with its own request.
+- In Go, `ScopedQuery` under a tenant fails for a resource that no panel has booted. It returned the records of every tenant.
+- In Go, a dashboard's widget over a nested resource counts only the records of the parents that the user reaches.
+- In Go, a workbook with styled cells in a far column takes no more memory than its content.
+- In Go, a panic in a global search or in an assistant's read ends that request alone.
+
+### Fixed
+
+- A form keeps what the user typed while a save ran, and matches the keys and the files of the items that a save created to the right items.
+- The query builder compares an integer column with the exact number. A fraction dropped the whole filter in Rust and answered `500` in Go.
+- An import finds a record by its exact integer key, and none by an empty key. In Go, text cells stay as the file writes them.
+- A bulk run that stops, fails or passes its timeout reports each record that it wrote.
+- An undo that an error rolled back can run again within its ten minutes, and its toast comes back only then.
+- A panel at its host's root links to its own pages, its manifest and its MCP discovery.
+- The least and the greatest value of a widget leave out an empty part, and in Rust its change does too.
+- A number input steps from a value that arrives as text.
+- The readiness route answers `503` only when a table or a column is missing or the files disk can't be written to. Advice, such as a missing index on a table that passed 100,000 rows, took every instance out of the load balancer.
+- The OpenAPI document names the panel's own address, and documents the `402`.
+- In Rust, the two links of an email change opened at once run one after the other.
+- In Go, a save counts the version from the row's, and an export reports the number of rows that its file holds.
+- In Go, a Yes or No `Radio` or `ToggleButtons` refuses the answer that `DisabledOptionsFunc` disables, as the other choices do.
+
 ## [0.5.0] - 2026-12-21
 
 Upgrade to 0.5 in [Rust](https://halogenhq.dev/rust/docs/0.x/upgrade/0-5) and, from a development build, in [Go](https://halogenhq.dev/go/docs/0.x/upgrade/0-5).
@@ -22,7 +77,7 @@ One declaration says what AI may do with a resource: `fn ai` with `AiAccess` in 
 
 ### Plugins in every language
 
-`make:halogen-plugin`, `make:halogen-theme` and `make:halogen-icon-set` write one repository for every language: the crate in `rust/`, the module in `go/`, the frontend once in `ui/`, and one `vX.Y.Z` tag that releases them all. A plugin can keep values in rows of its own, add a filter to every list, file its resources with `Placement` and ship its catalog in English alone. Icon sets are a package type of their own. [Build a plugin](https://halogenhq.dev/rust/docs/0.x/plugins/build).
+`make:halogen-plugin`, `make:halogen-theme` and `make:halogen-icon-set` write one repository for every language: the crate in `rust/`, the module in `go/`, the frontend once in `ui/`, and one `vX.Y.Z` tag that releases them all. A plugin can keep values in rows of its own, add a filter to every list, file its resources with `Placement` and ship its catalog in English alone. Icon sets are a package type of their own. [Build a plugin](https://halogenhq.dev/rust/docs/0.x/extending/build-a-plugin).
 
 ### Content in every language
 
@@ -30,7 +85,7 @@ A text input, textarea or Markdown editor marked `translatable()` (`Translatable
 
 ### Named abilities
 
-Every check that names its ability, such as a record page's `policy`, an action's `authorize` or a `visible_for` ability, goes through the grant hook and is listed among the panel's abilities as `Owner::method`, so a roles plugin can grant exactly what the panel checks. `halogen::ability!` (`ability.New`) names a plain function: an unnamed one still runs, but no role can grant it. [List the abilities that the panel checks](https://halogenhq.dev/rust/docs/0.x/resources/authorization#list-the-abilities-that-the-panel-checks).
+Every check that names its ability, such as a record page's `policy`, an action's `authorize` or a `visible_for` ability, goes through the grant hook and is listed among the panel's abilities as `Owner::method`, so a roles plugin can grant exactly what the panel checks. `halogen::ability!` (`ability.New`) names a plain function: an unnamed one still runs, but no role can grant it. [List the abilities that the panel checks](https://halogenhq.dev/rust/docs/0.x/users-and-access/authorization#list-the-abilities-that-the-panel-checks).
 
 ### Security
 
@@ -108,7 +163,7 @@ Every check that names its ability, such as a record page's `policy`, an action'
 - Go: an action over a record store's records can be `Undoable`.
 - A schema page can load and save through a store: `#[halogen::page(store = S)]` (`Page.Store`).
 - `Page::version` (`Page.VersionFunc`) checks a schema page's save against the one before it and merges the two in the form.
-- [Icon sets](https://halogenhq.dev/rust/docs/0.x/panels/icons#icon-sets), added with `Panel::icon_set` (`Panel.IconSet`), bring custom SVG icons that show in the first paint, and `make:halogen-icon-set` writes one's repository.
+- [Icon sets](https://halogenhq.dev/rust/docs/0.x/panels/branding#icon-sets), added with `Panel::icon_set` (`Panel.IconSet`), bring custom SVG icons that show in the first paint, and `make:halogen-icon-set` writes one's repository.
 - `assert_icon_set_conforms` (`halogentest.AssertIconSetConforms`) checks an icon set's rules, and `halogen:doctor` lists a panel's icon sets.
 - A generated theme's `compatibility.yml` runs the plugin directory's theme check.
 - The test kit gives a plugin database notifications for its queued actions, `FixtureNotification` (`halogentest.FixtureNotifications`), and Rust's `FixtureUser` derives `Deserialize`.
@@ -821,7 +876,7 @@ An answer can lose a field that it had in 0.4.0, its key included, for a user fr
 
 ## [0.3.0] - 2026-12-15
 
-[Upgrade to 0.3](https://halogenhq.dev/rust/docs/0.x/upgrade/0-3).
+[Upgrade to 0.3](https://github.com/halogenhq/halogen/blob/v0.5.0/docs/rust/upgrade/0-3.md).
 
 ### Added
 
@@ -1035,7 +1090,7 @@ An answer can lose a field that it had in 0.4.0, its key included, for a user fr
 - `make:halogen-resource` stops generating `columns!` declarations; applications remove their existing invocations.
 - `halogen::table` stops exporting `limited_total` and `reversed_window`.
 - `Export::into_queued` becomes private and `Resource::forget_imported_rows` leaves the public API. `halogen:prune` cleans up import receipts.
-- Core exports helpers by name. The [upgrade guide](https://halogenhq.dev/rust/docs/0.x/upgrade/0-3#removed-exports) lists the exports removed from `@halogenhq/core` and `@halogenhq/core/table`.
+- Core exports helpers by name. The [upgrade guide](https://github.com/halogenhq/halogen/blob/v0.5.0/docs/rust/upgrade/0-3.md#removed-exports) lists the exports removed from `@halogenhq/core` and `@halogenhq/core/table`.
 
 ### Fixed
 
@@ -1100,7 +1155,7 @@ An answer can lose a field that it had in 0.4.0, its key included, for a user fr
 
 ## [0.2.0] - 2026-12-10
 
-[Upgrade to 0.2](https://halogenhq.dev/rust/docs/0.x/upgrade/0-2).
+[Upgrade to 0.2](https://github.com/halogenhq/halogen/blob/v0.5.0/docs/rust/upgrade/0-2.md).
 
 ### Added
 
@@ -1467,7 +1522,8 @@ First public release.
 - Flash uses ordered `toasts` instead of `toast`; notification assertions match any item.
 - Login props replace `canResetPassword` with `requestPasswordResetUrl`.
 
-[Unreleased]: https://github.com/halogenhq/halogen/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/halogenhq/halogen/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/halogenhq/halogen/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/halogenhq/halogen/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/halogenhq/halogen/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/halogenhq/halogen/compare/v0.3.0...v0.4.0
