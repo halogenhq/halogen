@@ -51,6 +51,7 @@ func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 				entries.NewImageEntry(&v.Photos).
 					Alt("Photo of the venue").
 					Disk("public").
+					Openable().
 					Stacked().
 					Limit(4).
 					Size(96).
@@ -90,8 +91,11 @@ func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 		Table(func(v *models.Venue) *table.Table {
 			return table.New().
 				ColumnsLayout(
+					// An organiser looks around the rooms of several venues
+					// without leaving the list.
 					table.NewImageColumn(&v.Photos).
-						Decorative().
+						Alt("Photo of the venue").
+						Openable().
 						Disk("public").
 						Visibility(schema.FileVisibilityPublic).
 						Stacked().
