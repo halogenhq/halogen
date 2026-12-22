@@ -1,4 +1,12 @@
-import { cellState, type CellState, colorClass, type IconColumn, type IconSize } from '@halogenhq/core';
+import {
+    cellState,
+    type CellState,
+    colorClass,
+    type Icon as IconName,
+    type IconColumn,
+    iconLabel,
+    type IconSize,
+} from '@halogenhq/core';
 import { CircleCheckIcon, CircleXIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
@@ -93,10 +101,12 @@ export function IconValue({
         return labelled(icon, format.labelBooleans ? label : named, format.iconOnly);
     }
 
-    const name = own?.icon ?? forValue(format.icons, value)?.icon;
+    // Without `icons`, the value names its icon, as an icon picker stores it.
+    const self = !format.icons && typeof value === 'string' && value !== '' ? (value as IconName) : undefined;
+    const name = own?.icon ?? forValue(format.icons, value)?.icon ?? self;
     if (isBlank(value) || !name) return <Placeholder text={placeholder} />;
     const tone = own?.color ?? forValue(format.colors, value)?.color;
-    const label = named ?? (typeof value === 'object' ? JSON.stringify(value) : String(value));
+    const label = named ?? (self ? iconLabel(self) : typeof value === 'object' ? JSON.stringify(value) : String(value));
     const icon = (hidden: boolean) => (
         <Icon name={name} className={cn(size, tone && colorClass(tone, 'text'))} {...iconName(label, hidden)} />
     );

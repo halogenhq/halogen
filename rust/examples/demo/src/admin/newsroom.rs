@@ -563,6 +563,8 @@ pub enum Newsroom {
     CategoryParent,
     #[key("categories.color_help")]
     CategoryColorHelp,
+    #[key("categories.icon_help")]
+    CategoryIconHelp,
     #[key("categories.accent")]
     CategoryAccent,
     #[key("categories.posts")]

@@ -76,14 +76,28 @@ A property that holds an icon is `icon`, or ends in `Icon` as `modalIcon` does, 
 |---|---|
 | The page’s `iconNodes` | Those of the page’s own props, such as `headerActions`, `actionStates` and `subNavigation` |
 | `iconNodes` in `panel`, a navigation group, the user menu, the tenant menu, `resource`, a widget’s data, a page of notifications or a JSON answer | Those of the object that holds it |
-| `recordIconNodes` beside `records` | Those that closures give a page of records, in its cells and its record actions |
+| `recordIconNodes` beside `records` | Those that closures give a page of records, in its cells and its record actions, and that the values of its icon columns name |
+| The View page’s `iconNodes`, and a `RecordView`’s in `resource` | Those that the record’s values name in the infolist’s icon entries, too |
+| `iconNodes` in `EntryStates` | Those that the values of its icon entries name, except in the items of a repeated entry |
 | `iconNodes` beside the flashed `toasts` | Those of the toasts |
+| An icon picker’s value in `optionLabels` | The icon that the record holds, or those of a list’s items |
 
 A map loads with its own prop. Inertia keeps a once prop across visits, fetches a deferred one after the page and merges a partial reload, so one map for the whole page could lack a drawing that such a prop names later. An icon that two props name may therefore travel twice.
 
 A map is keyed by the icon as the value names it. A Lucide icon’s drawing comes from `lucide-static`’s `icon-nodes.json` at `LucideVersion`, and a custom icon’s, `custom:<name>`, from the icon set that draws it. A set’s names start with its ID, so two sets never draw one name, and a backend sends a set’s drawings in any panel of the application once a panel adds the set. A drawing is a list of `IconElement`s: SVG’s basic shapes, each with its geometry and paint attributes as text, on a grid of 24 by 24 over lucide’s defaults. A backend refuses at boot a set whose drawing holds anything else, so no script, link or style reaches the browser through one.
 
 Where nothing in its scope names an icon, a map is empty or left out. A custom icon that no set draws has no drawing in it, and the host’s asset module draws it. For a Lucide name that no map covers, such as one that a host’s component picks in the browser, the renderer loads Lucide’s own module.
+
+### Find an icon
+
+An icon picker asks `GET {form}/fields/{field}/options` for the icons that it offers, and `IconOptions` answers them with their drawings, 120 to a page.
+
+| Key | What it holds |
+|---|---|
+| `search` | The words that an icon’s name holds, split at spaces and hyphens. Case makes no difference. |
+| `page` | The page, from 1 |
+
+The panel’s icon sets come first, in the order that the panel adds them, then Lucide, each in the order of its names. An icon that the search names whole comes before those whose name starts with it, then those with a word that starts with each of its words, then the rest. `conformance/vectors/icon-search.json` has the cases.
 
 ## Serve a locale’s messages
 

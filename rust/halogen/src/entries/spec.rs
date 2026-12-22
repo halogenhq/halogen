@@ -42,6 +42,11 @@ pub trait EntrySpec: Send + Sync + 'static {
         None
     }
 
+    /// Whether the entry's value names the icon that it shows, as an icon picker stores it.
+    fn names_icon(&self) -> bool {
+        false
+    }
+
     /// The column that fills the entry's bar, if any.
     fn max_column(&self) -> Option<&'static str> {
         None

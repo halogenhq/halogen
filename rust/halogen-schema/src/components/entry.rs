@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{Alignment, ColumnSpan, Responsive, is_false};
-use crate::{Action, Operation, RecordActionState};
+use crate::{Action, IconNodes, Operation, RecordActionState};
 
 /// The props every built-in entry has. An entry shows a value of the record and writes nothing: the
 /// record carries the value under its `name`, and [`EntryStates`] its URL.
@@ -63,6 +63,7 @@ pub struct EntryAction {
 /// What a record's entries show: their values, and the URLs that those with one link to, by entry
 /// name. A lazy section of an infolist loads its entries' states as one prop.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct EntryStates {
     /// The entries' values, by entry name, with their content locales and maximums,
     /// and their peeks, under [`RECORD_LOCALES`](crate::RECORD_LOCALES),
@@ -70,6 +71,9 @@ pub struct EntryStates {
     pub values: Map<String, Value>,
     /// The URLs that the entries link to, by entry name.
     pub urls: BTreeMap<String, String>,
+    /// The drawings of the icons that the values of the icon entries name.
+    #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
+    pub icon_nodes: IconNodes,
 }
 
 #[cfg(test)]

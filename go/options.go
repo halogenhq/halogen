@@ -9,11 +9,13 @@ import (
 	"net/http"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
@@ -88,9 +90,10 @@ func optionFields(inputs []bind.Input) iter.Seq2[string, bind.Input] {
 	}
 }
 
-func (r *resource) optionField(field string) (bind.Input, bool) {
-	for path, input := range optionFields(r.resolved.inputs) {
-		if path == field {
+// fieldAt returns the field at path whose options the field-options endpoint serves: a select's, or an icon picker's.
+func fieldAt(inputs []bind.Input, path string) (bind.Input, bool) {
+	for at, input := range bind.FieldsOf(inputs, "") {
+		if at == path && (input.Options != nil || input.Icons != nil) {
 			return input, true
 		}
 	}
@@ -205,6 +208,18 @@ func formLabels(ctx context.Context, inputs []bind.Input, values schema.Resource
 		}
 		if ok {
 			labels[input.Field.Column] = label
+		}
+	}
+	for path, input := range bind.FieldsOf(inputs, "") {
+		if input.Icons == nil {
+			continue
+		}
+		var held []schema.Icon
+		for _, icon := range itemOptionValues(inputs, values, path) {
+			held = append(held, schema.Icon(icon))
+		}
+		if drawings := icons.Named(held...); drawings != nil {
+			labels[path] = schema.OptionLabel{IconNodes: drawings}
 		}
 	}
 
@@ -383,7 +398,7 @@ func (pg *resourcePages) fieldOptions(r *web.Request) *web.Response {
 	if input, ok := pg.resource.recordOptionsField(field); ok {
 		return pg.relatedOptions(r, input)
 	}
-	input, ok := pg.resource.optionField(field)
+	input, ok := fieldAt(pg.resource.resolved.inputs, field)
 	if !ok {
 		return web.Abort(http.StatusNotFound)
 	}
@@ -394,7 +409,7 @@ func (pg *resourcePages) fieldOptions(r *web.Request) *web.Response {
 	owner, _, nested := strings.Cut(field, ".")
 	// A read-only select shows its choice from the page's option labels and
 	// never searches.
-	searches := input.Related != nil || input.Morph != nil || input.SearchResults || input.RelatedValue != nil
+	searches := input.Related != nil || input.Morph != nil || input.SearchResults || input.Icons != nil || input.RelatedValue != nil
 	if access.IsHidden(owner) || (nested || searches) && access.IsLocked(owner) {
 		return web.Abort(http.StatusForbidden)
 	}
@@ -426,6 +441,9 @@ func (pg *resourcePages) fieldOptions(r *web.Request) *web.Response {
 
 			return web.JSON(nonNil(labelled))
 		}
+	}
+	if input.Icons != nil {
+		return pg.panel.iconOptions(r, input.Icons)
 	}
 	found, err := input.Options(r, boundQuery(r, query))
 	if err != nil {
@@ -504,20 +522,35 @@ func (p *panel) formOptions(r *web.Request, inputs []bind.Input) *web.Response {
 	}
 	field := r.PathValue("field")
 	owner, _, _ := strings.Cut(field, ".")
-	for path, input := range optionFields(inputs) {
-		if path != field {
-			continue
-		}
-		if access.IsHidden(owner) || access.IsLocked(owner) {
-			return web.Abort(http.StatusForbidden)
-		}
-		return p.selectOptions(r, input)
+	input, ok := fieldAt(inputs, field)
+	if !ok {
+		return web.Abort(http.StatusNotFound)
+	}
+	if access.IsHidden(owner) || access.IsLocked(owner) {
+		return web.Abort(http.StatusForbidden)
 	}
 
-	return web.Abort(http.StatusNotFound)
+	return p.inputOptions(r, input)
 }
 
-func (p *panel) selectOptions(r *web.Request, input bind.Input) *web.Response {
+func (p *panel) iconOptions(r *web.Request, offers *bind.Icons) *web.Response {
+	offered := offers.Only
+	if len(offered) == 0 {
+		var sets []string
+		for _, set := range p.look.iconSets {
+			sets = append(sets, set.id)
+		}
+		offered = icons.Offered(sets)
+	}
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+
+	return web.JSON(icons.Options(offered, r.URL.Query().Get("search"), page))
+}
+
+func (p *panel) inputOptions(r *web.Request, input bind.Input) *web.Response {
+	if input.Icons != nil {
+		return p.iconOptions(r, input.Icons)
+	}
 	query := optionsQueryOf(r)
 	if input = searchedIn(input, query); input.Related != nil {
 		related, err := (&resourcePages{panel: p}).related(r, input.Related)

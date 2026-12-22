@@ -584,7 +584,7 @@ impl TableSpec {
     }
 
     /// The drawings of the icons that the closures of the columns and of the record actions give the
-    /// page's records: `records` is the list's paginator, of which only the cells of those columns are
+    /// page's records, and that the values of the icon columns name: `records` is the list's paginator, of which only the cells of those columns are
     /// read, and `record_actions` what each action is on each record.
     pub fn record_icon_nodes(
         &self,
@@ -597,9 +597,13 @@ impl TableSpec {
             .filter(|column| column.has_cell_icons())
             .map(|column| column.column().name())
             .collect();
+        let rows = || records.get("data").and_then(Value::as_array).into_iter().flatten();
+        for column in self.shown_columns().filter(|column| column.names_icon()) {
+            let values = rows().filter_map(|row| row.get(column.column().name()));
+            nodes.extend(icon_nodes::of_names(values.flat_map(icon_nodes::names_in)));
+        }
         if !columns.is_empty() {
-            let rows = records.get("data").and_then(Value::as_array).into_iter().flatten();
-            let cells = rows.filter_map(|row| row.get(schema::CELL_STATES));
+            let cells = rows().filter_map(|row| row.get(schema::CELL_STATES));
             nodes.extend(icon_nodes::of_names(cells.flat_map(|cells| {
                 columns
                     .iter()

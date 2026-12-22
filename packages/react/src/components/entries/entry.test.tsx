@@ -186,6 +186,13 @@ describe('EntryView', () => {
         expect(screen.getByRole('img', { name: 'No' })).toBeTruthy();
     });
 
+    it('draws the icon that its value names when it maps no icons', async () => {
+        render(
+            <EntryView component={{ component: 'IconEntry', name: 'icon', label: 'Icon' }} value="graduation-cap" />,
+        );
+        expect(await screen.findByRole('img', { name: 'Graduation cap' })).toBeTruthy();
+    });
+
     it('shows a map as a table of keys and values', () => {
         render(
             <EntryView

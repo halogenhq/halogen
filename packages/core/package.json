@@ -133,6 +133,11 @@
             "types": "./dist/sortable.d.ts",
             "import": "./dist/sortable.js"
         },
+        "./icon-grid": {
+            "@halogenhq/source": "./src/icon-grid.ts",
+            "types": "./dist/icon-grid.d.ts",
+            "import": "./dist/icon-grid.js"
+        },
         "./stepper": {
             "@halogenhq/source": "./src/stepper.ts",
             "types": "./dist/stepper.d.ts",

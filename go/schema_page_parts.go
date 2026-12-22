@@ -247,17 +247,15 @@ func (pg *schemaPage) options(p *panel, r *web.Request) *web.Response {
 	}
 	field := r.PathValue("field")
 	owner, _, _ := strings.Cut(field, ".")
-	for path, input := range optionFields(pg.inputs) {
-		if path != field {
-			continue
-		}
-		if operation == schema.OperationView || !reach.isShown(owner) || !reach.isWritable(owner) {
-			return web.Abort(http.StatusForbidden)
-		}
-		return p.selectOptions(r, input)
+	input, ok := fieldAt(pg.inputs, field)
+	if !ok {
+		return web.Abort(http.StatusNotFound)
+	}
+	if operation == schema.OperationView || !reach.isShown(owner) || !reach.isWritable(owner) {
+		return web.Abort(http.StatusForbidden)
 	}
 
-	return web.Abort(http.StatusNotFound)
+	return p.inputOptions(r, input)
 }
 
 func (pg *schemaPage) reach(ctx context.Context, operation schema.Operation) (reach, error) {

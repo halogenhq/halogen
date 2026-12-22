@@ -58,6 +58,11 @@ pub trait ColumnSpec: Send + Sync + 'static {
         false
     }
 
+    /// Whether the column's value names the icon that its cells show, as an icon picker stores it.
+    fn names_icon(&self) -> bool {
+        false
+    }
+
     /// Renders `value`, the record's value of the column, as the row carries it, such as a Markdown
     /// column's text as sanitized HTML.
     fn render_value(&self, _value: &mut Value) {}

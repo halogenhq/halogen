@@ -13,7 +13,8 @@ use crate::table::{Aggregated, Column, ColumnSpec, Count, Joined, Stored, Summar
 
 /// Shows a column's value as an icon. `V` is the column's value type: a `bool` column shows a check
 /// or a cross with [`boolean`](Self::boolean), and any other column the icon that
-/// [`icons`](Self::icons) names for its value.
+/// [`icons`](Self::icons) gives its value, or without `icons`, the icon that the value names, as an
+/// [`IconPicker`](crate::form::IconPicker) stores it.
 ///
 /// `S` is where the value comes from: [`Stored`], a model column, as in [`new`](IconColumn::new);
 /// [`Listed`], the items of a model column's list, as in [`list`](IconColumn::list), whose type `V`
@@ -24,6 +25,7 @@ use crate::table::{Aggregated, Column, ColumnSpec, Count, Joined, Stored, Summar
 ///
 /// ```ignore
 /// IconColumn::new(Post::published).boolean()
+/// IconColumn::new(Category::icon)
 /// IconColumn::new(Post::status).icons([(Status::Draft, Icon::Pencil), (Status::Published, Icon::Check)])
 /// IconColumn::list(Meetup::audiences).icons([(Audience::Students, Icon::GraduationCap)]).size(IconSize::Small)
 /// IconColumn::exists(Meetup::agenda_items).label("Agenda")
@@ -383,6 +385,10 @@ impl ColumnSpec for IconColumnSpec {
 
     fn has_cell_icons(&self) -> bool {
         self.cells.has_icons()
+    }
+
+    fn names_icon(&self) -> bool {
+        !self.builtin.boolean && self.builtin.icons.is_empty()
     }
 
     fn summaries(&self) -> &[Summary] {

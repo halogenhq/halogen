@@ -1,0 +1,80 @@
+{
+    "description": "What a search finds among the icons that a picker offers, in the order that it offers them.",
+    "icons": [
+        "custom:phosphor-icons-house",
+        "custom:phosphor-icons-tag",
+        "badge-check",
+        "house",
+        "house-plus",
+        "lightbulb",
+        "newspaper",
+        "price-tag",
+        "tag",
+        "tags",
+        "vintage-radio",
+        "warehouse"
+    ],
+    "cases": [
+        {
+            "description": "no search finds every icon in its place",
+            "search": "",
+            "finds": [
+                "custom:phosphor-icons-house",
+                "custom:phosphor-icons-tag",
+                "badge-check",
+                "house",
+                "house-plus",
+                "lightbulb",
+                "newspaper",
+                "price-tag",
+                "tag",
+                "tags",
+                "vintage-radio",
+                "warehouse"
+            ]
+        },
+        {
+            "description": "the whole name comes first, then the names that start with it, then a word's start, then any part",
+            "search": "tag",
+            "finds": [
+                "tag",
+                "tags",
+                "custom:phosphor-icons-tag",
+                "price-tag",
+                "vintage-radio"
+            ]
+        },
+        {
+            "description": "each word is somewhere in the name, in any order",
+            "search": "plus house",
+            "finds": [
+                "house-plus"
+            ]
+        },
+        {
+            "description": "a hyphen parts words as a space does, and case makes no difference",
+            "search": " House-Plus ",
+            "finds": [
+                "house-plus"
+            ]
+        },
+        {
+            "description": "a set's ID is part of its icons' names, and custom: isn't",
+            "search": "phosphor",
+            "finds": [
+                "custom:phosphor-icons-house",
+                "custom:phosphor-icons-tag"
+            ]
+        },
+        {
+            "description": "custom: finds nothing",
+            "search": "custom",
+            "finds": []
+        },
+        {
+            "description": "a word that no name holds finds nothing",
+            "search": "tag zebra",
+            "finds": []
+        }
+    ]
+}

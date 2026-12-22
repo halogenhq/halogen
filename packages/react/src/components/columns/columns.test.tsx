@@ -405,6 +405,14 @@ describe('IconColumnCell', () => {
         );
     });
 
+    it('draws the icon that its value names when it maps no icons, and leaves a value without one blank', async () => {
+        render(<IconColumnCell column={base} value="graduation-cap" record={{}} />);
+        expect(await screen.findByRole('img', { name: 'Graduation cap' })).toBeTruthy();
+        cleanup();
+        render(<IconColumnCell column={icons} value="graduation-cap" record={{}} />);
+        expect(screen.queryByRole('img'), 'the mapping has no icon for it').toBeNull();
+    });
+
     it('draws false as a gray cross, and true as a success check, unless the column names their colors', () => {
         const color = (column: Partial<IconColumn>, value: boolean) => {
             render(<IconColumnCell column={{ ...base, boolean: true, ...column }} value={value} record={{}} />);

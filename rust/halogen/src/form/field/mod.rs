@@ -109,6 +109,7 @@ pub struct Field {
     editable_for: Option<FieldAbility>,
     options_from: Option<OptionsFrom>,
     search_options: Option<SearchOptions>,
+    icons: Option<Vec<Icon>>,
     relationship: Option<RecordOptions>,
     morph: Option<MorphOptions>,
     upload: Option<Upload>,
@@ -197,6 +198,7 @@ impl Field {
             editable_for: None,
             options_from: None,
             search_options: None,
+            icons: None,
             relationship: None,
             morph: None,
             upload: None,
@@ -580,7 +582,8 @@ impl Field {
             && (self.rules.offers_no_empty_text()
                 || self.relationship().is_some()
                 || self.options_from().is_some()
-                || self.search_options().is_some())
+                || self.search_options().is_some()
+                || self.icons.is_some())
     }
 
     fn clean(&self, value: Value) -> Value {
@@ -1220,6 +1223,31 @@ impl Field {
             || self.morph.is_some()
             || self.options_from.is_some()
             || self.search_options.is_some()
+            || self.icons.is_some()
+    }
+
+    // Whether what the field holds has labels, or an icon's drawing, that its page preloads.
+    pub(crate) fn has_option_labels(&self) -> bool {
+        self.related_models().next().is_some() || self.search_options.is_some() || self.icons.is_some()
+    }
+
+    /// The icons that an icon picker offers, empty for all of the panel's.
+    pub(crate) fn icons(&self) -> Option<&[Icon]> {
+        self.icons.as_deref()
+    }
+
+    /// What `value`, a default, chooses that isn't among the options or the icons that the field offers.
+    pub(crate) fn unoffered(&self, value: &Value) -> Option<String> {
+        let Some(icons) = self.icons().filter(|icons| !icons.is_empty()) else {
+            return self.rules.unoffered(value);
+        };
+        let name = value.as_str()?;
+        let is_offered = |icon: &Icon| serde_json::to_value(icon).is_ok_and(|icon| icon == name);
+        (!icons.iter().any(is_offered)).then(|| name.to_owned())
+    }
+
+    pub(crate) fn set_icons(&mut self, icons: Vec<Icon>) {
+        self.icons = Some(icons);
     }
 
     pub(crate) fn upload(&self) -> Option<&Upload> {

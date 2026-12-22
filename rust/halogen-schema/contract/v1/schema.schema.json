@@ -1302,6 +1302,27 @@
                     "unevaluatedProperties": false
                 },
                 {
+                    "description": "An `IconPicker`.",
+                    "type": "object",
+                    "allOf": [
+                        {
+                            "type": "object",
+                            "properties": {
+                                "component": {
+                                    "const": "IconPicker"
+                                }
+                            },
+                            "required": [
+                                "component"
+                            ]
+                        },
+                        {
+                            "$ref": "#/$defs/IconPicker"
+                        }
+                    ],
+                    "unevaluatedProperties": false
+                },
+                {
                     "description": "A `TimePicker`.",
                     "type": "object",
                     "allOf": [
@@ -2076,6 +2097,7 @@
                 "TagsInput",
                 "KeyValue",
                 "ColorPicker",
+                "IconPicker",
                 "TimePicker",
                 "CheckboxList",
                 "Fieldset",
@@ -4111,6 +4133,10 @@
         "EntryStates": {
             "description": "What a record's entries show: their values, and the URLs that those with one link to, by entry\nname. A lazy section of an infolist loads its entries' states as one prop.",
             "properties": {
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the icons that the values of the icon entries name. Absent without one, and in the items of a repeated entry."
+                },
                 "urls": {
                     "additionalProperties": {
                         "type": "string"
@@ -5653,7 +5679,7 @@
             ]
         },
         "IconColumn": {
-            "description": "A column that shows its value as an icon: a check or a cross for a `bool`, or the icon that\n`icons` names for the value.",
+            "description": "A column that shows its value as an icon: a check or a cross for a `bool`, the icon that\n`icons` names for the value, or without `icons`, the icon that the value itself names.",
             "type": "object",
             "allOf": [
                 {
@@ -5731,7 +5757,7 @@
             ]
         },
         "IconEntry": {
-            "description": "An entry that shows its value as an icon, as an `IconColumn` does: a check\nor a cross for a `bool`, or the icon that `icons` names for the value.",
+            "description": "An entry that shows its value as an icon, as an `IconColumn` does: a check\nor a cross for a `bool`, the icon that `icons` names for the value, or without `icons`, the icon that\nthe value itself names.",
             "type": "object",
             "allOf": [
                 {
@@ -5791,6 +5817,57 @@
                         },
                         "wrap": {
                             "description": "Whether the icons of a list wrap onto more lines, rather than staying on one.",
+                            "type": "boolean"
+                        }
+                    }
+                }
+            ]
+        },
+        "IconOptions": {
+            "description": "The icons that an `IconPicker` finds for a search, which the field-options endpoint answers a page\nat a time.",
+            "type": "object",
+            "properties": {
+                "hasMore": {
+                    "description": "Whether another page follows.",
+                    "type": "boolean"
+                },
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the icons."
+                },
+                "icons": {
+                    "description": "The icons, the closest matches first.",
+                    "items": {
+                        "$ref": "./icons.schema.json#/$defs/Icon"
+                    },
+                    "type": "array"
+                },
+                "total": {
+                    "description": "How many icons the search finds over every page.",
+                    "type": "integer",
+                    "minimum": 0
+                }
+            },
+            "required": [
+                "icons",
+                "iconNodes",
+                "total",
+                "hasMore"
+            ],
+            "additionalProperties": false
+        },
+        "IconPicker": {
+            "description": "An input that picks one of the panel's icons by its drawing. The wire carries the icon's name, as\n`Icon` spells it, and the field-options endpoint finds the icons.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "#/$defs/FieldBase"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "nullable": {
+                            "description": "Whether the column takes `null`, which a button clears the icon to.",
                             "type": "boolean"
                         }
                     }
@@ -6998,9 +7075,13 @@
                         "$ref": "#/$defs/SelectOption"
                     },
                     "type": "array"
+                },
+                {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the icons that an `IconPicker` holds, in a list's items across the items."
                 }
             ],
-            "description": "What a relationship field has chosen: a record's label, or as options, a `belongs_to_many`\nfield's records, or the records that a select in a list's items chose across the items, those of a\npolymorphic relation with their type as `parent`."
+            "description": "What a relationship field has chosen: a record's label, or as options, a `belongs_to_many`\nfield's records, or the records that a select in a list's items chose across the items, those of a\npolymorphic relation with their type as `parent`. An icon picker's is its icon's drawing."
         },
         "OptionLabels": {
             "additionalProperties": {

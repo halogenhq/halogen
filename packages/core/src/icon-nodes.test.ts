@@ -1,6 +1,6 @@
 import { http } from '@inertiajs/core';
 import { describe, expect, it, vi } from 'vitest';
-import { iconNode, keepIconNodes, keepPageIconNodes } from './icon-nodes';
+import { iconLabel, iconNode, keepIconNodes, keepPageIconNodes } from './icon-nodes';
 import { requestJson } from './writes';
 
 const drawing = (d: string) => [['path', { d }]];
@@ -34,6 +34,21 @@ describe('the drawings of a response', () => {
         expect(iconNode('folder')).toEqual(drawing('folder'));
     });
 
+    it("come with the icons that a record holds: its form's, its entries' and those of a lazy section", () => {
+        keepPageIconNodes({
+            optionLabels: {
+                parent_id: 'News',
+                author_id: [{ value: '1', label: 'Mia' }],
+                icon: { mic: drawing('mic') },
+            },
+            lazyEntries: { venue: { values: {}, iconNodes: { map: drawing('map') } } },
+            recordModal: { optionLabels: { icon: { radio: drawing('radio') } } },
+        });
+        keepIconNodes({ content: { optionLabels: { icon: { cat: drawing('cat') } } } });
+        keepIconNodes({ states: { values: {}, iconNodes: { dog: drawing('dog') } } });
+        for (const name of ['mic', 'map', 'radio', 'cat', 'dog']) expect(iconNode(name), name).toEqual(drawing(name));
+    });
+
     it("keep an icon set's drawing by its custom name", () => {
         keepPageIconNodes({ panel: { iconNodes: { 'custom:forge-icons-anvil': drawing('anvil') } } });
         expect(iconNode('custom:forge-icons-anvil')).toEqual(drawing('anvil'));
@@ -54,5 +69,15 @@ describe('the drawings of a response', () => {
         await requestJson({ method: 'get', url: '/admin/posts/1/record-view' });
         expect(iconNode('map')).toEqual(drawing('map'));
         vi.restoreAllMocks();
+    });
+});
+
+describe('iconLabel', () => {
+    it.each([
+        ['mic', 'Mic'],
+        ['graduation-cap', 'Graduation cap'],
+        ['custom:forge-icons-anvil', 'Forge icons anvil'],
+    ])('names %s in words', (name, label) => {
+        expect(iconLabel(name)).toBe(label);
     });
 });

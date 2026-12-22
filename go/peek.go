@@ -119,6 +119,8 @@ func (r *resource) peekAt(ctx context.Context, record any, chosen []string) (sch
 		}
 		kept := func(name string) bool { return !lazy[name] }
 
+		peek.States.IconNodes = shown.icons
+
 		return peek, addPeekStates(&peek.States, shown.values, shown.urls, kept)
 	}
 	entries := map[string]schema.Component{}
@@ -149,6 +151,7 @@ func (r *resource) peekAt(ctx context.Context, record any, chosen []string) (sch
 			return peek, err
 		}
 	}
+	peek.States.IconNodes = icons.OfRecord(r.resolved.entries.infolist.Icons, peek.States.Values)
 
 	return peek, nil
 }

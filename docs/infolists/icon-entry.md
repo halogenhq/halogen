@@ -31,6 +31,8 @@ These entries share the options in [Entry basics](entry-basics.md).
 | Size | `size` | `Size` | Changes the default large icon. |
 | Wrapping | `wrap` | `Wrap` | Allows a list to span lines. |
 
+A text value without a mapping names its own icon, as an [icon picker](../forms/slider.md#icon-picker) stores it.
+
 ### Distinguish flags from statuses
 
 Use boolean options on flags.

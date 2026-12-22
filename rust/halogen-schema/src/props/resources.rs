@@ -858,7 +858,8 @@ impl OptionLabels {
 
 /// What a relationship field has chosen: a record's label, or as options, a `belongs_to_many`
 /// field's records, or the records that a select in a list's items chose across the items, those of a
-/// polymorphic relation with their type as `parent`.
+/// polymorphic relation with their type as `parent`. For an icon picker, the drawings of the icons
+/// that it holds.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum OptionLabel {
@@ -866,6 +867,8 @@ pub enum OptionLabel {
     Label(String),
     /// The chosen records, as options.
     Options(Vec<SelectOption>),
+    /// The drawings of the icons that an icon picker holds.
+    Icons(IconNodes),
 }
 
 /// What the modal of a simple resource's list starts from: blank, for a create, with the labels of

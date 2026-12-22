@@ -28,6 +28,7 @@ export const BUILTINS = [
     'TagsInput',
     'KeyValue',
     'ColorPicker',
+    'IconPicker',
     'TimePicker',
     'CheckboxList',
     'Fieldset',

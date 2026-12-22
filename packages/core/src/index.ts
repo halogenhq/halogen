@@ -103,7 +103,7 @@ export {
     chosenOptionLabel,
     siblingChoices,
 } from './form-values';
-export { iconNode, keepIconNodes, keepPageIconNodes } from './icon-nodes';
+export { iconLabel, iconNode, keepIconNodes, keepPageIconNodes } from './icon-nodes';
 export { loginLabel, frameDraft } from './login';
 export { formatMoney, parseMoney, formatPattern } from './mask';
 export { isMember } from './member';

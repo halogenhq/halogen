@@ -45,6 +45,12 @@ type Form struct {
 	StepHooks []StepHook
 }
 
+// Icons is what an icon picker offers: Only's icons, or without them every
+// icon of the panel's sets and Lucide.
+type Icons struct {
+	Only []schema.Icon
+}
+
 // OneColumn lays the form out in one column, as a guest page's card does,
 // unless it sets its own.
 func (f *Form) OneColumn() {
@@ -192,6 +198,9 @@ type Input struct {
 	// relationship's are of the records of base, the related model's query
 	// that the user on ctx reaches, and any other select ignores base.
 	OptionLabels func(ctx context.Context, base rows.Rows, values []string) ([]schema.SelectOption, error)
+	// Icons, when set, makes the field an icon picker, whose icons the
+	// field-options endpoint finds.
+	Icons *Icons
 	// SearchResults is whether a select's Options are what the server finds
 	// as the user types, of no relationship, whose OptionLabels a write's
 	// chosen values must be among.

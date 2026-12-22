@@ -26,16 +26,17 @@ type section struct {
 	name   string
 	parent string
 	color  string
+	icon   string
 }
 
 var categories = []section{
-	{"News", "", "#1d4ed8"},
-	{"Releases", "News", "#0891b2"},
-	{"Industry", "News", "#7c3aed"},
-	{"Tutorials", "", "#16a34a"},
-	{"Databases", "Tutorials", "#0d9488"},
-	{"Web", "Tutorials", "#ea580c"},
-	{"Opinion", "", "#db2777"},
+	{"News", "", "#1d4ed8", "newspaper"},
+	{"Releases", "News", "#0891b2", "package"},
+	{"Industry", "News", "#7c3aed", "factory"},
+	{"Tutorials", "", "#16a34a", "graduation-cap"},
+	{"Databases", "Tutorials", "#0d9488", "database"},
+	{"Web", "Tutorials", "#ea580c", "globe"},
+	{"Opinion", "", "#db2777", "megaphone"},
 }
 
 type tag struct {
@@ -81,10 +82,10 @@ var subjects = []subject{
 }
 
 var anvilCategories = []section{
-	{"News", "", "#c2410c"},
-	{"Boards", "", "#4d7c0f"},
-	{"Teardowns", "Boards", "#a16207"},
-	{"Firmware", "", "#0369a1"},
+	{"News", "", "#c2410c", "newspaper"},
+	{"Boards", "", "#4d7c0f", "circuit-board"},
+	{"Teardowns", "Boards", "#a16207", "wrench"},
+	{"Firmware", "", "#0369a1", "cpu"},
 }
 
 var anvilTags = []tag{
@@ -366,6 +367,7 @@ func createSections(ctx context.Context, publication int64, sections []section) 
 			Name:          s.name,
 			Slug:          models.Slug(s.name),
 			Color:         &s.color,
+			Icon:          &s.icon,
 			Position:      int32(i + 1),
 		}
 		if parent, ok := ids[s.parent]; ok {

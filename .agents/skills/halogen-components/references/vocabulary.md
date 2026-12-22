@@ -244,6 +244,7 @@ Follow [the contract](../../../../contract/README.md) for booleans. Write the se
 | Filter added by a plugin | `ResourceAdditions::add_filter` takes a `PanelFilter` | `AddFilter` takes the result of `halogen.NewPanelFilter` |
 | Panel filter choices | `PanelFilter::options` or `search_results_with` and `option_labels_with`. `multiple` and `always_visible` control selection and visibility | `Options` or `SearchResultsFunc` and `OptionLabelsFunc`, with `Multiple` and `AlwaysVisible` |
 | Named access checks | `Panel::authorize_with` registers the grant hook. `PanelAbility` describes what each check guards | `AuthorizeFunc` and `PanelAbility`. `Abilities(ctx)` reads labels in the caller's locale |
+| Icon picker | `IconPicker` over a text column, which holds the icon's name. `only` narrows its icons. An `IconColumn` or `IconEntry` without `icons` or `boolean` draws the name | `form.NewIconPicker`, with `Only` |
 | Icon set | `Panel::icon_set::<S>()` adds an `IconSet`. `Panel::icons` assigns aliases | `Panel.IconSet` takes `halogen.NewIconSet(id, drawings)`. `Icons` assigns aliases |
 | Assistant and storage | `Panel::assistant`, `conversations::<C>()` and `screens::<S>()` | `Assistant`, `Conversations` and `Screens` with `assistant.New`, `assistant.NewConversations` and `assistant.NewScreens` |
 | Provider and prompts | `provider` or `provider_with`, `instructions`, `suggestions` or `suggestions_with` | `Provider` or `ProviderFunc`, `Instructions`, `Suggestions` or `SuggestionsFunc` |

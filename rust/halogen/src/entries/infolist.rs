@@ -15,6 +15,7 @@ use crate::action::ActionsSpec;
 use crate::dev_mcp::ComponentAbility;
 use crate::form::field::FieldAbility;
 use crate::form::{IntoComponents, Shown, positions, tuples};
+use crate::icon_nodes;
 use crate::model_column::RelationValue;
 use crate::panel::AbilityList;
 use crate::panel_user::PanelUser;
@@ -340,6 +341,31 @@ impl InfolistAccess {
 
 fn entries_of(components: &[Box<dyn InfolistComponentSpec>]) -> impl Iterator<Item = InfolistEntry<'_>> {
     components.iter().flat_map(|component| component.entries())
+}
+
+// The items of a repeatable entry hold their own values, by entry name.
+fn named_icons<'v>(
+    components: &[Box<dyn InfolistComponentSpec>],
+    values: &'v Map<String, Value>,
+    names: &mut Vec<&'v str>,
+) {
+    for shown in entries_of(components) {
+        let Some(value) = values.get(shown.entry.base().name()) else {
+            continue;
+        };
+        if shown.entry.names_icon() {
+            names.extend(icon_nodes::names_in(value));
+        }
+        let items = shown.entry.items();
+        if items.is_empty() {
+            continue;
+        }
+        for item in value.as_array().into_iter().flatten() {
+            if let Some(values) = item.get("values").and_then(Value::as_object) {
+                named_icons(items, values, names);
+            }
+        }
+    }
 }
 
 fn layouts_of(components: &[Box<dyn InfolistComponentSpec>]) -> impl Iterator<Item = InfolistLayout<'_>> {
@@ -879,6 +905,13 @@ impl InfolistSpec {
             || self.all_entries().any(|shown| shown.entry.base().has_record_check())
     }
 
+    /// The drawings of the icons that `values`, a record's by entry name, name in the icon entries.
+    pub(crate) fn value_icons(&self, values: &Map<String, Value>) -> schema::IconNodes {
+        let mut names = Vec::new();
+        named_icons(&self.components, values, &mut names);
+        icon_nodes::of_names(names)
+    }
+
     pub(crate) fn all_entries(&self) -> impl Iterator<Item = InfolistEntry<'_>> {
         entries_of(&self.components)
     }
@@ -902,6 +935,7 @@ impl InfolistSpec {
         let mut states = entry_states(entries.iter().copied(), Operation::View, record, attributes, access)?;
         translate_states(entries.iter().copied(), record, &mut states).await?;
         resolve_states(entries, &mut states).await?;
+        states.icon_nodes = self.value_icons(&states.values);
         Ok(states)
     }
 }

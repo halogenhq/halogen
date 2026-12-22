@@ -1,6 +1,6 @@
 use halogen::action::{ActionGroup, Actions, ClientAction, DeleteAction, EditAction, UrlAction, ViewAction};
-use halogen::form::{ColorPicker, Derive, Form, RuleKind, Select, TextInput};
-use halogen::table::{ColorColumn, SortDirection, SparklineColumn, Table, TextColumn};
+use halogen::form::{ColorPicker, Derive, Form, IconPicker, RuleKind, Select, TextInput};
+use halogen::table::{ColorColumn, IconColumn, SortDirection, SparklineColumn, Table, TextColumn};
 use halogen::widgets::Interval;
 use halogen::{Icon, ResourcePage, SubNavigation};
 
@@ -68,17 +68,19 @@ impl halogen::ResourceHooks for CategoryResource {
                     "#1d4ed8", "#0891b2", "#7c3aed", "#16a34a", "#0d9488", "#ea580c", "#db2777",
                 ])
                 .helper_text(Newsroom::CategoryColorHelp),
+            IconPicker::new(Category::icon).helper_text(Newsroom::CategoryIconHelp),
         ))
     }
 
-    /// The section's accent shows as its swatch, and a designer copies it into the website's theme.
+    /// The section's icon leads its row, as in the website's menu. Its accent shows as its swatch, and a designer copies it into the website's theme.
     /// The magazine has a handful of sections, so the list shows them all on one page, and the
     /// browser sorts and searches them without asking the server. An editor sees which sections went
-    /// quiet in the last twelve weeks. The list keeps the order of the
-    /// website's menu, which the editors change by dragging a section's row.
+    /// quiet in the last twelve weeks. The list keeps the menu's order, which the editors change by
+    /// dragging a section's row.
     fn table(table: Table<Category>) -> Table<Category> {
         table
             .columns((
+                IconColumn::new(Category::icon),
                 TextColumn::new(Category::name).sortable().searchable(),
                 TextColumn::new(Category::slug),
                 ColorColumn::new(Category::color)

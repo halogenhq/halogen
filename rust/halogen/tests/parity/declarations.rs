@@ -19,10 +19,11 @@ use halogen::entries::{
 use halogen::form::FormState;
 use halogen::form::{
     AiAccess, Builder, Callout, Checkbox, CheckboxList, CodeEditor, ColorPicker, DatePicker, DateRangePicker,
-    DateTimePicker, Derive, EmptyState, FileUpload, Flex, Form, FusedGroup, Grid, Group, Hidden, KeyValue, Language,
-    MarkdownEditor, MarkdownEditorTool, MorphToSelect, MorphToSelectType, OneTimeCodeInput, Operation, Radio, Repeater,
-    RichEditor, RichEditorNode, RichEditorTool, Section, Select, Slider, Slot, Step, Tab, Tabs, TagsInput, Text,
-    TextInput, Textarea, TimePicker, Toggle, ToggleButtons, ToolbarButtonGroup, ToolbarItem, Wizard, field, prime,
+    DateTimePicker, Derive, EmptyState, FileUpload, Flex, Form, FusedGroup, Grid, Group, Hidden, IconPicker, KeyValue,
+    Language, MarkdownEditor, MarkdownEditorTool, MorphToSelect, MorphToSelectType, OneTimeCodeInput, Operation, Radio,
+    Repeater, RichEditor, RichEditorNode, RichEditorTool, Section, Select, Slider, Slot, Step, Tab, Tabs, TagsInput,
+    Text, TextInput, Textarea, TimePicker, Toggle, ToggleButtons, ToolbarButtonGroup, ToolbarItem, Wizard, field,
+    prime,
 };
 use halogen::form::{
     AspectRatio, Autocapitalize, ColorFormat, GridDirection, ImageDimensions, Money, PanelLayout, Pattern, SplitKey,
@@ -108,6 +109,7 @@ support::model!(Post {
     position: i32,
     fee: Option<f64>,
     accent_color: Option<String>,
+    icon: Option<String>,
     tags: Json<Vec<String>>,
     keywords: Option<String>,
     sources: Json<BTreeMap<String, String>>,
@@ -848,6 +850,25 @@ fn key_value() -> Vec<Built> {
                     .reorderable_with_buttons(),))
                 .to_schema(),
         ),
+    ]
+}
+
+fn icon_picker() -> Vec<Built> {
+    let picker = || {
+        Built::form(
+            Form::<Post>::new()
+                .components((IconPicker::new(Post::icon),))
+                .to_schema(),
+        )
+    };
+    vec![
+        Built::form(
+            Form::<Post>::new()
+                .components((IconPicker::new(Post::icon).default(Icon::Newspaper),))
+                .to_schema(),
+        ),
+        picker(),
+        picker(),
     ]
 }
 
@@ -3411,6 +3432,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("tags-input", tags_input),
         ("key-value", key_value),
         ("color-picker", color_picker),
+        ("icon-picker", icon_picker),
         ("text-details", text_details),
         ("money-input", money_input),
         ("choice-details", choice_details),

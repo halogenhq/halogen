@@ -68,6 +68,7 @@ import (
 	selects "shop/docs/forms/select/admin"
 	slider "shop/docs/forms/slider/admin"
 	colorpicker "shop/docs/forms/slider/color-picker/admin"
+	iconpicker "shop/docs/forms/slider/icon-picker/admin"
 	tagsinput "shop/docs/forms/tags-input/admin"
 	keyvalue "shop/docs/forms/tags-input/key-value/admin"
 	textinput "shop/docs/forms/text-input/admin"
@@ -225,6 +226,7 @@ var scenes = map[string]func() resource{
 	"forms/toggle/checkbox-3":              order(checkbox.WrappedByDefault),
 	"forms/slider/color-picker-1":          func() resource { return colorpicker.Categories() },
 	"forms/slider/color-picker-5":          category(colorpicker.BlueAccent),
+	"forms/slider/icon-picker-1":           func() resource { return iconpicker.Categories() },
 	"forms/text-input/textarea-1":          func() resource { return textarea.Orders() },
 	"forms/text-input/textarea-3":          order(textarea.FiveLines),
 	"forms/text-input/textarea-5":          order(textarea.NarrowNotes),

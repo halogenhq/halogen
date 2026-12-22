@@ -466,7 +466,7 @@ fn initial_value(field: &Value, value: Option<&Value>) -> Option<Value> {
             _ => Value::Null,
         },
         Some("TextInput") if field["type"] == "password" => text_value(field, String::new()),
-        Some("TextInput" | "Textarea" | "ColorPicker" | "OneTimeCodeInput") => text_value(field, text()),
+        Some("TextInput" | "Textarea" | "ColorPicker" | "IconPicker" | "OneTimeCodeInput") => text_value(field, text()),
         Some("Select" | "ToggleButtons") if multiple => list(),
         Some("Select" | "Radio" | "ToggleButtons" | "TreeSelect") => choice(),
         Some("Toggle" | "Checkbox") => Value::Bool(json == true),

@@ -116,7 +116,7 @@ func TestAColumnRefusesAFormatThatItsColumnCantShow(t *testing.T) {
 			"whose type is string, shows yes or no",
 		},
 		"an icon column without icons": {
-			func(s *story) *table.Table { return table.New(table.NewIconColumn(&s.Status)) },
+			func(s *story) *table.Table { return table.New(table.NewIconColumn(&s.ID)) },
 			"shows no icon",
 		},
 		"a ternary filter of a required text": {

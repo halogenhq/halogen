@@ -276,6 +276,7 @@
     "categories.name_taken": "Một chuyên mục cấp cao nhất đã có :attribute này.",
     "categories.parent": "Chuyên mục cha",
     "categories.color_help": "Màu nhấn của chuyên mục trên trang web.",
+    "categories.icon_help": "Hiện bên cạnh chuyên mục trong menu của trang web.",
     "categories.accent": "Màu nhấn",
     "categories.posts": "Bài viết",
     "categories.posts_per_week": "Bài viết mỗi tuần",

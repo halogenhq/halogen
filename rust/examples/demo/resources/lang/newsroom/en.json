@@ -279,6 +279,7 @@
     "categories.name_taken": "A top-level category already has this :attribute.",
     "categories.parent": "Parent",
     "categories.color_help": "The section's accent on the website.",
+    "categories.icon_help": "Shown beside the section in the website's menu.",
     "categories.accent": "Accent",
     "categories.posts": "Posts",
     "categories.posts_per_week": "Posts per week",

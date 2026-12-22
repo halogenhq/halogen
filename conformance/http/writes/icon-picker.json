@@ -1,0 +1,354 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor picks a section's icon among those that the panel's icon sets and Lucide draw. The search answers the closest names first, with their drawings, a page at a time, and a page past the last holds none. The section's modal draws the icon that it holds, and the list the icon that each section names. An unknown name is refused, a known one is saved, and an empty one clears it. A contributor, who may not see the sections, may not search for one.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/categories/fields/icon/options",
+                "query": {
+                    "search": "graduation"
+                },
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "icons": [
+                        "graduation-cap"
+                    ],
+                    "iconNodes": {
+                        "graduation-cap": [
+                            [
+                                "path",
+                                {
+                                    "d": "M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"
+                                }
+                            ],
+                            [
+                                "path",
+                                {
+                                    "d": "M22 10v6"
+                                }
+                            ],
+                            [
+                                "path",
+                                {
+                                    "d": "M6 12.5V16a6 3 0 0 0 12 0v-3.5"
+                                }
+                            ]
+                        ]
+                    },
+                    "total": 1,
+                    "hasMore": false
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/categories/fields/icon/options",
+                "query": {
+                    "search": "no-icon-has-this-name"
+                },
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "icons": [],
+                    "iconNodes": {},
+                    "total": 0,
+                    "hasMore": false
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/categories/fields/icon/options",
+                "query": {
+                    "page": "1000"
+                },
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "icons": [],
+                    "iconNodes": {},
+                    "total": "$any",
+                    "hasMore": false
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/categories/fields/icon/options",
+                "query": {
+                    "search": "graduation"
+                },
+                "headers": {
+                    "Accept": "application/json"
+                },
+                "persona": "contributor"
+            },
+            "response": {
+                "status": 403
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/categories"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "slug": "tutorials",
+                                    "icon": "graduation-cap",
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "recordIconNodes": {
+                        "graduation-cap": [
+                            [
+                                "path",
+                                {
+                                    "d": "M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"
+                                }
+                            ],
+                            [
+                                "path",
+                                {
+                                    "d": "M22 10v6"
+                                }
+                            ],
+                            [
+                                "path",
+                                {
+                                    "d": "M6 12.5V16a6 3 0 0 0 12 0v-3.5"
+                                }
+                            ]
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/categories",
+                "query": {
+                    "edit": "tutorials"
+                },
+                "inertia": true,
+                "partial": {
+                    "component": "Halogen/Resources/Index",
+                    "only": [
+                        "recordModal"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "recordModal": {
+                        "record": {
+                            "icon": "graduation-cap",
+                            "$etc": true
+                        },
+                        "optionLabels": {
+                            "icon": {
+                                "graduation-cap": [
+                                    [
+                                        "path",
+                                        {
+                                            "d": "M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"
+                                        }
+                                    ],
+                                    [
+                                        "path",
+                                        {
+                                            "d": "M22 10v6"
+                                        }
+                                    ],
+                                    [
+                                        "path",
+                                        {
+                                            "d": "M6 12.5V16a6 3 0 0 0 12 0v-3.5"
+                                        }
+                                    ]
+                                ]
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/categories/news",
+                "headers": {
+                    "Accept": "application/json"
+                },
+                "json": {
+                    "name": "News",
+                    "slug": "news",
+                    "parent_id": null,
+                    "color": "#1d4ed8",
+                    "icon": "no-icon-has-this-name"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "icon": [
+                            "Biểu tượng đã chọn không hợp lệ."
+                        ]
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/categories/news",
+                "headers": {
+                    "Accept": "application/json"
+                },
+                "json": {
+                    "name": "News",
+                    "slug": "news",
+                    "parent_id": null,
+                    "color": "#1d4ed8",
+                    "icon": "custom:phosphor-icons-nothing"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "icon": [
+                            "Biểu tượng đã chọn không hợp lệ."
+                        ]
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/categories/news",
+                "inertia": true,
+                "from": "/admin/forge/categories",
+                "json": {
+                    "name": "News",
+                    "slug": "news",
+                    "parent_id": null,
+                    "color": "#1d4ed8",
+                    "icon": "radio"
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge/categories"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/categories"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "slug": "news",
+                                    "icon": "radio",
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/categories/news",
+                "inertia": true,
+                "from": "/admin/forge/categories",
+                "json": {
+                    "name": "News",
+                    "slug": "news",
+                    "parent_id": null,
+                    "color": "#1d4ed8",
+                    "icon": null
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge/categories"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/categories"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "slug": "news",
+                                    "icon": null,
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

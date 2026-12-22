@@ -7333,8 +7333,8 @@ export type TextColumn = ColumnBase &
         withoutClick?: boolean;
     };
 /**
- * A column that shows its value as an icon: a check or a cross for a `bool`, or the icon that
- * `icons` names for the value.
+ * A column that shows its value as an icon: a check or a cross for a `bool`, the icon that
+ * `icons` names for the value, or without `icons`, the icon that the value itself names.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "IconColumn".
@@ -7718,6 +7718,9 @@ export type BuiltinComponent =
     | ({
           component: 'ColorPicker';
       } & ColorPicker)
+    | ({
+          component: 'IconPicker';
+      } & IconPicker)
     | ({
           component: 'TimePicker';
       } & TimePicker)
@@ -8640,6 +8643,19 @@ export type ColorPicker = FieldBase & {
     swatches?: string[];
 };
 /**
+ * An input that picks one of the panel's icons by its drawing. The wire carries the icon's name, as
+ * `Icon` spells it, and the field-options endpoint finds the icons.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "IconPicker".
+ */
+export type IconPicker = FieldBase & {
+    /**
+     * Whether the column takes `null`, which a button clears the icon to.
+     */
+    nullable?: boolean;
+};
+/**
  * A time of day input: a time input of segments for the hours, the minutes and the seconds, a list
  * of the times its steps allow, or with `native`, the browser's own input. The wire carries the time
  * as `HH:MM:SS`, or `HH:MM` without seconds, which no time zone shifts. An empty input sends `null`.
@@ -9165,7 +9181,8 @@ export type FileUpload = FieldBase & {
 };
 /**
  * An entry that shows its value as an icon, as an `IconColumn` does: a check
- * or a cross for a `bool`, or the icon that `icons` names for the value.
+ * or a cross for a `bool`, the icon that `icons` names for the value, or without `icons`, the icon that
+ * the value itself names.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "IconEntry".
@@ -10877,12 +10894,12 @@ export type Operation = 'create' | 'edit' | 'view';
 /**
  * What a relationship field has chosen: a record's label, or as options, a `belongs_to_many`
  * field's records, or the records that a select in a list's items chose across the items, those of a
- * polymorphic relation with their type as `parent`.
+ * polymorphic relation with their type as `parent`. An icon picker's is its icon's drawing.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "OptionLabel".
  */
-export type OptionLabel = string | SelectOption[];
+export type OptionLabel = string | SelectOption[] | IconNodes;
 /**
  * The fields whose values the options of a `Select` depend on: one field, sent to the
  * field-options endpoint as `?parent=3`, or several, sent as `?parent[]=3&parent[]=en` in their
@@ -12754,6 +12771,10 @@ export interface ActionModal {
  */
 export interface EntryStates {
     /**
+     * The drawings of the icons that the values of the icon entries name. Absent without one, and in the items of a repeated entry.
+     */
+    iconNodes?: IconNodes;
+    /**
      * The URLs that the entries link to, by entry name.
      */
     urls: {
@@ -13816,6 +13837,31 @@ export interface FormattedValue {
      * A timestamp under `moment`, a count of bytes under `bytes` and of seconds under `duration`.
      */
     value: number | string;
+}
+/**
+ * The icons that an `IconPicker` finds for a search, which the field-options endpoint answers a page
+ * at a time.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "IconOptions".
+ */
+export interface IconOptions {
+    /**
+     * Whether another page follows.
+     */
+    hasMore: boolean;
+    /**
+     * The drawings of the icons.
+     */
+    iconNodes: IconNodes;
+    /**
+     * The icons, the closest matches first.
+     */
+    icons: Icon[];
+    /**
+     * How many icons the search finds over every page.
+     */
+    total: number;
 }
 /**
  * A column that an import writes, which the dialog maps to a column of the file.

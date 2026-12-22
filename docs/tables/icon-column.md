@@ -26,6 +26,8 @@ Pair a familiar status icon with a readable label.
 | List | `IconColumn::list`, `wrap` | `NewIconColumn`, `Wrap` | Map each item to an icon and allow wrapping. |
 | Relationship | `IconColumn::exists` | `NewExistsIconColumn` | Show whether a related record exists. |
 
+A text column without a mapping shows the icon that its value names, as an [icon picker](../forms/slider.md#icon-picker) stores it.
+
 See [Column basics](column-basics.md) for header, sort and link options.
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/3]{meta='preview="A Status column with a truck for Shipped, a package for Processing and a clock for Pending."'}

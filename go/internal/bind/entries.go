@@ -6,6 +6,7 @@ import (
 	"maps"
 	"reflect"
 
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -113,6 +114,8 @@ type Infolist struct {
 	Schema      schema.Infolist
 	Entries     []Entry
 	Adjustments []Adjustment
+	// Icons are the icon entries whose values name their icons.
+	Icons []icons.Entry
 }
 
 // AddEntry records entry, which the form or the infolist that binds it

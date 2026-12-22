@@ -155,6 +155,28 @@ type ColorPicker struct {
 	Swatches []string `json:"swatches,omitzero"`
 }
 
+// IconPicker is an input that picks one of the panel's icons by its drawing. The wire carries the
+// icon's name, as [Icon] spells it, and the field-options endpoint finds the icons.
+type IconPicker struct {
+	FieldBase
+
+	// Nullable is whether the column takes `null`, which a button clears the icon to.
+	Nullable *bool `json:"nullable,omitzero"`
+}
+
+// IconOptions is the icons that an [IconPicker] finds for a search, which the field-options endpoint
+// answers a page at a time.
+type IconOptions struct {
+	// Icons is the icons, the closest matches first.
+	Icons []Icon `json:"icons"`
+	// IconNodes is the drawings of the icons.
+	IconNodes IconNodes `json:"iconNodes"`
+	// Total is how many icons the search finds over every page.
+	Total int `json:"total"`
+	// HasMore is whether another page follows.
+	HasMore bool `json:"hasMore"`
+}
+
 // DateRangePicker is a range of dates, or of dates and times, that one calendar picks from its start
 // to its end: one control over two fields, the two [DateTimePicker]s of its Children, each of which
 // writes its own column as a picker does. Its fields carry its conditions too, so that a range it

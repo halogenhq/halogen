@@ -11,7 +11,7 @@ use super::{form_action_runs, verification};
 use crate::PanelId;
 use crate::auth::confirmation;
 use crate::events::PageSaved;
-use crate::form::options::{FieldOptions, OptionsQuery, form_option_labels, form_options, related_models};
+use crate::form::options::{FieldOptions, OptionsQuery, form_option_labels, form_options, has_option_labels};
 use crate::form::{Operation, StoredFiles};
 use crate::http::precognition::{self, Precognition};
 use crate::icon_nodes;
@@ -79,7 +79,7 @@ pub(crate) async fn show<P: Page, I: PanelId>(
         None => (None, MountedRecord::default()),
     };
     let option_labels = match &record {
-        Some(record) if !related_models(page.form()).is_empty() => {
+        Some(record) if has_option_labels(page.form()) => {
             Some(form_option_labels(Some(&panel), &user, page.form(), record).await?)
         }
         _ => None,

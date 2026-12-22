@@ -132,8 +132,11 @@ describe('icons', () => {
             if ($ref?.endsWith('#/$defs/Icon') && !/^(icon|.+Icon|icons\[\])$/.test(name)) misnamed.push(name);
             for (const [property, value] of Object.entries(properties)) visit(value, property);
             visit(additionalProperties, `${name}[]`);
-            // A map's keys, such as the icons of `IconNodes`, name no icon of a value.
-            for (const [key, value] of Object.entries(rest)) if (key !== 'propertyNames') visit(value, name);
+            // A map's keys, such as the icons of `IconNodes`, name no icon of a value, and the endpoint that answers
+            // `IconOptions` sends the drawings of its own list.
+            for (const [key, value] of Object.entries(rest)) {
+                if (key !== 'propertyNames' && key !== 'IconOptions') visit(value, name);
+            }
         };
         for (const file of files) visit(json(join(contract, file)), file);
         expect(misnamed).toEqual([]);

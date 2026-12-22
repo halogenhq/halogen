@@ -67,6 +67,7 @@ mod hidden;
 mod icon;
 mod icon_column;
 mod icon_entry;
+mod icon_picker;
 mod image;
 mod image_column;
 mod image_entry;
@@ -134,6 +135,7 @@ pub use group::{Group, LayoutRelationship, Visibility};
 pub use hidden::Hidden;
 pub use icon_column::{IconColumn, IconSize, ValueIcon};
 pub use icon_entry::IconEntry;
+pub use icon_picker::{IconOptions, IconPicker};
 pub use image_column::ImageColumn;
 pub use image_entry::ImageEntry;
 pub use key_binding::{Key, KeyBinding, KeyBindingError};
@@ -230,6 +232,8 @@ pub enum BuiltinComponent {
     KeyValue(KeyValue),
     /// A [`ColorPicker`].
     ColorPicker(ColorPicker),
+    /// An [`IconPicker`].
+    IconPicker(IconPicker),
     /// A [`TimePicker`].
     TimePicker(TimePicker),
     /// A [`CheckboxList`].

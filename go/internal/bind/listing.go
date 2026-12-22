@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/pagination"
 
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
@@ -402,29 +403,38 @@ func encodedState(state any) jsontext.Value {
 }
 
 // CellIcons returns the icons that the columns' functions give the cells of
-// rows, as Row writes them.
+// rows, as Row writes them, and those that the values of the icon columns
+// name.
 func (t *Table) CellIcons(rows []schema.ResourceRecord) []schema.Icon {
-	var names []string
+	var given, named []string
 	for _, cell := range t.Cells {
 		if cell.HasIcon {
-			names = append(names, cell.Name)
+			given = append(given, cell.Name)
 		}
 	}
-	if names == nil {
-		return nil
+	for _, column := range t.Schema.Columns {
+		if column.Component == "IconColumn" && column.Props["icons"] == nil && column.Props["boolean"] == nil {
+			var name string
+			if json.Unmarshal(column.Props["name"], &name) == nil {
+				named = append(named, name)
+			}
+		}
 	}
-	var icons []schema.Icon
+	var found []schema.Icon
 	for _, row := range rows {
+		for _, name := range named {
+			found = append(found, icons.InValue(row[name])...)
+		}
 		var cells map[string]schema.CellState
-		if json.Unmarshal(row[schema.CellStates], &cells) != nil {
+		if len(given) == 0 || json.Unmarshal(row[schema.CellStates], &cells) != nil {
 			continue
 		}
-		for _, name := range names {
-			icons = append(icons, cells[name].Icon)
+		for _, name := range given {
+			found = append(found, cells[name].Icon)
 		}
 	}
 
-	return icons
+	return found
 }
 
 // RenderRow renders the text of the row's columns that render theirs, such

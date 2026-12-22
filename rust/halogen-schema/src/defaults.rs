@@ -252,6 +252,8 @@ fn checked() -> Vec<Checked> {
         Hidden,
         IconColumn,
         IconEntry,
+        IconOptions,
+        IconPicker,
         ImageColumn,
         ImageDimensions,
         ImageEntry,
