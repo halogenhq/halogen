@@ -75,7 +75,7 @@ One declaration says what AI may do with a resource: `fn ai` with `AiAccess` in 
 
 ### Plugins in every language
 
-`make:halogen-plugin`, `make:halogen-theme` and `make:halogen-icon-set` write one repository for every language: the crate in `rust/`, the module in `go/`, the frontend once in `ui/`, and one `vX.Y.Z` tag that releases them all. A plugin can keep values in rows of its own, add a filter to every list, file its resources with `Placement` and ship its catalog in English alone. Icon sets are a package type of their own. [Build a plugin](https://halogenhq.dev/rust/docs/0.x/plugins/build).
+`make:halogen-plugin`, `make:halogen-theme` and `make:halogen-icon-set` write one repository for every language: the crate in `rust/`, the module in `go/`, the frontend once in `ui/`, and one `vX.Y.Z` tag that releases them all. A plugin can keep values in rows of its own, add a filter to every list, file its resources with `Placement` and ship its catalog in English alone. Icon sets are a package type of their own. [Build a plugin](https://halogenhq.dev/rust/docs/0.x/extending/build-a-plugin).
 
 ### Content in every language
 
@@ -83,7 +83,7 @@ A text input, textarea or Markdown editor marked `translatable()` (`Translatable
 
 ### Named abilities
 
-Every check that names its ability, such as a record page's `policy`, an action's `authorize` or a `visible_for` ability, goes through the grant hook and is listed among the panel's abilities as `Owner::method`, so a roles plugin can grant exactly what the panel checks. `halogen::ability!` (`ability.New`) names a plain function: an unnamed one still runs, but no role can grant it. [List the abilities that the panel checks](https://halogenhq.dev/rust/docs/0.x/resources/authorization#list-the-abilities-that-the-panel-checks).
+Every check that names its ability, such as a record page's `policy`, an action's `authorize` or a `visible_for` ability, goes through the grant hook and is listed among the panel's abilities as `Owner::method`, so a roles plugin can grant exactly what the panel checks. `halogen::ability!` (`ability.New`) names a plain function: an unnamed one still runs, but no role can grant it. [List the abilities that the panel checks](https://halogenhq.dev/rust/docs/0.x/users-and-access/authorization#list-the-abilities-that-the-panel-checks).
 
 ### Security
 
@@ -161,7 +161,7 @@ Every check that names its ability, such as a record page's `policy`, an action'
 - Go: an action over a record store's records can be `Undoable`.
 - A schema page can load and save through a store: `#[halogen::page(store = S)]` (`Page.Store`).
 - `Page::version` (`Page.VersionFunc`) checks a schema page's save against the one before it and merges the two in the form.
-- [Icon sets](https://halogenhq.dev/rust/docs/0.x/panels/icons#icon-sets), added with `Panel::icon_set` (`Panel.IconSet`), bring custom SVG icons that show in the first paint, and `make:halogen-icon-set` writes one's repository.
+- [Icon sets](https://halogenhq.dev/rust/docs/0.x/panels/branding#icon-sets), added with `Panel::icon_set` (`Panel.IconSet`), bring custom SVG icons that show in the first paint, and `make:halogen-icon-set` writes one's repository.
 - `assert_icon_set_conforms` (`halogentest.AssertIconSetConforms`) checks an icon set's rules, and `halogen:doctor` lists a panel's icon sets.
 - A generated theme's `compatibility.yml` runs the plugin directory's theme check.
 - The test kit gives a plugin database notifications for its queued actions, `FixtureNotification` (`halogentest.FixtureNotifications`), and Rust's `FixtureUser` derives `Deserialize`.
@@ -874,7 +874,7 @@ An answer can lose a field that it had in 0.4.0, its key included, for a user fr
 
 ## [0.3.0] - 2026-12-15
 
-[Upgrade to 0.3](https://halogenhq.dev/rust/docs/0.x/upgrade/0-3).
+[Upgrade to 0.3](https://github.com/halogenhq/halogen/blob/v0.5.0/docs/rust/upgrade/0-3.md).
 
 ### Added
 
@@ -1088,7 +1088,7 @@ An answer can lose a field that it had in 0.4.0, its key included, for a user fr
 - `make:halogen-resource` stops generating `columns!` declarations; applications remove their existing invocations.
 - `halogen::table` stops exporting `limited_total` and `reversed_window`.
 - `Export::into_queued` becomes private and `Resource::forget_imported_rows` leaves the public API. `halogen:prune` cleans up import receipts.
-- Core exports helpers by name. The [upgrade guide](https://halogenhq.dev/rust/docs/0.x/upgrade/0-3#removed-exports) lists the exports removed from `@halogenhq/core` and `@halogenhq/core/table`.
+- Core exports helpers by name. The [upgrade guide](https://github.com/halogenhq/halogen/blob/v0.5.0/docs/rust/upgrade/0-3.md#removed-exports) lists the exports removed from `@halogenhq/core` and `@halogenhq/core/table`.
 
 ### Fixed
 
@@ -1153,7 +1153,7 @@ An answer can lose a field that it had in 0.4.0, its key included, for a user fr
 
 ## [0.2.0] - 2026-12-10
 
-[Upgrade to 0.2](https://halogenhq.dev/rust/docs/0.x/upgrade/0-2).
+[Upgrade to 0.2](https://github.com/halogenhq/halogen/blob/v0.5.0/docs/rust/upgrade/0-2.md).
 
 ### Added
 
