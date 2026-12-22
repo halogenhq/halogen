@@ -2,17 +2,17 @@ use std::str::FromStr;
 
 use halogen::action::{Actions, BulkActions, ViewAction};
 use halogen::entries::{Infolist, TextEntry};
-use halogen::i18n::Catalog;
 use halogen::store::{Capability, RecordStore};
 use halogen::table::{SortDirection, SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::{Action, ActionDefinition, ActionResult, Color, HasColor, HasOptions, Icon};
 use laravel::auth::Access;
 use laravel::db::{self, Builder, FromRow, col};
+use laravel::lang;
 use laravel::queue::{self, BatchId};
 use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 
-use crate::{OperationsPolicy, OperationsText, OperationsUser};
+use crate::{OperationsPolicy, OperationsUser};
 
 /// How far a batch has come.
 #[derive(
@@ -20,17 +20,17 @@ use crate::{OperationsPolicy, OperationsText, OperationsUser};
 )]
 #[serde(rename_all = "snake_case")]
 pub enum BatchState {
-    #[label(OperationsText::BatchesRunning)]
+    #[label("Running")]
     #[color(Info)]
     Running,
-    #[label(OperationsText::BatchesFinished)]
+    #[label("Finished")]
     #[color(Success)]
     Finished,
     /// A job failed for good, and a retry of it hasn't succeeded yet.
-    #[label(OperationsText::BatchesFailing)]
+    #[label("Failing")]
     #[color(Danger)]
     Failing,
-    #[label(OperationsText::BatchesCancelled)]
+    #[label("Cancelled")]
     #[color(Gray)]
     Cancelled,
 }
@@ -182,9 +182,9 @@ impl<U: OperationsUser> RecordStore<U> for Batches {
     store = Batches,
     policy = OperationsPolicy,
     configuration = halogen::Placement,
-    model_label = OperationsText::BatchesModel,
-    plural_model_label = OperationsText::BatchesModels,
-    navigation_label = OperationsText::BatchesNavigation,
+    model_label = "batch",
+    plural_model_label = "batches",
+    navigation_label = "Batches",
     record_title_attribute = Batch::name,
     navigation_icon = Icon::Boxes,
     navigation_sort = 3,
@@ -196,58 +196,50 @@ impl<U: OperationsUser> halogen::StoreHooks for BatchResource<U> {
         table
             .columns((
                 TextColumn::new(Batch::name)
-                    .label(OperationsText::BatchesName)
-                    .placeholder(OperationsText::BatchesUnnamed)
+                    .label("Name")
+                    .placeholder("Unnamed")
                     .searchable(),
                 TextColumn::new(Batch::state)
-                    .label(OperationsText::BatchesState)
+                    .label("State")
                     .badge()
                     .labels(BatchState::options())
                     .colors(BatchState::colors()),
-                TextColumn::new(Batch::progress)
-                    .label(OperationsText::BatchesProgress)
-                    .suffix(OperationsText::UnitsPercent),
-                TextColumn::new(Batch::total_jobs).label(OperationsText::BatchesJobs),
-                TextColumn::new(Batch::failed_jobs).label(OperationsText::BatchesFailed),
+                TextColumn::new(Batch::progress).label("Progress").suffix("%"),
+                TextColumn::new(Batch::total_jobs).label("Jobs"),
+                TextColumn::new(Batch::failed_jobs).label("Failed jobs"),
                 TextColumn::new(Batch::created_at)
-                    .label(OperationsText::BatchesDispatched)
+                    .label("Dispatched")
                     .since()
                     .date_time_tooltip()
                     .sortable(),
             ))
             .default_sort(Batch::created_at, SortDirection::Desc)
             .poll(10.seconds())
-            .empty_state_heading(OperationsText::BatchesEmptyHeading)
+            .empty_state_heading("No batches")
             .empty_state_icon(Icon::Boxes)
             .paginated([25, 50, 100])
     }
 
     fn infolist(infolist: Infolist<Batch>) -> Infolist<Batch> {
         infolist.components((
-            TextEntry::new(Batch::name)
-                .label(OperationsText::BatchesName)
-                .placeholder(OperationsText::BatchesUnnamed),
+            TextEntry::new(Batch::name).label("Name").placeholder("Unnamed"),
             TextEntry::new(Batch::state)
-                .label(OperationsText::BatchesState)
+                .label("State")
                 .badge()
                 .labels(BatchState::options())
                 .colors(BatchState::colors()),
-            TextEntry::new(Batch::progress)
-                .label(OperationsText::BatchesProgress)
-                .suffix(OperationsText::UnitsPercent),
-            TextEntry::new(Batch::total_jobs).label(OperationsText::BatchesJobs),
-            TextEntry::new(Batch::failed_jobs).label(OperationsText::BatchesFailed),
-            TextEntry::new(Batch::created_at)
-                .label(OperationsText::BatchesDispatched)
-                .date_time(),
+            TextEntry::new(Batch::progress).label("Progress").suffix("%"),
+            TextEntry::new(Batch::total_jobs).label("Jobs"),
+            TextEntry::new(Batch::failed_jobs).label("Failed jobs"),
+            TextEntry::new(Batch::created_at).label("Dispatched").date_time(),
             TextEntry::new(Batch::finished_at)
-                .label(OperationsText::BatchesFinishedAt)
+                .label("Finished at")
                 .date_time()
-                .placeholder(OperationsText::PlaceholdersNotYet),
+                .placeholder("Not yet"),
             TextEntry::new(Batch::retry)
-                .label(OperationsText::BatchesCommand)
+                .label("Queue its failed jobs again with")
                 .copyable()
-                .placeholder(OperationsText::BatchesNoFailure),
+                .placeholder("No job failed"),
         ))
     }
 
@@ -273,12 +265,12 @@ impl<U: OperationsUser> Action<BatchResource<U>> for CancelBatch {
 
     fn definition(definition: ActionDefinition<Batch, ()>) -> ActionDefinition<Batch, ()> {
         definition
-            .label(OperationsText::ActionsCancel)
+            .label("Cancel")
             .icon(Icon::Ban)
             .color(Color::Danger)
             .destructive()
             .requires_confirmation()
-            .modal_description(OperationsText::BatchesCancelDescription)
+            .modal_description("The jobs that haven't run are skipped. Those already running finish.")
             .visible_with(|batch| matches!(batch.state, BatchState::Running | BatchState::Failing))
     }
 
@@ -289,7 +281,7 @@ impl<U: OperationsUser> Action<BatchResource<U>> for CancelBatch {
     async fn handle(batch: &mut Batch, _user: &U, _input: ()) -> laravel::Result<ActionResult> {
         queue::cancel_batch(BatchId::from_str(&batch.id)?).await?;
         batch.state = BatchState::Cancelled;
-        Ok(ActionResult::success(OperationsText::BatchesCancelDone.message()))
+        Ok(ActionResult::success(lang::get!("The batch is cancelled.")))
     }
 }
 

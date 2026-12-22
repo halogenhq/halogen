@@ -1,19 +1,19 @@
 use std::marker::PhantomData;
 
 use halogen::form::Form;
-use halogen::i18n::Catalog;
 use halogen::widgets::{Context, EmptyState, Formatted, Stat, StatsOverviewWidget, Widget, Widgets};
 use halogen::{Color, Icon};
 use laravel::cache;
+use laravel::lang;
 use laravel::queue::{self, QueueSizes};
 use laravel::time::ToSpan;
 
-use crate::{Operations, OperationsPolicy, OperationsText, OperationsUser};
+use crate::{Operations, OperationsPolicy, OperationsUser};
 
 /// What waits and runs on each queue.
 #[halogen::page(
     slug = "queues",
-    title = OperationsText::QueuesTitle,
+    title = "Queues",
     policy = OperationsPolicy::view_any,
     navigation_icon = Icon::Layers,
     navigation_sort = 1
@@ -42,24 +42,25 @@ impl<U: OperationsUser> Widget for QueueSizesWidget<U> {
         let manager = queue::manager();
         let mut cards = Vec::new();
         for (connection, queue) in watched(manager.default_connection(), &plugin.queues) {
-            let label = OperationsText::QueuesLabel.message_with(&[("queue", &queue), ("connection", &connection)]);
+            let label = lang::get!(":queue on :connection", queue = queue, connection = connection);
             cards.push(match manager.sizes(&connection, &queue).await {
                 Ok(Some(sizes)) => card(label, &sizes),
-                Ok(None) => Stat::new(label, OperationsText::QueuesNotCounted.message())
-                    .description(OperationsText::QueuesNotCountedDescription),
+                Ok(None) => {
+                    Stat::new(label, lang::get!("Not counted")).description("The connection's driver counts no jobs.")
+                }
                 // One connection that doesn't answer leaves the others' cards.
                 Err(error) => {
                     report_once(&connection, &queue, error).await?;
-                    Stat::new(label, OperationsText::QueuesNoAnswer.message())
-                        .description(OperationsText::QueuesNoAnswerDescription)
+                    Stat::new(label, lang::get!("No answer"))
+                        .description("The connection can't be read. The log has the error.")
                         .icon(Icon::CircleX)
                         .color(Color::Danger)
                 }
             });
         }
         Ok(StatsOverviewWidget::new(cards).empty_state(
-            EmptyState::new(OperationsText::QueuesEmptyHeading)
-                .description(OperationsText::QueuesEmptyDescription)
+            EmptyState::new("No queue keeps its jobs")
+                .description("The default connection runs a job as it's dispatched, or discards it.")
                 .icon(Icon::Layers),
         ))
     }
@@ -99,16 +100,27 @@ async fn report_once(connection: &str, queue: &str, error: laravel::Error) -> la
 }
 
 fn card(label: String, sizes: &QueueSizes) -> Stat {
-    let replacements: &[(&str, &dyn std::fmt::Display)] = &[("delayed", &sizes.delayed), ("running", &sizes.reserved)];
+    let (delayed, running) = (sizes.delayed, sizes.reserved);
     let description = if sizes.approximate {
-        OperationsText::QueuesEstimated.message_with(replacements)
+        lang::get!(
+            "Estimated. Delayed: :delayed. Running: :running.",
+            delayed = delayed,
+            running = running
+        )
     } else {
-        OperationsText::QueuesSizes.message_with(replacements)
+        lang::get!(
+            "Delayed: :delayed. Running: :running.",
+            delayed = delayed,
+            running = running
+        )
     };
     let card = Stat::new(label, sizes.pending).icon(Icon::Layers);
     match sizes.oldest_pending {
         Some(oldest) => card
-            .description(format!("{description} {}", OperationsText::QueuesOldest.message()))
+            .description(format!(
+                "{description} {}",
+                lang::get!("The oldest was queued :oldest.")
+            ))
             .description_value("oldest", Formatted::since(oldest)),
         None => card.description(description),
     }

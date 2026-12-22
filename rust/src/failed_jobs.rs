@@ -9,7 +9,7 @@ use laravel::time::Timestamp;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::{OperationsPolicy, OperationsText, OperationsUser};
+use crate::{OperationsPolicy, OperationsUser};
 
 /// A job that failed for good. Its payload stays out, since it may hold a reset link or a customer's
 /// data.
@@ -138,9 +138,9 @@ impl<U: OperationsUser> RecordStore<U> for FailedJobs {
     store = FailedJobs,
     policy = OperationsPolicy,
     configuration = halogen::Placement,
-    model_label = OperationsText::FailedJobsModel,
-    plural_model_label = OperationsText::FailedJobsModels,
-    navigation_label = OperationsText::FailedJobsNavigation,
+    model_label = "failed job",
+    plural_model_label = "failed jobs",
+    navigation_label = "Failed jobs",
     record_title_attribute = FailedJob::job,
     navigation_icon = Icon::CircleX,
     navigation_sort = 2,
@@ -151,44 +151,31 @@ impl<U: OperationsUser> halogen::StoreHooks for FailedJobResource<U> {
     fn table(table: Table<FailedJob>) -> Table<FailedJob> {
         table
             .columns((
-                TextColumn::new(FailedJob::job)
-                    .label(OperationsText::FailedJobsJob)
-                    .placeholder(OperationsText::FailedJobsUnknown),
-                TextColumn::new(FailedJob::queue)
-                    .label(OperationsText::FailedJobsQueue)
-                    .badge()
-                    .searchable(),
-                TextColumn::new(FailedJob::connection).label(OperationsText::FailedJobsConnection),
+                TextColumn::new(FailedJob::job).label("Job").placeholder("Unknown"),
+                TextColumn::new(FailedJob::queue).label("Queue").badge().searchable(),
+                TextColumn::new(FailedJob::connection).label("Connection"),
                 TextColumn::new(FailedJob::failed_at)
-                    .label(OperationsText::FailedJobsFailedAt)
+                    .label("Failed at")
                     .since()
                     .date_time_tooltip()
                     .sortable(),
             ))
             .default_sort(FailedJob::failed_at, SortDirection::Desc)
-            .search_placeholder(OperationsText::FailedJobsSearch)
-            .empty_state_heading(OperationsText::FailedJobsEmptyHeading)
-            .empty_state_description(OperationsText::FailedJobsEmptyDescription)
+            .search_placeholder("Search queues and errors")
+            .empty_state_heading("No failed jobs")
+            .empty_state_description("A job comes here once it has used up its tries.")
             .empty_state_icon(Icon::CircleCheck)
             .paginated([25, 50, 100])
     }
 
     fn infolist(infolist: Infolist<FailedJob>) -> Infolist<FailedJob> {
         infolist.components((
-            TextEntry::new(FailedJob::job)
-                .label(OperationsText::FailedJobsJob)
-                .placeholder(OperationsText::FailedJobsUnknown),
-            TextEntry::new(FailedJob::queue).label(OperationsText::FailedJobsQueue),
-            TextEntry::new(FailedJob::connection).label(OperationsText::FailedJobsConnection),
-            TextEntry::new(FailedJob::failed_at)
-                .label(OperationsText::FailedJobsFailedAt)
-                .date_time(),
-            TextEntry::new(FailedJob::retry)
-                .label(OperationsText::FailedJobsCommand)
-                .copyable(),
-            TextEntry::new(FailedJob::error)
-                .label(OperationsText::FailedJobsError)
-                .column_span_full(),
+            TextEntry::new(FailedJob::job).label("Job").placeholder("Unknown"),
+            TextEntry::new(FailedJob::queue).label("Queue"),
+            TextEntry::new(FailedJob::connection).label("Connection"),
+            TextEntry::new(FailedJob::failed_at).label("Failed at").date_time(),
+            TextEntry::new(FailedJob::retry).label("Queue it again with").copyable(),
+            TextEntry::new(FailedJob::error).label("Error").column_span_full(),
         ))
     }
 

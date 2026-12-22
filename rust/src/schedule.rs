@@ -5,7 +5,7 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use spatie_schedule_monitor::{Health, MonitoredTask, ScheduleMonitor, TaskState, TaskStatus};
 
-use crate::{OperationsPolicy, OperationsText, OperationsUser};
+use crate::{OperationsPolicy, OperationsUser};
 
 /// How a scheduled task does.
 #[derive(
@@ -13,20 +13,20 @@ use crate::{OperationsPolicy, OperationsText, OperationsUser};
 )]
 #[serde(rename_all = "snake_case")]
 pub enum TaskHealth {
-    #[label(OperationsText::ScheduleHealthy)]
+    #[label("Healthy")]
     #[color(Success)]
     Healthy,
-    #[label(OperationsText::ScheduleRunning)]
+    #[label("Running")]
     #[color(Info)]
     Running,
-    #[label(OperationsText::ScheduleFailed)]
+    #[label("Failed")]
     #[color(Danger)]
     Failed,
-    #[label(OperationsText::ScheduleLate)]
+    #[label("Late")]
     #[color(Danger)]
     Late,
     /// The monitor's table doesn't hold every task until `schedule-monitor:sync` runs.
-    #[label(OperationsText::ScheduleNotSynced)]
+    #[label("Not synced")]
     #[color(Warning)]
     NotSynced,
 }
@@ -101,7 +101,7 @@ fn scheduled(
 /// The tasks of the application's schedule, under the plugin's `schedule_monitor`.
 #[halogen::page(
     slug = "schedule",
-    title = OperationsText::ScheduleTitle,
+    title = "Schedule",
     policy = OperationsPolicy::view_any,
     navigation_icon = Icon::CalendarClock,
     navigation_sort = 5
@@ -114,25 +114,25 @@ impl<U: OperationsUser> halogen::Page for SchedulePage<U> {
     fn table() -> Option<PageTable<U>> {
         let table = Table::new()
             .columns((
-                TextColumn::new(ScheduledTask::name).label(OperationsText::ScheduleTask),
+                TextColumn::new(ScheduledTask::name).label("Task"),
                 TextColumn::new(ScheduledTask::health)
-                    .label(OperationsText::ScheduleHealth)
+                    .label("Health")
                     .badge()
                     .labels(TaskHealth::options())
                     .colors(TaskHealth::colors()),
-                TextColumn::new(ScheduledTask::expression).label(OperationsText::ScheduleRuns),
+                TextColumn::new(ScheduledTask::expression).label("Runs"),
                 TextColumn::new(ScheduledTask::last_finished_at)
-                    .label(OperationsText::ScheduleLastFinished)
+                    .label("Last finished")
                     .since()
                     .date_time_tooltip()
-                    .placeholder(OperationsText::ScheduleNever),
+                    .placeholder("Never"),
                 TextColumn::new(ScheduledTask::next_due_at)
-                    .label(OperationsText::ScheduleNextDue)
+                    .label("Next due")
                     .date_time()
-                    .placeholder(OperationsText::ScheduleSync),
+                    .placeholder("Run schedule-monitor:sync"),
             ))
-            .empty_state_heading(OperationsText::ScheduleEmptyHeading)
-            .empty_state_description(OperationsText::ScheduleEmptyDescription)
+            .empty_state_heading("No tasks")
+            .empty_state_description("The schedule monitor follows none.")
             .empty_state_icon(Icon::CalendarClock)
             .paginated([25, 50, 100]);
         Some(PageTable::source(ScheduledTasks, table))

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 	"go.laravel.com/workflow"
 
@@ -37,13 +38,13 @@ const (
 	RunStatusCancelled RunStatus = "cancelled"
 )
 
-var runStatusTexts = map[RunStatus]text{
-	RunStatusPending: textRunsPending, RunStatusRunning: textRunsRunning, RunStatusWaiting: textRunsWaiting,
-	RunStatusCompleted: textRunsCompleted, RunStatusFailed: textRunsFailed, RunStatusCancelled: textRunsCancelled,
+var runStatusNames = map[RunStatus]string{
+	RunStatusPending: "Pending", RunStatusRunning: "Running", RunStatusWaiting: "Waiting",
+	RunStatusCompleted: "Completed", RunStatusFailed: "Failed", RunStatusCancelled: "Cancelled",
 }
 
-// Label returns the status's name, which reads in the request's locale.
-func (s RunStatus) Label() i18n.Label { return Catalog.Label(runStatusTexts[s]) }
+// Label returns the status's name, in English.
+func (s RunStatus) Label() string { return runStatusNames[s] }
 
 var (
 	runStatuses     = []RunStatus{RunStatusPending, RunStatusRunning, RunStatusWaiting, RunStatusCompleted, RunStatusFailed, RunStatusCancelled}
@@ -58,7 +59,7 @@ var (
 )
 
 func runStatusOf(status workflow.Status) RunStatus {
-	if _, known := runStatusTexts[RunStatus(status)]; known {
+	if _, known := runStatusNames[RunStatus(status)]; known {
 		return RunStatus(status)
 	}
 
@@ -101,9 +102,9 @@ func stepStatusOf(status workflow.Status) StepStatus {
 
 func stepStatusLabels() []i18n.ValueLabel {
 	return []i18n.ValueLabel{
-		table.ValueLabel(StepStatusPending, Catalog.Label(textRunsPending)),
-		table.ValueLabel(StepStatusCompleted, Catalog.Label(textRunsCompleted)),
-		table.ValueLabel(StepStatusFailed, Catalog.Label(textRunsFailed)),
+		table.ValueLabel(StepStatusPending, "Pending"),
+		table.ValueLabel(StepStatusCompleted, "Completed"),
+		table.ValueLabel(StepStatusFailed, "Failed"),
 	}
 }
 
@@ -247,10 +248,10 @@ type RetryRun[U User] struct{}
 
 // Definition labels the action.
 func (RetryRun[U]) Definition(d *action.Definition[WorkflowRun, struct{}]) *action.Definition[WorkflowRun, struct{}] {
-	return d.Label(Catalog.Label(textActionsRetry)).
+	return d.Label("Retry").
 		Icon(schema.IconRotateCcw).
 		RequiresConfirmation().
-		ModalDescription(Catalog.Label(textRunsRetryDescription)).
+		ModalDescription("The run goes on from the step that failed, whose work runs again.").
 		VisibleFunc(func(r *WorkflowRun) bool { return r.Status == RunStatusFailed && !r.IsImport })
 }
 
@@ -266,11 +267,11 @@ func (RetryRun[U]) Handle(ctx context.Context, run *WorkflowRun, _ *U, _ struct{
 		return nil, err
 	}
 	if !retried {
-		return action.Danger(Catalog.Message(ctx, textRunsRetryRefused)), nil
+		return action.Danger(lang.Get(ctx, "The run can't be retried: it went on, or its data is deleted.")), nil
 	}
 	run.Status = RunStatusPending
 
-	return action.Success(Catalog.Message(ctx, textRunsRetryDone)), nil
+	return action.Success(lang.Get(ctx, "The run goes on.")), nil
 }
 
 // CancelRun stops a run that hasn't ended.
@@ -278,12 +279,12 @@ type CancelRun[U User] struct{}
 
 // Definition labels the action.
 func (CancelRun[U]) Definition(d *action.Definition[WorkflowRun, struct{}]) *action.Definition[WorkflowRun, struct{}] {
-	return d.Label(Catalog.Label(textActionsCancel)).
+	return d.Label("Cancel").
 		Icon(schema.IconBan).
 		Color(schema.ColorDanger).
 		Destructive().
 		RequiresConfirmation().
-		ModalDescription(Catalog.Label(textRunsCancelDescription)).
+		ModalDescription("A step that is running finishes, and nothing starts after it.").
 		VisibleFunc(func(r *WorkflowRun) bool { return r.goesOn() && !r.IsImport })
 }
 
@@ -299,11 +300,11 @@ func (CancelRun[U]) Handle(ctx context.Context, run *WorkflowRun, _ *U, _ struct
 		return nil, err
 	}
 	if !cancelled {
-		return action.Danger(Catalog.Message(ctx, textRunsCancelRefused)), nil
+		return action.Danger(lang.Get(ctx, "The run has ended already.")), nil
 	}
 	run.Status = RunStatusCancelled
 
-	return action.Success(Catalog.Message(ctx, textRunsCancelDone)), nil
+	return action.Success(lang.Get(ctx, "The run is cancelled.")), nil
 }
 
 func workflowRunsResource[U User](viewAny ability.Ability[U]) *halogen.StoreResource[WorkflowRun, U] {
@@ -312,9 +313,9 @@ func workflowRunsResource[U User](viewAny ability.Ability[U]) *halogen.StoreReso
 
 	return halogen.NewStoreResource(WorkflowRuns[U]{}, func(r *WorkflowRun) *string { return &r.ID }).
 		Policy(policy[WorkflowRun](viewAny)).
-		ModelLabel(Catalog.Label(textRunsModel)).
-		PluralModelLabel(Catalog.Label(textRunsModels)).
-		NavigationLabel(Catalog.Label(textRunsNavigation)).
+		ModelLabel("workflow run").
+		PluralModelLabel("workflow runs").
+		NavigationLabel("Workflows").
 		NavigationIcon(schema.IconWorkflow).
 		NavigationSort(4).
 		RecordTitleAttribute(func(r *WorkflowRun) *string { return &r.Workflow }).
@@ -322,56 +323,56 @@ func workflowRunsResource[U User](viewAny ability.Ability[U]) *halogen.StoreReso
 		WithoutEditPage().
 		Table(func(r *WorkflowRun) *table.Table {
 			return table.New(
-				table.NewTextColumn(&r.Workflow).Label(Catalog.Label(textRunsWorkflow)),
-				table.NewTextColumn(&r.Status).Label(Catalog.Label(textRunsStatus)).Badge().
+				table.NewTextColumn(&r.Workflow).Label("Workflow"),
+				table.NewTextColumn(&r.Status).Label("Status").Badge().
 					Labels(runStatusLabels()...).Colors(runStatusColors...),
-				table.NewTextColumn(&r.CreatedAt).Label(Catalog.Label(textRunsStarted)).Since().DateTimeTooltip(),
-				table.NewTextColumn(&r.FinishedAt).Label(Catalog.Label(textRunsEnded)).Since().DateTimeTooltip().
-					Placeholder(Catalog.Label(textPlaceholdersNotYet)),
+				table.NewTextColumn(&r.CreatedAt).Label("Started").Since().DateTimeTooltip(),
+				table.NewTextColumn(&r.FinishedAt).Label("Ended").Since().DateTimeTooltip().
+					Placeholder("Not yet"),
 			).
-				Description(Catalog.Label(textRunsDescription)).
-				Filters(table.NewSelectFilter(&r.Status).Label(Catalog.Label(textRunsStatus)).EnumOptions(runStatuses...)).
+				Description("The newest 500 runs. `workflow:list` shows the older ones.").
+				Filters(table.NewSelectFilter(&r.Status).Label("Status").EnumOptions(runStatuses...)).
 				DefaultSort(&r.ID, table.SortDirectionDesc).
 				Poll(10*time.Second).
-				EmptyStateHeading(Catalog.Label(textRunsEmptyHeading)).
+				EmptyStateHeading("No workflow runs").
 				EmptyStateIcon(schema.IconWorkflow).
 				Paginated(25, 50, 100)
 		}).
 		Infolist(func(r *WorkflowRun) *entries.Infolist {
 			return entries.New(
 				entries.NewComputedTextEntry("resumed_by", func(ctx context.Context, _ *WorkflowRun) string {
-					return Catalog.Message(ctx, textRunsImportDescription)
+					return lang.Get(ctx, "From the panel's notifications, which check that the import's file is still kept.")
 				}).
-					Label(Catalog.Label(textRunsImportHeading)).
+					Label("Its owner resumes this import").
 					Icon(schema.IconInfo).
 					ColumnSpanFull().
 					VisibleFunc(func(r *WorkflowRun) bool { return r.IsImport }),
-				entries.NewTextEntry(&r.Workflow).Label(Catalog.Label(textRunsWorkflow)),
-				entries.NewTextEntry(&r.Status).Label(Catalog.Label(textRunsStatus)).Badge().
+				entries.NewTextEntry(&r.Workflow).Label("Workflow"),
+				entries.NewTextEntry(&r.Status).Label("Status").Badge().
 					Labels(runStatusLabels()...).Colors(runStatusColors...),
-				entries.NewTextEntry(&r.CreatedAt).Label(Catalog.Label(textRunsStarted)).DateTime(),
-				entries.NewTextEntry(&r.FinishedAt).Label(Catalog.Label(textRunsEnded)).DateTime().
-					Placeholder(Catalog.Label(textPlaceholdersNotYet)),
-				entries.NewTextEntry(&r.WakeAt).Label(Catalog.Label(textRunsWakes)).DateTime().
-					Placeholder(Catalog.Label(textRunsNothingScheduled)),
-				entries.NewKeyValueEntry(&r.Attributes).Label(Catalog.Label(textRunsAttributes)),
-				entries.NewTextEntry(&r.Error).Label(Catalog.Label(textRunsError)).ColumnSpanFull().
-					Placeholder(Catalog.Label(textRunsNoError)),
+				entries.NewTextEntry(&r.CreatedAt).Label("Started").DateTime(),
+				entries.NewTextEntry(&r.FinishedAt).Label("Ended").DateTime().
+					Placeholder("Not yet"),
+				entries.NewTextEntry(&r.WakeAt).Label("Wakes").DateTime().
+					Placeholder("Nothing scheduled"),
+				entries.NewKeyValueEntry(&r.Attributes).Label("Attributes"),
+				entries.NewTextEntry(&r.Error).Label("Error").ColumnSpanFull().
+					Placeholder("No error"),
 				entries.NewRepeatableEntry(&r.Steps).
-					Label(Catalog.Label(textRunsSteps)).
+					Label("Steps").
 					ColumnSpanFull().
 					Table(
-						entries.NewTableColumn(Catalog.Label(textRunsStep)),
-						entries.NewTableColumn(Catalog.Label(textRunsStatus)),
-						entries.NewTableColumn(Catalog.Label(textRunsTries)),
-						entries.NewTableColumn(Catalog.Label(textRunsError)),
+						entries.NewTableColumn("Step"),
+						entries.NewTableColumn("Status"),
+						entries.NewTableColumn("Tries"),
+						entries.NewTableColumn("Error"),
 					).
 					Schema(func(s *Step) []form.Component {
 						return []form.Component{
 							entries.NewTextEntry(&s.Name),
 							entries.NewTextEntry(&s.Status).Badge().Labels(stepStatusLabels()...).Colors(stepStatusColors...),
 							entries.NewTextEntry(&s.Tries),
-							entries.NewTextEntry(&s.Error).Placeholder(Catalog.Label(textPlaceholdersNone)),
+							entries.NewTextEntry(&s.Error).Placeholder("None"),
 						}
 					}),
 			)

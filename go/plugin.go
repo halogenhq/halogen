@@ -16,6 +16,9 @@
 package operations
 
 import (
+	"embed"
+	"io/fs"
+
 	monitor "github.com/spatie/laravel-schedule-monitor-go"
 	laravel "go.laravel.com"
 
@@ -23,6 +26,12 @@ import (
 	"halogenhq.dev/halogen/ability"
 	"halogenhq.dev/halogen/i18n"
 )
+
+//go:embed lang/*.json
+var langFiles embed.FS
+
+// fs.Sub fails only on a path that isn't valid, which this one is.
+var translations, _ = fs.Sub(langFiles, "lang")
 
 // Plugin shows the application's queued work in the panel, under the sidebar
 // group Operations. Its setters hold what the application decides in code for
@@ -40,7 +49,7 @@ type Plugin[U User] struct {
 // and no Schedule page.
 func New[U User]() *Plugin[U] {
 	p := &Plugin[U]{viewAny: ability.New(owner, "view_any", View[U]())}
-	p.placement.NavigationGroup(Catalog.Label(textOperations))
+	p.placement.NavigationGroup("Operations")
 
 	return p
 }
@@ -54,7 +63,7 @@ func (p *Plugin[U]) Cluster(cluster *halogen.Cluster) *Plugin[U] {
 }
 
 // NavigationGroup files the pages under the application's sidebar group
-// labeled label, words or a catalog's label, in place of the plugin's.
+// labeled label, in place of the plugin's.
 func (p *Plugin[U]) NavigationGroup[T i18n.Words](label T) *Plugin[U] {
 	p.placement.NavigationGroup(label)
 
@@ -85,9 +94,10 @@ func (*Plugin[U]) ID() string { return "operations" }
 // Schema returns the version of the schema that the plugin was built for.
 func (*Plugin[U]) Schema() int { return 1 }
 
-// Install installs the schedule's monitor, when the plugin has one, once for
-// the application.
+// Install adds the plugin's translations and the schedule's monitor, when the
+// plugin has one, once for the application.
 func (p *Plugin[U]) Install(app *laravel.Registrar) error {
+	app.Translations(translations)
 	if p.schedule == nil {
 		return nil
 	}
@@ -105,7 +115,7 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 	for _, page := range pages {
 		panel.Pages(page.Placement(&p.placement))
 	}
-	panel.Catalog(Catalog).Resources(
+	panel.Resources(
 		failedJobsResource(p.viewAny).Placement(&p.placement),
 		batchesResource(p.viewAny).Placement(&p.placement),
 		workflowRunsResource(p.viewAny).Placement(&p.placement),

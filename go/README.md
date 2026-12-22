@@ -41,14 +41,15 @@ The pages read the tables that your application has: the failed jobs and the bat
 
 ## Languages
 
-The plugin speaks English and Vietnamese, from `lang/en.json` and `lang/vi.json`. Give it each other locale of your panel from a file that you keep as `lang/vendor/halogen-operations/<locale>.json`, with the same keys:
+The plugin speaks English and Vietnamese. To add a language or change a wording, put the English text and your translation in your application's [language files](https://laravel.com/go/docs/0.x/localization), which come before the plugin's:
 
-```go
-//go:embed lang/vendor/halogen-operations/vi.json
-var operationsVi []byte
-
-panel.CatalogTranslations(operations.Catalog, "vi", operationsVi)
+```json
+{
+    "Failed jobs": "Trabajos fallidos"
+}
 ```
+
+[`lang/vi.json`](lang/vi.json) lists every text. One without a translation shows in English.
 
 ## The Schedule page
 

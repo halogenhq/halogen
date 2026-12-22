@@ -1,8 +1,6 @@
 use halogen::PanelUser;
-use halogen::i18n::Catalog;
 use laravel::auth::Access;
-
-use crate::OperationsText;
+use laravel::lang;
 
 /// What the plugin asks of the application's user, as `impl OperationsUser for User`. The queue and
 /// the workflows serve every tenant of the application, so answer for its own staff, never for a
@@ -25,7 +23,7 @@ impl OperationsPolicy {
         if user.can_view_operations() {
             Access::allow()
         } else {
-            Access::deny(OperationsText::DeniedView.message())
+            Access::deny(lang::get!("You can't see the application's queued work."))
         }
     }
 
@@ -54,7 +52,7 @@ impl OperationsPolicy {
         if user.can_manage_operations() {
             Access::allow()
         } else {
-            Access::deny(OperationsText::DeniedManage.message())
+            Access::deny(lang::get!("You can't change the application's queued work."))
         }
     }
 }

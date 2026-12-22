@@ -29,7 +29,6 @@ mod failed_jobs;
 mod policy;
 mod queues;
 mod schedule;
-mod text;
 mod workflows;
 
 use halogen::i18n::Label;
@@ -48,7 +47,6 @@ pub use self::failed_jobs::{FailedJob, FailedJobResource, FailedJobs};
 pub use self::policy::{OperationsPolicy, OperationsUser};
 pub use self::queues::{QueueSizesWidget, QueuesPage};
 pub use self::schedule::{SchedulePage, ScheduledTask, ScheduledTasks, TaskHealth};
-pub use self::text::OperationsText;
 pub use self::workflows::{
     CancelRun, RetryRun, RunStatus, Step, StepStatus, WorkflowRun, WorkflowRunResource, WorkflowRuns,
 };
@@ -64,7 +62,7 @@ pub struct Operations {
 impl Default for Operations {
     fn default() -> Self {
         Self {
-            placement: Placement::default().navigation_group(OperationsText::Operations),
+            placement: Placement::default().navigation_group("Operations"),
             queues: Vec::new(),
             schedule_monitor: None,
         }
@@ -119,7 +117,6 @@ impl<U: OperationsUser, P: PanelId> Plugin<U, P> for Operations {
     fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
         let place = |page: halogen::PageOptions<U>| page.placement(&self.placement);
         let panel = panel
-            .catalog::<OperationsText>()
             .page_with::<QueuesPage<U>>(place)
             .configured_resource(FailedJobResource::<U>::with_configuration(self.placement.clone()))
             .configured_resource(BatchResource::<U>::with_configuration(self.placement.clone()))
@@ -139,6 +136,7 @@ impl ServiceProvider for OperationsServiceProvider {
         app.instance(FailedJobs);
         app.instance(Batches);
         app.instance(WorkflowRuns);
+        app.translations(laravel::embed!("lang"));
     }
 }
 

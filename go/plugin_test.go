@@ -437,7 +437,7 @@ func TestAFailedRunShowsItsStepAndIsRetried(t *testing.T) {
 
 func TestAPanelInVietnameseFiltersTheRunsByTheirStatusesInVietnamese(t *testing.T) {
 	inVietnamese := laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		options.Packages[0].(*halogen.Panel[user]).Translations("vi", []byte("{}")).Locale("vi")
+		options.Packages[0].(*halogen.Panel[user]).Locale("vi")
 	})
 	client := newApp(t, inVietnamese)
 

@@ -84,7 +84,7 @@ func (ScheduledTasks[U]) Records(ctx context.Context, query halogen.SourceQuery,
 }
 
 func schedulePage[U User](viewAny ability.Ability[U]) *halogen.Page[struct{}, U] {
-	return halogen.NewPage[struct{}](Catalog.Label(textScheduleTitle), viewAny).
+	return halogen.NewPage[struct{}]("Schedule", viewAny).
 		Slug("schedule").
 		NavigationIcon(schema.IconCalendarClock).
 		NavigationSort(5).
@@ -93,14 +93,14 @@ func schedulePage[U User](viewAny ability.Ability[U]) *halogen.Page[struct{}, U]
 			func(t *ScheduledTask) *string { return &t.Name },
 			func(t *ScheduledTask) *table.Table {
 				return table.New(
-					table.NewTextColumn(&t.Name).Label(Catalog.Label(textScheduleTask)),
-					table.NewTextColumn(&t.Health).Label(Catalog.Label(textScheduleHealth)).Badge().
+					table.NewTextColumn(&t.Name).Label("Task"),
+					table.NewTextColumn(&t.Health).Label("Health").Badge().
 						Labels(
-							table.ValueLabel(TaskHealthHealthy, Catalog.Label(textScheduleHealthy)),
-							table.ValueLabel(TaskHealthRunning, Catalog.Label(textScheduleRunning)),
-							table.ValueLabel(TaskHealthFailed, Catalog.Label(textScheduleFailed)),
-							table.ValueLabel(TaskHealthLate, Catalog.Label(textScheduleLate)),
-							table.ValueLabel(TaskHealthNotSynced, Catalog.Label(textScheduleNotSynced)),
+							table.ValueLabel(TaskHealthHealthy, "Healthy"),
+							table.ValueLabel(TaskHealthRunning, "Running"),
+							table.ValueLabel(TaskHealthFailed, "Failed"),
+							table.ValueLabel(TaskHealthLate, "Late"),
+							table.ValueLabel(TaskHealthNotSynced, "Not synced"),
 						).
 						Colors(
 							table.ValueColor(TaskHealthHealthy, schema.ColorSuccess),
@@ -109,14 +109,14 @@ func schedulePage[U User](viewAny ability.Ability[U]) *halogen.Page[struct{}, U]
 							table.ValueColor(TaskHealthLate, schema.ColorDanger),
 							table.ValueColor(TaskHealthNotSynced, schema.ColorWarning),
 						),
-					table.NewTextColumn(&t.Expression).Label(Catalog.Label(textScheduleRuns)),
-					table.NewTextColumn(&t.LastFinishedAt).Label(Catalog.Label(textScheduleLastFinished)).Since().DateTimeTooltip().
-						Placeholder(Catalog.Label(textScheduleNever)),
-					table.NewTextColumn(&t.NextDueAt).Label(Catalog.Label(textScheduleNextDue)).DateTime().
-						Placeholder(Catalog.Label(textScheduleSync)),
+					table.NewTextColumn(&t.Expression).Label("Runs"),
+					table.NewTextColumn(&t.LastFinishedAt).Label("Last finished").Since().DateTimeTooltip().
+						Placeholder("Never"),
+					table.NewTextColumn(&t.NextDueAt).Label("Next due").DateTime().
+						Placeholder("Run schedule-monitor:sync"),
 				).
-					EmptyStateHeading(Catalog.Label(textScheduleEmptyHeading)).
-					EmptyStateDescription(Catalog.Label(textScheduleEmptyDescription)).
+					EmptyStateHeading("No tasks").
+					EmptyStateDescription("The schedule monitor follows none.").
 					EmptyStateIcon(schema.IconCalendarClock).
 					Paginated(25, 50, 100)
 			},

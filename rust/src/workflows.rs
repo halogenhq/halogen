@@ -3,18 +3,18 @@ use std::str::FromStr;
 
 use halogen::action::{Actions, BulkActions, ViewAction};
 use halogen::entries::{Infolist, KeyValueEntry, RepeatableEntry, TableColumn, TextEntry};
-use halogen::i18n::Catalog;
 use halogen::store::{Capability, RecordStore};
 use halogen::table::{SelectFilter, SortDirection, SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::{Action, ActionDefinition, ActionResult, Color, HasColor, HasOptions, Icon};
 use laravel::auth::Access;
 use laravel::db::Json;
+use laravel::lang;
 use laravel::time::{Timestamp, ToSpan};
 use laravel::workflow::store::EntryStatus;
 use laravel::workflow::{self, RunId, RunInfo, RunSummary, Status, StepInfo};
 use serde::{Deserialize, Serialize};
 
-use crate::{OperationsPolicy, OperationsText, OperationsUser};
+use crate::{OperationsPolicy, OperationsUser};
 
 // The store gives its newest runs, up to a limit and from no cursor, so each page reads the ones before it.
 const MOST_RUNS: usize = 500;
@@ -25,22 +25,22 @@ const MOST_RUNS: usize = 500;
 )]
 #[serde(rename_all = "snake_case")]
 pub enum RunStatus {
-    #[label(OperationsText::RunsPending)]
+    #[label("Pending")]
     #[color(Gray)]
     Pending,
-    #[label(OperationsText::RunsRunning)]
+    #[label("Running")]
     #[color(Info)]
     Running,
-    #[label(OperationsText::RunsWaiting)]
+    #[label("Waiting")]
     #[color(Warning)]
     Waiting,
-    #[label(OperationsText::RunsCompleted)]
+    #[label("Completed")]
     #[color(Success)]
     Completed,
-    #[label(OperationsText::RunsFailed)]
+    #[label("Failed")]
     #[color(Danger)]
     Failed,
-    #[label(OperationsText::RunsCancelled)]
+    #[label("Cancelled")]
     #[color(Gray)]
     Cancelled,
 }
@@ -79,14 +79,14 @@ impl From<RunStatus> for Status {
 #[serde(rename_all = "snake_case")]
 pub enum StepStatus {
     /// A step that runs or will be tried again, a sleep that hasn't ended, or a wait that nothing resumed.
-    #[label(OperationsText::RunsPending)]
+    #[label("Pending")]
     #[color(Gray)]
     Pending,
-    #[label(OperationsText::RunsCompleted)]
+    #[label("Completed")]
     #[color(Success)]
     Completed,
     /// A step that is out of tries.
-    #[label(OperationsText::RunsFailed)]
+    #[label("Failed")]
     #[color(Danger)]
     Failed,
 }
@@ -251,9 +251,9 @@ impl<U: OperationsUser> RecordStore<U> for WorkflowRuns {
     store = WorkflowRuns,
     policy = OperationsPolicy,
     configuration = halogen::Placement,
-    model_label = OperationsText::RunsModel,
-    plural_model_label = OperationsText::RunsModels,
-    navigation_label = OperationsText::RunsNavigation,
+    model_label = "workflow run",
+    plural_model_label = "workflow runs",
+    navigation_label = "Workflows",
     record_title_attribute = WorkflowRun::workflow,
     navigation_icon = Icon::Workflow,
     navigation_sort = 4,
@@ -263,30 +263,28 @@ impl<U: OperationsUser> RecordStore<U> for WorkflowRuns {
 impl<U: OperationsUser> halogen::StoreHooks for WorkflowRunResource<U> {
     fn table(table: Table<WorkflowRun>) -> Table<WorkflowRun> {
         table
-            .description(OperationsText::RunsDescription)
+            .description("The newest 500 runs. `workflow:list` shows the older ones.")
             .columns((
-                TextColumn::new(WorkflowRun::workflow).label(OperationsText::RunsWorkflow),
+                TextColumn::new(WorkflowRun::workflow).label("Workflow"),
                 TextColumn::new(WorkflowRun::status)
-                    .label(OperationsText::RunsStatus)
+                    .label("Status")
                     .badge()
                     .labels(RunStatus::options())
                     .colors(RunStatus::colors()),
                 TextColumn::new(WorkflowRun::created_at)
-                    .label(OperationsText::RunsStarted)
+                    .label("Started")
                     .since()
                     .date_time_tooltip(),
                 TextColumn::new(WorkflowRun::finished_at)
-                    .label(OperationsText::RunsEnded)
+                    .label("Ended")
                     .since()
                     .date_time_tooltip()
-                    .placeholder(OperationsText::PlaceholdersNotYet),
+                    .placeholder("Not yet"),
             ))
-            .filters((SelectFilter::new(WorkflowRun::status)
-                .label(OperationsText::RunsStatus)
-                .enum_options(),))
+            .filters((SelectFilter::new(WorkflowRun::status).label("Status").enum_options(),))
             .default_sort(WorkflowRun::id, SortDirection::Desc)
             .poll(10.seconds())
-            .empty_state_heading(OperationsText::RunsEmptyHeading)
+            .empty_state_heading("No workflow runs")
             .empty_state_icon(Icon::Workflow)
             .paginated([25, 50, 100])
     }
@@ -294,36 +292,34 @@ impl<U: OperationsUser> halogen::StoreHooks for WorkflowRunResource<U> {
     fn infolist(infolist: Infolist<WorkflowRun>) -> Infolist<WorkflowRun> {
         infolist.components((
             TextEntry::computed("resumed_by", |_: &WorkflowRun| {
-                OperationsText::RunsImportDescription.message()
+                lang::get!("From the panel's notifications, which check that the import's file is still kept.")
             })
-            .label(OperationsText::RunsImportHeading)
+            .label("Its owner resumes this import")
             .icon(Icon::Info)
             .column_span_full()
             .visible_with(|run| run.is_import),
-            TextEntry::new(WorkflowRun::workflow).label(OperationsText::RunsWorkflow),
+            TextEntry::new(WorkflowRun::workflow).label("Workflow"),
             TextEntry::new(WorkflowRun::status)
-                .label(OperationsText::RunsStatus)
+                .label("Status")
                 .badge()
                 .labels(RunStatus::options())
                 .colors(RunStatus::colors()),
-            TextEntry::new(WorkflowRun::created_at)
-                .label(OperationsText::RunsStarted)
-                .date_time(),
+            TextEntry::new(WorkflowRun::created_at).label("Started").date_time(),
             TextEntry::new(WorkflowRun::finished_at)
-                .label(OperationsText::RunsEnded)
+                .label("Ended")
                 .date_time()
-                .placeholder(OperationsText::PlaceholdersNotYet),
+                .placeholder("Not yet"),
             TextEntry::new(WorkflowRun::wake_at)
-                .label(OperationsText::RunsWakes)
+                .label("Wakes")
                 .date_time()
-                .placeholder(OperationsText::RunsNothingScheduled),
-            KeyValueEntry::new(WorkflowRun::attributes).label(OperationsText::RunsAttributes),
+                .placeholder("Nothing scheduled"),
+            KeyValueEntry::new(WorkflowRun::attributes).label("Attributes"),
             TextEntry::new(WorkflowRun::error)
-                .label(OperationsText::RunsError)
+                .label("Error")
                 .column_span_full()
-                .placeholder(OperationsText::RunsNoError),
+                .placeholder("No error"),
             RepeatableEntry::new(WorkflowRun::steps)
-                .label(OperationsText::RunsSteps)
+                .label("Steps")
                 .column_span_full()
                 .schema((
                     TextEntry::new(Step::name),
@@ -332,13 +328,13 @@ impl<U: OperationsUser> halogen::StoreHooks for WorkflowRunResource<U> {
                         .labels(StepStatus::options())
                         .colors(StepStatus::colors()),
                     TextEntry::new(Step::tries),
-                    TextEntry::new(Step::error).placeholder(OperationsText::PlaceholdersNone),
+                    TextEntry::new(Step::error).placeholder("None"),
                 ))
                 .table([
-                    TableColumn::new(OperationsText::RunsStep),
-                    TableColumn::new(OperationsText::RunsStatus),
-                    TableColumn::new(OperationsText::RunsTries),
-                    TableColumn::new(OperationsText::RunsError),
+                    TableColumn::new("Step"),
+                    TableColumn::new("Status"),
+                    TableColumn::new("Tries"),
+                    TableColumn::new("Error"),
                 ]),
         ))
     }
@@ -365,10 +361,10 @@ impl<U: OperationsUser> Action<WorkflowRunResource<U>> for RetryRun {
 
     fn definition(definition: ActionDefinition<WorkflowRun, ()>) -> ActionDefinition<WorkflowRun, ()> {
         definition
-            .label(OperationsText::ActionsRetry)
+            .label("Retry")
             .icon(Icon::RotateCcw)
             .requires_confirmation()
-            .modal_description(OperationsText::RunsRetryDescription)
+            .modal_description("The run goes on from the step that failed, whose work runs again.")
             .visible_with(|run| run.status == RunStatus::Failed && !run.is_import)
     }
 
@@ -378,10 +374,12 @@ impl<U: OperationsUser> Action<WorkflowRunResource<U>> for RetryRun {
 
     async fn handle(run: &mut WorkflowRun, _user: &U, _input: ()) -> laravel::Result<ActionResult> {
         if !workflow::retry(RunId::from_str(&run.id)?).await? {
-            return Ok(ActionResult::danger(OperationsText::RunsRetryRefused.message()));
+            return Ok(ActionResult::danger(lang::get!(
+                "The run can't be retried: it went on, or its data is deleted."
+            )));
         }
         run.status = RunStatus::Pending;
-        Ok(ActionResult::success(OperationsText::RunsRetryDone.message()))
+        Ok(ActionResult::success(lang::get!("The run goes on.")))
     }
 }
 
@@ -394,12 +392,12 @@ impl<U: OperationsUser> Action<WorkflowRunResource<U>> for CancelRun {
 
     fn definition(definition: ActionDefinition<WorkflowRun, ()>) -> ActionDefinition<WorkflowRun, ()> {
         definition
-            .label(OperationsText::ActionsCancel)
+            .label("Cancel")
             .icon(Icon::Ban)
             .color(Color::Danger)
             .destructive()
             .requires_confirmation()
-            .modal_description(OperationsText::RunsCancelDescription)
+            .modal_description("A step that is running finishes, and nothing starts after it.")
             .visible_with(|run| run.goes_on() && !run.is_import)
     }
 
@@ -409,9 +407,9 @@ impl<U: OperationsUser> Action<WorkflowRunResource<U>> for CancelRun {
 
     async fn handle(run: &mut WorkflowRun, _user: &U, _input: ()) -> laravel::Result<ActionResult> {
         if !workflow::cancel(RunId::from_str(&run.id)?).await? {
-            return Ok(ActionResult::danger(OperationsText::RunsCancelRefused.message()));
+            return Ok(ActionResult::danger(lang::get!("The run has ended already.")));
         }
         run.status = RunStatus::Cancelled;
-        Ok(ActionResult::success(OperationsText::RunsCancelDone.message()))
+        Ok(ActionResult::success(lang::get!("The run is cancelled.")))
     }
 }

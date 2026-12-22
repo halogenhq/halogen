@@ -4,12 +4,10 @@
 //! database that `DATABASE_URL` names.
 
 use halogen::action::{DeleteAction, DeleteBulkAction};
-use halogen::i18n::Catalog;
 use halogen::store::RecordStore;
 use halogen::testing::prelude::*;
 use halogen::testing::{assert_plugin_conforms, plugin_app};
 use halogen::{AbilitySubject, Cluster, Panel, Plugin, Status, any_user};
-use halogen_operations::OperationsText;
 use halogen_operations::spatie_schedule_monitor::{Config, MonitoredTask, ScheduleMonitor};
 use halogen_operations::{
     BatchResource, Batches, CancelBatch, CancelRun, CheckUser, FailedJobResource, FailedJobs, Operations,
@@ -21,6 +19,7 @@ use laravel::auth::Authenticatable;
 use laravel::db::{self, values};
 use laravel::foundation::{ApplicationBuilder, Providers};
 use laravel::hash::PasswordHash;
+use laravel::lang;
 use laravel::queue::{Queueable, job};
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
@@ -83,11 +82,6 @@ fn panel() -> Panel<Member> {
 // Its jobs run as they're dispatched, as the workflows' steps do.
 fn create() -> Application {
     configure(panel()).create()
-}
-
-/// The application calls the plugin's cluster "Queues", as it keeps the words in `lang/vendor/operations/en.json`.
-fn reworded() -> Application {
-    application(panel().catalog_translations::<OperationsText>("en", r#"{ "operations": "Queues" }"#))
 }
 
 /// The application whose jobs wait on the database queue for a worker.
@@ -641,17 +635,12 @@ async fn the_schedule_monitor_registers_beside_another_spatie_package(app: Appli
     Ok(())
 }
 
-#[laravel::test(app = reworded)]
-async fn the_application_rewords_the_plugins_catalog(app: Application) -> laravel::Result<()> {
-    let reworded = app
-        .halogen::<Member>()
-        .scope(async || Ok(OperationsText::Operations.message()))
-        .await?;
-    assert_eq!(reworded, "Queues");
-    assert_eq!(
-        OperationsText::Operations.message(),
-        "Operations",
-        "outside the panel's work, the plugin's own words"
-    );
-    Ok(())
+#[laravel::test(app = create)]
+async fn the_plugin_brings_its_vietnamese(app: Application) -> laravel::Result<()> {
+    app.scope(async || {
+        lang::set_locale("vi");
+        assert_eq!(lang::get!("Operations"), "Vận hành");
+        Ok(())
+    })
+    .await
 }

@@ -4,11 +4,11 @@ import (
 	"context"
 	"log/slog"
 	"slices"
-	"strconv"
 	"time"
 
 	"go.laravel.com/cache"
 	"go.laravel.com/config"
+	"go.laravel.com/lang"
 	"go.laravel.com/queue"
 
 	"halogenhq.dev/halogen"
@@ -18,7 +18,7 @@ import (
 )
 
 func queuesPage[U User](viewAny ability.Ability[U], queues []Queue) *halogen.Page[struct{}, U] {
-	return halogen.NewPage[struct{}](Catalog.Label(textQueuesTitle), viewAny).
+	return halogen.NewPage[struct{}]("Queues", viewAny).
 		Slug("queues").
 		NavigationIcon(schema.IconLayers).
 		NavigationSort(1).
@@ -37,7 +37,7 @@ func (w QueueSizes[U]) Content(ctx context.Context, _ *widgets.Context[U, struct
 	connections := config.From(ctx).Queue
 	var cards []*widgets.Stat
 	for _, watched := range watchedQueues(connections, w.queues) {
-		label := Catalog.MessageWith(ctx, textQueuesLabel, map[string]string{"queue": watched.Name, "connection": watched.Connection})
+		label := lang.Get(ctx, ":queue on :connection", "queue", watched.Name, "connection", watched.Connection)
 		sizes, counted, err := queue.From(ctx).Sizes(ctx, watched.Connection, watched.Name)
 		switch {
 		case err != nil:
@@ -45,21 +45,21 @@ func (w QueueSizes[U]) Content(ctx context.Context, _ *widgets.Context[U, struct
 			if err := reportOnce(ctx, watched, err); err != nil {
 				return nil, err
 			}
-			cards = append(cards, widgets.NewStat(label, Catalog.Message(ctx, textQueuesNoAnswer)).
-				Description(Catalog.Label(textQueuesNoAnswerDescription)).
+			cards = append(cards, widgets.NewStat(label, lang.Get(ctx, "No answer")).
+				Description("The connection can't be read. The log has the error.").
 				Icon(schema.IconCircleX).
 				Color(schema.ColorDanger))
 		case !counted:
-			cards = append(cards, widgets.NewStat(label, Catalog.Message(ctx, textQueuesNotCounted)).
-				Description(Catalog.Label(textQueuesNotCountedDescription)))
+			cards = append(cards, widgets.NewStat(label, lang.Get(ctx, "Not counted")).
+				Description("The connection's driver counts no jobs."))
 		default:
 			cards = append(cards, queueCard(ctx, label, sizes, connections.Connections[watched.Connection].Driver == "sqs"))
 		}
 	}
 
 	return widgets.NewStatsOverview(cards...).EmptyState(
-		widgets.NewEmptyState(Catalog.Label(textQueuesEmptyHeading)).
-			Description(Catalog.Label(textQueuesEmptyDescription)).
+		widgets.NewEmptyState("No queue keeps its jobs").
+			Description("The default connection runs a job as it's dispatched, or discards it.").
 			Icon(schema.IconLayers),
 	), nil
 }
@@ -93,10 +93,9 @@ func reportOnce(ctx context.Context, watched Queue, failure error) error {
 
 // SQS counts its messages approximately.
 func queueCard(ctx context.Context, label string, sizes queue.Sizes, approximate bool) *widgets.Stat {
-	counts := map[string]string{"delayed": strconv.FormatInt(sizes.Delayed, 10), "running": strconv.FormatInt(sizes.Reserved, 10)}
-	description := Catalog.MessageWith(ctx, textQueuesSizes, counts)
+	description := lang.Get(ctx, "Delayed: :delayed. Running: :running.", "delayed", sizes.Delayed, "running", sizes.Reserved)
 	if approximate {
-		description = Catalog.MessageWith(ctx, textQueuesEstimated, counts)
+		description = lang.Get(ctx, "Estimated. Delayed: :delayed. Running: :running.", "delayed", sizes.Delayed, "running", sizes.Reserved)
 	}
 
 	card := widgets.NewStat(label, sizes.Pending).Icon(schema.IconLayers)
@@ -104,6 +103,6 @@ func queueCard(ctx context.Context, label string, sizes queue.Sizes, approximate
 		return card.Description(description)
 	}
 
-	return card.Description(description+" "+Catalog.Message(ctx, textQueuesOldest)).
+	return card.Description(description+" "+lang.Get(ctx, "The oldest was queued :oldest.")).
 		DescriptionValue("oldest", widgets.Since(sizes.OldestPending))
 }
