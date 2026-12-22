@@ -27,7 +27,7 @@ export function PromotedFilters({ filters, values, labels, optionsUrl, onApply }
                     key={filter.name}
                     variant="outline"
                     className={cn(
-                        'h-control min-w-0 shrink aria-pressed:selected-segment aria-pressed:bg-muted dark:aria-pressed:bg-input/50',
+                        'h-control min-w-0 shrink aria-pressed:selected-segment aria-pressed:bg-accent dark:aria-pressed:bg-accent',
                         controlSurface,
                     )}
                     aria-pressed={isOn}

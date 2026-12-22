@@ -15,9 +15,9 @@ import { FlipHorizontal2Icon, FlipVertical2Icon, RotateCwIcon } from 'lucide-rea
 import { useEffect, useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { DialogContent } from '@/components/patterns/dialog';
+import { Segment, Segmented } from '@/components/patterns/segmented';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -70,22 +70,18 @@ export function ImageEditor({ file, component, onDone }: Props) {
                     </DialogDescription>
                 </DialogHeader>
                 {ratios.length > 1 && (
-                    <ToggleGroup
-                        value={ratio ? [key(ratio)] : []}
-                        onValueChange={(next: string[]) => {
-                            const chosen = ratios.find((candidate) => next.includes(key(candidate)));
-                            if (chosen) setRatio(chosen);
-                        }}
-                        variant="outline"
-                        size="sm"
+                    <Segmented
                         aria-label={t('forms.fields.file_upload.editor.ratios')}
+                        size="sm"
+                        value={ratio ? key(ratio) : ''}
+                        onValueChange={(next) => setRatio(ratios.find((candidate) => key(candidate) === next))}
                     >
                         {ratios.map((candidate) => (
-                            <ToggleGroupItem key={key(candidate)} value={key(candidate)}>
+                            <Segment key={key(candidate)} value={key(candidate)} className="h-control-sm">
                                 {key(candidate)}
-                            </ToggleGroupItem>
+                            </Segment>
                         ))}
-                    </ToggleGroup>
+                    </Segmented>
                 )}
                 {src && (
                     <ImageCropper
