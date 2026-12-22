@@ -1,22 +1,21 @@
 use halogen::action::{PageAction, PageActions};
 use halogen::form::Form;
-use halogen::i18n::Catalog;
 use halogen::widgets::Widgets;
 use halogen::{Action, ActionDefinition, ActionResult, Badge, Color, Icon, Notification, PageTable, Status};
 use laravel::auth::Access;
 use laravel::db;
+use laravel::lang;
 use laravel::rate_limit::Limit;
 use spatie_health::integration::{HealthFactory, run};
 use spatie_health::{RunOptions, Snapshot};
 
 use crate::runs::{HealthRuns, latest, problems};
-use crate::text::HealthText;
 use crate::{HealthChecks, HealthPolicy, HealthUser};
 
 /// The checks' last results, with the runs before them.
 #[halogen::page(
     slug = "health",
-    title = HealthText::Health,
+    title = "Health",
     policy = HealthPolicy::view,
     navigation_icon = Icon::HeartPulse
 )]
@@ -56,7 +55,7 @@ impl<U: HealthUser> PageAction<HealthPage<U>> for RunHealthChecks {
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
-            .label(HealthText::RunChecks)
+            .label("Run checks")
             .icon(Icon::RefreshCw)
             .rate_limit(Limit::per_minute(5))
     }
@@ -75,8 +74,8 @@ impl<U: HealthUser> PageAction<HealthPage<U>> for RunHealthChecks {
                 Ok(snapshot) => toast(snapshot.as_ref()),
                 Err(error) => {
                     laravel::report(error);
-                    Notification::new(HealthText::Unfinished.message())
-                        .body(HealthText::UnfinishedBody.message())
+                    Notification::new(lang::get!("The checks didn't finish."))
+                        .body(lang::get!("The log has the error."))
                         .status(Status::Danger)
                 }
             }
@@ -89,12 +88,19 @@ impl<U: HealthUser> PageAction<HealthPage<U>> for RunHealthChecks {
 
 fn toast(snapshot: Option<&Snapshot>) -> Notification {
     let Some(snapshot) = snapshot else {
-        return Notification::new(HealthText::Paused.message())
-            .body(HealthText::PausedBody.message())
+        return Notification::new(lang::get!("The checks are paused."))
+            .body(lang::get!(
+                "They run again when the pause ends, or after health:resume."
+            ))
             .status(Status::Warning);
     };
     match problems(snapshot).count() {
-        0 => Notification::new(HealthText::AllPass.message()).status(Status::Success),
-        count => Notification::new(HealthText::NeedAttention.message_count(count as u64, &[])).status(Status::Warning),
+        0 => Notification::new(lang::get!("All checks pass.")).status(Status::Success),
+        count => Notification::new(lang::choice!(
+            count as u64,
+            ":count check needs attention.",
+            ":count checks need attention."
+        ))
+        .status(Status::Warning),
     }
 }

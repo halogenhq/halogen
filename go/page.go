@@ -7,6 +7,7 @@ import (
 	spatie "github.com/spatie/laravel-health-go"
 	laravel "go.laravel.com"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/rate"
 
 	"halogenhq.dev/halogen"
@@ -17,7 +18,7 @@ import (
 )
 
 func healthPage[U User](view ability.Ability[U]) *halogen.Page[struct{}, U] {
-	return halogen.NewPage[struct{}](Catalog.Label(textHealth), view).
+	return halogen.NewPage[struct{}]("Health", view).
 		Slug("health").
 		NavigationIcon(schema.IconHeartPulse).
 		NavigationBadgeFunc(badge[U]).
@@ -47,7 +48,7 @@ type RunHealthChecks[U User] struct{}
 
 // Definition labels the action and limits its runs.
 func (RunHealthChecks[U]) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Label(Catalog.Label(textRunChecks)).Icon(schema.IconRefreshCw).RateLimit(rate.PerMinute(5))
+	return d.Label("Run checks").Icon(schema.IconRefreshCw).RateLimit(rate.PerMinute(5))
 }
 
 // Authorize lets the users who run the checks run them.
@@ -66,8 +67,8 @@ func (RunHealthChecks[U]) Handle(ctx context.Context, _ *U, _ struct{}) (*action
 		if err != nil {
 			laravel.Report(ctx, err)
 
-			return halogen.NewNotification(Catalog.Message(ctx, textUnfinished)).
-				Body(Catalog.Message(ctx, textUnfinishedBody)).
+			return halogen.NewNotification(lang.Get(ctx, "The checks didn't finish.")).
+				Body(lang.Get(ctx, "The log has the error.")).
 				Status(schema.StatusDanger).
 				Send(ctx)
 		}
@@ -83,13 +84,13 @@ func (RunHealthChecks[U]) Handle(ctx context.Context, _ *U, _ struct{}) (*action
 
 func toast(ctx context.Context, snapshot *spatie.Snapshot) *halogen.Notification {
 	if snapshot == nil {
-		return halogen.NewNotification(Catalog.Message(ctx, textPaused)).
-			Body(Catalog.Message(ctx, textPausedBody)).
+		return halogen.NewNotification(lang.Get(ctx, "The checks are paused.")).
+			Body(lang.Get(ctx, "They run again when the pause ends, or after health:resume.")).
 			Status(schema.StatusWarning)
 	}
 	if count := len(problems(*snapshot)); count > 0 {
-		return halogen.NewNotification(Catalog.MessageCount(ctx, textNeedAttention, count, nil)).Status(schema.StatusWarning)
+		return halogen.NewNotification(lang.Choice(ctx, count, ":count check needs attention.", ":count checks need attention.")).Status(schema.StatusWarning)
 	}
 
-	return halogen.NewNotification(Catalog.Message(ctx, textAllPass)).Status(schema.StatusSuccess)
+	return halogen.NewNotification(lang.Get(ctx, "All checks pass.")).Status(schema.StatusSuccess)
 }

@@ -20,10 +20,10 @@
 //! The plugin brings the crate's service provider, with its commands, its settings and its history
 //! table, so the application doesn't list it.
 
+mod checks;
 mod page;
 mod policy;
 mod runs;
-mod text;
 mod widgets;
 
 use std::sync::Arc;
@@ -38,7 +38,6 @@ use spatie_health::integration::{HealthFactory, service_provider};
 
 pub use self::page::{HealthPage, RunHealthChecks};
 pub use self::policy::{CheckUser, HealthPolicy, HealthUser};
-pub use self::text::HealthText;
 pub use self::widgets::{HealthChecks, HealthSummary};
 
 type Configure = Arc<dyn Fn(&mut spatie_health::Health) -> spatie_health::Result<()> + Send + Sync>;
@@ -96,14 +95,22 @@ impl<U: HealthUser, P: PanelId> Plugin<U, P> for Health {
 
     fn providers(&self, providers: &mut Providers) {
         providers.add(Spatie(service_provider(self.factory())));
+        providers.add(HealthServiceProvider);
     }
 
     fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
         let placement = self.placement.clone();
         panel
-            .catalog::<HealthText>()
             .page_with::<HealthPage<U>>(move |page| page.placement(&placement))
             .widget_with::<HealthSummary<U, P>>(|widget| widget.visible_for(ability!(HealthPolicy::view::<U>)))
+    }
+}
+
+struct HealthServiceProvider;
+
+impl ServiceProvider for HealthServiceProvider {
+    fn register(&self, app: &mut Registrar) {
+        app.translations(laravel::embed!("lang"));
     }
 }
 

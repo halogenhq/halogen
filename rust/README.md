@@ -4,17 +4,10 @@ The application's health checks on a page of a [Halogen](https://github.com/halo
 
 ## Installation
 
-The crate has no release yet. It requires Halogen 0.5.0, which is on Halogen's `main` until its release and builds on laravel-rust's `0.x` until Laravel 0.5.0. Add the crate from its repository, with Halogen and laravel-rust from the commits that the crate's own manifest pins, in your application's `Cargo.toml`:
+The crate requires Halogen 0.6 on Laravel 0.5:
 
-```toml
-[dependencies]
-halogen-health = { git = "https://github.com/halogenhq/halogen-health" }
-
-[patch.crates-io]
-halogen = { git = "https://github.com/halogenhq/halogen", rev = "b46086622474df03bcb1eed235102d469aed4a08" }
-halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "b46086622474df03bcb1eed235102d469aed4a08" }
-laravel-rust = { git = "https://github.com/laravel/rust-framework", rev = "7b2ec14476ff30b9916f16fa9258e626b9c08a3c" }
-laravel-rust-database-macros = { git = "https://github.com/laravel/rust-framework", rev = "7b2ec14476ff30b9916f16fa9258e626b9c08a3c" }
+```shell
+cargo add halogen-health
 ```
 
 Say who sees the results, which name your services and may quote their errors, and who runs the checks:
@@ -89,15 +82,28 @@ The table of runs reads `health_history`, the table of laravel-health's database
 
 `Health::cluster::<C>()` files the page in a cluster instead of a sidebar group. A home dashboard leaves the card out with `widgets.without::<HealthSummary<User>>()`.
 
-The plugin's texts are in its catalog, in English and Vietnamese: `lang/en.json` and `lang/vi.json`. The catalog names the checks that laravel-health builds in, such as **Disk space used** for `UsedDiskSpaceCheck`, and words what they find with the numbers that they measured, such as **The disk is almost full (82% used).**, in the request's locale. A check that you label shows its label. A check that you name, and a check of your own, shows the label that it registers with and what it finds in its own words.
+## Languages
+
+The plugin speaks English and Vietnamese. To add a language or change a wording, put the English text and your translation in your application's [language files](https://laravel.com/rust/docs/0.x/localization), which come before the plugin's:
+
+```json
+{
+    "Run checks": "Ejecutar comprobaciones"
+}
+```
+
+[`lang/vi.json`](lang/vi.json) lists every text. One without a translation shows in English.
+
+A check that laravel-health builds in shows its name and what it finds in the reader's language, such as **Disk space used** and **The disk is almost full (82% used).** for `UsedDiskSpaceCheck`. A check that you label shows its label. A check that you name, and a check of your own, shows the label that it registers with and what it finds in its own words.
 
 ## Compatibility
 
 | halogen | halogen-health |
 |---|---|
+| 0.6 | 0.2 |
 | 0.5 | 0.1 |
 
-Until Halogen 0.5.0 is on crates.io, the crate builds on the commits of Halogen's `main` and laravel-rust's `0.x` that its manifest pins, and the `compatibility` workflow's check of the [plugin directory](https://github.com/halogenhq/plugins), which takes Halogen's releases, waits for it. The check signs in `CheckUser`, which sees the results and runs the checks.
+The `compatibility` workflow runs the [plugin directory](https://github.com/halogenhq/plugins)'s check on each Halogen release that the crate allows. The check signs in `CheckUser`, which sees the results and runs the checks.
 
 ## Development
 
@@ -113,8 +119,6 @@ DATABASE_URL=mariadb://root@127.0.0.1/health cargo test
 ```
 
 halogen enables laravel-rust's `database` feature, which compiles only beside a driver, and leaves the driver to the application. The tests take SQLite's, PostgreSQL's and MySQL's, which serves MariaDB too, from the dev-dependencies, and a check of the crate alone takes SQLite's through the `database-sqlite` feature, as its workflows and docs.rs do.
-
-crates.io trusts the `release` workflow once it has the crate, so publish the first version by hand with an API token, before its tag. Then name the repository, `release.yml` and the `release` environment as the crate's trusted publisher.
 
 ## License
 

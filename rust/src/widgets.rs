@@ -1,12 +1,12 @@
 use std::marker::PhantomData;
 
-use halogen::i18n::Catalog;
 use halogen::widgets::{Context, EmptyState, Stat, StatsOverviewWidget, Widget};
 use halogen::{Color, Icon, Page, PanelId};
+use laravel::lang;
 use spatie_health::{CheckResult, Status};
 
+use crate::checks::{check_label, check_message, check_summary};
 use crate::runs::{latest, problems};
-use crate::text::{HealthText, check_label, check_message, check_summary};
 use crate::{HealthPage, HealthUser};
 
 /// A card for each check, with its last result and what it found.
@@ -21,8 +21,8 @@ impl<U: HealthUser> Widget for HealthChecks<U> {
     async fn content(_context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
         let checks = latest().await?.map(|run| run.check_results).unwrap_or_default();
         Ok(StatsOverviewWidget::new(checks.iter().map(card)).empty_state(
-            EmptyState::new(HealthText::NoResults)
-                .description(HealthText::NoResultsDescription)
+            EmptyState::new("No results yet")
+                .description("The checks run when health:check does, or when you run them here.")
                 .icon(Icon::HeartPulse),
         ))
     }
@@ -59,15 +59,15 @@ impl<U: HealthUser, P: PanelId> Widget for HealthSummary<U, P> {
     type Content = StatsOverviewWidget;
 
     async fn content(_context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
-        let health = HealthText::Health.message();
+        let health = lang::get!("Health");
         let stat = match latest().await? {
-            None => Stat::new(health, HealthText::SummaryNoResults.message()),
+            None => Stat::new(health, lang::get!("No results yet")),
             Some(run) => {
                 let labels: Vec<_> = problems(&run).map(check_label).collect();
                 if labels.is_empty() {
-                    Stat::new(health, HealthText::SummaryAllPass.message()).color(Color::Success)
+                    Stat::new(health, lang::get!("All checks pass")).color(Color::Success)
                 } else {
-                    Stat::new(HealthText::SummaryAttention.message(), labels.len())
+                    Stat::new(lang::get!("Checks that need attention"), labels.len())
                         .description(labels.join(", "))
                         .color(Color::Danger)
                 }

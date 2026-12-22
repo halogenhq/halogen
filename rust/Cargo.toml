@@ -1,6 +1,6 @@
 [package]
 name = "halogen-health"
-version = "0.1.0"
+version = "0.2.0"
 description = "The application's health checks on a page of a Halogen panel, over spatie-laravel-health."
 readme = "README.md"
 edition = "2024"
@@ -10,7 +10,7 @@ repository = "https://github.com/halogenhq/halogen-health"
 homepage = "https://halogenhq.dev/plugins/health"
 keywords = ["halogen", "halogen-plugin"]
 categories = ["web-programming"]
-# What the crate publishes: its sources and its catalog. `cargo package --list` shows them.
+# What the crate publishes: its sources and its translations. `cargo package --list` shows them.
 include = ["/src", "/lang", "/README.md", "/LICENSE"]
 
 # halogen leaves the database driver to the application, and laravel-rust's `database` feature, which halogen enables,
@@ -19,16 +19,16 @@ include = ["/src", "/lang", "/README.md", "/LICENSE"]
 database-sqlite = ["laravel-rust/database-sqlite"]
 
 [dependencies]
-halogen = { version = "0.5.0-dev.0", default-features = false }
-laravel-rust = { version = "0.4.0", default-features = false }
+halogen = { version = "0.6.0", default-features = false }
+laravel-rust = { version = "0.5.0", default-features = false }
 serde = { version = "1", features = ["derive"] }
 spatie-laravel-health = "0.1.7"
 
 [dev-dependencies]
-halogen = { version = "0.5.0-dev.0", default-features = false, features = ["contract-checks"] }
-halogen-react = "0.5.0-dev.0"
+halogen = { version = "0.6.0", default-features = false, features = ["contract-checks"] }
+halogen-react = "0.6.0"
 # The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
-laravel-rust = { version = "0.4.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
+laravel-rust = { version = "0.5.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
 serde_json = "1"
 spatie-laravel-package-tools = "0.1.9"
 
@@ -39,11 +39,3 @@ features = ["database-sqlite"]
 laravel-rust = "laravel"
 spatie-laravel-health = "spatie_health"
 spatie-laravel-package-tools = "spatie_package_tools"
-
-# Halogen's main until 0.5.0, which every official plugin requires, at the commit that the tests ran on, and the
-# commit of laravel-rust's 0.x that it builds on until Laravel 0.5.0.
-[patch.crates-io]
-halogen = { git = "https://github.com/halogenhq/halogen", rev = "93639c4284cdce03d5430ff60b9c2781a2c19232" }
-halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "93639c4284cdce03d5430ff60b9c2781a2c19232" }
-laravel-rust = { git = "https://github.com/laravel/rust-framework", rev = "93222d0fd750dd8ee8f70b216fc0e07d583c8ac7" }
-laravel-rust-database-macros = { git = "https://github.com/laravel/rust-framework", rev = "93222d0fd750dd8ee8f70b216fc0e07d583c8ac7" }
