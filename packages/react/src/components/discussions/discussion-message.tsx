@@ -1,9 +1,9 @@
-import { colorClass, type DiscussionMessage as Message, type DiscussionUser, initials } from '@halogenhq/core';
+import { type DiscussionMessage as Message, type DiscussionUser, initials } from '@halogenhq/core';
 import { formatDate } from '@halogenhq/core/formatted-date';
 import DOMPurify from 'dompurify';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
@@ -68,7 +68,7 @@ export function DiscussionMessage({
                                 <span className="self-center text-xs text-muted-foreground">
                                     {t('discussions.delete_confirm')}
                                 </span>
-                                <Button size="xs" className={colorClass('danger', 'solid')} onClick={onDelete}>
+                                <Button variant="danger" size="xs" onClick={onDelete}>
                                     {t('discussions.delete')}
                                 </Button>
                                 <Button variant="ghost" size="xs" onClick={() => setConfirming(false)}>

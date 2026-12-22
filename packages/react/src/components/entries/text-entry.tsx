@@ -14,7 +14,7 @@ import {
     type TextFormat,
 } from '@/components/columns/text-column';
 import { Icon } from '@/components/icon';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { copyText } from '@/lib/clipboard';
 import { cn } from '@/lib/cn';
@@ -139,13 +139,7 @@ export function TextEntryContent({ component, value }: { component: TextEntry; v
                 {after && icon}
             </div>
             {hidden > 0 && component.expandableLimitedList && (
-                <Button
-                    variant="link"
-                    size="xs"
-                    className="h-auto px-0 text-primary-text link-underline"
-                    aria-expanded={expanded}
-                    onClick={() => setExpanded(!expanded)}
-                >
+                <Button variant="link" size="xs" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
                     {expanded ? t('table.list.show_less') : t('table.list.show_more', { count: hidden })}
                 </Button>
             )}
@@ -164,7 +158,8 @@ export function CopyButton({ label, value }: { label: string; value: unknown }) 
     return (
         <Button
             variant="ghost"
-            size="icon-xs"
+            iconOnly
+            size="xs"
             aria-label={t('table.copy', { label })}
             onClick={() => copyText(text, t)}
         >

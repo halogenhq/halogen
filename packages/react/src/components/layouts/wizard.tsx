@@ -5,11 +5,10 @@ import { createParts } from '@ui-sdk/react/primitive';
 import { CheckIcon } from 'lucide-react';
 import { Fragment, use, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { controlSurface } from '@/components/fields/control-state';
 import { Icon } from '@/components/icon';
 import { WizardActions } from '@/components/layouts/wizard-actions';
 import { SubmitButton } from '@/components/submit-button';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { useFocusFirstError } from '@/hooks/use-focus-first-error';
 import { useQueryKey } from '@/hooks/use-query-key';
 import { cn } from '@/lib/cn';
@@ -107,12 +106,7 @@ function SteppedWizard({ component, operation, steps, renderStep, validate, vali
         }
     };
     const back = index > 0 && (
-        <Button
-            type="button"
-            variant="outline"
-            className={cn('h-control', controlSurface)}
-            onClick={() => go(index - 1)}
-        >
+        <Button type="button" variant="outline" onClick={() => go(index - 1)}>
             {t('forms.wizard.back')}
         </Button>
     );

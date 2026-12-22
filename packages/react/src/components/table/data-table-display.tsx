@@ -12,11 +12,10 @@ import { ColumnManager } from '@/components/table/column-manager';
 import { ListLayoutSwitch } from '@/components/table/list-layout-switch';
 import { Label } from '@/components/ui/label';
 import { PopoverTitle } from '@/components/ui/popover';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SelectContent, SelectTrigger } from '@/components/patterns/select';
+import { Select, SelectItem, SelectValue } from '@/components/ui/select';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useTranslator } from '@/lib/i18n';
-import { fieldSurface } from '@/components/fields/control-state';
-import { cn } from '@/lib/cn';
 
 type Props = {
     table: Table;
@@ -111,10 +110,10 @@ function LabelledSelect({
         <div className="flex flex-col gap-2">
             <Label htmlFor={id}>{label}</Label>
             <Select items={items} value={value} onValueChange={(next) => onValueChange(next ?? '')}>
-                <SelectTrigger id={id} className={cn('w-full', fieldSurface)}>
+                <SelectTrigger id={id} className="w-full">
                     <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="p-1">
+                <SelectContent>
                     {items.map((item) => (
                         <SelectItem key={item.value} value={item.value}>
                             {item.label}

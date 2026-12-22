@@ -8,7 +8,7 @@ import { BellIcon } from 'lucide-react';
 import { announce } from '@ui-sdk/core';
 import { memo, useEffect, useState } from 'react';
 import { AliasedIcon } from '@/components/icon';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { SheetContent } from '@/components/patterns/sheet';
 import { NameTip } from '@/components/patterns/tip';
 import { Suspense } from '@/components/suspense';
@@ -72,7 +72,7 @@ const Bell = memo(function Bell({
                     container={body}
                     render={
                         <SheetTrigger
-                            render={<Button variant="ghost" size="icon-sm" className="relative" {...starts} />}
+                            render={<Button variant="ghost" iconOnly size="sm" className="relative" {...starts} />}
                         />
                     }
                 >

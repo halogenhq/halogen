@@ -23,7 +23,7 @@ import { useId, useMemo, useState } from 'react';
 import { controlState } from '@/components/fields/control-state';
 import { DateInput, POPUP } from '@/components/fields/date-time-picker';
 import type { FilterProps } from '@/components/filters/filter-select';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { CalendarMonths } from '@/components/patterns/calendar-months';
 import { InputGroup, InputGroupAddon, InputGroupButton } from '@/components/ui/input-group';
 import { Field, FieldLabel } from '@/components/ui/field';

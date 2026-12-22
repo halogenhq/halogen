@@ -19,7 +19,6 @@ import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
 import { ActionButton, type ActionButtonProps } from '@/components/patterns/action-button';
 import { Spinner } from '@/components/patterns/spinner';
 import { Reason, Tip } from '@/components/patterns/tip';
-import { PendingLabel } from '@/components/submit-button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { useActionBadge } from '@/hooks/use-action-badge';
 import { cn } from '@/lib/cn';
@@ -98,14 +97,12 @@ export function TriggerContent({
     style,
     label,
     icon,
-    running,
     badge,
 }: {
     view: ActionView;
     style: TriggerStyle;
     label: string;
     icon: ReactNode;
-    running?: boolean;
     // In place of the style's.
     badge?: ReactNode;
 }) {
@@ -113,7 +110,7 @@ export function TriggerContent({
         view === 'iconButton' ? null : (
             <span className={cn(style.labeledFrom && icon ? LABELED_FROM[style.labeledFrom] : undefined)}>{label}</span>
         );
-    const content = (
+    return (
         <>
             {style.iconPosition === 'after' ? (
                 <>
@@ -129,7 +126,6 @@ export function TriggerContent({
             {badge ?? (style.badge && <CountBadge badge={style.badge} inline={view !== 'iconButton'} />)}
         </>
     );
-    return running ? <PendingLabel pending>{content}</PendingLabel> : content;
 }
 
 // A labelled trigger's count follows its label inside it, as a navigation item's does. An icon button has no room for
@@ -207,7 +203,6 @@ export function ActionTrigger({
             style={action}
             label={label}
             icon={icon}
-            running={running}
             badge={action.countBadge ? <LoadedBadge action={action} inline={view !== 'iconButton'} /> : undefined}
         />
     );
@@ -221,9 +216,9 @@ export function ActionTrigger({
         ) : (
             <ActionButton
                 {...props}
-                disabled={state.disabled === true || running}
+                pending={running || undefined}
+                disabled={state.disabled === true}
                 focusableWhenDisabled
-                aria-busy={running || undefined}
                 {...startsAction(schema)}
                 onClick={(event) => onRun(event.currentTarget)}
             >

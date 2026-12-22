@@ -2,22 +2,19 @@ import { colorClass, type FormAction, type FormStore, type RecordActionState } f
 import { useId, useRef, useState } from 'react';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
+import { AlertDialogAction, AlertDialogCancel } from '@/components/patterns/alert-dialog';
 import {
     AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
     AlertDialogContent,
     AlertDialogDescription,
     AlertDialogFooter,
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { controlSurface } from '@/components/fields/control-state';
-import { PendingLabel } from '@/components/submit-button';
+import { PendingLabel } from '@/components/patterns/button';
 import { InputGroupButton } from '@/components/ui/input-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useFormSelector } from '@/hooks/use-form-store';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 
@@ -151,12 +148,10 @@ function ConfirmationDialog({
                     )}
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                    <AlertDialogCancel className={cn('h-control', controlSurface)}>
-                        {t('actions.cancel')}
-                    </AlertDialogCancel>
+                    <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
                     <AlertDialogAction
                         ref={submit}
-                        className={cn('h-control', colorClass(action.color ?? 'primary', 'solid'))}
+                        className={action.color ? colorClass(action.color, 'solid') : undefined}
                         onClick={onConfirm}
                     >
                         {action.modalSubmitActionLabel ?? actionLabel(action, t)}

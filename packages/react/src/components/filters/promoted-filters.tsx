@@ -1,12 +1,10 @@
 import type { Filter, FilterValue } from '@halogenhq/core';
 import { indicatorOf, isOnOff } from '@halogenhq/core/filters';
 import { ChevronDownIcon, XIcon } from 'lucide-react';
-import { controlSurface } from '@/components/fields/control-state';
 import { QuickFilter } from '@/components/filters/quick-filter';
 import type { FiltersProps } from '@/components/filters/table-filters';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { ButtonGroup } from '@/components/ui/button-group';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = Pick<FiltersProps, 'values' | 'labels' | 'optionsUrl' | 'onApply'> & { filters: Filter[] };
@@ -26,10 +24,7 @@ export function PromotedFilters({ filters, values, labels, optionsUrl, onApply }
                 <Button
                     key={filter.name}
                     variant="outline"
-                    className={cn(
-                        'h-control min-w-0 shrink aria-pressed:selected-segment aria-pressed:bg-accent dark:aria-pressed:bg-accent',
-                        controlSurface,
-                    )}
+                    className="min-w-0 shrink aria-pressed:selected-segment aria-pressed:bg-accent dark:aria-pressed:bg-accent"
                     aria-pressed={isOn}
                     onClick={() => change(filter.name, isOn ? undefined : '1')}
                 >
@@ -48,7 +43,7 @@ export function PromotedFilters({ filters, values, labels, optionsUrl, onApply }
                     optionsUrl={optionsUrl}
                     label={label}
                     trigger={
-                        <Button variant="outline" className={cn('h-control max-w-48 min-w-0 shrink', controlSurface)}>
+                        <Button variant="outline" className="max-w-48 min-w-0 shrink">
                             <span className="truncate">{label}</span>
                             <ChevronDownIcon aria-hidden="true" className="text-muted-foreground" />
                         </Button>
@@ -57,7 +52,7 @@ export function PromotedFilters({ filters, values, labels, optionsUrl, onApply }
                 {value !== undefined && (
                     <Button
                         variant="outline"
-                        className={cn('h-control w-control px-0', controlSurface)}
+                        iconOnly
                         aria-label={t('table.filters.remove', { indicator: label })}
                         onClick={(event) => {
                             event.currentTarget.parentElement?.querySelector('button')?.focus();

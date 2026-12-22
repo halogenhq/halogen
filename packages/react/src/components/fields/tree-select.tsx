@@ -6,7 +6,7 @@ import { controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { toKey } from '@/components/fields/select';
 import { ClearButton } from '@/components/fields/select-parts';
-import { Button } from '@/components/ui/button';
+import { SelectButton } from '@/components/patterns/select';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/cn';
@@ -57,17 +57,16 @@ export function TreeSelectField({
                 <Popover open={open} onOpenChange={setOpen}>
                     <PopoverTrigger
                         render={
-                            <Button
+                            <SelectButton
                                 ref={trigger}
                                 id={id}
                                 type="button"
-                                variant="outline"
                                 disabled={disabled}
                                 onBlur={onBlur}
                                 aria-invalid={!!error}
                                 aria-describedby={ariaDescribedBy}
                                 className={cn(
-                                    'h-control w-full justify-between border-input font-normal aria-invalid:border-danger max-md:text-base',
+                                    'aria-invalid:border-danger max-md:text-base',
                                     controlState({ disabled }),
                                 )}
                             />

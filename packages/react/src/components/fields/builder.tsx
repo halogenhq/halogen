@@ -10,7 +10,6 @@ import {
 import { gridColumns } from '@halogenhq/core/grid';
 import { PencilIcon, PlusIcon } from 'lucide-react';
 import { cloneElement, useId, useMemo, useState, type ReactElement, type ReactNode } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { ItemButton } from '@/components/fields/item-button';
 import {
@@ -32,7 +31,7 @@ import { SortableHandle, SortableInstructions } from '@/components/fields/sortab
 import type { FormContext } from '@/components/form/form-field';
 import { Icon } from '@/components/icon';
 import { NameTip, SharedTips } from '@/components/patterns/tip';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import {
     DropdownMenu,
@@ -47,7 +46,6 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useFormSelector } from '@/hooks/use-form-store';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { useItemContext } from '@/hooks/use-item-context';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // `type` is the block type's name, and `data` the values of its fields.
@@ -132,7 +130,7 @@ export function BuilderField({ component, context, id, error, disabled }: ListFi
                                     index + 1,
                                     <NameTip
                                         name={betweenLabel}
-                                        render={<Button type="button" variant="ghost" size="icon-sm" />}
+                                        render={<Button type="button" variant="ghost" iconOnly size="sm" />}
                                     />,
                                     <PlusIcon aria-hidden="true" />,
                                 )}
@@ -167,7 +165,7 @@ export function BuilderField({ component, context, id, error, disabled }: ListFi
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                className={cn('h-control-sm w-fit', controlSurface)}
+                                className="w-fit"
                                 id={count === 0 ? id : undefined}
                                 data-item-add=""
                             />,

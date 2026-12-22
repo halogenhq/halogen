@@ -2,7 +2,7 @@ import { isSafeUrl } from '@halogenhq/core';
 import { PanelRightOpenIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
@@ -58,7 +58,9 @@ export function Peek({ url, label, beside, className, children }: Props) {
                     {children}
                     <PopoverTrigger
                         aria-label={name}
-                        render={<Button variant="ghost" size="icon-xs" className="shrink-0 text-muted-foreground" />}
+                        render={
+                            <Button variant="ghost" iconOnly size="xs" className="shrink-0 text-muted-foreground" />
+                        }
                         {...trigger}
                     >
                         <PanelRightOpenIcon aria-hidden className="rtl:-scale-x-100" />

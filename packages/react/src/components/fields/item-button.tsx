@@ -1,19 +1,19 @@
 import type { ReactNode } from 'react';
 import { NameTip } from '@/components/patterns/tip';
-import { Button } from '@/components/ui/button';
+import { Button, type ButtonSize } from '@/components/patterns/button';
 
 // A button of a list's item. One that can't move it further keeps the focus, which a disabled one would drop.
 export function ItemButton({
     label,
     disabled,
-    size = 'icon-sm',
+    size = 'sm',
     className,
     onClick,
     children,
 }: {
     label: string;
     disabled?: boolean;
-    size?: 'icon-xs' | 'icon-sm' | 'icon';
+    size?: ButtonSize;
     className?: string;
     onClick: () => void;
     children: ReactNode;
@@ -26,6 +26,7 @@ export function ItemButton({
                     type="button"
                     variant="ghost"
                     size={size}
+                    iconOnly
                     disabled={disabled}
                     focusableWhenDisabled
                     className={className}

@@ -16,7 +16,7 @@ import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { ClearButton } from '@/components/fields/select-parts';
 import { Icon } from '@/components/icon';
 import { NameTip, SharedTips } from '@/components/patterns/tip';
-import { Button } from '@/components/ui/button';
+import { SelectButton } from '@/components/patterns/select';
 import { Field, FieldError } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -59,17 +59,16 @@ export function IconPickerField({
                 <Popover open={open} onOpenChange={setOpen}>
                     <PopoverTrigger
                         render={
-                            <Button
+                            <SelectButton
                                 ref={trigger}
                                 id={id}
                                 type="button"
-                                variant="outline"
                                 disabled={disabled}
                                 onBlur={onBlur}
                                 aria-invalid={!!error}
                                 aria-describedby={ariaDescribedBy}
                                 className={cn(
-                                    'h-control w-full justify-between border-input font-normal aria-invalid:border-danger max-md:text-base',
+                                    'aria-invalid:border-danger max-md:text-base',
                                     controlState({ disabled }),
                                 )}
                             />

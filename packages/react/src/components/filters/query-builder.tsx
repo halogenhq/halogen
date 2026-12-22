@@ -24,11 +24,12 @@ import { XIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { CheckboxMark, CHECKBOX_ITEM, type FilterProps } from '@/components/filters/filter-select';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SelectContent, SelectTrigger } from '@/components/patterns/select';
+import { Select, SelectItem, SelectValue } from '@/components/ui/select';
 import { useTranslator } from '@/lib/i18n';
-import { controlSurface, fieldSurface } from '@/components/fields/control-state';
+import { fieldSurface } from '@/components/fields/control-state';
 import { cn } from '@/lib/cn';
 
 // Each operator's words, and its inverse's, which a relationship's "is filled" says as "has any" and "has none".
@@ -187,7 +188,6 @@ function GroupEditor({ group, depth, context, onChange }: GroupProps) {
                         type="button"
                         variant="outline"
                         size="sm"
-                        className={cn('h-control-sm', controlSurface)}
                         disabled={full}
                         onClick={() => add(newRule(first))}
                     >
@@ -254,7 +254,8 @@ function OrEditor({ groups, depth, context, onChange }: OrProps) {
                         <Button
                             type="button"
                             variant="ghost"
-                            size="icon-sm"
+                            iconOnly
+                            size="sm"
                             aria-label={t('table.filters.query_builder.remove_group')}
                             onClick={() => remove(index)}
                         >
@@ -302,13 +303,10 @@ function RuleEditor({ rule, constraints, onChange }: RuleProps) {
                     if (next && name !== rule.constraint) onChange(newRule(next));
                 }}
             >
-                <SelectTrigger
-                    aria-label={t('table.filters.query_builder.constraint')}
-                    className={cn('min-w-32 flex-1 data-[size=default]:h-control', fieldSurface)}
-                >
+                <SelectTrigger aria-label={t('table.filters.query_builder.constraint')} className="min-w-32 flex-1">
                     <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="p-1">
+                <SelectContent>
                     {constraintItems.map((item) => (
                         <SelectItem key={item.value} value={item.value}>
                             {item.label}
@@ -326,13 +324,10 @@ function RuleEditor({ rule, constraints, onChange }: RuleProps) {
                     onChange(same ? { ...rule, operator } : { constraint: rule.constraint, operator });
                 }}
             >
-                <SelectTrigger
-                    aria-label={t('table.filters.query_builder.operator')}
-                    className={cn('min-w-32 flex-1 data-[size=default]:h-control', fieldSurface)}
-                >
+                <SelectTrigger aria-label={t('table.filters.query_builder.operator')} className="min-w-32 flex-1">
                     <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="p-1">
+                <SelectContent>
                     {operatorItems.map((item) => (
                         <SelectItem key={item.value} value={item.value}>
                             {item.label}
@@ -362,7 +357,8 @@ function RuleEditor({ rule, constraints, onChange }: RuleProps) {
             <Button
                 type="button"
                 variant="ghost"
-                size="icon-sm"
+                iconOnly
+                size="sm"
                 className="ms-auto"
                 aria-label={t('table.filters.query_builder.remove_rule')}
                 onClick={() => onChange(null)}
@@ -386,10 +382,7 @@ function OptionsValue({
     const labels = Object.fromEntries(options.map((option) => [option.value, option.label]));
     return (
         <Select multiple items={options} value={value} onValueChange={onChange}>
-            <SelectTrigger
-                aria-label={t('table.filters.query_builder.value')}
-                className={cn('min-w-32 flex-1 data-[size=default]:h-control', fieldSurface)}
-            >
+            <SelectTrigger aria-label={t('table.filters.query_builder.value')} className="min-w-32 flex-1">
                 <SelectValue>
                     {() => (
                         <span className="truncate">
@@ -400,7 +393,7 @@ function OptionsValue({
                     )}
                 </SelectValue>
             </SelectTrigger>
-            <SelectContent className="p-1">
+            <SelectContent>
                 {options.map((option) => (
                     <SelectItem key={option.value} value={option.value} className={CHECKBOX_ITEM}>
                         <CheckboxMark />

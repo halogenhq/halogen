@@ -1,10 +1,9 @@
 import { Settings2Icon } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { Suspense } from '@/components/suspense';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
-import { controlSurface } from '@/components/fields/control-state';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
@@ -24,10 +23,7 @@ export function DisplayPopover({ sheet, className, ...display }: Props) {
         <Popover presentation={sheet ? 'sheet' : 'popover'}>
             <PopoverTrigger
                 render={
-                    <Button
-                        variant="outline"
-                        className={cn('h-control @max-md/list:w-control @max-md/list:px-0', controlSurface, className)}
-                    />
+                    <Button variant="outline" className={cn('@max-md/list:w-control @max-md/list:px-0', className)} />
                 }
             >
                 <Settings2Icon aria-hidden="true" />

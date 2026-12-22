@@ -1,6 +1,5 @@
 import { colorClass } from '@halogenhq/core';
 import type { ComponentProps, ReactNode } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
 import { Spinner } from '@/components/patterns/spinner';
 import { Button as RegistryButton } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
@@ -22,9 +21,14 @@ export type ButtonProps = Omit<ComponentProps<typeof RegistryButton>, 'variant' 
 
 const GHOST = 'hover:bg-accent aria-expanded:bg-accent dark:hover:bg-accent';
 
+// It takes the field's surface, over the registry's page grey and grey slab, and the foreground for its label, which the
+// registry leaves to the text around it. It acts and holds no value, so dark mode draws its hairline as light mode does,
+// where the registry gives it a field's edge.
+const OUTLINE = `bg-card text-foreground dark:border-border dark:bg-transparent dark:focus-visible:border-ring dark:aria-expanded:bg-accent ${GHOST}`;
+
 const VARIANTS = {
     primary: { registry: 'default', className: colorClass('primary', 'solid') },
-    outline: { registry: 'outline', className: `${controlSurface} ${GHOST}` },
+    outline: { registry: 'outline', className: OUTLINE },
     ghost: { registry: 'ghost', className: GHOST },
     danger: { registry: 'default', className: colorClass('danger', 'solid') },
     link: { registry: 'link', className: 'link-underline h-auto p-0 text-primary-text' },

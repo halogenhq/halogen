@@ -1,21 +1,13 @@
-import {
-    colorClass,
-    type ActionItem,
-    type RecordActionState,
-    type RenderHookProps,
-    type Resource,
-} from '@halogenhq/core';
+import { type ActionItem, type RecordActionState, type RenderHookProps, type Resource } from '@halogenhq/core';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { InboxIcon, SearchXIcon } from 'lucide-react';
 import { ResourceHeaderActions } from '@/components/actions/header-actions';
 import { CreateLink } from '@/components/create-link';
-import { controlSurface } from '@/components/fields/control-state';
 import { HostComponent } from '@/components/host-component';
 import { Icon } from '@/components/icon';
 import { EmptyState } from '@/components/patterns/empty-state';
 import { RenderHook, useRenderHook } from '@/components/render-hook';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/cn';
+import { Button } from '@/components/patterns/button';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {
@@ -42,7 +34,7 @@ export function DataTableEmpty({ resource, narrowed, tab, createUrl, headerActio
     const hasHook = useRenderHook('tableEmptyStateEnd').length > 0;
     const component = table.emptyStateComponent;
     const create = createUrl && (
-        <Button className={cn('h-control', colorClass('primary', 'solid'))} render={<CreateLink href={createUrl} />}>
+        <Button render={<CreateLink href={createUrl} />}>
             {t('resources.actions.new', { label: resource.modelLabel })}
         </Button>
     );
@@ -64,7 +56,7 @@ export function DataTableEmpty({ resource, narrowed, tab, createUrl, headerActio
                 titleAs="p"
                 description={t('table.no_results.description')}
                 actions={
-                    <Button variant="outline" className={cn('h-control', controlSurface)} onClick={onReset}>
+                    <Button variant="outline" onClick={onReset}>
                         {t('table.no_results.clear')}
                     </Button>
                 }

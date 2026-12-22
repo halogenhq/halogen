@@ -13,11 +13,11 @@ import { fillingSpans, gridColumns, gridItem, statColumns } from '@halogenhq/cor
 import { Deferred, router, usePage } from '@inertiajs/react';
 import { ChevronDownIcon } from 'lucide-react';
 import { memo, useId, useState, type CSSProperties, type ReactNode } from 'react';
-import { controlSurface, disclosureToggle } from '@/components/fields/control-state';
+import { disclosureToggle } from '@/components/fields/control-state';
 import { Suspense } from '@/components/suspense';
 import { GridLayout } from '@/components/fields/grid';
 import { HostComponent } from '@/components/host-component';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WhenShown } from '@/components/when-shown';
 import { CHART_HEIGHT, type ChartSize } from '@/components/widgets/chart-size';
@@ -127,10 +127,7 @@ function Folding({ widgets, children }: { widgets: Widget[]; children: ReactNode
             <Button
                 variant="ghost"
                 size="sm"
-                className={cn(
-                    '-ms-2.5 h-control-sm max-w-full self-start text-sm text-muted-foreground',
-                    disclosureToggle,
-                )}
+                className={cn('-ms-2.5 max-w-full self-start text-muted-foreground', disclosureToggle)}
                 aria-expanded={shown}
                 aria-controls={shown ? id : undefined}
                 onClick={toggle}
@@ -291,12 +288,7 @@ function Failed({ prop }: { prop: string }) {
     return (
         <div role="alert" className="flex flex-col items-start gap-2 text-sm text-muted-foreground">
             {t('widgets.failed')}
-            <Button
-                variant="outline"
-                size="sm"
-                className={cn('h-control-sm', controlSurface)}
-                onClick={() => router.reload({ only: [prop] })}
-            >
+            <Button variant="outline" size="sm" onClick={() => router.reload({ only: [prop] })}>
                 {t('widgets.retry')}
             </Button>
         </div>

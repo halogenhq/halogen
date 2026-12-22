@@ -5,7 +5,7 @@ import { usePageOffer } from '@/components/assistant/page-offer';
 import { useIsSidePanelOpen, useSidePanel } from '@/components/patterns/side-panel';
 import { NameTip } from '@/components/patterns/tip';
 import { Suspense } from '@/components/suspense';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { availableKeys, useKeyBindings } from '@/hooks/use-key-bindings';
 import { body } from '@/lib/body';
 import { useTranslator } from '@/lib/i18n';
@@ -94,7 +94,8 @@ export function AssistantButton() {
             render={
                 <Button
                     variant="ghost"
-                    size="icon-sm"
+                    iconOnly
+                    size="sm"
                     aria-expanded={isOpen}
                     onClick={toggleAssistant}
                     onPointerDown={() => void load()}

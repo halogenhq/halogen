@@ -1,8 +1,7 @@
 import { FilterIcon, XIcon } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
 import { AliasedIcon } from '@/components/icon';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -10,7 +9,7 @@ import { useTranslator } from '@/lib/i18n';
 export function FilterButton({ count, className, ...props }: ComponentProps<typeof Button> & { count: number }) {
     const t = useTranslator();
     return (
-        <Button variant="outline" className={cn('h-control', controlSurface, className)} {...props}>
+        <Button variant="outline" className={className} {...props}>
             <AliasedIcon alias="tablesFiltersTriggerButton" fallback={FilterIcon} aria-hidden="true" />
             {/* A phone's toolbar keeps the funnel and the count, whose room its search takes. */}
             <span className="@max-sm/list:sr-only">{t('table.filters.label')}</span>
@@ -63,7 +62,8 @@ export function FilterChips({
                     {chip.onRemove && (
                         <Button
                             variant="ghost"
-                            size="icon-xs"
+                            iconOnly
+                            size="xs"
                             className="relative hit-area"
                             aria-label={t('table.filters.remove', { indicator: chip.label })}
                             data-filter-chip-remove=""

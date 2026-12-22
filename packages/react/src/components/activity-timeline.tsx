@@ -16,10 +16,9 @@ import { InfiniteScroll, Link, usePage } from '@inertiajs/react';
 import { ArrowRightIcon, RotateCcwIcon } from 'lucide-react';
 import { useState } from 'react';
 import { FieldValue } from '@/components/entries/field-value';
-import { controlSurface } from '@/components/fields/control-state';
 import { Section } from '@/components/patterns/section';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WhenShown } from '@/components/when-shown';
@@ -148,7 +147,6 @@ function ActivityItem({ entry }: { entry: ActivityEntry }) {
                         <Button
                             variant="outline"
                             size="sm"
-                            className={cn('h-control-sm', controlSurface)}
                             disabled={previewing}
                             onClick={() => void restore(restorable)}
                         >
@@ -221,7 +219,8 @@ export function ActivityChanges({
                         {onRestore && change.restorable && (
                             <Button
                                 variant="ghost"
-                                size="icon-xs"
+                                iconOnly
+                                size="xs"
                                 aria-label={t('activity.restore.field', {
                                     label: change.label,
                                 })}

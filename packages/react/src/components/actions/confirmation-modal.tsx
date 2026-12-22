@@ -10,12 +10,9 @@ import {
     modalText,
     optimistically,
 } from '@/components/actions/action-modal-header';
-import { controlSurface } from '@/components/fields/control-state';
-import { PendingLabel } from '@/components/submit-button';
+import { AlertDialogAction, AlertDialogCancel } from '@/components/patterns/alert-dialog';
 import {
     AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
     AlertDialogContent,
     AlertDialogDescription,
     AlertDialogFooter,
@@ -109,17 +106,15 @@ export function ConfirmationModal(props: ModalProps) {
                     </form>
                 )}
                 <AlertDialogFooter className={alignment.footer}>
-                    <AlertDialogCancel disabled={processing} className={cn('h-control', controlSurface)}>
-                        {t('actions.cancel')}
-                    </AlertDialogCancel>
+                    <AlertDialogCancel disabled={processing}>{t('actions.cancel')}</AlertDialogCancel>
                     <AlertDialogAction
                         ref={submit}
-                        className={cn('relative h-control', colorClass(action.color ?? 'primary', 'solid'))}
-                        disabled={processing || loaded.loading || !isCounted}
-                        aria-busy={processing || loaded.loading || undefined}
+                        className={action.color ? colorClass(action.color, 'solid') : undefined}
+                        pending={processing || loaded.loading}
+                        disabled={!isCounted}
                         onClick={run}
                     >
-                        <PendingLabel pending={processing || loaded.loading}>{text.submit}</PendingLabel>
+                        {text.submit}
                     </AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>

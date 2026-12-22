@@ -15,11 +15,10 @@ import {
     type ComboboxQueryChangeReason,
 } from '@ui-sdk/react/combobox';
 import { useCallback, useId, useRef, useState } from 'react';
-import { fieldSurface } from '@/components/fields/control-state';
 import { CHECKBOX_ITEM, CheckboxMark, type FilterProps } from '@/components/filters/filter-select';
 import { ComboboxEmpty, ComboboxNote } from '@/components/patterns/combobox-empty';
 import { PopupSearch } from '@/components/patterns/popup-search';
-import { Button } from '@/components/ui/button';
+import { SelectButton } from '@/components/patterns/select';
 import { Combobox, ComboboxContent, ComboboxItem, ComboboxList, ComboboxTrigger } from '@/components/ui/combobox';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
@@ -110,16 +109,7 @@ export function FilterCombobox({
                 <ComboboxTrigger
                     ref={setButton}
                     aria-labelledby={`${labelId} ${summaryId}`}
-                    render={
-                        <Button
-                            variant="outline"
-                            className={cn(
-                                'h-control w-full justify-between border-input font-normal',
-                                fieldSurface,
-                                value === undefined && 'text-muted-foreground',
-                            )}
-                        />
-                    }
+                    render={<SelectButton className={cn(value === undefined && 'text-muted-foreground')} />}
                 >
                     <span id={summaryId} className="truncate">
                         {chosenSummary(filter, value, labels, t)}

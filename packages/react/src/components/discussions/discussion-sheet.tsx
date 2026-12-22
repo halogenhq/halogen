@@ -16,11 +16,9 @@ import { MessageCircleIcon } from 'lucide-react';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { DiscussionComposer } from '@/components/discussions/discussion-composer';
 import { DiscussionMessage } from '@/components/discussions/discussion-message';
-import { controlSurface } from '@/components/fields/control-state';
 import { EmptyState } from '@/components/patterns/empty-state';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { usePolling } from '@/hooks/use-polling';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // In the side panel, beside the page, so that the user keeps editing while it is open.
@@ -168,12 +166,7 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
         <>
             <div className="flex-1 overflow-y-auto p-4">
                 {before && (
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        className={cn('h-control-sm mb-4 w-full', controlSurface)}
-                        onClick={() => void older()}
-                    >
+                    <Button variant="outline" size="sm" className="mb-4 w-full" onClick={() => void older()}>
                         {t('discussions.load_older')}
                     </Button>
                 )}

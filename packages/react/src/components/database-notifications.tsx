@@ -17,7 +17,7 @@ import { Icon } from '@/components/icon';
 import { mainAction, NotificationActions, NotificationLink } from '@/components/notification-actions';
 import { EmptyState } from '@/components/patterns/empty-state';
 import { NameTip, SharedTips, Tip } from '@/components/patterns/tip';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -78,12 +78,7 @@ export function DatabaseNotifications({ open, onClose }: DatabaseNotificationsPr
                 {notifications && notifications.length > 0 && (
                     <>
                         {count > 0 && (
-                            <Button
-                                variant="link"
-                                size="sm"
-                                className="relative px-0 text-primary-text link-underline hit-area"
-                                onClick={markAllAsRead}
-                            >
+                            <Button variant="link" size="sm" className="relative hit-area" onClick={markAllAsRead}>
                                 {t('notifications.mark_all_as_read')}
                             </Button>
                         )}
@@ -269,7 +264,8 @@ function QuietButton(props: ComponentProps<typeof Button>) {
     return (
         <Button
             variant="ghost"
-            size="icon-sm"
+            iconOnly
+            size="sm"
             className="text-muted-foreground pointer-coarse:size-(--control-h)"
             {...props}
         />

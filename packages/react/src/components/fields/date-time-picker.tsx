@@ -27,7 +27,8 @@ import { CalendarMonths } from '@/components/patterns/calendar-months';
 import { Field, FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SelectContent, SelectTrigger } from '@/components/patterns/select';
+import { Select, SelectItem, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
@@ -281,13 +282,13 @@ export function TimeControl(props: TimeControlProps) {
                     // important over the registry's fit, which its merge keeps beside a name it doesn't know, and a
                     // field's full width for its children.
                     className={cn(
-                        'w-field-time! max-w-full tabular-nums data-[size=default]:h-control dark:hover:bg-transparent',
+                        'w-field-time! max-w-full tabular-nums dark:hover:bg-transparent',
                         controlState({ readOnly, disabled }),
                     )}
                 >
                     <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="p-1">
+                <SelectContent>
                     {items.map((item) => (
                         <SelectItem key={item.value} value={item.value} className="tabular-nums">
                             {item.label}

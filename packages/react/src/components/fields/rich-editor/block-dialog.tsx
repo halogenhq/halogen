@@ -1,10 +1,9 @@
 import type { RichEditorBlockForm } from '@halogenhq/core';
 import { BlockInvalid, blockForm, previewBlock, rememberBlockPreview } from '@halogenhq/core/rich-content';
 import { useEffect, useState } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { SubmitButton } from '@/components/submit-button';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { DIALOG_BODY, ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { FieldGroup } from '@/components/ui/field';
@@ -133,13 +132,7 @@ function BlockForm({
                 )}
             </FieldGroup>
             <DialogFooter>
-                <Button
-                    type="button"
-                    variant="outline"
-                    className={cn('h-control', controlSurface)}
-                    disabled={pending}
-                    onClick={onCancel}
-                >
+                <Button type="button" variant="outline" disabled={pending} onClick={onCancel}>
                     {t('actions.cancel')}
                 </Button>
                 <SubmitButton pending={pending}>{t('forms.fields.editor.apply')}</SubmitButton>

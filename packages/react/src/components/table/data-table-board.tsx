@@ -26,7 +26,7 @@ import { use, useCallback, useEffect, useEffectEvent, useId, useMemo, useRef, ty
 import { Icon } from '@/components/icon';
 import { RecordCard } from '@/components/table/data-table-cards';
 import { RowsContext, type RowState } from '@/components/table/data-table-cells';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { useRecordWrite } from '@/hooks/use-record-write';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -293,7 +293,7 @@ function BoardHandle({ value, label, instructions }: { value: string; label: str
             aria-describedby={instructions}
             title={name}
             className="-ms-1.5 cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
-            render={<Button variant="ghost" size="icon-xs" />}
+            render={<Button variant="ghost" iconOnly size="xs" />}
         >
             <GripVerticalIcon aria-hidden="true" />
         </parts.Handle>

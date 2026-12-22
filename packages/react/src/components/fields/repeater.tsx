@@ -34,7 +34,7 @@ import {
 } from '@/components/fields/item-list';
 import { SortableHandle, SortableInstructions } from '@/components/fields/sortable';
 import { SharedTips } from '@/components/patterns/tip';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { FieldError, FieldSet } from '@/components/ui/field';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -411,7 +411,8 @@ export function RepeaterItem({
                             <Button
                                 type="button"
                                 variant="ghost"
-                                size="icon-sm"
+                                iconOnly
+                                size="sm"
                                 className={disclosureToggle}
                                 aria-label={heading}
                             />

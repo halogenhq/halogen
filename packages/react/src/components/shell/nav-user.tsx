@@ -5,7 +5,7 @@ import { Fragment, memo, useRef } from 'react';
 import { AliasedIcon, Icon } from '@/components/icon';
 import { RenderHook, useRenderHook } from '@/components/render-hook';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -106,7 +106,7 @@ export const NavUser = memo(function NavUser({ placement }: { placement: 'sideba
                 ) : (
                     <DropdownMenuTrigger
                         ref={trigger}
-                        render={<Button variant="ghost" size="icon" className="rounded-full" />}
+                        render={<Button variant="ghost" iconOnly className="rounded-full" />}
                     >
                         <UserAvatar user={auth.user} />
                         {/* Named as the sidebar's menu is, by the user's name and email address. */}

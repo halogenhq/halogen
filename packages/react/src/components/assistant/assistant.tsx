@@ -7,7 +7,7 @@ import { Composer } from '@/components/assistant/composer';
 import { Spinner } from '@/components/patterns/spinner';
 import { Message } from '@/components/assistant/message';
 import { useConversation } from '@/components/assistant/use-conversation';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 

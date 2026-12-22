@@ -1,9 +1,9 @@
 import { type Action, colorClass, isSafeUrl, isPanelUrl } from '@halogenhq/core';
 import { Link, router } from '@inertiajs/react';
-import { Button } from '@ui-sdk/react/button';
+import { Button as BareButton } from '@ui-sdk/react/button';
 import type { ComponentProps, MouseEvent } from 'react';
 import { Icon } from '@/components/icon';
-import { buttonVariants } from '@/components/ui/button';
+import { Button, type ButtonProps } from '@/components/patterns/button';
 import { cn } from '@/lib/cn';
 import { toastErrors } from '@/lib/writes';
 
@@ -19,9 +19,8 @@ type NotificationActionsProps = {
     onClose?: () => void;
 };
 
-// The actions alone, which the caller lays out in its own row, beside a toast's own button. A toast shows them outside
-// Inertia's context, which the panel's `Button` reads its messages from, so they are UI SDK's buttons in its styles. The
-// renderer leaves out an action whose URL could run script, as the server refuses it.
+// The actions alone, which the caller lays out in its own row, beside a toast's own button. The renderer leaves out an
+// action whose URL could run script, as the server refuses it.
 export function NotificationActions({ actions, panelPath, onAction, onFailure, onClose }: NotificationActionsProps) {
     return actions
         .filter((action) => !action.url || isSafeUrl(action.url))
@@ -57,9 +56,9 @@ export function NotificationLink({
     onClose,
     ...props
 }: { action: Action } & Pick<NotificationActionsProps, 'panelPath' | 'onAction' | 'onClose'> &
-    Omit<ComponentProps<typeof Button>, 'action' | 'render' | 'onClick'>) {
+    Omit<ComponentProps<typeof BareButton>, 'action' | 'render' | 'onClick'>) {
     return (
-        <Button
+        <BareButton
             {...props}
             onClick={(event: MouseEvent) => {
                 onAction?.(action, event);
@@ -79,15 +78,13 @@ function NotificationAction({
 }: { action: Action } & Omit<NotificationActionsProps, 'actions'>) {
     const view = action.view ?? 'link';
     const solid = !!action.color && !action.outlined;
-    const props = {
+    const props: ButtonProps = {
+        variant: view === 'iconButton' ? 'ghost' : view === 'link' ? 'link' : solid ? 'primary' : 'outline',
+        size: 'sm',
+        iconOnly: view === 'iconButton',
         className: cn(
-            buttonVariants({
-                variant: view === 'iconButton' ? 'ghost' : view === 'link' ? 'link' : solid ? 'default' : 'outline',
-                size: view === 'iconButton' ? 'icon-sm' : 'sm',
-            }),
-            // A link keeps the text's start and the row's height, and reaches the target size beyond its box.
-            view === 'link' && 'relative px-0 hit-area',
-            view === 'link' && !action.color && 'text-primary-text link-underline',
+            // A link keeps the row's height, and reaches the target size beyond its box.
+            view === 'link' && 'relative h-control-sm hit-area',
             action.color &&
                 colorClass(action.color, view !== 'button' ? 'text' : action.outlined ? 'outline' : 'solid'),
         ),

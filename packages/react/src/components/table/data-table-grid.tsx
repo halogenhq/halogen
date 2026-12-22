@@ -43,7 +43,7 @@ import { RecordRow, RecordRows } from '@/components/table/data-table-row';
 import { SummariesContext } from '@/components/table/late-props';
 import type { ListTable } from '@/components/table/use-list-table';
 import type { RowStateOf } from '@/components/table/use-rows-context';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { WithSnapshot } from '@/hooks/use-snapshot';
@@ -254,7 +254,7 @@ export function DataTableGrid({
                 // up with the cells below and the button keeps to its own cell. An end-aligned label ends the button,
                 // its arrows before it, so it lines up with the values' end whether the arrows show or not.
                 className={cn(
-                    'px-2 text-sm',
+                    'px-2',
                     column?.alignment === 'end' ? '-me-2.25 flex-row-reverse' : '-ms-2.25',
                     direction && 'text-foreground',
                 )}

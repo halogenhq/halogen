@@ -15,9 +15,9 @@ import {
 } from '@halogenhq/core';
 import { ArrowDownIcon, ArrowUpIcon, EllipsisVerticalIcon, PinIcon, SearchIcon } from 'lucide-react';
 import { useId, useState, type ComponentProps, type ReactNode } from 'react';
-import { controlSurface, fieldSurface } from '@/components/fields/control-state';
+import { fieldSurface } from '@/components/fields/control-state';
 import { SortableHandle, SortableInstructions, SortableItem, SortableList } from '@/components/fields/sortable';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -113,7 +113,7 @@ export function ColumnManager({ columns, layout, defaultLayout, measure, title, 
                                             value={name}
                                             label={label}
                                             instructions={`${id}-instructions`}
-                                            size="icon-xs"
+                                            size="xs"
                                             className="relative hit-area text-muted-foreground"
                                         />
                                     ))}
@@ -215,7 +215,8 @@ function ColumnOptions({ label, name, group, width, onWidth, onMove }: OptionsPr
                             render={
                                 <Button
                                     variant="ghost"
-                                    size="icon-xs"
+                                    iconOnly
+                                    size="xs"
                                     className="relative hit-area text-muted-foreground"
                                 />
                             }
@@ -234,7 +235,7 @@ function ColumnOptions({ label, name, group, width, onWidth, onMove }: OptionsPr
                             key={offset}
                             variant="outline"
                             size="sm"
-                            className={cn('h-control-sm justify-start', controlSurface)}
+                            className="justify-start"
                             focusableWhenDisabled
                             disabled={disabled}
                             onClick={() => onMove(offset)}
@@ -261,7 +262,8 @@ function IconButton({
                 render={
                     <Button
                         variant="ghost"
-                        size="icon-xs"
+                        iconOnly
+                        size="xs"
                         className="relative hit-area"
                         aria-label={label}
                         focusableWhenDisabled

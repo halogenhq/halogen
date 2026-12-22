@@ -1,7 +1,6 @@
 import {
     breadcrumbItems,
     builtinName,
-    colorClass,
     recordKey,
     type Form,
     type ResourceRecord,
@@ -29,10 +28,9 @@ import { DataTableLoading } from '@/components/table/data-table-loading';
 import { RenderHook } from '@/components/render-hook';
 import { SubNavigation } from '@/components/sub-navigation';
 import { Widgets, widgetProp } from '@/components/widgets/widget';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { useAllSummaries } from '@/hooks/use-all-summaries';
 import AppLayout from '@/layouts/app-layout';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { chunks, startRecordModal } from '@/lib/page-chunks';
@@ -235,14 +233,7 @@ function modalAction(resource: Props['resource'], name: 'create' | 'edit') {
 
 function CreateInModal({ label }: { label: string }) {
     const { url } = usePage();
-    return (
-        <Button
-            className={cn('h-control', colorClass('primary', 'solid'))}
-            render={<Link href={recordModalUrl(url, null)} {...RECORD_MODAL_VISIT} />}
-        >
-            {label}
-        </Button>
-    );
+    return <Button render={<Link href={recordModalUrl(url, null)} {...RECORD_MODAL_VISIT} />}>{label}</Button>;
 }
 
 type PageActionsProps = Pick<Props, 'resource' | 'headerActions' | 'actionStates' | 'canCreate' | 'simple'>;
@@ -269,12 +260,7 @@ const PageActions = memo(function PageActions({
                 (simple ? (
                     <CreateInModal label={label} />
                 ) : (
-                    <Button
-                        className={cn('h-control', colorClass('primary', 'solid'))}
-                        render={<CreateLink href={`${panel.path}/${resource.slug}/create`} />}
-                    >
-                        {label}
-                    </Button>
+                    <Button render={<CreateLink href={`${panel.path}/${resource.slug}/create`} />}>{label}</Button>
                 ))
             }
         />

@@ -3,7 +3,7 @@ import { createParts, type PartProps } from '@ui-sdk/react/primitive';
 import { GripVerticalIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { NameTip } from '@/components/patterns/tip';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -65,15 +65,15 @@ export function SortableHandle({
     value,
     label,
     instructions,
-    size = 'icon-sm',
+    size = 'sm',
     className,
 }: {
     value: string;
     label: string;
     // The id of the list's `SortableInstructions`.
     instructions: string;
-    // `icon-xs` fits inside a chip.
-    size?: 'icon-xs' | 'icon-sm';
+    // `xs` fits inside a chip.
+    size?: 'xs' | 'sm';
     className?: string;
 }) {
     const t = useTranslator();
@@ -86,7 +86,7 @@ export function SortableHandle({
                     label={label}
                     aria-describedby={instructions}
                     className={cn('cursor-grab touch-none active:cursor-grabbing', className)}
-                    render={<Button variant="ghost" size={size} />}
+                    render={<Button variant="ghost" size={size} iconOnly />}
                 />
             }
         >

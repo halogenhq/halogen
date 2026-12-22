@@ -45,12 +45,12 @@ export function ValueChips({
                 suppressHydrationWarning={suppressHydrationWarning}
                 render={onReorder ? <SortableItem value={key} /> : undefined}
             >
-                {onReorder && <SortableHandle value={key} label={name} instructions={instructions} size="icon-xs" />}
+                {onReorder && <SortableHandle value={key} label={name} instructions={instructions} size="xs" />}
                 {contentOf(key)}
                 {onReorder && buttons && (
                     <>
                         <ItemButton
-                            size="icon-xs"
+                            size="xs"
                             label={t('forms.fields.chips.move_back', { label: name })}
                             disabled={index === 0}
                             onClick={() => move(index - 1)}
@@ -58,7 +58,7 @@ export function ValueChips({
                             <ArrowLeftIcon aria-hidden="true" className="rtl:rotate-180" />
                         </ItemButton>
                         <ItemButton
-                            size="icon-xs"
+                            size="xs"
                             label={t('forms.fields.chips.move_forward', { label: name })}
                             disabled={index === chosen.length - 1}
                             onClick={() => move(index + 1)}

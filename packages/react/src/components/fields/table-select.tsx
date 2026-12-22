@@ -1,15 +1,13 @@
-import { colorClass, recordKey, type SelectOption, type SelectTable } from '@halogenhq/core';
+import { recordKey, type SelectOption, type SelectTable } from '@halogenhq/core';
 import type { ListParams } from '@halogenhq/core/table';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
 import type { Related } from '@/components/fields/select-relationship';
 import { DIALOG_BODY, ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { DataTable } from '@/components/table/data-table';
 import type { EmbeddedTable } from '@/components/table/data-table-props';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
-import { cn } from '@/lib/cn';
 import { getJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 import { modalWidth } from '@/lib/modal-width';
@@ -103,17 +101,11 @@ export function TableSelectDialog({
                                 : t('forms.fields.select.table_count', { count: choices.length, max: maxItems })
                             : choices[0]?.label}
                     </p>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        className={cn('h-control', controlSurface)}
-                        onClick={() => setOpen(false)}
-                    >
+                    <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                         {t('actions.cancel')}
                     </Button>
                     <Button
                         type="button"
-                        className={cn('h-control', colorClass('primary', 'solid'))}
                         onClick={() => {
                             onChosen(choices);
                             setOpen(false);

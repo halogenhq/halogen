@@ -34,7 +34,6 @@ import type { UploadOwner } from '@/components/actions/action-runner';
 import { FormSkeleton } from '@/components/actions/form-skeleton';
 import { DisabledTrigger } from '@/components/actions/action-trigger';
 import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
-import { controlSurface } from '@/components/fields/control-state';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { hasWizard, MODAL_FOOTER, WizardActions } from '@/components/layouts/wizard-actions';
@@ -47,7 +46,7 @@ import {
 import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
 import { RenderHook } from '@/components/render-hook';
 import { SubmitButton } from '@/components/submit-button';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { FieldGroup } from '@/components/ui/field';
@@ -285,13 +284,7 @@ function ActionForm(props: ActionFormProps) {
     };
 
     const cancel = (
-        <Button
-            type="button"
-            variant="outline"
-            className={cn('h-control', controlSurface)}
-            disabled={processing}
-            onClick={() => close(false)}
-        >
+        <Button type="button" variant="outline" disabled={processing} onClick={() => close(false)}>
             {t('actions.cancel')}
         </Button>
     );
@@ -339,7 +332,6 @@ function ActionForm(props: ActionFormProps) {
                 key={footerAction.name}
                 type="button"
                 variant="outline"
-                className={cn('h-control', controlSurface)}
                 disabled={busy || loading}
                 onClick={(event) => openFooter(footerAction, event.currentTarget)}
             >

@@ -4,27 +4,24 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import { renderElement, type PartProps } from '@ui-sdk/react/primitive';
 import { ArrowDownIcon, ArrowUpIcon, CopyIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
 import { FormActionTrigger } from '@/components/fields/form-action-trigger';
 import { useShownActions } from '@/components/fields/form-actions';
 import { ItemButton } from '@/components/fields/item-button';
 import { SortableItem, SortableList } from '@/components/fields/sortable';
 import type { FormContext, ListComponent } from '@/components/form/form-field';
+import { AlertDialogAction, AlertDialogCancel } from '@/components/patterns/alert-dialog';
 import {
     AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
     AlertDialogContent,
     AlertDialogDescription,
     AlertDialogFooter,
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { useFormSelector } from '@/hooks/use-form-store';
 import { useItemFocus } from '@/hooks/use-item-focus';
 import { useOfferBack } from '@/hooks/use-offer-back';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 export type ListFieldProps<Name extends ListComponent['component']> = {
@@ -288,12 +285,10 @@ function DeleteButton({ heading, confirm, onDelete }: { heading: string; confirm
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel className={cn('h-control', controlSurface)}>
-                            {t('actions.cancel')}
-                        </AlertDialogCancel>
+                        <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
                         <AlertDialogAction
-                            variant="destructive"
-                            className="h-control"
+                            variant="danger"
+                            tinted
                             onClick={() => {
                                 setOpen(false);
                                 onDelete();
@@ -310,15 +305,7 @@ function DeleteButton({ heading, confirm, onDelete }: { heading: string; confirm
 
 export function AddButton({ id, onClick, children }: { id?: string; onClick: () => void; children: ReactNode }) {
     return (
-        <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className={cn('h-control-sm w-fit', controlSurface)}
-            id={id}
-            data-item-add=""
-            onClick={onClick}
-        >
+        <Button type="button" variant="outline" size="sm" className="w-fit" id={id} data-item-add="" onClick={onClick}>
             <PlusIcon aria-hidden="true" data-icon="inline-start" />
             {children}
         </Button>

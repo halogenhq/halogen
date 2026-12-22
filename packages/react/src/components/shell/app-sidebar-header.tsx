@@ -15,7 +15,6 @@ import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
 import { AssistantButton } from '@/components/assistant/assistant-button';
 import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
 import { EnvironmentBadge } from '@/components/environment-indicator';
-import { controlSurface } from '@/components/fields/control-state';
 import { PanelLink } from '@/components/panel-link';
 import { NavUser } from '@/components/shell/nav-user';
 import { RenderHook } from '@/components/render-hook';
@@ -27,7 +26,7 @@ import {
     BreadcrumbPage,
     BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Kbd } from '@/components/ui/kbd';
 import { Separator } from '@/components/ui/separator';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
@@ -147,10 +146,7 @@ function SearchField({ onOpen }: { onOpen: () => void }) {
             aria-keyshortcuts={hint.ariaKeyshortcuts}
             onClick={onOpen}
             className={cn(
-                controlSurface,
-                'relative hit-area h-control text-muted-foreground md:w-56 md:justify-start',
-                // An icon beside the bell on a phone, without the field's box. The outline's dark border outranks a
-                // breakpoint's, so dark mode clears it too.
+                'relative hit-area text-muted-foreground md:w-56 md:justify-start',
                 'max-md:size-8 max-md:border-transparent max-md:bg-transparent max-md:px-0 max-md:dark:border-transparent',
             )}
         >

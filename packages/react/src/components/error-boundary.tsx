@@ -1,7 +1,5 @@
 import { Component, use, type ReactNode } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/cn';
+import { Button } from '@/components/patterns/button';
 import { PartLoadError, resetFailedParts } from '@/lib/part-load-error';
 import { useTranslator } from '@/lib/i18n';
 import { LocaleContext } from '@/lib/panel-context';
@@ -51,13 +49,7 @@ export function FailedNotice({ children, retry }: { children: ReactNode; retry: 
             className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border p-3 text-start text-sm text-muted-foreground"
         >
             <div className="min-w-0 wrap-anywhere">{children}</div>
-            <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className={cn('h-control-sm', controlSurface)}
-                onClick={retry}
-            >
+            <Button type="button" variant="outline" size="sm" onClick={retry}>
                 {t('errors.actions.retry')}
             </Button>
         </div>

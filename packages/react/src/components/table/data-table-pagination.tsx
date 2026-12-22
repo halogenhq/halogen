@@ -11,12 +11,13 @@ import {
 } from '@halogenhq/core/table';
 import { ChevronLeftIcon, ChevronRightIcon, ChevronsLeftIcon, ChevronsRightIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SelectContent, SelectTrigger } from '@/components/patterns/select';
+import { Select, SelectItem, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import { controlSurface, fieldSurface } from '@/components/fields/control-state';
+import { fieldSurface } from '@/components/fields/control-state';
 
 type Props = {
     records: Records;
@@ -104,14 +105,10 @@ export function DataTablePagination({ records, resource, searchCapped = false, l
                                     })
                                 }
                             >
-                                <SelectTrigger
-                                    aria-label={t('table.pagination.per_page')}
-                                    size="sm"
-                                    className={cn('w-18 data-[size=sm]:h-control-sm', fieldSurface)}
-                                >
+                                <SelectTrigger aria-label={t('table.pagination.per_page')} size="sm" className="w-18">
                                     <SelectValue />
                                 </SelectTrigger>
-                                <SelectContent className="p-1">
+                                <SelectContent>
                                     {items.map((item) => (
                                         <SelectItem key={item.value} value={item.value}>
                                             {item.label}
@@ -126,8 +123,9 @@ export function DataTablePagination({ records, resource, searchCapped = false, l
                             {table.extremePaginationLinks && (
                                 <Button
                                     variant="outline"
-                                    size="icon-sm"
-                                    className={cn('size-control-sm', controlSurface, 'text-muted-foreground')}
+                                    iconOnly
+                                    size="sm"
+                                    className="text-muted-foreground"
                                     aria-label={t('table.pagination.first')}
                                     disabled={!extremes.first}
                                     onClick={() => extremes.first && turn(extremes.first)}
@@ -138,7 +136,7 @@ export function DataTablePagination({ records, resource, searchCapped = false, l
                             <Button
                                 variant="outline"
                                 size="sm"
-                                className={cn('h-control-sm', controlSurface, 'text-muted-foreground')}
+                                className="text-muted-foreground"
                                 disabled={!previous}
                                 onClick={() => previous && turn(previous)}
                             >
@@ -166,7 +164,7 @@ export function DataTablePagination({ records, resource, searchCapped = false, l
                             <Button
                                 variant="outline"
                                 size="sm"
-                                className={cn('h-control-sm', controlSurface, 'text-muted-foreground')}
+                                className="text-muted-foreground"
                                 disabled={!next}
                                 onClick={() => next && turn(next)}
                             >
@@ -176,8 +174,9 @@ export function DataTablePagination({ records, resource, searchCapped = false, l
                             {table.extremePaginationLinks && 'last_page' in records && capped === null && (
                                 <Button
                                     variant="outline"
-                                    size="icon-sm"
-                                    className={cn('size-control-sm', controlSurface, 'text-muted-foreground')}
+                                    iconOnly
+                                    size="sm"
+                                    className="text-muted-foreground"
                                     aria-label={t('table.pagination.last')}
                                     disabled={!extremes.last}
                                     onClick={() => extremes.last && turn(extremes.last)}
@@ -210,7 +209,7 @@ function PageLinks({ records, onChange }: { records: Paginator; onChange: (chang
                                 variant="ghost"
                                 size="sm"
                                 className={cn(
-                                    'h-control-sm min-w-control-sm',
+                                    'min-w-control-sm',
                                     link.active &&
                                         'bg-(--row-hover) font-semibold text-foreground hover:bg-(--row-hover) dark:hover:bg-(--row-hover)',
                                 )}

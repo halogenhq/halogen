@@ -6,7 +6,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { sectionId } from '@/components/fields/section';
 import { Section } from '@/components/patterns/section';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { useTranslator } from '@/lib/i18n';
 
 // The confirm page returns to the profile with it, which opens the dialog again.
@@ -53,7 +53,7 @@ export function AccountDeletion({ state }: { state: AccountDeletionState }) {
                 </Alert>
             ) : (
                 <div className="flex gap-2">
-                    <Button variant="destructive" className="h-control" onClick={() => setConfirming(true)}>
+                    <Button variant="danger" tinted onClick={() => setConfirming(true)}>
                         {t('auth.account_deletion.action')}
                     </Button>
                 </div>

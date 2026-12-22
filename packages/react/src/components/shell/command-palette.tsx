@@ -30,7 +30,7 @@ import { reachAssistant } from '@/components/assistant/assistant-button';
 import { GlobalSearchResults, RECORD_VALUE } from '@/components/global-search-results';
 import { AliasedIcon, Icon } from '@/components/icon';
 import { useMenuCommands } from '@/components/shell/menu-commands';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import {
     Command,
     CommandDialog,
@@ -331,7 +331,7 @@ function SearchInput({ placeholder }: { placeholder: string }) {
                 />
             </InputGroup>
             <DialogClose
-                render={<Button variant="ghost" size="icon" className="size-control sm:hidden" />}
+                render={<Button variant="ghost" iconOnly className="sm:hidden" />}
                 aria-label={t('layout.close')}
             >
                 <XIcon aria-hidden="true" />

@@ -8,7 +8,7 @@ import messages from '@halogenhq/core/lang/en.json';
 import { DataTable } from '@/components/table/data-table';
 import { TextInputField } from '@/components/fields/text-input';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import {
     DropdownMenu,

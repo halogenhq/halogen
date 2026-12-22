@@ -1,5 +1,4 @@
 import {
-    colorClass,
     describeError,
     errorDescription,
     isMember,
@@ -10,9 +9,8 @@ import {
     type SharedProps,
 } from '@halogenhq/core';
 import { Head, usePage } from '@inertiajs/react';
-import { controlSurface } from '@/components/fields/control-state';
 import { PanelLink } from '@/components/panel-link';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { PanelProvider } from '@/lib/panel-context';
@@ -45,36 +43,19 @@ function ErrorContent({ error, description, loadFailed }: Props) {
     const actions = (
         <div className={cn('flex flex-wrap gap-2', !member && 'justify-center')}>
             {window.history.length > 1 && (
-                <Button
-                    variant="outline"
-                    className={cn('h-control', controlSurface)}
-                    onClick={() => window.history.back()}
-                >
+                <Button variant="outline" onClick={() => window.history.back()}>
                     {t('errors.actions.back')}
                 </Button>
             )}
             {loadFailed ? (
-                <Button
-                    className={cn('h-control', colorClass('primary', 'solid'))}
-                    onClick={() => window.location.reload()}
-                >
-                    {t('errors.actions.reload')}
-                </Button>
+                <Button onClick={() => window.location.reload()}>{t('errors.actions.reload')}</Button>
             ) : props.auth?.user ? (
-                <Button
-                    className={cn('h-control', colorClass('primary', 'solid'))}
-                    render={<PanelLink href={list?.url ?? props.panel.homeUrl ?? (props.panel.path || '/')} />}
-                >
+                <Button render={<PanelLink href={list?.url ?? props.panel.homeUrl ?? (props.panel.path || '/')} />}>
                     {t('errors.actions.go_to', { label: list?.label ?? homeLabel(props, t) })}
                 </Button>
             ) : (
                 props.panel?.loginUrl && (
-                    <Button
-                        className={cn('h-control', colorClass('primary', 'solid'))}
-                        render={<a href={props.panel.loginUrl} />}
-                    >
-                        {t('errors.actions.login')}
-                    </Button>
+                    <Button render={<a href={props.panel.loginUrl} />}>{t('errors.actions.login')}</Button>
                 )
             )}
         </div>

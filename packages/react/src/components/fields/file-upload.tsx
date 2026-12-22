@@ -11,7 +11,7 @@ import { accepted, FileDropZone } from '@/components/fields/file-drop-zone';
 import { FileItem, type Item, PendingItem } from '@/components/fields/file-items';
 import { ProgressBar } from '@/components/patterns/progress-bar';
 import { SortableHandle, SortableInstructions, SortableList } from '@/components/fields/sortable';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Field, FieldError } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale } from '@/lib/format';
@@ -234,7 +234,8 @@ export function FileUploadField(props: Props) {
                                 <Button
                                     type="button"
                                     variant="ghost"
-                                    size="icon-sm"
+                                    iconOnly
+                                    size="sm"
                                     disabled={index === 0}
                                     aria-label={t('forms.fields.file_upload.move_up', {
                                         label: item.label,
@@ -246,7 +247,8 @@ export function FileUploadField(props: Props) {
                                 <Button
                                     type="button"
                                     variant="ghost"
-                                    size="icon-sm"
+                                    iconOnly
+                                    size="sm"
                                     disabled={index === items.length - 1}
                                     aria-label={t('forms.fields.file_upload.move_down', {
                                         label: item.label,
@@ -261,7 +263,8 @@ export function FileUploadField(props: Props) {
                             <Button
                                 type="button"
                                 variant="ghost"
-                                size="icon-sm"
+                                iconOnly
+                                size="sm"
                                 aria-label={t('forms.fields.file_upload.remove', {
                                     label: item.label,
                                 })}
@@ -289,7 +292,8 @@ export function FileUploadField(props: Props) {
                         <Button
                             type="button"
                             variant="ghost"
-                            size="icon-sm"
+                            iconOnly
+                            size="sm"
                             aria-label={t('forms.fields.file_upload.remove', {
                                 label: file.name,
                             })}

@@ -15,6 +15,22 @@
         "no-restricted-imports": [
             "error",
             {
+                "paths": [
+                    {
+                        "name": "@/components/ui/button",
+                        "message": "Take `@/components/patterns/button`, which holds the panel's looks and sizes."
+                    },
+                    {
+                        "name": "@/components/ui/alert-dialog",
+                        "importNames": ["AlertDialogAction", "AlertDialogCancel"],
+                        "message": "Take `@/components/patterns/alert-dialog`."
+                    },
+                    {
+                        "name": "@/components/ui/select",
+                        "importNames": ["SelectTrigger", "SelectContent"],
+                        "message": "Take `@/components/patterns/select`."
+                    }
+                ],
                 "patterns": [{ "regex": "^cn$", "message": "Import `cn` from `@/lib/cn`, which knows the type roles." }]
             }
         ],
@@ -49,6 +65,20 @@
     },
     "overrides": [
         {
+            // What draws over the registry's parts, and what gives a host the registry's own.
+            "files": ["src/components/patterns/**", "src/index.ts"],
+            "rules": {
+                "no-restricted-imports": [
+                    "error",
+                    {
+                        "patterns": [
+                            { "regex": "^cn$", "message": "Import `cn` from `@/lib/cn`, which knows the type roles." }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
             "files": ["src/test/**", "preview/**"],
             "rules": { "i18next/no-literal-string": "off" }
         },
@@ -66,6 +96,20 @@
                     "error",
                     {
                         "paths": [
+                            {
+                                "name": "@/components/ui/button",
+                                "message": "Take `@/components/patterns/button`, which holds the panel's looks and sizes."
+                            },
+                            {
+                                "name": "@/components/ui/alert-dialog",
+                                "importNames": ["AlertDialogAction", "AlertDialogCancel"],
+                                "message": "Take `@/components/patterns/alert-dialog`."
+                            },
+                            {
+                                "name": "@/components/ui/select",
+                                "importNames": ["SelectTrigger", "SelectContent"],
+                                "message": "Take `@/components/patterns/select`."
+                            },
                             {
                                 "name": "@inertiajs/react",
                                 "importNames": ["usePage"],

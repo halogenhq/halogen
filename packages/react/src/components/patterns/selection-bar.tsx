@@ -1,6 +1,6 @@
 import { XIcon } from 'lucide-react';
 import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -28,12 +28,7 @@ export function SelectionBar({
                 {count}
             </span>
             {selectAll && (
-                <Button
-                    variant="link"
-                    size="sm"
-                    className="relative hit-area h-control-sm text-primary-text link-underline"
-                    onClick={selectAll.onSelect}
-                >
+                <Button variant="link" size="sm" className="relative hit-area" onClick={selectAll.onSelect}>
                     {selectAll.label}
                 </Button>
             )}
@@ -41,8 +36,9 @@ export function SelectionBar({
             <Toolbar items={actions} label={t('table.actions.open_bulk')} size="sm" className="flex-1" />
             <Button
                 variant="ghost"
-                size="icon-sm"
-                className="relative hit-area size-control-sm"
+                iconOnly
+                size="sm"
+                className="relative hit-area"
                 aria-label={t('table.selection.clear')}
                 onClick={onClear}
             >

@@ -1,7 +1,7 @@
 import { formatDate } from '@halogenhq/core/formatted-date';
 import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 
 // A passkey, a token or a client that the user may take back, whose button names it.

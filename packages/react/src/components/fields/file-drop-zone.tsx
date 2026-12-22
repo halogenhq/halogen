@@ -1,8 +1,7 @@
 import { FileInput, FileInputDropzone, FileInputTrigger, type FileRejection } from '@ui-sdk/react/file-input';
 import { UploadIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -57,9 +56,9 @@ export function FileDropZone({
             onBlur={onBlur}
             render={
                 replacing ? (
-                    <Button type="button" variant="outline" size="sm" className={cn('h-control-sm', controlSurface)} />
+                    <Button type="button" variant="outline" size="sm" />
                 ) : (
-                    <Button type="button" variant="link" className="h-auto p-0 text-primary-text link-underline" />
+                    <Button type="button" variant="link" />
                 )
             }
         >

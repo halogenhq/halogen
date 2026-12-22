@@ -8,7 +8,7 @@ import type { Choice } from '@/components/fields/select';
 import { ValueChips } from '@/components/fields/value-chips';
 import { Icon } from '@/components/icon';
 import { ComboboxEmpty, ComboboxNote } from '@/components/patterns/combobox-empty';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import {
     ComboboxChips,
     ComboboxChipsInput,
@@ -21,7 +21,8 @@ import {
     ComboboxTrigger,
 } from '@/components/ui/combobox';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
-import { SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger } from '@/components/ui/select';
+import { SelectTrigger } from '@/components/patterns/select';
+import { SelectGroup, SelectItem, SelectLabel, SelectSeparator } from '@/components/ui/select';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -57,7 +58,7 @@ export function Trigger({ choice, className, children }: { choice: Choice; class
             aria-describedby={choice.describedBy}
             className={cn(
                 // The input's text size on a phone, where a smaller one would zoom the page on focus.
-                'w-full data-[size=default]:h-control max-md:text-base dark:hover:bg-transparent',
+                'w-full max-md:text-base dark:hover:bg-transparent',
                 controlState(choice),
                 isLocked(choice) && '[&>svg:last-child]:hidden',
                 className,
@@ -75,7 +76,8 @@ export function ClearButton({ className, ...props }: ComponentProps<typeof Butto
         <Button
             type="button"
             variant="ghost"
-            size="icon-xs"
+            iconOnly
+            size="xs"
             aria-label={t('actions.clear')}
             className={cn('absolute end-9 top-1/2 -translate-y-1/2 text-muted-foreground', className)}
             {...props}

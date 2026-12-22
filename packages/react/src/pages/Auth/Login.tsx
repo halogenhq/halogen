@@ -13,17 +13,15 @@ import {
 } from '@halogenhq/core/multi-factor-authentication';
 import { Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { Icon } from '@/components/icon';
 import { RenderHook } from '@/components/render-hook';
 import { AUTH_LINK, AuthLink } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { FieldError, FieldGroup, FieldSeparator } from '@/components/ui/field';
 import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import AuthLayout from '@/layouts/auth-layout';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import type { PageLayout } from '@/types';
 
@@ -102,12 +100,7 @@ export default function Login({
                     <div className="flex flex-col gap-2">
                         {passkeys && passkeyLoginUrl && <PasskeyLogin url={passkeyLoginUrl} store={store} />}
                         {socialProviders.map((provider) => (
-                            <Button
-                                key={provider.name}
-                                variant="outline"
-                                className={cn('h-control', controlSurface)}
-                                render={<a href={provider.url} />}
-                            >
+                            <Button key={provider.name} variant="outline" render={<a href={provider.url} />}>
                                 {provider.icon && <Icon name={provider.icon} />}
                                 {t('auth.login.continue_with', { provider: provider.label })}
                             </Button>

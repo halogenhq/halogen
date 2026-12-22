@@ -5,15 +5,14 @@ import { KeyRoundIcon } from 'lucide-react';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { CredentialRow, useDay } from '@/components/credential-row';
-import { controlSurface, fieldSurface } from '@/components/fields/control-state';
+import { fieldSurface } from '@/components/fields/control-state';
 import { Factor, useSetUp, VISIT } from '@/components/multi-factor/factor';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { SubmitButton } from '@/components/submit-button';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 export function Passkeys({
@@ -60,7 +59,7 @@ export function Passkeys({
                 )
             }
         >
-            <Button variant="outline" className={cn('h-control', controlSurface)} onClick={() => setAdding(true)}>
+            <Button variant="outline" onClick={() => setAdding(true)}>
                 {t('auth.multi_factor.passkey.add')}
             </Button>
             <ResponsiveDialog open={adding} onOpenChange={setAdding}>

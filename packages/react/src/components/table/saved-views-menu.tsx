@@ -4,7 +4,7 @@ import { router } from '@inertiajs/react';
 import { BookmarkIcon, ChevronDownIcon } from 'lucide-react';
 import { useEffect, useEffectEvent, useId, useState, type FormEvent } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
@@ -24,7 +24,7 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { useIsVisiting } from '@/lib/writes';
-import { controlSurface, fieldSurface } from '@/components/fields/control-state';
+import { fieldSurface } from '@/components/fields/control-state';
 import { SubmitButton } from '@/components/submit-button';
 
 // As the server validates it.
@@ -85,7 +85,7 @@ export function SavedViewsMenu({ views, shown, url, base, layout, onApply, onLay
         <>
             <DropdownMenu>
                 <DropdownMenuTrigger
-                    render={<Button variant="outline" className={cn('h-control min-w-0', controlSurface, className)} />}
+                    render={<Button variant="outline" className={cn('min-w-0', className)} />}
                     aria-label={
                         selected &&
                         [t('table.views.trigger', { name: selected.name }), isEdited && t('table.views.edited')]
@@ -299,13 +299,7 @@ function NameDialog({ naming, canShare, onClose, onSubmit }: NameDialogProps) {
                         )}
                     </FieldGroup>
                     <DialogFooter>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            className={cn('h-control', controlSurface)}
-                            disabled={processing}
-                            onClick={() => setOpen(false)}
-                        >
+                        <Button type="button" variant="outline" disabled={processing} onClick={() => setOpen(false)}>
                             {t('actions.cancel')}
                         </Button>
                         <SubmitButton pending={processing} disabled={isBlankText(name) || visiting}>

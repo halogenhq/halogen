@@ -1,13 +1,10 @@
-import { colorClass } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { CopyIcon, DownloadIcon } from 'lucide-react';
 import { useState } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { copyText } from '@/lib/clipboard';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // Turning the authenticator app on, or replacing the codes, flashes them as `recoveryCodes`. Neither clicking away nor a
@@ -35,25 +32,15 @@ export function RecoveryCodesDialog() {
                     ))}
                 </ul>
                 <DialogFooter>
-                    <Button
-                        variant="outline"
-                        className={cn('h-control', controlSurface)}
-                        onClick={() => void copyText(text, t)}
-                    >
+                    <Button variant="outline" onClick={() => void copyText(text, t)}>
                         <CopyIcon data-icon="inline-start" aria-hidden />
                         {t('auth.multi_factor.recovery_codes.copy')}
                     </Button>
-                    <Button
-                        variant="outline"
-                        className={cn('h-control', controlSurface)}
-                        onClick={() => download(text)}
-                    >
+                    <Button variant="outline" onClick={() => download(text)}>
                         <DownloadIcon data-icon="inline-start" aria-hidden />
                         {t('auth.multi_factor.recovery_codes.download')}
                     </Button>
-                    <Button className={cn('h-control', colorClass('primary', 'solid'))} onClick={() => setSaved(codes)}>
-                        {t('auth.multi_factor.recovery_codes.saved')}
-                    </Button>
+                    <Button onClick={() => setSaved(codes)}>{t('auth.multi_factor.recovery_codes.saved')}</Button>
                 </DialogFooter>
             </ResponsiveDialogContent>
         </ResponsiveDialog>

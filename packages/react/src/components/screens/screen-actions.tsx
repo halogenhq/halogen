@@ -1,12 +1,12 @@
-import { colorClass, isBlankText, type SavedScreen, type ScreenSource } from '@halogenhq/core';
+import { isBlankText, type SavedScreen, type ScreenSource } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { EllipsisIcon, RefreshCwIcon } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
-import { controlSurface, fieldSurface } from '@/components/fields/control-state';
+import { fieldSurface } from '@/components/fields/control-state';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { SubmitButton } from '@/components/submit-button';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
     DropdownMenu,
@@ -18,7 +18,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 import { toastErrors } from '@/lib/writes';
@@ -41,17 +40,12 @@ export function ScreenActions({ saved, source }: { saved?: SavedScreen; source?:
 
     return (
         <div className="flex items-center gap-2">
-            <Button
-                variant="outline"
-                className={cn('h-control', controlSurface)}
-                onClick={() => router.reload({ only: ['view'] })}
-            >
+            <Button variant="outline" onClick={() => router.reload({ only: ['view'] })}>
                 <RefreshCwIcon aria-hidden="true" />
                 {t('screens.refresh')}
             </Button>
             {source && screensUrl && (
                 <Button
-                    className={cn('h-control', colorClass('primary', 'solid'))}
                     disabled={busy}
                     aria-busy={busy || undefined}
                     onClick={() => router.post(screensUrl, { source: { ...source } }, writing)}
@@ -62,7 +56,6 @@ export function ScreenActions({ saved, source }: { saved?: SavedScreen; source?:
             {saved && !saved.isOwn && screensUrl && (
                 // The copy is the viewer's own and private.
                 <Button
-                    className={cn('h-control', colorClass('primary', 'solid'))}
                     disabled={busy}
                     aria-busy={busy || undefined}
                     onClick={() => router.post(screensUrl, { copy: saved.id }, writing)}
@@ -73,15 +66,7 @@ export function ScreenActions({ saved, source }: { saved?: SavedScreen; source?:
             {saved?.isOwn && screensUrl && (
                 <DropdownMenu>
                     <DropdownMenuTrigger
-                        render={
-                            <Button
-                                variant="outline"
-                                size="icon"
-                                className={cn('size-control', controlSurface)}
-                                aria-label={t('actions.more')}
-                                disabled={busy}
-                            />
-                        }
+                        render={<Button variant="outline" iconOnly aria-label={t('actions.more')} disabled={busy} />}
                     >
                         <EllipsisIcon aria-hidden="true" />
                     </DropdownMenuTrigger>
@@ -175,13 +160,7 @@ function RenameDialog({ title: current, url, onClose }: { title: string; url: st
                         />
                     </Field>
                     <DialogFooter>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            className={cn('h-control', controlSurface)}
-                            disabled={processing}
-                            onClick={() => setOpen(false)}
-                        >
+                        <Button type="button" variant="outline" disabled={processing} onClick={() => setOpen(false)}>
                             {t('actions.cancel')}
                         </Button>
                         <SubmitButton pending={processing} disabled={isBlankText(title)}>

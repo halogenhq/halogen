@@ -3,10 +3,10 @@ import { chosenSummary, placeholder, toList, type FilterOf, type FilterOption } 
 import { SelectTrigger as BareTrigger } from '@ui-sdk/react/select';
 import { CheckIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SelectContent, SelectTrigger } from '@/components/patterns/select';
+import { Select, SelectItem, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import { fieldSurface } from '@/components/fields/control-state';
 
 export type FilterProps<F extends Filter = Filter> = {
     filter: F;
@@ -68,11 +68,7 @@ export function FilterSelect({
     ) : (
         <SelectTrigger
             aria-labelledby={labelId}
-            className={cn(
-                'w-full data-[size=default]:h-control',
-                fieldSurface,
-                value === undefined && 'text-muted-foreground',
-            )}
+            className={cn('w-full', value === undefined && 'text-muted-foreground')}
         >
             <SelectValue>
                 {() => <span className="truncate">{chosenSummary(filter, value, labels, t)}</span>}
@@ -99,7 +95,7 @@ export function FilterSelect({
                 onValueChange={(next) => onChange(next.length ? next : undefined)}
             >
                 {trigger}
-                <SelectContent {...place} className={cn('p-1', popup && 'w-auto min-w-48')}>
+                <SelectContent {...place} className={popup && 'w-auto min-w-48'}>
                     {options.map((option) => (
                         <SelectItem key={option.value} value={option.value} className={CHECKBOX_ITEM}>
                             <CheckboxMark />
@@ -120,7 +116,7 @@ export function FilterSelect({
             onValueChange={(next) => onChange(next || undefined)}
         >
             {trigger}
-            <SelectContent {...place} className={cn('p-1', popup && 'w-auto min-w-48')}>
+            <SelectContent {...place} className={popup && 'w-auto min-w-48'}>
                 {items.map((item) => (
                     <SelectItem key={item.value} value={item.value}>
                         {item.label}

@@ -21,12 +21,11 @@ import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type 
 import { DiscardDialog } from '@/components/actions/discard-dialog';
 import { FormSkeleton } from '@/components/actions/form-skeleton';
 import { recordHeading } from '@/components/actions/builtin-actions';
-import { controlSurface } from '@/components/fields/control-state';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { hasWizard, MODAL_FOOTER, WizardActions } from '@/components/layouts/wizard-actions';
 import { SubmitButton } from '@/components/submit-button';
 import { Suspense } from '@/components/suspense';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
     DIALOG_BODY,
@@ -39,7 +38,6 @@ import { SheetContent } from '@/components/patterns/sheet';
 import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
-import { cn } from '@/lib/cn';
 import { focusFirstEmpty } from '@/lib/focus-first-empty';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
@@ -296,13 +294,7 @@ function ManagerForm({
     const another = !record && !readOnly && resource.table.createAnother === true;
 
     const cancel = (
-        <Button
-            type="button"
-            variant="outline"
-            className={cn('h-control', controlSurface)}
-            disabled={processing}
-            onClick={onCancel}
-        >
+        <Button type="button" variant="outline" disabled={processing} onClick={onCancel}>
             {t(readOnly ? 'relation_managers.close' : 'actions.cancel')}
         </Button>
     );
@@ -310,13 +302,7 @@ function ManagerForm({
         !readOnly && (
             <>
                 {another && (
-                    <Button
-                        type="submit"
-                        name={ANOTHER}
-                        variant="outline"
-                        className={cn('h-control', controlSurface)}
-                        disabled={processing}
-                    >
+                    <Button type="submit" name={ANOTHER} variant="outline" disabled={processing}>
                         {t('resources.form.create_another')}
                     </Button>
                 )}

@@ -1,5 +1,4 @@
 import {
-    colorClass,
     errorsUnder,
     type Action,
     type Exporter,
@@ -13,16 +12,13 @@ import { router, usePage } from '@inertiajs/react';
 import { useId, useState } from 'react';
 import { chunks } from '@/components/actions/action-chunks';
 import { recordHeading } from '@/components/actions/builtin-actions';
-import { controlSurface } from '@/components/fields/control-state';
-import { PendingLabel } from '@/components/submit-button';
 import { Suspense } from '@/components/suspense';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DIALOG_BODY, ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { Field, FieldContent, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { toast } from '@/lib/toast';
@@ -201,24 +197,15 @@ export function ExportDialog({
                     )}
                 </FieldGroup>
                 <DialogFooter>
-                    <Button
-                        variant="outline"
-                        className={cn('h-control', controlSurface)}
-                        disabled={processing}
-                        onClick={() => onOpenChange(false)}
-                    >
+                    <Button variant="outline" disabled={processing} onClick={() => onOpenChange(false)}>
                         {t('actions.cancel')}
                     </Button>
                     <Button
-                        className={cn('h-control', colorClass('primary', 'solid'))}
-                        disabled={columns.length === 0 || processing || (!!exporter.options && !options)}
-                        focusableWhenDisabled={processing}
-                        aria-busy={processing || undefined}
+                        pending={processing}
+                        disabled={columns.length === 0 || (!!exporter.options && !options)}
                         onClick={submit}
                     >
-                        <PendingLabel pending={processing}>
-                            {action.modalSubmitActionLabel ?? t('exports.dialog.submit')}
-                        </PendingLabel>
+                        {action.modalSubmitActionLabel ?? t('exports.dialog.submit')}
                     </Button>
                 </DialogFooter>
             </ResponsiveDialogContent>

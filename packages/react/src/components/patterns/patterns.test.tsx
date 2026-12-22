@@ -506,7 +506,7 @@ describe('SelectionBar', () => {
             'size-control-sm',
         );
         expect(screen.getByRole('button', { name: 'Select all 40 posts' }).className.split(' ')).toEqual(
-            expect.arrayContaining(['relative', 'hit-area', 'h-control-sm']),
+            expect.arrayContaining(['relative', 'hit-area']),
         );
     });
 });

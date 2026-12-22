@@ -4,10 +4,9 @@ import { screenPartData } from '@halogenhq/core/screens';
 import type { ListParams } from '@halogenhq/core/table';
 import { InfoIcon } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
 import { HostComponent } from '@/components/host-component';
 import { Suspense } from '@/components/suspense';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatsOverviewWidget } from '@/components/widgets/stats-overview';
 import { WidgetFrame } from '@/components/widgets/widget-frame';
@@ -114,7 +113,7 @@ function DataPart({ part, index, place }: PartProps) {
         body = (
             <div role="alert" className="flex flex-col items-start gap-2 text-sm text-muted-foreground">
                 {t('widgets.failed')}
-                <Button variant="outline" size="sm" className={cn('h-control-sm', controlSurface)} onClick={retry}>
+                <Button variant="outline" size="sm" onClick={retry}>
                     {t('widgets.retry')}
                 </Button>
             </div>

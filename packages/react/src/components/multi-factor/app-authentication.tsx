@@ -4,13 +4,13 @@ import { Form, router } from '@inertiajs/react';
 import { CopyIcon, SmartphoneIcon, TriangleAlertIcon } from 'lucide-react';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { controlSurface, fieldSurface } from '@/components/fields/control-state';
+import { fieldSurface } from '@/components/fields/control-state';
 import { CodeField } from '@/components/multi-factor/code-fields';
 import { Factor, useSetUp, VISIT } from '@/components/multi-factor/factor';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { Spinner } from '@/components/patterns/spinner';
 import { SubmitButton } from '@/components/submit-button';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -53,28 +53,16 @@ export function AppAuthentication({
             {app.isEnabled ? (
                 <>
                     {app.isRecoverable && app.canRegenerateRecoveryCodes && (
-                        <Button
-                            variant="outline"
-                            className={cn('h-control', controlSurface)}
-                            onClick={() => setDialog('regenerate')}
-                        >
+                        <Button variant="outline" onClick={() => setDialog('regenerate')}>
                             {t('auth.multi_factor.recovery_codes.regenerate')}
                         </Button>
                     )}
-                    <Button
-                        variant="outline"
-                        className={cn('h-control', controlSurface)}
-                        onClick={() => setDialog('disable')}
-                    >
+                    <Button variant="outline" onClick={() => setDialog('disable')}>
                         {t('auth.multi_factor.disable')}
                     </Button>
                 </>
             ) : (
-                <Button
-                    variant="outline"
-                    className={cn('h-control', controlSurface)}
-                    onClick={() => setDialog('set-up')}
-                >
+                <Button variant="outline" onClick={() => setDialog('set-up')}>
                     {t('auth.multi_factor.app.set_up')}
                 </Button>
             )}
@@ -163,8 +151,7 @@ function AppSetUp({
                             />
                             <Button
                                 variant="outline"
-                                size="icon"
-                                className={cn('size-control', controlSurface)}
+                                iconOnly
                                 aria-label={t('auth.multi_factor.recovery_codes.copy')}
                                 onClick={() => void copyText(secret.secret, t)}
                             >

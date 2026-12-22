@@ -9,7 +9,7 @@ import { NameTip } from '@/components/patterns/tip';
 import { NavMain } from '@/components/shell/nav-main';
 import { NavUser } from '@/components/shell/nav-user';
 import { RenderHook } from '@/components/render-hook';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import {
@@ -60,7 +60,8 @@ export function SidebarToggle() {
             render={
                 <Button
                     variant="ghost"
-                    size="icon-sm"
+                    iconOnly
+                    size="sm"
                     className={disclosureToggle}
                     data-sidebar="trigger"
                     aria-expanded={expanded}
@@ -205,7 +206,7 @@ function SidebarSheet({
                 </SheetHeader>
                 <div className="flex h-full w-full flex-col">{children}</div>
                 <SheetClose
-                    render={<Button variant="ghost" size="icon-sm" className="absolute end-2 top-2" />}
+                    render={<Button variant="ghost" iconOnly size="sm" className="absolute end-2 top-2" />}
                     aria-label={closeLabel}
                 >
                     <XIcon aria-hidden="true" />

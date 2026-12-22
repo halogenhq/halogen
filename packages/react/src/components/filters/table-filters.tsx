@@ -24,7 +24,7 @@ import { gridColumns } from '@halogenhq/core/grid';
 import { ChevronDownIcon, FilterIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Suspense } from '@/components/suspense';
-import { controlSurface, disclosureToggle, outlineDisclosureToggle } from '@/components/fields/control-state';
+import { disclosureToggle, outlineDisclosureToggle } from '@/components/fields/control-state';
 import { GridLayout } from '@/components/fields/grid';
 import type { FilterProps } from '@/components/filters/filter-select';
 import type { FormQueryFilter } from '@/components/filters/form-filter';
@@ -33,7 +33,7 @@ import { SelectFilter } from '@/components/filters/select-filter';
 import { TernaryFilter } from '@/components/filters/ternary-filter';
 import { HostComponent } from '@/components/host-component';
 import { AliasedIcon } from '@/components/icon';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
@@ -82,12 +82,7 @@ export function FiltersPanel(props: FiltersProps) {
     return (
         <Collapsible open={open} onOpenChange={setOpen} className="flex flex-col gap-3">
             <CollapsibleTrigger
-                render={
-                    <Button
-                        variant="outline"
-                        className={cn('h-control self-start', controlSurface, outlineDisclosureToggle)}
-                    />
-                }
+                render={<Button variant="outline" className={cn('self-start', outlineDisclosureToggle)} />}
             >
                 <AliasedIcon alias="tablesFiltersTriggerButton" fallback={FilterIcon} />
                 {open ? t('table.filters.hide') : t('table.filters.show')}
@@ -192,23 +187,12 @@ export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferr
                             <AddFilterMenu
                                 filters={addable}
                                 onAdd={(name) => setAdded([...added, name])}
-                                trigger={
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        className={cn('h-control-sm', controlSurface)}
-                                    />
-                                }
+                                trigger={<Button type="button" variant="outline" size="sm" />}
                             />
                         </Suspense>
                     )}
                     {deferred && (
-                        <Button
-                            type="submit"
-                            size="sm"
-                            className={cn('h-control-sm ms-auto', colorClass('primary', 'solid'))}
-                        >
+                        <Button type="submit" size="sm" className="ms-auto">
                             {t('table.filters.apply')}
                             {changes > 0 && (
                                 <span className={cn('status-badge', colorClass('gray', 'subtle'))}>

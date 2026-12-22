@@ -12,7 +12,7 @@ import { flushSync } from 'react-dom';
 import { AddFilterMenu } from '@/components/filters/add-filter-menu';
 import { QuickFilter } from '@/components/filters/quick-filter';
 import { FilterChips, type FilterChip } from '@/components/patterns/filter-button';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {
@@ -144,7 +144,7 @@ export function FilterIndicators({
                     }
                 />
             )}
-            <Button variant="link" size="sm" className="h-6 px-1 text-primary-text link-underline" onClick={onReset}>
+            <Button variant="link" size="sm" className="h-6 px-1" onClick={onReset}>
                 {t('table.filters.reset')}
             </Button>
         </FilterChips>

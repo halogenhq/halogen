@@ -1,9 +1,8 @@
 import { shownFields, type OptionForm, type SelectOption } from '@halogenhq/core';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { SubmitButton } from '@/components/submit-button';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { DIALOG_BODY, ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { FieldGroup } from '@/components/ui/field';
@@ -162,13 +161,7 @@ function OptionFormBody({
                 />
             </FieldGroup>
             <DialogFooter>
-                <Button
-                    type="button"
-                    variant="outline"
-                    className={cn('h-control', controlSurface)}
-                    disabled={processing}
-                    onClick={onCancel}
-                >
+                <Button type="button" variant="outline" disabled={processing} onClick={onCancel}>
                     {t('actions.cancel')}
                 </Button>
                 <SubmitButton pending={processing}>

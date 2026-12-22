@@ -8,12 +8,6 @@ export const fieldSurface = 'bg-card dark:bg-transparent';
 export const quietSurface =
     'border-transparent bg-transparent dark:border-transparent dark:bg-transparent hover:border-input dark:hover:border-input focus-visible:border-ring dark:focus-visible:border-ring aria-expanded:border-input dark:aria-expanded:border-input aria-invalid:border-destructive dark:aria-invalid:border-destructive pointer-coarse:border-input dark:pointer-coarse:border-input';
 
-// An outline control takes the field's surface, over the registry's page grey and grey slab, and the foreground for
-// its label, which the registry leaves to the text around it, as a drop zone's muted hint. It acts and holds no value, so
-// dark mode draws its hairline as light mode does, where the registry gives it a field's edge.
-export const controlSurface =
-    'bg-card text-foreground dark:border-border dark:bg-transparent dark:hover:bg-accent dark:focus-visible:border-ring dark:aria-expanded:bg-accent';
-
 // The registry's ghost button keeps a menu trigger's open fill, which a disclosure's toggle would read as pressed.
 export const disclosureToggle = 'aria-expanded:bg-transparent aria-expanded:hover:bg-accent';
 

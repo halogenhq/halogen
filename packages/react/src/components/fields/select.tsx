@@ -20,7 +20,8 @@ import {
 import { type Related, RelationshipMultiple, RelationshipSingle } from '@/components/fields/select-relationship';
 import { Combobox, useComboboxAnchor } from '@/components/ui/combobox';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
-import { Select as SelectRoot, SelectContent, SelectValue } from '@/components/ui/select';
+import { SelectContent } from '@/components/patterns/select';
+import { Select as SelectRoot, SelectValue } from '@/components/ui/select';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { getJson } from '@/lib/http';
 import { useLanguage, useTranslator } from '@/lib/i18n';
@@ -330,7 +331,7 @@ function PlainSingle({ choice, value, onChange }: SingleProps) {
                 </Trigger>
                 {clears && <SelectClear render={<ClearButton />} />}
             </div>
-            <SelectContent side={choice.side} alignItemWithTrigger={choice.side === undefined} className="p-1">
+            <SelectContent side={choice.side} alignItemWithTrigger={choice.side === undefined}>
                 <SelectOptions choice={choice} isDisabled={isDisabled} />
             </SelectContent>
         </SelectRoot>
@@ -365,7 +366,7 @@ function PlainMultiple({ choice, value, onChange }: ListProps) {
             <Trigger choice={choice}>
                 <ChosenValue choice={choice} />
             </Trigger>
-            <SelectContent side={choice.side} alignItemWithTrigger={choice.side === undefined} className="p-1">
+            <SelectContent side={choice.side} alignItemWithTrigger={choice.side === undefined}>
                 <SelectOptions choice={choice} isDisabled={isDisabled} />
             </SelectContent>
         </SelectRoot>

@@ -15,13 +15,13 @@ import { progressBar } from '@halogenhq/core/progress';
 import { Link } from '@inertiajs/react';
 import { ChartNoAxesColumnIcon, TrendingDownIcon, TrendingUpIcon } from 'lucide-react';
 import type { CSSProperties } from 'react';
-import { controlSurface, quietSurface } from '@/components/fields/control-state';
+import { quietSurface } from '@/components/fields/control-state';
 import { GridLayout } from '@/components/fields/grid';
 import { Icon } from '@/components/icon';
 import { EmptyState } from '@/components/patterns/empty-state';
 import { ProgressBar } from '@/components/patterns/progress-bar';
 import { Sparkline } from '@/components/patterns/sparkline';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Suspense } from '@/components/suspense';
 import type { WidgetReload } from '@/components/widgets/widget-select';
 import { cn } from '@/lib/cn';
@@ -221,11 +221,7 @@ export function WidgetEmptyStateView({ state, framed = false }: { state: WidgetE
             description={state.description}
             actions={
                 state.action && (
-                    <Button
-                        variant="outline"
-                        className={cn('h-control', controlSurface)}
-                        render={<Link href={state.action.url} />}
-                    >
+                    <Button variant="outline" render={<Link href={state.action.url} />}>
                         {state.action.label}
                     </Button>
                 )

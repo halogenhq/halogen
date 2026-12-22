@@ -1,7 +1,7 @@
 import type { EntryStates, Infolist } from '@halogenhq/core';
 import { ChevronRightIcon } from 'lucide-react';
 import { disclosureToggle } from '@/components/fields/control-state';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
@@ -55,7 +55,8 @@ export function ExpandToggle({ expanded, controls, title, onToggle, inline }: Ex
         <Button
             type="button"
             variant="ghost"
-            size="icon-sm"
+            iconOnly
+            size="sm"
             className={cn(disclosureToggle, inline && 'relative hit-area size-6')}
             aria-expanded={expanded}
             aria-controls={controls}

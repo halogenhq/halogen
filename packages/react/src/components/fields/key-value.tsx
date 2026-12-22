@@ -10,11 +10,11 @@ import {
 import type { FormDataConvertible } from '@inertiajs/core';
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
-import { controlState, controlSurface } from '@/components/fields/control-state';
+import { controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { ItemButton } from '@/components/fields/item-button';
 import { SortableHandle, SortableInstructions, SortableItem, SortableList } from '@/components/fields/sortable';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { FieldError, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useItemFocus } from '@/hooks/use-item-focus';
@@ -134,7 +134,7 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                     {!locked && !withoutDeleting && (
                         <ItemButton
                             label={`${t('forms.fields.key_value.remove')} ${index + 1}`}
-                            size="icon"
+                            size="md"
                             className="size-control"
                             onClick={() => remove(index)}
                         >
@@ -208,7 +208,7 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                         type="button"
                         variant="outline"
                         size="sm"
-                        className={cn('h-control-sm w-fit', controlSurface)}
+                        className="w-fit"
                         id={rows.length === 0 ? id : undefined}
                         data-item-add=""
                         onClick={add}

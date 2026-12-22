@@ -3,7 +3,7 @@ import { SearchIcon, XIcon } from 'lucide-react';
 import { useRef, type ComponentProps } from 'react';
 import { fieldSurface } from '@/components/fields/control-state';
 import { AliasedIcon } from '@/components/icon';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Input } from '@/components/ui/input';
 import { Kbd } from '@/components/ui/kbd';
 import { useKeyBindings, useSingleKeyShortcuts } from '@/hooks/use-key-bindings';
@@ -69,7 +69,8 @@ export function ListSearch({ value, onValueChange, onClear, hasShortcut, onKeyDo
             {value !== '' ? (
                 <Button
                     variant="ghost"
-                    size="icon-xs"
+                    iconOnly
+                    size="xs"
                     className="absolute end-1 top-1/2 hit-area -translate-y-1/2 text-muted-foreground"
                     aria-label={t('table.clear_search')}
                     onClick={() => {

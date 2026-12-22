@@ -51,10 +51,9 @@ import {
     type KeyboardEvent,
     type RefObject,
 } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
 import { Segment, Segmented } from '@/components/patterns/segmented';
 import { RowsContext, type RowState } from '@/components/table/data-table-cells';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { ButtonGroup } from '@/components/ui/button-group';
 import { useKept } from '@/hooks/use-kept';
 import { useRecordWrite } from '@/hooks/use-record-write';
@@ -365,24 +364,18 @@ export function DataTableCalendar({
                 <ButtonGroup>
                     <Button
                         variant="outline"
-                        size="icon"
-                        className={cn('size-control', controlSurface)}
+                        iconOnly
                         aria-label={t('table.calendar.previous')}
                         onClick={() => onVisit({ date: steppedDate(view, date, -1) })}
                     >
                         <ChevronLeftIcon aria-hidden="true" className="rtl:rotate-180" />
                     </Button>
-                    <Button
-                        variant="outline"
-                        className={cn('h-control', controlSurface)}
-                        onClick={() => onVisit({ date: undefined })}
-                    >
+                    <Button variant="outline" onClick={() => onVisit({ date: undefined })}>
                         {t('table.calendar.today')}
                     </Button>
                     <Button
                         variant="outline"
-                        size="icon"
-                        className={cn('size-control', controlSurface)}
+                        iconOnly
                         aria-label={t('table.calendar.next')}
                         onClick={() => onVisit({ date: steppedDate(view, date, 1) })}
                     >

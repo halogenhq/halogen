@@ -22,7 +22,7 @@ import {
 import { isBlank } from '@/components/columns/placeholder';
 import { disclosureToggle } from '@/components/fields/control-state';
 import { GridLayout } from '@/components/fields/grid';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { WithSnapshot } from '@/hooks/use-snapshot';
 import { cn } from '@/lib/cn';

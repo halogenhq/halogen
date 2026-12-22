@@ -1,6 +1,5 @@
 import {
     afterVisits,
-    colorClass,
     fieldErrors,
     isConfirmationRequired,
     requestJson,
@@ -15,12 +14,12 @@ import { useEffect, useId, useState } from 'react';
 import { grantText, scopeText, VISIT } from '@/components/ai-access/grants';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { CredentialRow, useDay } from '@/components/credential-row';
-import { controlSurface, fieldSurface } from '@/components/fields/control-state';
+import { fieldSurface } from '@/components/fields/control-state';
 import { RequiredMark } from '@/components/fields/field-label';
 import { Narrowing, RadioChoice, toggled } from '@/components/narrowing';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { SubmitButton } from '@/components/submit-button';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DialogClose, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
@@ -83,11 +82,7 @@ export function Tokens({ state, url: tokensUrl }: { state: AiAccessState; url: s
                     <FieldDescription>{t('ai.tokens.description')}</FieldDescription>
                 </div>
                 {state.newToken && (
-                    <Button
-                        variant="outline"
-                        className={cn('h-control', controlSurface)}
-                        onClick={() => setCreating(true)}
-                    >
+                    <Button variant="outline" onClick={() => setCreating(true)}>
                         {t('ai.tokens.new')}
                     </Button>
                 )}
@@ -303,16 +298,7 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
                         <FieldError>{errors.expiresInDays}</FieldError>
                     </FieldSet>
                     <DialogFooter>
-                        <DialogClose
-                            render={
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    className={cn('h-control', controlSurface)}
-                                    disabled={pending}
-                                />
-                            }
-                        >
+                        <DialogClose render={<Button type="button" variant="outline" disabled={pending} />}>
                             {t('actions.cancel')}
                         </DialogClose>
                         <SubmitButton pending={pending}>{t('ai.tokens.create')}</SubmitButton>
@@ -334,8 +320,7 @@ function CreatedToken({ created, onDone }: { created: CreatedAccessToken; onDone
                 <Input id={`${id}-${field}`} value={value} readOnly className={cn('font-mono', fieldSurface)} />
                 <Button
                     variant="outline"
-                    size="icon"
-                    className={cn('size-control', controlSurface)}
+                    iconOnly
                     aria-label={`${t('ai.copy')} ${label}`}
                     onClick={() => void copyText(value, t)}
                 >
@@ -355,9 +340,7 @@ function CreatedToken({ created, onDone }: { created: CreatedAccessToken; onDone
                 {created.mcpUrl !== undefined && copyable('mcp', t('ai.mcp_url'), created.mcpUrl)}
             </FieldGroup>
             <DialogFooter>
-                <Button className={cn('h-control', colorClass('primary', 'solid'))} onClick={onDone}>
-                    {t('ai.tokens.done')}
-                </Button>
+                <Button onClick={onDone}>{t('ai.tokens.done')}</Button>
             </DialogFooter>
         </>
     );

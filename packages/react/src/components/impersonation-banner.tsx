@@ -1,10 +1,8 @@
 import { afterVisits } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { memo, useState } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
 import { Banner } from '@/components/patterns/banner';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/cn';
+import { Button } from '@/components/patterns/button';
 import { useTranslator } from '@/lib/i18n';
 import { useAuth } from '@/lib/panel-context';
 
@@ -25,7 +23,6 @@ export const ImpersonationBanner = memo(function ImpersonationBanner() {
                     type="button"
                     variant="outline"
                     size="sm"
-                    className={cn('h-control-sm', controlSurface)}
                     disabled={stopping}
                     onClick={() => {
                         // The stop logs the impersonator back in, which a write or a visit still in flight would

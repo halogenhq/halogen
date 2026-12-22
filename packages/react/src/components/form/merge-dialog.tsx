@@ -1,20 +1,16 @@
-import { colorClass } from '@halogenhq/core';
 import { type ReactNode, useState } from 'react';
+import { AlertDialogAction, AlertDialogCancel } from '@/components/patterns/alert-dialog';
 import {
     AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
     AlertDialogContent,
     AlertDialogDescription,
     AlertDialogFooter,
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { controlSurface } from '@/components/fields/control-state';
 import { Field, FieldContent, FieldError, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { body } from '@/lib/body';
-import { cn } from '@/lib/cn';
 
 export type MergeField = {
     name: string;
@@ -97,9 +93,8 @@ export function MergeDialog(props: Props) {
                     </FieldSet>
                 ))}
                 <AlertDialogFooter>
-                    <AlertDialogCancel className={cn('h-control', controlSurface)}>{props.cancel}</AlertDialogCancel>
+                    <AlertDialogCancel>{props.cancel}</AlertDialogCancel>
                     <AlertDialogAction
-                        className={cn('h-control', colorClass('primary', 'solid'))}
                         disabled={busy}
                         onClick={(event) => {
                             // The dialog closes once the write that the choice starts has answered.

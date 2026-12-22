@@ -1,11 +1,9 @@
 import type { SaveFailure } from '@halogenhq/core';
 import { CircleAlertIcon, CircleCheckIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
 import { StickyActionBar } from '@/components/patterns/sticky-action-bar';
 import { Spinner } from '@/components/patterns/spinner';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/cn';
+import { Button } from '@/components/patterns/button';
 import { useTranslator } from '@/lib/i18n';
 
 // The toasts rise above a `sticky` bar, which stays at the bottom of the window while the form runs past it.
@@ -62,7 +60,7 @@ export function FormStatus({ saving, failure, errors, isDirty, saved, onRetry, o
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="h-control-sm text-destructive hover:text-destructive"
+                    className="text-destructive hover:text-destructive"
                     onClick={onNextError}
                 >
                     {count}
@@ -94,13 +92,7 @@ export function FormStatus({ saving, failure, errors, isDirty, saved, onRetry, o
                         <CircleAlertIcon aria-hidden="true" />
                         {t(FAILURES[failed])}
                     </span>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className={cn('h-control-sm text-foreground', controlSurface)}
-                        onClick={onRetry}
-                    >
+                    <Button type="button" variant="outline" size="sm" className="text-foreground" onClick={onRetry}>
                         {t('network.retry')}
                     </Button>
                 </div>

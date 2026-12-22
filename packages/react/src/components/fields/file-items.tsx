@@ -2,7 +2,7 @@ import { type FileUpload } from '@halogenhq/core';
 import { DownloadIcon, ExternalLinkIcon, FileIcon } from 'lucide-react';
 import { type ReactNode } from 'react';
 import { SortableItem } from '@/components/fields/sortable';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -24,7 +24,8 @@ export function FileItem({ item, layout, component, handle, children }: ItemProp
             {component.downloadable && item.downloadUrl && (
                 <Button
                     variant="ghost"
-                    size="icon-sm"
+                    iconOnly
+                    size="sm"
                     aria-label={t('forms.fields.file_upload.download', {
                         label: item.label,
                     })}
@@ -36,7 +37,8 @@ export function FileItem({ item, layout, component, handle, children }: ItemProp
             {component.openable && item.url && (
                 <Button
                     variant="ghost"
-                    size="icon-sm"
+                    iconOnly
+                    size="sm"
                     aria-label={t('forms.fields.file_upload.open', { label: item.label })}
                     render={<a href={item.url} target="_blank" rel="noopener noreferrer" />}
                 >

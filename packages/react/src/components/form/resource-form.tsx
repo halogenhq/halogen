@@ -23,7 +23,6 @@ import {
 } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { useMemo, useRef, useState } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
 import { FormActionsBar, FormStatus } from '@/components/form/form-actions-bar';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { PanelLink } from '@/components/panel-link';
@@ -35,7 +34,7 @@ import { SuggestionsBanner, useFormOffer } from '@/components/form/suggestions';
 import { RenderHook } from '@/components/render-hook';
 import { SubmitButton } from '@/components/submit-button';
 import { Suspense } from '@/components/suspense';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { fieldOf, useFieldFocus } from '@/hooks/use-field-focus';
 import { focusError } from '@/hooks/use-focus-first-error';
 import { useFormStatus } from '@/hooks/use-form-status';
@@ -44,7 +43,6 @@ import { useBrowserState } from '@/hooks/use-hydrated';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
 import { useLiveRecord } from '@/hooks/use-live-record';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
-import { cn } from '@/lib/cn';
 import { formWidth } from '@/lib/form-width';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
@@ -224,7 +222,7 @@ function DraftedForm({
             </>
         );
     const cancel = (
-        <Button variant="outline" className={cn('h-control', controlSurface)} render={<PanelLink href={base} />}>
+        <Button variant="outline" render={<PanelLink href={base} />}>
             {t('actions.cancel')}
         </Button>
     );
@@ -286,7 +284,6 @@ function DraftedForm({
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                className={cn('h-control-sm', controlSurface)}
                                 onClick={() => {
                                     rememberDraft(draftKey, fields, null, record?.version);
                                     onDiscard();

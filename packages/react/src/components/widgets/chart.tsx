@@ -4,7 +4,7 @@ import { ChevronDownIcon } from 'lucide-react';
 import { useCallback, useMemo, useRef, type CSSProperties } from 'react';
 import { disclosureToggle } from '@/components/fields/control-state';
 import { BrowserSuspense } from '@/components/suspense';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { CHART_HEIGHT, type ChartSize } from '@/components/widgets/chart-size';
 import { WidgetEmptyStateView } from '@/components/widgets/stats-overview';
@@ -44,7 +44,8 @@ export function ChartControls({ data, name, prop, heading, open, onOpenChange }:
             {data.collapsible && (
                 <Button
                     variant="ghost"
-                    size="icon-sm"
+                    iconOnly
+                    size="sm"
                     className={disclosureToggle}
                     aria-expanded={open}
                     onClick={() => onOpenChange(!open)}

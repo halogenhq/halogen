@@ -6,7 +6,7 @@ import { PencilIcon, Trash2Icon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Icon } from '@/components/icon';
 import { NameTip } from '@/components/patterns/tip';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslator } from '@/lib/i18n';
 
@@ -88,14 +88,14 @@ function BlockView({ node, extension, getPos, deleteNode, editor }: ReactNodeVie
                         <NameTip
                             name={t('forms.fields.editor.edit_block', { label: block.label })}
                             onClick={() => edit({ block, config, pos: getPos() })}
-                            render={<Button type="button" variant="ghost" size="icon-sm" />}
+                            render={<Button type="button" variant="ghost" iconOnly size="sm" />}
                         >
                             <PencilIcon aria-hidden="true" />
                         </NameTip>
                         <NameTip
                             name={t('forms.fields.editor.delete_block', { label: block.label })}
                             onClick={deleteNode}
-                            render={<Button type="button" variant="ghost" size="icon-sm" />}
+                            render={<Button type="button" variant="ghost" iconOnly size="sm" />}
                         >
                             <Trash2Icon aria-hidden="true" />
                         </NameTip>

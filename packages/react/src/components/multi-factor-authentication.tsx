@@ -2,7 +2,6 @@ import type { MultiFactorAuthenticationProviderState, MultiFactorAuthenticationS
 import { ShieldCheckIcon } from 'lucide-react';
 import { useRef } from 'react';
 import { useActionRunner } from '@/components/actions/action-runner';
-import { controlSurface } from '@/components/fields/control-state';
 import { sectionId } from '@/components/fields/section';
 import { Icon } from '@/components/icon';
 import { AppAuthentication } from '@/components/multi-factor/app-authentication';
@@ -11,8 +10,7 @@ import { Factor } from '@/components/multi-factor/factor';
 import { Passkeys } from '@/components/multi-factor/passkeys';
 import { Section, type SectionVariant } from '@/components/patterns/section';
 import { RecoveryCodesDialog } from '@/components/recovery-codes-dialog';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/cn';
+import { Button } from '@/components/patterns/button';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 
@@ -78,8 +76,8 @@ function HostedProvider({ base, provider }: { base: string; provider: MultiFacto
                         }}
                         type="button"
                         size="sm"
-                        variant={action.color === 'danger' ? 'destructive' : 'outline'}
-                        className={cn('h-control-sm', action.color !== 'danger' && controlSurface)}
+                        variant={action.color === 'danger' ? 'danger' : 'outline'}
+                        tinted
                         disabled={runner.running === endpoint}
                         onClick={() => runner.run(action, endpoint, triggers.current[action.name] ?? null)}
                     >

@@ -1,6 +1,6 @@
 import { ChevronRightIcon } from 'lucide-react';
 import { disclosureToggle } from '@/components/fields/control-state';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { TableCell, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/cn';
 import type { ReactNode } from 'react';

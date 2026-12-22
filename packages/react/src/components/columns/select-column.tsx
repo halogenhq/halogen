@@ -4,11 +4,11 @@ import { CellControl, useCellWrite } from '@/components/columns/cell-write';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
 import { quietSurface } from '@/components/fields/control-state';
 import { useRelatedSearch } from '@/components/fields/select-relationship';
-import { Button } from '@/components/ui/button';
 import { ComboboxEmpty, ComboboxNote } from '@/components/patterns/combobox-empty';
 import { PopupSearch } from '@/components/patterns/popup-search';
 import { Combobox, ComboboxContent, ComboboxItem, ComboboxList, ComboboxTrigger } from '@/components/ui/combobox';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SelectButton, SelectContent, SelectTrigger } from '@/components/patterns/select';
+import { Select, SelectItem, SelectValue } from '@/components/ui/select';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -109,7 +109,7 @@ function OptionsCell({ column, value, write }: ColumnCellProps<SelectColumn>) {
                 >
                     <SelectValue>{() => <span className="truncate">{labels[chosen] ?? placeholder}</span>}</SelectValue>
                 </SelectTrigger>
-                <SelectContent className={cn(POPUP, 'p-1')}>
+                <SelectContent className={POPUP}>
                     {items.map((item) => (
                         <SelectItem key={item.value} value={item.value} disabled={isDisabled(item.value)}>
                             {item.label}
@@ -252,11 +252,10 @@ function CellTrigger({
             aria-describedby={valueId}
             aria-invalid={invalid}
             render={
-                <Button
-                    variant="outline"
+                <SelectButton
                     size="sm"
                     className={cn(
-                        'h-control-sm w-full justify-between font-normal group-hover/row:border-input dark:group-hover/row:border-input pointer-fine:-ms-2 pointer-fine:w-[calc(100%+--spacing(2))] pointer-fine:ps-2',
+                        'group-hover/row:border-input dark:group-hover/row:border-input pointer-fine:-ms-2 pointer-fine:w-[calc(100%+--spacing(2))] pointer-fine:ps-2',
                         quietSurface,
                     )}
                 />

@@ -26,7 +26,7 @@ import { Peek } from '@/components/peek';
 import { FallbackLocale } from '@/components/patterns/fallback-locale';
 import { StatusBadge } from '@/components/patterns/status-badge';
 import { Tip } from '@/components/patterns/tip';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { copyText } from '@/lib/clipboard';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
@@ -217,13 +217,7 @@ export function TextColumnCell({
                 </span>
             )}
             {hidden > 0 && column.expandableLimitedList && (
-                <Button
-                    variant="link"
-                    size="xs"
-                    className="h-auto px-0 text-primary-text link-underline"
-                    aria-expanded={expanded}
-                    onClick={() => setExpanded(!expanded)}
-                >
+                <Button variant="link" size="xs" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
                     {expanded ? t('table.list.show_less') : t('table.list.show_more', { count: hidden })}
                 </Button>
             )}
@@ -244,7 +238,8 @@ export function TextColumnCell({
             {column.copyable && (
                 <Button
                     variant="ghost"
-                    size="icon-xs"
+                    iconOnly
+                    size="xs"
                     aria-label={t('table.copy', { label: column.label })}
                     onClick={() => copyText(items.map(valueText).join(', '), t)}
                 >

@@ -8,12 +8,10 @@ import {
 } from '@halogenhq/core';
 import { config, Link, router } from '@inertiajs/react';
 import { ChevronLeftIcon, ChevronRightIcon, type LucideIcon } from 'lucide-react';
-import { controlSurface } from '@/components/fields/control-state';
 import { NameTip, SharedTips } from '@/components/patterns/tip';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { ButtonGroup } from '@/components/ui/button-group';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { useLocale, usePanel } from '@/lib/panel-context';
 
@@ -86,8 +84,7 @@ function NeighbourLink({
             render={
                 <Button
                     variant="outline"
-                    size="icon"
-                    className={cn('size-control', controlSurface)}
+                    iconOnly
                     disabled={url === null}
                     focusableWhenDisabled
                     render={

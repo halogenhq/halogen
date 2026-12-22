@@ -1,6 +1,6 @@
 import { XIcon } from 'lucide-react';
 import type { ComponentProps } from 'react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { DialogClose, DialogContent as RegistryDialogContent } from '@/components/ui/dialog';
 import { useTranslator } from '@/lib/i18n';
 
@@ -17,7 +17,7 @@ export function DialogContent({
             {/* Where the sheet's close sits, on a heading's first line. */}
             {showCloseButton && (
                 <DialogClose
-                    render={<Button variant="ghost" size="icon-sm" className="absolute end-3 top-3 hit-area" />}
+                    render={<Button variant="ghost" iconOnly size="sm" className="absolute end-3 top-3 hit-area" />}
                     aria-label={t('layout.close')}
                 >
                     <XIcon aria-hidden="true" />
