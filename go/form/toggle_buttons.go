@@ -229,6 +229,7 @@ func (t *ToggleButtons) bind(probe *bind.Probe) (schema.Component, []bind.Input,
 	if multiple {
 		t.defaultUnlessSet([]string{})
 	}
+	t.needsChoice = needsChoice(column.Type, t.values()...)
 	resolved, err := t.resolve(probe, own...)
 	if err != nil {
 		problems = append(problems, err)

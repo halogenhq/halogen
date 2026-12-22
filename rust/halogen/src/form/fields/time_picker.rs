@@ -51,6 +51,9 @@ impl<M> TimePicker<M> {
     {
         let mut field = Field::of(&column, <C::Value as Time>::NULLABLE);
         field.set_json_schema(<civil::Time as FormValue>::json_schema);
+        if !<C::Value as Time>::NULLABLE {
+            field.set_needs_choice();
+        }
         Self {
             spec: TimePickerSpec {
                 field,

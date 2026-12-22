@@ -45,6 +45,9 @@ impl<M> IconPicker<M> {
     {
         let mut field = Field::of(&column, <C::Value as Text>::NULLABLE);
         field.set_json_schema(<String as FormValue>::json_schema);
+        if !<C::Value as Text>::NULLABLE {
+            field.set_needs_choice();
+        }
         let mut spec = IconPickerSpec { field };
         spec.offer(Vec::new());
         Self {

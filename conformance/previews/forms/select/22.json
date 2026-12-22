@@ -10,7 +10,7 @@
                 "suffix": "% off",
                 "name": "discount",
                 "label": "Discount",
-                "required": false,
+                "required": true,
                 "options": [
                     {
                         "value": "0",

@@ -130,6 +130,8 @@ To keep the rule and leave out the asterisk, use :rust[`without_required_mark`]:
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/categories.go#forms/field-basics/15]{meta='title="admin/categories.go"'}
 
+If a column can't be empty, its select, radio buttons, toggle buttons, icon or date is required without calling the method. When you give the field a [default](#setting-a-default), the asterisk isn't shown, as the form starts with a value.
+
 ### Checking a field before submission
 
 By default, the server validates the field when your team submits the form. The :rust[`live_validation`]:go[`LiveValidation`] method also checks it when someone changes the value and leaves the field. The check doesn't save anything.

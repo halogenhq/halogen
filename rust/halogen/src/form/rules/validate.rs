@@ -19,6 +19,7 @@ impl FormSpec {
         self.extend_rules(
             Rules::new(),
             operation,
+            &Map::new(),
             &FieldStates::default(),
             |name| Some(unique(name)),
             &Wording::english(),
@@ -30,6 +31,7 @@ impl FormSpec {
         &self,
         rules: Rules,
         operation: Operation,
+        input: &Map<String, Value>,
         states: &FieldStates,
         mut unique: impl FnMut(&'static str) -> Option<R>,
         wording: &Wording,
@@ -38,7 +40,8 @@ impl FormSpec {
             .filter(|field| !field.is_hidden_on(operation) && !states.is_excluded(field.name()))
             .fold(rules, |rules, field| {
                 let name = field.name();
-                let required = field.is_required_on(operation) || states.is_required(name);
+                let required =
+                    field.is_required_on(operation) || states.is_required(name) || field.lacks(input.get(name));
                 let field_rules = field.field_rules();
                 if field.is_translatable() {
                     return locale_rules(rules, field, required, wording);
@@ -96,7 +99,7 @@ impl FormSpec {
     ) -> laravel::Result<()> {
         let wording = Wording::current().await;
         let mut errors = match self
-            .extend_rules(rules, operation, states, |name| Some(unique(name)), &wording)
+            .extend_rules(rules, operation, input, states, |name| Some(unique(name)), &wording)
             .validate(input)
             .await
         {

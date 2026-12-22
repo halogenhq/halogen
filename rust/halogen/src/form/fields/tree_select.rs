@@ -64,6 +64,9 @@ impl<M, V: FormValue, R> Select<M, V, R> {
     {
         let mut field = Field::new(key.name(), V::NULLABLE);
         field.set_json_schema(V::json_schema);
+        if !V::NULLABLE {
+            field.set_needs_choice();
+        }
         let mut options = RecordOptions::new(title.name(), TREE_OPTIONS_LIMIT).of_model::<R>();
         options.set_parent(parent.name());
         field.set_relationship(options);

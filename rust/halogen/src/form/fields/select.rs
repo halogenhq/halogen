@@ -575,6 +575,8 @@ impl<M, V: FormValue, R> Select<M, V, R> {
         if V::LIST {
             field.set_default(Value::Array(Vec::new()));
             field.set_max_items_for_processing(MAX_ITEMS_FOR_PROCESSING);
+        } else if !V::NULLABLE {
+            field.set_needs_choice();
         }
         let mut spec = SelectSpec {
             field,
