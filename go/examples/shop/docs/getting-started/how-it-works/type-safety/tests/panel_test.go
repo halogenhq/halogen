@@ -1,5 +1,5 @@
-// Package tests holds the test of the page "Types, boot checks and request
-// checks" (docs/getting-started/how-it-works.md).
+// Package tests holds the test of the page "How It Works"
+// (docs/getting-started/how-it-works.md).
 package tests
 
 //#region getting-started/how-it-works/type-safety-8

@@ -1,36 +1,47 @@
 ---
 title: AI Coding Agents
-description: Give a coding agent the installed documentation and let it inspect panel declarations and access decisions locally.
+description: Give your coding agent the docs of your version and a way to inspect your panel.
 type: how-to
 related:
   - getting-started/installation
-  - test-and-deploy/doctor
-  - test-and-deploy/set-up-tests
-  - integrations/mcp-server
+  - ai-and-api/mcp-server
+  - production/health-checks
+  - testing/index
 ---
 
-Use `halogen:mcp` to let a coding agent check a change against your installed version. The [panel MCP server](../integrations/mcp-server.md) serves clients working with records.
+## Introduction
 
-## Install the skill
+A coding agent often knows an older version of a library, or guesses. Halogen gives it two things to work from:
 
-Run the [installer](installation.md#add-the-dependencies-and-command-provider) in the application root.
+- A **skill**, which tells the agent how Halogen code is written.
+- A **development server**, which lets it read the docs of your version and look at your own panel.
+
+Both are for you while you write code. If you want an AI client to work with your panel's records, see the [MCP server](../ai-and-api/mcp-server.md) instead.
+
+## Installing the skill
+
+:rust[Pass `--agents` to the installer:]:go[Once you have [a panel](installation.md), pass `--agents` to the installer. If the panel isn't in `admin`, add its `--dir` too:]
 
 ```sh
 laravel halogen:install --agents
 ```
 
-The installer prints the server command and writes `.agents/skills/halogen/SKILL.md`. Link the directory where your agent looks for skills. The installer keeps edited files. Move your copy aside before reinstalling to compare it with the shipped skill.
+This writes `.agents/skills/halogen/SKILL.md`, and prints the command that starts the development server. If your agent reads its skills from another directory, link the skill there.
 
-## Register the development server
+After you update Halogen, run the command again. If you have edited the skill, the installer keeps your version. To get the latest one, delete the file first.
+
+## Connecting the development server
+
+The server is called `halogen:mcp`, and it uses the Model Context Protocol, which most coding agents support. It only works when `APP_ENV` is `local` or `testing`.
 
 :::rust
-Set `APP_ENV=local`. Run the command once from the application root so the initial build finishes before the agent connects.
+Run it once yourself, so that the first build is done before your agent connects:
 
 ```sh
 LOG_CHANNEL=stderr cargo run --features halogen/dev-mcp -- halogen:mcp
 ```
 
-Stop it with `Ctrl+C` when it waits for input. For clients that read `.mcp.json`, use this entry. Keep `halogen/dev-mcp` out of deployment builds.
+When it waits for input, it works. Stop it with `Ctrl+C`, then add it to your agent. Many agents read a `.mcp.json` file:
 
 ```json {title=".mcp.json"}
 {
@@ -43,16 +54,18 @@ Stop it with `Ctrl+C` when it waits for input. For clients that read `.mcp.json`
   }
 }
 ```
+
+The `halogen/dev-mcp` feature adds the server to the build. Leave it out when you build for production.
 :::
 
 :::go
-Set `APP_ENV=local` and check that `bootstrap/app.go` lists the console package beside your panel. Run the command from the module root.
+Run it once yourself, so that the first build is done before your agent connects:
 
 ```sh
 LOG_CHANNEL=stderr go run -tags halogen_dev_mcp . halogen:mcp
 ```
 
-Stop it with `Ctrl+C` when it waits for input. For clients that read `.mcp.json`, use this entry. Omit the build tag in production.
+When it waits for input, it works. Stop it with `Ctrl+C`, then add it to your agent. Many agents read a `.mcp.json` file:
 
 ```json {title=".mcp.json"}
 {
@@ -65,31 +78,45 @@ Stop it with `Ctrl+C` when it waits for input. For clients that read `.mcp.json`
   }
 }
 ```
+
+The `halogen_dev_mcp` tag adds the server to the build. Leave it out when you build for production.
 :::
 
-## Inspect a change
+The agent and the server talk through standard output, so nothing else may write to it. That is why `LOG_CHANNEL` is `stderr` here.
 
-Ask the agent to find the shipping rule, check who can ship a pending order and test a selection that also contains a delivered order.
+## What your agent can do
 
-| Tool | Arguments | Result |
-|---|---|---|
-| `search-docs` | `query`, optional `page` | Up to ten matching sections. Limit the search to a section or page. |
-| `read-doc` | `page`, optional `heading` | Markdown with samples, including subsections. |
-| `list-resources` | None | Panels, plugins, slugs, models, pages, managers, abilities and API and MCP access. |
-| `describe-resource` | `panel`, `resource` | Declared components, actions, widgets, policies and input schemas. |
-| `page-schema` | `panel`, `resource`, `page`, `as` | Schema for `index`, `create`, `edit` or `view` as a user identified by key. |
-| `doctor` | None | [Findings](../test-and-deploy/doctor.md) for each panel. |
+You ask in your own words, and the agent chooses the tool. For example, you may ask it who can ship a pending order, or why a column is missing for the staff.
 
-Compare the declaration with `page-schema` for each role. Restart the server after edits, run the [boot and request checks](../test-and-deploy/set-up-tests.md) and inspect the doctor's findings.
+| Tool | What it does |
+|---|---|
+| `search-docs` | Searches the docs of your version. It may look in one page or section only. |
+| `read-doc` | Reads a page or one of its sections, with the samples. |
+| `list-resources` | Lists your panels with their plugins and resources. |
+| `describe-resource` | Describes the form, table, actions and policy of one resource. |
+| `page-schema` | Describes the list, Create, Edit or View page for one user, whom the agent names by their key. |
+| `doctor` | Runs the [health checks](../production/health-checks.md) on your panels. |
+
+After the agent changes your code, the server has to start again before it sees the change. Ask the agent to run `doctor` and your [tests](../testing/index.md) before it finishes.
 
 ## What the server shares
 
-The tools read embedded docs offline. They return declarations without record values. The server loads the user for policy checks and redacts secrets, dates and user-dependent defaults. Treat labels and help text as application data. The doctor's disk check creates and deletes a probe file.
+The server describes your panel, and never sends a record. The docs are part of your build, so it reads them without a connection.
 
-:::go
-If an example and your application disagree, check the selected package with `go doc halogenhq.dev/halogen/form.TextInput`. If the command is missing, check the build tag and `console.New[models.User]()` in `Packages`.
-:::
+`page-schema` checks the policies as the user you name. It doesn't open a record, so it can't tell whether that user may edit one order in particular.
 
-Outside `local` and `testing` the server offers no tools. Reserve standard output for MCP. If startup fails, remove `stdout` from log channels and restart with `LOG_CHANNEL=stderr`.
+Times, defaults that depend on the user, and values whose name ends in a word such as `password` or `token` are masked. Your labels and help texts are sent as they are, so keep secrets out of them.
 
-Without the server, use :rust[[the documentation index](https://halogenhq.dev/llms.mdx/rust/docs/0.x/llms.txt) or [the full text](https://halogenhq.dev/llms.mdx/rust/docs/0.x/llms-full.txt) and check `Cargo.lock`]:go[[the documentation index](https://halogenhq.dev/llms.mdx/go/docs/0.x/llms.txt) or [the full text](https://halogenhq.dev/llms.mdx/go/docs/0.x/llms-full.txt) and check `go list -m halogenhq.dev/halogen`]. The site serves the latest release at `0.x` and development docs at `main`.
+No tool changes your application. To check your storage, `doctor` writes an empty file to the panel's disk and deletes it.
+
+## Fixing a problem
+
+- **The agent finds no tools.** Check that `APP_ENV` is `local` or `testing`.
+- **The connection fails at once.** Something else writes to standard output. Remove `stdout` from your log channels.
+- **The command doesn't exist.** :rust[Check that you pass the `halogen/dev-mcp` feature.]:go[Check that you pass the `halogen_dev_mcp` tag, and that `console.New[models.User]()` is in `Packages`.]
+
+## Working without the server
+
+An agent that can open web pages may read these docs as plain text. There is :rust[[an index](https://halogenhq.dev/llms.mdx/rust/docs/0.x/llms.txt) and [the full text](https://halogenhq.dev/llms.mdx/rust/docs/0.x/llms-full.txt)]:go[[an index](https://halogenhq.dev/llms.mdx/go/docs/0.x/llms.txt) and [the full text](https://halogenhq.dev/llms.mdx/go/docs/0.x/llms-full.txt)].
+
+These pages describe the latest release. Tell the agent which version you use, which you find :rust[in `Cargo.lock`]:go[with `go list -m halogenhq.dev/halogen`].

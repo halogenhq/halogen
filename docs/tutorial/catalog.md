@@ -1,94 +1,39 @@
 ---
 title: Building the Catalog
-description: Build a searchable product catalog, let staff look up stock and reserve price changes for admins.
+description: Set up a store's admin panel and give it products, categories and two roles.
 type: tutorial
 related:
-  - getting-started/installation
-  - getting-started/tutorial-orders
-  - resources/definition
-  - users-and-access/authorization
+  - getting-started/quickstart
+  - tutorial/customers-and-orders
+  - resources/index
+  - users/policies
 ---
 
-Olivia sets prices. Sam looks up products while packing orders. [Set up the shop](#set-up) to build their catalog and continue through all four chapters.
+## Introduction
 
-![Shop’s product editor with price, stock, photos and category.](../../art/product-light.webp)
+In this tutorial you build the admin panel of Shop, a small online store. Two people use it. Olivia runs the store and sets the prices. Sam packs the orders and looks things up.
 
-## A single resource in an existing panel [#quickstart]
+![The product editor of Shop, with price, stock, photos and category.](../../art/product-light.webp)
 
-For a shorter exercise, use an [installed panel](installation.md) with no products table. This exercise ends at the snapshot. Skip it if you're building Shop, which has its own products table.
+### What you will build [#quickstart]
 
-```sh
-laravel make:migration create_products_table
-```
+The tutorial has four chapters, and each one ends with something you can use:
 
-Keep the generated filename:go[ and its entry in `database/migrations/migrations.go`]. Give each SKU a unique index.
+1. **The catalog**, on this page: products, categories and what each role may do.
+2. [**Customers and orders**](customers-and-orders.md): a list the team works through, and a page for each order.
+3. [**Actions and the dashboard**](actions-and-dashboard.md): a button that ships orders, and charts of the sales.
+4. [**Testing and shipping**](testing-and-shipping.md): tests, health checks and a deployment.
 
-::include[../../rust/examples/shop/docs/getting-started/src/tutorial.rs#getting-started/tutorial/quickstart-2]{meta='title="database/migrations/2026_12_10_090000_create_products_table.rs"'}
+If you only want to add one resource to a panel you already have, follow the [quickstart](../getting-started/quickstart.md) instead.
 
-::include[../../go/examples/shop/docs/getting-started/tutorial/quickstart/migrations/2026_12_10_090000_create_products_table.go#getting-started/tutorial/quickstart-2]{meta='title="database/migrations/2026_12_10_090000_create_products_table.go"'}
+You may compare your code with the finished store at any time. [Try the example store](../getting-started/index.md#example-apps) explains how to run it.
 
-```sh
-laravel migrate
-```
+## Setting up the shop [#set-up]
 
-Put the deletion rule beside the model's other abilities. The :rust[`#[default]` attribute]:go[`db:",default"` tag] lets the factory leave stock at its database default of zero.
-
-:::go
-Keep the package declarations. Import `context`, `go.laravel.com/auth` and your `models` in the policy file. The factory needs `strings`, `go.laravel.com/factory` and `models`.
-:::
-
-::include[../../rust/examples/shop/docs/getting-started/src/tutorial.rs#getting-started/tutorial/quickstart-4]{meta='title="src/models/product.rs"'}
-
-::include[../../go/examples/shop/docs/getting-started/tutorial/quickstart/models/product.go#getting-started/tutorial/quickstart-4]{meta='title="models/product.go"'}
-
-::include[../../go/examples/shop/docs/getting-started/tutorial/quickstart/policies/products.go#getting-started/tutorial/quickstart-4]{meta='title="policies/products.go"'}
-
-::include[../../go/examples/shop/docs/getting-started/tutorial/quickstart/database/factories/product.go#getting-started/tutorial/quickstart-4]{meta='title="database/factories/product.go"'}
+You need the [tools that Halogen requires](../getting-started/installation.md#requirements), the Laravel CLI, Node for the starter's frontend and an empty PostgreSQL database named `shop`.
 
 :::rust
-Declare `mod product;` in `src/models/mod.rs` and re-export `Product`, `ProductPolicy` and `ProductFactory`. Run `cargo check`.
-:::
-
-:::go
-Run `go build ./...`. The generator reads the migrated table and model.
-:::
-
-```sh
-laravel make:halogen-resource Product --generate
-```
-
-:rust[Check the generated module exports and panel registration.]:go[Add `.Resources(Products())` to the panel. Use Halogen’s `form`, `schema` and `table` packages and your `models` and `policies`.] Replace the generated resource.
-
-::include[../../rust/examples/shop/docs/getting-started/src/tutorial.rs#getting-started/tutorial/quickstart-6]{meta='title="src/admin/resources/products.rs"'}
-
-::include[../../go/examples/shop/docs/getting-started/tutorial/quickstart/admin/products.go#getting-started/tutorial/quickstart-6]{meta='title="admin/products.go"'}
-
-Open **Products**. Check that the list shows the SKU beneath the name, prices in USD and whole units in stock. Create **Desk lamp**, SKU `LAMP-01`, price `25.00`, stock `5`. Try the same SKU and an empty price on another product. Correct both errors, save, search for `lamp` and sort by price. Check that you can delete the lamp only after setting stock to zero.
-
-Use the generated test file to exercise the resource and record its schema.:go[ Keep the test in package `admin_test`.]
-
-::include[../../rust/examples/shop/docs/getting-started/tests/samples/tutorial.rs#getting-started/tutorial/quickstart-7]{meta='title="tests/products_resource.rs"'}
-
-::include[../../go/examples/shop/admin/products_test.go#getting-started/tutorial/quickstart-7]{meta='title="admin/products_test.go"'}
-
-:::rust
-```sh
-cargo test --test products_resource
-```
-:::
-
-:::go
-```sh
-go test ./admin -run TestProducts
-```
-:::
-
-When the snapshot is missing, the test writes :rust[`tests/snapshots/products.user.json`]:go[`admin/testdata/snapshots/products.user.json`] and fails. Review the form and table, rerun the command and commit the snapshot.
-
-## Set up the shop [#set-up]
-
-:::rust
-Start in a separate directory with the [required tools](installation.md#requirements), Laravel CLI, Node for the starter frontend and a disposable PostgreSQL database named `shop`. Choose Rust.
+Create the application and add Halogen. When the command asks for a language, choose Rust:
 
 ```sh
 laravel new shop
@@ -96,19 +41,17 @@ cd shop
 cargo add halogen halogen-react
 ```
 
-Set the connection in `.env`. Enable `database-postgres` on `laravel-rust`.
+Enable the `database-postgres` feature of `laravel-rust` in `Cargo.toml`. Then set the name and the connection in `.env`:
 
 ```ini
 APP_NAME=Shop
 DB_CONNECTION=postgres
 DATABASE_URL=postgres://postgres@127.0.0.1/shop
 ```
-
-Replace the user model. Re-export `Role`, `User` and `UserFactory` from `src/models/mod.rs`.
 :::
 
 :::go
-Start in a separate directory with the [required tools](installation.md#requirements), Laravel CLI, Node for the starter frontend and a disposable PostgreSQL database named `shop`.
+Create the application and add Halogen:
 
 ```sh
 laravel new shop --go
@@ -116,40 +59,57 @@ cd shop
 go get halogenhq.dev/halogen/console
 ```
 
-Keep the application key in `.env` and register the PostgreSQL driver in `bootstrap/app.go`.
+Check that `bootstrap/app.go` lists `postgres.Driver` in `Drivers`. Then set the name and the connection in `.env`, and keep the application key that is already there:
 
 ```ini
 APP_NAME=Shop
 DATABASE_URL=postgres://localhost/shop
 ```
 
-Keep each file's package declaration and substitute your module name for `shop` in imports. Declare the roles above `User`. Add a `Role` field of type `Role` tagged `json:"role"`. Keep the authentication methods. Replace the factory, retaining `Unverified`.
+The samples import packages from a module called `shop`. If yours has another name, change the imports to match.
+:::
+
+### Adding a role to the user
+
+:::rust
+Olivia and Sam may do different things, so each user needs a role. Replace the user model, and export `Role`, `User` and `UserFactory` from `src/models/mod.rs`:
+:::
+
+:::go
+Olivia and Sam may do different things, so each user needs a role. Declare the roles above `User`, and add a `Role` field of type `Role` with the tag `json:"role"` to it:
 :::
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial.rs#getting-started/tutorial/set-up-4]{meta='title="src/models/user.rs"'}
 
 ::include[../../go/examples/shop/models/user.go#getting-started/tutorial/set-up-4]{meta='title="models/user.go"'}
 
+:::go
+Replace the user factory too, and keep its `Unverified` state:
+:::
+
 ::include[../../go/examples/shop/database/factories/user.go#getting-started/tutorial/set-up-4]{meta='title="database/factories/user.go"'}
 
-:rust[Replace the users and sessions migration. Keep the other migrations.]:go[Replace the users migration function. Keep `context` and `go.laravel.com/schema` and the separate sessions, cache and jobs migrations.]
+The table needs the column as well. Replace the migration that creates the users, and keep the others as they are:
 
 ::include[../../rust/examples/shop/database/migrations/0001_01_01_000000_create_users_table.rs#getting-started/tutorial/set-up-5]{meta='title="database/migrations/0001_01_01_000000_create_users_table.rs"'}
 
 ::include[../../go/examples/shop/database/migrations/migrations.go#getting-started/tutorial/set-up-5]{meta='title="database/migrations/0001_01_01_000000_create_users_table.go"'}
 
+### Creating the panel
+
 :::rust
-Run `cargo check`. Add the command provider inside `configure()`, keeping the starter configuration.
+Register Halogen's commands inside `configure()`, and keep what the starter has there:
 :::
 
 :::go
-In `bootstrap/app.go`, import `halogenhq.dev/halogen/console`. In `Options` assign the options literal to `options`, append `console.New[models.User]()` to `options.Packages` and return `options`.
+In `bootstrap/app.go`, import `halogenhq.dev/halogen/console` and add Halogen's commands to `Packages`, as `console.New[models.User]()`. Then run the installer:
 
 ```sh
 laravel halogen:install --renderer halogenhq.dev/halogen/react
+go mod tidy
 ```
 
-Import your `admin` package and replace the append with this registration.
+It writes your panel in the `admin` package. Import it, and list the panel after the commands. `Packages` then holds these two, beside what the starter has there:
 :::
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial.rs#getting-started/tutorial/set-up-6]{meta='title="src/app.rs"'}
@@ -157,188 +117,272 @@ Import your `admin` package and replace the append with this registration.
 ::include[../../go/examples/shop/docs/getting-started/tutorial/set-up/bootstrap/app.go#getting-started/tutorial/set-up-6]{meta='title="bootstrap/app.go"'}
 
 :::rust
+Then run the installer:
+
 ```sh
 laravel halogen:install
 ```
 
-Check the installer report for module declarations. Keep `providers.add(admin::panel());` and `tests/panel_boots.rs`. Remove the temporary provider. Export `AdminPolicy` from `src/policies/mod.rs`.
+It writes the panel, a dashboard, a policy and a test, and registers the panel. Remove the provider you added above, because the panel brings the same commands.
 :::
 
-:::go
-Keep `admin/panel_test.go`. Run `go mod tidy` and create package `policies`.
-:::
-
-:::warning
-Shop keeps customers separate from team accounts. This policy admits every signed-in user. Restrict entry if your users table includes buyers.
-:::
+Next, decide who may open the panel. Everyone in Shop's users table works for the store, so the rule lets every user in:
 
 ::include[../../rust/examples/shop/src/policies/admin.rs#getting-started/tutorial/set-up-8]{meta='title="src/policies/admin.rs"'}
 
 ::include[../../go/examples/shop/policies/policies.go#getting-started/tutorial/set-up-8]{meta='title="policies/policies.go"'}
 
-Seed both roles.
+:::warning
+Shop keeps its customers in a table of their own. If your users table also holds customers, don't use this rule, because it would let them into the panel.
+:::
+
+### Creating the team
+
+A seeder adds Olivia and Sam:
 
 ::include[../../rust/examples/shop/database/seeders/team.rs#getting-started/tutorial/set-up-9]{meta='title="database/seeders/team.rs"'}
 
 ::include[../../go/examples/shop/database/seeders/team.go#getting-started/tutorial/set-up-9]{meta='title="database/seeders/team.go"'}
 
-:rust[Declare `mod team;` and `pub use team::team;` alongside the default seeder.]:go[In `database/seeders/seeders.go` keep `All`. Replace the body of `database` with this call followed by `return nil`. Remove unused model and factory imports.]
+:::rust
+Declare `mod team;` and `pub use team::team;` in the seeders module, and call the seeder:
+:::
+
+:::go
+Call it from the `database` seeder, in place of what the starter has there, and end the function with `return nil`:
+:::
 
 ::include[../../rust/examples/shop/docs/getting-started/tests/samples/tutorial.rs#getting-started/tutorial/set-up-10]{meta='title="database/seeders/mod.rs"'}
 
 ::include[../../go/examples/shop/database/seeders/seeders.go#getting-started/tutorial/set-up-10]{meta='title="database/seeders/seeders.go"'}
 
+Next, create the tables and fill them. You will do this a few times in this tutorial.
+
 :::warning
-Every `migrate:fresh` below drops all tables. Check the connection before each reset. Use the seeded accounts only in development.
+`migrate:fresh` drops every table first. Make sure that `DATABASE_URL`, in `.env` and in your shell, points to a database that holds nothing you need.
 :::
 
 ```sh
 laravel migrate:fresh --seed
 ```
 
-Copy `logo.svg`, `logo-dark.svg` and `favicon.svg` into `public/` from :rust[[Shop's public files](https://github.com/halogenhq/halogen/tree/main/rust/examples/shop/public)]:go[[Shop's public files](https://github.com/halogenhq/halogen/tree/main/go/examples/shop/public)]. Give the dashboard an empty slug to open it at `/admin`.
+Both accounts have the password `password`, so never seed them in production.
+
+### Adding the store's brand
+
+Copy `logo.svg`, `logo-dark.svg` and `favicon.svg` from :rust[[Shop's public files](https://github.com/halogenhq/halogen/tree/main/rust/examples/shop/public)]:go[[Shop's public files](https://github.com/halogenhq/halogen/tree/main/go/examples/shop/public)] into `public/`.
+
+The panel needs a home page. Create a dashboard with an empty slug, which puts it at `/admin` itself. It has no widgets until the third chapter:
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial.rs#getting-started/tutorial/set-up-12]{meta='title="src/admin/dashboard.rs"'}
 
 ::include[../../go/examples/shop/docs/getting-started/tutorial/set-up/admin/dashboard.go#getting-started/tutorial/set-up-12]{meta='title="admin/dashboard.go"'}
 
-:rust[Keep `pub mod dashboard;` and `pub mod resources;` with an empty resources module.]:go[Replace the generated panel's imports and declarations.]
+:::rust
+Then replace the panel with this one. Keep the `pub mod dashboard;` and `pub mod resources;` lines at the top of the file:
+:::
+
+:::go
+Then replace the generated panel with this one:
+:::
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial.rs#getting-started/tutorial/set-up-13]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/getting-started/tutorial/set-up/admin/panel.go#getting-started/tutorial/set-up-13]{meta='title="admin/panel.go"'}
 
-:::rust
+Start the application:
+
 ```sh
 laravel dev
 ```
-:::
 
-:::go
-```sh
-go test ./admin
-laravel dev
-```
-:::
-
-Open `/admin`. Sign in as Olivia (`admin@example.com`) and then Sam (`staff@example.com`), both with `password`. Check the logo in both themes.
+Open `/admin` and sign in as Olivia, with `admin@example.com` and `password`. You see Shop's logo and an empty dashboard.
 
 ## Products and categories [#products]
 
-Keep the generated timestamps so categories exist before products reference them. PostgreSQL needs permission to install `unaccent` for [accent-insensitive search](../tables/search.md).
+Each product belongs to a category, and a category may sit under another one.
+
+### Creating the tables
 
 :::rust
+Create three migrations. The timestamp in each filename keeps them in order, so the categories exist before the products that refer to them:
+
 ```sh
+laravel make:migration create_unaccent_extension
 laravel make:migration create_categories_table
 laravel make:migration create_products_table
-laravel make:migration create_unaccent_extension
 ```
 :::
 
 :::go
+Create three migrations. The timestamp in each filename keeps them in order, so the categories exist before the products that refer to them. Each command also lists its migration in `migrations.go`. Keep the imports it writes, and add `go.laravel.com/db` to the first one:
+
 ```sh
 laravel make:migration create_unaccent_extension
 laravel make:migration create_categories_table
 laravel make:migration create_products_table
 ```
-
-Keep each generated registration. Import `context` and `go.laravel.com/db` for the extension, `context` and `go.laravel.com/schema` for the tables.
 :::
 
-::include[../../rust/examples/shop/database/migrations/0001_01_01_000004_create_categories_table.rs#getting-started/tutorial/products-2]{meta='title="database/migrations/0001_01_01_000004_create_categories_table.rs"'}
-
-::include[../../go/examples/shop/database/migrations/migrations.go#getting-started/tutorial/products-2]{meta='title="database/migrations/create_categories_table.go"'}
-
-::include[../../rust/examples/shop/database/migrations/0001_01_01_000005_create_products_table.rs#getting-started/tutorial/products-3]{meta='title="database/migrations/0001_01_01_000005_create_products_table.rs"'}
-
-::include[../../go/examples/shop/database/migrations/migrations.go#getting-started/tutorial/products-3]{meta='title="database/migrations/create_products_table.go"'}
+The first one lets a [search](../tables/searching.md) for "cafe" find "Café" on PostgreSQL. Your database user needs permission to install the extension:
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial.rs#getting-started/tutorial/products-4]{meta='title="database/migrations/0001_01_01_000002_create_unaccent_extension.rs"'}
 
 ::include[../../go/examples/shop/database/migrations/migrations.go#getting-started/tutorial/products-4]{meta='title="database/migrations/create_unaccent_extension.go"'}
 
-### The catalog has stock and prices
+A category has a parent, which may be empty:
 
-Use the slug in product URLs. Give each product a category and each category an optional parent.
+::include[../../rust/examples/shop/database/migrations/0001_01_01_000004_create_categories_table.rs#getting-started/tutorial/products-2]{meta='title="database/migrations/0001_01_01_000004_create_categories_table.rs"'}
 
-:::go
-Put both models in `models/catalog.go`, add the factories and put the four abilities per model beside `ViewPanel`.
-:::
+::include[../../go/examples/shop/database/migrations/migrations.go#getting-started/tutorial/products-2]{meta='title="database/migrations/create_categories_table.go"'}
+
+A product has a price, a stock count and a status:
+
+::include[../../rust/examples/shop/database/migrations/0001_01_01_000005_create_products_table.rs#getting-started/tutorial/products-3]{meta='title="database/migrations/0001_01_01_000005_create_products_table.rs"'}
+
+::include[../../go/examples/shop/database/migrations/migrations.go#getting-started/tutorial/products-3]{meta='title="database/migrations/create_products_table.go"'}
+
+### Writing the models
+
+The product's status is an enum with a label, a color and an icon for each case. The form uses all three, and the list uses the label and the color:
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial.rs#getting-started/tutorial/products-5]{meta='title="src/models/product.rs"'}
 
 ::include[../../go/examples/shop/docs/getting-started/tutorial/products/models/catalog.go#getting-started/tutorial/products-5]{meta='title="models/catalog.go"'}
 
+The product uses its slug in addresses, as in `/admin/products/aria-headphones/edit`. The category goes :rust[in a file of its own]:go[in the same file]:
+
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial.rs#getting-started/tutorial/products-6]{meta='title="src/models/category.rs"'}
 
 ::include[../../go/examples/shop/docs/getting-started/tutorial/products/models/catalog.go#getting-started/tutorial/products-6]{meta='title="models/catalog.go"'}
 
-::include[../../go/examples/shop/database/factories/product.go#getting-started/tutorial/products-5]{meta='title="database/factories/product.go"'}
-
-::include[../../go/examples/shop/docs/getting-started/tutorial/products/policies/catalog.go#getting-started/tutorial/products-5]{meta='title="policies/policies.go"'}
-
-::include[../../go/examples/shop/docs/getting-started/tutorial/products/policies/catalog.go#getting-started/tutorial/products-6]{meta='title="policies/policies.go"'}
-
 :::rust
-Declare `mod product;` and `mod category;` in `src/models/mod.rs`. Export both models, policies and factories plus `ProductStatus`. Run `cargo check`.
+Each file also holds a policy and a factory. The policies allow everything until the end of this chapter, where you change them.
 
-Copy [catalog.rs](https://github.com/halogenhq/halogen/blob/main/rust/examples/shop/database/seeders/catalog.rs) to `database/seeders/`. Add `mod catalog;` and `pub use catalog::catalog;` to the seeders module.
+Declare `mod product;` and `mod category;` in `src/models/mod.rs`. Export both models with their policies and factories, and `ProductStatus`.
 :::
 
 :::go
-Run `go build ./...`. Copy [catalog.go](https://github.com/halogenhq/halogen/blob/main/go/examples/shop/database/seeders/catalog.go) to `database/seeders/` and adjust the model import. Call it after `team` before `return nil`.
+Add factories for both, which the tests will use:
+:::
+
+::include[../../go/examples/shop/database/factories/product.go#getting-started/tutorial/products-5]{meta='title="database/factories/product.go"'}
+
+:::go
+Each model also needs abilities that say what a user may do. They allow everything until the end of this chapter, where you change them. These are the product's:
+:::
+
+::include[../../go/examples/shop/docs/getting-started/tutorial/products/policies/catalog.go#getting-started/tutorial/products-5]{meta='title="policies/policies.go"'}
+
+:::go
+And these are the category's:
+:::
+
+::include[../../go/examples/shop/docs/getting-started/tutorial/products/policies/catalog.go#getting-started/tutorial/products-6]{meta='title="policies/policies.go"'}
+
+### Filling the catalog
+
+:::rust
+Copy [catalog.rs](https://github.com/halogenhq/halogen/blob/main/rust/examples/shop/database/seeders/catalog.rs) to `database/seeders/`. It holds eight categories and eighteen products. Add `mod catalog;` and `pub use catalog::catalog;` to the seeders module, and call it after the team:
+:::
+
+:::go
+Copy [catalog.go](https://github.com/halogenhq/halogen/blob/main/go/examples/shop/database/seeders/catalog.go) to `database/seeders/`. It holds eight categories and eighteen products. Call it after the team:
 :::
 
 ::include[../../rust/examples/shop/docs/getting-started/tests/samples/tutorial.rs#getting-started/tutorial/products-7]{meta='title="database/seeders/mod.rs"'}
 
 ::include[../../go/examples/shop/database/seeders/seeders.go#getting-started/tutorial/products-7]{meta='title="database/seeders/seeders.go"'}
 
+Then create everything again. This deletes what you added by hand:
+
 ```sh
 laravel migrate:fresh --seed
 ```
 
-The seed creates eight categories and eighteen products.
+### Creating the product resource
 
-### Products appear under Catalog
+This is the largest file of the chapter, and most of it is the form. A wide column holds the details, the price and the photos. A narrow one keeps the status and the category in view. On a small screen, as below, the two are stacked:
 
-Use the same statuses for the form buttons, badges and filter. A product starts in **Draft**. The slug follows the name until you edit the slug.
-
-:rust[Import `HasOptions` for `ProductStatus::options()`. Both resources use `Department`, defined below.]:go[Add the status helpers before the resource.] The [upload field](../forms/file-upload.md) accepts up to eight photos on the public disk.
-
-::include[../../rust/examples/shop/docs/getting-started/src/tutorial.rs#getting-started/tutorial/products-9]{meta='title="src/admin/resources/products.rs"'}
-
-::include[../../go/examples/shop/docs/getting-started/tutorial/admin/statuses.go#getting-started/tutorial/products-9]{meta='title="admin/statuses.go"'}
+::include[../../rust/examples/shop/docs/getting-started/src/tutorial.rs#getting-started/tutorial/products-9]{meta='title="src/admin/resources/products.rs" preview="A product form with sections for the details, the price, the photos, the status and the category."'}
 
 ::include[../../go/examples/shop/docs/getting-started/tutorial/admin/products.go#getting-started/tutorial/products-9]{meta='title="admin/products.go"'}
 
-Use :rust[`simple`]:go[`Simple`] for categories so the editor opens in a [list modal](../resources/pages.md#simple-resources). On the [parent tree](../forms/relationship-select.md#tree-selects), :rust[`ignore_record`]:go[`IgnoreRecord`] excludes the category and its descendants.
+:::go
+The form reads the label, the color and the icon of each status through these helpers. The table reads the label and the color:
+:::
 
-::include[../../rust/examples/shop/docs/getting-started/src/tutorial.rs#getting-started/tutorial/products-10]{meta='title="src/admin/resources/categories.rs"'}
+::include[../../go/examples/shop/docs/getting-started/tutorial/admin/statuses.go#getting-started/tutorial/products-9]{meta='title="admin/statuses.go"'}
+
+A few parts are worth a closer look:
+
+- :rust[`derive_from`]:go[`DeriveFrom`] writes the slug while Olivia types the name, until she changes the slug herself.
+- The [file upload](../forms/file-upload.md) takes up to eight photos, which she may drag into order. They are stored on the `public` disk.
+- The [tree select](../forms/relationship-select.md#tree-selects) shows the categories under their parents.
+- A product starts as a draft, until Olivia changes its status.
+- The two [filters](../tables/filters.md) narrow the list to a status or a category.
+
+### Creating the category resource
+
+A category has three fields, so it doesn't need pages of its own. Use :rust[`simple`]:go[`Simple`] to open the create and edit forms in a [modal](../resources/listing-records.md#simple-resources) over the list:
+
+::include[../../rust/examples/shop/docs/getting-started/src/tutorial.rs#getting-started/tutorial/products-10]{meta='title="src/admin/resources/categories.rs" preview="A category list with parents and product counts, and the open row menu for Headphones."'}
 
 ::include[../../go/examples/shop/docs/getting-started/tutorial/admin/categories.go#getting-started/tutorial/products-10]{meta='title="admin/categories.go"'}
 
-:rust[Declare both modules in `src/admin/resources/mod.rs` and export `ProductResource` and `CategoryResource`. Keep the panel's module declarations.]:go[Import `halogenhq.dev/halogen/navigation` and `halogenhq.dev/halogen/schema`. Register both resources before `return panel` and run `go test ./admin`.]
+A category can't be its own parent. The :rust[`ignore_record`]:go[`IgnoreRecord`] method leaves it out of the list of parents, along with everything under it.
+
+### Adding both to the panel
+
+:::rust
+Declare `mod products;` and `mod categories;` in `src/admin/resources/mod.rs`, and export both resources. Then register them in the panel, under a group in the sidebar:
+:::
+
+:::go
+Register both resources in `Panel`, before it returns, under a group in the sidebar. Import `halogenhq.dev/halogen/navigation` and `halogenhq.dev/halogen/schema` for the group and its icon:
+:::
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial.rs#getting-started/tutorial/products-11]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/getting-started/tutorial/admin/panel.go#getting-started/tutorial/products-11]{meta='title="admin/panel.go"'}
 
-Search **Products** for `Aria`. Choose **Headphones** under **Audio**, save and check the badge. Clear the search, sort by price and filter by status. Edit **Audio** under **Categories** and verify **Headphones** is absent from **Parent**.
+Try it out:
 
-## Roles
+1. Open **Products** and search for "Aria".
+2. Edit the product, change its price and save.
+3. Filter the list by status, and sort it by price.
+4. Open **Categories**, edit **Audio** and look at **Parent**. Audio isn't offered, and neither is Headphones, which sits under it.
 
-Both accounts can edit the catalog. Replace the category policy first. :rust[Keep the model and factory. Merge imports without importing the local model. Export `keeps_catalog` from `src/models/mod.rs`.]:go[Keep `everyone` and `ViewPanel` in the policy file.]
+## Giving each role its permissions [#roles]
+
+At the moment Sam can change a price. Only Olivia should do that, so the rest of the team gets to read the catalog and nothing more. :::rust
+In the category's file, replace only `CategoryPolicy`, and add `Access` to the import from `laravel::auth`:
+:::
+
+:::go
+Start with the category's abilities:
+:::
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial.rs#getting-started/tutorial/roles-1]{meta='title="src/models/category.rs"'}
 
 ::include[../../go/examples/shop/policies/policies.go#getting-started/tutorial/roles-1]{meta='title="policies/policies.go"'}
 
-Reuse :rust[`keeps_catalog` in the product policy, merging the imports as before]:go[`keepsCatalog` in the four product abilities].
+:::rust
+Export `keeps_catalog` from `src/models/mod.rs`, and import it in the product's file from `crate::models`. Then replace `ProductPolicy` there in the same way:
+:::
+
+:::go
+The product's abilities use the same `keepsCatalog` rule:
+:::
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial.rs#getting-started/tutorial/roles-2]{meta='title="src/models/product.rs"'}
 
 ::include[../../go/examples/shop/policies/policies.go#getting-started/tutorial/roles-2]{meta='title="policies/policies.go"'}
 
-Run :rust[`cargo check`]:go[`go test ./admin`]. As Sam, search both lists and visit `/admin/products/create` directly. Expect `403`. As Olivia, open the same URL and edit a category.
+Sign in as Sam, with `staff@example.com` and `password`. He can search and read both lists, and the buttons to create, edit and delete are gone.
 
-**Next** · [Connect customers to orders](tutorial-orders.md).
+Then let him open `/admin/products/create` directly. The answer is `403`, because the [policy](../users/policies.md) checks every request and not only the buttons.
+
+## Next steps
+
+The store has something to sell. Next, give it [customers and orders](customers-and-orders.md).

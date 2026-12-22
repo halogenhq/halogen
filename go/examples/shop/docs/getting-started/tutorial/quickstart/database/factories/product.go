@@ -1,5 +1,5 @@
-// Package factories holds the product factory of the page "Build your first
-// resource" (docs/tutorial/catalog.md).
+// Package factories holds the product factory of the page "Quickstart"
+// (docs/getting-started/quickstart.md).
 package factories
 
 import (

@@ -1,39 +1,48 @@
 ---
 title: Introduction
-description: Choose a starting point, run the example store and find the Laravel guides behind a Halogen panel.
+description: See what a Halogen panel looks like, choose where to start and run the example store.
 type: explanation
 related:
   - getting-started/installation
-  - getting-started/tutorial
+  - getting-started/quickstart
+  - tutorial/catalog
   - getting-started/how-it-works
   - getting-started/coming-from-filament
-  - getting-started/coding-agents
+  - getting-started/ai-coding-agents
 ---
+
+## Introduction
 
 Halogen is an admin panel framework for Laravel Rust and Laravel Go. You describe your forms, tables and actions in Rust or Go, next to the models they belong to, and Halogen turns them into a fast single-page panel for your team. There is no frontend code to write until you want some.
 
 Most panels start with a **resource**: one model, with a page to list its records and a page to create or edit them. This is what a customer list looks like:
 
-::include[../../rust/examples/shop/docs/getting-started/src/index.rs#getting-started/index/1]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../rust/examples/shop/docs/getting-started/src/index.rs#getting-started/index/1]{meta='title="src/admin/resources/customers.rs" preview="A list of three customers with their email under the name and how many orders each has placed."'}
 
 ::include[../../go/examples/shop/docs/getting-started/index/admin/customers.go#getting-started/index/1]{meta='title="admin/customers.go"'}
 
-From those few lines your team gets a table they can search and sort, a form with validation, and pages that respect your policies. Because the columns come from your model, a typo or a wrong type is caught :rust[when you compile]:go[by the compiler or when the application boots], not by the person using the panel.
+Your team gets a table they can search and sort, a form with validation, and pages that respect your policies. Because the columns come from your model, a typo or a wrong type is caught :rust[when you compile]:go[by the compiler or when the application boots], not by the person using the panel.
 
 ## Where to start
 
-- **You have an application already.** [Install Halogen](installation.md), then [add your first resource](tutorial.md#quickstart).
-- **You want to learn by building.** The [tutorial](tutorial.md) builds the admin of a small store called Shop, from an empty application to a deployed panel.
+- **You have an application already.** [Install Halogen](installation.md), then follow the [quickstart](quickstart.md) to add your first resource.
+- **You want to learn by building.** The [tutorial](../tutorial/catalog.md) builds the admin of a small store called Shop, from an empty application to a deployed panel.
 - **You know Filament.** Many names will be familiar. [Coming from Filament](coming-from-filament.md) shows what is the same and what isn't.
-- **You work with a coding agent.** [Install the skill](coding-agents.md) so that it writes Halogen the way these docs do.
+- **You work with a coding agent.** [Install the skill](ai-coding-agents.md), so it reads the docs of the version you use.
 
-If you'd like to understand what happens behind a page before you build one, read [how a panel works](how-it-works.md).
+If you'd like to understand what happens behind a page before you build one, read [How It Works](how-it-works.md).
 
-## Try the example store
+## Try the example store [#example-apps]
 
-![Shop’s orders list with customer names and shipping actions.](../../art/orders-light.webp)
+![The orders list of Shop, with customer names and shipping actions.](../../art/orders-light.webp)
 
-Shop is the application that the tutorial builds, and most examples in these docs come from it. You can run the finished version to see how a real panel feels.
+Shop is the application that the tutorial builds, and most examples in these docs come from it. The version you run here has a few things that the tutorial leaves out, such as customer imports and stock alerts.
+
+The commands below use `migrate:fresh`, which drops every table first.
+
+:::warning
+Use a database that holds nothing you need.:rust[ If your shell sets `DATABASE_URL`, check that value too, because it is used instead of the one in `.env`.]
+:::
 
 Start by cloning the repository:
 
@@ -64,11 +73,7 @@ go run . serve --port=8080
 ```
 :::
 
-:::warning
-`migrate:fresh` drops every table in the database it connects to. Use a database that holds nothing you need.
-:::
-
-Now open `http://localhost:8080/admin`. You can log in as Olivia, an admin, with `admin@example.com`, or as Sam, a member of the staff, with `staff@example.com`. The password is `password` for both. Open a product as each of them: Olivia sees what it costs the shop and Sam doesn't, because the policy says so.
+Open `http://localhost:8080/admin`. You can log in as Olivia, an admin, with `admin@example.com`, or as Sam, a member of the staff, with `staff@example.com`. The password is `password` for both. Open a product as each of them: Olivia sees a **Cost** field and Sam doesn't, because the policy says so.
 
 For a larger example, look at The Forge, the admin of a software magazine. Its :rust[[README](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/README.md#serving-the-app)]:go[[README](https://github.com/halogenhq/halogen/blob/main/go/examples/demo/README.md#serving-the-app)] explains how to run it.
 

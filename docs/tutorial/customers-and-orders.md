@@ -1,223 +1,311 @@
 ---
 title: Customers and Orders
-description: Find orders by customer, count purchases and give the team a packing list on each order.
+description: Give the team a list of orders to work through and a page for each order.
 type: tutorial
 related:
-  - getting-started/tutorial
-  - getting-started/tutorial-actions
-  - resources/relation-managers
-  - infolists
+  - tutorial/catalog
+  - tutorial/actions-and-dashboard
+  - tables/tabs-and-saved-views
+  - resources/managing-relationships
 ---
 
-Continue in [the catalog application](tutorial.md#roles). Sam needs to look up a caller, find their orders and check what to pack.
+## Introduction
 
-![The finished orders list with customer names, line counts, totals and status tabs.](../../art/orders-light.webp)
+In the [last chapter](catalog.md) you gave Shop its catalog. In this one Sam gets what he works with all day: the customers, their orders and what to pack for each one.
+
+![The orders list of Shop, with customers, items, totals and a tab for each status.](../../art/orders-light.webp)
 
 ## Customers
+
+### Creating the model
+
+Create a migration for the customers:
 
 ```sh
 laravel make:migration create_customers_table
 ```
 
-Keep the generated filename:go[, registration and imports for `context` and `go.laravel.com/schema`]. Require a unique email and leave the phone optional.
+Each customer needs a unique email. The phone number is optional:
 
 ::include[../../rust/examples/shop/database/migrations/0001_01_01_000003_create_customers_table.rs#getting-started/tutorial-orders/customers-1]{meta='title="database/migrations/0001_01_01_000003_create_customers_table.rs"'}
 
 ::include[../../go/examples/shop/database/migrations/migrations.go#getting-started/tutorial-orders/customers-1]{meta='title="database/migrations/create_customers_table.go"'}
 
-Add the customer model, factory and policy. Both roles can edit a contact. Only Olivia can delete one.
+:::rust
+Then add the model, its policy and its factory. Both roles may edit a customer, and only an admin may delete one:
+:::
+
+:::go
+Then add the model:
+:::
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial_orders.rs#getting-started/tutorial-orders/customers-2]{meta='title="src/models/customer.rs"'}
 
 ::include[../../go/examples/shop/docs/getting-started/tutorial-orders/customers/models/customer.go#getting-started/tutorial-orders/customers-2]{meta='title="models/customer.go"'}
 
+:::go
+Add a factory for it:
+:::
+
 ::include[../../go/examples/shop/database/factories/customer.go#getting-started/tutorial-orders/customers-2]{meta='title="database/factories/customer.go"'}
+
+:::go
+Both roles may edit a customer, and only an admin may delete one:
+:::
 
 ::include[../../go/examples/shop/policies/policies.go#getting-started/tutorial-orders/customers-2]{meta='title="policies/policies.go"'}
 
 :::rust
-Declare `mod customer;` in `src/models/mod.rs` and re-export `Customer`, `CustomerPolicy` and `CustomerFactory`.
-
-```sh
-laravel migrate
-cargo check
-```
+Declare `mod customer;` in `src/models/mod.rs` and export its three types. Then run the migration:
 :::
 
 :::go
-```sh
-laravel migrate
-go build ./...
-```
+Then run the migration:
 :::
 
-Show the email under the name to distinguish customers with the same name.
+```sh
+laravel migrate
+```
+
+### Creating the resource
+
+The list shows the email under the name, which helps when two customers have the same name:
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial_orders.rs#getting-started/tutorial-orders/customers-3]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/getting-started/tutorial/admin/customers.go#getting-started/tutorial-orders/customers-3]{meta='title="admin/customers.go"'}
 
 :::rust
-Declare `mod customers;` and export `CustomerResource` in `src/admin/resources/mod.rs`. Keep the module declarations in `src/admin/mod.rs`. Add `Department::Sales` and register the resource.
+Declare `mod customers;` in `src/admin/resources/mod.rs` and export `CustomerResource`. Then add a **Sales** group to the panel and register the resource:
 :::
 
 :::go
-Insert the Sales group and `Contacts()` before the Catalog group in `Panel`.
+Add a **Sales** group to the panel, above the line that adds **Catalog**, and register the resource:
 :::
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial_orders.rs#getting-started/tutorial-orders/customers-4]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/getting-started/tutorial/admin/chapters_test.go#getting-started/tutorial-orders/customers-4]{meta='title="admin/panel.go"'}
 
-:go[Run `go test ./admin`. ]Sign in as Sam. Under **Sales**, open **Customers**. Enter a name, email and country. Save, then try that email on another customer. Check the error. Search by name, add a phone number and sort by **Customer since**.
+The panel also turns off the seconds in every date and time field. You will use one for the orders.
 
-## Orders and their lines
+Sign in as Sam, open **Customers** and add one. Try to add another with the same email, and the form tells you that it is taken.
 
-Create the orders table before its lines. Store the price at purchase on each line so a later catalog change leaves the sale intact.
+## Orders
+
+An order belongs to a customer and has a line for each product they bought. Each line keeps the price that the customer paid, so a later price change doesn't touch old orders.
+
+### Creating the tables
+
+Create both migrations, the orders first:
 
 ```sh
 laravel make:migration create_orders_table
 laravel make:migration create_order_items_table
 ```
 
-:::go
-Keep both registrations and the same imports as the customers migration.
-:::
+This is the orders table:
 
 ::include[../../rust/examples/shop/database/migrations/0001_01_01_000006_create_orders_table.rs#getting-started/tutorial-orders/1]{meta='title="database/migrations/0001_01_01_000006_create_orders_table.rs"'}
 
 ::include[../../go/examples/shop/database/migrations/migrations.go#getting-started/tutorial-orders/1]{meta='title="database/migrations/create_orders_table.go"'}
 
+And this one holds the lines:
+
 ::include[../../rust/examples/shop/database/migrations/0001_01_01_000007_create_order_items_table.rs#getting-started/tutorial-orders/2]{meta='title="database/migrations/0001_01_01_000007_create_order_items_table.rs"'}
 
 ::include[../../go/examples/shop/database/migrations/migrations.go#getting-started/tutorial-orders/2]{meta='title="database/migrations/create_order_items_table.go"'}
 
-Use the order number in URLs. :rust[`OrderStatus::is_open`]:go[`OrderStatus.IsOpen`] groups pending and processing orders for the shipping policy.
+### Writing the models
+
+An order goes through five statuses. It is open while it is pending or processing, and you will use :rust[`is_open`]:go[`IsOpen`] in the next chapter to decide what may ship:
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial_orders.rs#getting-started/tutorial-orders/3]{meta='title="src/models/order.rs"'}
 
 ::include[../../go/examples/shop/docs/getting-started/tutorial-orders/orders/models/order.go#getting-started/tutorial-orders/3]{meta='title="models/order.go"'}
 
+:::go
+The whole team may take and change orders, and only an admin may delete one:
+:::
+
 ::include[../../go/examples/shop/policies/policies.go#getting-started/tutorial-orders/3]{meta='title="policies/policies.go"'}
+
+:::go
+The factory makes an order for your tests:
+:::
 
 ::include[../../go/examples/shop/database/factories/order.go#getting-started/tutorial-orders/3]{meta='title="database/factories/order.go"'}
 
-:rust[Declare `mod order;` and export `Order`, `OrderItem`, `OrderStatus`, `OrderPolicy` and `OrderFactory` in `src/models/mod.rs`. Replace the customer module to include its orders.]:go[Keep the order abilities in the policy file. Add the relationship and count fields inside `Customer`.]
+:::rust
+Declare `mod order;` in `src/models/mod.rs` and export `Order`, `OrderItem`, `OrderStatus`, `OrderPolicy` and `OrderFactory`.
+
+The customer needs to know its orders, so that the list can count them. Replace the customer file with this one, which adds the relationship:
+:::
+
+:::go
+The customer needs to know its orders, so that the list can count them. Add these fields to `Customer`:
+:::
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial_orders.rs#getting-started/tutorial-orders/4]{meta='title="src/models/customer.rs"'}
 
 ::include[../../go/examples/shop/models/customer.go#getting-started/tutorial-orders/4]{meta='title="models/customer.go"'}
 
-:rust[In the product module, add `HasMany` and `OrderItem` to the imports. Use the local `ProductStatus`. Keep the enum, policy and factory.]:go[Add the reverse relationship inside `Product`.]
+:::rust
+Do the same for the product. Replace only the struct, and keep the enum, the policy and the factory in the file. Import `HasMany` from `laravel::model` and `OrderItem` from `crate::models`:
+:::
+
+:::go
+Do the same for `Product`:
+:::
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial_orders.rs#getting-started/tutorial-orders/5]{meta='title="src/models/product.rs"'}
 
 ::include[../../go/examples/shop/models/catalog.go#getting-started/tutorial-orders/5]{meta='title="models/catalog.go"'}
 
-### The store has sales history
+### Filling the store with sales
 
 :::rust
-Run `cargo check`. Copy [sales.rs](https://github.com/halogenhq/halogen/blob/main/rust/examples/shop/database/seeders/sales.rs) into `database/seeders/`. Add `mod sales;` and `pub use sales::sales;` in `mod.rs`. Put `ago` beside the default seeder.
+Copy [sales.rs](https://github.com/halogenhq/halogen/blob/main/rust/examples/shop/database/seeders/sales.rs) to `database/seeders/`. It creates 60 customers and 320 orders. Add `mod sales;` and `pub use sales::sales;` to the seeders module, and replace the default seeder. The `ago` function goes beside it:
 :::
 
 :::go
-Run `go build ./...`. Copy [sales.go](https://github.com/halogenhq/halogen/blob/main/go/examples/shop/database/seeders/sales.go) into `database/seeders/` and adjust the model import. Keep `slug` in the catalog seeder. Replace `database`.
+Copy [sales.go](https://github.com/halogenhq/halogen/blob/main/go/examples/shop/database/seeders/sales.go) to `database/seeders/`. It creates 60 customers and 320 orders. Then replace the `database` seeder:
 :::
 
 ::include[../../rust/examples/shop/docs/getting-started/tests/samples/tutorial_orders.rs#getting-started/tutorial-orders/6]{meta='title="database/seeders/mod.rs"'}
 
 ::include[../../go/examples/shop/database/seeders/seeders.go#getting-started/tutorial-orders/6]{meta='title="database/seeders/seeders.go"'}
 
-:::warning
-This drops every table, including the contacts you entered. Check that the connection points to Shop's disposable database.
-:::
+Create everything again. This drops every table, so check that `DATABASE_URL` still points to your tutorial database. The customers you added by hand are deleted too:
 
 ```sh
 laravel migrate:fresh --seed
 ```
 
-The seed creates 60 customers and 320 orders. Sales run last because each line needs a product.
+### Creating the order resource
 
-### The team can find a customer's orders
+Sam works through the orders by status, so the list has a [tab](../tables/tabs-and-saved-views.md) for each one. The first tabs also count how many orders wait:
 
-Use a [relationship select](../forms/relationship-select.md) to find a customer by name and save `customer_id`. In the list, **Items** counts lines. Three units on one line count once.
-
-::include[../../rust/examples/shop/docs/getting-started/src/tutorial_orders.rs#getting-started/tutorial-orders/7]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/getting-started/src/tutorial_orders.rs#getting-started/tutorial-orders/7]{meta='title="src/admin/resources/orders.rs" preview="An orders list with a tab for each status, customers with the country the order ships to, items, totals and dates."'}
 
 ::include[../../go/examples/shop/docs/getting-started/tutorial/admin/orders.go#getting-started/tutorial-orders/7]{meta='title="admin/orders.go"'}
 
-:rust[Replace the customer resource to add a sortable order count.]:go[Keep `Contacts`. Add `Customers` in the same file to reuse the form with a table that counts orders.]
+In the form, a [relationship select](../forms/relationship-select.md) finds a customer by name and saves its ID. In the list, **Items** counts the lines of an order and not the units. One line with three pairs of headphones counts as one.
 
-::include[../../rust/examples/shop/docs/getting-started/src/tutorial_orders.rs#getting-started/tutorial-orders/8]{meta='title="src/admin/resources/customers.rs"'}
+Next, show how many orders each customer has placed:
+
+::include[../../rust/examples/shop/docs/getting-started/src/tutorial_orders.rs#getting-started/tutorial-orders/8]{meta='title="src/admin/resources/customers.rs" preview="A customer list with the country, a count of the orders and the date each customer joined."'}
 
 ::include[../../go/examples/shop/docs/getting-started/tutorial/admin/customers.go#getting-started/tutorial-orders/8]{meta='title="admin/customers.go"'}
 
-:rust[Declare `mod orders;` and export `OrderResource` in `src/admin/resources/mod.rs`. Update the panel, keeping its module declarations.]:go[In `Panel` replace `panel.Resources(Contacts())`. Keep both groups and the catalog registration.]
+:::go
+`Customers` builds on `Contacts`, so keep both in the file.
+:::
+
+:::rust
+Declare `mod orders;` in `src/admin/resources/mod.rs`, export `OrderResource` and register it in the panel:
+:::
+
+:::go
+In the panel, register the two in place of `panel.Resources(Contacts())`:
+:::
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial_orders.rs#getting-started/tutorial-orders/9]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/getting-started/tutorial/admin/chapters_test.go#getting-started/tutorial-orders/9]{meta='title="admin/panel.go"'}
 
-:go[Run `go test ./admin`. ]Open **Orders**. Choose **Pending** and look for the [tab](../tables/saved-views.md#tabs) in the URL. Return to **All** and find `10320`. Search for its customer by name, then try the picker on **Edit**. Under **Customers**, sort by **Orders**.
+Open **Orders** and choose **Pending**. The tab is part of the address, so Sam may bookmark it. Go back to **All** and search for `10320`, or for the name of a customer.
 
 ## The order page [#view-page]
 
-:::rust
-Import `Infolist` and `TextEntry` from `halogen::entries` in the orders resource. Add this method beside the form and table.
-:::
+Sam reads an order far more often than he changes it. So far, the list only offers him Edit. In this section you add a page that shows the order and what to pack.
 
-:::go
-Create `admin/order_pages.go` in package `admin`. Import your `models` and Halogen's `entries`, `form`, `schema` and `action` packages. Define `func Orders() *Resource[models.Order]`. Start with `orders := OrderList()` and end with `return orders`. Put the following calls between them.
-:::
+### Showing the order
 
-::include[../../rust/examples/shop/docs/getting-started/src/tutorial_orders.rs#getting-started/tutorial-orders/view-page-1]{meta='title="src/admin/resources/orders.rs"'}
+Every order already has a View page, which shows its form without letting anyone type. Whoever may edit an order may open it, unless you add a :rust[`view`]:go[`View`] rule to the policy. An [infolist](../infolists/index.md) lets you choose what the page shows instead:
+
+::include[../../rust/examples/shop/docs/getting-started/src/tutorial_orders.rs#getting-started/tutorial-orders/view-page-1]{meta='title="src/admin/resources/orders.rs" preview="An order page with the number, customer, total and notes, with a pending status that is not shipped."'}
 
 ::include[../../go/examples/shop/docs/getting-started/tutorial/admin/order_pages.go#getting-started/tutorial-orders/view-page-1]{meta='title="admin/order_pages.go"'}
 
-Add **View** to each row's menu.:rust[ Import `Actions`, `ActionGroup`, `ViewAction`, `EditAction` and `DeleteAction` from `halogen::action`.]
+:::rust
+Add the method to `OrderResource`, and import `Infolist` and `TextEntry` from `halogen::entries`.
+:::
+
+:::go
+Put this in a new file, inside `func Orders() *Resource[models.Order]`. It starts with `orders := OrderList()` and ends with `return orders`. The other calls in this section go between them. The file imports `action`, `entries`, `form` and `schema` from Halogen, and your `models`.
+:::
+
+Then add **View** to the menu of each row:
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial_orders.rs#getting-started/tutorial-orders/view-page-2]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/getting-started/tutorial-orders/admin/orders.go#getting-started/tutorial-orders/view-page-2]{meta='title="admin/order_pages.go"'}
 
-### Items appear beneath the order
+:::rust
+Import `Actions`, `ActionGroup`, `ViewAction`, `EditAction` and `DeleteAction` from `halogen::action`.
+:::
 
-Keep the existing :rust[`OrderItem` in `src/models/order.rs`. Merge the imports, using the local `Order`. Add the policy and factory.]:go[`OrderItem`. Add its abilities to the policy file and create its factory.] Staff can remove a line even though only admins can delete orders.
+### Showing the items
+
+The items of an order are records too, so they need a policy and a resource. Sam may remove a line even though he can't delete the order:
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial_orders.rs#getting-started/tutorial-orders/view-page-3]{meta='title="src/models/order.rs"'}
 
 ::include[../../go/examples/shop/policies/policies.go#getting-started/tutorial-orders/view-page-3]{meta='title="policies/policies.go"'}
 
+:::rust
+The model is already in the file, so add only the policy and the factory. Export both from `src/models/mod.rs`.
+:::
+
+:::go
+Add a factory for the items as well:
+:::
+
 ::include[../../go/examples/shop/database/factories/order_item.go#getting-started/tutorial-orders/view-page-3]{meta='title="database/factories/order_item.go"'}
 
-:rust[Re-export `OrderItemPolicy` and `OrderItemFactory` from the models module. ]Hide the item resource from the sidebar with :rust[`navigation = false`]:go[`WithoutNavigation`].
+Nobody looks for an item outside its order, so :rust[`navigation = false`]:go[`WithoutNavigation`] keeps this resource out of the sidebar:
 
 ::include[../../rust/examples/shop/src/admin/resources/order_items.rs#getting-started/tutorial-orders/view-page-4]{meta='title="src/admin/resources/order_items.rs"'}
 
 ::include[../../go/examples/shop/admin/order_items.go#getting-started/tutorial-orders/view-page-4]{meta='title="admin/order_items.go"'}
 
-:::rust
-Declare `mod order_items;` and export `OrderItemResource` from the resources module. Run `cargo check`. Add `pub mod relation_managers;` to `src/admin/mod.rs`. In `src/admin/relation_managers/mod.rs` declare `mod items;` and `pub use items::ItemsRelationManager;`.
-:::
-
-Bind the [relation manager](../resources/relation-managers.md) to the order's items. The order supplies the parent key.
+A [relation manager](../resources/managing-relationships.md) shows the items of one order under its page:
 
 ::include[../../rust/examples/shop/src/admin/relation_managers/items.rs#getting-started/tutorial-orders/view-page-5]{meta='title="src/admin/relation_managers/items.rs"'}
 
 ::include[../../go/examples/shop/admin/items.go#getting-started/tutorial-orders/view-page-5]{meta='title="admin/items.go"'}
 
-:rust[Copy the `RelationManagers` and `ItemsRelationManager` imports and the `relation_managers` method into your full resource. Keep the infolist and menu.]:go[Register the manager before `return orders`.]
+:::rust
+Declare `mod items;` and `pub use items::ItemsRelationManager;` in `src/admin/relation_managers/mod.rs`. Add `pub mod relation_managers;` to `src/admin/mod.rs`. In `src/admin/resources/mod.rs`, declare `mod order_items;` and export `OrderItemResource`.
+
+Then add the `relation_managers` method to your order resource. This sample leaves out the rest of the resource, so keep your own form, table and infolist:
+:::
+
+:::go
+Then add it to the orders:
+:::
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial_orders.rs#getting-started/tutorial-orders/view-page-6]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/getting-started/tutorial/admin/order_pages.go#getting-started/tutorial-orders/view-page-6]{meta='title="admin/order_pages.go"'}
 
-:rust[Register `OrderItemResource` after the other resources.]:go[Replace the sales registration in `Panel`, switching `OrderList()` to `Orders()` and adding `OrderItems()`. Run `go test ./admin`.]
+:::rust
+Finally, register the items in the panel:
+:::
+
+:::go
+Finally, change the registration in the panel. `Orders()` takes the place of `OrderList()`, and the items join it:
+:::
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial_orders.rs#getting-started/tutorial-orders/view-page-7]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/getting-started/tutorial/admin/panel.go#getting-started/tutorial-orders/view-page-7]{meta='title="admin/panel.go"'}
 
-Both roles can open **View** because the policy falls back to the update check. Open a pending order. Check **Not shipped** and the quantities under **Items**. Switch to **Edit**, add a line and check it on **View**. Adjust the total yourself. Shop stores it separately.
+Open a pending order. You see **Not shipped** beside it and its lines under **Items**. Choose **Edit**, add a line and look at the order again.
 
-**Next** · [Ship orders and build the dashboard](tutorial-actions.md).
+The total didn't change, because Shop stores it separately. You would change it in the form.
+
+## Next steps
+
+Sam can find every order and see what to pack. Next, give him [a button to ship them](actions-and-dashboard.md).

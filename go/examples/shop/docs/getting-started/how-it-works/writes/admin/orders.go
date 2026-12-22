@@ -1,4 +1,4 @@
-// Package admin holds the orders resource of the page "The life of a write"
+// Package admin holds the orders resource of the page "How It Works"
 // (docs/getting-started/how-it-works.md), whose hook keeps a shipped order from being
 // deleted.
 package admin

@@ -205,7 +205,6 @@ pub mod relation_graph_has_typed_2 {
 }
 
 pub mod relation_graph_has_typed_3 {
-    //#region getting-started/tutorial-orders/5
     use laravel::db::Json;
     use laravel::model::{BelongsTo, HasMany, model};
     use laravel::numeric::Decimal;
@@ -213,6 +212,7 @@ pub mod relation_graph_has_typed_3 {
 
     use crate::models::{Category, OrderItem, ProductStatus};
 
+    //#region getting-started/tutorial-orders/5
     /// Something the shop sells, found by its slug in URLs, as in
     /// `/admin/products/aria-headphones/edit`.
     #[model(route_key = "slug")]
@@ -685,8 +685,8 @@ pub mod items_have_policy_resource {
         pub product: BelongsTo<Product>,
     }
 
-    /// The whole team keeps an order's lines, as it keeps the order. // [!code ++]
-    pub struct OrderItemPolicy; // [!code ++]
+    /// The whole team keeps an order's lines, as it keeps the order.
+    pub struct OrderItemPolicy;
 
     #[policy]
     impl OrderItemPolicy {

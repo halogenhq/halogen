@@ -1,27 +1,29 @@
 ---
 title: Testing and Shipping
-description: Test the five resources and shipping rules, check indexes and deploy Shop with its renderer and queue worker.
+description: Test the store as each role, check its database and put it on a server.
 type: tutorial
 related:
-  - getting-started/tutorial-actions
-  - test-and-deploy/set-up-tests
-  - test-and-deploy/doctor
-  - test-and-deploy/deployment
+  - tutorial/actions-and-dashboard
+  - testing/index
+  - production/health-checks
+  - production/deployment
 ---
 
-Start with [the working dashboard](tutorial-actions.md#dashboard). Check the requests Sam can make before releasing Shop to the team.
+## Introduction
 
-![Shop’s sales dashboard with the two charts to check after deployment.](../../art/dashboard-light.webp)
+In the [last chapter](actions-and-dashboard.md) you finished the features of Shop. Before Olivia and Sam use it, you make sure that it works and that it keeps working. Then you put it on a server.
 
-## Test the shop [#tests]
+## Testing the store [#tests]
 
-:::rust
-Keep the installer's boot test. Use the starter's test application and import the panel from `app`. Run the following commands from the application crate.
-:::
+You will test that the panel starts, that each resource works, that only the right orders ship and what each role sees.
 
 :::go
-Keep the installer's boot test in package `admin_test`. Replace `shop/docs/getting-started/tutorial/admin` with your module's `admin` package throughout these tests. Adjust the other `shop` imports to your module.
+Your application's tests are in the `tests` directory, and its `New` function starts the application with an empty database. In the samples, replace `shop/docs/getting-started/tutorial/admin` with the path of your own `admin` package. Start each file in `tests` with `package tests`.
 :::
+
+### Checking that the panel starts
+
+The installer wrote this test for you. It fails if two parts of the panel don't fit together:
 
 ::include[../../rust/examples/shop/tests/panel_boots.rs#getting-started/tutorial-ship/tests-1]{meta='title="tests/panel_boots.rs"'}
 
@@ -31,17 +33,17 @@ Keep the installer's boot test in package `admin_test`. Replace `shop/docs/getti
 ```sh
 cargo test --test panel_boots
 ```
-
-Resolve any missing registrations. The category picker, for example, needs the categories resource. Give `assert_resource_smoke` an admin, users who face denials and a factory for each resource.
 :::
 
 :::go
 ```sh
 go test ./admin -run TestThePanelBoots
 ```
-
-Resolve any missing registrations. Put the remaining files in package `tests` beside the starter's `New` function. Use factories so each test can run without the sales seed.
 :::
+
+### Walking through every resource
+
+:rust[`assert_resource_smoke`]:go[`AssertResourceSmoke`] opens the list, Create and Edit pages of a resource, and creates, edits and deletes a record as an admin. For the staff, it checks only that they are refused wherever the policy says no:
 
 ::include[../../rust/examples/shop/docs/getting-started/tests/samples/tutorial_ship.rs#getting-started/tutorial-ship/tests-2]{meta='title="tests/smoke.rs"'}
 
@@ -51,17 +53,19 @@ Resolve any missing registrations. Put the remaining files in package `tests` be
 ```sh
 cargo test --test smoke
 ```
-
-The helper follows the policies through pages, modals and writes. Include staff for catalog writes and customer and order deletes. Pass an empty list of denied users for items. Test shipping separately with the order number as the route key and the database ID for the read after each write.
 :::
 
 :::go
 ```sh
 go test ./tests -run TestResourceSmoke
 ```
-
-`AssertResourceSmoke` follows the policies through pages, modals and writes. Pass staff after the factory for the resources that deny them operations. Both roles can maintain items. Test shipping separately so a change to the policy can't change the expected outcome.
 :::
+
+Both roles may change the items of an order, so that line names no staff. The test doesn't open the View page or try what the staff are allowed to do. [Testing Resources](../testing/resources.md) shows how to test those.
+
+### Testing the shipping rule
+
+The rule about shipping is your own, so it gets a test of its own. This file ships a pending order, tries to ship a delivered one, and ships a selection that holds one of each. The address uses the order's number, and the test then finds the order by its ID:
 
 ::include[../../rust/examples/shop/tests/mark_as_shipped.rs#getting-started/tutorial-ship/tests-3]{meta='title="tests/mark_as_shipped.rs"'}
 
@@ -71,17 +75,17 @@ go test ./tests -run TestResourceSmoke
 ```sh
 cargo test --test mark_as_shipped
 ```
-
-Check the toast and the saved shipment time, a forbidden response on a delivered order and one skip in a mixed selection. Pass the matching `Role` to `assert_schema_snapshot` to name each file.
 :::
 
 :::go
 ```sh
 go test ./tests -run TestShip
 ```
-
-Check the success toast and timestamp, a `403` on a delivered order and one skip in a mixed selection. Record the schema under each role with `AssertSchemaSnapshot`.
 :::
+
+### Keeping an eye on what each role sees
+
+A snapshot is a file that holds the form, the table and the actions of a resource, as one role sees them. If a change shows a field to the wrong role, the file changes too, and you see it in review:
 
 ::include[../../rust/examples/shop/tests/schema_snapshots.rs#getting-started/tutorial-ship/tests-4]{meta='title="tests/schema_snapshots.rs"'}
 
@@ -92,12 +96,7 @@ Check the success toast and timestamp, a `403` on a delivered order and one skip
 cargo test --test schema_snapshots
 ```
 
-A missing or changed snapshot writes the file and fails the assertion. Review `tests/snapshots/orders.admin.json` and `tests/snapshots/orders.staff.json`. Look for the form, table, infolist and actions. Commit the reviewed files after the tests pass.
-
-```sh
-cargo test --test schema_snapshots
-cargo test
-```
+The user decides what the snapshot holds, and the role only names the file. The first run writes `orders.admin.json` and `orders.staff.json` to `tests/snapshots/` and fails, so that you look at them. Run it again and it passes. Commit both files, and then run all your tests with `cargo test`.
 :::
 
 :::go
@@ -105,93 +104,56 @@ cargo test
 go test ./tests -run TestOrderSchema
 ```
 
-A missing or changed snapshot writes the file and fails the assertion. Review `orders.admin.json` and `orders.staff.json` in `tests/testdata/snapshots/`. Check the status tabs and both shipping patches. Commit the reviewed files after the tests pass.
-
-```sh
-go test ./tests -run TestOrderSchema
-go test ./...
-```
+The user decides what the snapshot holds, and the role only names the file. The first run writes `orders.admin.json` and `orders.staff.json` to `tests/testdata/snapshots/` and fails, so that you look at them. Run it again and it passes. Commit both files, and then run all your tests with `go test ./...`.
 :::
 
-## Deploy the shop
+When you change the resource on purpose, the test fails once more and writes the new version for you to review. [Testing](../testing/index.md) explains the other checks you may write.
 
-:::rust
-Run the [doctor](../test-and-deploy/doctor.md) against the development database. Check the ability table. Viewing an order falls back to `OrderPolicy::update`. Read the findings for relationship keys, sort columns and environment settings.
+## Checking the database
+
+The tests don't tell you whether the store will be fast. The [doctor](../production/health-checks.md) compares your panel with your real database and points at columns that need an index:
 
 ```sh
 laravel halogen:doctor
-laravel make:migration index_the_lists_and_relations
 ```
 
-Keep the generated filename. Compare the suggested indexes with the database and include only those missing.
-:::
-
-:::go
-Run the [doctor](../test-and-deploy/doctor.md) against the development database. Check the ability table and the findings for relationship keys and sort columns. An index starting with status helps a tab. Counting a customer's orders needs an index starting with the customer key.
+Counting a customer's orders and sorting products by price both get slow without an index. Create a migration for the columns it names:
 
 ```sh
-laravel halogen:doctor
 laravel make:migration index_the_lists_and_relations
 ```
 
-Keep the generated filename and registration. Import `context` and `go.laravel.com/schema`. Leave out indexes the database already supplies.
-:::
+Leave out any index that your database already has:
 
 ::include[../../rust/examples/shop/database/migrations/2026_12_10_001000_index_the_lists_and_relations.rs#getting-started/tutorial-ship/3]{meta='title="database/migrations/2026_12_10_001000_index_the_lists_and_relations.rs"'}
 
 ::include[../../go/examples/shop/database/migrations/migrations.go#getting-started/tutorial-ship/3]{meta='title="database/migrations/index_the_lists_and_relations.go"'}
 
-:::rust
+Run it and check again. With `--strict`, the command exits with status `1` if anything is left to fix, so you may use it in a script:
+
 ```sh
 laravel migrate
-laravel halogen:doctor
 laravel halogen:doctor --strict
 ```
 
-Strict mode exits with status `1` for outstanding problems. Resolve them before building for the target system.
+## Putting the store on a server
+
+### Building the application
+
+:::rust
+Build the starter's frontend and the binary. Build on the same kind of system as your server:
 
 ```sh
+npm ci
+npm run build
 cargo build --release
 ```
 
-Deploy the binary from `target/release/` as `shop`. The renderer embeds the panel assets. If you serve the starter frontend, build it with `npm ci` and `npm run build`. Ship `public/` with the logos and favicon. Preserve uploaded photos in writable storage.
-
-Generate the production key once with `./shop key:generate --show`. Keep it across releases so encrypted values remain readable. Set `APP_KEY` and the production `DATABASE_URL` in the deployment environment. Set the public URL and keep the jobs migration for the database queue.
-
-```ini
-APP_NAME=Shop
-APP_ENV=production
-APP_DEBUG=false
-APP_URL=https://shop.example.com
-QUEUE_CONNECTION=database
-```
-
-Use forward migrations. Provision real team accounts with individual passwords and roles. Keep the development seed out of production.
-
-```sh
-./shop migrate --force
-./shop halogen:doctor --strict
-```
-
-Follow [Laravel Rust deployment](https://laravel.com/rust/docs/0.x/deployment) to configure `SERVER_HOST`, `SERVER_PORT`, trusted hosts and proxies. Supervise the server and worker as separate processes with the same environment.
-
-```sh
-./shop
-```
-
-```sh
-./shop queue:work
-```
+Copy `target/release/shop` and the `public/` directory to the server. The panel's own files are inside the binary.
 :::
 
 :::go
-```sh
-laravel migrate
-laravel halogen:doctor
-laravel halogen:doctor --strict
-```
-
-Resolve outstanding problems if strict mode exits with status `1`. Build the starter frontend and the binary for the target system.
+Build the starter's frontend and the binary. If your server runs another system, set `GOOS` and `GOARCH`:
 
 ```sh
 npm ci
@@ -199,9 +161,22 @@ npm run build
 go build -o shop .
 ```
 
-Deploy `shop` with `public/` and writable storage. Keep product photos across releases. The panel assets travel inside the binary.
+Copy `shop` and the `public/` directory to the server. The panel's own files are inside the binary.
+:::
 
-Run `./shop key:generate --show` once and keep the key across releases. Supply `APP_KEY` and the production `DATABASE_URL` through the deployment environment. Set your public URL and keep the jobs migration for the database queue.
+The product photos are uploaded to storage, not built. Keep that directory from one release to the next.
+
+### Setting the environment
+
+Generate a key for the server, once:
+
+```sh
+./shop key:generate --show
+```
+
+Set it as `APP_KEY`, and use the same key for every release. Anything encrypted with the old key can't be read with another one.
+
+Then set `DATABASE_URL` and these values:
 
 ```ini
 APP_NAME=Shop
@@ -211,28 +186,44 @@ APP_URL=https://shop.example.com
 QUEUE_CONNECTION=database
 ```
 
-Create real team accounts with individual passwords and roles. Keep the development seed and `migrate:fresh` away from production.
+The Laravel :rust[[deployment guide](https://laravel.com/rust/docs/0.x/deployment)]:go[[deployment guide](https://laravel.com/go/docs/0.x/deployment)] explains the address and port to listen on, and what to set behind a proxy.
+
+### Starting the store
+
+Create the tables and run the doctor on the server:
 
 ```sh
 ./shop migrate --force
 ./shop halogen:doctor --strict
 ```
 
-Set `SERVER_HOST`, `SERVER_PORT` and trusted proxies following [Laravel Go deployment](https://laravel.com/go/docs/0.x/deployment). Run the server under a process manager.
+Then start the application:
 
 ```sh
 ./shop
 ```
 
-Shipping runs during the request. Supervise a separate worker for queued work.
+Shipping an order runs in the request itself. Work that you queue, such as an import, needs a second process with the same environment:
 
 ```sh
 ./shop queue:work
 ```
+
+Let a process manager run both, so that they start again after a crash. Restart both each time you deploy.
+
+:::warning
+Never run the seeders or `migrate:fresh` on the server. Create a real account for each person, with a password of their own and the right role.
 :::
 
-## The team can sign in
+### Signing in
 
-Restart the server and workers on each release. Check `/up` and open `/admin` over HTTPS. Verify both charts and an order's **Items** tab. Confirm staff can browse products and get `403` at `/admin/products/create`.
+Open `https://shop.example.com/admin` and sign in as an admin. Look at the dashboard, open an order and check its items. Then sign in as a member of the staff and open `/admin/products/create`. The answer should be `403`.
 
-**Next** · Check [backups, storage and monitoring](../test-and-deploy/deployment.md) and compare your store with [the example apps](index.md#example-apps).
+## Next steps
+
+You have built a panel from an empty application and put it to work. From here:
+
+- [Deployment](../production/deployment.md) covers backups, storage and monitoring.
+- [Global Search](../resources/global-search.md) finds any record from anywhere in the panel.
+- [Importing](../resources/importing.md) and [Exporting](../resources/exporting.md) move records in and out.
+- [Multi-Factor Authentication](../users/multi-factor-authentication.md) protects the accounts of your team.

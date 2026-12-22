@@ -1,5 +1,5 @@
-// Package listeners holds the write event's listener of the page "The life of
-// a write" (docs/getting-started/how-it-works.md).
+// Package listeners holds the write event's listener of the page "How It
+// Works" (docs/getting-started/how-it-works.md).
 package listeners
 
 //#region getting-started/how-it-works/writes-2
