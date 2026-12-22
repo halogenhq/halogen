@@ -1,0 +1,66 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An admin deletes a venue where meetups are booked, which the meetups' foreign key refuses. Nothing is deleted, and a toast says why, for one venue and for a selection.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/venues" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/venues/1/actions/delete",
+                "inertia": true,
+                "from": "/admin/forge/venues",
+                "json": {}
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/venues" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/venues", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "flash": {
+                    "toasts": [
+                        { "status": "danger", "title": "Still in use by other records, so it can't be deleted." }
+                    ]
+                },
+                "props": { "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/venues/bulk-actions/delete",
+                "inertia": true,
+                "from": "/admin/forge/venues",
+                "json": { "keys": ["1"], "input": {} }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/venues" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/venues", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "$any",
+                            "title": "$any",
+                            "body": "The Forge Loft failed: Still in use by other records, so it can't be deleted.",
+                            "$etc": true
+                        }
+                    ]
+                },
+                "props": { "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/venues/1/edit", "inertia": true },
+            "response": { "status": 200, "component": "Halogen/Resources/Edit", "props": { "$etc": true } }
+        }
+    ]
+}

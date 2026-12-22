@@ -72,27 +72,12 @@ func NewOptionGroup[T i18n.Words](label T, options ...SelectOption) *OptionGroup
 
 // EnumOptions adds values, such as constants of an enum type, labelled by
 // their Label method, as [Select.EnumOptions] does.
-func (g *OptionGroup) EnumOptions[E Labeled[T], T i18n.Words](values ...E) *OptionGroup {
+func (g *OptionGroup) EnumOptions[E i18n.Labeled[T], T i18n.Words](values ...E) *OptionGroup {
 	for _, value := range values {
 		g.options = append(g.options, enumOption(value, &g.keys))
 	}
 
 	return g
-}
-
-// Labeled is a value with a label, such as a constant of an enum type,
-// which a select offers with [Select.EnumOptions]: the option writes the
-// value and shows its label, words or a catalog's label, which reads in the
-// request's locale. An enum's constants may be its catalog's keys:
-//
-//	var kinds = i18n.NewCatalog("kinds", KindImage, KindVideo)
-//
-//	func (k Kind) Label() i18n.Label {
-//		return kinds.Label(k)
-//	}
-type Labeled[T i18n.Words] interface {
-	comparable
-	Label() T
 }
 
 // Select is a field that chooses its column's value from options: fixed
@@ -274,7 +259,7 @@ func (s *Select) Options(options ...SelectOption) *Select {
 
 // EnumOptions adds an option for each of values, such as each constant of
 // an enum type, labelled by their Label method.
-func (s *Select) EnumOptions[E Labeled[T], T i18n.Words](values ...E) *Select {
+func (s *Select) EnumOptions[E i18n.Labeled[T], T i18n.Words](values ...E) *Select {
 	for _, value := range values {
 		s.options = append(s.options, enumOption(value, &s.optionKeys))
 	}
@@ -559,6 +544,12 @@ func (s *Select) Icons(icons map[string]schema.Icon) *Select {
 	s.icons = icons
 
 	return s
+}
+
+// EnumIcons shows an icon before the label of each of values, such as each
+// constant of an enum type, from their Icon method.
+func (s *Select) EnumIcons[E schema.Iconed](values ...E) *Select {
+	return s.Icons(byOption(values, E.Icon))
 }
 
 // OptionDescriptionFunc shows a line under each relationship option's label,

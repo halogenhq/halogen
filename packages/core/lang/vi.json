@@ -494,6 +494,7 @@
     "resources.missing": "Bản ghi không còn tồn tại, nên chưa có gì được lưu.",
     "resources.failed": "Đã xảy ra lỗi, nên chưa có gì được lưu. Hãy thử lại.",
     "resources.deleted": "Đã xóa.",
+    "resources.in_use": "Bản ghi khác còn dùng nên không xóa được.",
     "resources.restored": "Đã khôi phục.",
     "resources.force_deleted": "Đã xóa vĩnh viễn.",
 

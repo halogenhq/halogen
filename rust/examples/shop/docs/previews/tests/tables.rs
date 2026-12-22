@@ -167,6 +167,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ("tables/grouping/2", list_scene::<tables::grouping::group_related_record::ProductResource>()),
         ("tables/grouping/default", preview!(table: Order, OrderPolicy, tables::grouping::group_start::table)),
         ("tables/grouping/collapsible", preview!(table: Order, OrderPolicy, tables::grouping::group_collapsible::table)),
+        ("tables/grouping/collapsed", preview!(table: Order, OrderPolicy, tables::grouping::group_collapsed::table)),
         ("tables/grouping/summaries-1", preview!(table: Product, ProductPolicy, |table| tables::grouping::summaries::add_summary_column::table(table).paginated([2]))),
         ("tables/summaries/average", preview!(table: Product, ProductPolicy, |table| tables::grouping::summaries::several::table(table).paginated([2]))),
         ("tables/grouping/summaries-2", preview!(table: Order, OrderPolicy, |table| tables::grouping::summaries::pick_summaries::table(table).paginated([2]))),

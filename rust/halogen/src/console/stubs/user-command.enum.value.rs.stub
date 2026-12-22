@@ -1,0 +1,15 @@
+    let {{ column }} = match {{ column }} {
+        Some(value) => match from_value::<{{ enum }}>(Value::from(value.as_str())) {
+            Ok({{ column }}) => {{ column }},
+            Err(_) => {
+                console.error(format!("The user's {{ words }} can't be `{value}`."));
+                return Ok(1);
+            }
+        },
+        None => {
+            let mut options = {{ enum }}::options();
+            let labels = options.iter().enumerate().map(|(at, (_, label))| Choice::new(at, label.text()));
+            let chosen = console.choice("{{ label }}", labels).await?;
+            options.swap_remove(chosen).0
+        }
+    };

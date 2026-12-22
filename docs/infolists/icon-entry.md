@@ -22,7 +22,7 @@ An icon entry shows an icon beside the meaning of a value. For example, an order
 
 ::include[../../go/examples/shop/docs/infolists/icon-entry/admin/orders.go#infolists/icon-entry/8]{meta='title="admin/orders.go"'}
 
-The :rust[`icons`]:go[`Icons`], :rust[`colors`]:go[`Colors`] and :rust[`labels`]:go[`Labels`] methods each take pairs of a value and what to show for it. :rust[Here, all three come from the `OrderStatus` enum.]:go[Here, a loop builds them from the order's statuses using `table.ValueIcon`, `table.ValueColor` and `table.ValueLabel`.]
+The :rust[`icons`]:go[`Icons`], :rust[`colors`]:go[`Colors`] and :rust[`labels`]:go[`Labels`] methods each take pairs of a value and what to show for it. :rust[Here, all three come from the `OrderStatus` enum.]:go[If the values are an enum's, as here, `EnumIcons`, `EnumColors` and `EnumLabels` read all three from the enum's own methods.]
 
 You may use the built-in icons or [register your own](../panels/appearance.md#icon-sets). A value that you leave out shows the entry's [placeholder](entries.md#explaining-a-value), or a dash if there's none. If you give the same value two icons, Halogen uses the last one.
 
@@ -119,7 +119,7 @@ An icon entry also has the [methods that entries share](entries.md).
 | Option | Rust | Go | Does |
 |---|---|---|---|
 | Value | `IconEntry::new` | `NewIconEntry` | Read a field from the record, or draw the icon it names. |
-| Meanings | `icons`, `colors`, `labels` | `Icons`, `Colors`, `Labels` | Give each value an icon, a color and a name. |
+| Meanings | `icons`, `colors`, `labels` | `Icons`, `Colors`, `Labels`, `EnumIcons`, `EnumColors`, `EnumLabels` | Give each value an icon, a color and a name. |
 | Yes or no | `boolean` | `Boolean` | Show a check for true and a cross for false. |
 | Answer icons | `true_icon`, `false_icon` | `TrueIcon`, `FalseIcon` | Replace the check or the cross. |
 | Answer colors | `true_color`, `false_color` | `TrueColor`, `FalseColor` | Color the check or the cross. |

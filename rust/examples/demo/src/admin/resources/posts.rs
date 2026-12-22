@@ -773,14 +773,14 @@ impl halogen::ResourceHooks for PostResource {
                     }),
             ))
             // The editors' weekly plan: every stage's posts together, in the workflow's order, or every
-            // section's, when the desk plans the website's front pages.
+            // section's, when the desk plans the website's front pages: it opens the ones it works on.
             .groups((
                 halogen::table::Group::new(Post::stage)
                     .labels(Stage::options())
                     .collapsible(),
                 halogen::table::Group::relationship(Post::category, Category::name)
                     .label(Newsroom::PostSection)
-                    .collapsible(),
+                    .collapsed(),
             ))
             // The desk's planning meeting moves the posts from an idea to ready, and a writer hands their
             // own draft to it.

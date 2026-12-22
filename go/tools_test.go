@@ -198,7 +198,7 @@ func TestAFailureOfThePanelsPathsIsTheToolErrorThatItAnswers(t *testing.T) {
 		t.Errorf("invalid input answers %s: %v", answer, err)
 	}
 	for status, code := range map[int]string{
-		http.StatusForbidden: "forbidden", http.StatusNotAcceptable: "unsupported", http.StatusConflict: "stale", http.StatusGone: "expired_cursor",
+		http.StatusForbidden: "forbidden", http.StatusNotAcceptable: "unsupported", http.StatusConflict: "refused", http.StatusGone: "expired_cursor",
 		http.StatusUnprocessableEntity: "invalid", http.StatusLocked: "password_confirmation_required", http.StatusTooManyRequests: "rate_limited",
 	} {
 		refusal, ok := toolErrorOf(r, web.Errorf(status, "Sold out"))

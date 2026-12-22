@@ -154,8 +154,8 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 						form.NewGrid().Schema(
 							form.NewToggleButtons(&p.Stage).
 								EnumOptions(workflow...).
-								Colors(stageColors()).
-								Icons(stageIcons()).
+								EnumColors(workflow...).
+								EnumIcons(workflow...).
 								Default(models.StageDraft).
 								Grouped(),
 							// An editor tags a post with a topic the magazine
@@ -371,7 +371,7 @@ func postsTable(p *models.Post) *table.Table {
 		table.NewTextColumn(&p.ID).Label("ID").Sortable().ToggleableHiddenByDefault(),
 		table.NewTextColumn(&p.Title).Description(&p.Excerpt).Weight(schema.FontWeightSemibold).IconFunc(pinned).Sortable().Searchable().CardTitle(),
 		table.NewTextColumn(&p.Slug).FontFamily(schema.FontFamilyMono).Size(schema.TextSizeXS).ToggleableHiddenByDefault(),
-		table.NewTextColumn(&p.Stage).Badge().Labels(stageLabels()...).Colors(stageValueColors()...).Toggleable().CardBadge(),
+		table.NewTextColumn(&p.Stage).Badge().EnumLabels(workflow...).EnumColors(workflow...).Toggleable().CardBadge(),
 		table.NewRelationshipTextColumn(&p.User, "name").Label(newsroom.Words.Label("posts.author")).URLToRelated().Sortable().Searchable().CardMeta(),
 		table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, "name").Label(newsroom.Words.Label("posts.category")).Placeholder(newsroom.Words.Label("search.uncategorized")).SearchableOptions().VisibleFor(policies.ViewAnyCategories),
 	).ColumnGroup(table.NewColumnGroup(newsroom.Words.Label("posts.publishing"),
@@ -427,17 +427,17 @@ func postsTable(p *models.Post) *table.Table {
 	).
 		// The editors' weekly plan: every stage's posts together, in
 		// the workflow's order, or every section's, when the desk plans
-		// the website's front pages.
+		// the website's front pages: it opens the ones it works on.
 		Groups(
-			table.NewGroup(&p.Stage).Labels(stageLabels()...).Collapsible(),
-			table.NewRelationshipGroup(&p.Category, "name").Label(newsroom.Words.Label("posts.section")).Collapsible(),
+			table.NewGroup(&p.Stage).EnumLabels(workflow...).Collapsible(),
+			table.NewRelationshipGroup(&p.Category, "name").Label(newsroom.Words.Label("posts.section")).Collapsed(),
 		).
 		// The desk's planning meeting moves the posts from an idea to
 		// ready, and a writer hands their own draft to it.
 		Board(table.NewBoard(&p.Stage).
 			Columns(workflow...).
-			Colors(stageValueColors()...).
-			Icons(stageValueIcons()...).
+			EnumColors(workflow...).
+			EnumIcons(workflow...).
 			CanMoveFunc(mayMove)).
 		DefaultSortBy(
 			table.NewSort(&p.Stage, table.SortDirectionAsc),
@@ -932,24 +932,6 @@ func pinned(p *models.Post) schema.Icon {
 	}
 
 	return ""
-}
-
-func stageColors() map[string]schema.Color {
-	colors := map[string]schema.Color{}
-	for _, stage := range workflow {
-		colors[string(stage)] = stage.Color()
-	}
-
-	return colors
-}
-
-func stageIcons() map[string]schema.Icon {
-	icons := map[string]schema.Icon{}
-	for _, stage := range workflow {
-		icons[string(stage)] = stage.Icon()
-	}
-
-	return icons
 }
 
 func visibilityDescriptions() map[string]i18n.Label {

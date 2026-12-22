@@ -10185,6 +10185,10 @@
         "TableGroup": {
             "description": "A group that a table's records may be grouped by: its records follow each other, in the group's\norder, under a row that names their group.",
             "properties": {
+                "collapsed": {
+                    "description": "Whether each collapsible group starts collapsed.",
+                    "type": "boolean"
+                },
                 "collapsible": {
                     "description": "Whether each group's row collapses and expands its records.",
                     "type": "boolean"

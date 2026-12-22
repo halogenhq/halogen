@@ -2909,16 +2909,19 @@ fn icon_counts() -> Vec<Built> {
 }
 
 fn table_query() -> Vec<Built> {
-    let grouped = Table::<Post>::new()
-        .columns((
-            TextColumn::new(Post::title).sortable(),
-            TextColumn::new(Post::status).sortable(),
-        ))
-        .groups([halogen::table::Group::new(Post::status).label("Status").collapsible()])
-        .to_schema();
+    let grouped = |by: fn(halogen::table::Group<Post, String>) -> halogen::table::Group<Post, String>| {
+        Table::<Post>::new()
+            .columns((
+                TextColumn::new(Post::title).sortable(),
+                TextColumn::new(Post::status).sortable(),
+            ))
+            .groups([by(halogen::table::Group::new(Post::status).label("Status"))])
+            .to_schema()
+    };
     vec![
-        Built::table(grouped.clone()),
-        Built::table(grouped),
+        Built::table(grouped(halogen::table::Group::collapsible)),
+        Built::table(grouped(halogen::table::Group::collapsible)),
+        Built::table(grouped(halogen::table::Group::collapsed)),
         Built::table(
             Table::<Post>::new()
                 .columns((TextColumn::new(Post::title),))

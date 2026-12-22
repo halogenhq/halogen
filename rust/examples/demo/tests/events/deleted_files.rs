@@ -286,3 +286,33 @@ async fn a_photo_that_the_disk_keeps_is_named_in_the_activity_log(app: Applicati
         .equals("records.data.0.entry.changes.0.old", json!([stuck]));
     Ok(())
 }
+
+#[laravel::test(app = with_halls)]
+async fn the_api_and_an_ai_client_are_told_that_meetups_use_the_hall(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let hall = venue(&[]).await?;
+    create!(Meetup::factory() { venue_id: Some(hall.id) }).await?;
+
+    app.halogen()
+        .tenant(&forge)
+        .api(&admin)
+        .scopes(Scope::ALL)
+        .delete::<HallResource>(hall.id)
+        .header("if-match", "*")
+        .await
+        .assert_status(409)
+        .assert_json_path("detail", "Still in use by other records, so it can't be deleted.");
+
+    let mcp = app
+        .halogen()
+        .tenant(&forge)
+        .mcp(&admin)
+        .scopes([Scope::Read, Scope::Delete]);
+    let asked = mcp
+        .tool(Tool::DeleteRecord, json!({ "resource": "halls", "key": hall.id }))
+        .await;
+    mcp.accept(&asked).await.assert_tool_error("refused");
+    assert!(Venue::find(hall.id).await?.is_some());
+    Ok(())
+}

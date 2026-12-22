@@ -125,7 +125,7 @@ func (p *panel) login(r *web.Request) *web.Response {
 					return err
 				}
 			}
-			p.loginFailed(r, input.Login, nil)
+			p.loginFailed(r, input.Login, nil, LoginFailureLoginPage)
 			refused = web.Fail(err)
 			return nil
 		}
@@ -147,7 +147,7 @@ func (p *panel) login(r *web.Request) *web.Response {
 				return err
 			}
 		}
-		p.loginFailed(r, input.Login, found)
+		p.loginFailed(r, input.Login, found, refusalOf(found))
 		refused = web.Invalid(p.loginField, p.trans(r, "auth.login.failed", nil))
 
 		return nil
@@ -175,9 +175,18 @@ func (p *panel) lockedOut(r *web.Request, login string, retryAfter time.Duration
 }
 
 // The user is known only when the panel denied them, since Laravel tells no package whose password was wrong.
-func (p *panel) loginFailed(r *web.Request, login string, user auth.Authenticatable) {
-	dispatch(r, LoginFailed{Panel: p.path, Login: login, IP: r.IP()})
+func (p *panel) loginFailed(r *web.Request, login string, user auth.Authenticatable, reason LoginFailure) {
+	dispatch(r, LoginFailed{Panel: p.path, Login: login, Reason: reason, IP: r.IP()})
 	dispatch(r, p.users.LoginFailed(user, login))
+}
+
+// denied is the user who proved who they are, or nil.
+func refusalOf(denied auth.Authenticatable) LoginFailure {
+	if denied == nil {
+		return LoginFailureCredentials
+	}
+
+	return LoginFailurePanelAccess
 }
 
 func (p *panel) throttled(ctx context.Context, wait time.Duration) string {

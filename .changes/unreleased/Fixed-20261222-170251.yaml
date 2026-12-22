@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'A delete that a foreign key refuses says that other records still use the record, in place of a server error: from a row, a selection, a relation manager, a store and a queued action. The HTTP API answers `409` with the reason, and an AI client gets the error `refused`.'
+time: 2026-12-22T17:02:51.047232+07:00

@@ -123,7 +123,7 @@ func (c *CheckboxList) Options(options ...SelectOption) *CheckboxList {
 
 // EnumOptions adds an option for each of values, such as each constant of
 // an enum type, labelled by their Label method.
-func (c *CheckboxList) EnumOptions[E Labeled[T], T i18n.Words](values ...E) *CheckboxList {
+func (c *CheckboxList) EnumOptions[E i18n.Labeled[T], T i18n.Words](values ...E) *CheckboxList {
 	for _, value := range values {
 		c.options = append(c.options, enumOption(value, &c.optionKeys))
 	}

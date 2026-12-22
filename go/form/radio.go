@@ -48,7 +48,7 @@ func (r *Radio) Options(options ...SelectOption) *Radio {
 
 // EnumOptions adds an option for each of values, such as each constant of
 // an enum type, labelled by their Label method.
-func (r *Radio) EnumOptions[E Labeled[T], T i18n.Words](values ...E) *Radio {
+func (r *Radio) EnumOptions[E i18n.Labeled[T], T i18n.Words](values ...E) *Radio {
 	for _, value := range values {
 		r.options = append(r.options, enumOption(value, &r.optionKeys))
 	}

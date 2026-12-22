@@ -68,8 +68,8 @@ func Meetups() *Resource[models.Meetup] {
 				form.NewTextInput(&m.Title).Required().MaxLength(255).ColumnSpanFull(),
 				form.NewToggleButtons(&m.Kind).
 					EnumOptions(models.MeetupKinds...).
-					Colors(byValue(models.MeetupKinds, models.MeetupKind.Color)).
-					Icons(byValue(models.MeetupKinds, models.MeetupKind.Icon)).
+					EnumColors(models.MeetupKinds...).
+					EnumIcons(models.MeetupKinds...).
 					Default(models.MeetupKindTalk).
 					Grouped(),
 				// Masterclasses are by invitation: the form shows the level but
@@ -281,9 +281,9 @@ func meetupInfolist(m *models.Meetup) *entries.Infolist {
 		entries.NewTextEntry(&m.Title).HiddenLabel().Size(schema.TextSizeLG).Weight(schema.FontWeightSemibold).ColumnSpanFull(),
 		entries.NewTextEntry(&m.Kind).
 			Badge().
-			Labels(labelsOf(models.MeetupKinds, models.MeetupKind.Label)...).
-			Colors(colorsOf(models.MeetupKinds, models.MeetupKind.Color)...),
-		entries.NewTextEntry(&m.Level).Labels(labelsOf(models.Levels, models.Level.Label)...),
+			EnumLabels(models.MeetupKinds...).
+			EnumColors(models.MeetupKinds...),
+		entries.NewTextEntry(&m.Level).EnumLabels(models.Levels...),
 		entries.NewTextEntry(&m.StartsAt).Label(newsroom.Words.Label("meetups.starts")).DateTime().DateStyle(schema.DateStyleLong).Timezone(meetupZone),
 		entries.NewTextEntry(&m.EndsAt).Label(newsroom.Words.Label("meetups.ends")).Time().Timezone(meetupZone).Placeholder(newsroom.Words.Label("meetups.open_end")),
 		entries.NewRelationshipTextEntry(&m.Venue, "name").Label(newsroom.Words.Label("search.venue")).Icon(schema.IconMapPin).Placeholder(newsroom.Words.Label("meetups.online_only")).
@@ -336,7 +336,7 @@ func meetupTable(m *models.Meetup) *table.Table {
 		table.NewTextColumn(&m.Title).Sortable().Searchable().CardTitle(),
 		table.NewTextColumn(&m.Kind).
 			Badge().
-			Labels(labelsOf(models.MeetupKinds, models.MeetupKind.Label)...).
+			EnumLabels(models.MeetupKinds...).
 			Colors(table.ValueColor(models.MeetupKindWorkshop, schema.ColorWarning), table.ValueColor(models.MeetupKindSocial, schema.ColorSuccess)).
 			Color(schema.ColorInfo).
 			CardBadge(),
@@ -563,26 +563,6 @@ func agenda(m *models.Meetup) *form.Repeater {
 		MaxItems(12).
 		Cloneable().
 		ColumnSpanFull()
-}
-
-// labelsOf gives each of values its label, as a column or an entry shows it.
-func labelsOf[E ~string](values []E, label func(E) i18n.Label) []i18n.ValueLabel {
-	labels := make([]i18n.ValueLabel, 0, len(values))
-	for _, value := range values {
-		labels = append(labels, table.ValueLabel(value, label(value)))
-	}
-
-	return labels
-}
-
-// colorsOf gives each of values its color, as a column or an entry shows it.
-func colorsOf[E ~string](values []E, color func(E) schema.Color) []schema.ValueColor {
-	colors := make([]schema.ValueColor, 0, len(values))
-	for _, value := range values {
-		colors = append(colors, table.ValueColor(value, color(value)))
-	}
-
-	return colors
 }
 
 // byValue gives each of values what of says of it, keyed as a field's

@@ -10,7 +10,6 @@ import (
 
 	"go.laravel.com/auth"
 
-	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/rows"
@@ -51,7 +50,7 @@ func NewBoard[V any](field *V) *Board {
 // enum type, in this order, headed by their Label method: words, or a
 // catalog's label, which reads in the request's locale. The board leaves
 // out the records of any other value.
-func (b *Board) Columns[E form.Labeled[T], T i18n.Words](values ...E) *Board {
+func (b *Board) Columns[E i18n.Labeled[T], T i18n.Words](values ...E) *Board {
 	b.choice.EnumOptions(values...)
 	b.hasOnes = b.hasOnes || len(values) > 0
 
@@ -77,12 +76,24 @@ func (b *Board) Colors(colors ...schema.ValueColor) *Board {
 	return b
 }
 
+// EnumColors colors the column of each of values, such as each constant of an enum
+// type, by their Color method.
+func (b *Board) EnumColors[E schema.Colored](values ...E) *Board {
+	return b.Colors(bind.EnumColors(values)...)
+}
+
 // Icons sets the icon before the columns' labels by their value, as
 // table.ValueIcon(models.StageReady, schema.IconCheck) gives each.
 func (b *Board) Icons(icons ...schema.ValueIcon) *Board {
 	b.icons = append(b.icons, icons...)
 
 	return b
+}
+
+// EnumIcons shows the icon of each of values, such as each constant of an
+// enum type, from their Icon method.
+func (b *Board) EnumIcons[E schema.Iconed](values ...E) *Board {
+	return b.Icons(bind.EnumIcons(values)...)
 }
 
 // CanMoveFunc decides whether the user may move a record from one value of

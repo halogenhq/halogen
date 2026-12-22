@@ -880,6 +880,7 @@ var scenes = map[string]func() resource{
 	"tables/grouping/2":                                    productTable(grouping.ProductsTable),
 	"tables/grouping/default":                              orderTable(grouping.OpenByCountry),
 	"tables/grouping/collapsible":                          orderTable(grouping.Folding),
+	"tables/grouping/collapsed":                            orderTable(grouping.Folded),
 	"tables/grouping/summaries-1":                          productTable(paged(2, summaries.StockTable)),
 	"tables/summaries/average":                             productTable(paged(2, summaries.AverageTable)),
 	"tables/grouping/summaries-2":                          orderTable(paged(2, summaries.OrdersTable)),

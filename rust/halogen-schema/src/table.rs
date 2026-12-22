@@ -323,6 +323,9 @@ pub struct TableGroup {
     /// Whether each group's row collapses and expands its records.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub collapsible: bool,
+    /// Whether each collapsible group starts collapsed.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub collapsed: bool,
     /// Whether the groups are days, whose titles are ISO 8601 dates that the renderer shows in the
     /// panel's locale.
     #[serde(default, skip_serializing_if = "components::is_false")]

@@ -159,7 +159,7 @@ func (p *panel) deleteAccount(r *web.Request) *web.Response {
 			}
 		}
 
-		return p.accountDeletion.delete(ctx, user)
+		return inUse(ctx, p.accountDeletion.delete(ctx, user))
 	})
 	if err != nil {
 		return web.Fail(err)

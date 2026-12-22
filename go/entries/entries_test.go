@@ -618,6 +618,49 @@ func TestAnEntrysValueLabelsFromACatalogReadInTheRequestsLocale(t *testing.T) {
 	}
 }
 
+type phase string
+
+func (p phase) Label() string { return strings.ToUpper(string(p)) }
+
+func (p phase) Color() schema.Color {
+	if p == "live" {
+		return schema.ColorSuccess
+	}
+
+	return schema.ColorGray
+}
+
+func (p phase) Icon() schema.Icon {
+	if p == "live" {
+		return schema.IconGlobe
+	}
+
+	return schema.IconPencil
+}
+
+func TestAnEnumsConstantsGiveAnEntryTheirLabelsColorsAndIcons(t *testing.T) {
+	phases := []phase{"draft", "live"}
+	shown := bound(t, func(p *post) *entries.Infolist {
+		return entries.New(
+			entries.NewTextEntry(&p.Slug).EnumLabels(phases...).EnumColors(phases...),
+			entries.NewIconEntry(&p.Title).EnumLabels(phases...).EnumColors(phases...).EnumIcons(phases...),
+		)
+	})
+	labels := `[{"label":"DRAFT","value":"draft"},{"label":"LIVE","value":"live"}]`
+	colors := `[{"color":"gray","value":"draft"},{"color":"success","value":"live"}]`
+	icons := `[{"icon":"pencil","value":"draft"},{"icon":"globe","value":"live"}]`
+	for i, want := range []map[string]string{
+		{"labels": labels, "colors": colors},
+		{"labels": labels, "colors": colors, "icons": icons},
+	} {
+		for prop, value := range want {
+			if got := string(shown.Schema.Components[i].Props[prop]); got != value {
+				t.Errorf("entry %d has the %s %s, want %s", i, prop, got, value)
+			}
+		}
+	}
+}
+
 // The View page loads the desk's count and newest ID into it.
 type desk struct {
 	ID          int64  `json:"id"`

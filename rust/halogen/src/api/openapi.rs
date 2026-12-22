@@ -414,7 +414,7 @@ impl Described<'_> {
     fn delete(&self) -> Operation {
         let mut operation = self.operation("delete", format!("Delete one of the {}", self.slug));
         operation.parameters.push(path_parameter("key", "The record's key."));
-        let refusals = self.over_version(&mut operation, IF_MATCH_WRITE, &[401, 403, 404, 429]);
+        let refusals = self.over_version(&mut operation, IF_MATCH_WRITE, &[401, 403, 404, 409, 429]);
         operation.responses = Some(responses([(204, plain_response("The record is deleted."))], &refusals));
         operation
     }

@@ -83,3 +83,15 @@ func Folding(o *models.Order) *table.Table {
 }
 
 //#endregion tables/grouping/collapsible
+
+//#region tables/grouping/collapsed
+
+// Folded opens the list on its countries alone.
+func Folded(o *models.Order) *table.Table {
+	return table.New(
+		table.NewTextColumn(&o.Number),
+		table.NewTextColumn(&o.Total).Money("USD"),
+	).DefaultGroup(table.NewGroup(&o.ShippingCountry).Collapsed())
+}
+
+//#endregion tables/grouping/collapsed

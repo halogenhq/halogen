@@ -109,7 +109,7 @@ func (f *QuerySelectFilter) Options(options ...form.SelectOption) *QuerySelectFi
 
 // EnumOptions offers values, such as each constant of an enum type,
 // labelled by their Label method, as a SelectFilter's EnumOptions does.
-func (f *QuerySelectFilter) EnumOptions[E form.Labeled[T], T i18n.Words](values ...E) *QuerySelectFilter {
+func (f *QuerySelectFilter) EnumOptions[E i18n.Labeled[T], T i18n.Words](values ...E) *QuerySelectFilter {
 	return f.Options(enumOptions[E, T](values)...)
 }
 
