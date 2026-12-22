@@ -1,6 +1,7 @@
 package comments
 
 import (
+	"slices"
 	"testing"
 
 	"go.laravel.com/laraveltest"
@@ -145,8 +146,13 @@ func TestTheSectionsAccentIsASwatchThatADesignerCopies(t *testing.T) {
 	client := tests.New(t)
 	page := tests.As(t, client, models.RoleEditor).Get("/admin/forge/categories").AssertOK()
 
-	accent := page.Prop[map[string]any]("resource.table.columns.2")
-	if accent["component"] != "ColorColumn" || accent["name"] != "color" || accent["label"] != "Màu nhấn" || accent["copyable"] != true {
+	columns := page.Prop[[]map[string]any]("resource.table.columns")
+	at := slices.IndexFunc(columns, func(column map[string]any) bool { return column["name"] == "color" })
+	if at < 0 {
+		t.Fatal("the list has no accent column")
+	}
+	accent := columns[at]
+	if accent["component"] != "ColorColumn" || accent["label"] != "Màu nhấn" || accent["copyable"] != true {
 		t.Errorf("the accent's column is %v", accent)
 	}
 }

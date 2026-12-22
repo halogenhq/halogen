@@ -35,23 +35,27 @@ async fn a_moderator_changes_a_comments_status_in_its_row(app: Application) -> l
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
     let comment = pending_comment(&post).await?;
 
-    app.halogen()
+    let list = app
+        .halogen()
         .tenant(&forge)
         .index::<CommentResource>()
         .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
-        .equals("resource.table.columns.2.component", "SelectColumn")
-        .equals("resource.table.columns.2.name", "status")
-        .equals(
-            "resource.table.columns.2.options",
-            json!([
-                { "value": "pending", "label": "Pending" },
-                { "value": "approved", "label": "Approved" },
-                { "value": "spam", "label": "Spam" },
-            ]),
-        )
         .missing("records.data.0.$cells.status");
+    let columns = list.prop("resource.table.columns").and_then(Value::as_array);
+    let status = columns
+        .and_then(|columns| columns.iter().find(|column| column["name"] == "status"))
+        .expect("the status column");
+    assert_eq!(status["component"], "SelectColumn");
+    assert_eq!(
+        status["options"],
+        json!([
+            { "value": "pending", "label": "Pending" },
+            { "value": "approved", "label": "Approved" },
+            { "value": "spam", "label": "Spam" },
+        ])
+    );
 
     let version = row_version(&app, &moderator, &comment).await;
     let events = event::fake();

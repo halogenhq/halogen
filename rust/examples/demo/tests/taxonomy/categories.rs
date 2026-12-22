@@ -497,7 +497,7 @@ async fn one_query_draws_each_sections_posts_per_week(app: Application) -> larav
         row["posts_trend_published_at"].clone()
     };
     assert_eq!(drawn("busy"), json!([0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2]));
-    assert_eq!(drawn("emptied"), json!([0; 12]), "a post in the trash isn't drawn");
+    assert_eq!(drawn("emptied"), json!(vec![0; 12]), "a post in the trash isn't drawn");
     assert_eq!(trends.count(), 1);
     Ok(())
 }

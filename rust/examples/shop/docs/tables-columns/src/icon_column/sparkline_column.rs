@@ -4,7 +4,7 @@ pub mod trend {
     use halogen::form::Form;
     use halogen::table::{Table, TextColumn};
 
-    use crate::models::{Customer, CustomerPolicy};
+    use crate::models::{Customer, CustomerPolicy, Order};
 
     #[halogen::resource(model = Customer, policy = CustomerPolicy)]
     impl halogen::ResourceHooks for CustomerResource {
@@ -16,8 +16,6 @@ pub mod trend {
         fn table(table: Table<Customer>) -> Table<Customer> {
             use halogen::table::SparklineColumn;
             use halogen::widgets::Interval;
-
-            use crate::models::Order;
 
             table.columns((
                 TextColumn::new(Customer::name),
