@@ -56,6 +56,25 @@ async fn the_provider_reports_an_issue_and_then_its_opens(app: Application) -> l
 }
 
 #[laravel::test]
+async fn a_report_of_the_wrong_shape_is_refused_by_its_member(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let issue = create!(Issue::factory() { status: IssueStatus::Sent })
+        .recycle(&forge)
+        .await?;
+    let refused = app
+        .halogen()
+        .tenant(&forge)
+        .api(&editor)
+        .scopes([Scope::Write])
+        .post::<DeliveryResource>(json!({ "issue_id": issue.id, "delivered": 480, "opened": 0, "bounced": "five" }))
+        .await;
+    refused.assert_problem(422, "/bounced");
+    refused.assert_dont_see("i32").assert_dont_see("ReportedDelivery");
+    Ok(())
+}
+
+#[laravel::test]
 async fn an_issue_of_the_other_title_takes_no_report_through_this_one(app: Application) -> laravel::Result<()> {
     let (forge, anvil) = (forge().await?, anvil().await?);
     let editor = staff(Role::Editor).await?;

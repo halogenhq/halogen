@@ -524,7 +524,7 @@ func (e exposed) writeBody(body jsontext.Value, takes map[string]any) (map[strin
 	if input := e.exposure().Input; input != nil {
 		filled, err := input(body, e.resource.inputFor)
 		if err != nil {
-			return nil, &web.InputError{Fields: validation.Errors{{Field: "", Messages: []string{"The body isn't the input that this write takes: " + err.Error()}}}}
+			return nil, refusedBody(err)
 		}
 		values = make(map[string]jsontext.Value, len(filled))
 		for name, value := range filled {
@@ -546,6 +546,28 @@ func (e exposed) writeBody(body jsontext.Value, takes map[string]any) (map[strin
 	}
 
 	return values, nil
+}
+
+// refusedBody names the member of a body that an input's type doesn't take, and leaves out the decoder's words, which
+// name the application's types. Another error is the input's function's own.
+func refusedBody(err error) error {
+	if _, ok := errors.AsType[*jsontext.SyntacticError](err); ok {
+		return &web.InputError{Fields: validation.Errors{{Field: "", Messages: []string{"The body isn't the input that this write takes."}}}}
+	}
+	semantic, ok := errors.AsType[*json.SemanticError](err)
+	if !ok {
+		return err
+	}
+	field := strings.Join(slices.Collect(semantic.JSONPointer.Tokens()), ".")
+	message := fmt.Sprintf("`%s` isn't a value that this write takes.", field)
+	switch {
+	case field == "":
+		message = "The body isn't the input that this write takes."
+	case errors.Is(err, json.ErrUnknownName):
+		message = fmt.Sprintf("`%s` isn't a field that this write takes.", field)
+	}
+
+	return &web.InputError{Fields: validation.Errors{{Field: field, Messages: []string{message}}}}
 }
 
 // A program's body is JSON, and an empty one is an empty object.
