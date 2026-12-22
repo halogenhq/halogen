@@ -259,7 +259,9 @@ describe("a host's page that doesn't render", () => {
         const layout = await missingPage('BrokenPage', []);
 
         expect(layout.title).toBe("This page didn't load");
-        expect(layout.description).toBe('The code of BrokenPage failed to load. Reload the page to try again.');
+        expect(layout.description).toBe(
+            'The code of BrokenPage failed to load. Check your connection, then try again.',
+        );
         expect(screen.queryByRole('link', { name: 'Go to Dashboard' })).toBeNull();
         const reload = vi.fn();
         vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, reload });

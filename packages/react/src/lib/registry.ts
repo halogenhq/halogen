@@ -37,6 +37,10 @@ function hostComponentEntry(name: string): HostComponentEntry | undefined {
     return started;
 }
 
+export function forgetFailedComponent(name: string) {
+    if (hostComponents.get(name)?.loaded === null) hostComponents.delete(name);
+}
+
 // A page's resolve waits for it, so that the component renders with the page. The promise settles when the code fails
 // too, and there is none when no asset module registers the name.
 export function loadHostComponent(name: string): Promise<void> | undefined {
