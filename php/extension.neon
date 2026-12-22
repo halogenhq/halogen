@@ -1,0 +1,5 @@
+services:
+    -
+        class: Halogen\PHPStan\ColumnsExtension
+        tags:
+            - phpstan.broker.propertiesClassReflectionExtension

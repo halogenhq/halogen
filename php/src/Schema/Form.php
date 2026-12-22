@@ -1,0 +1,21 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Schema;
+
+final readonly class Form extends WireObject
+{
+    /**
+     * @param  Map<int>  $columns
+     * @param  list<Component>  $components
+     */
+    public function __construct(
+        public Map $columns,
+        public array $components,
+        public FormLocales|Absent $locales = Absent::Property,
+        public bool|Absent $locked = Absent::Property,
+        public Width|Absent $maxWidth = Absent::Property,
+        public bool|Absent $tableOfContents = Absent::Property,
+    ) {}
+}

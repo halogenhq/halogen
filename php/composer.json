@@ -1,0 +1,68 @@
+{
+    "name": "halogenhq/halogen",
+    "description": "Open-source admin panels for Laravel.",
+    "license": "MIT",
+    "type": "library",
+    "homepage": "https://halogenhq.dev",
+    "support": {
+        "docs": "https://halogenhq.dev/docs",
+        "issues": "https://github.com/halogenhq/halogen/issues",
+        "source": "https://github.com/halogenhq/halogen"
+    },
+    "require": {
+        "php": "^8.4",
+        "brick/math": "^1.0",
+        "inertiajs/inertia-laravel": "^3.8",
+        "laravel/framework": "^13.47",
+        "nesbot/carbon": "^3.8.4"
+    },
+    "require-dev": {
+        "larastan/larastan": "3.16.0",
+        "laravel/pint": "1.32.4",
+        "opis/json-schema": "^2.6.3",
+        "orchestra/testbench": "^11.4",
+        "pestphp/pest": "^5.4",
+        "pestphp/pest-plugin-laravel": "^5.0",
+        "phpstan/extension-installer": "^1.4.4",
+        "phpstan/phpstan": "2.4.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Halogen\\": "src/",
+            "Halogen\\React\\": "react/src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Halogen\\React\\Tests\\": "react/tests/",
+            "Halogen\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "icons": "@php scripts/icons.php"
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "config": {
+        "allow-plugins": {
+            "pestphp/pest-plugin": true,
+            "phpstan/extension-installer": true
+        },
+        "sort-packages": true,
+        "platform": {
+            "php": "8.4.1"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Halogen\\HalogenServiceProvider"
+            ]
+        },
+        "phpstan": {
+            "includes": [
+                "extension.neon"
+            ]
+        }
+    }
+}

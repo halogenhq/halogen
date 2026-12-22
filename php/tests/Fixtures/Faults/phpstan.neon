@@ -1,0 +1,10 @@
+includes:
+    - ../../../extension.neon
+
+parameters:
+    level: 5
+    parseModelCastsMethod: true
+    paths:
+        - .
+    databaseMigrationsPath:
+        - %currentWorkingDirectory%/tests/Fixtures/database/migrations

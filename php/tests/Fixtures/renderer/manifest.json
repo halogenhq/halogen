@@ -1,0 +1,7 @@
+{
+    "src/app.js": { "file": "app.js", "isEntry": true, "imports": ["_shell-A1.js"] },
+    "_shell-A1.js": { "file": "assets/shell-A1.js" },
+    "_form-C3.js": { "file": "assets/form-C3.js", "imports": ["_shell-A1.js"] },
+    "src/pages/Auth/Login.js": { "file": "assets/Login-B2.js", "imports": ["_form-C3.js"] },
+    "src/pages/Resources/Index.js": { "file": "assets/Index-D4.js", "imports": ["_form-C3.js", "_shell-A1.js"] }
+}
