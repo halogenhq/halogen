@@ -3,6 +3,7 @@ package accountflows
 import (
 	"cmp"
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"path"
@@ -239,6 +240,9 @@ func (a *Accounts) resend(r *web.Request) *web.Response {
 	}
 	sent, err := a.services.Factors.SendCode(r, a.services.Path, user, answer.Provider)
 	if err != nil {
+		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+			a.services.NotifyThrottled(r, tooMany)
+		}
 		return web.Fail(err)
 	}
 	if !sent {

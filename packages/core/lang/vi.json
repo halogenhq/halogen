@@ -306,7 +306,6 @@
     "auth.multi_factor.challenge.expired": "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.",
     "auth.multi_factor.challenge.required": "Hãy xác nhận chính bạn trước khi tiếp tục.",
     "auth.multi_factor.challenge.code_sent": "Chúng tôi đã gửi cho bạn mã mới qua email.",
-    "auth.multi_factor.challenge.code_throttled.other": "Hãy đợi :count giây trước khi yêu cầu mã mới.",
     "auth.multi_factor.set_up.title": "Thiết lập xác thực nhiều lớp",
     "auth.multi_factor.set_up.description": "Bảng quản trị này yêu cầu thêm một bước ngoài mật khẩu. Hãy bật một cách để tiếp tục.",
     "auth.multi_factor.set_up.continue": "Tiếp tục",

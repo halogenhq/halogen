@@ -2,13 +2,21 @@
 // browsers have the comments' moderation queue open, and a comment that one approves shows the other a
 // "1 updated · Refresh" pill, whose Refresh reloads the queue without the approved comment; and an admin who publishes
 // the contributor's post shows the contributor, who has the panel open, the publish's toast with its link to the post,
-// in the contributor's Vietnamese. Without
-// Reverb the demo's lists poll, which `list-states.spec.ts` covers. The scenario files a pending comment from a reader
-// named for the run, and publishes a draft that it writes for the run.
+// in the contributor's Vietnamese. An author's list, which holds their own posts alone, refreshes on a colleague's post
+// and never shows it. A reader's comment, which the website saves outside the panel, raises the sidebar's Comments badge
+// on a page without a poll. Without Reverb the demo's lists poll, which `list-states.spec.ts` covers. The scenarios file
+// pending comments from readers named for the run, and write posts for the run, one of which they publish.
 import type { Browser, Page } from '@playwright/test';
 
 import { newsroom } from './forge';
-import { expect, openDashboard, records, type Role, sessionFile, test, toast } from './support';
+import { expect, navigation, openDashboard, records, type Role, sessionFile, test, toast } from './support';
+
+/** The number on the sidebar's Comments badge, which counts the pending comments. */
+const badge = async (page: Page) => {
+    const link = page.getByRole('link', { name: 'Comments', exact: true });
+    const item = navigation(page).getByRole('listitem').filter({ has: link });
+    return Number((await item.innerText()).match(/\d+/)?.[0]);
+};
 
 const rows = (page: Page) => records(page.getByRole('table', { name: 'Comments' }));
 
@@ -62,6 +70,69 @@ test('a change in one browser shows in the lists of the others', async ({ browse
     await refresh.click();
     await expect(rows(second).filter({ hasText: reader }), 'the refresh shows the queue without it').toHaveCount(0);
     await expect(refresh).toHaveCount(0);
+});
+
+/** Writes a draft titled `title` and leaves the page on its edit form. */
+async function writeDraft(page: Page, title: string) {
+    await page.goto('/admin/forge/posts/create');
+    await page.getByRole('textbox', { name: 'Title', exact: true }).fill(title);
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
+}
+
+test("a live refresh keeps a colleague's post out of an author's list", async ({ browser, run }) => {
+    const [admin, writing, reading] = await Promise.all([
+        staffPage(browser),
+        staffPage(browser, 'author'),
+        staffPage(browser, 'author'),
+    ]);
+    await writeDraft(writing, `An author's first ${run}`);
+    await listen(
+        reading,
+        `/admin/forge/posts?search=${encodeURIComponent(run)}`,
+        /^private-halogen\.admin\.[^.]+\.posts$/,
+    );
+    const posts = records(reading.getByRole('table', { name: 'Posts', exact: true }));
+    await expect(posts).toHaveCount(1);
+
+    await writeDraft(admin, `A colleague's ${run}`);
+    await writeDraft(writing, `An author's second ${run}`);
+    await reading.getByRole('button', { name: /2 updated · Refresh/ }).click();
+
+    await expect(posts, 'the refresh shows the two posts of the author').toHaveCount(2);
+    await expect(posts.filter({ hasText: `An author's second ${run}` })).toHaveCount(1);
+    await expect(reading.getByText(`A colleague's ${run}`)).toHaveCount(0);
+});
+
+test("a reader's comment raises the Comments badge on a page without a poll", async ({ browser, page, run }) => {
+    const [moderator, colleague] = await Promise.all([staffPage(browser), staffPage(browser)]);
+    await colleague.goto('/admin/forge/posts?search=React%2019%20in%20practice');
+    const post = colleague
+        .getByRole('table', { name: 'Posts', exact: true })
+        .getByRole('link', { name: 'React 19 in practice', exact: true });
+    const id = (await post.getAttribute('href'))!.match(/\/posts\/(\d+)/)![1];
+    await listen(moderator, '/admin/forge/tags', /^private-comments\.forge$/);
+    await expect.poll(() => badge(moderator), 'the badge shows').toBeGreaterThan(0);
+    const pending = await badge(moderator);
+
+    await page.goto('/');
+    const status = await page.evaluate(
+        async ([url, author]) => {
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json', accept: 'application/json' },
+                body: JSON.stringify({
+                    author_name: author,
+                    author_email: 'reader@example.net',
+                    body: 'Does it hold?',
+                }),
+            });
+            return response.status;
+        },
+        [`/posts/${id}/comments`, `Website reader ${run}`],
+    );
+    expect(status, 'the website takes the comment').toBe(201);
+    await expect.poll(() => badge(moderator), 'the badge counts it').toBe(pending + 1);
 });
 
 test("a publish shows the post's author a toast", async ({ browser, run }) => {

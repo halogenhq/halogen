@@ -477,15 +477,16 @@ async fn a_third_emailed_code_in_a_minute_waits(app: Application) -> laravel::Re
     let author = emailed_author().await?;
     let login = log_in(&app, &author).await;
     app.get(CHALLENGE).with_cookies_from(&login).await.assert_ok();
-    for _ in 0..2 {
+    let ask_again = async || {
         app.post(format!("{CHALLENGE}/codes"))
             .with_cookies_from(&login)
             .json(json!({ "provider": "email" }))
             .from(CHALLENGE)
             .await
-            .assert_redirect_to(CHALLENGE);
-    }
-    // The opening's code and the first new one; the third waits, and the last code still passes.
+    };
+    ask_again().await.assert_redirect_to(CHALLENGE);
+    ask_again().await.assert_status(429).assert_header("retry-after", "30");
+    // The opening's code and the first new one went out, and the last still passes.
     mail.assert_queued_times::<EmailAuthenticationCode>(2);
     let code = mail.email_authentication_code(&author);
     answer(&app, &login, json!({ "provider": "email", "code": code }))

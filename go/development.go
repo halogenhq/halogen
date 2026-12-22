@@ -105,6 +105,9 @@ func (p *panel) describeResource(ctx context.Context, slug string) (development.
 		return development.Description{}, err
 	}
 	pg := &resourcePages{panel: p, resource: resource}
+	if described.JSONSchemas, err = pg.developmentInputs(ctx, described.Schema); err != nil {
+		return development.Description{}, err
+	}
 	for place, into := range map[actionPlace]*[]schema.ActionItem{
 		placeIndexHeader:  &described.HeaderActions.Index,
 		placeCreateHeader: &described.HeaderActions.Create,
@@ -326,6 +329,44 @@ func (r *resource) developmentSchema(ctx context.Context) (schema.Resource, erro
 	}
 
 	return declared, nil
+}
+
+// developmentInputs are the JSON Schemas of what the resource takes, as declared shows its form and filters.
+func (pg *resourcePages) developmentInputs(ctx context.Context, declared schema.Resource) (development.JSONSchemas, error) {
+	res := pg.resource
+	everyone := func([]bind.Input) (bind.Access, error) { return bind.Access{}, nil }
+	schemas := development.JSONSchemas{Actions: map[string]map[string]any{}, BulkActions: map[string]map[string]any{}}
+	if res.hasPages() {
+		props := fieldProps(declared.Form.Components)
+		create, _ := writeSchemaOf(res.resolved.inputs, props, bind.Access{}, nil, schema.OperationCreate)
+		update, _ := writeSchemaOf(res.resolved.inputs, props, bind.Access{}, nil, schema.OperationEdit)
+		schemas.Create, schemas.Update = create.document(), update.document()
+	} else {
+		schemas.Create, schemas.Update = res.inputWriteSchema().document(), res.inputWriteSchema().document()
+	}
+	var err error
+	if schemas.Filters, err = (exposed{panel: pg.panel, resource: res}).filterSchemas(res.listIn(ctx), declared.Table.Filters, everyone); err != nil {
+		return schemas, err
+	}
+	for _, place := range []actionPlace{placeRecord, placeIndexHeader, placeCreateHeader, placeEditHeader, placeViewHeader, placeToolbar} {
+		for _, action := range bind.Actions(pg.placed(place)) {
+			modal, err := bind.Adjust(ctx, forEveryone(action.Adjustments), schema.Form{Components: action.Schema.Schema})
+			if err != nil {
+				return schemas, err
+			}
+			input, _ := writeSchemaOf(action.Inputs, fieldProps(modal.Components), bind.Access{}, nil, schema.OperationCreate)
+			if len(input.properties) == 0 {
+				continue
+			}
+			into := schemas.Actions
+			if action.Kind == bind.ActionBulk {
+				into = schemas.BulkActions
+			}
+			into[action.Schema.Name] = input.document()
+		}
+	}
+
+	return schemas, nil
 }
 
 func forEveryone(adjustments []bind.Adjustment) []bind.Adjustment {
