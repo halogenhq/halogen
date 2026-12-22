@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/lang"
 	"go.laravel.com/queue"
 	"go.laravel.com/web"
 	"go.laravel.com/workflow"
@@ -21,8 +22,7 @@ import (
 	"halogenhq.dev/halogen/internal/names"
 )
 
-// Where a run started, with its request's time zone and formatting locale. Laravel's queue and workflows carry the
-// language themselves.
+// A run's jobs, callbacks and workflow steps write their messages in the locale of the request that started it.
 type origin struct {
 	Panel            string `json:"panel"`
 	Tenant           string `json:"tenant,omitzero"`
@@ -32,6 +32,7 @@ type origin struct {
 	Record           string `json:"record,omitzero"`
 	Relation         string `json:"relation,omitzero"`
 	Owner            string `json:"owner"`
+	Locale           string `json:"locale,omitzero"`
 	Timezone         string `json:"timezone,omitzero"`
 	FormattingLocale string `json:"formattingLocale,omitzero"`
 }
@@ -41,6 +42,7 @@ func originOf(ctx context.Context, p *panel, slug string) origin {
 		Panel:            p.id,
 		Resource:         slug,
 		Owner:            auth.ID(ctx),
+		Locale:           i18n.Locale(ctx),
 		Timezone:         i18n.Timezone(ctx).String(),
 		FormattingLocale: i18n.FormattingLocale(ctx),
 	}
@@ -72,9 +74,9 @@ func (r *resource) listOrigin(req *web.Request, p *panel) origin {
 	return at
 }
 
-// Two requests of one place may differ in how they write a date and a number.
-func (o origin) withoutFormats() origin {
-	o.Timezone, o.FormattingLocale = "", ""
+// Two requests of one place may differ in their locale.
+func (o origin) withoutLocale() origin {
+	o.Locale, o.Timezone, o.FormattingLocale = "", "", ""
 
 	return o
 }
@@ -158,6 +160,7 @@ func (o origin) routeParams(params ...any) []any {
 }
 
 func (o origin) enter(ctx context.Context) context.Context {
+	ctx = lang.WithLocale(ctx, o.Locale)
 	if zone, err := i18n.LoadZone(o.Timezone); err == nil {
 		ctx = i18n.WithTimezone(ctx, zone)
 	}
@@ -186,8 +189,7 @@ func restoreRequest(ctx context.Context, at origin, user auth.Authenticatable) (
 	req.SetPathValue("record", at.Record)
 	req.SetPathValue("parent", at.Parent)
 	resolved := at.enter(req)
-	// No request started it, so the user's own settings count.
-	if at.Timezone == "" {
+	if at.Locale == "" {
 		if resolved, err = p.languages.resolve(req, user); err != nil {
 			return nil, nil, err
 		}

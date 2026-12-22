@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/lang"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/development"
@@ -40,21 +39,18 @@ func (p *panel) development() development.Panel {
 	}
 }
 
+// The panel's own locale: its LocaleFunc reads a request.
 func (p *panel) developmentOrigin() origin {
 	return origin{
 		Panel:            p.id,
+		Locale:           p.languages.panelLocale,
 		Timezone:         p.languages.zone.String(),
 		FormattingLocale: p.languages.formattingLocale,
 	}
 }
 
-// The panel's own locale: its LocaleFunc reads a request.
-func (p *panel) inOwnLocale(ctx context.Context) context.Context {
-	return lang.WithLocale(ctx, p.languages.panelLocale)
-}
-
 func (p *panel) developing(ctx context.Context) context.Context {
-	ctx = p.languages.carry(p.developmentOrigin().enter(p.inOwnLocale(ctx)))
+	ctx = p.languages.carry(p.developmentOrigin().enter(ctx))
 
 	return context.WithValue(p.forms(ctx, ""), panelKey{}, p)
 }
@@ -153,7 +149,7 @@ func (p *panel) pageSchema(ctx context.Context, slug, page, key string) (develop
 	if user == nil {
 		return refused("The panel `%s` has no user with the key `%s`.", p.id, key)
 	}
-	_, req, err := restoreRequest(p.inOwnLocale(ctx), p.developmentOrigin(), user)
+	_, req, err := restoreRequest(ctx, p.developmentOrigin(), user)
 	if err != nil {
 		return development.PageSchema{}, err
 	}
