@@ -59,6 +59,7 @@ const HeaderTooltip = lazyExport(
 // A grouped list's group rows load with the first list that has groups.
 const DataTableGroupRow = lazyExport(() => import('@/components/table/data-table-group-row'), 'DataTableGroupRow');
 // The rows of summaries load with the first list whose columns summarize their values.
+const GroupSummary = lazyExport(() => import('@/components/table/data-table-summary'), 'GroupSummary');
 const DataTableSummary = lazyExport(() => import('@/components/table/data-table-summary'), 'DataTableSummary');
 const DataTableSummaryRow = lazyExport(() => import('@/components/table/data-table-summary'), 'DataTableSummaryRow');
 // The rows that move, with the drag and drop, load once the user turns reordering on.
@@ -186,9 +187,20 @@ export function DataTableGrid({
         },
     }));
     // A summary row with no column of its own in view would show its heading alone.
-    const summarizes = summaryCells.some((cell) => summarizers(schemaColumns.get(cell.id)).length > 0);
+    const summarized = pinnedOrder
+        .map((column) => schemaColumns.get(column.id))
+        .filter((column) => column !== undefined && summarizers(column).length > 0) as Column[];
+    const summed = (group: RecordGroup | null) =>
+        summarized.length > 0 && !!group?.summaries && Object.keys(group.summaries).length > 0 && !isCollapsed(group);
+    // A single column's summary fits the group's heading, so the group needs no row for it.
+    const headingSummary = (group: RecordGroup) =>
+        summarized.length === 1 && summed(group) ? (
+            <Suspense failed={null}>
+                <GroupSummary columns={summarized} values={group.summaries as ColumnSummaries} />
+            </Suspense>
+        ) : null;
     const groupSummaries = (group: RecordGroup | null) =>
-        summarizes && group?.summaries && Object.keys(group.summaries).length > 0 && !isCollapsed(group) ? (
+        summarized.length > 1 && group && summed(group) ? (
             <Suspense failed={null}>
                 <DataTableSummaryRow
                     cells={summaryCells}
@@ -288,7 +300,11 @@ export function DataTableGrid({
                                 }
                                 failed={<PlainGroupRow columns={columns.length} title={groupProps(run.group).title} />}
                             >
-                                <DataTableGroupRow columns={columns.length} {...groupProps(run.group)} />
+                                <DataTableGroupRow
+                                    columns={columns.length}
+                                    summary={headingSummary(run.group)}
+                                    {...groupProps(run.group)}
+                                />
                             </Suspense>
                         )}
                         {!isCollapsed(run.group) &&
@@ -400,7 +416,7 @@ export function DataTableGrid({
                 ) : (
                     recordRows
                 )}
-                {summarizes && table.getRowModel().rows.length > 0 && (
+                {summarized.length > 0 && table.getRowModel().rows.length > 0 && (
                     <Summary cells={summaryCells} schemaColumns={schemaColumns} label={resource.pluralModelLabel} />
                 )}
             </Table>

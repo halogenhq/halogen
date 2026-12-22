@@ -1760,6 +1760,36 @@ describe('editable cells', () => {
     const featured = { ...column('featured', 'Featured'), component: 'ToggleColumn' };
     const rows = {
         ...records,
+describe('the summaries of a group', () => {
+    const summed = (name: string, label: string) => ({ ...column(name, label), summarizers: [{ kind: 'count' }] });
+    const renderGroups = async (columns: unknown[], summaries: object) => {
+        renderTable(
+            undefined,
+            { columns } as Partial<Resource['table']>,
+            {
+                groups: [{ key: 'draft', title: 'Draft', start: 0, count: 2, summaries }],
+                query: { ...query, group: { name: 'status', descending: false } },
+            } as Partial<ComponentProps<typeof DataTable>>,
+        );
+        await act(() => vi.dynamicImportSettled());
+        return screen.getByText('Draft', { selector: '[data-group-row] *' }).closest('tr')!;
+    };
+
+    it("end the group's heading when a single column sums up, and take a row of their own otherwise", async () => {
+        const heading = await renderGroups([summed('title', 'Title')], { title: { count: 2 } });
+        expect(within(heading).getByRole('definition').textContent).toBe('2');
+        expect(screen.queryByRole('rowheader', { name: 'Draft' })).toBeNull();
+        cleanup();
+
+        const plain = await renderGroups([column('id', 'ID'), summed('title', 'Title'), summed('status', 'Status')], {
+            title: { count: 2 },
+            status: { count: 2 },
+        });
+        expect(within(plain).queryByRole('definition')).toBeNull();
+        expect(screen.getByRole('rowheader', { name: 'Draft' })).toBeTruthy();
+    });
+});
+
         data: [
             { id: 1, title: 'Rust in production', featured: false },
             { id: 2, title: 'Draft: async traits', featured: false, $cells: { featured: { disabled: true } } },
