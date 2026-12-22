@@ -13,7 +13,7 @@ use std::process::ExitCode;
 
 use app::models::User;
 use app::policies::AdminPolicy;
-use halogen::action::Actions;
+use halogen::action::{Actions, BulkActions};
 use halogen::form::Form;
 use halogen::macro_support::FormSpec;
 use halogen::testing::prelude::*;
@@ -25,7 +25,7 @@ use libtest_mimic::{Arguments, Trial};
 use serde_json::{Map, Value, json};
 
 /// What a scene's test compares with the frozen scene, by its key there.
-type Parts = Map<String, Value>;
+pub type Parts = Map<String, Value>;
 
 type PageRequest = Box<dyn FnOnce(&Value) -> Result<Parts, String> + Send>;
 
@@ -91,6 +91,28 @@ where
 {
     built([(
         "actions",
+        serde_json::to_value(actions.to_schema()).unwrap(),
+    )])
+}
+
+/// An action's sample that a list draws: the actions of its rows.
+pub fn row_scene<R>(actions: Actions<R>) -> Scene
+where
+    R: ModelResource + Resource<User> + Default,
+{
+    built([(
+        "recordActions",
+        serde_json::to_value(actions.to_schema()).unwrap(),
+    )])
+}
+
+/// A bulk action's sample: the actions of its list's toolbar.
+pub fn bulk_scene<R>(actions: BulkActions<R>) -> Scene
+where
+    R: ModelResource + Resource<User> + Default,
+{
+    built([(
+        "toolbarActions",
         serde_json::to_value(actions.to_schema()).unwrap(),
     )])
 }
@@ -225,11 +247,12 @@ where
     Ok(parts)
 }
 
-/// Where a part sits in a frozen scene: a list's table in its resource, every other part
-/// under its own key.
+/// Where a part sits in a frozen scene: a list's table in its resource, the actions of its
+/// rows and its toolbar in that table, every other part under its own key.
 fn pointer(part: &str) -> String {
     match part {
         "table" => "/resource/table".to_owned(),
+        "recordActions" | "toolbarActions" => format!("/resource/table/{part}"),
         part => format!("/{part}"),
     }
 }

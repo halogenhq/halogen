@@ -105,10 +105,12 @@ func (s *StockAlerts) Register(panel *halogen.Panel[models.User]) {
 		AuthenticatedRoutes(func(route *routing.Router) {
 			route.Get("/stock-alerts/low-stock", lowStock).Name("stock-alerts.low-stock")
 		}).
+		//#region extending/build-a-plugin/reorder-component
 		AssetModules(halogen.NewEmbeddedAssetModule(halogen.CustomElements{}, "stock-alerts", stockAlertsBundle, "stock-alerts.js").
 			Components("StockAlertsNotice", "StockAlertsReorderPoint").
 			Stylesheets("stock-alerts.css").
 			Schema(1))
+	//#endregion extending/build-a-plugin/reorder-component
 }
 
 // NoticeProps is what the StockAlertsNotice element receives as props,

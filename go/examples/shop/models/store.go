@@ -49,3 +49,24 @@ func (u *User) CanAccessTenant(ctx context.Context, store *Store) (bool, error) 
 }
 
 //#endregion users-and-access/tenancy/set-up-1
+
+//#region users-and-access/tenancy/default-tenant
+
+// DefaultTenant opens the panel on the oldest of the user's stores.
+func (u *User) DefaultTenant(ctx context.Context) (*Store, error) {
+	stores, err := u.stores().OrderBy("created_at").OrderBy("id").Limit(1).Get(ctx)
+	if err != nil || len(stores) == 0 {
+		return nil, err
+	}
+
+	return &stores[0], nil
+}
+
+//#endregion users-and-access/tenancy/default-tenant
+
+//#region users-and-access/tenant-pages/current-tenant-label
+
+// CurrentTenantLabel is the line above the store's name in the menu.
+func (Store) CurrentTenantLabel(context.Context) string { return "Current store" }
+
+//#endregion users-and-access/tenant-pages/current-tenant-label
