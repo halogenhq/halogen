@@ -8986,7 +8986,7 @@ export type Tab = Visibility & {
     children: Component[];
     /**
      * The columns that the tab lays its components out in. Without them, it lays them out in its
-     * form's.
+     * form's or infolist's.
      */
     columns?: ResponsiveCount;
     /**
@@ -9060,7 +9060,7 @@ export type Step = Visibility & {
     children: Component[];
     /**
      * The columns that the step lays its components out in. Without them, it lays them out in its
-     * form's.
+     * form's or infolist's.
      */
     columns?: ResponsiveCount;
     /**

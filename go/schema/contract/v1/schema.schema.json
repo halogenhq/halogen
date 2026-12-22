@@ -9589,7 +9589,7 @@
                         },
                         "columns": {
                             "$ref": "#/$defs/ResponsiveCount",
-                            "description": "The columns that the step lays its components out in. Without them, it lays them out in its\nform's."
+                            "description": "The columns that the step lays its components out in. Without them, it lays them out in its\nform's or infolist's."
                         },
                         "description": {
                             "description": "The text under the step's name.",
@@ -9707,7 +9707,7 @@
                         },
                         "columns": {
                             "$ref": "#/$defs/ResponsiveCount",
-                            "description": "The columns that the tab lays its components out in. Without them, it lays them out in its\nform's."
+                            "description": "The columns that the tab lays its components out in. Without them, it lays them out in its\nform's or infolist's."
                         },
                         "icon": {
                             "$ref": "./icons.schema.json#/$defs/Icon",

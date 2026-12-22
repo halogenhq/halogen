@@ -136,6 +136,39 @@ describe('InfolistRenderer', () => {
         expect(card.querySelector('[data-slot="section-body"] .rounded-lg.border')).toBeNull();
     });
 
+    it('lays a section and a tab out in their own columns, and in the infolist’s without them', () => {
+        const laid: Infolist = {
+            columns: { default: 1, md: 2 },
+            components: [
+                {
+                    component: 'Section',
+                    heading: 'Publishing',
+                    columns: { default: 1, md: 3 },
+                    children: [entry('stage', 'Stage')],
+                },
+                { component: 'Section', heading: 'Text', children: [entry('title', 'Title')] },
+                {
+                    component: 'Tabs',
+                    children: [
+                        {
+                            component: 'Tab',
+                            key: 'more',
+                            label: 'More',
+                            columns: { default: 4 },
+                            children: [entry('slug', 'Slug')],
+                        },
+                    ],
+                },
+            ] as Component[],
+        };
+        render(<InfolistRenderer infolist={laid} record={{}} entryUrls={{}} />);
+        const grid = (name: string) =>
+            screen.getByRole('group', { name }).closest<HTMLElement>('[data-slot="grid"]')!.style;
+        expect(grid('Stage').getPropertyValue('--grid-columns-md')).toBe('repeat(3, minmax(0, 1fr))');
+        expect(grid('Title').getPropertyValue('--grid-columns-md')).toBe('repeat(2, minmax(0, 1fr))');
+        expect(grid('Slug').getPropertyValue('--grid-columns')).toBe('repeat(4, minmax(0, 1fr))');
+    });
+
     it('leaves no entry loose on a page: the entries that no section holds share a card (U7)', () => {
         const record = { title: 'Hello', slug: 'hello' };
         render(<InfolistRenderer infolist={infolist} record={record} entryUrls={{}} fillsPage />);
