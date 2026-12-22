@@ -222,6 +222,9 @@ function FormPage({ scene }: { scene: FormScene }) {
 const POPUP_ROOM = 304;
 const POPUP_MARGIN = 24;
 
+// What a popup as tall as the window gets, such as a slide-over: one that followed it would grow for ever.
+const WINDOW_TALL = 480;
+
 const POPUP = ['listbox', 'menu', 'dialog', 'alertdialog'].map((role) => `[role="${role}"]`).join();
 
 function enabledButton(name: string) {
@@ -249,6 +252,11 @@ function Opened({ field, press = [], children }: { field?: string; press?: strin
         let popup: HTMLElement | undefined;
         const resizes = new ResizeObserver(() => {
             if (!control || !popup) return;
+            if (popup.offsetHeight >= innerHeight) {
+                setHeight(WINDOW_TALL);
+                setOpened(true);
+                return;
+            }
             const top = box.current!.getBoundingClientRect().top;
             // Its offsets, as its box grows while it enters.
             const bottom = popup.offsetTop + popup.offsetHeight + POPUP_MARGIN;
