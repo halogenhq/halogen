@@ -3,7 +3,6 @@ use std::marker::PhantomData;
 use super::actions::{Entry, assert_new};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use super::{Action, Definition, RecordAction, UrlAction};
-use crate::Width;
 use crate::panel::AbilityList;
 use crate::resource::ModelResource;
 use crate::schema::{self, DropdownPlacement};

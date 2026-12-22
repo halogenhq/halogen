@@ -252,11 +252,6 @@ impl BootChecks {
         self.problems.push(problem);
     }
 
-    /// The ID of the plugin whose `register` runs, or `None` for the host's builder.
-    pub(crate) fn plugin(&self) -> Option<&'static str> {
-        self.plugin.as_ref().map(|plugin| plugin.id)
-    }
-
     // A security setting that a plugin turned off would weaken every host that installs it, set or not.
     pub(crate) fn host_only(&mut self, setting: &'static str) {
         if self.plugin.is_some() {

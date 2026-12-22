@@ -8,11 +8,10 @@ use serde_json::{Map, Value};
 use super::repeater::{ItemForm, ItemKind, Items, ItemsAre, MAX_ITEMS_FOR_PROCESSING, check_item_form};
 use crate::action::Input;
 use crate::form::with_attribute;
-use crate::form::{Field, FieldAccess, Form, FormSpec, FormValue, Operation, Responsive, RuleKind, Width, field};
+use crate::form::{Field, FieldAccess, Form, FormSpec, FormValue, Operation, RuleKind, field};
 use crate::i18n::Label;
 use crate::model_column::ModelColumn;
 use crate::resource::BoxFuture;
-use crate::schema::Alignment;
 use crate::{Icon, schema};
 
 /// A list of blocks of several types, each filling the form of its type, bound to a `Json<Vec<E>>`

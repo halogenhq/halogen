@@ -22,7 +22,7 @@ use crate::panel_id::PanelKey;
 use crate::records::{ActionTarget, ExposedAction};
 use crate::resource::{BoxFuture, PageHeader};
 use crate::schema::{self, DropdownPlacement};
-use crate::{PanelId, PolicyAbility, Width};
+use crate::{PanelId, PolicyAbility};
 
 /// An action in the header of the page `P`, a schema [`Page`](crate::Page) or a
 /// [`CustomPage`](crate::custom::CustomPage), such as sending a test email from a settings page. It

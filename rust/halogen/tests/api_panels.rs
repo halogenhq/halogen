@@ -65,10 +65,7 @@ impl halogen::ResourceHooks for BookResource {
     fn form(form: Form<Book>) -> Form<Book> {
         form.components((
             TextInput::new(Book::isbn).required(),
-            TextInput::new(Book::title)
-                .label(BookWords::Title)
-                .required()
-                .max_length(200),
+            TextInput::new(Book::title).required().max_length(200),
         ))
     }
 

@@ -1,5 +1,4 @@
 use std::marker::PhantomData;
-use std::sync::Arc;
 
 use laravel::time::civil;
 use laravel::validation::{self, InputValue, Message, Rule, RuleError, ValidationRule};

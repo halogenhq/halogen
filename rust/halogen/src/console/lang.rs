@@ -47,9 +47,12 @@ pub(super) async fn lang(
 
 fn add(translations: &mut Map<String, Value>, categories: &[&str]) {
     for (text, is_counted) in i18n::english_texts() {
-        translations.entry(text).or_insert_with(|| match is_counted {
-            true => categories.iter().map(|category| (*category, "")).collect(),
-            false => "".into(),
+        translations.entry(text).or_insert_with(|| {
+            if is_counted {
+                categories.iter().map(|category| (*category, "")).collect()
+            } else {
+                "".into()
+            }
         });
     }
 }
