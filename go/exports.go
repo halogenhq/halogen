@@ -434,7 +434,7 @@ func (r *resource) streamExport(p *panel, req *web.Request) *web.Response {
 	switch {
 	case err != nil:
 		return web.Fail(err)
-	case !ok || pending.Origin.withoutLocale() != r.listOrigin(req, p).withoutLocale():
+	case !ok || pending.Origin.withoutFormats() != r.listOrigin(req, p).withoutFormats():
 		return web.Abort(http.StatusNotFound)
 	}
 	if err := claimOnce(req, key, exportStreamLifetime); err != nil {
