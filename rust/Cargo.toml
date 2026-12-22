@@ -10,7 +10,7 @@ repository = "https://github.com/halogenhq/halogen-tags"
 homepage = "https://halogenhq.dev/plugins/tags"
 keywords = ["halogen", "halogen-plugin", "tags"]
 categories = ["web-programming"]
-# What the crate publishes: its sources, the element's bundle in `dist`, its catalog in `lang`, `resources` with the
+# What the crate publishes: its sources, the element's bundle in `dist`, its translations in `lang`, `resources` with the
 # element's props schema, and the migrations in `database` with `build.rs`, which watches them. `cargo package --list`
 # shows them.
 include = ["/src", "/dist", "/lang", "/resources", "/database", "/build.rs", "/README.md", "/LICENSE"]

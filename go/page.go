@@ -8,6 +8,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/model"
 	"go.laravel.com/str"
 	"go.laravel.com/validation"
@@ -42,20 +43,18 @@ type Page struct {
 // {panel}/topic-tags and named "topic tags" unless its setters say
 // otherwise.
 func NewPage(tagType string) *Page {
-	words := map[string]string{"type": tagType}
-
 	return &Page{
 		tagType:          &tagType,
 		slug:             str.Kebab(tagType) + "-tags",
-		modelLabel:       Catalog.LabelWith(textTypeTag, words),
-		pluralModelLabel: Catalog.LabelWith(textTypeTags, words),
+		modelLabel:       i18n.LabelWith(":type tag", "type", tagType),
+		pluralModelLabel: i18n.LabelWith(":type tags", "type", tagType),
 	}
 }
 
 // NewUntypedPage returns the page of the tags without a type, at
 // {panel}/tags.
 func NewUntypedPage() *Page {
-	return &Page{slug: "tags", modelLabel: Catalog.Label(textTag), pluralModelLabel: Catalog.Label(textTags)}
+	return &Page{slug: "tags", modelLabel: i18n.LabelOf("tag"), pluralModelLabel: i18n.LabelOf("tags")}
 }
 
 // Slug sets the page's URL segment in place of {type}-tags, one segment in
@@ -137,8 +136,8 @@ func resourceOf[U User](p *Page, shared bool) *halogen.Resource[spatie.Tag, U] {
 			return table.New(
 				table.NewComputedTextColumn("name", func(ctx context.Context, tag *spatie.Tag) string {
 					return nameOf(*tag, i18n.Locale(ctx))
-				}).Label(Catalog.Label(textNameColumn)),
-				table.NewLoadedTextColumn("records", tagKey, carried).Label(Catalog.Label(textRecordsColumn)),
+				}).Label("Name"),
+				table.NewLoadedTextColumn("records", tagKey, carried).Label("Records"),
 			).
 				SearchFunc(func(ctx context.Context, query *model.Builder[spatie.Tag], _ *U, search string) *model.Builder[spatie.Tag] {
 					return query.WhereContains("name->"+i18n.Locale(ctx), search)
@@ -161,11 +160,11 @@ func manages[U User](ctx context.Context, user *U) error {
 		return nil
 	}
 
-	return auth.Deny(Catalog.Message(ctx, textCantManage))
+	return auth.Deny(lang.Get(ctx, "You can't manage the tags."))
 }
 
 func nobody[U User](ctx context.Context, _ *U) error {
-	return auth.Deny(Catalog.Message(ctx, textCantWrite))
+	return auth.Deny(lang.Get(ctx, "A field creates the tags, and the page renames them."))
 }
 
 func tagKey(tag *spatie.Tag) int64 { return tag.ID }
@@ -203,11 +202,11 @@ type RenameTagInput struct {
 // Definition opens the modal on the tag's names, with a row for the reader's
 // language.
 func (RenameTag[U]) Definition(d *action.Definition[spatie.Tag, RenameTagInput]) *action.Definition[spatie.Tag, RenameTagInput] {
-	return d.Label(Catalog.Label(textRename)).Icon(schema.IconLanguages).
+	return d.Label("Rename").Icon(schema.IconLanguages).
 		Schema(func(p *RenameTagInput) []form.Component {
-			return []form.Component{form.NewKeyValue(&p.Names).Label(Catalog.Label(textNames)).
-				KeyLabel(Catalog.Label(textLanguage)).ValueLabel(Catalog.Label(textName)).
-				KeyPlaceholder(Catalog.Label(textLanguagePlaceholder)).WithoutDeleting().WithoutEditingKeys()}
+			return []form.Component{form.NewKeyValue(&p.Names).Label("Names").
+				KeyLabel("Language").ValueLabel("Name").
+				KeyPlaceholder("vi").WithoutDeleting().WithoutEditingKeys()}
 		}).
 		FillFunc(func(ctx context.Context, tag *spatie.Tag) (RenameTagInput, error) {
 			names := maps.Clone(tag.Name.V)
@@ -219,9 +218,9 @@ func (RenameTag[U]) Definition(d *action.Definition[spatie.Tag, RenameTagInput])
 			}
 			return RenameTagInput{Names: db.JSON[map[string]string]{V: names}}, nil
 		}).
-		ModalHeading(Catalog.Label(textRenameHeading)).
-		ModalDescription(Catalog.Label(textRenameDescription)).
-		ModalSubmitActionLabel(Catalog.Label(textRename))
+		ModalHeading("Rename the tag").
+		ModalDescription("Name it in each language that its readers use. A blank name keeps the one it has.").
+		ModalSubmitActionLabel("Rename")
 }
 
 // Authorize lets the users whom User.CanManageTags lets.
@@ -239,7 +238,7 @@ func (RenameTag[U]) Handle(ctx context.Context, tag *spatie.Tag, _ *U, input Ren
 			continue
 		}
 		if !locales.MatchString(locale) {
-			invalid.Add("names", Catalog.MessageWith(ctx, textNotALanguage, map[string]string{"language": locale}))
+			invalid.Add("names", lang.Get(ctx, "`:language` isn't a language tag, such as `en` or `pt-BR`.", "language", locale))
 			continue
 		}
 		taken, err := spatie.From(ctx).Matching([]string{name}, spatie.Selection{Type: tag.Type, Locale: locale}).
@@ -248,7 +247,7 @@ func (RenameTag[U]) Handle(ctx context.Context, tag *spatie.Tag, _ *U, input Ren
 			return nil, err
 		}
 		if taken {
-			invalid.Add("names", Catalog.MessageWith(ctx, textNameTaken, map[string]string{"name": name, "language": locale}))
+			invalid.Add("names", lang.Get(ctx, "Another tag of this type is named :name in `:language`.", "name", name, "language", locale))
 			continue
 		}
 		renamed[locale] = name
@@ -256,7 +255,7 @@ func (RenameTag[U]) Handle(ctx context.Context, tag *spatie.Tag, _ *U, input Ren
 	if len(invalid) > 0 {
 		return nil, &web.InputError{Fields: invalid}
 	}
-	done := action.Success(Catalog.Message(ctx, textRenamed))
+	done := action.Success(lang.Get(ctx, "Tag renamed."))
 	if len(renamed) == 0 {
 		return done, nil
 	}

@@ -7,18 +7,17 @@
 
 use halogen::entries::Infolist;
 use halogen::form::{Form, TextInput};
-use halogen::i18n::Catalog;
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::testing::{assert_custom_props, assert_plugin_conforms, plugin_app};
 use halogen::{Cluster, HasTenants, Panel, PanelUser, Tenant, any_user};
 use halogen_react::React;
-use halogen_tags::TagsText;
 use halogen_tags::{CheckUser, Tags, TagsModel, TagsPage, TagsPlugin, TagsUser};
 use laravel::Application;
 use laravel::auth::Authenticatable;
 use laravel::db::{self, Builder, Json, col};
 use laravel::hash::PasswordHash;
+use laravel::lang;
 use laravel::model::{Changes, Column, Draft, Hooks, model};
 use laravel::testing::prelude::*;
 use serde::Serialize;
@@ -242,17 +241,6 @@ fn with_labels() -> Application {
                 .tag_model::<Label>()
                 .page(TagsPage::of_type("topic").slug("labels")),
         ),
-    )
-}
-
-/// The application calls the tags "topics", as it keeps the words in `lang/vendor/tags/en.json`.
-fn reworded() -> Application {
-    application(
-        Panel::new(any_user::<Organizer>)
-            .renderer::<React>()
-            .plugin_with(plugin())
-            .resource::<MeetupResource<Organizer>>()
-            .catalog_translations::<TagsText>("en", r#"{ "tags": "topics" }"#),
     )
 }
 
@@ -625,17 +613,12 @@ async fn a_deleted_meetup_leaves_no_assignment_behind(_app: Application) -> lara
     Ok(())
 }
 
-#[laravel::test(app = reworded)]
-async fn the_application_rewords_the_plugins_catalog(app: Application) -> laravel::Result<()> {
-    let reworded = app
-        .halogen::<Organizer>()
-        .scope(async || Ok(TagsText::Tags.message()))
-        .await?;
-    assert_eq!(reworded, "topics");
-    assert_eq!(
-        TagsText::Tags.message(),
-        "tags",
-        "outside the panel's work, the plugin's own words"
-    );
-    Ok(())
+#[laravel::test(app = create)]
+async fn the_plugin_brings_its_vietnamese(app: Application) -> laravel::Result<()> {
+    app.scope(async || {
+        lang::set_locale("vi");
+        assert_eq!(lang::get!("tags"), "thẻ");
+        Ok(())
+    })
+    .await
 }

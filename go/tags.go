@@ -12,6 +12,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/model"
 	"go.laravel.com/str"
 	"go.laravel.com/validation"
@@ -80,9 +81,9 @@ func (t *Tags[M]) CreatesTagsFor[U any](ability func() auth.Ability[U]) *Tags[M]
 // the model's field tagged db:"-" that holds them.
 func (t *Tags[M]) Input(field *[]Choice) *form.CustomField {
 	return form.NewRelatedCustomField[M](field, component, t).Props(inputProps{Labels: inputLabels{
-		Remove: Catalog.Label(textRemove),
-		Create: Catalog.Label(textCreate),
-		Empty:  Catalog.Label(textEmpty),
+		Remove: i18n.LabelOf("Remove :name"),
+		Create: i18n.LabelOf("Create “:name”"),
+		Empty:  i18n.LabelOf("No tags match."),
 	}})
 }
 
@@ -445,11 +446,11 @@ func (t *Tags[M]) Check(ctx context.Context, _ *M, value []Choice, check *form.C
 		key := check.Field + "." + strconv.Itoa(at)
 		switch {
 		case tag.ID != 0 && !slices.Contains(known, tag.ID):
-			invalid.Add(key, Catalog.Message(ctx, textUnknownTag))
+			invalid.Add(key, lang.Get(ctx, "The tag isn't one of this field's."))
 		case tag.ID == 0 && strings.TrimSpace(tag.Name) == "":
-			invalid.Add(key, Catalog.Message(ctx, textUnnamedTag))
+			invalid.Add(key, lang.Get(ctx, "A new tag needs a name."))
 		case tag.ID == 0 && !creates:
-			invalid.Add(key, Catalog.Message(ctx, textExistingTags))
+			invalid.Add(key, lang.Get(ctx, "Choose one of the tags that exist."))
 		}
 	}
 	if len(invalid) == 0 {

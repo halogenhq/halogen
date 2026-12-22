@@ -23,8 +23,8 @@
 //		tags.New[models.User]().Page(tags.NewPage("topic").PluralModelLabel("Topics")).Owner[models.Meetup](),
 //	)
 //
-// Every word that the plugin shows is a key of Catalog, which an application
-// translates with the panel's CatalogTranslations.
+// The plugin speaks English and Vietnamese, and the application's language
+// files reword it or add a language.
 package tags
 
 import (
@@ -44,6 +44,12 @@ import (
 
 	spatie "github.com/spatie/laravel-tags-go"
 )
+
+//go:embed lang/*.json
+var langFiles embed.FS
+
+// fs.Sub fails only on a path that isn't valid, which this one is.
+var translations, _ = fs.Sub(langFiles, "lang")
 
 //go:embed dist
 var dist embed.FS
@@ -115,10 +121,12 @@ func (*Plugin[U]) ID() string { return "tags" }
 // Schema returns the version of the schema that the plugin was built for.
 func (*Plugin[U]) Schema() int { return 1 }
 
-// Install registers Spatie's package, with its tables' migrations and the
-// index of the tags' order, the types that every tenant shares and the
-// owners' cleanup, once for the application, with the first panel's plugin.
+// Install registers the plugin's translations and Spatie's package, with its
+// tables' migrations and the index of the tags' order, the types that every
+// tenant shares and the owners' cleanup, once for the application, with the
+// first panel's plugin.
 func (p *Plugin[U]) Install(app *laravel.Registrar) error {
+	app.Translations(translations)
 	if err := spatie.New().Register(app); err != nil {
 		return err
 	}
@@ -137,10 +145,9 @@ var orderIndex = db.Migration{Name: "2026_12_18_000000_add_order_column_index_to
 	})
 }}
 
-// Register adds the plugin's catalog, the module that draws the field, and
-// the pages.
+// Register adds the module that draws the field, and the pages.
 func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
-	panel.Catalog(Catalog).AssetModules(halogen.NewEmbeddedAssetModule(halogen.CustomElements{}, "tags", bundle, "halogen-tags.js").
+	panel.AssetModules(halogen.NewEmbeddedAssetModule(halogen.CustomElements{}, "tags", bundle, "halogen-tags.js").
 		Components(component).
 		Stylesheets("halogen-tags.css").
 		Schema(1))

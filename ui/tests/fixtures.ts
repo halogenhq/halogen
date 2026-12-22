@@ -1,10 +1,8 @@
-import catalog from '../lang/en.json';
-
-// The field's words as the servers send them, from the plugin's catalog.
+// The field's words as the servers send them.
 export const labels = {
-    remove: catalog['field.remove'],
-    create: catalog['field.create'],
-    empty: catalog['field.empty'],
+    remove: 'Remove :name',
+    create: 'Create “:name”',
+    empty: 'No tags match.',
 };
 
 export const topics = [
