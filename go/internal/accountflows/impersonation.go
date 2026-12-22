@@ -62,9 +62,12 @@ func (a *Accounts) CheckImpersonator(r *web.Request) error {
 }
 
 func (a *Accounts) standsFor(r *web.Request, state accountsession.Impersonation) (bool, error) {
-	actor, err := a.users.Find(r, state.Actor)
-	if err != nil || actor == nil {
-		return false, err
+	actor := accountsession.ImpersonatorOf(r)
+	if actor == nil {
+		var err error
+		if actor, err = a.users.Find(r, state.Actor); err != nil || actor == nil {
+			return false, err
+		}
 	}
 	if can, ok := actor.(accounts.HasImpersonation); !ok || !can.CanImpersonate() {
 		return false, nil

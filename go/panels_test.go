@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -388,20 +387,12 @@ func TestATestStartsWithAConfirmedPasswordOrAnImpersonation(t *testing.T) {
 	client.TravelTo(client.Now().Add(2 * time.Hour))
 	client.ActingAs(admin).WithoutRedirects().Get("/admin/desk").AssertRedirect("/admin/confirm-password")
 
-	impersonated := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}, Users: []laravel.UserProvider{laravel.Users[member](staff{})}})
+	impersonated := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	page := halogentest.ImpersonatedBy(impersonated.ActingAs(author), "/admin", admin, author).Get("/admin").AssertOK()
 	if stop := page.Prop[schema.Auth]("auth").Impersonation; stop == nil || stop.StopURL != "http://example.com/admin/impersonation" {
 		t.Errorf("the impersonation's banner is %+v", stop)
 	}
 	halogentest.AssertNotImpersonating(t, impersonated.ActingAs(admin).Get("/admin").AssertOK())
-}
-
-// Finds a member of any ID.
-type staff struct{ auth.Users[member] }
-
-func (staff) Find(_ context.Context, id string) (*member, error) {
-	key, err := strconv.ParseInt(id, 10, 64)
-	return &member{ID: key}, err
 }
 
 func TestATranslatedModelLabelNeedsItsPluralAndItsNavigationLabel(t *testing.T) {

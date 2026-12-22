@@ -79,6 +79,21 @@ func (i Impersonation) IsStillBy(ctx context.Context, actor auth.Authenticatable
 	}), nil
 }
 
+type impersonatorKey struct{}
+
+// WithImpersonator returns ctx with actor as the user whom an impersonation's
+// checks read, for a test whose users are in no database.
+func WithImpersonator(ctx context.Context, actor auth.Authenticatable) context.Context {
+	return context.WithValue(ctx, impersonatorKey{}, actor)
+}
+
+// ImpersonatorOf returns the user that WithImpersonator put on ctx, or nil.
+func ImpersonatorOf(ctx context.Context) auth.Authenticatable {
+	actor, _ := ctx.Value(impersonatorKey{}).(auth.Authenticatable)
+
+	return actor
+}
+
 func sign(key []byte, user auth.Authenticatable) string {
 	signed := hmac.New(sha256.New, key)
 	signed.Write([]byte("halogen.impersonation:" + user.AuthPassword()))
