@@ -40,7 +40,12 @@ func checkup(t *testing.T, panel *halogen.Panel[user], local func(disk *config.L
 		t.Fatal(err)
 	}
 
-	return report.Findings
+	texts := []string{}
+	for _, finding := range report.Findings {
+		texts = append(texts, finding.Text)
+	}
+
+	return texts
 }
 
 func TestTheDoctorWritesToTheFilesDiskAndFindsAPublicOne(t *testing.T) {

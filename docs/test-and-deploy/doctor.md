@@ -67,7 +67,15 @@ Enable the panel's readiness route for the load balancer.
 
 ::include[../../go/examples/shop/docs/test-and-deploy/doctor/admin/panel.go#test-and-deploy/doctor/18]{meta='title="admin/panel.go"'}
 
-`GET /admin/ready` needs no login. It returns `204` with no findings or `503` with findings. Run the command for details. The probe skips online advisories. It counts rows and touches storage, so use it sparingly. The route limits requests to six per minute. Use `/up` for frequent liveness checks.
+`GET /admin/ready` needs no login and answers with no body.
+
+| Status | When |
+|---|---|
+| `503` | A table or a column that the panel reads is missing, or the files disk can't be written to. |
+| `500` | The database can't be inspected. |
+| `204` | Anything else. The other findings, such as a missing index, are advice and never change the status. |
+
+Run the command to read the findings. `--strict` fails on advice too. The route counts rows and writes to storage, so it allows six requests per minute. Use `/up` for frequent liveness checks.
 
 ## Observability
 

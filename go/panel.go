@@ -427,7 +427,7 @@ func (p *panel) registerPackages(app *laravel.Registrar) error {
 	if store := p.notifications.store; store != nil {
 		if users := registry.For(app).Bell(notificationRows(store), p.users.Type()); users != p.users.Type() {
 			p.notifications.others = users
-			slog.Warn(p.bellFinding())
+			slog.Warn(p.bellFinding().Text)
 		}
 	}
 	for _, store := range []any{p.notifications.store, p.discussions.given} {

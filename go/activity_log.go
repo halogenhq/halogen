@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/pagination"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/doctor"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/users"
@@ -221,16 +222,16 @@ func (r *Resource[M, U]) WithoutActivityLog() *Resource[M, U] {
 	return r
 }
 
-func (p *panel) activityFindings(ctx context.Context) []string {
+func (p *panel) activityFindings(ctx context.Context) []doctor.Finding {
 	if p.activity.log == nil {
 		return nil
 	}
 	exists, err := p.activity.log.HasTable(ctx)
 	if err != nil {
-		return []string{"Cannot read the activity log: " + err.Error()}
+		return []doctor.Finding{doctor.Blocker("Cannot read the activity log: " + err.Error())}
 	}
 	if !exists {
-		return []string{"The activity log has no table: run its migration."}
+		return []doctor.Finding{doctor.Blocker("The activity log has no table: run its migration.")}
 	}
 	return nil
 }

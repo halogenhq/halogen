@@ -51,6 +51,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A panel at its host's root links to its own pages, its manifest and its MCP discovery.
 - The least and the greatest value of a widget leave out an empty part, and in Rust its change does too.
 - A number input steps from a value that arrives as text.
+- The readiness route answers `503` only when a table or a column is missing or the files disk can't be written to. Advice, such as a missing index on a table that passed 100,000 rows, took every instance out of the load balancer.
 - The OpenAPI document names the panel's own address, and documents the `402`.
 - In Rust, the two links of an email change opened at once run one after the other.
 - In Go, a save counts the version from the row's, and an export reports the number of rows that its file holds.

@@ -322,8 +322,8 @@ pub fn panel() -> Panel<User> {
         // The mailing service picks a workbook of readers' addresses up the day it's exported, so the
         // addresses leave the disk two days later rather than after a week.
         .exports_retention(2.days())
-        // The deploy sends traffic to a release once its tables, its disk and its queue pass the
-        // checks of `halogen:doctor`.
+        // The deploy sends traffic to a release once its tables are migrated and its disk takes a
+        // write.
         .readiness_route()
         // An editor opens the posts from a link many times a day, so a deploy that sets `INERTIA_SSR` sends the rows
         // with the page.
