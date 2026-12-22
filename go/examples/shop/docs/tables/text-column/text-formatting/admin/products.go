@@ -9,9 +9,9 @@ import (
 	"shop/models"
 )
 
-// PriceTable shows each product's price in US dollars.
+// PriceTable shows each product's price in whole US dollars.
 func PriceTable(p *models.Product) *table.Table {
-	return table.New(table.NewTextColumn(&p.Price).Money("USD"))
+	return table.New(table.NewTextColumn(&p.Price).Money("USD").Numeric(0))
 }
 
 //#endregion tables/text-column/text-formatting-1

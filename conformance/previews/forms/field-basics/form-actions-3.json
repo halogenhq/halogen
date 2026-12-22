@@ -1,0 +1,45 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "Actions",
+                "actions": [
+                    {
+                        "name": "use-customer-country",
+                        "label": "Use the customer's country",
+                        "icon": "map-pin",
+                        "view": "iconButton",
+                        "requiresConfirmation": false
+                    },
+                    {
+                        "name": "copy-order-number",
+                        "label": "Copy order number",
+                        "requiresConfirmation": false,
+                        "transform": {
+                            "type": "copy",
+                            "field": "number"
+                        }
+                    }
+                ]
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 263,
+        "shipping_country": "United States",
+        "customer_id": 2,
+        "number": "10263"
+    },
+    "props": {
+        "optionLabels": {},
+        "formActions": {
+            "use-customer-country": {}
+        }
+    },
+    "options": {}
+}

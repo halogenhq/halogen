@@ -1,0 +1,40 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "name": "shipping_country",
+                "label": "Shipping country",
+                "required": true,
+                "maxLength": 100,
+                "suffixActions": [
+                    {
+                        "name": "use-customer-country",
+                        "label": "Use the customer's country",
+                        "icon": "map-pin",
+                        "view": "iconButton",
+                        "requiresConfirmation": false
+                    }
+                ]
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 263,
+        "shipping_country": "United States",
+        "customer_id": 2,
+        "number": "10263"
+    },
+    "props": {
+        "optionLabels": {},
+        "formActions": {
+            "use-customer-country": {}
+        }
+    },
+    "options": {}
+}

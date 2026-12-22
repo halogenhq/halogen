@@ -1,0 +1,9 @@
+{
+    "toasts": [
+        {
+            "title": "Product saved",
+            "status": "success",
+            "body": "Pulse Sport Earbuds is live in the store."
+        }
+    ]
+}

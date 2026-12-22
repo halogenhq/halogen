@@ -33,3 +33,12 @@ func NameForm(c *models.Customer) *form.Form {
 }
 
 //#endregion forms/field-basics/13
+
+func ValidationTiming(c *models.Customer) *form.Form {
+	return form.New(
+		//#region forms/fields/live-validation
+		form.NewTextInput(&c.Email).Email().Unique().LiveValidation(),
+		form.NewTextInput(&c.Phone).Tel().WithoutLiveValidation(),
+	//#endregion forms/fields/live-validation
+	)
+}

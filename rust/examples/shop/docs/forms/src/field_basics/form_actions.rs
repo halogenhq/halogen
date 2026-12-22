@@ -1,4 +1,4 @@
-//! The samples of docs/forms/fields.md.
+//! The samples of docs/forms/form-actions.md.
 
 pub mod usage {
     //#region forms/field-basics/form-actions-1
@@ -51,59 +51,65 @@ pub mod usage {
 }
 
 pub mod usage_2 {
-    //#region forms/field-basics/form-actions-2
     use halogen::form::*;
 
     use crate::admin::actions::UseCustomerCountry;
     use crate::models::Order;
 
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::shipping_country)
-            .required()
-            .max_length(100)
-            .suffix_action::<UseCustomerCountry>(),))
+    pub fn form(form: Form<Order>) -> Form<Order> {
+        form.components((
+            //#region forms/field-basics/form-actions-2
+            TextInput::new(Order::shipping_country)
+                .required()
+                .max_length(100)
+                .suffix_action::<UseCustomerCountry>(),
+            //#endregion forms/field-basics/form-actions-2
+        ))
     }
-    //#endregion forms/field-basics/form-actions-2
 }
 
 pub mod actions {
-    //#region forms/field-basics/form-actions-3
     use halogen::action::ClientAction;
     use halogen::form::*;
 
     use crate::admin::actions::UseCustomerCountry;
     use crate::models::Order;
 
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((FormActions::new()
-            .add::<UseCustomerCountry>()
-            .add_client(ClientAction::copy("Copy order number", Order::number)),))
+    pub fn form(form: Form<Order>) -> Form<Order> {
+        form.components((
+            //#region forms/field-basics/form-actions-3
+            FormActions::new()
+                .add::<UseCustomerCountry>()
+                .add_client(ClientAction::copy("Copy order number", Order::number)),
+            //#endregion forms/field-basics/form-actions-3
+        ))
     }
-    //#endregion forms/field-basics/form-actions-3
 }
 
 pub mod clientactionset {
-    //#region forms/field-basics/form-actions-4
     use halogen::action::ClientAction;
     use halogen::form::*;
 
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::slug).hint_client_action(
-            ClientAction::set(
-                "Generate from name",
-                Product::slug,
-                Product::name,
-                Derive::Slug,
+        form.components((
+            //#region forms/field-basics/form-actions-4
+            TextInput::new(Product::slug).hint_client_action(
+                ClientAction::set(
+                    "Generate from name",
+                    Product::slug,
+                    Product::name,
+                    Derive::Slug,
+                )
+                .link(),
             ),
-        ),))
+            //#endregion forms/field-basics/form-actions-4
+        ))
     }
-    //#endregion forms/field-basics/form-actions-4
 }
 
 pub mod clientactioncopy {
-    //#region forms/field-basics/form-actions-5
     use halogen::Icon;
     use halogen::action::ClientAction;
     use halogen::form::*;
@@ -111,9 +117,47 @@ pub mod clientactioncopy {
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::sku).suffix_client_action(
-            ClientAction::copy("Copy SKU", Product::sku).icon(Icon::Copy),
-        ),))
+        form.components((
+            //#region forms/field-basics/form-actions-5
+            TextInput::new(Product::sku).suffix_client_action(
+                ClientAction::copy("Copy SKU", Product::sku).icon(Icon::Copy),
+            ),
+            //#endregion forms/field-basics/form-actions-5
+        ))
     }
-    //#endregion forms/field-basics/form-actions-5
+}
+
+pub mod availability {
+    use halogen::ActionDefinition;
+    //#region forms/form-actions/availability
+    pub fn availability(
+        definition: ActionDefinition<(), ()>,
+        enabled: bool,
+        catalog_locked: bool,
+    ) -> ActionDefinition<(), ()> {
+        definition
+            .visible_with(move |_| enabled)
+            .disabled_with(move |_| catalog_locked)
+            .authorization_notification()
+    }
+    //#endregion forms/form-actions/availability
+}
+
+pub mod beside_number {
+    use crate::models::Order;
+    use halogen::action::ClientAction;
+    use halogen::form::{Form, FormActions, TextInput};
+
+    pub fn form(form: Form<Order>) -> Form<Order> {
+        //#region forms/form-actions/columns
+        form.columns(2).components((
+            TextInput::new(Order::number).column_span(1),
+            FormActions::new()
+                .add_client(ClientAction::copy("Copy order number", Order::number))
+                .column_span(1)
+                .column_start(2)
+                .column_order(1),
+        ))
+        //#endregion forms/form-actions/columns
+    }
 }

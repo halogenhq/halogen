@@ -1,79 +1,110 @@
 ---
 title: Deleting Records
-description: Keep deleted records in the trash, filter the list and authorize recovery separately from permanent deletion.
+description: Move records to the trash, find deleted records and decide who may restore or permanently delete them.
 type: how-to
 related:
-  - resources/pages
+  - resources/listing-records
   - resources/lifecycle-hooks
-  - resources/activity-log
-  - actions/results
   - tables/filters
+  - actions/results-and-undo
 filament: TrashedFilter
 ---
 
-Soft deletes keep the record and its files until someone permanently deletes it.
+## Introduction
 
-::include[../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/soft-deletes/3]{meta='title="src/admin/resources/customers.rs" preview="A Customers list with a Filters button and each customer’s name over their email."'}
+By default, deleting a record removes it from the database. If your team sometimes deletes the wrong customer, you may keep the record and its files in the trash.
+
+Use :rust[`soft_deletes`]:go[`SoftDeletes`] to tell Halogen which column holds the deletion time. Add :rust[`TrashedFilter::new`]:go[`NewTrashedFilter`] to the table so your team can find those customers again:
+
+::include[../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/soft-deletes/3]{meta='title="src/admin/resources/customers.rs" preview="The Customers list with Filters open and a Deleted customers filter above two customer names and email addresses."'}
 
 ::include[../../go/examples/shop/docs/resources/soft-deletes/admin/customers.go#resources/soft-deletes/3]{meta='title="admin/customers.go"'}
 
-## Options
+Deleting a customer sets the timestamp and removes the customer from the usual list. Restoring the customer clears the timestamp.
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Deletion time | `soft_deletes` | `SoftDeletes` | Set a nullable timestamp on deletion. |
-| Trash | `DeleteAction`, `DeleteBulkAction` | `NewDeleteAction`, `NewDeleteBulkAction` | Move one record or a selection to the trash. |
-| Recovery | `RestoreAction`, `RestoreBulkAction` | `NewRestoreAction`, `NewRestoreBulkAction` | Clear the timestamp. |
-| Erasure | `ForceDeleteAction`, `ForceDeleteBulkAction` | `NewForceDeleteAction`, `NewForceDeleteBulkAction` | Permanently remove deleted records. |
-| List | `TrashedFilter::new` | `NewTrashedFilter` | Offer active records, deleted records or both. |
+## Storing the deletion time
 
-## Store the deletion time
-
-Add the column to the customers table and expose it as :rust[`deleted_at`]:go[`DeletedAt`] on the model.
+Add a nullable timestamp to the customers table in a migration:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/soft-deletes/1]{meta='title="database/migrations/2026_12_10_004000_add_deleted_at_to_customers_table.rs"'}
 
 ::include[../../go/examples/shop/database/migrations/migrations.go#resources/soft-deletes/1]{meta='title="database/migrations/migrations.go"'}
 
-Give the policy separate :rust[`delete`]:go[`Delete`], :rust[`restore`]:go[`Restore`] and :rust[`force_delete`]:go[`ForceDelete`] abilities. Both recovery and permanent deletion need policy methods even if you hide the actions.
+Expose the column on the model as :rust[`deleted_at: Option<Timestamp>`]:go[`DeletedAt *time.Time`]. The resource uses that column for both deletion and filtering.
+
+## Deciding who can delete and restore records
+
+The :rust[`delete`]:go[`Delete`] ability decides who may move a customer to the trash. You may let someone recover a customer with :rust[`restore`]:go[`Restore`] and reserve :rust[`force_delete`]:go[`ForceDelete`] for people who may remove the record permanently:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/soft-deletes/2]{meta='title="src/models/customer.rs"'}
 
 ::include[../../go/examples/shop/policies/policies.go#resources/soft-deletes/2]{meta='title="policies/policies.go"'}
 
-The deletion toast offers [**Restore**](../actions/results.md#restore-a-deleted-record) when the user can recover the record. Deletion dispatches `RecordDeleted`. Recovery dispatches `RecordUpdated`. A [replacement delete](lifecycle-hooks.md#replacing-writes) takes over the write.
+A resource with soft deletes needs both recovery and permanent deletion abilities, even if you leave the buttons out. In this example, only an admin may perform any of the three operations.
 
-## TrashedFilter [#trashed-filter]
+## Offering actions on the list
 
-Add the filter to a soft-deleting resource. It reads the resource's deletion column. Boot rejects a filter on a resource without one.
+You may choose the actions for a single customer using :rust[`record_actions`]:go[`RecordActions`] and for a selection using :rust[`toolbar_actions`]:go[`ToolbarActions`]. The first example offers three pairs of actions.
 
-::include[../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/soft-deletes/trashed-filter-1]{meta='title="src/admin/resources/products.rs"'}
+- :rust[`DeleteAction`]:go[`NewDeleteAction`] moves a customer to the trash. :rust[`DeleteBulkAction`]:go[`NewDeleteBulkAction`] does the same for the selected customers.
+- :rust[`RestoreAction`]:go[`NewRestoreAction`] brings back a deleted customer. :rust[`RestoreBulkAction`]:go[`NewRestoreBulkAction`] brings back a selection.
+- :rust[`ForceDeleteAction`]:go[`NewForceDeleteAction`] and :rust[`ForceDeleteBulkAction`]:go[`NewForceDeleteBulkAction`] permanently remove records that are already in the trash.
+
+:::warning
+Permanent deletion also removes the record's files. Use Delete if your team may need to recover them.
+:::
+
+If the user may restore the customer, the [deletion notification](../actions/results-and-undo.md) offers **Restore**. Deleting a record dispatches `RecordDeleted`. Restoring it dispatches `RecordUpdated`. You may [listen for these events](../reference/events.md) in your application.
+
+A [replacement delete](lifecycle-hooks.md#replacing-writes) takes over the write, including the decision to set the timestamp.
+
+## Finding deleted records [#trashed-filter]
+
+The trash filter reads the column you chose on the resource. If you add it to a resource without soft deletes, the panel refuses to boot.
+
+Use :rust[`name`]:go[`Name`] to change the query string key and :rust[`label`]:go[`Label`] to change the label. To put the [filters](../tables/filters.md) above the table, use :rust[`filters_layout`]:go[`FiltersLayout`]. Use :rust[`always_visible`]:go[`AlwaysVisible`] to keep **Deleted products** in sight even when the user hasn't chosen a filter:
+
+::include[../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/soft-deletes/trashed-filter-1]{meta='title="src/admin/resources/products.rs" preview="The Deleted products filter above a list showing Pulse Sport Earbuds."'}
 
 ::include[../../go/examples/shop/docs/resources/soft-deletes/trashed-filter/admin/products.go#resources/soft-deletes/trashed-filter-1]{meta='title="admin/products.go"'}
 
-Use the [shared filter options](../tables/filters.md) for :rust[`name`]:go[`Name`], :rust[`label`]:go[`Label`] and :rust[`always_visible`]:go[`AlwaysVisible`]. The filter starts outside the trash and has no configurable default.
+The list always starts with active records. You can't change that default. When linking to the list, use `filter[trashed]` for the customer example or `filter[deleted]` for products:
 
-| Value of `filter[trashed]` | Records |
+| Value | Records shown |
 |---|---|
-| Missing or unrecognized | Active only |
-| `1` or `true` | Active and deleted |
-| `0` or `false` | Deleted only |
+| Missing or unrecognized | Active records |
+| `1` or `true` | Active and deleted records |
+| `0` or `false` | Deleted records only |
 
-On the product policy, reserve both recovery and permanent deletion for admins.
+On the product policy, you may reserve recovery and permanent deletion for admins:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/soft-deletes/trashed-filter-3]{meta='title="src/models/product.rs"'}
 
 ::include[../../go/examples/shop/policies/policies.go#resources/soft-deletes/trashed-filter-3]{meta='title="policies/policies.go"'}
 
-## Keep the trash out of related data
+## Keeping deleted records out of related data
 
-Use the [scoped query](../users-and-access/authorization.md) in application code. Relationship choices, manager rows and related counts exclude deleted records. A relationship column listing several values omits deleted records too. A belongs-to column can still show the name of a deleted customer on an order.
+A deleted customer may still appear by name in an order's belongs-to column. Your team can see who placed the order without being able to choose that customer for another order.
+
+Relationship choices, relation managers and [columns listing several related records](../tables/relationship-columns.md) leave out deleted records.
+
+Use :rust[`TextColumn::count`]:go[`NewCountTextColumn`] to count active records. To check whether any remain, use :rust[`TextColumn::exists`]:go[`NewExistsTextColumn`] or :rust[`IconColumn::exists`]:go[`NewExistsIconColumn`]. The :rust[`TextColumn::sum`]:go[`NewSumTextColumn`] and :rust[`TextColumn::avg`]:go[`NewAvgTextColumn`] columns calculate totals and averages over those records. Use the [scoped query](../users/authorization.md) to get the same result in your own code.
+
+A [nested resource](managing-relationships.md) can't use soft deletes. A [record store](custom-data-sources.md) decides how to delete its own records.
+
+## Available methods
+
+These methods control which records your team can delete, find and restore.
 
 | Option | Rust | Go | Does |
 |---|---|---|---|
-| Count | `TextColumn::count` | `NewCountTextColumn` | Count active related records. |
-| Existence | `TextColumn::exists`, `IconColumn::exists` | `NewExistsTextColumn`, `NewExistsIconColumn` | Show whether any active records remain. |
-| Total | `TextColumn::sum` | `NewSumTextColumn` | Add values across active records. |
-| Average | `TextColumn::avg` | `NewAvgTextColumn` | Average values across active records. |
-
-A [nested resource](relation-managers.md#nested-resources) can't use soft deletes. A [record store](record-stores.md) handles deletion itself.
+| Timestamp | `soft_deletes` | `SoftDeletes` | Keep the record and set its deletion time. |
+| Permissions | `delete`, `restore`, `force_delete` | `Delete`, `Restore`, `ForceDelete` | Authorize each operation separately. |
+| Placement | `record_actions`, `toolbar_actions` | `RecordActions`, `ToolbarActions` | Offer actions for one row or a selection. |
+| Trash | `DeleteAction`, `DeleteBulkAction` | `NewDeleteAction`, `NewDeleteBulkAction` | Move active records to the trash. |
+| Recovery | `RestoreAction`, `RestoreBulkAction` | `NewRestoreAction`, `NewRestoreBulkAction` | Clear the deletion time. |
+| Permanent deletion | `ForceDeleteAction`, `ForceDeleteBulkAction` | `NewForceDeleteAction`, `NewForceDeleteBulkAction` | Remove deleted records and their files. |
+| Filter | `TrashedFilter::new` | `NewTrashedFilter` | Show active records, deleted records or both. |
+| Filter display | `name`, `label`, `filters_layout`, `always_visible` | `Name`, `Label`, `FiltersLayout`, `AlwaysVisible` | Set the key, label and placement. |
+| Related records | `TextColumn::count`, `TextColumn::exists`, `IconColumn::exists` | `NewCountTextColumn`, `NewExistsTextColumn`, `NewExistsIconColumn` | Count active records or check for one. |
+| Related values | `TextColumn::sum`, `TextColumn::avg` | `NewSumTextColumn`, `NewAvgTextColumn` | Total or average active records' values. |

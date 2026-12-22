@@ -25,6 +25,7 @@ func Orders() *Resource[models.Order] {
 		}).
 		RecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).
 		HeaderWidgets(halogenwidgets.New(widgets.OrdersByStatus{}).On(halogenwidgets.PageIndex)).
+		FooterWidgets(halogenwidgets.New(widgets.RevenuePerWeek{}).On(halogenwidgets.PageIndex)).
 		Form(func(o *models.Order) *form.Form {
 			return form.New(form.NewTextInput(&o.Number).Required().MaxLength(20))
 		}).

@@ -20,6 +20,7 @@ func Orders() *Resource[models.Order] {
 			Update:  policies.UpdateOrder,
 			Delete:  policies.DeleteOrder,
 		}).
+		RecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).
 		Form(func(o *models.Order) *form.Form {
 			return form.New(form.NewTextInput(&o.Number).Required())
 		}).

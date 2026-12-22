@@ -2,24 +2,21 @@ package admin
 
 import (
 	"context"
+	"fmt"
 
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
-	"shop/policies"
 )
 
-// CostTable shows how much of each product's price its cost takes, to the
-// users who may see a cost.
-func CostTable(p *models.Product) *table.Table {
+// SaleTable compares each sale price with the regular price.
+func SaleTable(p *models.Product) *table.Table {
 	return table.New(
-		table.NewTextColumn(&p.Name).Searchable(),
 		//#region tables/icon-column/progress-column-3
-		table.NewProgressColumn(&p.Cost).
+		table.NewProgressColumn(&p.SalePrice).
 			Max(&p.Price).
-			Placeholder("No cost yet").
-			VisibleFor(policies.ViewProductCost),
+			Placeholder("Not on sale"),
 		//#endregion tables/icon-column/progress-column-3
 	)
 }
@@ -58,7 +55,7 @@ func StockColorsTable(p *models.Product) *table.Table {
 func CostWarningTable(p *models.Product) *table.Table {
 	return table.New(
 		//#region tables/icon-column/progress-column-6
-		table.NewProgressColumn(&p.Cost).Max(&p.Price).LowerIsBetter(),
+		table.NewProgressColumn(&p.Cost).Max(&p.Price).Placeholder("No cost yet").LowerIsBetter(),
 		//#endregion tables/icon-column/progress-column-6
 	)
 }
@@ -83,7 +80,6 @@ func RunningLowTable(p *models.Product) *table.Table {
 // LoyaltyTable shows each customer's orders toward the tenth.
 func LoyaltyTable(c *models.Customer) *table.Table {
 	return table.New(
-		table.NewTextColumn(&c.Name),
 		//#region tables/icon-column/progress-column-8
 		table.NewCountProgressColumn(&c.Orders).Label("Loyalty").MaxValue(10),
 		//#endregion tables/icon-column/progress-column-8
@@ -96,5 +92,17 @@ func SpentTable(c *models.Customer) *table.Table {
 		//#region tables/icon-column/progress-column-9
 		table.NewSumProgressColumn(&c.Orders, "total").Label("Spent").MaxValue(1_000),
 		//#endregion tables/icon-column/progress-column-9
+	)
+}
+
+// StockDetails explains the amount on hover or focus.
+func StockDetails(p *models.Product) *table.Table {
+	return table.New(
+		//#region tables/progress-column/tooltip
+		table.NewProgressColumn(&p.Stock).MaxValue(100).
+			TooltipFunc(func(_ context.Context, p *models.Product) string {
+				return fmt.Sprintf("%d units in stock", p.Stock)
+			}),
+	//#endregion tables/progress-column/tooltip
 	)
 }

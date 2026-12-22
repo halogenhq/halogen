@@ -123,47 +123,15 @@
     },
     "headerActions": [],
     "props": {
-        "optionLabels": {
-            "page.product.product_id": [
-                {
-                    "value": "1",
-                    "label": "Aria Wireless Headphones"
-                }
-            ]
-        }
+        "press": [
+            "Open actions"
+        ]
     },
-    "options": {},
     "records": [
         {
             "id": 5,
-            "parent_id": 1,
             "name": "Headphones",
-            "slug": "headphones",
-            "color": "#1d4ed8",
-            "position": 0,
-            "page": [
-                {
-                    "type": "banner",
-                    "data": {
-                        "heading": "Hear every detail",
-                        "subheading": "Headphones for the commute, the gym and the studio.",
-                        "image": null
-                    }
-                },
-                {
-                    "type": "text",
-                    "data": {
-                        "content": "Every pair ships with a **two-year warranty** and free returns."
-                    }
-                },
-                {
-                    "type": "product",
-                    "data": {
-                        "product_id": 1,
-                        "note": "Our pick for long flights"
-                    }
-                }
-            ]
+            "slug": "headphones"
         }
     ],
     "simple": true

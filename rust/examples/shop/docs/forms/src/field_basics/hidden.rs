@@ -1,7 +1,7 @@
-//! The samples of docs/forms/fields.md.
+//! The samples of docs/forms/hidden.md.
 
 pub mod usage {
-    //#region forms/field-basics/hidden-1
+
     use halogen::form::{DateTimePicker, Form, Hidden, Select, TextInput};
     use halogen::table::{Table, TextColumn};
 
@@ -16,7 +16,9 @@ pub mod usage {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((
                 // Whoever enters an order by phone took it.
+                //#region forms/field-basics/hidden-1
                 Hidden::fill_on_create(Order::user_id, |user: &User| user.id),
+                //#endregion forms/field-basics/hidden-1
                 TextInput::new(Order::number)
                     .required()
                     .max_length(20)
@@ -37,7 +39,6 @@ pub mod usage {
             table.columns((TextColumn::new(Order::number).searchable(),))
         }
     }
-    //#endregion forms/field-basics/hidden-1
 }
 
 pub mod hiddennew {
@@ -64,6 +65,20 @@ pub mod default {
             // The counter's form takes orders that the customer collects.
             Hidden::new(Order::shipping_method).default(ShippingMethod::Pickup),
             //#endregion forms/field-basics/hidden-3
+        ))
+    }
+}
+
+pub mod notes {
+    use crate::models::{Order, User};
+    use halogen::form::{Form, Hidden};
+
+    pub fn form(form: Form<Order>) -> Form<Order> {
+        form.components((
+            //#region forms/hidden/notes
+            Hidden::new(Order::notes)
+                .default_with(|user: &User| format!("Taken by {}", user.name)),
+            //#endregion forms/hidden/notes
         ))
     }
 }

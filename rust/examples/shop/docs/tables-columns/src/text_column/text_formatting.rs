@@ -7,7 +7,7 @@ pub mod usage {
     use crate::models::Product;
 
     pub fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((TextColumn::new(Product::price).money("USD"),))
+        table.columns((TextColumn::new(Product::price).money("USD").numeric(0),))
     }
     //#endregion tables/text-column/text-formatting-1
 }
@@ -159,7 +159,7 @@ pub mod timezone {
 pub mod numeric {
     use crate::models::*;
     use halogen::table::*;
-    fn table(table: Table<Product>) -> Table<Product> {
+    pub fn table(table: Table<Product>) -> Table<Product> {
         table.columns((
             //#region tables/text-column/text-formatting-13
             TextColumn::new(Product::stock).numeric(0),
@@ -210,7 +210,7 @@ pub mod locale {
 pub mod compact {
     use crate::models::*;
     use halogen::table::*;
-    fn table(table: Table<Product>) -> Table<Product> {
+    pub fn table(table: Table<Product>) -> Table<Product> {
         table.columns((
             //#region tables/text-column/text-formatting-17
             TextColumn::new(Product::stock).numeric(0).compact(),
@@ -300,7 +300,7 @@ pub mod separator {
 pub mod markdown {
     use crate::models::*;
     use halogen::table::*;
-    fn table(table: Table<Order>) -> Table<Order> {
+    pub fn table(table: Table<Order>) -> Table<Order> {
         table.columns((
             //#region tables/text-column/text-formatting-23
             TextColumn::new(Order::notes).markdown().line_clamp(2),
@@ -317,6 +317,32 @@ pub mod html {
             //#region tables/text-column/text-formatting-24
             TextColumn::new(Product::description).html().line_clamp(3),
             //#endregion tables/text-column/text-formatting-24
+        ))
+    }
+}
+
+pub mod team {
+    use crate::models::*;
+    use halogen::table::*;
+    pub fn table(table: Table<User>) -> Table<User> {
+        table.columns((
+            //#region tables/text-column/text-formatting-team
+            TextColumn::new(User::locale).language_name(),
+            TextColumn::new(User::timezone).time_zone_name(),
+            //#endregion tables/text-column/text-formatting-team
+        ))
+    }
+}
+
+pub mod currency {
+    use crate::models::*;
+    use halogen::table::*;
+    pub fn table(table: Table<Order>) -> Table<Order> {
+        table.columns((
+            //#region tables/text-column/text-formatting-currency
+            TextColumn::computed("currency", |_: &Order| String::from("USD"))
+                .currency_name(),
+            //#endregion tables/text-column/text-formatting-currency
         ))
     }
 }

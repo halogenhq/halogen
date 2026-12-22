@@ -1,9 +1,8 @@
-//! The samples of docs/tables/icon-column.md.
+//! The samples of docs/tables/color-column.md.
 
 pub mod usage {
-    //#region tables/icon-column/color-column-1
     use halogen::form::{Form, TextInput};
-    use halogen::table::{ColorColumn, Table, TextColumn};
+    use halogen::table::{ColorColumn, Table};
 
     use crate::models::{Product, ProductPolicy};
 
@@ -19,13 +18,25 @@ pub mod usage {
 
         fn table(table: Table<Product>) -> Table<Product> {
             table.columns((
-                TextColumn::new(Product::name).searchable(),
+                //#region tables/icon-column/color-column-1
                 ColorColumn::new(Product::colors)
                     .label("Comes in")
                     .copyable()
                     .wrap(),
+                //#endregion tables/icon-column/color-column-1
             ))
         }
     }
-    //#endregion tables/icon-column/color-column-1
+}
+
+pub mod swatches {
+    use crate::models::*;
+    use halogen::table::*;
+    pub fn table(table: Table<Product>) -> Table<Product> {
+        table.columns((
+            //#region tables/color-column/swatches
+            ColorColumn::new(Product::colors),
+            //#endregion tables/color-column/swatches
+        ))
+    }
 }

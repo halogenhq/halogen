@@ -122,7 +122,7 @@ pub mod usage {
         ActionGroup, Actions, DeleteAction, ForceDeleteAction, RestoreAction,
     };
     use halogen::form::{Form, TextInput};
-    use halogen::table::{Table, TextColumn, TrashedFilter};
+    use halogen::table::{FiltersLayout, Table, TextColumn, TrashedFilter};
 
     use crate::models::{Product, ProductPolicy};
 
@@ -140,7 +140,11 @@ pub mod usage {
         fn table(table: Table<Product>) -> Table<Product> {
             table
                 .columns((TextColumn::new(Product::name).searchable(),))
-                .filters((TrashedFilter::new().label("Deleted products"),))
+                .filters_layout(FiltersLayout::AboveContent)
+                .filters((TrashedFilter::new()
+                    .name("deleted")
+                    .label("Deleted products")
+                    .always_visible(),))
         }
 
         fn record_actions(actions: Actions<Self>) -> Actions<Self> {

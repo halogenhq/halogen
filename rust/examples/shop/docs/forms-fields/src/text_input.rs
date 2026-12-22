@@ -4,63 +4,44 @@ pub mod one_time_code_input;
 pub mod textarea;
 
 pub mod usage {
-    //#region forms/text-input/1
+    use crate::models::Customer;
     use halogen::form::{Form, TextInput};
-    use halogen::table::{Table, TextColumn};
 
-    use crate::models::{Customer, CustomerPolicy};
-
-    #[halogen::resource(
-        model = Customer,
-        policy = CustomerPolicy,
-        record_title_attribute = Customer::name
-    )]
-    impl halogen::ResourceHooks for CustomerResource {
-        fn form(form: Form<Customer>) -> Form<Customer> {
-            form.components((
-                TextInput::new(Customer::name).required().max_length(255),
-                TextInput::new(Customer::email).email().required().unique(),
-                TextInput::new(Customer::phone)
-                    .tel()
-                    .max_length(32)
-                    .copyable(),
-                TextInput::new(Customer::country).required().max_length(100),
-            ))
-        }
-
-        fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns((TextColumn::new(Customer::name).searchable(),))
-        }
-    }
-    //#endregion forms/text-input/1
-
-    pub fn form(form: halogen::form::Form<Customer>) -> halogen::form::Form<Customer> {
-        <CustomerResource as halogen::ResourceHooks>::form(form)
+    pub fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/text-input/1
+            TextInput::new(Customer::name),
+            //#endregion forms/text-input/1
+        ))
     }
 }
 
 pub mod email {
-    //#region forms/text-input/3
     use halogen::form::{Form, TextInput};
 
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((TextInput::new(Customer::email).email().required().unique(),))
+        form.components((
+            //#region forms/text-input/3
+            TextInput::new(Customer::email).email().required().unique(),
+            //#endregion forms/text-input/3
+        ))
     }
-    //#endregion forms/text-input/3
 }
 
 pub mod tel {
-    //#region forms/text-input/4
     use halogen::form::{Form, TextInput};
 
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((TextInput::new(Customer::phone).tel().max_length(32),))
+        form.components((
+            //#region forms/text-input/4
+            TextInput::new(Customer::phone).tel().max_length(32),
+            //#endregion forms/text-input/4
+        ))
     }
-    //#endregion forms/text-input/4
 }
 
 pub mod url {
@@ -128,7 +109,8 @@ pub mod current_password {
     pub fn form(form: Form<Account>) -> Form<Account> {
         form.components((TextInput::new(Account::current_password)
             .password()
-            .current_password(),))
+            .current_password()
+            .required(),))
     }
     //#endregion forms/text-input/8
 }
@@ -187,54 +169,62 @@ pub mod integer {
 }
 
 pub mod min_value {
-    //#region forms/text-input/11
     use halogen::form::{Form, TextInput};
 
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::stock).min_value(0).suffix("units"),))
+        form.components((
+            //#region forms/text-input/11
+            TextInput::new(Product::stock).min_value(0).suffix("units"),
+            //#endregion forms/text-input/11
+        ))
     }
-    //#endregion forms/text-input/11
 }
 
 pub mod max_value {
-    //#region forms/text-input/12
     use halogen::form::{Form, TextInput};
 
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::price)
-            .prefix("$")
-            .min_value(0.0)
-            .max_value(10_000.0),))
+        form.components((
+            //#region forms/text-input/12
+            TextInput::new(Product::price)
+                .prefix("$")
+                .min_value(0.0)
+                .max_value(10_000.0),
+            //#endregion forms/text-input/12
+        ))
     }
-    //#endregion forms/text-input/12
 }
 
 pub mod step {
-    //#region forms/text-input/13
     use halogen::form::{Form, TextInput};
 
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::price).step(0.01),))
+        form.components((
+            //#region forms/text-input/13
+            TextInput::new(Product::stock).step(6),
+            //#endregion forms/text-input/13
+        ))
     }
-    //#endregion forms/text-input/13
 }
 
 pub mod multiple {
-    //#region forms/text-input/14
     use halogen::form::{Form, TextInput};
 
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::stock).min_value(0).multiple_of(6),))
+        form.components((
+            //#region forms/text-input/14
+            TextInput::new(Product::stock).min_value(0).multiple_of(6),
+            //#endregion forms/text-input/14
+        ))
     }
-    //#endregion forms/text-input/14
 }
 
 pub mod gt {
@@ -245,12 +235,13 @@ pub mod gt {
 
     #[derive(halogen::Input, Serialize, Deserialize)]
     pub struct SaleInput {
-        regular_price: Decimal,
-        sale_price: Decimal,
+        pub regular_price: Decimal,
+        pub sale_price: Decimal,
     }
 
     pub fn form(form: Form<SaleInput>) -> Form<SaleInput> {
         form.components((
+            TextInput::new(SaleInput::sale_price),
             TextInput::new(SaleInput::regular_price).gt(SaleInput::sale_price),
         ))
     }
@@ -271,6 +262,7 @@ pub mod lt {
 
     pub fn form(form: Form<SaleInput>) -> Form<SaleInput> {
         form.components((
+            TextInput::new(SaleInput::regular_price),
             TextInput::new(SaleInput::sale_price).lt(SaleInput::regular_price),
         ))
     }
@@ -278,67 +270,77 @@ pub mod lt {
 }
 
 pub mod prefix {
-    //#region forms/text-input/17
     use halogen::form::{Form, TextInput};
 
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number).prefix("#"),))
+        form.components((
+            //#region forms/text-input/17
+            TextInput::new(Order::number).prefix("#"),
+            //#endregion forms/text-input/17
+        ))
     }
-    //#endregion forms/text-input/17
 }
 
 pub mod suffix {
-    //#region forms/text-input/18
     use halogen::form::{Form, TextInput};
 
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::stock).suffix("units"),))
+        form.components((
+            //#region forms/text-input/18
+            TextInput::new(Product::stock).suffix("units"),
+            //#endregion forms/text-input/18
+        ))
     }
-    //#endregion forms/text-input/18
 }
 
 pub mod prefix_icon {
-    //#region forms/text-input/19
     use halogen::Icon;
     use halogen::form::{Form, TextInput};
 
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((TextInput::new(Customer::email)
-            .email()
-            .prefix_icon(Icon::Mail),))
+        form.components((
+            //#region forms/text-input/19
+            TextInput::new(Customer::email)
+                .email()
+                .prefix_icon(Icon::Mail),
+            //#endregion forms/text-input/19
+        ))
     }
-    //#endregion forms/text-input/19
 }
 
 pub mod suffix_icon {
-    //#region forms/text-input/20
     use halogen::Icon;
     use halogen::form::{Form, TextInput};
 
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((TextInput::new(Customer::country).suffix_icon(Icon::Globe),))
+        form.components((
+            //#region forms/text-input/20
+            TextInput::new(Customer::country).suffix_icon(Icon::Globe),
+            //#endregion forms/text-input/20
+        ))
     }
-    //#endregion forms/text-input/20
 }
 
 pub mod copyable {
-    //#region forms/text-input/21
     use halogen::form::{Form, TextInput};
 
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((TextInput::new(Customer::phone).tel().copyable(),))
+        form.components((
+            //#region forms/text-input/21
+            TextInput::new(Customer::phone).tel().copyable(),
+            //#endregion forms/text-input/21
+        ))
     }
-    //#endregion forms/text-input/21
 }
 
 pub mod suffix_action {
@@ -347,6 +349,7 @@ pub mod suffix_action {
     use halogen::form::{Form, FormState, TextInput};
     use halogen::{Action, ActionDefinition, ActionResult};
     use laravel::auth::Access;
+    use laravel::rate_limit::Limit;
 
     use crate::models::{Product, User};
 
@@ -358,6 +361,14 @@ pub mod suffix_action {
 
         fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
             definition
+                .label("Capitalize")
+                .button()
+                .tooltip("Convert the SKU to uppercase")
+                .requires_confirmation()
+                .modal_heading("Capitalize the SKU?")
+                .modal_description("This replaces the letters in the SKU with capitals.")
+                .authorization_tooltip()
+                .rate_limit(Limit::per_hour(30))
         }
 
         async fn authorize(
@@ -383,13 +394,12 @@ pub mod suffix_action {
     }
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::sku).suffix_action::<NormalizeSku>(),))
+        form.components((TextInput::new(Product::sku).prefix_action::<NormalizeSku>(),))
     }
     //#endregion forms/text-input/22
 }
 
 pub mod suffix_client_action {
-    //#region forms/text-input/23
     use halogen::Icon;
     use halogen::action::ClientAction;
     use halogen::form::{Derive, Form, TextInput};
@@ -397,104 +407,118 @@ pub mod suffix_client_action {
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::slug).suffix_client_action(
-            ClientAction::set(
-                "Generate from name",
-                Product::slug,
-                Product::name,
-                Derive::Slug,
-            )
-            .icon(Icon::WandSparkles),
-        ),))
+        form.components((
+            //#region forms/text-input/23
+            TextInput::new(Product::slug).suffix_client_action(
+                ClientAction::set(
+                    "Generate from name",
+                    Product::slug,
+                    Product::name,
+                    Derive::Slug,
+                )
+                .icon(Icon::WandSparkles),
+            ),
+            //#endregion forms/text-input/23
+        ))
     }
-    //#endregion forms/text-input/23
 }
 
 pub mod money {
-    //#region forms/text-input/24
     use halogen::form::{Form, TextInput};
 
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::price).money("USD").min_value(0.0),))
+        form.components((
+            //#region forms/text-input/24
+            TextInput::new(Product::price).money("USD").min_value(0.0),
+            //#endregion forms/text-input/24
+        ))
     }
-    //#endregion forms/text-input/24
 }
 
 pub mod mask {
     //#region forms/text-input/25
     use halogen::form::{Form, Money, TextInput};
 
-    use crate::models::Product;
+    #[derive(halogen::Input, serde::Serialize, serde::Deserialize)]
+    pub struct Quote {
+        amount: i64,
+    }
 
-    pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::price)
-            .prefix("$")
-            .min_value(0.0)
-            .mask(Money {
-                thousands: ',',
-                decimal: '.',
-                precision: 2,
-            }),))
+    pub fn form(form: Form<Quote>) -> Form<Quote> {
+        form.components(
+            (TextInput::new(Quote::amount)
+                .required()
+                .suffix("VND")
+                .mask(Money {
+                    thousands: ',',
+                    decimal: '.',
+                    precision: 0,
+                }),),
+        )
     }
     //#endregion forms/text-input/25
 }
 
 pub mod datalist {
-    //#region forms/text-input/26
     use halogen::form::{Form, TextInput};
 
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((TextInput::new(Customer::country).datalist([
-            "United States",
-            "Canada",
-            "Mexico",
-        ]),))
+        form.components((
+            //#region forms/text-input/26
+            TextInput::new(Customer::country).datalist([
+                "United States",
+                "Canada",
+                "Mexico",
+            ]),
+            //#endregion forms/text-input/26
+        ))
     }
-    //#endregion forms/text-input/26
 }
 
 pub mod autocapitalize {
-    //#region forms/text-input/27
     use halogen::form::{Autocapitalize, Form, TextInput};
 
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
         form.components((
+            //#region forms/text-input/27
             TextInput::new(Customer::name).autocapitalize(Autocapitalize::Words),
+            //#endregion forms/text-input/27
         ))
     }
-    //#endregion forms/text-input/27
 }
 
 pub mod autocomplete {
-    //#region forms/text-input/28
     use halogen::form::{Autocomplete, Form, TextInput};
 
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
         form.components((
+            //#region forms/text-input/28
             TextInput::new(Customer::country).autocomplete(Autocomplete::CountryName),
+            //#endregion forms/text-input/28
         ))
     }
-    //#endregion forms/text-input/28
 }
 
 pub mod trim {
-    //#region forms/text-input/29
     use halogen::form::{Form, TextInput};
 
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((TextInput::new(Customer::name).trim(),))
+        form.components((
+            //#region forms/text-input/29
+            TextInput::new(Customer::name).trim(),
+            //#endregion forms/text-input/29
+        ))
     }
-    //#endregion forms/text-input/29
 }
 
 pub mod without_trim {
@@ -514,32 +538,37 @@ pub mod without_trim {
 }
 
 pub mod strip_characters {
-    //#region forms/text-input/31
     use halogen::form::{Form, TextInput};
 
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((TextInput::new(Customer::phone)
-            .tel()
-            .strip_characters(["(", ")", "-", " "]),))
+        form.components((
+            //#region forms/text-input/31
+            TextInput::new(Customer::phone)
+                .tel()
+                .strip_characters(["(", ")", "-", " "]),
+            //#endregion forms/text-input/31
+        ))
     }
-    //#endregion forms/text-input/31
 }
 
 pub mod derive {
-    //#region forms/text-input/32
     use halogen::form::{Derive, Form, TextInput};
 
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::slug)
-            .derive_from(Product::name, Derive::Slug)
-            .required()
-            .unique(),))
+        form.components((
+            //#region forms/text-input/32
+            TextInput::new(Product::name),
+            TextInput::new(Product::slug)
+                .derive_from(Product::name, Derive::Slug)
+                .required()
+                .unique(),
+            //#endregion forms/text-input/32
+        ))
     }
-    //#endregion forms/text-input/32
 }
 
 pub mod derive_template {
@@ -555,33 +584,82 @@ pub mod derive_template {
     }
 
     pub fn form(form: Form<ListingInput>) -> Form<ListingInput> {
-        form.components((TextInput::new(ListingInput::title)
-            .derive_from_template((ListingInput::brand, ListingInput::name), "{} {}"),))
+        form.components((
+            TextInput::new(ListingInput::brand),
+            TextInput::new(ListingInput::name),
+            TextInput::new(ListingInput::title)
+                .derive_from_template((ListingInput::brand, ListingInput::name), "{} {}"),
+        ))
     }
     //#endregion forms/text-input/33
 }
 
 pub mod default {
-    //#region forms/text-input/34
     use halogen::form::{Form, TextInput};
 
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((TextInput::new(Customer::country).default("United States"),))
+        form.components((
+            //#region forms/text-input/34
+            TextInput::new(Customer::country).default("United States"),
+            //#endregion forms/text-input/34
+        ))
     }
-    //#endregion forms/text-input/34
 }
 
 pub mod default_2 {
-    //#region forms/text-input/35
     use halogen::form::{Form, TextInput};
 
     use crate::models::{Order, User};
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::notes)
-            .default_with(|user: &User| format!("Taken by {}", user.name)),))
+        form.components((
+            //#region forms/text-input/35
+            TextInput::new(Order::notes)
+                .default_with(|user: &User| format!("Taken by {}", user.name)),
+            //#endregion forms/text-input/35
+        ))
     }
-    //#endregion forms/text-input/35
+}
+
+pub mod pattern {
+    use crate::models::Product;
+    use halogen::form::{Form, Pattern, TextInput};
+
+    pub fn form(form: Form<Product>) -> Form<Product> {
+        form.components((
+            //#region forms/text-input/pattern
+            TextInput::new(Product::sku)
+                .label("SKU")
+                .mask(Pattern::new("aaa-9999")),
+            //#endregion forms/text-input/pattern
+        ))
+    }
+}
+
+pub mod inclusive {
+    use super::gt::SaleInput;
+    use halogen::form::{Form, TextInput};
+
+    pub fn form(form: Form<SaleInput>) -> Form<SaleInput> {
+        form.components((
+            //#region forms/text-input/inclusive
+            TextInput::new(SaleInput::regular_price).gte(SaleInput::sale_price),
+            TextInput::new(SaleInput::sale_price).lte(SaleInput::regular_price),
+            //#endregion forms/text-input/inclusive
+        ))
+    }
+}
+
+pub mod gateway {
+    use halogen::form::Secret;
+    //#region forms/text-input/secret
+    pub fn configure_gateway(key: String, configure: impl FnOnce(&str)) {
+        let key = Secret::new(key);
+        if !key.is_empty() {
+            configure(key.expose());
+        }
+    }
+    //#endregion forms/text-input/secret
 }

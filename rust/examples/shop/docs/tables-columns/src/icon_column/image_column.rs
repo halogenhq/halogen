@@ -1,9 +1,8 @@
-//! The samples of docs/tables/icon-column.md.
+//! The samples of docs/tables/image-column.md.
 
 pub mod usage {
-    //#region tables/icon-column/image-column-1
     use halogen::form::{Form, TextInput};
-    use halogen::table::{ImageColumn, Table, TextColumn};
+    use halogen::table::{ImageColumn, Table};
 
     use crate::models::{Product, ProductPolicy};
 
@@ -19,18 +18,18 @@ pub mod usage {
 
         fn table(table: Table<Product>) -> Table<Product> {
             table.columns((
+                //#region tables/icon-column/image-column-1
                 ImageColumn::new(Product::images)
                     .label("Photos")
                     .alt("Product photo")
                     .disk("public")
                     .square()
                     .stacked()
-                    .limit(3),
-                TextColumn::new(Product::name).searchable(),
+                    .limit(2),
+                //#endregion tables/icon-column/image-column-1
             ))
         }
     }
-    //#endregion tables/icon-column/image-column-1
 }
 
 pub mod alt {
@@ -39,9 +38,7 @@ pub mod alt {
     pub fn table(table: Table<Product>) -> Table<Product> {
         table.columns((
             //#region tables/icon-column/image-column-3
-            ImageColumn::new(Product::images)
-                .alt("Product photo")
-                .disk("public"),
+            ImageColumn::new(Product::images).alt("Product photo"),
             //#endregion tables/icon-column/image-column-3
         ))
     }
@@ -95,13 +92,15 @@ pub mod visibility {
 pub mod default_url {
     use crate::models::Product;
     use halogen::table::{ImageColumn, Table};
+    const PLACEHOLDER_URL: &str = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='48' height='40'><rect width='48' height='40' fill='silver'/><path d='M4 32 18 14 26 24 32 18 44 32Z' fill='gray'/></svg>";
+
     pub fn table(table: Table<Product>) -> Table<Product> {
         table.columns((
             //#region tables/icon-column/image-column-7
             ImageColumn::new(Product::images)
                 .alt("Product photo")
                 .disk("public")
-                .default_url("/images/no-photo.svg"),
+                .default_url(PLACEHOLDER_URL),
             //#endregion tables/icon-column/image-column-7
         ))
     }
@@ -114,7 +113,7 @@ pub mod image_size {
         table.columns((
             //#region tables/icon-column/image-column-8
             ImageColumn::new(Product::images)
-                .decorative()
+                .alt("Product photo")
                 .disk("public")
                 .image_size(32)
                 .limit(1),
@@ -137,6 +136,55 @@ pub mod ring {
                 .overlap(12)
                 .ring(3),
             //#endregion tables/icon-column/image-column-9
+        ))
+    }
+}
+
+pub mod dimensions {
+    use crate::models::*;
+    use halogen::table::*;
+    pub fn table(table: Table<Product>) -> Table<Product> {
+        table.columns((
+            //#region tables/image-column/dimensions
+            ImageColumn::new(Product::images)
+                .alt("Product photo")
+                .disk("public")
+                .image_height(48)
+                .image_width(72),
+            //#endregion tables/image-column/dimensions
+        ))
+    }
+}
+
+pub mod wrap {
+    use crate::models::*;
+    use halogen::table::*;
+    pub fn table(table: Table<Product>) -> Table<Product> {
+        table.columns((
+            //#region tables/image-column/wrap
+            ImageColumn::new(Product::images)
+                .alt("Product photo")
+                .disk("public")
+                .square()
+                .width("6rem")
+                .wrap(),
+            //#endregion tables/image-column/wrap
+        ))
+    }
+}
+
+pub mod card {
+    use crate::models::*;
+    use halogen::table::*;
+    pub fn table(table: Table<Product>) -> Table<Product> {
+        table.columns((
+            //#region tables/image-column/card
+            ImageColumn::new(Product::images)
+                .alt("Product photo")
+                .disk("public")
+                .card_image(),
+            TextColumn::new(Product::name).card_title(),
+            //#endregion tables/image-column/card
         ))
     }
 }

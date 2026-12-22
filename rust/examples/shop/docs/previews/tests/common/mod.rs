@@ -199,6 +199,7 @@ where
     };
     let request = match scene["resourcePage"].as_str() {
         Some("index") => app.halogen::<User>().index::<R>(),
+        Some("create") => app.halogen::<User>().create::<R>(),
         Some("edit") => app.halogen::<User>().edit::<R>(key),
         Some("view") => app.halogen::<User>().show::<R>(key),
         page => {

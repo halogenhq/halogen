@@ -1,78 +1,58 @@
-//! The samples of docs/forms/text-input.md.
+//! The samples of docs/forms/textarea.md.
 
 pub mod usage {
-    //#region forms/text-input/textarea-1
-    use halogen::form::{Form, Slot, TextInput, Textarea};
-    use halogen::table::{Table, TextColumn};
+    use crate::models::Order;
+    use halogen::form::{Form, Textarea};
 
-    use crate::models::{Order, OrderPolicy};
-
-    #[halogen::resource(
-        model = Order,
-        policy = OrderPolicy,
-        record_title_attribute = Order::number
-    )]
-    impl halogen::ResourceHooks for OrderResource {
-        fn form(form: Form<Order>) -> Form<Order> {
-            form.components((
-                TextInput::new(Order::number)
-                    .prefix("#")
-                    .required()
-                    .max_length(20),
-                Textarea::new(Order::notes)
-                    .rows(3)
-                    .autosize()
-                    .max_length(1_000)
-                    .helper_text("Gift wrapping or delivery instructions for the packer.")
-                    .below_content(Slot::character_count()),
-            ))
-        }
-
-        fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
-        }
-    }
-    //#endregion forms/text-input/textarea-1
-
-    pub fn form(form: halogen::form::Form<Order>) -> halogen::form::Form<Order> {
-        <OrderResource as halogen::ResourceHooks>::form(form)
+    pub fn form(form: Form<Order>) -> Form<Order> {
+        form.components((
+            //#region forms/text-input/textarea-1
+            Textarea::new(Order::notes),
+            //#endregion forms/text-input/textarea-1
+        ))
     }
 }
 
 pub mod rows {
-    //#region forms/text-input/textarea-3
     use halogen::form::{Form, Textarea};
 
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((Textarea::new(Order::notes).rows(5),))
+        form.components((
+            //#region forms/text-input/textarea-3
+            Textarea::new(Order::notes).rows(5),
+            //#endregion forms/text-input/textarea-3
+        ))
     }
-    //#endregion forms/text-input/textarea-3
 }
 
 pub mod autosize {
-    //#region forms/text-input/textarea-4
     use halogen::form::{Form, Textarea};
 
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((Textarea::new(Order::notes).rows(2).autosize(),))
+        form.components((
+            //#region forms/text-input/textarea-4
+            Textarea::new(Order::notes).rows(2).autosize(),
+            //#endregion forms/text-input/textarea-4
+        ))
     }
-    //#endregion forms/text-input/textarea-4
 }
 
 pub mod cols {
-    //#region forms/text-input/textarea-5
     use halogen::form::{Form, Textarea};
 
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((Textarea::new(Order::notes).cols(60),))
+        form.components((
+            //#region forms/text-input/textarea-5
+            Textarea::new(Order::notes).cols(60),
+            //#endregion forms/text-input/textarea-5
+        ))
     }
-    //#endregion forms/text-input/textarea-5
 }
 
 pub mod without_grammarly {
@@ -94,15 +74,17 @@ pub mod without_grammarly {
 }
 
 pub mod trim {
-    //#region forms/text-input/textarea-7
     use halogen::form::{Form, Textarea};
 
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((Textarea::new(Order::notes).trim(),))
+        form.components((
+            //#region forms/text-input/textarea-7
+            Textarea::new(Order::notes).trim(),
+            //#endregion forms/text-input/textarea-7
+        ))
     }
-    //#endregion forms/text-input/textarea-7
 }
 
 pub mod without_trim {
@@ -122,15 +104,17 @@ pub mod without_trim {
 }
 
 pub mod strip_characters {
-    //#region forms/text-input/textarea-9
     use halogen::form::{Form, Textarea};
 
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((Textarea::new(Order::notes).strip_characters(["\u{200b}"]),))
+        form.components((
+            //#region forms/text-input/textarea-9
+            Textarea::new(Order::notes).strip_characters(["\u{200b}"]),
+            //#endregion forms/text-input/textarea-9
+        ))
     }
-    //#endregion forms/text-input/textarea-9
 }
 
 pub mod derive {
@@ -145,8 +129,11 @@ pub mod derive {
     }
 
     pub fn form(form: Form<ListingInput>) -> Form<ListingInput> {
-        form.components((Textarea::new(ListingInput::search_snippet)
-            .derive_from(ListingInput::summary, Derive::Trim),))
+        form.components((
+            Textarea::new(ListingInput::summary),
+            Textarea::new(ListingInput::search_snippet)
+                .derive_from(ListingInput::summary, Derive::Trim),
+        ))
     }
     //#endregion forms/text-input/textarea-10
 }
@@ -166,14 +153,16 @@ pub mod default {
 }
 
 pub mod default_2 {
-    //#region forms/text-input/textarea-12
     use halogen::form::{Form, Textarea};
 
     use crate::models::{Order, User};
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((Textarea::new(Order::notes)
-            .default_with(|user: &User| format!("Taken by {} by phone.", user.name)),))
+        form.components((
+            //#region forms/text-input/textarea-12
+            Textarea::new(Order::notes)
+                .default_with(|user: &User| format!("Taken by {} by phone.", user.name)),
+            //#endregion forms/text-input/textarea-12
+        ))
     }
-    //#endregion forms/text-input/textarea-12
 }

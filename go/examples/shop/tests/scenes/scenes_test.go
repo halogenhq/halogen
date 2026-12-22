@@ -51,6 +51,7 @@ import (
 	fieldbasics "shop/docs/forms/field-basics/admin"
 	formactions "shop/docs/forms/field-basics/form-actions/admin"
 	formsindex "shop/docs/forms/index/admin"
+	formstate "shop/docs/forms/index/form-state/admin"
 	compose "shop/docs/forms/layout/compose/admin"
 	content "shop/docs/forms/layout/content/admin"
 	fusedgroup "shop/docs/forms/layout/fused-group/admin"
@@ -86,14 +87,21 @@ import (
 	notificationoptions "shop/docs/panels/notifications/reference/notifications"
 	definition "shop/docs/resources/definition/admin"
 	resources "shop/docs/resources/index/admin"
+	teamresource "shop/docs/resources/labels-and-urls/admin"
+	ordertitle "shop/docs/resources/labels-and-urls/title"
+	filledorder "shop/docs/resources/lifecycle-hooks/filled"
 	listpageactions "shop/docs/resources/pages/actions"
+	createpage "shop/docs/resources/pages/create-page/admin"
 	editpage "shop/docs/resources/pages/edit-page/admin"
+	emptyorders "shop/docs/resources/pages/emptystate"
 	simpleresources "shop/docs/resources/pages/simple-resources/admin"
 	listpagetabs "shop/docs/resources/pages/tabs"
 	viewpage "shop/docs/resources/pages/view-page/admin"
 	viewpageheader "shop/docs/resources/pages/view-page/header"
 	viewpagereading "shop/docs/resources/pages/view-page/reading"
+	wideorders "shop/docs/resources/pages/width"
 	softdeletes "shop/docs/resources/soft-deletes/admin"
+	deletedproducts "shop/docs/resources/soft-deletes/trashed-filter/admin"
 	columnbasics "shop/docs/tables/column-basics/admin"
 	editablecells "shop/docs/tables/editable-cells/admin"
 	checkboxcolumn "shop/docs/tables/editable-cells/checkbox-column/admin"
@@ -105,6 +113,7 @@ import (
 	grouping "shop/docs/tables/grouping/admin"
 	iconcolumn "shop/docs/tables/icon-column/admin"
 	colorcolumn "shop/docs/tables/icon-column/color-column/admin"
+	imagecolumn "shop/docs/tables/icon-column/image-column/admin"
 	progresscolumn "shop/docs/tables/icon-column/progress-column/admin"
 	tablesindex "shop/docs/tables/index/admin"
 	tablelayout "shop/docs/tables/layout/admin"
@@ -225,7 +234,7 @@ var scenes = map[string]func() resource{
 	"forms/toggle/checkbox-3":              order(checkbox.WrappedByDefault),
 	"forms/slider/color-picker-1":          func() resource { return colorpicker.Categories() },
 	"forms/slider/color-picker-5":          category(colorpicker.BlueAccent),
-	"forms/text-input/textarea-1":          func() resource { return textarea.Orders() },
+	"forms/text-input/textarea-1":          order(textarea.OrderNotes),
 	"forms/text-input/textarea-3":          order(textarea.FiveLines),
 	"forms/text-input/textarea-5":          order(textarea.NarrowNotes),
 	"forms/date-time-picker/time-picker-1": func() resource { return timepicker.Orders() },
@@ -257,7 +266,24 @@ var scenes = map[string]func() resource{
 	"forms/expressions/5":                             func() resource { return expressions.Products() },
 	"forms/expressions/7":                             order(expressions.PagesForm),
 	"forms/expressions/8":                             order(expressions.ShippedPagesForm),
-	"forms/field-basics/1":                            func() resource { return fieldbasics.Products() },
+	"forms/fields/guidance":                           product(fieldbasics.ShelfLabel),
+	"forms/fields/live-validation":                    customer(fieldbasics.ValidationTiming),
+	"forms/fields/gifts":                              order(fieldbasics.GiftMessage),
+	"forms/field-basics/10":                           order(fieldbasics.ExplainedNumberForm),
+	"forms/field-basics/17":                           product(fieldbasics.DraftStatusForm),
+	"forms/field-basics/24":                           product(fieldbasics.FocusedNameForm),
+	"forms/field-basics/29":                           order(fieldbasics.CustomerCountryForm),
+	"forms/field-basics/form-actions-2":               order(formactions.CountryAction),
+	"forms/field-basics/form-actions-3":               order(formactions.OrderActionsForm),
+	"forms/text-input/21":                             customer(textinput.CopyablePhoneForm),
+	"forms/text-input/22":                             product(textinput.NormalizedSKUForm),
+	"forms/text-input/26":                             customer(textinput.SuggestedCountryForm),
+	"forms/text-input/pattern":                        product(textinput.SKUFormat),
+	"forms/text-input/32":                             product(textinput.SlugForm),
+	"forms/text-input/34":                             customer(textinput.CountryDefaultForm),
+	"forms/text-input/textarea-4":                     order(textarea.GrowingNotes),
+	"forms/text-input/textarea-11":                    order(textarea.Reception),
+	"forms/field-basics/1":                            product(fieldbasics.ProductCode),
 	"forms/field-basics/2":                            order(fieldbasics.OrderNumberForm),
 	"forms/field-basics/3":                            product(fieldbasics.NameSectionForm),
 	"forms/field-basics/4":                            customer(fieldbasics.InlinePhoneForm),
@@ -278,8 +304,10 @@ var scenes = map[string]func() resource{
 	"forms/field-basics/26":                           order(fieldbasics.FullRowNotesForm),
 	"forms/field-basics/27":                           order(fieldbasics.TotalOnTheRightForm),
 	"forms/field-basics/28":                           order(fieldbasics.TotalFirstForm),
-	"forms/field-basics/30":                           product(fieldbasics.GeneratedSlugForm),
+	"forms/field-basics/30":                           product(fieldbasics.CopyCode),
 	"forms/index/2":                                   func() resource { return formsindex.Customers() },
+	"forms/index/form-state-1":                        product(formstate.ProductCode),
+	"forms/form-actions/columns":                      order(formactions.NumberAndCopy),
 	"forms/rich-editor/1":                             func() resource { return richeditor.Products() },
 	"forms/rich-editor/4":                             product(richeditor.HeadingMenuForm),
 	"forms/rich-editor/5":                             product(richeditor.PlainScriptForm),
@@ -317,7 +345,7 @@ var scenes = map[string]func() resource{
 	"forms/tags-input/7":                              customer(tagsinput.ColoredTagsForm),
 	"forms/tags-input/9":                              customer(tagsinput.OrderedTagsForm),
 	"forms/tags-input/10":                             customer(tagsinput.MovableTagsForm),
-	"forms/text-input/1":                              func() resource { return textinput.Customers() },
+	"forms/text-input/1":                              customer(textinput.CustomerName),
 	"forms/text-input/17":                             order(textinput.NumberForm),
 	"forms/text-input/18":                             product(textinput.UnitsForm),
 	"forms/text-input/19":                             customer(textinput.EmailIconForm),
@@ -375,6 +403,44 @@ var scenes = map[string]func() resource{
 	"infolists/text-entry/30":                         productInfolist(textentry.KeywordsInfolist),
 	"infolists/text-entry/32":                         productInfolist(textentry.DescriptionInfolist),
 	"infolists/text-entry/33":                         productInfolist(textentry.CategoryInfolist),
+	"tables/column-basics/7":                          customerTable(columnbasics.SignupTable),
+	"tables/column-basics/8":                          customerTable(columnbasics.PhoneTable),
+	"tables/column-basics/11":                         customerTable(columnbasics.CountryTable),
+	"tables/column-basics/13":                         orderTable(columnbasics.TopTable),
+	"tables/column-basics/14":                         orderTable(columnbasics.NumberTable),
+	"tables/column-basics/15":                         orderTable(columnbasics.NotesTable),
+	"tables/column-basics/16":                         orderTable(columnbasics.WaitingFirst),
+	"tables/column-basics/17":                         orderTable(columnbasics.CardTable),
+	"tables/column-basics/18":                         customerTable(columnbasics.WriteToTable),
+	"tables/column-basics/19":                         orderTable(columnbasics.CustomerTable),
+	"tables/icon-column/labels":                       productTable(iconcolumn.LabelledTable),
+	"tables/icon-column/icon-only":                    productTable(iconcolumn.IconsOnlyTable),
+	"tables/icon-column/11":                           orderTable(iconcolumn.NotedTable),
+	"tables/icon-column/12":                           orderTable(iconcolumn.OverdueTable),
+	"tables/icon-column/progress-column-3":            productTable(progresscolumn.SaleTable),
+	"tables/icon-column/progress-column-4":            productTable(progresscolumn.KeptStockTable),
+	"tables/icon-column/progress-column-6":            productTable(progresscolumn.CostWarningTable),
+	"tables/icon-column/progress-column-9":            customerTable(progresscolumn.SpentTable),
+	"tables/color-column/swatches":                    productTable(colorcolumn.Swatches),
+	"tables/icon-column/image-column-1":               func() resource { return imagecolumn.Products() },
+	"tables/icon-column/image-column-3":               productTable(func(p *models.Product) *table.Table { return table.New(imagecolumn.DescribedPhotos(p)) }),
+	"tables/icon-column/image-column-7":               productTable(func(p *models.Product) *table.Table { return table.New(imagecolumn.PhotosOrPlaceholder(p)) }),
+	"tables/icon-column/image-column-8":               productTable(func(p *models.Product) *table.Table { return table.New(imagecolumn.SmallCover(p)) }),
+	"tables/icon-column/image-column-9":               productTable(func(p *models.Product) *table.Table { return table.New(imagecolumn.RoundStack(p)) }),
+	"tables/image-column/dimensions":                  productTable(imagecolumn.Thumbnails),
+	"tables/image-column/wrap":                        productTable(imagecolumn.WrappedPhotos),
+	"tables/image-column/card":                        productTable(imagecolumn.ProductCards),
+	"tables/text-column/14":                           orderTable(textcolumn.ShortNote),
+	"tables/text-column/15":                           orderTable(textcolumn.FirstWords),
+	"tables/text-column/28":                           orderTable(textcolumn.ShippedTo),
+	"tables/text-column/30":                           productTable(textcolumn.LowStock),
+	"tables/text-column/translated":                   productTable(textcolumn.TranslatedSummary),
+	"tables/text-column/31":                           orderTable(textcolumn.StageIcon),
+	"tables/text-column/text-formatting-13":           productTable(textformatting.WholeUnitsTable),
+	"tables/text-column/text-formatting-17":           productTable(textformatting.CompactStockTable),
+	"tables/text-column/text-formatting-23":           orderTable(textformatting.MarkdownNotesTable),
+	"tables/text-column/text-formatting-currency":     orderTable(textformatting.OrderCurrency),
+	"tables/text-column/text-formatting-team":         func() resource { return teamresource.Team().Table(textformatting.TeamPreferences) },
 	"tables/column-basics/1":                          func() resource { return columnbasics.Customers() },
 	"tables/column-basics/2":                          customerTable(columnbasics.OrdersTable),
 	"tables/column-basics/3":                          orderTable(columnbasics.TotalTable),
@@ -392,11 +458,12 @@ var scenes = map[string]func() resource{
 	"tables/icon-column/7":                            productTable(iconcolumn.StarredTable),
 	"tables/icon-column/8":                            productTable(iconcolumn.MinusTable),
 	"tables/icon-column/9":                            productTable(iconcolumn.AmberCheckTable),
-	"tables/icon-column/10":                           productTable(iconcolumn.GrayCrossTable),
+	"tables/icon-column/10":                           productTable(iconcolumn.RedCrossTable),
 	"tables/icon-column/14":                           orderTable(iconcolumn.SortableStatusTable),
 	"tables/icon-column/15":                           func() resource { return iconcolumn.Customers() },
 	"tables/icon-column/16":                           customerTable(iconcolumn.ViaTable),
 	"tables/icon-column/17":                           customerTable(iconcolumn.OrderedTable),
+	"tables/index/stock":                              productTable(tablesindex.StockTable),
 	"tables/index/2":                                  productTable(tablesindex.ProductsTable),
 	"tables/relationship-columns/1":                   func() resource { return relationshipcolumns.Orders() },
 	"tables/layout/3":                                 orderTable(tablelayout.FulfilmentTable),
@@ -539,10 +606,24 @@ var inputScenes = map[string]func() resource{
 	"forms/text-input/one-time-code-input-1": inputForm(phone.PhoneFields),
 	"forms/text-input/one-time-code-input-2": inputForm(phone.EightDigits),
 	"forms/rich-editor/13":                   inputForm(richeditor.OrderEmailFields),
+	"forms/text-input/textarea-10":           inputForm(textarea.Snippet),
+	"forms/text-input/33":                    inputForm(textinput.ListingFields),
+	"forms/text-input/payment-gateway-key":   inputForm(textinput.GatewayFields),
+	"forms/text-input/25":                    inputForm(textinput.QuoteFields),
 	"forms/text-input/7":                     inputForm(textinput.RevealableFields),
 }
 
 var pageScenes = map[string]pageScene{
+	"resources/soft-deletes/trashed-filter-1": {func() resource { return deletedproducts.Products() }, "products", ""},
+
+	"resources/creating-records/form":    {func() resource { return createpage.Customers() }, "customers", ""},
+	"resources/pages/4":                  {func() resource { return emptyorders.Orders() }, "orders", ""},
+	"resources/pages/5":                  {func() resource { return wideorders.Orders() }, "orders", ""},
+	"resources/pages/edit-page-4":        {func() resource { return editpage.Customers().Form(editpage.NarrowForm).WithoutVersionCheck() }, "customers", "id"},
+	"resources/pages/view-page-5":        {func() resource { return viewpage.Categories() }, "categories", ""},
+	"resources/labels-and-urls/1":        {func() resource { return teamresource.Team() }, "team", ""},
+	"resources/labels-and-urls/5":        {func() resource { return ordertitle.Orders() }, "orders", "number"},
+	"resources/lifecycle-hooks/4":        {func() resource { return filledorder.Orders() }, "orders", "number"},
 	"resources/definition/1":             {func() resource { return definition.Orders() }, "orders", "number"},
 	"resources/pages/edit-page-5":        {func() resource { return editpage.Orders() }, "orders", "number"},
 	"resources/pages/edit-page-7":        {func() resource { return editpage.SectionedProducts() }, "products", "slug"},
@@ -580,6 +661,9 @@ func overview(stat func() *widgets.Stat) func() any {
 
 // The Rust scene draws it as its one toast.
 var toastScenes = map[string]func() *halogen.Notification{
+	"resources/creating-records/welcome": func() *halogen.Notification { return createpage.Welcome("Ethan Carter") },
+	"resources/editing-records/message":  func() *halogen.Notification { return editpage.Saved("Pulse Sport Earbuds", true) },
+
 	"panels/notifications/broadcast-3":  broadcast.LowStockNotification,
 	"panels/notifications/broadcast-5":  broadcast.SoldOutNotification,
 	"panels/notifications/database-5":   databasenotifications.LowStockNotification,
@@ -686,7 +770,9 @@ func TestEachPreviewedPageDrawsItsPreview(t *testing.T) {
 			}))
 			admin := client.Create(factories.User)
 			at := "/admin/" + sample.path
-			if scene.ResourcePage != "index" {
+			if scene.ResourcePage == "create" {
+				at += "/create"
+			} else if scene.ResourcePage != "index" {
 				at += fmt.Sprint("/", scene.Record[sample.key])
 			}
 			if scene.ResourcePage == "edit" {

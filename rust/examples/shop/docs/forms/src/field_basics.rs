@@ -5,88 +5,59 @@ pub mod form_actions;
 pub mod hidden;
 
 pub mod usage {
-    //#region forms/field-basics/1
-    use halogen::form::{Form, Slot, TextInput};
-    use halogen::table::{Table, TextColumn};
-    use halogen::{Color, Icon};
+    use crate::models::Product;
+    use halogen::form::{Form, TextInput};
 
-    use crate::models::{Product, ProductPolicy};
-
-    #[halogen::resource(
-        model = Product,
-        policy = ProductPolicy,
-        record_title_attribute = Product::name
-    )]
-    impl halogen::ResourceHooks for ProductResource {
-        fn form(form: Form<Product>) -> Form<Product> {
-            form.components((
-                TextInput::new(Product::name)
-                    .required()
-                    .max_length(255)
-                    .autofocus()
-                    .hint("Shown on the store")
-                    .hint_icon(Icon::Store)
-                    .hint_color(Color::Info),
-                TextInput::new(Product::sku)
-                    .label("SKU")
-                    .placeholder("AUD-HP-001")
-                    .helper_text("The code on the warehouse's shelf label.")
-                    .required()
-                    .max_length(32)
-                    .below_content(Slot::character_count()),
-                TextInput::new(Product::stock)
-                    .default(0)
-                    .suffix("units")
-                    .column_span(1),
-            ))
-        }
-
-        fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name).searchable(),))
-        }
-    }
-    //#endregion forms/field-basics/1
-
-    pub fn form(form: halogen::form::Form<Product>) -> halogen::form::Form<Product> {
-        <ProductResource as halogen::ResourceHooks>::form(form)
+    pub fn form(form: Form<Product>) -> Form<Product> {
+        form.components((
+            //#region forms/field-basics/1
+            TextInput::new(Product::sku).label("SKU").required(),
+            //#endregion forms/field-basics/1
+        ))
     }
 }
 
 pub mod label {
-    //#region forms/field-basics/2
     use halogen::form::{Form, TextInput};
 
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number).label("Order number"),))
+        form.components((
+            //#region forms/field-basics/2
+            TextInput::new(Order::number).label("Order number"),
+            //#endregion forms/field-basics/2
+        ))
     }
-    //#endregion forms/field-basics/2
 }
 
 pub mod hidden_label {
-    //#region forms/field-basics/3
     use halogen::form::*;
 
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((Section::new("Product name")
-            .schema((TextInput::new(Product::name).hidden_label(),)),))
+        form.components((
+            //#region forms/field-basics/3
+            Section::new("Product name")
+                .schema((TextInput::new(Product::name).hidden_label(),)),
+            //#endregion forms/field-basics/3
+        ))
     }
-    //#endregion forms/field-basics/3
 }
 
 pub mod inline_label {
-    //#region forms/field-basics/4
     use halogen::form::{Form, TextInput};
 
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((TextInput::new(Customer::phone).tel().inline_label(),))
+        form.components((
+            //#region forms/field-basics/4
+            TextInput::new(Customer::phone).tel().inline_label(),
+            //#endregion forms/field-basics/4
+        ))
     }
-    //#endregion forms/field-basics/4
 }
 
 pub mod placeholder {
@@ -107,252 +78,282 @@ pub mod placeholder {
 }
 
 pub mod helper_text {
-    //#region forms/field-basics/6
     use halogen::form::{Form, TextInput};
 
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
         form.components((
+            //#region forms/field-basics/6
             TextInput::new(Product::stock).helper_text("Reordered below 10 units."),
+            //#endregion forms/field-basics/6
         ))
     }
-    //#endregion forms/field-basics/6
 }
 
 pub mod hint {
-    //#region forms/field-basics/7
     use halogen::form::{Form, TextInput};
 
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
         form.components((
+            //#region forms/field-basics/7
             TextInput::new(Order::shipping_country).hint("Where the parcel goes"),
+            //#endregion forms/field-basics/7
         ))
     }
-    //#endregion forms/field-basics/7
 }
 
 pub mod hint_icon {
-    //#region forms/field-basics/8
     use halogen::Icon;
     use halogen::form::{Form, TextInput};
 
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number)
-            .hint("Set by the store")
-            .hint_icon(Icon::Lock),))
+        form.components((
+            //#region forms/field-basics/8
+            TextInput::new(Order::number)
+                .hint("Set by the store")
+                .hint_icon(Icon::Lock),
+            //#endregion forms/field-basics/8
+        ))
     }
-    //#endregion forms/field-basics/8
 }
 
 pub mod hint_color {
-    //#region forms/field-basics/9
     use halogen::Color;
     use halogen::form::{Form, TextInput};
 
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::price)
-            .hint("Includes tax")
-            .hint_color(Color::Warning),))
+        form.components((
+            //#region forms/field-basics/9
+            TextInput::new(Product::price)
+                .hint("Includes tax")
+                .hint_color(Color::Warning),
+            //#endregion forms/field-basics/9
+        ))
     }
-    //#endregion forms/field-basics/9
 }
 
 pub mod hint_icon_tooltip {
-    //#region forms/field-basics/10
     use halogen::Icon;
     use halogen::form::{Form, TextInput};
 
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number)
-            .hint_icon(Icon::Lock)
-            .hint_icon_tooltip("The store numbers orders as customers place them."),))
+        form.components((
+            //#region forms/field-basics/10
+            TextInput::new(Order::number)
+                .hint_icon(Icon::Lock)
+                .hint_icon_tooltip("The store numbers orders as customers place them."),
+            //#endregion forms/field-basics/10
+        ))
     }
-    //#endregion forms/field-basics/10
 }
 
 pub mod label_2 {
-    //#region forms/field-basics/11
     use halogen::form::*;
     use halogen::{Color, Icon};
 
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::name).after_label(
-            Slot::text("Public")
-                .prefix_icon(Icon::Globe)
-                .color(Color::Gray),
-        ),))
+        form.components((
+            //#region forms/field-basics/11
+            TextInput::new(Product::name).after_label(
+                Slot::text("Public")
+                    .prefix_icon(Icon::Globe)
+                    .color(Color::Gray),
+            ),
+            //#endregion forms/field-basics/11
+        ))
     }
-    //#endregion forms/field-basics/11
 }
 
 pub mod below_content {
-    //#region forms/field-basics/12
     use halogen::form::{Form, Slot, TextInput};
 
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::sku)
-            .max_length(32)
-            .below_content(Slot::character_count()),))
+        form.components((
+            //#region forms/field-basics/12
+            TextInput::new(Product::sku)
+                .max_length(32)
+                .below_content(Slot::character_count()),
+            //#endregion forms/field-basics/12
+        ))
     }
-    //#endregion forms/field-basics/12
 }
 
 pub mod required {
-    //#region forms/field-basics/13
     use halogen::form::{Form, TextInput};
 
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((TextInput::new(Customer::name).required(),))
+        form.components((
+            //#region forms/field-basics/13
+            TextInput::new(Customer::name).required(),
+            //#endregion forms/field-basics/13
+        ))
     }
-    //#endregion forms/field-basics/13
 }
 
 pub mod required_2 {
-    //#region forms/field-basics/14
     use halogen::form::{Form, Operation, TextInput};
 
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number)
-            .required_on(Operation::Create)
-            .disabled_on(Operation::Edit),))
+        form.components((
+            //#region forms/field-basics/14
+            TextInput::new(Order::number)
+                .required_on(Operation::Create)
+                .disabled_on(Operation::Edit),
+            //#endregion forms/field-basics/14
+        ))
     }
-    //#endregion forms/field-basics/14
 }
 
 pub mod without_required_mark {
-    //#region forms/field-basics/15
     use halogen::form::{Form, TextInput};
 
     use crate::models::Category;
 
     pub fn form(form: Form<Category>) -> Form<Category> {
-        form.components((TextInput::new(Category::name)
-            .required()
-            .without_required_mark(),))
+        form.components((
+            //#region forms/field-basics/15
+            TextInput::new(Category::name)
+                .required()
+                .without_required_mark(),
+            //#endregion forms/field-basics/15
+        ))
     }
-    //#endregion forms/field-basics/15
 }
 
 pub mod default {
-    //#region forms/field-basics/17
     use halogen::HasOptions;
     use halogen::form::{Form, Select};
 
     use crate::models::{Product, ProductStatus};
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((Select::new(Product::status)
-            .options(ProductStatus::options())
-            .default(ProductStatus::Draft),))
+        form.components((
+            //#region forms/field-basics/17
+            Select::new(Product::status)
+                .options(ProductStatus::options())
+                .default(ProductStatus::Draft),
+            //#endregion forms/field-basics/17
+        ))
     }
-    //#endregion forms/field-basics/17
 }
 
 pub mod default_2 {
-    //#region forms/field-basics/18
     use halogen::form::{DateTimePicker, Form};
 
     use crate::models::{Order, User};
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((DateTimePicker::new(Order::placed_at)
-            .default_with(|_: &User| laravel::now().timestamp()),))
+        form.components((
+            //#region forms/field-basics/18
+            DateTimePicker::new(Order::placed_at)
+                .default_with(|_: &User| laravel::now().timestamp()),
+            //#endregion forms/field-basics/18
+        ))
     }
-    //#endregion forms/field-basics/18
 }
 
 pub mod hidden_on {
-    //#region forms/field-basics/19
     use halogen::form::{DateTimePicker, Form, Operation};
 
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
         form.components((
+            //#region forms/field-basics/19
             DateTimePicker::new(Order::shipped_at).hidden_on(Operation::Create),
+            //#endregion forms/field-basics/19
         ))
     }
-    //#endregion forms/field-basics/19
 }
 
 pub mod visible {
-    //#region forms/field-basics/20
     use halogen::form::{Form, Operation, TextInput};
 
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number)
-            .visible_on(Operation::Create)
-            .visible_on(Operation::View),))
+        form.components((
+            //#region forms/field-basics/20
+            TextInput::new(Order::number)
+                .visible_on(Operation::Create)
+                .visible_on(Operation::View),
+            //#endregion forms/field-basics/20
+        ))
     }
-    //#endregion forms/field-basics/20
 }
 
 pub mod disabled {
-    //#region forms/field-basics/21
     use halogen::form::{Form, TextInput};
 
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::sku).disabled(),))
+        form.components((
+            //#region forms/field-basics/21
+            TextInput::new(Product::sku).disabled(),
+            //#endregion forms/field-basics/21
+        ))
     }
-    //#endregion forms/field-basics/21
 }
 
 pub mod disabled_2 {
-    //#region forms/field-basics/22
     use halogen::form::{Form, Operation, Select};
 
     use crate::models::{Customer, Order};
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((Select::relationship(Order::customer_id, Customer::name)
-            .disabled_on(Operation::Edit),))
+        form.components((
+            //#region forms/field-basics/22
+            Select::relationship(Order::customer_id, Customer::name)
+                .disabled_on(Operation::Edit),
+            //#endregion forms/field-basics/22
+        ))
     }
-    //#endregion forms/field-basics/22
 }
 
 pub mod read_only {
-    //#region forms/field-basics/23
     use halogen::form::{Form, TextInput};
 
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::total).prefix("$").read_only(),))
+        form.components((
+            //#region forms/field-basics/23
+            TextInput::new(Order::total).prefix("$").read_only(),
+            //#endregion forms/field-basics/23
+        ))
     }
-    //#endregion forms/field-basics/23
 }
 
 pub mod autofocus {
-    //#region forms/field-basics/24
     use halogen::form::{Form, TextInput};
 
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::name).required().autofocus(),))
+        form.components((
+            //#region forms/field-basics/24
+            TextInput::new(Product::name).required().autofocus(),
+            //#endregion forms/field-basics/24
+        ))
     }
-    //#endregion forms/field-basics/24
 }
 
 pub mod column_span {
@@ -426,70 +427,32 @@ pub mod column_order {
 }
 
 pub mod hint_action {
-    //#region forms/field-basics/29
-    use halogen::action::FormAction;
-    use halogen::form::{Form, FormState, TextInput};
-    use halogen::{Action, ActionDefinition, ActionResult};
-    use laravel::auth::Access;
-
-    use crate::models::{Customer, Order, User};
-
-    #[derive(Action)]
-    pub struct UseCustomerCountry;
-
-    impl FormAction<Order> for UseCustomerCountry {
-        type User = User;
-
-        fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
-            definition
-        }
-
-        async fn authorize(
-            _user: &User,
-            _order: Option<&Order>,
-        ) -> laravel::Result<Access> {
-            Ok(Access::allow())
-        }
-
-        async fn handle(
-            state: &mut FormState<Order>,
-            _user: &User,
-        ) -> laravel::Result<ActionResult> {
-            if let Some(customer_id) = state.get(Order::customer_id)
-                && let Some(customer) = Customer::find(customer_id).await?
-            {
-                state.set(Order::shipping_country, customer.country);
-            }
-            Ok(ActionResult::none())
-        }
-    }
+    use crate::admin::actions::UseCustomerCountry;
+    use crate::models::Order;
+    use halogen::form::{Form, TextInput};
 
     pub fn form(form: Form<Order>) -> Form<Order> {
         form.components((
+            //#region forms/field-basics/29
             TextInput::new(Order::shipping_country).hint_action::<UseCustomerCountry>(),
+            //#endregion forms/field-basics/29
         ))
     }
-    //#endregion forms/field-basics/29
 }
 
-pub mod hint_client_action {
-    //#region forms/field-basics/30
-    use halogen::action::ClientAction;
-    use halogen::form::{Derive, Form, TextInput};
-
+pub mod prefix_client_action {
     use crate::models::Product;
+    use halogen::action::ClientAction;
+    use halogen::form::{Form, TextInput};
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::slug).hint_client_action(
-            ClientAction::set(
-                "Generate from name",
-                Product::slug,
-                Product::name,
-                Derive::Slug,
-            ),
-        ),))
+        form.components((
+            //#region forms/field-basics/30
+            TextInput::new(Product::sku)
+                .prefix_client_action(ClientAction::copy("Copy SKU", Product::sku)),
+            //#endregion forms/field-basics/30
+        ))
     }
-    //#endregion forms/field-basics/30
 }
 
 pub mod panels_form_defaults {
@@ -504,7 +467,80 @@ pub mod panels_form_defaults {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
-            .form_defaults(FormDefaults::new().without_seconds())
+            .form_defaults(
+                FormDefaults::new()
+                    .without_trim()
+                    .without_seconds()
+                    .live_validation(),
+            )
     }
     //#endregion forms/field-basics/31
+}
+
+pub mod guidance {
+    use crate::models::Product;
+    use halogen::Icon;
+    use halogen::form::{Form, Slot, Text, TextInput};
+
+    pub fn form(form: Form<Product>) -> Form<Product> {
+        form.components((
+            //#region forms/fields/guidance
+            TextInput::new(Product::sku)
+                .label("SKU")
+                .after_label(Slot::icon(Icon::Store))
+                .hint(Text::plain("Warehouse"))
+                .helper_text(Text::markdown("Use the code on the **shelf label**.")),
+            //#endregion forms/fields/guidance
+        ))
+    }
+}
+
+pub mod gifts {
+    use crate::models::Order;
+    use halogen::form::{Form, Textarea, Toggle, field};
+
+    pub fn form(form: Form<Order>) -> Form<Order> {
+        form.components((
+            //#region forms/fields/gifts
+            Toggle::new(Order::gift_wrap),
+            Textarea::new(Order::notes)
+                .label("Gift message")
+                .hidden_when(field(Order::gift_wrap).eq(false))
+                .required_when(field(Order::gift_wrap).is_true()),
+            //#endregion forms/fields/gifts
+        ))
+    }
+}
+
+pub mod access {
+    use crate::models::{Product, User};
+    use halogen::form::{Form, TextInput};
+
+    pub fn form(form: Form<Product>) -> Form<Product> {
+        form.components((
+            //#region forms/fields/access
+            TextInput::new(Product::cost).visible_for(|user: &User| user.is_admin()),
+            TextInput::new(Product::price).editable_for(|user: &User| user.is_admin()),
+            //#endregion forms/fields/access
+        ))
+    }
+}
+
+pub mod validation {
+    use crate::models::Customer;
+    use halogen::form::{Form, TextInput};
+
+    pub fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/fields/live-validation
+            TextInput::new(Customer::email)
+                .email()
+                .unique()
+                .live_validation(),
+            TextInput::new(Customer::phone)
+                .tel()
+                .without_live_validation(),
+            //#endregion forms/fields/live-validation
+        ))
+    }
 }

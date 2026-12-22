@@ -1,0 +1,43 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "Toggle",
+                "name": "gift_wrap",
+                "label": "Gift wrap",
+                "required": false,
+                "default": false
+            },
+            {
+                "component": "Textarea",
+                "name": "notes",
+                "label": "Gift message",
+                "required": false,
+                "nullable": true,
+                "hiddenWhen": {
+                    "op": "eq",
+                    "field": "gift_wrap",
+                    "value": false
+                },
+                "requiredWhen": {
+                    "op": "isTrue",
+                    "field": "gift_wrap"
+                }
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 263,
+        "gift_wrap": true,
+        "notes": "Happy birthday, Maya!"
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

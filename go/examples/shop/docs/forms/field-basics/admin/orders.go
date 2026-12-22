@@ -5,15 +5,13 @@ import (
 	"time"
 
 	"go.laravel.com/date"
-	"go.laravel.com/db"
-	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 
+	shop "shop/admin"
 	"shop/models"
-	"shop/policies"
 )
 
 //#region forms/field-basics/2
@@ -86,7 +84,7 @@ func PlacedNowForm(o *models.Order) *form.Form {
 
 //#region forms/field-basics/19
 
-// ShippedAtForm leaves the ship date off the create page, since a new order
+// ShippedAtForm leaves the ship date off the create page, since an order
 // hasn't shipped.
 func ShippedAtForm(o *models.Order) *form.Form {
 	return form.New(form.NewDateTimePicker(&o.ShippedAt).HiddenOn(schema.OperationCreate))
@@ -193,46 +191,20 @@ func TotalFirstForm(o *models.Order) *form.Form {
 
 //#region forms/field-basics/29
 
-// UseCustomerCountry fills an order's shipping country from its customer's.
-type UseCustomerCountry struct{}
-
-// Definition keeps the label that the type's name gives.
-func (UseCustomerCountry) Definition(d *action.Definition[models.Order, struct{}]) *action.Definition[models.Order, struct{}] {
-	return d
-}
-
-// Authorize lets those who may take an order, or change this one, run it.
-func (UseCustomerCountry) Authorize(ctx context.Context, user *models.User, order *models.Order) error {
-	if order == nil {
-		return policies.CreateOrder()(ctx, user)
-	}
-
-	return policies.UpdateOrder(order)(ctx, user)
-}
-
-// Handle sets the shipping country to the chosen customer's, if any.
-func (UseCustomerCountry) Handle(ctx context.Context, state *form.State, o *models.Order, _ *models.User) (*action.Result, error) {
-	id, chosen := state.Get(&o.CustomerID)
-	if !chosen {
-		return action.None(), nil
-	}
-	customer, err := model.Find[models.Customer](ctx, id)
-	if db.IsNotFound(err) {
-		return action.None(), nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	state.Set(&o.ShippingCountry, customer.Country)
-
-	return action.None(), nil
-}
-
-// CustomerCountryForm places the action beside the shipping country's hint.
 func CustomerCountryForm(o *models.Order) *form.Form {
-	return form.New(
-		form.NewTextInput(&o.ShippingCountry).HintAction(action.NewFormAction(UseCustomerCountry{})),
-	)
+	return form.New(form.NewTextInput(&o.ShippingCountry).HintAction(action.NewFormAction(shop.UseCustomerCountry{})))
 }
 
 //#endregion forms/field-basics/29
+
+func GiftMessage(o *models.Order) *form.Form {
+	return form.New(
+		//#region forms/fields/gifts
+		form.NewToggle(&o.GiftWrap),
+		form.NewTextarea(&o.Notes).
+			Label("Gift message").
+			HiddenWhen(form.Field(&o.GiftWrap).Eq(false)).
+			RequiredWhen(form.Field(&o.GiftWrap).IsTrue()),
+	//#endregion forms/fields/gifts
+	)
+}

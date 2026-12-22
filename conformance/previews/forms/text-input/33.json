@@ -1,0 +1,44 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "name": "brand",
+                "label": "Brand",
+                "required": false
+            },
+            {
+                "component": "TextInput",
+                "name": "name",
+                "label": "Name",
+                "required": false
+            },
+            {
+                "component": "TextInput",
+                "name": "title",
+                "label": "Title",
+                "required": false,
+                "deriveFrom": {
+                    "field": "brand",
+                    "using": {
+                        "template": "{brand} {name}"
+                    }
+                }
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "brand": "Aria",
+        "name": "Wireless Headphones",
+        "title": "Aria Wireless Headphones"
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

@@ -25,7 +25,8 @@
                     "alignment": "end",
                     "card": "title",
                     "numeric": {
-                        "currency": "USD"
+                        "currency": "USD",
+                        "decimalPlaces": 0
                     }
                 }
             ],

@@ -1,134 +1,226 @@
 ---
 title: Lifecycle Hooks
-description: Change form values, reject a write, replace a model operation and resolve competing edits.
+description: Change form values, stop a write or replace the way a resource creates, saves and deletes records.
 type: how-to
 related:
-  - resources/pages
-  - resources/soft-deletes
-  - resources/activity-log
-  - forms/field-basics
-  - forms/drafts-and-autosave
+  - resources/creating-records
+  - resources/editing-records
+  - resources/deleting-records
+  - reference/events
+  - tables/reordering
 ---
 
-A lifecycle hook can stop a write when the stored record fails a business rule, such as a customer still having orders.
+## Introduction
+
+A lifecycle hook lets you run code before or after Halogen changes a record. For example, your team may delete customers, but you may want to keep a customer's address until their last order ships.
+
+Use :rust[`before_delete`]:go[`BeforeDelete`] to check for pending or processing orders. If you return an error, Halogen stops before deleting the customer:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/1]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/lifecycle-hooks/admin/customers.go#resources/lifecycle-hooks/1]{meta='title="admin/customers.go"'}
 
-## Options
+The [policy](../users/policies.md) decides who may delete a customer. The hook checks whether the customer's orders allow the deletion to go ahead. It also runs when you [move a customer to the trash](deleting-records.md).
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Initial values | `mutate_before_fill` | `MutateBeforeFill` | Change the values shown without saving. |
-| Validated values | `mutate_before_create`, `mutate_before_save` | `MutateBeforeCreate`, `MutateBeforeSave` | Change form data before the write. |
-| Create | `before_create`, `after_create` | `BeforeCreate`, `AfterCreate` | Check creation or work with the created record. |
-| Edit | `before_save`, `after_save` | `BeforeSave`, `AfterSave` | Check the stored record or use the saved version. |
-| Deletion | `before_delete`, `after_delete` | `BeforeDelete`, `AfterDelete` | Run around deletion, including a move to the trash. |
-| Order | `before_reorder`, `after_reorder` | `BeforeReorder`, `AfterReorder` | Inspect the records around a reorder. |
-| Transactions | `database_transactions` | `DatabaseTransactions`, `WithoutDatabaseTransactions` | Enable transactions on the panel or override the panel setting on a resource. |
-| Autosave | `autosave` | `Autosave` | Set the [delay before an automatic save](../forms/drafts-and-autosave.md). |
+## Changing the values a form shows
 
-## Keep operation order explicit
+Sometimes you know a useful starting value for a field that's empty. Use :rust[`mutate_before_fill`]:go[`MutateBeforeFill`] to change the values Halogen puts in the form.
 
-1. Halogen checks authorization and, for updates, any form lock and submitted version.
-2. It validates the input and runs the mutation hook.
-3. It calls the before hook, writes the model and saves related values.
-4. It calls the after hook. A change dispatches [`RecordUpdated`](../reference/events.md) on an edit.
+For example, if an order has shipped but the shipping time is missing, suggest the time the customer placed it:
 
-An error stops the write. Inside a transaction, even an after hook can cause a rollback. Schedule external work with :rust[`db::after_commit`]:go[`db.AfterCommit`] so it runs only if the write succeeds.
+::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/4]{meta='title="src/admin/resources/orders.rs" preview="Order 10263 with the time it was placed filled in under Shipped at."'}
 
-::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/2]{meta='title="src/admin/resources/products.rs"'}
+::include[../../go/examples/shop/docs/resources/lifecycle-hooks/filled/orders.go#resources/lifecycle-hooks/4]{meta='title="admin/orders.go"'}
 
-::include[../../go/examples/shop/docs/resources/lifecycle-hooks/admin/products.go#resources/lifecycle-hooks/2]{meta='title="admin/products.go"'}
+The user may correct the suggestion before saving. Filling the form leaves the stored record and its version alone.
 
-## Change validated values [#change-the-forms-values-before-theyre-written]
+## Changing validated values [#change-the-forms-values-before-theyre-written]
 
-Read the submitted status with :rust[`FormData::get`]:go[`FormData.Get`] and set the shipping time with :rust[`insert`]:go[`Set`]. A field the form omitted differs from a field the user cleared.
+If you want to change what Halogen writes, use :rust[`mutate_before_create`]:go[`MutateBeforeCreate`] when creating a record or :rust[`mutate_before_save`]:go[`MutateBeforeSave`] when editing one. Both run after validation.
+
+Suppose someone marks an order as shipped but leaves the shipping time blank. You may fill in the current time for them. Read the status with :rust[`FormData::get`]:go[`FormData.Get`] and set the time with :rust[`insert`]:go[`Set`]:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/3]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/lifecycle-hooks/admin/orders.go#resources/lifecycle-hooks/3]{meta='title="admin/orders.go"'}
 
 :::rust
-Declare `input` for [extra input](../forms/field-basics.md). Create and save hooks receive it alongside the user. Without extra input the value is `&()`.
+For a nullable column, `Some(None)` means the user sent an empty value. `None` means the field was missing. The example leaves a missing field alone.
 :::
 
 :::go
-Use the fields of `FormData.Record()` with `Get` and `Set`. Use `FormWithExtra` and read [extra input](../forms/field-basics.md) with `form.Extra` on the request context. To supply a hidden field at creation, use its `FillOnCreateFunc`.
+Use the fields of `data.Record()` with `Get` and `Set`. The second value from `Get` tells you whether the form sent the field. If it did, a `nil` shipping time means the user left it empty.
 :::
 
-### Change what the form shows
+### Reading extra input
 
-Filling the form leaves the stored version alone. The user can change the suggested value before saving.
+Suppose the form asks whether to send an order confirmation. You need the answer after creating the order, but you don't need a database column for it.
 
-::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/4]{meta='title="src/admin/resources/orders.rs"'}
+:::rust
+Declare the [extra input](../forms/fields.md) with `input`. The create and save hooks receive it alongside the user. Without extra input, they receive `&()`:
+:::
 
-::include[../../go/examples/shop/docs/resources/lifecycle-hooks/filled/orders.go#resources/lifecycle-hooks/4]{meta='title="admin/orders.go"'}
+:::go
+Use `FormWithExtra` to declare [extra input](../forms/fields.md). Read it inside a hook using `form.Extra` with the request context:
+:::
 
-## Replace a write [#replacing-writes]
+::include[../../rust/examples/shop/docs/forms/src/field_basics/extra_inputs.rs#forms/field-basics/extra-inputs-1]{meta='title="src/admin/resources/orders.rs"'}
 
-Replace the model operation when a mutation alone can't express the write. Halogen still checks authorization and validation, runs the surrounding hooks and records the change.
+::include[../../go/examples/shop/docs/forms/field-basics/extra-inputs/admin/orders.go#forms/field-basics/extra-inputs-1]{meta='title="admin/orders.go"'}
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Creation | `create_record` | `CreateRecordFunc` | Supply missing values and return the created record. |
-| Update | `save_record` | `SaveRecordFunc` | Apply validated changes to the stored record. |
-| Deletion | `delete_record` | `DeleteRecordFunc` | Choose how to remove the record. |
-| One action | `create_with`, `save_with`, `delete_with` | `CreateFunc`, `SaveFunc`, `DeleteFunc` | Replace a manager creation, modal edit or deletion for that action alone. |
+If you only need to supply a value when creating the record, use :rust[`Hidden::fill_on_create`]:go[`FillOnCreateFunc`] on a [hidden field](../forms/hidden.md). Here Halogen records the ID of the user entering the order:
 
-### Assign an order number
+::include[../../rust/examples/shop/docs/forms/src/field_basics/hidden.rs#forms/field-basics/hidden-1]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/forms/field-basics/hidden/admin/orders.go#forms/field-basics/hidden-1]{meta='title="admin/orders.go"'}
+
+## Running checks before a write
+
+Suppose the store publishes its category menu in the background. While the menu is publishing, you want the team to wait before renaming a category or changing the order of the menu.
+
+You may share the check across several hooks:
+
+::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/publishing]{meta='title="src/admin/resources/menu.rs"'}
+
+::include[../../go/examples/shop/docs/resources/lifecycle-hooks/admin/menu.go#resources/lifecycle-hooks/publishing]{meta='title="admin/menu.go"'}
+
+Use :rust[`before_create`]:go[`BeforeCreate`] before an insert and :rust[`before_save`]:go[`BeforeSave`] before an update. The save hook receives the record as it stands in the database.
+
+For a [reorderable table](../tables/reordering.md), :rust[`before_reorder`]:go[`BeforeReorder`] receives the categories in the requested order, before Halogen writes their positions:
+
+::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/check]{meta='title="src/admin/resources/menu.rs"'}
+
+::include[../../go/examples/shop/docs/resources/lifecycle-hooks/admin/menu.go#resources/lifecycle-hooks/check]{meta='title="admin/menu.go"'}
+
+## Working with the saved record
+
+Use :rust[`after_create`]:go[`AfterCreate`] and :rust[`after_save`]:go[`AfterSave`] when you need the saved record. After a reorder, :rust[`after_reorder`]:go[`AfterReorder`] receives the categories with their saved positions.
+
+For example, you may clear the cached menu after any of these changes. First, use :rust[`db::after_commit`]:go[`db.AfterCommit`] to wait until the transaction commits:
+
+::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/forget]{meta='title="src/admin/resources/menu.rs"'}
+
+::include[../../go/examples/shop/docs/resources/lifecycle-hooks/admin/menu.go#resources/lifecycle-hooks/forget]{meta='title="admin/menu.go"'}
+
+Call the same function from each hook so the store reloads the menu on the next visit:
+
+::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/refresh]{meta='title="src/admin/resources/menu.rs"'}
+
+::include[../../go/examples/shop/docs/resources/lifecycle-hooks/admin/menu.go#resources/lifecycle-hooks/refresh]{meta='title="admin/menu.go"'}
+
+### After deletion
+
+The :rust[`after_delete`]:go[`AfterDelete`] hook receives the record as it was before deletion. For example, you may clear the cached catalog when an admin removes a product:
+
+::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/2]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/resources/lifecycle-hooks/admin/products.go#resources/lifecycle-hooks/2]{meta='title="admin/products.go"'}
+
+## Rolling back a failed write
+
+When the user submits a form, Halogen runs these checks and hooks in order:
+
+1. Halogen checks permission. For an update, it also checks the [form lock](editing-records.md#locking-the-form) and any [submitted version](#stale-saves).
+2. It validates the fields and calls the hook that changes the validated values.
+3. It runs the before hook, writes the record and saves its related values.
+4. It runs the after hook. An edit that changes the record dispatches [`RecordUpdated`](../reference/events.md).
+
+An error stops the operation. If the write runs in a transaction, even an error in an after hook can roll it back. Outside a transaction, an error can't undo a write that already succeeded.
+
+By default, Halogen opens transactions for operations that need them, such as a versioned update. To wrap creates, saves and deletes across your panel, use :rust[`database_transactions`]:go[`DatabaseTransactions`]:
+
+::include[../../rust/examples/shop/docs/panels/src/configuration.rs#panels/configuration/2]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/panels/configuration/writes/panel.go#panels/configuration/2]{meta='title="admin/panel.go"'}
+
+You may opt a resource out using :rust[`database_transactions = false`]:go[`WithoutDatabaseTransactions`]. Operations that require their own transaction still use one:
+
+::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/transactions]{meta='title="src/admin/resources/tags.rs"'}
+
+::include[../../go/examples/shop/docs/resources/lifecycle-hooks/admin/tags.go#resources/lifecycle-hooks/transactions]{meta='title="admin/tags.go"'}
+
+## Replacing a write [#replacing-writes]
+
+If changing a few values isn't enough, you may perform the database operation yourself. Halogen still checks permission, validates form input, runs the surrounding hooks and records the change.
+
+### Creating a record
+
+Use :rust[`create_record`]:go[`CreateRecordFunc`] to supply values the form doesn't ask for. Return the record you created so Halogen can open its page.
+
+For example, the store may assign the next order number on the server:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/replacing-writes-1]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/lifecycle-hooks/replacing-writes/admin/orders.go#resources/lifecycle-hooks/replacing-writes-1]{meta='title="admin/orders.go"'}
 
+:::warning
+Two people placing orders at the same time can read the same last number. If your store accepts concurrent orders, allocate numbers with a database sequence or a locked counter and enforce uniqueness in the database.
+:::
+
+### Updating a record
+
+Use :rust[`save_record`]:go[`SaveRecordFunc`] to replace the update. Here the tag form edits only the name. When it changes, the store also updates the slug:
+
+::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/save]{meta='title="src/admin/resources/tags.rs"'}
+
+::include[../../go/examples/shop/docs/resources/lifecycle-hooks/admin/tags.go#resources/lifecycle-hooks/save]{meta='title="admin/tags.go"'}
+
 :::rust
-A replacement save takes the record and validated form data. Return the saved record.
+The method takes the stored record and validated `FormData`. Return the saved record.
 :::
 
 :::go
-A replacement save receives the stored record and the changes as `db.Values`. Return an error if applying them fails.
+Your function receives the stored record and the changes as `db.Values`. Return an error if the update fails.
 :::
 
-### Erase customer details
+### Deleting a record
 
-Choose the resource hook for every deletion or configure a single Delete action. A replacement delete takes over the operation even when the resource normally keeps a trash.
+Use :rust[`delete_record`]:go[`DeleteRecordFunc`] if your orders must keep pointing to the customer row. For example, the store may replace the customer's name and email address and clear their phone number:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/replacing-writes-2]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/lifecycle-hooks/replacing-writes/admin/customers.go#resources/lifecycle-hooks/replacing-writes-2]{meta='title="admin/customers.go"'}
 
+This replaces the deletion itself. Even on a resource with soft deletes, the customer stays out of the trash unless your code sets the deletion time.
+
+### Changing one action
+
+You may change how a [relation manager](managing-relationships.md) creates a tag using :rust[`CreateAction::create_with`]:go[`CreateFunc`]. Use :rust[`EditAction::save_with`]:go[`SaveFunc`] to change how its Edit modal saves.
+
+Here the manager creates a slug when adding a tag to a product. Renaming the tag from the product keeps its slug:
+
+::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/manager]{meta='title="src/admin/resources/tags.rs"'}
+
+::include[../../go/examples/shop/docs/resources/lifecycle-hooks/admin/tags.go#resources/lifecycle-hooks/manager]{meta='title="admin/tags.go"'}
+
+The Edit override also works on a [simple resource](listing-records.md#simple-resources). If Edit opens a separate page, use :rust[`save_record`]:go[`SaveRecordFunc`] on the resource instead.
+
+To change just one Delete action, use :rust[`DeleteAction::delete_with`]:go[`DeleteFunc`]. Here the row action clears the customer's contact details. Other Delete actions keep their usual behaviour:
+
 ::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/replacing-writes-3]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/lifecycle-hooks/replacing-writes/erase/customers.go#resources/lifecycle-hooks/replacing-writes-3]{meta='title="admin/customers.go"'}
 
-## Concurrent edits [#stale-saves]
+## Checking for concurrent edits [#stale-saves]
 
-The edit form sends the version it read. A mismatch leaves the record unchanged. The form merges independent edits and offers **Keep mine** or **Take theirs** for overlapping changes. An [autosave](../forms/drafts-and-autosave.md) can open the same dialog.
+If two people edit the same record, Halogen compares the submitted version before it runs the save hooks. See [handling conflicting edits](editing-records.md#stale-saves) to use a save counter, check an action's version and test what happens to the second save.
 
-### Add a save counter
+## Available methods
 
-By default the version uses `updated_at` when available, then falls back to a hash of the edit fields. A timestamp can miss rapid writes. A hash can miss a change outside those fields.
+Choose the hook for the operation and the values you need.
 
-::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/stale-saves-1]{meta='title="database/migrations/2026_12_10_004001_add_lock_version_to_orders_table.rs"'}
-
-::include[../../go/examples/shop/database/migrations/migrations.go#resources/lifecycle-hooks/stale-saves-1]{meta='title="database/migrations/migrations.go"'}
-
-Add :rust[`lock_version: i64`]:go[`LockVersion int64`] to the model with a database default of zero. Point :rust[`version`]:go[`Version`] at it and leave it out of the form. Increment it in other writers too.
-
-::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/stale-saves-2]{meta='title="src/admin/resources/orders.rs"'}
-
-::include[../../go/examples/shop/docs/resources/lifecycle-hooks/stale-saves/admin/orders.go#resources/lifecycle-hooks/stale-saves-2]{meta='title="admin/orders.go"'}
-
-Use :rust[`requires_version`]:go[`RequiresVersion`] for an action that depends on the displayed version. A custom client must send the version to get the check.
-
-:::warning
-:rust[`without_version_check`]:go[`WithoutVersionCheck`] allows a stale save to overwrite another person's changes. Remove the counter setting if you opt out.
-:::
-
-Submit two edits with the same version to check that the second leaves the first intact.
-
-::include[../../rust/examples/shop/docs/resources-data/tests/samples/lifecycle_hooks.rs#resources/lifecycle-hooks/stale-saves-4]{meta='title="tests/conflicts.rs"'}
-
-::include[../../go/examples/shop/docs/resources/lifecycle-hooks/stale-saves/tests/conflicts_test.go#resources/lifecycle-hooks/stale-saves-4]{meta='title="tests/conflicts_test.go"'}
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Fill | `mutate_before_fill` | `MutateBeforeFill` | Change the starting values without saving them. |
+| Validated input | `mutate_before_create`, `mutate_before_save` | `MutateBeforeCreate`, `MutateBeforeSave` | Change the values before a write. |
+| Values | `FormData::get`, `insert` | `Record`, `Get`, `Set` | Read and change submitted fields. |
+| Extra input | `input` | `FormWithExtra`, `form.Extra` | Read form values outside the model. |
+| Hidden value | `Hidden::fill_on_create` | `FillOnCreateFunc` | Supply a value on creation. |
+| Create | `before_create`, `after_create` | `BeforeCreate`, `AfterCreate` | Check creation or use the created record. |
+| Save | `before_save`, `after_save` | `BeforeSave`, `AfterSave` | Work with the stored or saved record. |
+| Delete | `before_delete`, `after_delete` | `BeforeDelete`, `AfterDelete` | Run before or after deletion. |
+| Order | `before_reorder`, `after_reorder` | `BeforeReorder`, `AfterReorder` | Check the requested order or read saved positions. |
+| Transactions | `database_transactions` | `DatabaseTransactions`, `WithoutDatabaseTransactions` | Set the panel default or opt out. |
+| Commit | `db::after_commit` | `db.AfterCommit` | Wait for a successful commit. |
+| Resource | `create_record`, `save_record`, `delete_record` | `CreateRecordFunc`, `SaveRecordFunc`, `DeleteRecordFunc` | Replace a model operation. |
+| One action | `create_with`, `save_with`, `delete_with` | `CreateFunc`, `SaveFunc`, `DeleteFunc` | Replace a manager's creation, a modal save or one deletion. |

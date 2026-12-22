@@ -1,227 +1,178 @@
 ---
 title: Icon Column
-description: Show values as icons, images, color swatches or progress bars.
+description: Show a status, a yes or no answer or a list of values as icons.
 type: reference
 related:
-  - tables/column-basics
+  - tables/columns
   - tables/text-column
   - tables/relationship-columns
   - tables/grouping
+filament: IconColumn
+api:
+  rust: halogen::table::IconColumn
+  go: halogenhq.dev/halogen/table.IconColumn
 ---
 
-Pair a familiar status icon with a readable label.
+## Introduction
 
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/1]{meta='title="src/admin/resources/orders.rs" preview="A list of orders: each number beside its status as a colored icon, a truck, a package and a clock."'}
-
-::include[../../go/examples/shop/docs/tables/icon-column/admin/orders.go#tables/icon-column/1]{meta='title="admin/orders.go"'}
-
-## IconColumn [#icon-column]
-
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Mapping | `icons`, `colors`, `labels` | `Icons`, `Colors`, `Labels` | Choose an icon, color and accessible name per value. |
-| Presentation | `icon_only`, `size` | `IconOnly`, `Size` | Keep the label on hover and focus or adjust the icon size. |
-| Boolean | `boolean`, `true_icon`, `false_icon`, `true_color`, `false_color` | `Boolean`, `TrueIcon`, `FalseIcon`, `TrueColor`, `FalseColor` | Start with a check and a cross or customize either state. |
-| Per record | `icon_with`, `color_with`, `tooltip_with` | `IconFunc`, `ColorFunc`, `TooltipFunc` | Choose the icon, color or help from the whole record. |
-| List | `IconColumn::list`, `wrap` | `NewIconColumn`, `Wrap` | Map each item to an icon and allow wrapping. |
-| Relationship | `IconColumn::exists` | `NewExistsIconColumn` | Show whether a related record exists. |
-
-See [Column basics](column-basics.md) for header, sort and link options.
+An icon column shows an icon in place of a value. For example, you may show a clock for an order awaiting payment and a truck for one that has shipped. Pass each value and its icon to the :rust[`icons`]:go[`Icons`] method:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/3]{meta='preview="A Status column with a truck for Shipped, a package for Processing and a clock for Pending."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/orders.go#tables/icon-column/3]{meta='title="admin/orders.go"'}
 
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/4]{meta='preview="A Status column with an amber clock for Pending and a truck and package in the text color."'}
+If a status has no icon, its cell shows a dash. If you give the same status two icons, Halogen uses the last one.
 
-::include[../../go/examples/shop/docs/tables/icon-column/admin/orders.go#tables/icon-column/4]{meta='title="admin/orders.go"'}
+Like a [text column](text-column.md), an icon column may have a [heading or a link](columns.md).
 
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/5]{meta='preview="A Status column of small icons in the text color: a truck, a package and a clock."'}
+## Showing a yes or no answer
 
-::include[../../go/examples/shop/docs/tables/icon-column/admin/orders.go#tables/icon-column/5]{meta='title="admin/orders.go"'}
-
-### Distinguish two states
+For a boolean value, the :rust[`boolean`]:go[`Boolean`] method shows a green check for true and a gray cross for false:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/6]{meta='preview="A Featured column with a green check for the headphones and a gray cross for the earbuds."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/products.go#tables/icon-column/6]{meta='title="admin/products.go"'}
 
+You may replace the check using :rust[`true_icon`]:go[`TrueIcon`]. For example, a star can mark a featured product:
+
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/7]{meta='preview="A Featured column with a green star for the headphones and a gray cross for the earbuds."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/products.go#tables/icon-column/7]{meta='title="admin/products.go"'}
+
+To change the cross to a minus sign, use :rust[`false_icon`]:go[`FalseIcon`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/8]{meta='preview="A Featured column with a green check for the headphones and a gray minus for the earbuds."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/products.go#tables/icon-column/8]{meta='title="admin/products.go"'}
 
+Both methods tell Halogen the value is a boolean, so you may leave out :rust[`boolean`]:go[`Boolean`]. The same applies when you change either color.
+
+Use :rust[`true_color`]:go[`TrueColor`] to draw the check in another color:
+
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/9]{meta='preview="A Featured column with an amber check for the headphones and a gray cross for the earbuds."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/products.go#tables/icon-column/9]{meta='title="admin/products.go"'}
 
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/10]{meta='preview="A Featured column with a green check for the headphones and a gray cross for the earbuds."'}
+Use :rust[`false_color`]:go[`FalseColor`] to change the color of the cross:
+
+::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/10]{meta='preview="A Featured column with a green check and a red cross."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/products.go#tables/icon-column/10]{meta='title="admin/products.go"'}
 
-### Choose an icon for each record
+## Naming the icons
 
-[Counting icons](grouping.md#count-each-icon) requires a fixed mapping from values to icons.
+Does a check mean a product is featured or in stock? You may say what each icon means using :rust[`labels`]:go[`Labels`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/11]
+::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/labels]{meta='preview="A check beside Featured and a cross beside Standard."'}
+
+::include[../../go/examples/shop/docs/tables/icon-column/admin/products.go#tables/icon-column/labels]{meta='title="admin/products.go"'}
+
+The label appears beside the icon and gives screen readers a name to announce. To save space, use :rust[`icon_only`]:go[`IconOnly`]. The label still appears when someone hovers over the icon or focuses it:
+
+::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/icon-only]{meta='preview="A check and a cross with the labels Featured and Standard available on hover or focus."'}
+
+::include[../../go/examples/shop/docs/tables/icon-column/admin/products.go#tables/icon-column/icon-only]{meta='title="admin/products.go"'}
+
+## Choosing colors and sizes
+
+You may pass a color for each status to :rust[`colors`]:go[`Colors`]. If your statuses already have icons and colors, you may use them together:
+
+::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/1]{meta='preview="A Status column with a blue truck, a teal package and an amber clock."'}
+
+::include[../../go/examples/shop/docs/tables/icon-column/admin/orders.go#tables/icon-column/1]{meta='title="admin/orders.go"'}
+
+:::go
+Here, `orderStatusIcons` and `orderStatusColors` pair each status with its icon and color using `table.ValueIcon` and `table.ValueColor`.
+:::
+
+You may also give just one status a color. Here, only the clock appears in amber:
+
+::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/4]{meta='preview="A Status column with an amber clock for Pending and a truck and package in the text color."'}
+
+::include[../../go/examples/shop/docs/tables/icon-column/admin/orders.go#tables/icon-column/4]{meta='title="admin/orders.go"'}
+
+By default, icons are 20 pixels across. To show smaller icons, use the :rust[`size`]:go[`Size`] method:
+
+::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/5]{meta='preview="A Status column of small icons in the text color: a truck, a package and a clock."'}
+
+::include[../../go/examples/shop/docs/tables/icon-column/admin/orders.go#tables/icon-column/5]{meta='title="admin/orders.go"'}
+
+## Using the whole record
+
+Sometimes two orders with the same status need different icons. You may pass a function to :rust[`icon_with`]:go[`IconFunc`]. It runs on the server for each order. Here, a speech bubble marks open orders with a note:
+
+::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/11]{meta='preview="Two processing orders, one with a speech bubble for a note and one with the usual package."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/orders.go#tables/icon-column/11]{meta='title="admin/orders.go"'}
 
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/12]
+If you want to [count each icon](grouping.md), give each value a fixed icon. Halogen rejects an icon count when a function chooses the icons.
+
+You may also use :rust[`color_with`]:go[`ColorFunc`] to draw attention to an open order that's more than two days old:
+
+::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/12]{meta='preview="A red clock for an overdue order and a blue truck for a shipped order."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/orders.go#tables/icon-column/12]{meta='title="admin/orders.go"'}
+
+To show more information on hover or focus, return it from :rust[`tooltip_with`]:go[`TooltipFunc`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/13]
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/orders.go#tables/icon-column/13]{meta='title="admin/orders.go"'}
 
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/14]{meta='preview="A Status column with a sortable header above a truck, a package and a clock."'}
+## Showing several icons
 
-::include[../../go/examples/shop/docs/tables/icon-column/admin/orders.go#tables/icon-column/14]{meta='title="admin/orders.go"'}
+If a customer accepts messages by email and by text, you may show both icons in one cell. Use :rust[`IconColumn::list`]:go[`table.NewIconColumn`] with a list of values and give each item an icon:
 
-### Show several icons
-
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/15]{meta='title="src/admin/resources/customers.rs" preview="Customers with a Reach by column of small icons: a mail and a speech bubble for Ethan Carter, a mail for Poppy Turner."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/15]{meta='preview="A Reach by column with a mail icon and a speech bubble in the first row and mail alone in the second."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/customers.go#tables/icon-column/15]{meta='title="admin/customers.go"'}
+
+By default, all the icons stay on one line. The :rust[`wrap`]:go[`Wrap`] method lets them continue on another line when space is short:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/16]{meta='preview="Customer names beside a narrow Via column with Ethan Carter’s mail and speech bubble icons on separate lines and Poppy Turner’s mail icon."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/customers.go#tables/icon-column/16]{meta='title="admin/customers.go"'}
 
+## Checking for related records
+
+To show whether a customer has ever placed an order, use :rust[`IconColumn::exists`]:go[`table.NewExistsIconColumn`]. It shows a check if the customer has any orders and a cross otherwise:
+
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/17]{meta='preview="A Has ordered column with a green check for both customers."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/customers.go#tables/icon-column/17]{meta='title="admin/customers.go"'}
 
-## ImageColumn [#image-column]
-
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/image_column.rs#tables/icon-column/image-column-1]{meta='title="src/admin/resources/products.rs"'}
-
-::include[../../go/examples/shop/docs/tables/icon-column/image-column/admin/products.go#tables/icon-column/image-column-1]{meta='title="admin/products.go"'}
-
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Alternative text | `alt`, `decorative` | `Alt`, `Decorative` | Describe the image or tell assistive technology to skip it. Choose one. |
-| Storage | `disk`, `visibility` | `Disk`, `Visibility` | Resolve paths on a disk with public or signed URLs. |
-| Fallback | `default_url` | `DefaultURL` | Show another image when the value is missing. |
-| Dimensions | `image_height`, `image_width`, `image_size` | `ImageHeight`, `ImageWidth`, `ImageSize` | Set height, width or both in CSS pixels. Height defaults to 40. |
-| Crop | `circular`, `square` | `Circular`, `Square` | Crop to a circle or square. |
-| Stack | `stacked`, `overlap`, `ring` | `Stacked`, `Overlap`, `Ring` | Overlap images and separate them with a ring up to 8 pixels wide. |
-| Long lists | `limit`, `wrap` | `Limit`, `Wrap` | Cap the visible images and count the rest, or wrap the images. |
-| Card | `card_image` | `CardImage` | Put the first image beside the card’s title. |
-
-### Describe a product photo
-
-Mark the image decorative only if the row already says everything it conveys.
-
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/image_column.rs#tables/icon-column/image-column-3]
-
-::include[../../go/examples/shop/docs/tables/icon-column/image-column/admin/columns.go#tables/icon-column/image-column-3]{meta='title="admin/products.go"'}
-
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/image_column.rs#tables/icon-column/image-column-4]
-
-::include[../../go/examples/shop/docs/tables/icon-column/image-column/admin/columns.go#tables/icon-column/image-column-4]{meta='title="admin/products.go"'}
-
-### Read files from a disk
-
-Without a disk or visibility setting, supply URLs. The `public` disk defaults to public URLs. Other disks default to signed URLs that last 30 minutes.
-
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/image_column.rs#tables/icon-column/image-column-5]
-
-::include[../../go/examples/shop/docs/tables/icon-column/image-column/admin/columns.go#tables/icon-column/image-column-5]{meta='title="admin/products.go"'}
-
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/image_column.rs#tables/icon-column/image-column-6]
-
-::include[../../go/examples/shop/docs/tables/icon-column/image-column/admin/columns.go#tables/icon-column/image-column-6]{meta='title="admin/products.go"'}
-
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/image_column.rs#tables/icon-column/image-column-7]
-
-::include[../../go/examples/shop/docs/tables/icon-column/image-column/admin/columns.go#tables/icon-column/image-column-7]{meta='title="admin/products.go"'}
-
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/image_column.rs#tables/icon-column/image-column-8]
-
-::include[../../go/examples/shop/docs/tables/icon-column/image-column/admin/columns.go#tables/icon-column/image-column-8]{meta='title="admin/products.go"'}
-
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/image_column.rs#tables/icon-column/image-column-9]
-
-::include[../../go/examples/shop/docs/tables/icon-column/image-column/admin/columns.go#tables/icon-column/image-column-9]{meta='title="admin/products.go"'}
-
-### Pick a card image [#card_image]
-
-Without [card roles](column-basics.md#cards), the first image column visible by default supplies the picture. Otherwise assign the image role explicitly.
-
-## ColorColumn [#color-column]
-
-Supply a CSS color such as `#2563eb` or a list of colors.
-
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/color_column.rs#tables/icon-column/color-column-1]{meta='title="src/admin/resources/products.rs" preview="A list of products, each name beside swatches of the colors it comes in."'}
-
-::include[../../go/examples/shop/docs/tables/icon-column/color-column/admin/products.go#tables/icon-column/color-column-1]{meta='title="admin/products.go"'}
-
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Clipboard | `copyable` | `Copyable` | Copy a swatch’s color value. |
-| Several colors | `wrap` | `Wrap` | Continue a list of swatches on another line. |
-
-## ProgressColumn [#progress-column]
-
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-1]{meta='title="src/admin/resources/products.rs" preview="A list of products with a sortable Stock column: 25 of 100 beside a quarter-full bar, and 64 of 100 beside a bar that is about two thirds full."'}
-
-::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/products.go#tables/icon-column/progress-column-1]{meta='title="admin/products.go"'}
-
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Maximum | `max_value`, `max`, `max_with` | `MaxValue`, `Max`, `MaxFunc` | Supply a positive constant, another column or a value per record. |
-| Bar color | `color`, `thresholds`, `lower_is_better` | `Color`, `Thresholds`, `LowerIsBetter` | Set a base color, color by percentage or warn as the bar fills. |
-| Missing value | `placeholder` | `Placeholder` | Show text for a missing number. |
-| Context | `description_with`, `tooltip_with` | `DescriptionFunc`, `TooltipFunc` | Calculate text below the bar or on hover and focus. |
-| Related values | `ProgressColumn::count`, `ProgressColumn::sum` | `NewCountProgressColumn`, `NewSumProgressColumn` | Measure a related count or sum. |
-
-### Choose a maximum
-
-Supply a number and a maximum. A zero or missing maximum shows the number alone. The bar stops at either end. Sorting and text use the actual value.
-
-:::rust
-::include[../../rust/examples/shop/tests/compile_fail/tables/icon_column/usage_2.rs#tables/icon-column/progress-column-2]{lang="rust,compile_fail" meta='title="src/admin/resources/products.rs"'}
-
-```text
-error[E0277]: a number modifier or constraint can't apply to a column of type `ProductStatus`
-```
+:::go
+The customer model holds the answer in a field tagged `model:"exists=orders"`.
 :::
 
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-3]
+See [relationship columns](relationship-columns.md) for other ways to show related values, including a flag on a join row.
 
-::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/stock.go#tables/icon-column/progress-column-3]{meta='title="admin/products.go"'}
+## Sorting by the value
 
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-4]
+You may use :rust[`sortable`]:go[`Sortable`] to let your team sort by the stored status behind each icon:
 
-::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/stock.go#tables/icon-column/progress-column-4]{meta='title="admin/products.go"'}
+::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/14]{meta='preview="A Status column with a sortable header above a truck, a package and a clock."'}
 
-### Warn as a limit approaches [#thresholds]
+::include[../../go/examples/shop/docs/tables/icon-column/admin/orders.go#tables/icon-column/14]{meta='title="admin/orders.go"'}
 
-The highest threshold reached wins. With no custom colors, the bar starts in the primary color and uses the success color at capacity. For a quota, :rust[`lower_is_better`]:go[`LowerIsBetter`] switches to warning at 75% and danger at 100%.
+## Choosing an image for a card [#card_image]
 
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-5]{meta='preview="A Stock column with an amber bar beside 25 of 100 and a green bar beside 64 of 100."'}
+An icon can tell your team which products are featured. If you want a product photo beside the title on a narrow screen, use an [image column on the card](image-column.md#card_image).
 
-::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/stock.go#tables/icon-column/progress-column-5]{meta='title="admin/products.go"'}
+## Available methods
 
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-6]
+An icon column also has the [methods that columns share](columns.md).
 
-::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/stock.go#tables/icon-column/progress-column-6]{meta='title="admin/products.go"'}
-
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-7]{meta='preview="A Stock column with Running low under the bar of 25 of 100, and no text under the bar of 64 of 100."'}
-
-::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/stock.go#tables/icon-column/progress-column-7]{meta='title="admin/products.go"'}
-
-### Measure related records
-
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-8]{meta='preview="Customers with a Loyalty column: 7 of 10 for Ethan Carter and 1 of 10 for Poppy Turner, each beside its bar."'}
-
-::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/stock.go#tables/icon-column/progress-column-8]{meta='title="admin/customers.go"'}
-
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-9]
-
-::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/stock.go#tables/icon-column/progress-column-9]{meta='title="admin/customers.go"'}
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Value | `IconColumn::new` | `NewIconColumn` | Read a value from the record. |
+| Icons | `icons` | `Icons`, `ValueIcon` | Choose an icon for each value. |
+| Colors | `colors` | `Colors`, `ValueColor` | Choose a color for each value. |
+| Names | `labels`, `icon_only` | `Labels`, `ValueLabel`, `IconOnly` | Name each icon and choose when to show the label. |
+| Size | `size` | `Size` | Change the size of the icons. |
+| Boolean | `boolean` | `Boolean` | Show a check or a cross. |
+| Boolean icons | `true_icon`, `false_icon` | `TrueIcon`, `FalseIcon` | Replace either symbol. |
+| Boolean colors | `true_color`, `false_color` | `TrueColor`, `FalseColor` | Change either color. |
+| Record | `icon_with`, `color_with`, `tooltip_with` | `IconFunc`, `ColorFunc`, `TooltipFunc` | Choose an icon, color or tooltip for each row. |
+| List | `IconColumn::list`, `wrap` | `NewIconColumn`, `Wrap` | Show an icon for each item and allow wrapping. |
+| Relationship | `IconColumn::exists` | `NewExistsIconColumn` | Show whether any related record exists. |

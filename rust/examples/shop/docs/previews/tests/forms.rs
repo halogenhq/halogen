@@ -160,6 +160,42 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             )),
         ),
         (
+            "forms/fields/guidance",
+            form_scene(forms::field_basics::guidance::form(Form::new())),
+        ),
+        (
+            "forms/fields/live-validation",
+            form_scene(forms::field_basics::validation::form(Form::new())),
+        ),
+        (
+            "forms/fields/gifts",
+            form_scene(forms::field_basics::gifts::form(Form::new())),
+        ),
+        (
+            "forms/field-basics/10",
+            form_scene(forms::field_basics::hint_icon_tooltip::form(Form::new())),
+        ),
+        (
+            "forms/field-basics/17",
+            form_scene(forms::field_basics::default::form(Form::new())),
+        ),
+        (
+            "forms/field-basics/24",
+            form_scene(forms::field_basics::autofocus::form(Form::new())),
+        ),
+        (
+            "forms/field-basics/29",
+            form_scene(forms::field_basics::hint_action::form(Form::new())),
+        ),
+        (
+            "forms/field-basics/form-actions-2",
+            form_scene(forms::field_basics::form_actions::usage_2::form(Form::new())),
+        ),
+        (
+            "forms/field-basics/form-actions-3",
+            form_scene(forms::field_basics::form_actions::actions::form(Form::new())),
+        ),
+        (
             "forms/field-basics/1",
             form_scene(forms::field_basics::usage::form(Form::new())),
         ),
@@ -245,7 +281,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/field-basics/30",
-            form_scene(forms::field_basics::hint_client_action::form(Form::new())),
+            form_scene(forms::field_basics::prefix_client_action::form(Form::new())),
         ),
         (
             "forms/field-basics/form-actions-4",
@@ -254,6 +290,14 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         (
             "forms/field-basics/form-actions-5",
             form_scene(forms::field_basics::form_actions::clientactioncopy::form(Form::new())),
+        ),
+        (
+            "forms/index/form-state-1",
+            form_scene(forms::index::form_state::initial_loaded_values::form(Form::new())),
+        ),
+        (
+            "forms/form-actions/columns",
+            form_scene(forms::field_basics::form_actions::beside_number::form(Form::new())),
         ),
         (
             "forms/index/2",
@@ -596,6 +640,54 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(forms_rich_fields::tags_input::reorderable_buttons::form(
                 Form::new(),
             )),
+        ),
+        (
+            "forms/text-input/21",
+            form_scene(forms_fields::text_input::copyable::form(Form::new())),
+        ),
+        (
+            "forms/text-input/22",
+            form_scene(forms_fields::text_input::suffix_action::form(Form::new())),
+        ),
+        (
+            "forms/text-input/25",
+            form_scene(forms_fields::text_input::mask::form(Form::new())),
+        ),
+        (
+            "forms/text-input/26",
+            form_scene(forms_fields::text_input::datalist::form(Form::new())),
+        ),
+        (
+            "forms/text-input/pattern",
+            form_scene(forms_fields::text_input::pattern::form(Form::new())),
+        ),
+        (
+            "forms/text-input/32",
+            form_scene(forms_fields::text_input::derive::form(Form::new())),
+        ),
+        (
+            "forms/text-input/33",
+            form_scene(forms_fields::text_input::derive_template::form(Form::new())),
+        ),
+        (
+            "forms/text-input/34",
+            form_scene(forms_fields::text_input::default::form(Form::new())),
+        ),
+        (
+            "forms/text-input/textarea-4",
+            form_scene(forms_fields::text_input::textarea::autosize::form(Form::new())),
+        ),
+        (
+            "forms/text-input/textarea-10",
+            form_scene(forms_fields::text_input::textarea::derive::form(Form::new())),
+        ),
+        (
+            "forms/text-input/textarea-11",
+            form_scene(forms_fields::text_input::textarea::default::form(Form::new())),
+        ),
+        (
+            "forms/text-input/payment-gateway-key",
+            form_scene(forms_fields::text_input::secret::form(Form::new())),
         ),
         (
             "forms/text-input/1",

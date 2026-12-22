@@ -3,49 +3,24 @@
 pub mod text_formatting;
 
 pub mod usage {
-    //#region tables/text-column/1
-    use halogen::form::{Form, TextInput};
-    use halogen::table::{FontWeight, Table, TextColumn};
-    use halogen::{HasColor, HasIcon, HasOptions};
+    use crate::models::{Order, OrderPolicy};
+    use halogen::form::Form;
+    use halogen::table::{Table, TextColumn};
 
-    use crate::models::{Order, OrderPolicy, OrderStatus};
-
-    #[halogen::resource(
-        model = Order,
-        policy = OrderPolicy,
-        record_title_attribute = Order::number
-    )]
+    #[halogen::resource(model = Order, policy = OrderPolicy)]
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required(),))
+            form
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
             table.columns((
-                TextColumn::new(Order::number)
-                    .label("Order")
-                    .prefix("#")
-                    .weight(FontWeight::SemiBold)
-                    .description(Order::shipping_country)
-                    .searchable(),
-                TextColumn::new(Order::status)
-                    .badge()
-                    .labels(OrderStatus::options())
-                    .colors(OrderStatus::colors())
-                    .icon_with(|order: &Order| Some(order.status.icon())),
-                TextColumn::new(Order::total).money("USD").sortable(),
-                TextColumn::new(Order::placed_at)
-                    .label("Placed")
-                    .date_time()
-                    .since_tooltip()
-                    .sortable(),
-                TextColumn::new(Order::notes)
-                    .limit(60)
-                    .placeholder("No notes"),
+                //#region tables/text-column/1
+                TextColumn::new(Order::number),
+                //#endregion tables/text-column/1
             ))
         }
     }
-    //#endregion tables/text-column/1
 }
 
 pub mod sort_collation {
@@ -179,7 +154,7 @@ pub mod default {
 pub mod limit {
     use crate::models::*;
     use halogen::table::*;
-    fn table(table: Table<Order>) -> Table<Order> {
+    pub fn table(table: Table<Order>) -> Table<Order> {
         table.columns((
             //#region tables/text-column/14
             TextColumn::new(Order::notes).limit(60),
@@ -191,7 +166,7 @@ pub mod limit {
 pub mod words {
     use crate::models::*;
     use halogen::table::*;
-    fn table(table: Table<Order>) -> Table<Order> {
+    pub fn table(table: Table<Order>) -> Table<Order> {
         table.columns((
             //#region tables/text-column/15
             TextColumn::new(Order::notes).words(12),
@@ -358,7 +333,7 @@ pub mod labels {
 pub mod description_2 {
     use crate::models::*;
     use halogen::table::*;
-    fn table(table: Table<Order>) -> Table<Order> {
+    pub fn table(table: Table<Order>) -> Table<Order> {
         table.columns((
             //#region tables/text-column/28
             TextColumn::new(Order::number).description_with(|order: &Order| {
@@ -391,7 +366,7 @@ pub mod color_2 {
 
     use crate::models::*;
 
-    fn table(table: Table<Product>) -> Table<Product> {
+    pub fn table(table: Table<Product>) -> Table<Product> {
         table.columns((TextColumn::new(Product::stock).numeric(0).color_with(
             |product: &Product| match product.stock {
                 0 => Some(Color::Danger),
@@ -410,7 +385,7 @@ pub mod icon_2 {
 
     use crate::models::*;
 
-    fn table(table: Table<Order>) -> Table<Order> {
+    pub fn table(table: Table<Order>) -> Table<Order> {
         table.columns((TextColumn::new(Order::status)
             .icon_with(|order: &Order| Some(order.status.icon())),))
     }
@@ -440,6 +415,18 @@ pub mod without_click {
             //#region tables/text-column/33
             TextColumn::new(Product::sku).without_click(),
             //#endregion tables/text-column/33
+        ))
+    }
+}
+
+pub mod translated {
+    use crate::models::*;
+    use halogen::table::*;
+    pub fn table(table: Table<Product>) -> Table<Product> {
+        table.columns((
+            //#region tables/text-column/translated
+            TextColumn::new(Product::summary).translatable(),
+            //#endregion tables/text-column/translated
         ))
     }
 }

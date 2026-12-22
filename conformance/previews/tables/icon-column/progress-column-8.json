@@ -16,15 +16,6 @@
         "table": {
             "columns": [
                 {
-                    "component": "TextColumn",
-                    "name": "name",
-                    "label": "Name",
-                    "sortable": false,
-                    "searchable": false,
-                    "toggleable": false,
-                    "card": "title"
-                },
-                {
                     "component": "ProgressColumn",
                     "name": "orders_count",
                     "label": "Loyalty",

@@ -11,6 +11,7 @@
                     {
                         "name": "generate-from-name",
                         "label": "Generate from name",
+                        "view": "link",
                         "requiresConfirmation": false,
                         "transform": {
                             "type": "set",

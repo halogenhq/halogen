@@ -1,9 +1,8 @@
-//! The samples of docs/tables/icon-column.md.
+//! The samples of docs/tables/progress-column.md.
 
 pub mod usage {
-    //#region tables/icon-column/progress-column-1
     use halogen::form::{Form, TextInput};
-    use halogen::table::{ProgressColumn, Table, TextColumn};
+    use halogen::table::{ProgressColumn, Table};
 
     use crate::models::{Product, ProductPolicy};
 
@@ -19,19 +18,19 @@ pub mod usage {
 
         fn table(table: Table<Product>) -> Table<Product> {
             table.columns((
-                TextColumn::new(Product::name).searchable(),
+                //#region tables/icon-column/progress-column-1
                 ProgressColumn::new(Product::stock)
                     .max_value(100)
                     .sortable(),
+                //#endregion tables/icon-column/progress-column-1
             ))
         }
     }
-    //#endregion tables/icon-column/progress-column-1
 }
 
 pub mod max {
     use halogen::form::Form;
-    use halogen::table::{ProgressColumn, Table, TextColumn};
+    use halogen::table::{ProgressColumn, Table};
 
     use crate::models::{Product, ProductPolicy};
 
@@ -43,12 +42,10 @@ pub mod max {
 
         fn table(table: Table<Product>) -> Table<Product> {
             table.columns((
-                TextColumn::new(Product::name).searchable(),
                 //#region tables/icon-column/progress-column-3
-                ProgressColumn::new(Product::cost)
+                ProgressColumn::new(Product::sale_price)
                     .max(Product::price)
-                    .placeholder("No cost yet")
-                    .visible_for(ProductPolicy::view_cost),
+                    .placeholder("Not on sale"),
                 //#endregion tables/icon-column/progress-column-3
             ))
         }
@@ -99,6 +96,7 @@ pub mod lower_is_better {
             //#region tables/icon-column/progress-column-6
             ProgressColumn::new(Product::cost)
                 .max(Product::price)
+                .placeholder("No cost yet")
                 .lower_is_better(),
             //#endregion tables/icon-column/progress-column-6
         ))
@@ -125,7 +123,7 @@ pub mod description_with {
 
 pub mod count {
     use halogen::form::Form;
-    use halogen::table::{ProgressColumn, Table, TextColumn};
+    use halogen::table::{ProgressColumn, Table};
 
     use crate::models::{Customer, CustomerPolicy};
 
@@ -137,7 +135,6 @@ pub mod count {
 
         fn table(table: Table<Customer>) -> Table<Customer> {
             table.columns((
-                TextColumn::new(Customer::name),
                 //#region tables/icon-column/progress-column-8
                 ProgressColumn::count(Customer::orders)
                     .label("Loyalty")
@@ -169,5 +166,21 @@ pub mod sum {
                 //#endregion tables/icon-column/progress-column-9
             ))
         }
+    }
+}
+
+pub mod tooltip {
+    use crate::models::*;
+    use halogen::table::*;
+    pub fn table(table: Table<Product>) -> Table<Product> {
+        table.columns((
+            //#region tables/progress-column/tooltip
+            ProgressColumn::new(Product::stock)
+                .max_value(100)
+                .tooltip_with(|product: &Product| {
+                    format!("{} units in stock", product.stock)
+                }),
+            //#endregion tables/progress-column/tooltip
+        ))
     }
 }

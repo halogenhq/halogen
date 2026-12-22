@@ -29,7 +29,7 @@ func OrderActionsForm(o *models.Order) *form.Form {
 func SlugForm(p *models.Product) *form.Form {
 	return form.New(
 		form.NewTextInput(&p.Slug).HintAction(
-			action.NewSetClientAction("Generate from name", &p.Slug, &p.Name, schema.DeriveTransformSlug),
+			action.NewSetClientAction("Generate from name", &p.Slug, &p.Name, schema.DeriveTransformSlug).Link(),
 		),
 	)
 }
@@ -46,3 +46,27 @@ func SKUForm(p *models.Product) *form.Form {
 }
 
 //#endregion forms/field-basics/form-actions-5
+
+func CountryAction(o *models.Order) *form.Form {
+	return form.New(form.NewTextInput(&o.ShippingCountry).Required().MaxLength(100).SuffixAction(action.NewFormAction(UseCustomerCountry{})))
+}
+
+//#region forms/form-actions/availability
+
+func availability(d *action.Definition[models.Product, struct{}]) *action.Definition[models.Product, struct{}] {
+	return d.AuthorizationNotification()
+}
+
+//#endregion forms/form-actions/availability
+
+func NumberAndCopy(o *models.Order) *form.Form {
+	//#region forms/form-actions/columns
+	return form.New(
+		form.NewTextInput(&o.Number).ColumnSpan(1),
+		form.NewActions(action.NewCopyClientAction("Copy order number", &o.Number)).
+			ColumnSpan(1).
+			ColumnStart(schema.NewResponsive(2)).
+			ColumnOrder(schema.NewResponsive(1)),
+	).Columns(2)
+	//#endregion forms/form-actions/columns
+}

@@ -1,0 +1,29 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "name": "sku",
+                "label": "SKU",
+                "required": false,
+                "mask": {
+                    "pattern": "aaa-9999"
+                },
+                "pattern": "^[A-Za-z][A-Za-z][A-Za-z]\\u{2d}[0-9][0-9][0-9][0-9]$"
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 1,
+        "sku": "AUD-1001"
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

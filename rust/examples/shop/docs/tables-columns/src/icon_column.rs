@@ -5,9 +5,8 @@ pub mod image_column;
 pub mod progress_column;
 
 pub mod usage {
-    //#region tables/icon-column/1
     use halogen::form::{Form, TextInput};
-    use halogen::table::{IconColumn, Table, TextColumn};
+    use halogen::table::{IconColumn, Table};
     use halogen::{HasColor, HasIcon};
 
     use crate::models::{Order, OrderPolicy, OrderStatus};
@@ -24,14 +23,14 @@ pub mod usage {
 
         fn table(table: Table<Order>) -> Table<Order> {
             table.columns((
-                TextColumn::new(Order::number).searchable(),
+                //#region tables/icon-column/1
                 IconColumn::new(Order::status)
                     .icons(OrderStatus::icons())
                     .colors(OrderStatus::colors()),
+                //#endregion tables/icon-column/1
             ))
         }
     }
-    //#endregion tables/icon-column/1
 }
 
 pub mod icons {
@@ -161,7 +160,7 @@ pub mod false_color {
     use crate::models::Product;
 
     pub fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((IconColumn::new(Product::featured).false_color(Color::Gray),))
+        table.columns((IconColumn::new(Product::featured).false_color(Color::Danger),))
     }
     //#endregion tables/icon-column/10
 }
@@ -187,21 +186,23 @@ pub mod icon {
 
 pub mod color {
     use crate::models::{Order, OrderStatus};
-    use halogen::table::IconColumn;
+    use halogen::table::{IconColumn, Table};
     use halogen::{Color, HasColor, HasIcon};
     use laravel::time::ToSpan;
-    fn main() {
-        //#region tables/icon-column/12
-        // An open order placed more than two days ago turns red.
-        IconColumn::new(Order::status)
-            .icons(OrderStatus::icons())
-            .colors(OrderStatus::colors())
-            .color_with(|order: &Order| {
-                let overdue = (laravel::now() - 48.hours()).timestamp();
-                (order.status.is_open() && order.placed_at < overdue)
-                    .then_some(Color::Danger)
-            });
-        //#endregion tables/icon-column/12
+    pub fn table(table: Table<Order>) -> Table<Order> {
+        table.columns((
+            //#region tables/icon-column/12
+            // An open order placed more than two days ago turns red.
+            IconColumn::new(Order::status)
+                .icons(OrderStatus::icons())
+                .colors(OrderStatus::colors())
+                .color_with(|order: &Order| {
+                    let overdue = (laravel::now() - 48.hours()).timestamp();
+                    (order.status.is_open() && order.placed_at < overdue)
+                        .then_some(Color::Danger)
+                }),
+            //#endregion tables/icon-column/12
+        ))
     }
 }
 
@@ -236,10 +237,9 @@ pub mod sortable {
 }
 
 pub mod iconcolumnlist {
-    //#region tables/icon-column/15
     use halogen::HasIcon;
     use halogen::form::{Form, TextInput};
-    use halogen::table::{IconColumn, IconSize, Table, TextColumn};
+    use halogen::table::{IconColumn, IconSize, Table};
 
     use crate::models::{ContactChannel, Customer, CustomerPolicy};
 
@@ -255,15 +255,15 @@ pub mod iconcolumnlist {
 
         fn table(table: Table<Customer>) -> Table<Customer> {
             table.columns((
-                TextColumn::new(Customer::name).searchable(),
+                //#region tables/icon-column/15
                 IconColumn::list(Customer::contact_channels)
                     .label("Reach by")
                     .icons(ContactChannel::icons())
                     .size(IconSize::Small),
+                //#endregion tables/icon-column/15
             ))
         }
     }
-    //#endregion tables/icon-column/15
 }
 
 pub mod wrap {
@@ -306,5 +306,34 @@ pub mod iconcolumnexists {
                 //#endregion tables/icon-column/17
             ))
         }
+    }
+}
+
+pub mod labels {
+    use crate::models::*;
+    use halogen::table::*;
+    pub fn table(table: Table<Product>) -> Table<Product> {
+        table.columns((
+            //#region tables/icon-column/labels
+            IconColumn::new(Product::featured)
+                .boolean()
+                .labels([(true, "Featured"), (false, "Standard")]),
+            //#endregion tables/icon-column/labels
+        ))
+    }
+}
+
+pub mod icon_only {
+    use crate::models::*;
+    use halogen::table::*;
+    pub fn table(table: Table<Product>) -> Table<Product> {
+        table.columns((
+            //#region tables/icon-column/icon-only
+            IconColumn::new(Product::featured)
+                .boolean()
+                .labels([(true, "Featured"), (false, "Standard")])
+                .icon_only(),
+            //#endregion tables/icon-column/icon-only
+        ))
     }
 }

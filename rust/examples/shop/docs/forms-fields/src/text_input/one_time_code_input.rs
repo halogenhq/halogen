@@ -1,4 +1,4 @@
-//! The samples of docs/forms/text-input.md.
+//! The samples of docs/forms/one-time-code-input.md.
 
 pub mod usage {
     //#region forms/text-input/one-time-code-input-1
@@ -44,9 +44,9 @@ pub mod submit_completion {
     }
 
     pub fn form(form: Form<ConfirmPhoneInput>) -> Form<ConfirmPhoneInput> {
-        form.components((
-            OneTimeCodeInput::new(ConfirmPhoneInput::code).submit_on_completion(),
-        ))
+        form.components((OneTimeCodeInput::new(ConfirmPhoneInput::code)
+            .required()
+            .submit_on_completion(),))
     }
     //#endregion forms/text-input/one-time-code-input-3
 }

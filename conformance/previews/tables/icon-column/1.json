@@ -25,15 +25,6 @@
         "table": {
             "columns": [
                 {
-                    "component": "TextColumn",
-                    "name": "number",
-                    "label": "Number",
-                    "sortable": false,
-                    "searchable": true,
-                    "toggleable": false,
-                    "card": "title"
-                },
-                {
                     "component": "IconColumn",
                     "name": "status",
                     "label": "Status",
@@ -121,7 +112,6 @@
             ],
             "headerActions": [],
             "createAnother": true,
-            "searchable": true,
             "paginationPageOptions": [
                 10,
                 25,

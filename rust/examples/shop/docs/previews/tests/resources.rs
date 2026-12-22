@@ -4,7 +4,9 @@ mod common;
 
 use std::process::ExitCode;
 
-use common::{Scene, resource_page_scene, resource_page_scene_beside, run};
+use common::{
+    Scene, notification_scene, resource_page_scene, resource_page_scene_beside, run,
+};
 
 fn main() -> ExitCode {
     run(|region| region.starts_with("resources/"), scenes())
@@ -12,6 +14,17 @@ fn main() -> ExitCode {
 
 fn scenes() -> Vec<(&'static str, Scene)> {
     vec![
+        ("resources/creating-records/form", resource_page_scene::<resources::pages::choose_destination::CustomerResource>()),
+        ("resources/creating-records/welcome", notification_scene(resources::pages::choose_save_destinations::CustomerResource::welcome("Ethan Carter"))),
+        ("resources/editing-records/message", notification_scene(resources::pages::word_save_confirmation::saved("Pulse Sport Earbuds", true))),
+        ("resources/pages/4", resource_page_scene::<resources::pages::explain_empty_list::OrderResource>()),
+        ("resources/pages/5", resource_page_scene::<resources::pages::set_heading_width::OrderResource>()),
+        ("resources/pages/edit-page-4", resource_page_scene::<resources::pages::narrow_short_form::CustomerResource>()),
+        ("resources/pages/view-page-5", resource_page_scene::<resources::pages::read_without_leaving_list::CategoryResource>()),
+        ("resources/labels-and-urls/1", resource_page_scene::<resources_structure::labels_and_urls::set_record_labels::TeamResource>()),
+        ("resources/labels-and-urls/5", resource_page_scene::<resources_structure::labels_and_urls::name_individual_records::OrderResource>()),
+        ("resources/lifecycle-hooks/4", resource_page_scene::<resources_data::lifecycle_hooks::change_form_shows::OrderResource>()),
+
         (
             "resources/definition/1",
             resource_page_scene_beside::<
@@ -46,6 +59,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             resource_page_scene::<
                 resources_structure::pages::declare_modal_editing::CategoryResource,
             >(),
+        ),
+        (
+            "resources/soft-deletes/trashed-filter-1",
+            resource_page_scene::<resources_data::soft_deletes::usage::ProductResource>(),
         ),
         (
             "resources/soft-deletes/3",

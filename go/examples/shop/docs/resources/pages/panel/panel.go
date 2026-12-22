@@ -30,7 +30,7 @@ func Panel() *halogen.Panel[models.User] {
 		ResourcesFunc(func(_ halogen.PanelResource[models.User], additions *halogen.ResourceAdditions[models.User]) *halogen.ResourceAdditions[models.User] {
 			return additions.
 				AddRecordAction(action.NewPanelRecordAction(FlagForAdmin{}).Ability(schema.RecordAbilityView)).
-				AddColumn(halogen.NewPanelColumn("changes", changes).Toggleable())
+				AddColumn(halogen.NewPanelColumn("changes", changes).Label("Changes").Placeholder("0").Toggleable().ToggleableHiddenByDefault())
 		})
 }
 
@@ -78,3 +78,47 @@ func (FlagForAdmin) Handle(ctx context.Context, user *models.User, slug, key str
 }
 
 //#endregion resources/pages/6
+
+//#region resources/listing-records/placements
+
+func review(panel *halogen.Panel[models.User]) {
+	panel.ResourcesFunc(func(_ halogen.PanelResource[models.User], additions *halogen.ResourceAdditions[models.User]) *halogen.ResourceAdditions[models.User] {
+		return additions.AddHeaderAction(action.NewPanelResourceAction(RequestReview{})).
+			AddRecordHeaderAction(action.NewPanelRecordAction(FlagForAdmin{}).Ability(schema.RecordAbilityView)).
+			AddBulkAction(action.NewPanelBulkAction(FlagSelection{}).Ability(schema.RecordAbilityView))
+	})
+}
+
+type RequestReview struct{}
+
+func (RequestReview) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.Label("Request review")
+}
+
+func (RequestReview) Handle(ctx context.Context, user *models.User, slug string, _ struct{}) (*action.Result, error) {
+	admins, err := model.Query[models.User]().WhereEq("role", models.RoleAdmin).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, admin := range admins {
+		message := fmt.Sprintf("%s asked you to review %s", user.Name, slug)
+		if err := halogen.NewNotification(message).SendToDatabase(ctx, &admin); err != nil {
+			return nil, err
+		}
+	}
+	return action.Success("Review requested."), nil
+}
+
+type FlagSelection struct{}
+
+func (FlagSelection) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.Atomic().SuccessNotificationTitle("Records flagged").
+		FailureNotificationTitle("Could not flag the selection")
+}
+
+func (FlagSelection) Handle(ctx context.Context, user *models.User, slug, key string, _ struct{}) error {
+	_, err := (FlagForAdmin{}).Handle(ctx, user, slug, key, struct{}{})
+	return err
+}
+
+//#endregion resources/listing-records/placements

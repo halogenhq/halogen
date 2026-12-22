@@ -1,0 +1,33 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "name": "sku",
+                "label": "SKU",
+                "required": false,
+                "hint": "Warehouse",
+                "afterLabel": [
+                    {
+                        "type": "text",
+                        "icon": "store"
+                    }
+                ],
+                "helperTextHtml": "Use the code on the <strong>shelf label</strong>."
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 1,
+        "sku": "AUD-1001"
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

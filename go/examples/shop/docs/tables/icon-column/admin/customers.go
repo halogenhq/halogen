@@ -1,6 +1,5 @@
 package admin
 
-//#region tables/icon-column/15
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
@@ -11,8 +10,7 @@ import (
 	"shop/policies"
 )
 
-// Customers lists each customer's name beside a small icon for each way
-// they agreed to be contacted.
+// Customers shows each preferred contact channel as a small icon.
 func Customers() *halogen.Resource[models.Customer, models.User] {
 	return panels.NewResource[models.Customer]().
 		Policy(halogen.Policy[models.Customer, models.User]{
@@ -26,14 +24,17 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 			return form.New(form.NewTextInput(&c.Name).Required().MaxLength(255))
 		}).
 		Table(func(c *models.Customer) *table.Table {
-			return table.New(
-				table.NewTextColumn(&c.Name).Searchable(),
-				table.NewIconColumn(&c.ContactChannels).
-					Label("Reach by").
-					Icons(channelIcons()...).
-					Size(schema.IconSizeSM),
-			)
+			return table.New(contactColumn(c))
 		})
+}
+
+//#region tables/icon-column/15
+
+func contactColumn(c *models.Customer) *table.IconColumn {
+	return table.NewIconColumn(&c.ContactChannels).
+		Label("Reach by").
+		Icons(channelIcons()...).
+		Size(schema.IconSizeSM)
 }
 
 // channelIcons are the icons of the contact channels.
