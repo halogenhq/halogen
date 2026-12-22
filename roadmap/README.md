@@ -30,7 +30,6 @@ Laravel 0.5.0 shipped on 2026-12-22 in both languages. 0.6.0 waits only for the 
 | P35 T35.12 to T35.15 | An application's texts in Laravel's `lang` files in place of typed catalogs, and the setters that go (#1042) | in review |
 | [P82](phases/p82-laravel-0-5-and-1-0.md) T82.1, T82.2 | `main` on Laravel's 0.5.0 tags, and at `0.6.0-dev.0` | S |
 | P82 T82.3 | Go's previous and next record on MySQL and MariaDB | S |
-| P82 T82.4 | The Rust assistant on Halogen's own AI clients, while the SDK's bugs are open | M |
 | P82 T82.5, T82.6 | Halogen's own mails in the reader's language, and no `Locale` of our own on Go's queue | S |
 | P79 T79.11, T79.12 | `halogen::auth` becomes `halogen::accounts`, and unused public functions go | S to M |
 | P56 T56.18 | The assistant's providers match the SDK's, or the page says why not | S |
