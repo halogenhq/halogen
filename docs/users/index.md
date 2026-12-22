@@ -92,7 +92,7 @@ Each account page is one method on the panel. Add the ones your team needs:
 - [Login](login.md) changes the form, its limits and its address, or hands over to your application's own login page.
 - [Registration](registration.md) lets colleagues create their own account and verify their email address.
 - [Password Reset](password-reset.md) emails a link to someone who forgot their password.
-- [Profile](profile.md) lets users edit their details, change their password and delete their account.
+- [Profile](profile.md) lets users edit their details and change their password.
 - [Social Login](social-login.md) adds buttons for GitHub, Google, Microsoft and other providers.
 - [Multi-Factor Authentication](multi-factor-authentication.md) asks for a code or a passkey as a second step.
 - [Impersonation](impersonation.md) shows a support member the panel as a colleague sees it.

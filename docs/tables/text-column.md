@@ -269,28 +269,6 @@ By default, timestamps use the panel's [time zone](../panels/languages.md#time-z
 
 A calendar date or a clock time alone has no time zone to convert. Halogen rejects a time zone on either kind of field.
 
-## Showing names in place of codes [#country_name]
-
-If you store a two-letter country code such as `US`, use :rust[`country_name`]:go[`CountryName`] to show the country's name in the viewer's language:
-
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-country-name]{meta='preview="A Country column with United States and United Kingdom for the stored codes US and GB."'}
-
-::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/customers.go#tables/text-column/text-formatting-country-name]{meta='title="admin/customers.go"'}
-
-For a currency code such as `USD`, :rust[`currency_name`]:go[`CurrencyName`] shows the currency's name and code:
-
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-currency]{meta='preview="An order currency shown as US Dollar (USD)."'}
-
-::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/codes.go#tables/text-column/text-formatting-currency]{meta='title="admin/codes.go"'}
-
-You may also show the name of a language using :rust[`language_name`]:go[`LanguageName`] and a time zone with its UTC offset using :rust[`time_zone_name`]:go[`TimeZoneName`]:
-
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-team]{meta='preview="Spanish and Vietnamese beside the time zones for Madrid and Ho Chi Minh City with their offsets."'}
-
-::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/codes.go#tables/text-column/text-formatting-team]{meta='title="admin/codes.go"'}
-
-If the browser doesn't recognize a code, the cell shows the stored value.
-
 ## Fitting long text
 
 By default, text stays on one line. You may limit a note to its first 60 characters using :rust[`limit`]:go[`Limit`]:
@@ -500,7 +478,6 @@ A text column also has the [methods that columns share](columns.md). See [relati
 | Detail | `date_style`, `time_style` | `DateStyle`, `TimeStyle` | Set the length of each part. |
 | Time on hover | `date_tooltip`, `date_time_tooltip`, `time_tooltip`, `since_tooltip` | `DateTooltip`, `DateTimeTooltip`, `TimeTooltip`, `SinceTooltip` | Show a second format on hover or focus. |
 | Time zone | `timezone` | `Timezone` | Use a named zone for timestamps. |
-| Codes | `country_name`, `currency_name`, `language_name`, `time_zone_name` | `CountryName`, `CurrencyName`, `LanguageName`, `TimeZoneName` | Show names in place of codes. |
 | Length | `limit`, `words` | `Limit`, `Words` | Cut after a number of characters or words. |
 | Lines | `wrap`, `line_clamp` | `Wrap`, `LineClamp` | Wrap freely or up to a line count. |
 | Type | `size`, `weight`, `font_family` | `Size`, `Weight`, `FontFamily` | Choose the size, weight and font. |

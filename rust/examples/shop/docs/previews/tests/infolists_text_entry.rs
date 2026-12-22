@@ -106,10 +106,6 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             preview!(infolist: Order, OrderPolicy, infolists::text_entry::money::infolist),
         ),
         (
-            "infolists/text-entry/country-name",
-            preview!(infolist: Customer, CustomerPolicy, infolists::text_entry::country_name::infolist),
-        ),
-        (
             "infolists/text-entry/27",
             preview!(infolist: Customer, CustomerPolicy, infolists::text_entry::list::infolist),
         ),
@@ -157,14 +153,6 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         (
             "infolists/text-entry/whole-money",
             preview!(infolist: Order, OrderPolicy, infolists::text_entry::whole_money::infolist),
-        ),
-        (
-            "infolists/text-entry/currency-name",
-            preview!(infolist: Order, OrderPolicy, infolists::text_entry::currency_name::infolist),
-        ),
-        (
-            "infolists/text-entry/language-and-time-zone",
-            preview!(infolist: User, TeamPolicy, infolists::text_entry::team::infolist),
         ),
         (
             "infolists/text-entry/limit-list",

@@ -62,13 +62,13 @@ laravel make:halogen-resource Product --generate
 
 :::rust
 The command writes the resource, a policy that allows everything and a test. It also registers the resource in your panel.
+
+It has no field for a decimal, so it leaves out the price and tells you. The panel doesn't start while a required column has no field, so add it in the next step.
 :::
 
 :::go
 The command writes the resource, with a policy that allows everything, and a test. Register the resource by adding `.Resources(Products())` to the panel in `admin/panel.go`.
 :::
-
-Start your application with `laravel dev`, open `/admin` and choose **Products**. The list is empty, and the form already works.
 
 ## Changing the form
 
@@ -79,6 +79,8 @@ The generated form is a starting point. Change it so that a price has a dollar s
 ::include[../../go/examples/shop/docs/getting-started/tutorial/quickstart/admin/products.go#getting-started/quickstart/form]{meta='title="admin/products.go"'}
 
 Each field comes from the model. :rust[`Product::price` is a decimal]:go[`&p.Price` points to a decimal], so Halogen accepts only numbers and keeps every digit as it was typed. A user who saves the form without a price sees an error under that field.
+
+Start your application with `laravel dev`, open `/admin` and choose **Products**. The list is empty, and the form is ready to use.
 
 [Forms](../forms/index.md) lists the other fields you may use.
 

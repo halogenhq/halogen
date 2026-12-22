@@ -53,7 +53,6 @@ A panel only has the endpoints of the features that it turns on. A developer may
 | Request | Does |
 |---|---|
 | `GET`, `POST login` | Shows the login page, and logs in. |
-| `GET`, `POST login/passkey` | Answers what the browser needs for a passkey, and logs in with it. |
 | `POST logout` | Logs out. |
 | `GET`, `POST register` | Creates an account. |
 | `GET`, `POST forgot-password` | Sends a link to reset the password. |
@@ -65,7 +64,7 @@ A panel only has the endpoints of the features that it turns on. A developer may
 | `GET email-change/verify`, `GET email-change/revert` | Confirms or cancels a change of address, from a link in an email. |
 | `GET impersonation/{user}`, `DELETE impersonation` | Starts and stops using the panel as another user. The first one needs a signed link. |
 
-The profile adds a few more. `PUT password` changes the password, and a `DELETE` to the profile's own path deletes the account. `POST access-tokens` and `DELETE access-tokens/{id}` manage the tokens for AI clients, and `DELETE ai-clients/{id}` disconnects one.
+The profile adds a few more. `PUT password` changes the password. `POST access-tokens` and `DELETE access-tokens/{id}` manage the tokens for AI clients, and `DELETE ai-clients/{id}` disconnects one.
 
 ### Two-factor authentication
 
@@ -81,8 +80,6 @@ These paths start with `multi-factor-authentication/`:
 | `POST email/codes`, `POST email`, `DELETE email` | Sends a code by email, turns email on, and turns it off. |
 | `GET passkeys/create`, `POST passkeys`, `DELETE passkeys/{id}` | Adds and removes a passkey. |
 | `POST {provider}/actions/{action}` | Runs an action of a provider that the application wrote. |
-
-`GET /.well-known/passkey-endpoints` tells password managers where users manage their passkeys.
 
 ## Resources
 
@@ -142,8 +139,6 @@ Some parts of a page load on their own, as JSON. Each one checks the user's acce
 | `GET {key}/action-modal?action=…` | What the modal of an action starts with, for this record. |
 | `GET {key}/expansion` | The content below a row that the user opened. |
 | `GET {key}/record-view` | The record for the side panel. |
-| `GET {key}/peek?entries[]=…` | A few entries of the record for the card beside a related value. Without names, those outside the lazy sections. The answer is a `RecordPeek`. |
-| `GET {key}/activity/{entry}/restore` | What restoring an earlier value would change. A `POST` restores it. |
 
 An action may open another one from its modal. Name both with a dot, as in `publish.schedule-post`, and send the values of the first modal as a JSON object in `input`. If the JSON is broken the answer is `400`, and if a value is refused it is `422`.
 
@@ -313,14 +308,13 @@ The server limits how often a user or a network may call some endpoints. A netwo
 | Uploads, the global search, checking a form while the user types | 60 for each user. A guest shares the limit of the network. |
 | Posting and editing discussion messages | 30 for each user, in all discussions of the same kind, such as those of orders |
 | Starting an export, starting an import | 10 and 5 for each user |
-| Failed logins | 5 for the user, and a separate limit for the network. A login with a passkey only has the second one. |
+| Failed logins | 5 for the user, and a separate limit for the network. |
 | Failed confirmations and second factors | 5 |
 | Asking for a link to reset the password | 2 for the network |
 | Registration, setting the password with the link | 2 for the network, and 2 for the account |
 | Asking for a verification email, a change of address or a code by email | 2 for each user |
 | Links that change an address, starting an impersonation | 6 for the user, and 6 for the network |
 | `ready` | 6 for the network |
-| `GET login/passkey` and `/.well-known/passkey-endpoints` | 60 for the network |
 | Security policy reports | 60 for the network. A report may have 64 KiB. |
 | `mcp` | 600 for the network. A request may have 4 MiB. |
 | `oauth/token`, `oauth/revoke` and the details about the server | 60 for the network, and 60 for each client that asks for a token. A request may have 64 KiB. |

@@ -29,7 +29,6 @@ mod record_background_work {
                 batch: None,
                 tenant: None,
                 changes: Vec::new(),
-                restored_from: None,
             })
             .await
         }

@@ -1,12 +1,10 @@
 use laravel::auth::{Access, policy};
 use laravel::db::Json;
-use laravel::model::{
-    Faker, HasMany, HasManyThrough, IntoCreate, create, factory, model,
-};
+use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::time::{Timestamp, civil};
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Order, OrderItem, User};
+use crate::models::{Order, User};
 
 /// An email that the shop sends to the customers who asked for it.
 #[derive(
@@ -106,9 +104,6 @@ pub struct Customer {
 
     #[has_many]
     pub orders: HasMany<Order>,
-    /// What the customer bought: the items of their orders.
-    #[has_many_through(Customer::orders, Order::items)]
-    pub items: HasManyThrough<OrderItem>,
 }
 
 /// The whole team looks after the customers, and only an admin deletes one, restores one

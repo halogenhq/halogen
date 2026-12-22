@@ -1,6 +1,6 @@
 ---
 title: Profile
-description: Let users edit their own details, change their password or email address, and delete their account.
+description: Let users edit their own details and change their password or email address.
 type: how-to
 related:
   - users/login
@@ -162,48 +162,6 @@ Halogen dispatches `PasswordConfirmed` and `PasswordConfirmationFailed` from :ru
 
 ::include[../../go/examples/shop/docs/users-and-access/profile/password-confirmation/admin/password_test.go#users-and-access/profile/password-confirmation-3]{meta='title="admin/password_test.go"'}
 
-## Deleting the account [#delete-the-account]
-
-You may let users delete their own account from their profile using :rust[`account_deletion`]:go[`AccountDeletion`]:
-
-::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/account-deletion]{meta='title="src/admin/mod.rs"'}
-
-::include[../../go/examples/shop/docs/users-and-access/profile/deletion/panel.go#users-and-access/profile/account-deletion]{meta='title="admin/panel.go"'}
-
-The profile then has a "Delete account" section. Its button asks "Delete your account?" and for a [confirmation of who they are](#what-counts-as-a-confirmation). Afterwards the user is logged out and returns to the login page. This needs a profile, or your application doesn't start.
-
-::::rust
-Your user model does the deleting. Implement `HasAccountDeletion`:
-
-::include[../../rust/examples/shop/src/models/user.rs#users-and-access/profile/delete-account]{meta='title="src/models/user.rs"'}
-::::
-
-:::warning
-Deleting a user also deletes every record whose foreign key cascades. Among Halogen's own tables, that is their access tokens, the access they gave to AI clients, their conversations, saved screens, saved views and notifications. Check your own tables before you turn this on.
-:::
-
-### Choosing who may delete their account
-
-Use :rust[`account_deletion_for`]:go[`AccountDeletionFor`] instead to let a policy decide. In this store the staff may leave, but an admin has to ask another admin:
-
-::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/delete-account-panel]{meta='title="src/admin/mod.rs"'}
-
-::include[../../go/examples/shop/docs/users-and-access/profile/admin/panel.go#users-and-access/profile/delete-account-panel]{meta='title="admin/panel.go"'}
-
-A user who may not delete their account sees your reason in place of the button. If they send the request anyway, they get a `403`. So does anyone who is impersonating another user.
-
-### Cleaning up first
-
-You may want to keep what the user worked on. :rust[Do it in `delete_account`, before you delete the user.]:go[Pass a function to `OnAccountDeletion`, which runs before Halogen deletes the user. The panel still needs `AccountDeletion` or `AccountDeletionFor`.] This one hands the user's orders to another admin:
-
-::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/hand-over-orders]{meta='title="src/models/user.rs"'}
-
-::include[../../go/examples/shop/docs/users-and-access/profile/handover/panel.go#users-and-access/profile/hand-over-orders]{meta='title="admin/panel.go"'}
-
-Everything runs in one database transaction. If your code returns an error, the account stays and so do the orders. That is also what happens here when there is no other admin.
-
-Halogen dispatches :rust[`halogen::events::AccountDeleted`]:go[`accounts.AccountDeleted`] in the same transaction.
-
 ## Available methods
 
 These are the methods of the panel:
@@ -213,8 +171,6 @@ These are the methods of the panel:
 | Profile page | `profile` | `Profile` | Choose the page where users edit their account. |
 | Email change | `email_change_verification` | `EmailChangeVerification` | Keep the old address until the other one is confirmed. |
 | Confirmation time | `password_confirmation` | `PasswordConfirmation` | Set how long a confirmation lasts. |
-| Account deletion | `account_deletion`, `account_deletion_for` | `AccountDeletion`, `AccountDeletionFor` | Let users delete their account, or let a policy decide. |
-| Cleanup | `HasAccountDeletion::delete_account` | `OnAccountDeletion` | Run your code before the user is deleted. |
 
 You use these on the form, on an action, on your user model or in your own code:
 

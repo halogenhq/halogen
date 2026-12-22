@@ -239,8 +239,8 @@ Import a feature from its own entry, such as `@halogenhq/core/upload`. A page th
 
 | Area | Entries |
 |---|---|
-| Forms | `form-session`, `number-input`, `codes`, `date-time`, `content-locales`, `upload`, `image`, `markdown`, `rich-content`, `stepper` |
-| Lists | `table`, `rows`, `filters`, `date-filter`, `query-builder`, `record-summaries`, `sortable`, `formatted-date`, `formatted-value`, `progress` |
+| Forms | `form-session`, `number-input`, `date-time`, `content-locales`, `upload`, `image`, `markdown`, `rich-content`, `stepper` |
+| Lists | `table`, `rows`, `filters`, `date-filter`, `query-builder`, `record-summaries`, `sortable`, `formatted-date`, `formatted-value` |
 | Actions | `action-link`, `action-run`, `record-modal`, `import` |
 | Layout | `grid`, `heading`, `page-cards`, `chart`, `side-panel`, `screens` |
 | The panel | `assistant`, `assistant-context`, `collaboration`, `database-notifications`, `discussions`, `realtime`, `multi-factor-authentication`, `tenant-menu` |

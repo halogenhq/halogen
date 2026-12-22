@@ -351,42 +351,6 @@ pub mod locale {
     //#endregion infolists/text-entry/26
 }
 
-pub mod country_name {
-    use crate::models::*;
-    use halogen::entries::*;
-    //#region infolists/text-entry/country-name
-    pub fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
-        infolist.components((TextEntry::new(Customer::country).country_name(),))
-    }
-    //#endregion infolists/text-entry/country-name
-}
-
-pub mod currency_name {
-    use crate::models::*;
-    use halogen::entries::*;
-    pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
-        infolist.components((
-            //#region infolists/text-entry/currency-name
-            TextEntry::computed("currency", |_: &Order| String::from("USD"))
-                .currency_name(),
-            //#endregion infolists/text-entry/currency-name
-        ))
-    }
-}
-
-pub mod team {
-    use crate::models::*;
-    use halogen::entries::*;
-    pub fn infolist(infolist: Infolist<User>) -> Infolist<User> {
-        infolist.components((
-            //#region infolists/text-entry/language-and-time-zone
-            TextEntry::new(User::locale).language_name(),
-            TextEntry::new(User::timezone).time_zone_name(),
-            //#endregion infolists/text-entry/language-and-time-zone
-        ))
-    }
-}
-
 pub mod list {
     use crate::models::*;
     use halogen::entries::*;
@@ -544,34 +508,6 @@ pub mod textentryrelationship {
                 //#endregion infolists/text-entry/33
             ))
         }
-    }
-}
-
-pub mod peek {
-    use crate::models::*;
-    use halogen::entries::*;
-    pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
-        infolist.components((
-            //#region infolists/text-entry/peek
-            TextEntry::relationship(Order::customer, Customer::name)
-                .label("Customer")
-                .peek(),
-            //#endregion infolists/text-entry/peek
-        ))
-    }
-}
-
-pub mod peek_with {
-    use crate::models::*;
-    use halogen::entries::*;
-    pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
-        infolist.components((
-            //#region infolists/text-entry/peek-with
-            TextEntry::relationship(Order::customer, Customer::name)
-                .label("Customer")
-                .peek_with(|peek| peek.entry(Customer::email).entry(Customer::phone)),
-            //#endregion infolists/text-entry/peek-with
-        ))
     }
 }
 

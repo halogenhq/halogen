@@ -29,11 +29,11 @@ laravel make:halogen-relation-manager Customer orders --generate
 
 :::go
 ```sh
-laravel make:halogen-relation-manager Customer Orders --generate
+laravel make:halogen-relation-manager Customer Orders
 ```
 :::
 
-The `--generate` option reads the related table and fills in the form and the columns. Without it, you start with :rust[an empty manager]:go[an ID column].
+:rust[The `--generate` option reads the related table and fills in the form and the columns. Without it, you start with an empty manager.]:go[If the related model has a `Name` or a `Title`, the form and the table start with it. Otherwise, the table shows the ID. You add the other fields and columns yourself.]
 
 A manager has its own :rust[`form`]:go[`Form`] and :rust[`table`]:go[`Table`]. They work like those of a resource. Add the manager to its owner :rust[by calling `add` in `relation_managers`]:go[using `RelationManagers`]:
 
@@ -42,7 +42,7 @@ A manager has its own :rust[`form`]:go[`Form`] and :rust[`table`]:go[`Table`]. T
 ::include[../../go/examples/shop/docs/resources/relation-managers/admin/customers.go#resources/relation-managers/3]{meta='title="admin/customers.go"'}
 
 :::rust
-The `relationship` argument names the relationship on the owner's model. It may be `has_many`, `has_one`, `has_many_through`, `morph_many`, `belongs_to_many`, `morph_to_many` or `morphed_by_many`.
+The `relationship` argument names the relationship on the owner's model. It may be `has_many`, `has_one` or `belongs_to_many`.
 :::
 
 :::go
@@ -86,21 +86,21 @@ By default, the title comes from the relationship's name. You may set another us
 
 If a record has one manager, it appears as a section below the form. Several managers appear as tabs, in the order you add them:
 
-::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/several]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/several]{meta='title="src/admin/resources/products.rs"'}
 
-::include[../../go/examples/shop/docs/resources/relation-managers/badge/orders.go#resources/managing-relationships/several]{meta='title="admin/customers.go"'}
+::include[../../go/examples/shop/docs/resources/relation-managers/badge/orders.go#resources/managing-relationships/several]{meta='title="admin/products.go"'}
 
-You may link to a tab by adding its relationship to the URL, such as `?relation=orders`.
+You may link to a tab by adding its relationship to the URL, such as `?relation=order_items`.
 
 ### Loading a table with the page
 
-A manager loads its table when your team first scrolls to it or opens its tab. To send the orders with the page, use :rust[`eager`]:go[`Eager`]. The page then waits for that query.
+A manager loads its table when your team first scrolls to it or opens its tab. To send the items with the page, use :rust[`eager`]:go[`Eager`]. The page then waits for that query.
 
-You may also leave a manager out of one page using :rust[`hidden_on`]:go[`HiddenOn`]. :rust[Pass both to `add_with`, which configures a manager as you add it.] Here, the items only appear on View:
+You may also leave a manager out of one page using :rust[`hidden_on`]:go[`HiddenOn`]. :rust[Pass both to `add_with`, which configures a manager as you add it.] Here, the tags only appear on View:
 
-::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/eager]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/eager]{meta='title="src/admin/resources/products.rs"'}
 
-::include[../../go/examples/shop/docs/resources/relation-managers/badge/orders.go#resources/managing-relationships/eager]{meta='title="admin/customers.go"'}
+::include[../../go/examples/shop/docs/resources/relation-managers/badge/orders.go#resources/managing-relationships/eager]{meta='title="admin/products.go"'}
 
 Managers never appear on Create, because the owner doesn't exist yet.
 
@@ -108,9 +108,9 @@ Managers never appear on Create, because the owner doesn't exist yet.
 
 You may place several managers under one tab using :rust[`RelationGroup::new` and `group`]:go[`NewRelationGroup`]. Its :rust[`icon`]:go[`Icon`] appears beside the label:
 
-::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/group]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/group]{meta='title="src/admin/resources/products.rs"'}
 
-::include[../../go/examples/shop/docs/resources/relation-managers/badge/orders.go#resources/managing-relationships/group]{meta='title="admin/customers.go"'}
+::include[../../go/examples/shop/docs/resources/relation-managers/badge/orders.go#resources/managing-relationships/group]{meta='title="admin/products.go"'}
 
 ### Placing the form in a tab
 
@@ -156,7 +156,7 @@ Add :rust[`AttachAction`]:go[`NewAttachAction`] to the header so your team can c
 
 The select shows each product by its :rust[`record_title_attribute`]:go[`RecordTitleAttribute`], which attaching needs. Detaching asks for confirmation. It removes the link and keeps the product.
 
-To attach or detach a product, the user needs permission to update it. The same actions work with a polymorphic join table, where each link also holds the owner's type.
+To attach or detach a product, the user needs permission to update it.
 
 ### Searching other columns
 
@@ -229,38 +229,6 @@ Set `foreign_key` to `Order::user_id`, the column that stores the teammate's key
 
 The dialog has the same options as the attach dialog, except :rust[`allow_duplicates`]:go[`AllowDuplicates`]. Your team needs permission to update each record they associate or dissociate.
 
-### Associating through a polymorphic relationship [#associate-through-a-morph]
-
-A polymorphic relationship stores the owner's type beside its key. For example, a note may belong to a supplier today and to another kind of record later:
-
-::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/supplier-notes-models]{meta='title="src/models/note.rs"'}
-
-::include[../../go/examples/shop/docs/resources/relation-managers/notes/models/note.go#resources/relation-managers/supplier-notes-models]{meta='title="models/note.go"'}
-
-The same actions write both columns, and dissociating clears both. :rust[Name the relationship in `morph_to` in place of `foreign_key`:]:go[Halogen reads the two columns from the model:]
-
-::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/supplier-notes]{meta='title="src/admin/relation_managers/notes.rs"'}
-
-::include[../../go/examples/shop/docs/resources/relation-managers/notes/admin/suppliers.go#resources/relation-managers/supplier-notes]{meta='title="admin/supplier_notes.go"'}
-
-## Listing records through another relationship [#list-records-through-another-relation]
-
-A customer has no direct link to the items they bought, because the items belong to orders. A `has_many_through` relationship reaches them, and a manager can list them:
-
-::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/customer-items]{meta='title="src/admin/relation_managers/items.rs" preview="Everything a customer bought, with the product, the order, the quantity and the price."'}
-
-::include[../../go/examples/shop/docs/resources/relation-managers/purchases/items.go#resources/relation-managers/customer-items]{meta='title="admin/customer_items.go"'}
-
-This manager has no create button by default. Halogen can't tell which order should receive the item.
-
-To offer one, ask for the order in the form. Then add :rust[`CreateAction`]:go[`NewCreateAction`] and write the item yourself in :rust[`create_record`]:go[`CreateRecordFunc`]:
-
-::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/create-through]{meta='title="src/admin/relation_managers/items.rs"'}
-
-::include[../../go/examples/shop/docs/resources/relation-managers/purchases/items.go#resources/managing-relationships/create-through]{meta='title="admin/customer_items.go"'}
-
-You may also replace the write of one button using :rust[`create_with`]:go[`CreateFunc`] on the create action.
-
 ## Choosing the buttons
 
 You decide which buttons a manager has in three places:
@@ -305,7 +273,7 @@ A manager has the same [lifecycle hooks](lifecycle-hooks.md) as a resource, and 
 
 ::include[../../go/examples/shop/docs/resources/relation-managers/badge/orders.go#resources/managing-relationships/hooks]{meta='title="admin/customer_orders.go"'}
 
-You may replace a write too. :rust[`save_record`]:go[`SaveRecordFunc`] runs in place of the update, and :rust[`delete_record`]:go[`DeleteRecordFunc`] in place of the delete. :rust[`saved_notification`]:go[`SavedNotificationFunc`] sets the message after an edit.
+You may replace a write too. :rust[`create_record`]:go[`CreateRecordFunc`] runs in place of the insert, :rust[`save_record`]:go[`SaveRecordFunc`] in place of the update and :rust[`delete_record`]:go[`DeleteRecordFunc`] in place of the delete. To replace the write of one create button, use :rust[`create_with`]:go[`CreateFunc`] on its action. :rust[`saved_notification`]:go[`SavedNotificationFunc`] sets the message after an edit.
 
 ### Adding validation rules
 
@@ -342,7 +310,7 @@ These methods build a relation manager and place it on its owner's pages.
 | Buttons | `header_actions`, `record_actions`, `toolbar_actions` | `HeaderActions`, `RecordActions`, `ToolbarActions` | Choose the buttons in each place. |
 | Attach | `AttachAction`, `DetachAction`, `DetachBulkAction` | `NewAttachAction`, `NewDetachAction`, `NewDetachBulkAction` | Add and remove many-to-many links. |
 | Associate | `AssociateAction`, `DissociateAction`, `DissociateBulkAction` | `NewAssociateAction`, `NewDissociateAction`, `NewDissociateBulkAction` | Set and clear the owner's key. |
-| Owner's key | `foreign_key`, `morph_to` | Read from the model | Name the columns that associating writes. |
+| Owner's key | `foreign_key` | Read from the model | Name the column that associating writes. |
 | Choices | `preload`, `search_columns`, `query_with`, `pick_from_table` | `Preload`, `SearchColumns`, `QueryFunc`, `PickFromTable` | Change how your team finds a record. |
 | Repeated links | `allow_duplicates` | `AllowDuplicates` | Offer records that are already attached. |
 | Dialog | `slide_over`, `modal_width` | `SlideOver`, `ModalWidth` | Change the dialog's position and width. |

@@ -157,15 +157,6 @@ func ResizableImagesForm(p *models.Product) *form.Form {
 	)
 }
 
-// KeptImagesForm keeps the images once their product is deleted.
-func KeptImagesForm(p *models.Product) *form.Form {
-	return form.New(
-		//#region forms/rich-editor/without-deleting-files
-		form.NewRichEditor(&p.Description).WithoutDeletingFilesWithRecord(),
-		//#endregion forms/rich-editor/without-deleting-files
-	)
-}
-
 // MentionsForm lets the team mention a product in an order's notes, found
 // by its name or its SKU.
 func MentionsForm(o *models.Order) *form.Form {

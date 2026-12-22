@@ -92,7 +92,7 @@ Use :rust[`login_rate_limit`]:go[`LoginRateLimit`] to change the second limit. H
 
 ::include[../../go/examples/shop/docs/users-and-access/login/limit/panel.go#users-and-access/login/1]{meta='title="admin/panel.go"'}
 
-Over the limit, the form says how many seconds are left. Even the right password has to wait. A successful login clears the count of that login, but the network keeps its own. A refused [passkey](multi-factor-authentication.md) counts for the network alone, because it names no login.
+Over the limit, the form says how many seconds are left. Even the right password has to wait. A successful login clears the count of that login, but the network keeps its own.
 
 A network is one IPv4 address, or one `/64` block of IPv6 addresses.
 
@@ -112,7 +112,7 @@ If your server needs longer to check a password, raise the time using :rust[`tim
 
 Choose a time longer than your slowest login. When a login overruns it, the panel answers as soon as it can and logs a warning. Your application doesn't start with less than one millisecond.
 
-The same time applies to logging in with a passkey and to asking for a [password reset link](password-reset.md). An attempt over the limit is answered right away, and so is a login form with a missing or invalid field.
+The same time applies to asking for a [password reset link](password-reset.md). An attempt over the limit is answered right away, and so is a login form with a missing or invalid field.
 
 ## Changing the login form
 
@@ -176,7 +176,7 @@ When your page has checked who the user is, log them in. Then call :rust[`record
 
 :rust[`record_login`]:go[`accounts.RecordLogin`] notes the time of the login. The panel uses it when a user without a password has to [confirm it's them](profile.md#what-counts-as-a-confirmation).
 
-Your access rule, email verification and second factors still apply. A panel without its login page can't offer [social login](social-login.md) or passkeys on it. :go[You can't use `Login` and `WithoutLogin` on the same panel.]
+Your access rule, email verification and second factors still apply. A panel without its login page can't offer [social login](social-login.md) on it. :go[You can't use `Login` and `WithoutLogin` on the same panel.]
 
 ## Listening for logins
 

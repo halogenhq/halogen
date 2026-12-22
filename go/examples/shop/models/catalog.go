@@ -64,8 +64,6 @@ type Category struct {
 
 	// Color is the shelf's accent on the store's pages, as a CSS color.
 	Color *string `json:"color"`
-	// Icon is the shelf's icon in the store's menu, by its name.
-	Icon *string `json:"icon"`
 	// Image is the path of the shelf's banner on the public disk.
 	Image *string `json:"image"`
 	// Page is the category's page on the store, block by block.

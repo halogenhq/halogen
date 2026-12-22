@@ -164,7 +164,6 @@ Select only these attributes. Halogen's class names and the structure of its HTM
 | `data-halogen-density` | An area with its own density | `comfortable` or `compact` | |
 | `data-halogen-sidebar` | The sidebar | | `expanded`, `collapsed` |
 | `data-halogen-topbar` | The bar at the top | | |
-| `data-halogen-environment` | The mark of the environment | `line` or `badge` | |
 | `data-halogen-navigation` | The links in the sidebar or the top bar | | |
 | `data-halogen-navigation-group` | A group of links | | `expanded`, `collapsed` in the sidebar |
 | `data-halogen-navigation-item` | One link | | `active`, `inactive` |
@@ -199,7 +198,7 @@ Select only these attributes. Halogen's class names and the structure of its HTM
 |---|---|---|---|
 | `data-halogen-button` | A button | `solid`, `outline`, `link`, `icon` or `badge` | |
 | `data-halogen-badge` | A badge, or the count of a tab | | |
-| `data-halogen-color` | The color of a button, badge, toast or environment line, on the same element | `primary`, `gray`, `success`, `warning`, `danger`, `info` or `custom:<name>` | |
+| `data-halogen-color` | The color of a button, badge or toast, on the same element | `primary`, `gray`, `success`, `warning`, `danger`, `info` or `custom:<name>` | |
 | `data-halogen-modal` | A dialog | | |
 | `data-halogen-sheet` | A panel that slides in from the side | | |
 | `data-halogen-toast` | A short message after an action | `success`, `warning`, `danger` or `info` | |

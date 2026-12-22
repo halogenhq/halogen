@@ -121,7 +121,7 @@ A command that needs no model, such as the one for a cluster, refuses the first 
 :::go
 | Option | Does |
 |---|---|
-| `--generate`, `-G` | Read the columns of your database and fill in the fields. Run your migrations first. |
+| `--generate` | Read the columns of your database and fill in the fields. Run your migrations first. |
 | `--dir` | Choose the panel's directory. The default is `admin`. |
 | `--force`, `-F` | Replace a file that exists. Only the commands for a panel, a cluster and the templates have it. |
 
@@ -138,7 +138,7 @@ laravel make:halogen-resource Product --generate --view
 
 | Option | Does |
 |---|---|
-| `--generate`, `-G` | Add the fields, columns, filters and relation managers of the model. |
+| `--generate`:rust[, `-G`] | Add the :rust[fields, columns, filters]:go[fields, columns] and relation managers of the model. |
 | `--record-title-attribute` | Name each record by this column, such as `sku`. |
 | `--view` | Give the View page [a permission of its own](../resources/viewing-records.md#letting-someone-read-a-record-they-cant-edit). |
 | `--simple` | Create and edit records [in a modal](../resources/listing-records.md#simple-resources) instead of on pages. |
@@ -157,15 +157,15 @@ This command writes a [relation manager](../resources/managing-relationships.md)
 laravel make:halogen-relation-manager Customer orders --generate
 ```
 
-It works with `has_one`, `has_many`, `has_many_through`, `morph_many`, `belongs_to_many`, `morph_to_many` and `morphed_by_many`.
+It works with `has_one`, `has_many` and `belongs_to_many`.
 :::
 
 :::go
 ```sh
-laravel make:halogen-relation-manager Customer Orders --generate
+laravel make:halogen-relation-manager Customer Orders
 ```
 
-It works with `has_many`, `has_many_through`, `morph_many`, `belongs_to_many`, `morph_to_many` and `morphed_by_many`.
+It works with `has_many` and `belongs_to_many`.
 :::
 
 Halogen fills in the owner's key when a record is saved, so the form doesn't need a field for it.
@@ -180,7 +180,7 @@ laravel make:halogen-exporter Order --generate
 
 | Option | Does |
 |---|---|
-| `--generate`, `-G` | Export the model's own columns too. |
+| `--generate`:rust[, `-G`] | Export the model's own columns too. |
 | `--xlsx` | Write an Excel workbook in the queue, :rust[instead of]:go[beside] the CSV file. |
 
 ### make:halogen-importer

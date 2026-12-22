@@ -92,8 +92,7 @@ func StoredPhotosForm(o *models.Order) *form.Form {
 			FileAttachmentsDisk("s3").
 			FileAttachmentsDirectory("orders/notes").
 			FileAttachmentsAcceptedFileTypes("image/jpeg", "image/png").
-			FileAttachmentsMaxSize(8_192).
-			WithoutDeletingFilesWithRecord(),
+			FileAttachmentsMaxSize(8_192),
 		//#endregion forms/rich-editor/markdown-editor-images
 	)
 }

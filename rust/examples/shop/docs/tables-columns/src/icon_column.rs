@@ -2,8 +2,6 @@
 
 pub mod color_column;
 pub mod image_column;
-pub mod progress_column;
-pub mod sparkline_column;
 
 pub mod usage {
     use halogen::form::{Form, TextInput};
@@ -336,19 +334,6 @@ pub mod icon_only {
                 .labels([(true, "Featured"), (false, "Standard")])
                 .icon_only(),
             //#endregion tables/icon-column/icon-only
-        ))
-    }
-}
-
-pub mod stored {
-    use crate::models::*;
-    use halogen::table::*;
-    pub fn table(table: Table<Category>) -> Table<Category> {
-        table.columns((
-            //#region tables/icon-column/stored
-            IconColumn::new(Category::icon),
-            TextColumn::new(Category::name),
-            //#endregion tables/icon-column/stored
         ))
     }
 }

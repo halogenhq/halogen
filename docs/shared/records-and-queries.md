@@ -32,7 +32,6 @@ A record may also have a few keys that start with a dollar sign. The server work
 | `$title` | The title of the record, if the resource sets one. |
 | `$cells` | What a function gave a cell, such as its tooltip or its color, by column. |
 | `$locales` | The language that a translated text came from, when the one shown had none. |
-| `$maxValues` | The number that fills a progress bar, if it differs for each record. |
 
 ### Keys
 
@@ -160,30 +159,6 @@ A link may open the page with the modal of an action. Name the action in `action
 For a bulk action, name the rows in `records[]`. You may add their versions, as `version` for one record or `versions[10320]` for several.
 
 Never run the action when the page opens. Always ask first, even if its button would run it at once. Otherwise a link in an email could change data. Remove the parameters from the URL when the modal opens, so a reload doesn't open it again.
-
-## Links to a list's records [#links-to-a-lists-records]
-
-A user who works through a list wants to go from one record to the next. For this, the link of each row carries the query of the list, in `list`:
-
-```text
-/admin/orders/10320/edit?list=tab%3Dpending%26sort%3Dplaced_at
-```
-
-The value is the query as one text, without `page` and `per_page`. It is empty for a list as it opens. In a [lens](../resources/lenses.md), it also names the `lens`. Keep `list` when you save, so that the page keeps it as well. In core, `carriedList` writes the value.
-
-Leave a link as it is when it already has a query or a `#`, such as a signed link. If the resource has `withoutRecordNavigation`, don't add `list` at all.
-
-Once the page shows, ask for `recordNavigation`:
-
-```json
-{ "previous": "10319", "next": "10321", "position": 2, "total": 40 }
-```
-
-- `previous` and `next` are route keys. They are `null` at the ends of the list.
-- `position` is `null` when the record isn't in the list any more, for example because it was shipped. It is also `null` when the record is further down than the server counts.
-- `total` is `null` when the list has more rows than the server counts. `position` may still be there, for a record near the start.
-
-The prop itself is `null` if the user can't open that list. It is missing if the URL has no `list`, or if the resource has `withoutRecordNavigation`.
 
 ## Saved views
 

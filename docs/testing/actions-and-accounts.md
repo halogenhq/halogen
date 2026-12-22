@@ -221,7 +221,7 @@ If you wrote a second step of your own, test the pages around it with a fake. Cr
 - After the login, check that a code was sent with :rust[`assert_prepared_for`]:go[`AssertPreparedFor`]. After the right code, use :rust[`assert_verified_for`]:go[`AssertVerifiedFor`].
 - If no code must be sent, such as after a wrong password, use :rust[`assert_nothing_prepared`]:go[`AssertNothingPrepared`].
 
-### Logging in with a passkey
+### Passing the second step with a passkey [#logging-in-with-a-passkey]
 
 A fake passkey stands in for the user's device. This user adds it on the profile page, then logs in with it:
 
@@ -257,9 +257,9 @@ When a user changes their address, it waits until they open a link. The old addr
 To confirm the address of somebody who just registered, use `VerificationLink`.
 :::
 
-### Deleting an account and revoking tokens
+### Revoking tokens
 
-A profile may let users [delete their account](../users/profile.md) or manage their [access tokens](../ai-and-api/access-tokens.md). :rust[Read these sections of the page with `account_deletion` and `ai_access`. Each is `None` when the page doesn't show it.]:go[Read the tokens and apps on the page with `ReadAIAccess`. The section that deletes the account is in `accountDeletion`, which you may read with `AssertProp`.]
+A profile may let users manage their [access tokens](../ai-and-api/access-tokens.md). Read the tokens and apps on the page with :rust[`ai_access`, which is `None` when the page doesn't show them]:go[`ReadAIAccess`].
 
 ### Acting as another user
 
@@ -330,6 +330,6 @@ If a store [has to pay](../users/tenant-domains-and-billing.md) first, the brows
 | Passkey | `FakeAuthenticator` | `NewFakeAuthenticator`, `NewFakeAuthenticatorWithID` | Stand in for a passkey. |
 | Password | `with_password_confirmed` | `WithPasswordConfirmed`, `ConfirmPassword` | Skip or answer the password question. |
 | Email links | `email_change_verification_url`, `email_change_revert_url` | `EmailChangeLinks`, `VerificationLink` | Read a link from an email. |
-| Parts of a profile | `account_deletion`, `ai_access` | `ReadAIAccess` | Read the account and token sections of a page. |
+| Tokens | `ai_access` | `ReadAIAccess` | Read the tokens and apps on a page. |
 | Acting as a user | `impersonated_by`, `impersonation_url`, `assert_impersonated_by`, `assert_not_impersonating` | `ImpersonatedBy`, `ImpersonationURL`, `AssertImpersonating`, `AssertNotImpersonating` | Test an admin who acts as another user. |
 | Tenants | `assert_tenant_isolation`, `assert_tenant_owns`, `scope` | `AssertTenantIsolation`, `AssertStoreTenantIsolation`, `AssertTenantOwns`, `InTenant` | Keep the stores apart. |

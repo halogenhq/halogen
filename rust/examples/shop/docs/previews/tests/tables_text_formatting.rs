@@ -32,14 +32,6 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             preview!(table: Order, OrderPolicy, tables_columns::text_column::text_formatting::markdown::table),
         ),
         (
-            "tables/text-column/text-formatting-currency",
-            preview!(table: Order, OrderPolicy, tables_columns::text_column::text_formatting::currency::table),
-        ),
-        (
-            "tables/text-column/text-formatting-team",
-            preview!(table: User, TeamPolicy, tables_columns::text_column::text_formatting::team::table),
-        ),
-        (
             "tables/text-column/text-formatting-1",
             preview!(table: Product, ProductPolicy, tables_columns::text_column::text_formatting::usage::table),
         ),
@@ -82,10 +74,6 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         (
             "tables/text-column/text-formatting-16",
             preview!(table: Order, OrderPolicy, tables_columns::text_column::text_formatting::locale::table),
-        ),
-        (
-            "tables/text-column/text-formatting-country-name",
-            preview!(table: Customer, CustomerPolicy, tables_columns::text_column::text_formatting::country_name::table),
         ),
         (
             "tables/text-column/text-formatting-18",

@@ -135,18 +135,6 @@ Browsers only allow passkeys over HTTPS or on `localhost`. Set `APP_URL` to the 
 A passkey belongs to the host in `APP_URL`. If you move your panel to another host, the old passkeys stop working. Give your users another factor before you move.
 :::
 
-### Signing in without a password [#sign-in-with-a-passkey]
-
-You may also let users sign in with a passkey alone, using the panel's :rust[`passkey_login`]:go[`PasskeyLogin`] method:
-
-::include[../../rust/examples/shop/docs/users-and-access/src/mfa.rs#users-and-access/mfa/passkey-login]{meta='title="src/admin/mod.rs"'}
-
-::include[../../go/examples/shop/docs/users-and-access/mfa/passkeylogin/panel.go#users-and-access/mfa/passkey-login]{meta='title="admin/panel.go"'}
-
-The login page then has a **Sign in with a passkey** button. The device already checks who the user is, so the panel asks for no password and no second step. The panel's [login limits](login.md) still apply. An unknown passkey takes as long to refuse as a known one.
-
-This method needs passkeys and the panel's own login page. Password managers may find where users manage their passkeys at `/.well-known/passkey-endpoints`.
-
 ## Changing a factor
 
 Turning a factor on or off is sensitive, so the panel first asks the user to [confirm who they are](profile.md). The same is true when they replace their recovery codes. A JSON request without a recent confirmation gets a `423`.
@@ -229,7 +217,6 @@ The other factors have methods for this too:
 | Recovery codes | `verify_recovery_code`, `remaining_recovery_codes` | Use a code, or count what is left. |
 | Passkey | `start_registration`, `finish_registration`, `remove` | Add a passkey, or remove one. |
 | Passkey | `start_authentication`, `finish_authentication` | Ask a known user for a passkey. |
-| Passkey | `start_login`, `finish_login` | Find the user by their passkey. |
 :::
 
 :::go
@@ -261,7 +248,6 @@ These belong to the panel:
 | Option | Rust | Go | Does |
 |---|---|---|---|
 | Factors | `multi_factor_authentication` | `MultiFactorAuthentication` | Choose the factors to offer. |
-| Passkey login | `passkey_login` | `PasskeyLogin` | Let users sign in without a password. |
 | One factor | `multi_factor_authentication_provider` | `MultiFactorAuthenticationProvider` | Add a factor beside the others. |
 
 These belong to the factors that you pass:

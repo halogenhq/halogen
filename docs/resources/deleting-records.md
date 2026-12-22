@@ -51,10 +51,10 @@ You may choose the actions for a single customer using :rust[`record_actions`]:g
 - :rust[`ForceDeleteAction`]:go[`NewForceDeleteAction`] and :rust[`ForceDeleteBulkAction`]:go[`NewForceDeleteBulkAction`] permanently remove records that are already in the trash.
 
 :::warning
-Permanent deletion also removes the record's files, unless another record uses them. Use Delete if your team may need to recover them.
+A permanent deletion can't be undone. Use Delete if your team may need the record again.
 :::
 
-To keep an upload after its record is gone, use :rust[`without_deleting_files_with_record`]:go[`WithoutDeletingFilesWithRecord`] on the [file field](../forms/file-upload.md#keep-or-remove-stored-files). If the disk fails to delete a file, Halogen dispatches [`FilesNotDeleted`](../reference/events.md).
+The [files](../forms/file-upload.md#keep-or-remove-stored-files) of a record stay on the disk, even after a permanent deletion. If you don't need them, delete them in your application.
 
 If the user may restore the customer, the [deletion notification](../actions/results-and-undo.md) offers **Restore**. Deleting a record dispatches `RecordDeleted`. Restoring it dispatches `RecordUpdated`. You may [listen for these events](../reference/events.md) in your application.
 
@@ -105,8 +105,7 @@ These methods control which records your team can delete, find and restore.
 | Placement | `record_actions`, `toolbar_actions` | `RecordActions`, `ToolbarActions` | Offer actions for one row or a selection. |
 | Trash | `DeleteAction`, `DeleteBulkAction` | `NewDeleteAction`, `NewDeleteBulkAction` | Move active records to the trash. |
 | Recovery | `RestoreAction`, `RestoreBulkAction` | `NewRestoreAction`, `NewRestoreBulkAction` | Clear the deletion time. |
-| Permanent deletion | `ForceDeleteAction`, `ForceDeleteBulkAction` | `NewForceDeleteAction`, `NewForceDeleteBulkAction` | Remove deleted records and their files. |
-| Files | `without_deleting_files_with_record` | `WithoutDeletingFilesWithRecord` | Keep an upload after permanent deletion. |
+| Permanent deletion | `ForceDeleteAction`, `ForceDeleteBulkAction` | `NewForceDeleteAction`, `NewForceDeleteBulkAction` | Remove deleted records for good. |
 | Filter | `TrashedFilter::new` | `NewTrashedFilter` | Show active records, deleted records or both. |
 | Filter display | `name`, `label`, `filters_layout`, `always_visible` | `Name`, `Label`, `FiltersLayout`, `AlwaysVisible` | Set the key, label and placement. |
 | Related records | `TextColumn::count`, `TextColumn::exists`, `IconColumn::exists` | `NewCountTextColumn`, `NewExistsTextColumn`, `NewExistsIconColumn` | Count active records or check for one. |

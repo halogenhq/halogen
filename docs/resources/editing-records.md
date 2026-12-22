@@ -68,7 +68,7 @@ You may set the default for every resource using :rust[`resource_edit_page_redir
 
 ::include[../../go/examples/shop/docs/resources/pages/edit-page/admin/panel.go#resources/pages/edit-page-2]{meta='title="admin/panel.go"'}
 
-The resource takes precedence. If you opened the record from a list, press `J` on Edit or View to [open the next record](viewing-records.md#move-through-the-list).
+The resource takes precedence.
 
 ## Changing the confirmation
 

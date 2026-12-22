@@ -106,7 +106,6 @@ Two actions on the same page can't share a shortcut. Halogen checks this when yo
 
 - `?`, and `Ctrl` or `Cmd` with `K`, `J` or `B`.
 - `Ctrl+S` or `Cmd+S` on a create or edit page.
-- `J` and `K` on an edit or view page, which open the next and the previous record. If the resource turns off [record navigation](../resources/record-pages.md), its actions may use them.
 - `Enter` alone or with `Shift`, because it also presses the selected button.
 
 An action on [several selected records](../actions/bulk-actions.md) can't have a shortcut.
@@ -124,7 +123,6 @@ These come with every panel. On a Mac, use `Cmd` in place of `Ctrl`:
 | Assistant | `Ctrl+J` | Opens, selects or closes the [assistant](../ai-and-api/assistant.md). |
 | Message to the assistant | `Enter`, `Shift+Enter`, `Escape` | Sends it, starts another line or returns to the page. |
 | Create or edit page | `Ctrl+S` | Saves the form. |
-| Edit or view page | `J`, `K` | Opens the next or the previous record of the list. |
 | Table | Up, Down, `Home`, `End` | Moves between rows, or to the first or last one. |
 | Table row | `Enter` | Opens the record. |
 | Table row | Space, `X` | Selects the row. When a button in the row is selected, only `X` does. |

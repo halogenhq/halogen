@@ -136,7 +136,6 @@ These methods change the login page and the pages around it:
 | [Sign-up address](../users/registration.md#changing-the-address) | `registration_route_slug` | `RegistrationRouteSlug` | Rename `/register`. |
 | [Email check](../users/registration.md#email-verification) | `email_verification` | `EmailVerification` | Ask users to confirm their address. |
 | [Social login](../users/social-login.md) | `social_login` | `SocialLogin` | Log in with Google, GitHub and others. |
-| [Passkeys](../users/multi-factor-authentication.md#sign-in-with-a-passkey) | `passkey_login` | `PasskeyLogin` | Log in without a password. |
 
 ## Accounts and permissions
 
@@ -147,8 +146,6 @@ These methods cover a user's own account and what they may do:
 | [Profile](../users/profile.md) | `profile` | `Profile` | Let users change their name and password. |
 | [Email change](../users/profile.md#email-change) | `email_change_verification` | `EmailChangeVerification` | Confirm an address before it replaces the old one. |
 | [Password check](../users/profile.md#changing-how-long-it-lasts) | `password_confirmation` | `PasswordConfirmation` | Choose how long a confirmed password lasts. |
-| [Delete account](../users/profile.md#delete-the-account) | `account_deletion`, `account_deletion_for` | `AccountDeletion`, `AccountDeletionFor` | Let users delete their account, or let a policy decide. |
-| [Before deleting](../users/profile.md#cleaning-up-first) | The user model | `OnAccountDeletion` | Run your code before the account goes. |
 | [Second factor](../users/multi-factor-authentication.md) | `multi_factor_authentication` | `MultiFactorAuthentication` | Ask for a code after the password. |
 | [Your own factor](../users/multi-factor-authentication.md#adding-the-factor-to-your-panel) | `multi_factor_authentication_provider` | `MultiFactorAuthenticationProvider` | Add another kind of second factor. |
 | [Impersonation](../users/impersonation.md) | `impersonation` | `Impersonation` | Let an admin act as a colleague. |
@@ -219,7 +216,6 @@ These methods give the panel your own look:
 | [First mode](../panels/appearance.md#light-and-dark-mode) | `default_theme_mode` | `DefaultThemeMode` | Start in light or dark mode. |
 | [One mode](../panels/appearance.md#light-and-dark-mode) | `without_dark_mode`, `force_dark_mode` | `WithoutDarkMode`, `ForceDarkMode` | Keep the panel light, or dark. |
 | [No choice](../panels/appearance.md#light-and-dark-mode) | `without_theme_switcher` | `WithoutThemeSwitcher` | Hide the choice of mode from the user menu. |
-| [Environment](../panels/appearance.md#mark-the-environment) | `environment_indicator`, `environment_indicator_with` | `EnvironmentIndicator`, `EnvironmentIndicatorFunc` | Show that this isn't production. |
 | [Icons](../panels/appearance.md#changing-icons) | `icons` | `Icons` | Replace the panel's own icons. |
 | [Icon sets](../panels/appearance.md#icon-sets) | `icon_set` | `IconSet` | Add drawings of your own. |
 | [Stylesheet](../customization/themes.md#compiling-your-own-stylesheet) | `theme` | `Theme` | Load a stylesheet that you compile. |
@@ -310,25 +306,26 @@ These methods open the panel to [AI apps and scripts](../ai-and-api/index.md):
 
 ## Reading a panel in your code
 
-Your own code may ask the panel for what it holds. For example, a command may need the orders that one colleague can see. The :rust[`records`]:go[`Records`] method reads them with that user's permissions, as the panel's own list does:
+Your own code may ask the panel for what it holds.
+
+::::rust
+For example, a command may need the orders that one colleague can see. The `records` method reads them with that user's permissions, as the panel's own list does:
 
 ::include[../../rust/examples/shop/docs/panels/src/configuration.rs#reference/panel-methods/records]{meta='title="src/reports.rs"'}
 
-::include[../../go/examples/shop/docs/panels/configuration/reading/orders.go#reference/panel-methods/records]{meta='title="reports/orders.go"'}
-
-This returns the first page of the pending orders. To read the next one, send a query that holds only a :rust[`cursor`, with the page's `next`]:go[`Cursor`, with the page's `Next`].
+This returns the first page of the pending orders. To read the next one, send a query that holds only a `cursor`, with the page's `next`.
 
 The result also has these methods. Every call asks the policy, follows the form's rules and runs your hooks:
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| List | `list` | `List` | Read a page of records, with a search, a sort and filters. |
-| Read | `read` | `Read` | Read one record by its key. |
-| Save | `create`, `update` | `Create`, `Update` | Create or change a record. |
-| Delete | `delete` | `Delete` | Delete a record. |
-| Run | `run` | `Run` | Run an action. |
-| Try | `check_create`, `check_update`, `check_delete`, `check_run` | `CheckCreate`, `CheckUpdate`, `CheckDelete`, `CheckRun` | Tell whether the call would work, without changing anything. |
-| Describe | `schema` | `Schema` | List the fields, filters and actions that this user has. |
+| Method | Does |
+|---|---|
+| `list` | Read a page of records, with a search, a sort and filters. |
+| `read` | Read one record by its key. |
+| `create`, `update` | Create or change a record. |
+| `delete` | Delete a record. |
+| `run` | Run an action. |
+| `check_create`, `check_update`, `check_delete`, `check_run` | Tell whether the call would work, without changing anything. |
+| `schema` | List the fields, filters and actions that this user has. |
 
 ### Looking up what a panel has
 
@@ -336,16 +333,13 @@ Other methods tell you what the panel holds. This example lists its resources, a
 
 ::include[../../rust/examples/shop/docs/panels/src/configuration.rs#reference/panel-methods/lookup]{meta='title="src/reports.rs"'}
 
-::include[../../go/examples/shop/docs/panels/configuration/reading/reports.go#reference/panel-methods/lookup]{meta='title="reports/reports.go"'}
+To list what the panel checks and ask about one user, use `abilities` and `allows`. [Listing the names](../users/authorization.md#listing-the-names) shows both in use.
 
-To list what the panel checks and ask about one user, use :rust[`abilities` and `allows`]:go[`Abilities` and `Allows`]. [Listing the names](../users/authorization.md#listing-the-names) shows both in use.
-
-:::rust
 The panel comes from `halogen::panel::<User>().await?`, as in [knowing which panel is open](../panels/index.md#knowing-which-panel-is-open). It has these methods:
 
 | Option | Rust | Go | Does |
 |---|---|---|---|
-| Records | `records` | `Records` | Read and write as one user. |
+| Records | `records` | None | Read and write as one user. |
 | Address | `id`, `path`, `domain` | `Info` | Tell which panel this is and where it answers. |
 | Languages | `locale`, `locales` | `Info` | Read the languages of the panel. |
 | Renderer | `renderer` | `Info` | Read the ID of the package that draws the pages. |
@@ -355,14 +349,13 @@ The panel comes from `halogen::panel::<User>().await?`, as in [knowing which pan
 | [Permissions](../users/authorization.md#listing-the-names) | `abilities`, `allows` | `Abilities`, `Allows` | List what the panel checks, and ask about one user. |
 
 To check that a panel starts, use `assert_panel_boots` [in a test](../testing/index.md#starting-the-panel).
-:::
+::::
 
 :::go
 You may call these methods on the panel you created:
 
 | Option | Rust | Go | Does |
 |---|---|---|---|
-| Records | `records` | `Records` | Read and write as one user. |
 | Name | `id` | `ID` | Read the ID of the panel. |
 | Description | `path`, `domain` and others | `Info` | Read its address, languages, renderer, resources, plugins and tenant model. |
 | Plugins | `plugin_ids`, `has_plugin` | `PluginIDs`, `HasPlugin` | List the IDs of its plugins, or look for one by its type, as in `HasPlugin[*plugins.StockAlerts]()`. |

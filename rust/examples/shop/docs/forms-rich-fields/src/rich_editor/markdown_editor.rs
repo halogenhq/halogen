@@ -81,8 +81,7 @@ pub fn image_storage(form: Form<Order>) -> Form<Order> {
             .file_attachments_disk("s3")
             .file_attachments_directory("orders/notes")
             .file_attachments_accepted_file_types(["image/jpeg", "image/png"])
-            .file_attachments_max_size(8_192)
-            .without_deleting_files_with_record(),
+            .file_attachments_max_size(8_192),
         //#endregion forms/rich-editor/markdown-editor-images
     ))
 }

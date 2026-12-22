@@ -141,42 +141,6 @@ pub mod generate_account_page_2 {
     //#endregion users-and-access/profile/3
 }
 
-pub mod delete_the_account {
-    mod pages {
-        pub use crate::profile::write_profile_page::ProfilePage;
-    }
-    //#region users-and-access/profile/delete-account-panel
-    use halogen::{Panel, ability};
-    use halogen_react::React;
-    use laravel::auth::{Access, policy};
-
-    use crate::models::User;
-    use crate::policies::AdminPolicy;
-
-    pub struct AccountPolicy;
-
-    #[policy]
-    impl AccountPolicy {
-        /// The staff leave on their own, and an admin's account closes once another admin
-        /// takes the catalog over.
-        pub fn delete_own_account(user: &User) -> Access {
-            if user.is_admin() {
-                Access::deny("Ask another admin to close your account.")
-            } else {
-                Access::allow()
-            }
-        }
-    }
-
-    pub fn panel() -> Panel<User> {
-        Panel::new(AdminPolicy::view_panel)
-            .renderer::<React>()
-            .profile::<pages::ProfilePage>()
-            .account_deletion_for(ability!(AccountPolicy::delete_own_account))
-    }
-    //#endregion users-and-access/profile/delete-account-panel
-}
-
 pub mod enable_flow_model_contract_2 {
     use laravel::auth::{Authenticatable, MustVerifyEmail, RememberToken};
     use laravel::hash::PasswordHash;
@@ -278,66 +242,6 @@ pub mod choose_timeout {
             .password_confirmation(15.minutes())
     }
     //#endregion users-and-access/profile/password-confirmation-2
-}
-
-pub mod offer_account_deletion {
-    mod pages {
-        pub use crate::profile::write_profile_page::ProfilePage;
-    }
-    //#region users-and-access/profile/account-deletion
-    use halogen::Panel;
-    use halogen_react::React;
-
-    use crate::models::User;
-    use crate::policies::AdminPolicy;
-
-    pub fn panel() -> Panel<User> {
-        Panel::new(AdminPolicy::view_panel)
-            .renderer::<React>()
-            .profile::<pages::ProfilePage>()
-            .account_deletion()
-    }
-    //#endregion users-and-access/profile/account-deletion
-}
-
-pub mod hand_over_orders {
-    use laravel::auth::{Authenticatable, RememberToken};
-    use laravel::hash::PasswordHash;
-    use laravel::model::model;
-
-    #[model]
-    #[derive(Authenticatable)]
-    pub struct User {
-        pub id: i64,
-        pub role: Role,
-        #[serde(skip)]
-        pub password: PasswordHash,
-        #[serde(skip)]
-        pub remember_token: Option<RememberToken>,
-    }
-
-    //#region users-and-access/profile/hand-over-orders
-    use halogen::auth::HasAccountDeletion;
-
-    use crate::models::{Order, Role};
-
-    impl HasAccountDeletion for User {
-        async fn delete_account(self) -> laravel::Result<()> {
-            let admin = User::query()
-                .filter(User::role.eq(Role::Admin))
-                .filter(User::id.ne(self.id))
-                .first_or_fail()
-                .await?;
-            Order::query()
-                .filter(Order::user_id.eq(self.id))
-                .update()
-                .user_id(Some(admin.id))
-                .await?;
-
-            self.delete().await
-        }
-    }
-    //#endregion users-and-access/profile/hand-over-orders
 }
 
 pub mod check_password_in_own_code {

@@ -62,7 +62,7 @@ These pages are for logging in and for confirming who the user is. Their names s
 
 | Component | What to draw |
 |---|---|
-| `Login` | The `form`, which posts to `url`. Add links to `registrationUrl` and `requestPasswordResetUrl`, a button for each of `socialProviders`, and a passkey button if there is a `passkeyLoginUrl`. |
+| `Login` | The `form`, which posts to `url`. Add links to `registrationUrl` and `requestPasswordResetUrl` and a button for each of `socialProviders`. |
 | `Register`, `RequestPasswordReset` | The `form`, and a link back to `loginUrl`. |
 | `ResetPassword` | The `form`, sent with the `token`. If `isExpired` is `true`, offer `requestPasswordResetUrl` instead. |
 | `EmailVerificationPrompt` | A message that names the `email` address, with a button to send the link again. |
@@ -108,8 +108,6 @@ Many of these pages have more in common:
 - `optionLabels` holds the labels of the values that relationship fields have chosen, so a select shows a name and not an ID.
 - `fileUrls`, `downloadUrls` and `entryUrls` hold the [links of files](records-and-queries.md#files) and entries.
 - `heading` replaces the title at the top, and `breadcrumbs` and `subNavigation` go around it.
-
-If an Edit or View page was opened from a list, its URL has a `list`. Ask for `recordNavigation` once the page shows. It leads to the [previous and next record](records-and-queries.md#links-to-a-lists-records). A resource may turn this off, and then has `withoutRecordNavigation`.
 
 ### Pages of applications and plugins
 
@@ -165,7 +163,6 @@ Ask for these with a partial visit when you need them:
 | `databaseNotifications` | The user opens the bell. |
 | `renderHookProps` | A [render hook](../customization/render-hooks.md) on the page has a `propsKey`. |
 | `recordModal` | A modal that creates or edits a record opens, in a resource without pages for this. |
-| `recordNavigation` | The page of a record shows, if its URL has a `list`. |
 | `lazyEntries`, `lazyStates` | A lazy section or the rows with lazy columns come into view. |
 | `activity` | The timeline of a record comes into view. |
 

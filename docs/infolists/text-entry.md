@@ -210,28 +210,6 @@ By default, a timestamp uses the [panel's time zone](../panels/languages.md#time
 
 A calendar date or a time of day has no time zone to convert. Halogen rejects a time zone on either kind of field.
 
-## Showing names in place of codes
-
-If you store a two-letter country code such as `US`, use :rust[`country_name`]:go[`CountryName`] to show the country's name in the viewer's language:
-
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/country-name]{meta='title="src/admin/resources/customers.rs" preview="A customer’s country showing United States for the code US."'}
-
-::include[../../go/examples/shop/docs/infolists/text-entry/admin/customers.go#infolists/text-entry/country-name]{meta='title="admin/customers.go"'}
-
-For a currency code, :rust[`currency_name`]:go[`CurrencyName`] shows the currency's name and its code:
-
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/currency-name]{meta='title="src/admin/resources/orders.rs" preview="US Dollar (USD) for the code USD."'}
-
-::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/currency-name]{meta='title="admin/orders.go"'}
-
-You may also name a language using :rust[`language_name`]:go[`LanguageName`] and a time zone using :rust[`time_zone_name`]:go[`TimeZoneName`]. A time zone also shows its offset from UTC:
-
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/language-and-time-zone]{meta='title="src/admin/resources/team.rs" preview="Spanish as the locale and Europe/Madrid with its offset as the time zone."'}
-
-::include[../../go/examples/shop/docs/infolists/text-entry/admin/team.go#infolists/text-entry/language-and-time-zone]{meta='title="admin/team.go"'}
-
-If the browser doesn't know a code, the entry shows the stored value.
-
 ## Fitting long text
 
 By default, text continues on another line and keeps its own line breaks. You may stop after a number of characters using :rust[`limit`]:go[`Limit`]:
@@ -372,28 +350,6 @@ Write the relationship as a path, such as `Product::category`, inside the resour
 Pass a pointer to the relationship and the name of the column. Halogen checks the column when the panel registers.
 :::
 
-### Peeking at the related record
-
-While your team looks at an order, they may need the customer's phone number. The :rust[`peek`]:go[`Peek`] method shows more of the related record in a small card, so nobody has to leave the page:
-
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/peek]{meta='title="src/admin/resources/orders.rs"'}
-
-::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/peek]{meta='title="admin/orders.go"'}
-
-The name has a dotted line below it. The card opens when someone rests the pointer on the name, focuses it or presses it. If the entry also has a link or a tooltip, a button beside the name opens the card.
-
-The card shows the infolist of the customer's own resource, without its actions and the sections that [load later](entries.md#loading-a-section-later). Someone who may not view the customer sees the name alone.
-
-To show only a few values, choose them with the :rust[`peek_with`]:go[`PeekFunc`] method. They appear in the order you name them:
-
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/peek-with]{meta='title="src/admin/resources/orders.rs"'}
-
-::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/peek-with]{meta='title="admin/orders.go"'}
-
-Each value must be an entry of the customer's infolist, and it keeps the label and the format it has there. You may also choose a related, calculated or counted value, as with the [peek of a column](../tables/relationship-columns.md#peeking-at-the-related-record).
-
-A peek needs a relationship to one record, whose model has a resource with an infolist. Halogen checks this when the panel starts.
-
 ### Counting and adding up records
 
 You may also summarize related records. Each method takes the relationship, and a sum or an average also takes the field to use:
@@ -468,7 +424,6 @@ A text entry also has the [methods that entries share](entries.md).
 | Detail | `date_style`, `time_style` | `DateStyle`, `TimeStyle` | Set the length of the date and the time. |
 | Hover | `date_tooltip`, `date_time_tooltip`, `time_tooltip`, `since_tooltip` | `DateTooltip`, `DateTimeTooltip`, `TimeTooltip`, `SinceTooltip` | Show another format on hover and focus. |
 | Time zone | `timezone` | `Timezone` | Show a timestamp in one place's time. |
-| Codes | `country_name`, `currency_name`, `language_name`, `time_zone_name` | `CountryName`, `CurrencyName`, `LanguageName`, `TimeZoneName` | Show the name of a code. |
 | Length | `limit`, `words`, `line_clamp`, `without_wrap` | `Limit`, `Words`, `LineClamp`, `WithoutWrap` | Limit characters, words or lines. |
 | Text style | `size`, `weight`, `font_family` | `Size`, `Weight`, `FontFamily` | Change the size, weight or font. |
 | Copy | `copyable` | `Copyable` | Add a copy button. |
@@ -478,7 +433,6 @@ A text entry also has the [methods that entries share](entries.md).
 | Images in HTML | `file_attachments_disk`, `file_attachments_visibility` | `FileAttachmentsDisk`, `FileAttachmentsVisibility` | Choose the disk and public or signed URLs. |
 | Translation | `translatable` | `Translatable` | Follow the content language. |
 | Related field | `TextEntry::relationship` | `NewRelationshipTextEntry` | Read a field from related records. |
-| Related card | `peek`, `peek_with` | `Peek`, `PeekFunc` | Show more of the related record in a card. |
 | Summary | `TextEntry::count`, `TextEntry::sum`, `TextEntry::avg`, `TextEntry::exists` | `NewCountTextEntry`, `NewSumTextEntry`, `NewAvgTextEntry`, `NewExistsTextEntry` | Count, add up, average or check related records. |
 | Calculation | `TextEntry::computed` | `NewComputedTextEntry` | Work out a value from the record. |
 | Loading | `TextEntry::loaded`, `TextEntry::related` | `NewLoadedTextEntry`, `NewRelatedTextEntry` | Load a value by key or from a plugin's table. |

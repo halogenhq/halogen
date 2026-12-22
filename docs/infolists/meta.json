@@ -7,8 +7,7 @@
     "text-entry",
     "icon-entry",
     "image-entry",
-    "color-and-progress-entries",
-    "sparkline-entry",
+    "color-entry",
     "code-and-key-value-entries",
     "repeatable-entry"
   ]

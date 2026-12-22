@@ -109,7 +109,7 @@ The size is a number of kilobytes, each of 1,024 bytes. The image also has to fi
 Markdown holds the image's URL, so the disk must serve public URLs. If your images are private, use a [rich editor](rich-editor.md#choosing-where-images-go).
 :::
 
-When someone removes an image from the text and saves, Halogen deletes its file. It also deletes the files when the record is permanently deleted, unless you call :rust[`without_deleting_files_with_record`]:go[`WithoutDeletingFilesWithRecord`] as above.
+When someone removes an image from the text and saves, Halogen deletes its file. If someone deletes the record, its images stay on the disk.
 
 ## Available methods
 
@@ -126,4 +126,3 @@ A Markdown editor also has the [methods fields share](fields.md) and the [valida
 | Image storage | `file_attachments_disk`, `file_attachments_directory` | `FileAttachmentsDisk`, `FileAttachmentsDirectory` | Choose the disk and folder. |
 | Image types | `file_attachments_accepted_file_types` | `FileAttachmentsAcceptedFileTypes` | Limit the types of image. |
 | Image size | `file_attachments_max_size` | `FileAttachmentsMaxSize` | Limit the size in kilobytes. |
-| Deleted records | `without_deleting_files_with_record` | `WithoutDeletingFilesWithRecord` | Keep images after their record. |

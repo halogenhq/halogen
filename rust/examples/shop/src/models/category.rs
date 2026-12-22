@@ -53,8 +53,6 @@ pub struct Category {
     pub updated_at: Timestamp,
     /// The shelf's accent on the store, as CSS hex.
     pub color: Option<String>,
-    /// The shelf's icon in the store's menu, by its name.
-    pub icon: Option<String>,
     /// The path of the shelf's banner on the `public` disk.
     pub image: Option<String>,
     /// The category's page on the store, block by block.

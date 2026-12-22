@@ -67,16 +67,6 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             }),
         ),
         (
-            "resources/relation-managers/customer-items",
-            manager("/admin/customers/2/edit?relation=items", "items", |panel| {
-                panel
-                    .resource::<BuyerResource>()
-                    .resource::<declare_parent_relationship::OrderResource>()
-                    .resource::<declare_parent_relationship::OrderItemResource>()
-                    .resource::<register_destinations::ProductResource>()
-            }),
-        ),
-        (
             "resources/managing-relationships/slide-over",
             page("/admin/customers/2/edit?relation=orders", "relationManager:orders".to_owned(), "resource", |panel| {
                 panel
@@ -256,8 +246,10 @@ async fn create_supplies() -> laravel::Result<()> {
         })
         .await?;
     let now = Timestamp::now();
+    // PostgreSQL's sequence keeps counting after a test rolls back, and the scenes' addresses name supplier 1.
     db::table("suppliers")
         .insert(db::values! {
+            id: 1_i64,
             name: "Northwind Audio",
             email: "orders@northwind.example.com",
             created_at: now,

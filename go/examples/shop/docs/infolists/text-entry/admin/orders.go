@@ -3,8 +3,6 @@
 package admin
 
 import (
-	"context"
-
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
@@ -258,37 +256,5 @@ func WholeDollarsInfolist(o *models.Order) *entries.Infolist {
 		//#region infolists/text-entry/whole-money
 		entries.NewTextEntry(&o.Total).Money("USD").Numeric(0),
 		//#endregion infolists/text-entry/whole-money
-	)
-}
-
-// CurrencyInfolist names the currency of the orders.
-func CurrencyInfolist(o *models.Order) *entries.Infolist {
-	return entries.New(
-		//#region infolists/text-entry/currency-name
-		entries.NewComputedTextEntry("currency", func(_ context.Context, _ *models.Order) string { return "USD" }).
-			CurrencyName(),
-		//#endregion infolists/text-entry/currency-name
-	)
-}
-
-// CustomerCardInfolist opens a card of the order's customer beside their name.
-func CustomerCardInfolist(o *models.Order) *entries.Infolist {
-	return entries.New(
-		//#region infolists/text-entry/peek
-		entries.NewRelationshipTextEntry(&o.Customer, "name").
-			Label("Customer").
-			Peek(),
-		//#endregion infolists/text-entry/peek
-	)
-}
-
-// CustomerContactInfolist opens the customer's email and phone alone.
-func CustomerContactInfolist(o *models.Order) *entries.Infolist {
-	return entries.New(
-		//#region infolists/text-entry/peek-with
-		entries.NewRelationshipTextEntry(&o.Customer, "name").
-			Label("Customer").
-			PeekFunc(func(c *models.Customer) *entries.Peek { return entries.NewPeek(&c.Email, &c.Phone) }),
-		//#endregion infolists/text-entry/peek-with
 	)
 }

@@ -188,10 +188,6 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             preview!(infolist: Product, ProductPolicy, infolists::icon_entry::size::infolist),
         ),
         (
-            "infolists/icon-entry/stored",
-            preview!(infolist: Category, CategoryPolicy, infolists::icon_entry::stored::infolist),
-        ),
-        (
             "infolists/icon-entry/image-entry-1",
             preview!(infolist: Product, ProductPolicy, infolists::icon_entry::image_entry::usage::infolist),
         ),
@@ -236,28 +232,8 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             preview!(infolist: Product, ProductPolicy, infolists::icon_entry::color_entry::usage::infolist),
         ),
         (
-            "infolists/color-and-progress-entries/copyable",
+            "infolists/color-entry/copyable",
             preview!(infolist: Product, ProductPolicy, infolists::icon_entry::color_entry::copyable::infolist),
-        ),
-        (
-            "infolists/icon-entry/progress-entry-1",
-            preview!(infolist: Product, ProductPolicy, infolists::icon_entry::progress_entry::usage::infolist),
-        ),
-        (
-            "infolists/icon-entry/progress-entry-3",
-            preview!(infolist: Product, ProductPolicy, infolists::icon_entry::progress_entry::max::infolist),
-        ),
-        (
-            "infolists/icon-entry/progress-entry-4",
-            preview!(infolist: Product, ProductPolicy, infolists::icon_entry::progress_entry::max_with::infolist),
-        ),
-        (
-            "infolists/icon-entry/progress-entry-5",
-            preview!(infolist: Product, ProductPolicy, infolists::icon_entry::progress_entry::thresholds::infolist),
-        ),
-        (
-            "infolists/color-and-progress-entries/lower-is-better",
-            preview!(infolist: Product, ProductPolicy, infolists::icon_entry::progress_entry::lower_is_better::infolist),
         ),
         (
             "infolists/icon-entry/code-entry-1",
@@ -274,44 +250,6 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         (
             "infolists/icon-entry/key-value-entry-4",
             preview!(infolist: Product, ProductPolicy, infolists::icon_entry::key_value_entry::value_label::infolist),
-        ),
-        (
-            "infolists/icon-entry/progress-entry-6",
-            infolist_scene::<
-                infolists::icon_entry::progress_entry::count::CustomerResource,
-            >(),
-        ),
-        (
-            "infolists/icon-entry/progress-entry-7",
-            infolist_scene::<infolists::icon_entry::progress_entry::sum::CustomerResource>(
-            ),
-        ),
-        (
-            "infolists/sparkline-entry/1",
-            infolist_scene::<
-                infolists::icon_entry::sparkline_entry::trend::CustomerResource,
-            >(),
-        ),
-        (
-            "infolists/sparkline-entry/days",
-            infolist_scene::<
-                infolists::icon_entry::sparkline_entry::days::CustomerResource,
-            >(),
-        ),
-        (
-            "infolists/sparkline-entry/sum",
-            infolist_scene::<infolists::icon_entry::sparkline_entry::sum::CustomerResource>(
-            ),
-        ),
-        (
-            "infolists/sparkline-entry/color",
-            infolist_scene::<
-                infolists::icon_entry::sparkline_entry::color::CustomerResource,
-            >(),
-        ),
-        (
-            "infolists/sparkline-entry/loaded",
-            preview!(infolist: Product, ProductPolicy, infolists::icon_entry::sparkline_entry::loaded::infolist),
         ),
         (
             "infolists/repeatable-entry/1",

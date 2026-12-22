@@ -1,5 +1,4 @@
-//! The preview scenes of docs/widgets, and of the widgets that docs/plugins and
-//! docs/tables/calendar.md add.
+//! The preview scenes of docs/widgets, and of the widgets that docs/plugins add.
 
 mod common;
 
@@ -23,8 +22,6 @@ use halogen_react::React;
 use laravel::testing::prelude::*;
 use laravel::time::{Timestamp, ToSpan, civil};
 use serde_json::{Value, json};
-use tables::calendar::put_a_calendar_on_a_dashboard::Sales;
-use tables::calendar::show_sales_on_a_calendar::ProductResource;
 use widgets::{charts, dashboards, index, stats};
 
 fn main() -> ExitCode {
@@ -32,7 +29,6 @@ fn main() -> ExitCode {
         |region| {
             region.starts_with("widgets/")
                 || region == "extending/build-a-plugin/reference-9"
-                || region == "tables/calendar/widget"
         },
         scenes(),
     )
@@ -149,14 +145,6 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             widget_scene(stats::sparkline_points::stat()),
         ),
         (
-            "widgets/stats/target-colors",
-            widget_scene(stats::target_colors::stat()),
-        ),
-        (
-            "widgets/stats/thresholds",
-            widget_scene(stats::thresholds::stat()),
-        ),
-        (
             "widgets/stats/empty-state",
             widget_scene(stats::empty_overview::overview()),
         ),
@@ -180,8 +168,6 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ("widgets/stats/6", seeded::<stats::numeric_aggregates::W>()),
         ("widgets/stats/7", seeded::<stats::record_scope::W>()),
         ("widgets/stats/8", seeded::<stats::period_comparisons::W>()),
-        ("widgets/stats/ranges", seeded::<stats::ranges::W>()),
-        ("widgets/stats/targets", seeded::<stats::targets::W>()),
         ("widgets/charts/3", seeded::<OrdersByStatus>()),
         (
             "widgets/charts/8",
@@ -193,7 +179,6 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         ("widgets/dashboards/table-widgets-2", table::<Summary>()),
         ("widgets/dashboards/table-widgets-7", table::<Latest>()),
-        ("tables/calendar/widget", calendar()),
         (
             "widgets/dashboards/1",
             dashboard::<app::admin::dashboard::ShopDashboard>(),
@@ -346,7 +331,7 @@ fn seeded<W: Widget<User = User, Filters = ()>>() -> Scene {
 }
 
 /// The scene names its icons, whose drawings the previews' frame loads, and its links start
-/// at the site's root.
+/// at the site's root. Its figures are whole, as SQLite keeps no scale of a decimal.
 fn from_the_root(data: &mut Value) {
     if let Value::Object(data) = data {
         data.remove("iconNodes");
@@ -357,6 +342,11 @@ fn from_the_root(data: &mut Value) {
             && let Some(at) = url.find("/admin")
         {
             url.drain(..at);
+        }
+        if let Some(Value::String(value)) = stat.get_mut("value")
+            && let Ok(figure) = value.parse::<f64>()
+        {
+            *value = figure.round().to_string();
         }
     }
 }
@@ -383,30 +373,6 @@ fn table<W: Widget<User = User, Filters = ()>>() -> Scene {
             .collect()
         },
     )
-}
-
-/// A calendar widget, over the resource that its sample gives a calendar. Its days are today's
-/// unless the query names a date, so the test compares its columns, its calendar and its view.
-fn calendar() -> Scene {
-    let panel = Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        .database_notifications::<DatabaseNotification>()
-        .dashboard::<Shown<Sales>>()
-        .resource::<ProductResource>();
-    answered(panel, async |app, admin| {
-        let data = content::<Sales>(app, admin, "").await;
-        [
-            "resource/table/columns",
-            "resource/table/calendar",
-            "query/calendar",
-        ]
-        .into_iter()
-        .map(|part| {
-            let value = data.pointer(&format!("/{part}")).cloned();
-            (format!("data/preview/{part}"), value.unwrap_or(Value::Null))
-        })
-        .collect()
-    })
 }
 
 #[derive(Widget)]

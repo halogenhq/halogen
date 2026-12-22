@@ -67,34 +67,6 @@ For a boolean column, the :rust[`boolean`]:go[`Boolean`] method offers "Yes" and
 If you would like other words, such as "Open" and "Closed", pass `true` and `false` to the `options` method with your own labels.
 :::
 
-### Countries, currencies, languages and time zones
-
-Halogen includes these lists, so you don't have to write them yourself. A country select saves a two-letter code, such as `VN`, and shows the country's name in the language of the person using the panel:
-
-::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/country]{meta='preview="An open Country select with a search field, listing every country from Afghanistan on."'}
-
-::include[../../go/examples/shop/docs/forms/select/admin/customer_forms.go#forms/select/country]{meta='title="admin/customer_forms.go"'}
-
-You may do the same for a time zone, which is saved by its name, such as `Asia/Ho_Chi_Minh`:
-
-::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/time-zone]
-
-::include[../../go/examples/shop/docs/forms/select/admin/team_forms.go#forms/select/time-zone]{meta='title="admin/team_forms.go"'}
-
-For the other two, use :rust[`Select::currency`]:go[`form.NewCurrencySelect`] and :rust[`Select::language`]:go[`form.NewLanguageSelect`]. A currency is saved as a code such as `VND`, and a language as a tag such as `vi`.
-
-These lists are long, so they include a search box. To move the options your team uses most to the top, use the :rust[`preferred`]:go[`Preferred`] method:
-
-::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/preferred]{meta='preview="An open Country select with United States and United Kingdom above the other countries."'}
-
-::include[../../go/examples/shop/docs/forms/select/admin/customer_forms.go#forms/select/preferred]{meta='title="admin/customer_forms.go"'}
-
-Or, to offer only some of them, use the :rust[`only`]:go[`Only`] method. In this example, the team may choose between two languages:
-
-::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/only]{meta='preview="An open Locale select offering English, which is chosen, and Spanish."'}
-
-::include[../../go/examples/shop/docs/forms/select/admin/team_forms.go#forms/select/only]{meta='title="admin/team_forms.go"'}
-
 ## Searching options
 
 When there are many options, you may add a search box using the :rust[`searchable`]:go[`Searchable`] method:
@@ -319,8 +291,6 @@ This table lists every method on this page. A select also has the [methods that 
 | Yes and no | `boolean` | `Boolean` | Offer both states of a boolean. |
 | Dependent choices | `options_with` | `OptionsFunc` | Reload from [other fields](conditional-fields.md#dependent-options). |
 | Server search | `search_results_with`, `option_label_with` | `SearchResultsFunc`, `OptionLabelsFunc` | Find matches and resolve stored values. |
-| Standard codes | `Select::time_zone`, `Select::country`, `Select::currency`, `Select::language` | `NewTimeZoneSelect`, `NewCountrySelect`, `NewCurrencySelect`, `NewLanguageSelect` | Offer time zones, countries, currencies or languages. |
-| Code lists | `only`, `preferred` | `Only`, `Preferred` | Restrict accepted codes or put favourites first. |
 | List column | `multiple`, `min_items`, `max_items` | `Multiple`, `MinItems`, `MaxItems` | Declare multiple selection explicitly and bound the count. |
 | Order | `reorderable` | `Reorderable` | Save the order the user chooses. |
 | Request limit | `max_items_for_processing`, `without_max_items_for_processing` | `MaxItemsForProcessing`, `WithoutMaxItemsForProcessing` | Change or remove the 500-value processing limit. |

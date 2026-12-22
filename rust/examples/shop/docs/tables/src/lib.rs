@@ -14,8 +14,6 @@ mod models {
     pub use crate::saved_views::store_views::SavedView;
 }
 
-pub mod board;
-pub mod calendar;
 pub mod custom_data;
 pub mod grouping;
 pub mod index;

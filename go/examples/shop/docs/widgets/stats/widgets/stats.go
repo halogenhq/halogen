@@ -8,7 +8,6 @@ import (
 	"go.laravel.com/numeric"
 
 	"halogenhq.dev/halogen/schema"
-	"halogenhq.dev/halogen/table"
 	"halogenhq.dev/halogen/widgets"
 
 	"shop/models"
@@ -118,26 +117,6 @@ func NewCustomers(ctx context.Context, c *widgets.Context[models.User, struct{}]
 
 //#endregion widgets/stats/8
 
-//#region widgets/stats/ranges
-
-// NewCustomersByRange counts the customers of the range that the user picks,
-// the last 30 days until they pick another, against the span before it.
-func NewCustomersByRange(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Stat, error) {
-	return widgets.NewStatAggregate(c.Scope(model.Query[models.Customer]())).
-		ComparePrevious(func(customer *models.Customer) *time.Time { return &customer.CreatedAt }, 30).
-		Ranges(c,
-			schema.StatRangeDays(7),
-			schema.StatRangeDays(30),
-			schema.StatRangeDays(90),
-			schema.StatRangeMonthToDate,
-			schema.StatRangeYearToDate,
-		).
-		Label("New customers").
-		Count(ctx)
-}
-
-//#endregion widgets/stats/ranges
-
 //#region widgets/stats/9
 
 // ShippingThisMonth is what shipping cost this month.
@@ -155,47 +134,6 @@ func ShippingInGermany() *widgets.Stat {
 }
 
 //#endregion widgets/stats/locale
-
-//#region widgets/stats/targets
-
-// MonthlyRevenue is the last 30 days' revenue toward the month's target.
-func MonthlyRevenue(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Stat, error) {
-	revenue, err := widgets.NewStatAggregate(c.Scope(model.Query[models.Order]())).
-		ComparePrevious(func(o *models.Order) *time.Time { return &o.PlacedAt }, 30).
-		Label("Revenue, last 30 days").
-		Sum(ctx, func(o *models.Order) *numeric.Decimal { return &o.Total })
-	if err != nil {
-		return nil, err
-	}
-
-	return revenue.Money("USD").Target(25_000), nil
-}
-
-//#endregion widgets/stats/targets
-
-//#region widgets/stats/target-colors
-
-// ShelvesInUse is how many of the warehouse's 100 shelves hold a product.
-func ShelvesInUse() *widgets.Stat {
-	return widgets.NewStat("Shelves in use", 88).Target(100).LowerIsBetter()
-}
-
-//#endregion widgets/stats/target-colors
-
-//#region widgets/stats/thresholds
-
-// PackedToday is the orders packed today, against the day's plan.
-func PackedToday() *widgets.Stat {
-	return widgets.NewStat("Packed today", 34).
-		Target(60).
-		Color(schema.ColorDanger).
-		Thresholds(
-			table.ProgressThreshold(50, schema.ColorWarning),
-			table.ProgressThreshold(90, schema.ColorSuccess),
-		)
-}
-
-//#endregion widgets/stats/thresholds
 
 //#region widgets/stats/10
 

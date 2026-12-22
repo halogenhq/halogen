@@ -160,14 +160,6 @@ pub mod options {
         ))
     }
 
-    pub fn kept_attachments(form: Form<Product>) -> Form<Product> {
-        form.components((
-            //#region forms/rich-editor/without-deleting-files
-            RichEditor::new(Product::description).without_deleting_files_with_record(),
-            //#endregion forms/rich-editor/without-deleting-files
-        ))
-    }
-
     pub fn collaborative(form: Form<Product>) -> Form<Product> {
         form.components((
             //#region forms/rich-editor/15

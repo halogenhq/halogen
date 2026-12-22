@@ -448,12 +448,17 @@ pub mod resources_routes {
 
 pub mod hidden {
     use crate::models::{Order, OrderPolicy};
+    use halogen::form::{Form, TextInput};
     use halogen::table::{Table, TextColumn};
 
     //#region resources/labels-and-urls/hidden
     #[halogen::resource(model = Order, policy = OrderPolicy, navigation = false)]
     //#endregion resources/labels-and-urls/hidden
     impl halogen::ResourceHooks for OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components((TextInput::new(Order::number),))
+        }
+
         fn table(table: Table<Order>) -> Table<Order> {
             table.columns((TextColumn::new(Order::number),))
         }

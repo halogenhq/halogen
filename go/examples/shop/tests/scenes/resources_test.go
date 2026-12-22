@@ -32,7 +32,6 @@ import (
 	managers "shop/docs/resources/relation-managers/admin"
 	counting "shop/docs/resources/relation-managers/badge"
 	nested "shop/docs/resources/relation-managers/nested-resources/admin"
-	purchases "shop/docs/resources/relation-managers/purchases"
 	"shop/models"
 	"shop/policies"
 	"shop/tests"
@@ -60,9 +59,6 @@ var relatedScenes = map[string]relatedPage{
 	},
 	"resources/managing-relationships/join-row": {
 		beside(func() resource { return managers.Suppliers(managers.DeliveriesManager()) }), "/admin/suppliers/1/edit?relation=products", manager + "products.resource.table",
-	},
-	"resources/relation-managers/customer-items": {
-		beside(buyers(purchases.ItemsManager())), "/admin/customers/2/edit?relation=items", manager + "items.resource.table",
 	},
 	"resources/managing-relationships/slide-over": {
 		beside(buyers(counting.SlidingOrdersManager())), "/admin/customers/2/edit?relation=orders", manager + "orders.resource",

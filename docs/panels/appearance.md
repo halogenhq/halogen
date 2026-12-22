@@ -131,24 +131,6 @@ To hide the choice from the menu, use :rust[`without_theme_switcher`]:go[`Withou
 
 ::include[../../go/examples/shop/docs/panels/branding/options/panel.go#panels/branding/without-theme-switcher]{meta='title="admin/panel.go"'}
 
-## Showing the environment [#mark-the-environment]
-
-If your team uses a test version of the panel, it's easy to mistake it for the real one. The :rust[`environment_indicator`]:go[`EnvironmentIndicator`] method shows a badge and a colored line at the top:
-
-::include[../../rust/examples/shop/docs/panels/src/branding.rs#panels/branding/environment-indicator]{meta='title="src/admin/mod.rs"'}
-
-::include[../../go/examples/shop/docs/panels/branding/options/panel.go#panels/branding/environment-indicator]{meta='title="admin/panel.go"'}
-
-The badge is amber on staging and blue on any other environment. In production it doesn't appear.
-
-You may decide this yourself using :rust[`environment_indicator_with`]:go[`EnvironmentIndicatorFunc`]. Here, the live store has a red badge, and local copies have none:
-
-::include[../../rust/examples/shop/docs/panels/src/branding.rs#panels/branding/environment]{meta='title="src/admin/mod.rs"'}
-
-::include[../../go/examples/shop/docs/panels/branding/environment/panel.go#panels/branding/environment]{meta='title="admin/panel.go"'}
-
-:rust[`EnvironmentIndicator::new`]:go[`NewEnvironmentIndicator`] takes your own text, and :rust[`color`]:go[`Color`] sets its color. :rust[`EnvironmentIndicator::of`]:go[`EnvironmentIndicatorOf`] gives the badge that Halogen would show, and a red one for production.
-
 ## Changing icons
 
 Halogen includes the icons of [Lucide](https://lucide.dev/icons). You name one by its constant, so the `shopping-cart` icon is :rust[`Icon::ShoppingCart`]:go[`schema.IconShoppingCart`].
@@ -236,7 +218,6 @@ These methods belong to the panel:
 | Fonts | `font`, `mono_font`, `serif_font` | `Font`, `MonoFont`, `SerifFont` | Set the fonts of text, code and serif text. |
 | Spacing | `density` | `Density` | Bring everything closer together. |
 | Mode | `default_theme_mode`, `without_dark_mode`, `force_dark_mode`, `without_theme_switcher` | `DefaultThemeMode`, `WithoutDarkMode`, `ForceDarkMode`, `WithoutThemeSwitcher` | Choose the first mode, allow only one or hide the choice. |
-| Environment | `environment_indicator`, `environment_indicator_with` | `EnvironmentIndicator`, `EnvironmentIndicatorFunc` | Mark environments other than production. |
 | Icons | `icons`, `icon_set` | `Icons`, `IconSet` | Replace the panel's icons and add drawings. |
 | Widths | `max_content_width`, `simple_page_max_content_width` | `MaxContentWidth`, `SimplePageMaxContentWidth` | Limit pages and small pages. |
 | Sidebar | `sidebar` | `Sidebar` | Configure the sidebar. |
@@ -249,7 +230,6 @@ These belong to the values you pass:
 | Your own color | `register` | `Register` | Add a color under a name. |
 | Browser color | `ThemeColor::new`, `dark` | `NewThemeColor`, `Dark` | Set the color, and one for dark mode. |
 | Font | `Font::new`, `url` | `NewFont`, `URL` | Name a font and its stylesheet. |
-| Environment badge | `EnvironmentIndicator::new`, `EnvironmentIndicator::of`, `color` | `NewEnvironmentIndicator`, `EnvironmentIndicatorOf`, `Color` | Set the text and color of the badge. |
 | Sidebar width | `width`, `collapsed_width` | `Width`, `CollapsedWidth` | Set the width when open and collapsed. |
 | Sidebar collapsing | `fully_collapsible`, `without_collapsing` | `FullyCollapsible`, `WithoutCollapsing` | Hide the whole sidebar, or keep it open. |
 | Small screens | `breakpoint` | `Breakpoint` | Choose when the sidebar opens over the page. |

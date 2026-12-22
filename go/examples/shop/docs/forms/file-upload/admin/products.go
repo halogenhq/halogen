@@ -315,15 +315,3 @@ func RenamedManualForm(p *models.Product) *form.Form {
 }
 
 //#endregion forms/file-upload/6
-
-//#region forms/file-upload/8
-
-// ArchivedManualForm keeps the manual after its product.
-func ArchivedManualForm(p *models.Product) *form.Form {
-	return form.New(
-		// The confirmation emails of past orders link to the manual.
-		form.NewFileUpload(&p.Manual).WithoutDeletingFilesWithRecord(),
-	)
-}
-
-//#endregion forms/file-upload/8

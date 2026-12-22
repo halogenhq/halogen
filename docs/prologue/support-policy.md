@@ -26,7 +26,7 @@ Each minor release of Halogen runs on one minor release of Laravel:
 | 0.3 and 0.2 | 0.3 | Ended |
 | 0.1 | 0.2 | Ended |
 
-Check which version of Laravel your application installs. Laravel 0.5 needs Halogen 0.6. A patch release of Laravel works without a release of Halogen.
+Check which version of Laravel your application installs. Halogen 0.5 doesn't run on Laravel 0.5. A patch release of Laravel works without a release of Halogen.
 
 ## What a release may change
 

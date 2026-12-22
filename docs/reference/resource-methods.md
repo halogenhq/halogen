@@ -98,11 +98,10 @@ These options decide what each page shows:
 | [Fewer pages](../resources/index.md#leaving-out-pages) | `without_create_page`, `without_edit_page`, `without_view_page` | `WithoutCreatePage`, `WithoutEditPage`, `WithoutViewPage` | Leave out a page. |
 | [Width](../resources/listing-records.md#making-room-for-more-columns) | `max_content_width` | `MaxContentWidth` | Make the pages wider or narrower. |
 | [Widgets](../widgets/dashboards.md#resource-widgets) | `header_widgets()`, `footer_widgets()` | `HeaderWidgets`, `FooterWidgets` | Show figures above or below a page. |
-| [Next and previous](../resources/viewing-records.md#hiding-the-navigation-buttons) | `without_record_navigation` | `WithoutRecordNavigation` | Hide the buttons that move through the list. |
 | [Save buttons](../forms/drafts-and-autosave.md#keeping-the-buttons-at-the-end-of-the-form) | `without_sticky_form_actions` | `WithoutStickyFormActions` | Keep the buttons at the end of the form. |
 | [Discussions](../panels/collaboration.md#turning-it-on-for-a-resource) | `discussions` | `Discussions` | Let your team comment on a record. |
 
-A resource with a form needs a table too. :rust[Only a resource with a `store` may leave out its Create, Edit or View page.] If you leave out a page, also remove the actions that open it. Your application won't start while an action leads to a missing page.
+:rust[A form and a table come together, so a resource has both or neither.]:go[A resource with a form needs a table too.] :rust[Only a resource with a `store` may leave out its Create, Edit or View page.] If you leave out a page, also remove the actions that open it. Your application won't start while an action leads to a missing page.
 
 ## Adding actions
 
@@ -158,7 +157,6 @@ Two people may edit the same record. These options decide [what happens then](..
 | [Version](../resources/editing-records.md#counting-saves) | `version` | `Version` | Count the saves in a column, to notice every conflict. |
 | [No check](../resources/editing-records.md#allowing-one-save-to-overwrite-another) | `without_version_check` | `WithoutVersionCheck` | Let the last save win. |
 | [No history](../resources/activity-log.md#leaving-a-resource-out) | `without_activity_log` | `WithoutActivityLog` | Leave the resource out of the activity log. |
-| [Restore](../resources/activity-log.md#restoring-an-earlier-value) | `restorable` | `Restorable` | Bring back an earlier value from the log. |
 
 ## Finding records
 

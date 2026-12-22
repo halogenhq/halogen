@@ -46,7 +46,7 @@ If you already have a model, Halogen can write the resource for you. Run your mi
 laravel make:halogen-resource Customer --generate
 ```
 
-With `--generate` (`-G`), Halogen reads the model and its database table. It chooses fields, columns and filters, and writes [relation managers](managing-relationships.md) for the collections it recognizes. Without this option, you start with an empty form and :rust[an empty table]:go[a table that only shows the ID].
+With `--generate`:rust[ (`-G`)], Halogen reads the model and its database table. It chooses :rust[fields, columns and filters]:go[fields and columns], and writes [relation managers](managing-relationships.md) for the collections it recognizes. Without this option, you start with an empty form and :rust[an empty table]:go[a table that only shows the ID].
 
 :::rust
 Halogen follows the modules in `src/lib.rs`. If your model lives elsewhere, pass its file with `--path`. You may also give the model's name with `--model` or answer the prompt.
@@ -82,7 +82,7 @@ If the model has no policy, the command writes one that lets everyone in your pa
 
 ### Reviewing the form and table
 
-Decide which values your team may read and which they may change. Leave private values out of the table and form. Check the required fields, length limits and unique values against the rules of your store.
+Decide which values your team may read and which they may change. Leave private values out of the table and form. Check the required fields, length limits and unique values against the rules of your store. If the command has no field for the type of a column, it leaves the column out and names it, so you may add one yourself.
 
 For example, the customer resource may also let your team change a phone number and review orders:
 

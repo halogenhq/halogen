@@ -33,29 +33,6 @@ pub mod choose_light_dark {
     //#endregion panels/branding/3
 }
 
-pub mod mark_environment {
-    //#region panels/branding/environment
-    use halogen::{Color, EnvironmentIndicator, Panel};
-    use halogen_react::React;
-    use laravel::config::app::Environment;
-
-    use crate::models::User;
-    use crate::policies::AdminPolicy;
-
-    pub fn panel() -> Panel<User> {
-        Panel::new(AdminPolicy::view_panel)
-            .renderer::<React>()
-            .environment_indicator_with(|environment| match environment {
-                Environment::Local => None,
-                Environment::Production => {
-                    Some(EnvironmentIndicator::new("Live").color(Color::Danger))
-                }
-                _ => Some(EnvironmentIndicator::of(environment)),
-            })
-    }
-    //#endregion panels/branding/environment
-}
-
 pub mod colors {
     //#region panels/branding/colors-1
     use halogen::{Colors, Panel};
@@ -319,20 +296,6 @@ pub mod option_without_theme_switcher {
             .default_theme_mode(ThemeMode::System)
             .without_theme_switcher()
         //#endregion panels/branding/without-theme-switcher
-    }
-}
-
-pub mod option_environment_indicator {
-    use crate::models::User;
-    use crate::policies::AdminPolicy;
-    use halogen::Panel;
-    use halogen_react::React;
-    pub fn panel() -> Panel<User> {
-        //#region panels/branding/environment-indicator
-        Panel::new(AdminPolicy::view_panel)
-            .renderer::<React>()
-            .environment_indicator()
-        //#endregion panels/branding/environment-indicator
     }
 }
 

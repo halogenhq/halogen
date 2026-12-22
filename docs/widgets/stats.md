@@ -1,6 +1,6 @@
 ---
 title: Stats
-description: Show single figures side by side, with a comparison, a small line, a goal or a link to the records.
+description: Show single figures side by side, with a comparison, a small line or a link to the records.
 type: reference
 related:
   - widgets
@@ -150,7 +150,7 @@ If the description holds a moment, a size or a duration, write a placeholder and
 
 ### Choosing colors
 
-The :rust[`color`]:go[`Color`] method sets the color of the description, the line and the bar of a goal. In this example, more returns are bad news:
+The :rust[`color`]:go[`Color`] method sets the color of the description and the line. In this example, more returns are bad news:
 
 ::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/13]{meta='preview="A stat card labelled Returns showing 4, with Up from 1 in red under the figure."'}
 
@@ -170,20 +170,6 @@ Set the comparison before you count. The query only needs to select the records,
 
 If the days before gave zero or no value, there is nothing to compare with, and the change doesn't appear. The shortest period is one day.:go[ A negative number makes the widget fail when it loads.]
 
-### Letting the user choose the days [#ranges]
-
-You may offer several periods using the :rust[`ranges`]:go[`Ranges`] method. Use :rust[`StatRange::days`]:go[`schema.StatRangeDays`] for a number of days, :rust[`StatRange::MonthToDate`]:go[`schema.StatRangeMonthToDate`] for the month so far, and :rust[`StatRange::YearToDate`]:go[`schema.StatRangeYearToDate`] for the year so far. The user picks one in the corner of the card:
-
-::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/ranges]{meta='preview="A stat card labelled New customers showing 9, with a select set to Last 30 days."'}
-
-::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/ranges]{meta='title="admin/widgets/stats.go"'}
-
-The ranges need :rust[`compare_previous`]:go[`ComparePrevious`], and its number of days must be one of them. That one is chosen at first.
-
-The month and the year start at midnight UTC, and Halogen compares them with the same part of the last month or year.
-
-The choice goes into the address, such as `shop-overview[range]=mtd`, and only this widget reloads. If several stats of an overview have ranges, they share the choice. A stat that doesn't offer the chosen range keeps its own.
-
 ## Showing a line of recent values [#sparklines]
 
 A small line below the figure shows where it is going. Pass the values to the :rust[`chart`]:go[`Chart`] method, oldest first:
@@ -199,32 +185,6 @@ To read the values from your database, use a [trend](charts.md#trends), which gi
 ::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/12]
 
 ::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/12]{meta='title="admin/widgets/stats.go"'}
-
-## Showing a goal [#targets]
-
-If your team works toward a number, pass it to the :rust[`target`]:go[`Target`] method. A bar then shows how far they are:
-
-::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/targets]{meta='preview="A stat card labelled Revenue, last 30 days showing $21,100.00 of $25,000.00 above a bar that is mostly full."'}
-
-::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/targets]{meta='title="admin/widgets/stats.go"'}
-
-The bar stops when the goal is reached, but the figure keeps counting. A goal of zero or less shows no bar.
-
-### Changing the color on the way
-
-The :rust[`thresholds`]:go[`Thresholds`] method changes the color of the bar at each percentage you name. In this example, the bar starts red, turns orange at 50% and green at 90%:
-
-::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/thresholds]{meta='preview="A stat card labelled Packed today showing 34 of 60 above an orange bar that is just over half full."'}
-
-::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/thresholds]{meta='title="admin/widgets/stats.go"'}
-
-Below the first threshold, the bar uses the color of the stat.
-
-Sometimes the number is a limit rather than a goal, such as the space in your warehouse. The :rust[`lower_is_better`]:go[`LowerIsBetter`] method warns at 75% and turns red at 100%:
-
-::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/target-colors]{meta='preview="A stat card labelled Shelves in use showing 88 of 100 above a nearly full orange bar."'}
-
-::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/target-colors]{meta='title="admin/widgets/stats.go"'}
 
 ## Linking to the records
 
@@ -280,8 +240,6 @@ In a test, `Schema(ctx)` returns the overview as the browser receives it.
 | Query | `Stat::of` | `NewStatAggregate` | Starts from the records of a query. |
 | Label | `label` | `Label` | Replaces the label of the model or column. |
 | Comparison | `compare_previous` | `ComparePrevious` | Compares with the same number of days before. |
-| Ranges | `ranges` | `Ranges` | Lets the user choose the period. |
-| Range choices | `StatRange::days`, `MonthToDate`, `YearToDate` | `schema.StatRangeDays`, `StatRangeMonthToDate`, `StatRangeYearToDate` | Name a period. |
 | Count | `count` | `Count` | Counts the records. |
 | Aggregates | `sum`, `avg`, `min`, `max` | `Sum`, `Avg`, `Min`, `Max` | Calculate over a numeric column. |
 
@@ -297,10 +255,8 @@ In a test, `Schema(ctx)` returns the overview as the browser receives it.
 | Icon | `icon` | `Icon` | Puts an icon beside the label. |
 | Description | `description`, `description_icon` | `Description`, `DescriptionIcon` | Add a line and its icon below the figure. |
 | Description's values | `description_value` | `DescriptionValue` | Fills a placeholder with a formatted value. |
-| Color | `color` | `Color` | Colors the description, the line and the bar. |
+| Color | `color` | `Color` | Colors the description and the line. |
 | Separate colors | `description_color`, `chart_color` | `DescriptionColor`, `ChartColor` | Color only the description or the line. |
 | Line | `chart` | `Chart` | Draws recent values. |
-| Goal | `target` | `Target` | Fills a bar toward a number. |
-| Bar colors | `thresholds`, `lower_is_better` | `Thresholds`, `LowerIsBetter` | Change the bar's color by percentage. |
 | Link | `url` | `URL` | Opens an address on a click. |
 | List address | `ListUrl::new`, `tab`, `filter`, `filter_named`, `url` | `NewListURL`, `Tab`, `Filter`, `FilterNamed`, `URL` | Builds the address of a resource's list. |

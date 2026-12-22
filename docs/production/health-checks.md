@@ -152,7 +152,7 @@ Halogen adds these steps to each trace:
 | Span | Covers |
 |---|---|
 | `halogen.authorize` | Checking policies and actions. |
-| `halogen.validate` | Checking a form or an imported row. |
+| `halogen.validate` | Checking a form:rust[ or an imported row]. |
 | `halogen.query` | Reading and counting records. |
 | `halogen.write` | Saving, deleting and running actions. |
 

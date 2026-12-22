@@ -1,4 +1,4 @@
-//! The samples of docs/panels/pages.md.
+//! The samples of docs/panels/custom-pages.md.
 
 use std::collections::HashMap;
 

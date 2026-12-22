@@ -283,11 +283,7 @@ You don't need to clean up after your team. When someone replaces or removes a f
 
 A file that was uploaded but never saved is deleted after a day. You need the [scheduled cleanup](../production/queues-and-files.md) for this.
 
-Halogen also deletes the files when their record is permanently deleted, unless another record's file field still uses them. If something outside the panel links to them, you may keep them using :rust[`without_deleting_files_with_record`]:go[`WithoutDeletingFilesWithRecord`]:
-
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/8]{meta='title="src/admin/resources/products.rs"'}
-
-::include[../../go/examples/shop/docs/forms/file-upload/admin/products.go#forms/file-upload/8]{meta='title="admin/products.go"'}
+When someone deletes a record, its files stay on the disk. If you don't need them, delete them in your application.
 
 ## Available methods
 
@@ -319,4 +315,3 @@ A file upload also has the [methods fields share](fields.md).
 | Pasting | `without_pasting` | `WithoutPasting` | Ignore pasted files. |
 | Original name | `store_file_names_in` | `StoreFileNamesIn` | Save the name in another column. |
 | Stored name | `file_name_with` | `FileNameFunc` | Choose the name on the disk. |
-| Deleted records | `without_deleting_files_with_record` | `WithoutDeletingFilesWithRecord` | Keep files after their record. |

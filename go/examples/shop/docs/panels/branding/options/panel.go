@@ -80,15 +80,6 @@ func WithoutSwitcher() *halogen.Panel[models.User] {
 	//#endregion panels/branding/without-theme-switcher
 }
 
-// Marked is the panel of the environment-indicator sample.
-func Marked() *halogen.Panel[models.User] {
-	//#region panels/branding/environment-indicator
-	return halogen.NewPanel("admin", policies.ViewPanel).
-		Renderer(react.New()).
-		EnvironmentIndicator()
-	//#endregion panels/branding/environment-indicator
-}
-
 // WideSidebar is the panel of the sidebar-width sample.
 func WideSidebar() *halogen.Panel[models.User] {
 	//#region panels/branding/sidebar-width

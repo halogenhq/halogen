@@ -18,8 +18,8 @@ func ColorsInfolist(p *models.Product) *entries.Infolist {
 // CopyableColorsInfolist copies the colors and lets them wrap.
 func CopyableColorsInfolist(p *models.Product) *entries.Infolist {
 	return entries.New(
-		//#region infolists/color-and-progress-entries/copyable
+		//#region infolists/color-entry/copyable
 		entries.NewColorEntry(&p.Colors).Copyable().Wrap(),
-		//#endregion infolists/color-and-progress-entries/copyable
+		//#endregion infolists/color-entry/copyable
 	)
 }

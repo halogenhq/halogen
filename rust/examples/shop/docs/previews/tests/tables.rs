@@ -16,9 +16,7 @@ use preview::preview;
 fn main() -> ExitCode {
     run(
         |region| {
-            region.starts_with("tables/")
-                && !region.starts_with("tables/text-column/")
-                && region != "tables/calendar/widget"
+            region.starts_with("tables/") && !region.starts_with("tables/text-column/")
         },
         scenes(),
     )
@@ -40,10 +38,6 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ("tables/icon-column/icon-only", preview!(table: Product, ProductPolicy, tables_columns::icon_column::icon_only::table)),
         ("tables/icon-column/11", preview!(table: Order, OrderPolicy, tables_columns::icon_column::icon::table)),
         ("tables/icon-column/12", preview!(table: Order, OrderPolicy, tables_columns::icon_column::color::table)),
-        ("tables/icon-column/progress-column-3", list_scene::<tables_columns::icon_column::progress_column::max::ProductResource>()),
-        ("tables/icon-column/progress-column-4", preview!(table: Product, ProductPolicy, tables_columns::icon_column::progress_column::max_with::table)),
-        ("tables/icon-column/progress-column-6", preview!(table: Product, ProductPolicy, tables_columns::icon_column::progress_column::lower_is_better::table)),
-        ("tables/icon-column/progress-column-9", list_scene::<tables_columns::icon_column::progress_column::sum::CustomerResource>()),
         ("tables/color-column/swatches", preview!(table: Product, ProductPolicy, tables_columns::icon_column::color_column::swatches::table)),
         ("tables/icon-column/image-column-1", list_scene::<tables_columns::icon_column::image_column::usage::ProductResource>()),
         ("tables/icon-column/image-column-3", preview!(table: Product, ProductPolicy, tables_columns::icon_column::image_column::alt::table)),
@@ -75,29 +69,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ("tables/icon-column/9", preview!(table: Product, ProductPolicy, tables_columns::icon_column::true_color::table)),
         ("tables/icon-column/10", preview!(table: Product, ProductPolicy, tables_columns::icon_column::false_color::table)),
         ("tables/icon-column/14", preview!(table: Order, OrderPolicy, tables_columns::icon_column::sortable::table)),
-        ("tables/icon-column/stored", preview!(table: Category, CategoryPolicy, tables_columns::icon_column::stored::table)),
         ("tables/icon-column/15", list_scene::<tables_columns::icon_column::iconcolumnlist::CustomerResource>()),
         ("tables/icon-column/16", preview!(table: Customer, CustomerPolicy, tables_columns::icon_column::wrap::table)),
         ("tables/icon-column/17", list_scene::<tables_columns::icon_column::iconcolumnexists::CustomerResource>()),
-        ("tables/icon-column/progress-column-1", list_scene::<tables_columns::icon_column::progress_column::usage::ProductResource>()),
-        ("tables/icon-column/progress-column-5", preview!(table: Product, ProductPolicy, tables_columns::icon_column::progress_column::thresholds::table)),
-        ("tables/icon-column/progress-column-7", preview!(table: Product, ProductPolicy, tables_columns::icon_column::progress_column::description_with::table)),
-        ("tables/icon-column/progress-column-8", list_scene::<tables_columns::icon_column::progress_column::count::CustomerResource>()),
         ("tables/index/stock", preview!(table: Product, ProductPolicy, (|_| tables::index::stock::stock_table()))),
-        ("tables/sparkline-column/1", list_scene::<tables_columns::icon_column::sparkline_column::trend::CustomerResource>()),
-        ("tables/sparkline-column/weeks", list_scene::<tables_columns::icon_column::sparkline_column::weeks::CustomerResource>()),
-        ("tables/sparkline-column/sum", list_scene::<tables_columns::icon_column::sparkline_column::sum::CustomerResource>()),
-        ("tables/sparkline-column/color", list_scene::<tables_columns::icon_column::sparkline_column::color::CustomerResource>()),
-        ("tables/sparkline-column/loaded", preview!(table: Product, ProductPolicy, tables_columns::icon_column::sparkline_column::loaded::table)),
-        ("tables/board/1", list_scene::<tables::board::show_orders_on_a_board::OrderResource>()),
-        ("tables/board/columns", preview!(table: Order, OrderPolicy, tables::board::choose_the_columns::table)),
-        ("tables/board/colors", preview!(table: Order, OrderPolicy, tables::board::color_the_headings::table)),
-        ("tables/board/icons", preview!(table: Order, OrderPolicy, tables::board::add_icons_to_the_headings::table)),
-        ("tables/board/relationship", preview!(table: Product, ProductPolicy, tables::board::group_by_a_relationship::table)),
-        ("tables/calendar/1", list_scene::<tables::calendar::show_sales_on_a_calendar::ProductResource>()),
-        ("tables/calendar/end", preview!(table: Product, ProductPolicy, tables::calendar::show_how_long_a_record_takes::table)),
-        ("tables/calendar/title", preview!(table: Product, ProductPolicy, tables::calendar::name_the_records::table)),
-        ("tables/calendar/default-view", preview!(table: Order, OrderPolicy, tables::calendar::open_on_the_week::table)),
         ("tables/index/2", list_scene::<tables::index::table_resource::ProductResource>()),
         ("tables/layout/3", preview!(table: Order, OrderPolicy, tables::layout::head_columns_together::table)),
         ("tables/layout/4", preview!(table: Order, OrderPolicy, tables::layout::let_users_arrange_columns::table)),

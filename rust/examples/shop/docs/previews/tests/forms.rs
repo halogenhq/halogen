@@ -540,18 +540,6 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             ),
         ),
         (
-            "forms/icon-picker/1",
-            form_scene(forms_fields::slider::icon_picker::usage::form(Form::new())),
-        ),
-        (
-            "forms/icon-picker/only",
-            form_scene(forms_fields::slider::icon_picker::only::form(Form::new())),
-        ),
-        (
-            "forms/icon-picker/default",
-            form_scene(forms_fields::slider::icon_picker::default::form(Form::new())),
-        ),
-        (
             "forms/slider/1",
             form_scene(forms_fields::slider::usage::form(Form::new())),
         ),
@@ -1114,14 +1102,6 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(forms_fields::select::boolean::form(Form::new())),
         ),
         (
-            "forms/select/country",
-            form_scene(forms_fields::select::country::form(Form::new())),
-        ),
-        (
-            "forms/select/only",
-            form_scene(forms_fields::select::only::form(Form::new())),
-        ),
-        (
             "forms/select/11",
             form_scene(forms_fields::select::multiple::form(Form::new())),
         ),
@@ -1132,10 +1112,6 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         (
             "forms/select/5",
             form_scene(forms_fields::select::option_groups::form(Form::new())),
-        ),
-        (
-            "forms/select/preferred",
-            form_scene(forms_fields::select::preferred::form(Form::new())),
         ),
         (
             "forms/select/14",

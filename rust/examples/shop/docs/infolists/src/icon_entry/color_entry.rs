@@ -1,4 +1,4 @@
-//! The samples of docs/infolists/color-and-progress-entries.md.
+//! The samples of docs/infolists/color-entry.md.
 
 pub mod usage {
     use crate::models::*;
@@ -17,9 +17,9 @@ pub mod copyable {
     use halogen::entries::*;
     pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
         infolist.components((
-            //#region infolists/color-and-progress-entries/copyable
+            //#region infolists/color-entry/copyable
             ColorEntry::new(Product::colors).copyable().wrap(),
-            //#endregion infolists/color-and-progress-entries/copyable
+            //#endregion infolists/color-entry/copyable
         ))
     }
 }

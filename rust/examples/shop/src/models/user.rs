@@ -1,7 +1,6 @@
 use halogen::auth::{
-    HasAccountDeletion, HasAppAuthentication, HasAppAuthenticationRecovery,
-    HasEmailAuthentication, HasEmailChangeVerification, HasImpersonation, HasPasskeys,
-    HasSocialLogin, Passkey,
+    HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication,
+    HasEmailChangeVerification, HasImpersonation, HasPasskeys, HasSocialLogin, Passkey,
 };
 use laravel::auth::social;
 use laravel::auth::{Authenticatable, MustVerifyEmail, RememberToken};
@@ -133,16 +132,6 @@ impl HasImpersonation for User {
         User::find(id).await
     }
 }
-
-//#region users-and-access/profile/delete-account
-/// A member of the team who leaves deletes their account from the profile. The orders that
-/// they took by phone stay, and the taker's foreign key empties with the user's row.
-impl HasAccountDeletion for User {
-    async fn delete_account(self) -> laravel::Result<()> {
-        self.delete().await
-    }
-}
-//#endregion users-and-access/profile/delete-account
 
 #[factory(User)]
 pub struct UserFactory;

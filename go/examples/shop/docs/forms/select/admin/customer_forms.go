@@ -29,25 +29,6 @@ func GroupedCountriesForm(c *models.Customer) *form.Form {
 
 //#endregion forms/select/5
 
-//#region forms/select/country
-
-// CountryCodeForm writes the country's two-letter code.
-func CountryCodeForm(c *models.Customer) *form.Form {
-	return form.New(form.NewCountrySelect(&c.Country).Required())
-}
-
-//#endregion forms/select/country
-
-//#region forms/select/preferred
-
-// LeadingCountriesForm offers every country, with the two that most customers
-// live in first.
-func LeadingCountriesForm(c *models.Customer) *form.Form {
-	return form.New(form.NewCountrySelect(&c.Country).Preferred("US", "GB"))
-}
-
-//#endregion forms/select/preferred
-
 //#region forms/select/9
 
 // WelcomeNewslettersForm signs a customer up for the new arrivals unless the

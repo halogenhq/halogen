@@ -50,7 +50,6 @@ Halogen dispatches these events after a change to your data:
 | `RecordCreated` | Someone creates a record. Its changes hold every field, with `null` as the old value. |
 | `RecordUpdated` | A save on the edit page or a record page changes the record. Restoring and reordering a record send it too. |
 | `RecordDeleted` | Someone deletes a record, for good or into the trash. |
-| `FilesNotDeleted` | A record is gone, but some of its files couldn't be deleted. Its changes hold their paths. |
 | `ActionRan` | Someone runs an action on a record. |
 | `BulkActionRan` | A bulk action runs on a record. Each selected record sends its own event, except the skipped ones. |
 | `ResourceActionRan` | Someone runs a resource's action that has no record. |
@@ -154,14 +153,13 @@ These events cover changes to a user's own account. :rust[They are in `halogen::
 | `PasswordConfirmationFailed` | The password they gave was wrong. | :rust[`ip`]:go[`IP`] |
 | `ImpersonationStarted` | An admin starts to act as a colleague. | :rust[`impersonated`, `ip`]:go[`Impersonated`, `IP`] |
 | `ImpersonationStopped` | The admin goes back to their own account. | :rust[`impersonated`]:go[`Impersonated`] |
-| `AccountDeleted` | A user deletes their own account. | :rust[`ip`]:go[`IP`] |
 
 :::rust
-`EmailChangeReverted`, `PasswordConfirmationFailed`, `ImpersonationStarted` and `AccountDeleted` are logged as warnings.
+`EmailChangeReverted`, `PasswordConfirmationFailed` and `ImpersonationStarted` are logged as warnings.
 :::
 
 :::go
-Halogen logs them as `Panel account event`. Only `AccountDeleted` is a warning, with a message of its own.
+Halogen logs them as `Panel account event`.
 :::
 
 ### Token and AI app events

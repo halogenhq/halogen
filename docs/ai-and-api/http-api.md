@@ -208,7 +208,9 @@ These are the `Representation` and `Input` methods of the resource itself, not o
 
 There is no form to check the values, so the rules come from the input's :rust[`#[validate]` attributes]:go[`Rules` method] and the resource's own :rust[`rules`]:go[`RulesFunc`]. A script must send every value on each write.
 
-Don't set :rust[`ApiAccess::input`]:go[`Input` on `api.Access`] here. That one fills a form, so the panel doesn't start if the resource has none.
+:::go
+Don't set `Input` on `api.Access` here. That one fills a form, so the panel doesn't start if the resource has none.
+:::
 
 ## Serving a panel without pages [#serve-a-panel-without-pages]
 

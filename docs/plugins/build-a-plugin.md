@@ -219,15 +219,15 @@ Other functions tell you about the request:
 - :rust[`halogen::tenancy::id`]:go[`tenancy.ID`] returns a text that names the open [tenant](../users/tenancy.md), such as `Store:3`.
 - :rust[`halogen::tenancy::key_as::<i64>()`]:go[`tenancy.Key[int64](ctx)`] returns its key alone, for a query. You don't need to know the model of the tenant. :rust[If you do, `tenancy::key::<Store>()` returns the key in the type of the model.]
 
+::::rust
 ### Reading records as the user
 
 If your plugin shows records of a resource that it didn't write, don't query the table yourself. Ask the panel for the records that the user may see:
 
 ::include[../../rust/examples/shop/docs/panels/src/configuration.rs#reference/panel-methods/records]{meta='title="src/admin/pending_orders.rs"'}
 
-::include[../../go/examples/shop/docs/panels/configuration/reading/orders.go#reference/panel-methods/records]{meta='title="admin/pending_orders.go"'}
-
-:rust[`halogen::panel`]:go[`halogen.For[models.User]().CurrentPanel(ctx)`] returns the open panel. :rust[`records`]:go[`Records`] takes a user and the slug of a resource. It follows the policy of the resource, and only returns records of the open tenant.
+`halogen::panel` returns the open panel. `records` takes a user and the slug of a resource. It follows the policy of the resource, and only returns records of the open tenant.
+::::
 
 ## Adding settings
 

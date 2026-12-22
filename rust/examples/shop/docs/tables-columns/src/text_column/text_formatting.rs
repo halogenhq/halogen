@@ -227,18 +227,6 @@ pub mod compact {
     }
 }
 
-pub mod country_name {
-    use crate::models::*;
-    use halogen::table::*;
-    pub fn table(table: Table<Customer>) -> Table<Customer> {
-        table.columns((
-            //#region tables/text-column/text-formatting-country-name
-            TextColumn::new(Customer::country).country_name(),
-            //#endregion tables/text-column/text-formatting-country-name
-        ))
-    }
-}
-
 pub mod list {
     use crate::models::*;
     use halogen::table::*;
@@ -325,32 +313,6 @@ pub mod html {
             //#region tables/text-column/text-formatting-24
             TextColumn::new(Product::description).html().line_clamp(3),
             //#endregion tables/text-column/text-formatting-24
-        ))
-    }
-}
-
-pub mod team {
-    use crate::models::*;
-    use halogen::table::*;
-    pub fn table(table: Table<User>) -> Table<User> {
-        table.columns((
-            //#region tables/text-column/text-formatting-team
-            TextColumn::new(User::locale).language_name(),
-            TextColumn::new(User::timezone).time_zone_name(),
-            //#endregion tables/text-column/text-formatting-team
-        ))
-    }
-}
-
-pub mod currency {
-    use crate::models::*;
-    use halogen::table::*;
-    pub fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((
-            //#region tables/text-column/text-formatting-currency
-            TextColumn::computed("currency", |_: &Order| String::from("USD"))
-                .currency_name(),
-            //#endregion tables/text-column/text-formatting-currency
         ))
     }
 }

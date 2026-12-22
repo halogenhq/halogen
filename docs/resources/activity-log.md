@@ -61,7 +61,7 @@ If a resource changes often and nobody needs its history, you may leave it out u
 
 ::include[../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/without]{meta='title="src/admin/resources/categories.rs"'}
 
-::include[../../go/examples/shop/docs/resources/activity-log/restorable/orders.go#resources/activity-log/without]{meta='title="admin/categories.go"'}
+::include[../../go/examples/shop/docs/resources/activity-log/categories/categories.go#resources/activity-log/without]{meta='title="admin/categories.go"'}
 
 A [page with a form](../panels/custom-pages.md) has the same option.
 
@@ -116,29 +116,6 @@ A queued job writes without the panel, so it records its own entry. Call :rust[`
 ::include[../../go/examples/shop/docs/resources/activity-log/admin/request_product_index.go#resources/activity-log/7]{meta='title="admin/request_product_index.go"'}
 
 If the panel has [tenants](../users/tenancy.md), pass the tenant's key too. Otherwise, its members won't see the entry.
-
-## Restoring an earlier value
-
-Your team may put back a value from the timeline. Turn this on for a resource using :rust[`restorable`]:go[`Restorable`]:
-
-::include[../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/restorable]{meta='title="src/admin/resources/orders.rs"'}
-
-::include[../../go/examples/shop/docs/resources/activity-log/restorable/orders.go#resources/activity-log/restorable]{meta='title="admin/orders.go"'}
-
-A user who can update the order then sees **Restore** beside an entry, for one field or for all of them. The entry must hold an earlier value that can be put back. Creating or deleting a record leaves none. A preview compares the earlier values with the current ones, and your team chooses which to put back.
-
-Restoring is a normal save. It needs permission to update the record, and it runs the validation and the [hooks](lifecycle-hooks.md). If someone edits the record after the preview opens, your team has to open it again. The restore becomes an entry of its own, which links to the entry it came from.
-
-Some values can't be restored:
-
-- a field that isn't on the Edit form any more, or that the user can't edit
-- a masked value
-- a file or a link to another record
-- a change that an action reported, since it isn't a form field
-
-For a translated field, only the language that changed is restored.
-
-A resource needs its log for this. If you also call :rust[`without_activity_log`]:go[`WithoutActivityLog`], :rust[the code doesn't compile]:go[the panel doesn't start].
 
 ## Adding the Activity page
 
@@ -218,7 +195,6 @@ These methods keep the log and decide who reads it.
 | Permission | `view_activity` | `ViewActivity` | Decide who reads a record's timeline. |
 | Page link | `NavigationItem::activity` | `NewItem`, `VisibleFor` | Link to the page from the sidebar. |
 | Page address | `ActivityUrl`, `actor`, `url`, `url_in` | `ActivityURL`, `ActivityURLIn` | Link to the entries of some people. |
-| Restore | `restorable` | `Restorable` | Let your team put back earlier values. |
 | Action's change | `action::changed`, `ActionChange::new` | `action.Changed`, `action.NewChange` | Report a value that an action wrote. |
 | Secret | `ActionChange::secret` | `Change.Secret` | Hide the values of a reported change. |
 | Own entry | `ActivityLogStore::record` | `Log.Record` | Record work outside the panel. |

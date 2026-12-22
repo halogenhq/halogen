@@ -4,8 +4,6 @@ pub mod code_entry;
 pub mod color_entry;
 pub mod image_entry;
 pub mod key_value_entry;
-pub mod progress_entry;
-pub mod sparkline_entry;
 
 pub mod icons {
     use crate::models::*;
@@ -109,18 +107,6 @@ pub mod size {
                 .boolean()
                 .size(IconSize::Medium),
             //#endregion infolists/icon-entry/10
-        ))
-    }
-}
-
-pub mod stored {
-    use crate::models::*;
-    use halogen::entries::*;
-    pub fn infolist(infolist: Infolist<Category>) -> Infolist<Category> {
-        infolist.components((
-            //#region infolists/icon-entry/stored
-            IconEntry::new(Category::icon),
-            //#endregion infolists/icon-entry/stored
         ))
     }
 }

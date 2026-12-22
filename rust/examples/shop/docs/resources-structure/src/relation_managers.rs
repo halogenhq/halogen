@@ -366,160 +366,6 @@ pub mod associate_through_a_key {
     }
 }
 
-pub mod associate_through_a_morph {
-    //#region resources/relation-managers/supplier-notes-models
-    use laravel::model::{MorphMany, MorphTo, MorphType, model, morph};
-    use laravel::time::Timestamp;
-
-    /// What the team keeps notes on.
-    #[morph]
-    pub enum Notable {
-        Supplier(Supplier),
-    }
-
-    /// A note of the team's, on a supplier, or on nothing until someone files it.
-    #[model]
-    pub struct Note {
-        pub id: i64,
-        pub body: String,
-        pub notable_type: Option<MorphType<Notable>>,
-        pub notable_id: Option<i64>,
-        pub created_at: Timestamp,
-        pub updated_at: Timestamp,
-
-        #[morph_to]
-        pub notable: MorphTo<Option<Notable>>,
-    }
-
-    #[model]
-    pub struct Supplier {
-        pub id: i64,
-        pub name: String,
-        pub created_at: Timestamp,
-        pub updated_at: Timestamp,
-
-        #[morph_many(Note::notable)]
-        pub notes: MorphMany<Note>,
-    }
-    //#endregion resources/relation-managers/supplier-notes-models
-
-    //#region resources/relation-managers/supplier-notes
-    use halogen::action::{
-        Actions, AssociateAction, CreateAction, DissociateAction, EditAction,
-    };
-    use halogen::form::{Form, Textarea};
-    use halogen::relation_manager::HeaderActions;
-    use halogen::table::{Table, TextColumn};
-
-    #[halogen::relation_manager(
-        relationship = Supplier::notes,
-        morph_to = Note::notable,
-        record_title_attribute = Note::body
-    )]
-    impl halogen::RelationManagerHooks for NotesRelationManager {
-        fn form(form: Form<Note>) -> Form<Note> {
-            form.components((Textarea::new(Note::body).required().max_length(2000),))
-        }
-
-        fn table(table: Table<Note>) -> Table<Note> {
-            table.columns((
-                TextColumn::new(Note::body).limit(80).searchable(),
-                TextColumn::new(Note::created_at).date_time().sortable(),
-            ))
-        }
-
-        fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
-            actions.add::<CreateAction>().add::<AssociateAction>()
-        }
-
-        fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-            actions.add::<EditAction>().add::<DissociateAction>()
-        }
-    }
-    //#endregion resources/relation-managers/supplier-notes
-}
-
-pub mod list_through_another_relation {
-    //#region resources/relation-managers/customer-items
-    use halogen::action::{Actions, ViewAction};
-    use halogen::form::{Form, TextInput};
-    use halogen::table::{Table, TextColumn};
-
-    use crate::models::{Customer, Order, OrderItem, Product};
-
-    #[halogen::relation_manager(relationship = Customer::items)]
-    impl halogen::RelationManagerHooks for ItemsRelationManager {
-        fn form(form: Form<OrderItem>) -> Form<OrderItem> {
-            form.components(
-                (TextInput::new(OrderItem::quantity).required().min_value(1),),
-            )
-        }
-
-        fn table(table: Table<OrderItem>) -> Table<OrderItem> {
-            table.columns((
-                TextColumn::relationship(OrderItem::product, Product::name)
-                    .label("Product")
-                    .searchable(),
-                TextColumn::relationship(OrderItem::order, Order::number)
-                    .label("Order")
-                    .prefix("#"),
-                TextColumn::new(OrderItem::quantity).numeric(0),
-                TextColumn::new(OrderItem::unit_price).money("USD"),
-            ))
-        }
-
-        fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-            actions.add::<ViewAction>()
-        }
-    }
-    //#endregion resources/relation-managers/customer-items
-}
-
-pub mod create_through_another_relation {
-    use halogen::action::CreateAction;
-    use halogen::form::{Form, FormData, Select, TextInput};
-    use halogen::relation_manager::HeaderActions;
-    use halogen::table::{Table, TextColumn};
-    use laravel::model::create;
-
-    use crate::models::{Customer, Order, OrderItem, Product, User};
-
-    #[halogen::relation_manager(relationship = Customer::items)]
-    impl halogen::RelationManagerHooks for ItemsRelationManager {
-        //#region resources/managing-relationships/create-through
-        fn form(form: Form<OrderItem>) -> Form<OrderItem> {
-            form.components((
-                Select::relationship(OrderItem::order_id, Order::number).required(),
-                Select::relationship(OrderItem::product_id, Product::name).required(),
-                TextInput::new(OrderItem::quantity).required().min_value(1),
-                TextInput::new(OrderItem::unit_price).required(),
-            ))
-        }
-
-        fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
-            actions.add::<CreateAction>()
-        }
-
-        async fn create_record(
-            data: FormData<OrderItem>,
-            _user: &User,
-        ) -> laravel::Result<OrderItem> {
-            create!(OrderItem {
-                order_id: data.get(OrderItem::order_id).unwrap_or_default(),
-                product_id: data.get(OrderItem::product_id).unwrap_or_default(),
-                quantity: data.get(OrderItem::quantity).unwrap_or_default(),
-                unit_price: data.get(OrderItem::unit_price).unwrap_or_default(),
-            })
-            .await
-        }
-        //#endregion resources/managing-relationships/create-through
-
-        fn table(table: Table<OrderItem>) -> Table<OrderItem> {
-            table.columns((TextColumn::new(OrderItem::quantity).numeric(0),))
-        }
-    }
-}
-
 pub mod run_application_actions {
     //#region resources/relation-managers/7
     use halogen::action::{Actions, DeleteAction, EditAction};
@@ -615,6 +461,38 @@ pub mod create_in_a_slide_over {
     }
 }
 
+pub mod list_product_records {
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Order, OrderItem, Product, Tag};
+
+    #[halogen::relation_manager(relationship = Product::order_items)]
+    impl halogen::RelationManagerHooks for OrderItemsRelationManager {
+        fn form(form: Form<OrderItem>) -> Form<OrderItem> {
+            form.components((TextInput::new(OrderItem::quantity).required(),))
+        }
+
+        fn table(table: Table<OrderItem>) -> Table<OrderItem> {
+            table.columns((
+                TextColumn::relationship(OrderItem::order, Order::number).label("Order"),
+                TextColumn::new(OrderItem::quantity).numeric(0),
+            ))
+        }
+    }
+
+    #[halogen::relation_manager(relationship = Product::tags)]
+    impl halogen::RelationManagerHooks for TagsRelationManager {
+        fn form(form: Form<Tag>) -> Form<Tag> {
+            form.components((TextInput::new(Tag::name).required(),))
+        }
+
+        fn table(table: Table<Tag>) -> Table<Tag> {
+            table.columns((TextColumn::new(Tag::name),))
+        }
+    }
+}
+
 pub mod arrange_count_managers {
     use halogen::form::{
         DateTimePicker, Form, FormData, Operation, Rule, Rules, TextInput,
@@ -626,7 +504,8 @@ pub mod arrange_count_managers {
     use super::declare_register_manager::{
         CustomerResource, OrdersRelationManager as Orders,
     };
-    use super::list_through_another_relation::ItemsRelationManager;
+    use super::list_product_records::{OrderItemsRelationManager, TagsRelationManager};
+    use crate::admin::resources::ProductResource;
     use crate::models::{Customer, Order, OrderStatus, User};
 
     pub mod order {
@@ -634,9 +513,11 @@ pub mod arrange_count_managers {
 
         //#region resources/managing-relationships/several
         fn relation_managers(
-            managers: RelationManagers<CustomerResource>,
-        ) -> RelationManagers<CustomerResource> {
-            managers.add::<Orders>().add::<ItemsRelationManager>()
+            managers: RelationManagers<ProductResource>,
+        ) -> RelationManagers<ProductResource> {
+            managers
+                .add::<OrderItemsRelationManager>()
+                .add::<TagsRelationManager>()
         }
         //#endregion resources/managing-relationships/several
     }
@@ -646,13 +527,11 @@ pub mod arrange_count_managers {
 
         //#region resources/managing-relationships/eager
         fn relation_managers(
-            managers: RelationManagers<CustomerResource>,
-        ) -> RelationManagers<CustomerResource> {
+            managers: RelationManagers<ProductResource>,
+        ) -> RelationManagers<ProductResource> {
             managers
-                .add_with::<Orders>(|orders| orders.eager())
-                .add_with::<ItemsRelationManager>(|items| {
-                    items.hidden_on(Operation::Edit)
-                })
+                .add_with::<OrderItemsRelationManager>(|items| items.eager())
+                .add_with::<TagsRelationManager>(|tags| tags.hidden_on(Operation::Edit))
         }
         //#endregion resources/managing-relationships/eager
     }
@@ -662,13 +541,13 @@ pub mod arrange_count_managers {
 
         //#region resources/managing-relationships/group
         fn relation_managers(
-            managers: RelationManagers<CustomerResource>,
-        ) -> RelationManagers<CustomerResource> {
+            managers: RelationManagers<ProductResource>,
+        ) -> RelationManagers<ProductResource> {
             managers.group(
-                RelationGroup::new("Sales")
-                    .icon(Icon::ShoppingCart)
-                    .add::<Orders>()
-                    .add_with::<ItemsRelationManager>(|items| items.eager()),
+                RelationGroup::new("Catalog")
+                    .icon(Icon::Tags)
+                    .add::<OrderItemsRelationManager>()
+                    .add_with::<TagsRelationManager>(|tags| tags.eager()),
             )
         }
         //#endregion resources/managing-relationships/group

@@ -174,11 +174,7 @@ The image keeps its proportions, and the text stores its width and height.
 
 ### Removing images
 
-When someone removes an image from the text and saves, Halogen deletes its file. It also deletes the files when the record is permanently deleted. If your site still needs them then, use :rust[`without_deleting_files_with_record`]:go[`WithoutDeletingFilesWithRecord`]:
-
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/without-deleting-files]{meta='title="src/admin/resources/products.rs"'}
-
-::include[../../go/examples/shop/docs/forms/rich-editor/admin/description.go#forms/rich-editor/without-deleting-files]{meta='title="admin/products.go"'}
+When someone removes an image from the text and saves, Halogen deletes its file. If someone deletes the record, its images stay on the disk.
 
 ## Inserting custom blocks
 
@@ -320,7 +316,6 @@ A rich editor also has the [methods fields share](fields.md).
 | Image storage | `file_attachments_disk`, `file_attachments_directory` | `FileAttachmentsDisk`, `FileAttachmentsDirectory` | Choose the disk and folder. |
 | Image URLs | `file_attachments_visibility` | `FileAttachmentsVisibility` | Use public or signed URLs. |
 | Resizing | `resizable_images` | `ResizableImages` | Let the user resize images. |
-| Deleted records | `without_deleting_files_with_record` | `WithoutDeletingFilesWithRecord` | Keep images after their record. |
 | Custom blocks | `custom_block`, `CustomBlock` | `CustomBlock`, `NewCustomBlock`, `Icon`, `RenderFunc`, `PreviewFunc` | Insert blocks of your own. |
 | Mentions | `mentions`, `Mentions::new`, `searchable_columns`, `query_with` | `Mentions` | Mention records with `@`. |
 | Merge tags | `merge_tags` | `MergeTags` | Insert values to fill in later. |
