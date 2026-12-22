@@ -338,7 +338,7 @@ Edit the source. CI commits these files so a backend can serve a panel without N
 
 Core's `lang/en.json` and `lang/vi.json` hold Halogen's messages, and CI copies both into each backend. The Forge's own column names and reworded messages are in `rust/examples/demo/resources/lang/overrides`, which CI copies to Go with the rest of that directory. Keep application labels out of core's keys.
 
-Use `npm run copies` to build the files, `npm run copies:check` to compare them and `npm run copies:restore` to restore the committed output. The contract, `conformance/dev-mcp/server.json` and the plugin repository stubs have copies you commit with their sources, which `node scripts/copies.mjs copy <source>` writes. Leave build output to Halogen Bot in `.github/workflows/build.yml`. The demo deploy follows that workflow.
+Use `npm run copies` to build the files, `npm run copies:check` to compare them and `npm run copies:restore` to restore the committed output. The contract, `conformance/dev-mcp/server.json` and the plugin repository stubs have copies you commit with their sources, which `node scripts/copies.mjs copy <source>` writes. Leave build output to Halogen Bot, which commits it from `.github/workflows/build.yml` each night and by hand. CI and the demo's deploy build their own copies.
 
 ## Checks
 

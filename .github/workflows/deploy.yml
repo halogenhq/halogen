@@ -28,7 +28,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The bundle and the theme that the binary embeds and serves, whose commit may still be on its way to main.
+      # The bundle and the theme that the binary embeds and serves, built from this commit, since the committed copies wait
+      # for the night.
       - uses: ./.github/actions/setup-node
       - run: npm ci
       - run: npm run copies

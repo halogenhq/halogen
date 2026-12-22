@@ -72,7 +72,7 @@ The other workflows:
 - **`bench.yml`**, each Monday and by hand: each implementation's bench on PostgreSQL, with the same cases and rows. It is a report: the job's summary has each case's numbers and plans, the cases that plan without an index they count on, and where a case costs more than in the previous report of its language, by the thresholds of `rust/examples/demo/benches/panel/report.rs` and `go/examples/demo/bench/report_test.go`. Only a failed request fails the run. A case added to one implementation's bench goes into the other's under the same name. The Forges' READMEs have the commands that profile a case. Its build suite, by hand alone (`-f suite=build`, and `-f base=<ref>` for a commit to compare on the same runner), measures the Rust Forge's build with `rust/examples/demo/benches/build-cost/measure.sh`: the LLVM lines, the check's and the build's time and memory, and what one more minimal and one more full resource add.
 - **`e2e.yml`** runs the browser suite for `ci.yml` and `full.yml`, in Playwright's Linux image on arm64.
 - **`security.yml`**: zizmor over `.github`, on a change there and each Monday.
-- **`build.yml`**: after a merge to `main` that changes their sources, commits CI's copies as Halogen Bot.
+- **`build.yml`**, each night and by hand: builds CI's copies from `main` and commits them there as Halogen Bot when their sources changed.
 
 ### Before a test that reads the bundle
 

@@ -88,7 +88,7 @@ Published packages contain only their own directories. Each backend therefore ke
 | `rust/examples/demo/resources/lang`, The Forge's catalogs: its Vietnamese messages of Halogen's and its own words | `go/examples/demo/resources/lang` | CI |
 | The Forge's theme and asset module | `rust/examples/demo/public/build`, which the Go Forge links | CI |
 
-Run `npm run copies` to build the frontend and the docs and write CI's copies for local testing. Use `npm run copies:check` to compare every copied file with its source. After you edit a source whose copies are yours, `node scripts/copies.mjs copy <source>` writes them. Run `npm run copies:restore` before committing to restore the committed files. Keep build output and all CI-managed copies out of pull requests. When a change to their sources merges, `build.yml` commits the copies to `main` as Halogen Bot.
+Run `npm run copies` to build the frontend and the docs and write CI's copies for local testing. Use `npm run copies:check` to compare every copied file with its source. After you edit a source whose copies are yours, `node scripts/copies.mjs copy <source>` writes them. Run `npm run copies:restore` before committing to restore the committed files. Keep build output and all CI-managed copies out of pull requests. `build.yml` commits them to `main` as Halogen Bot, [each night and by hand](#ci).
 
 ### Before a push
 
@@ -109,6 +109,7 @@ The only required check is `ci`. Auto-merge lands the pull request when it passe
 - **Pushes to `main`** run every job, one run at a time. Never cancel a run on `main`. Let it finish so its result tells us whether `main` is sound. The most recent push runs next.
 - **The `e2e` label** adds the browser suite and a trace against both Forges on PostgreSQL.
 - **The full round** runs `ci.yml` and `full.yml` on the same commit each night on `main` and on pushes to release branches. Trigger it by hand with `gh workflow run ci.yml --ref <branch> -f full=true`. It adds the other database engines, each framework's latest patch, the browser suite with WebKit, a first install on each language's skeleton, a generated plugin, checks of the crates on their oldest toolchain and as packages, and a report of the links on the web.
+- **The copies** land on `main` each night, when `build.yml` commits what changed since its last run. CI, the benchmark and the deploy build their own, so only a clone, a git dependency and `go get @main` read the committed ones, a day behind at most. Before a release, run `gh workflow run build.yml` and wait for its commit, since the release refuses copies older than their sources.
 - **Weekly**, `laravel.yml` tests both implementations on the frameworks' `0.x` branches. A failure signals work for the next minor's port and never blocks a release. `bench.yml` reports each Forge's benchmark beside its previous report, and fails only when a request fails.
 - **Daily**, `deploy.yml` deploys The Forge.
 
