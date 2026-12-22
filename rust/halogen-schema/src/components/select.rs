@@ -264,6 +264,10 @@ pub struct OptionForm {
     /// original names where the field keeps them.
     #[serde(default)]
     pub download_urls: crate::props::FileUrls,
+    /// The files of the edited record's `openable` fields that the user may open, for the renderer to show
+    /// over the page. Absent where no field is `openable`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_details: Option<crate::props::FileDetailsByPath>,
 }
 
 /// The table that a [`Select`] with `table_select` opens in a modal: the related resource's schema, as

@@ -15,6 +15,7 @@ final readonly class ResourcesEditProps extends WireObject
      * @param  Map<RecordActionState>  $actionStates
      * @param  Map<Map<string>>  $downloadUrls
      * @param  Map<string>  $entryUrls
+     * @param  Map<Map<FileDetails>>|Absent  $fileDetails
      * @param  Map<Map<string>>  $fileUrls
      * @param  list<Widget>  $footerWidgets
      * @param  Map<RecordActionState>  $formActions
@@ -44,6 +45,7 @@ final readonly class ResourcesEditProps extends WireObject
         public Map $relationManagerTables = new Map,
         public Map|Absent $actionBadges = Absent::Property,
         public Discussion|Absent|null $discussion = Absent::Property,
+        public Map|Absent $fileDetails = Absent::Property,
         public PageHeading|Absent $heading = Absent::Property,
         public string|Absent|null $presence = Absent::Property,
         public RecordNavigation|Absent|null $recordNavigation = Absent::Property,

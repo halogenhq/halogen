@@ -58,6 +58,7 @@ mod empty_state;
 mod entry;
 mod field;
 mod fieldset;
+mod file_entry;
 mod file_upload;
 mod flex;
 mod fused_group;
@@ -127,6 +128,7 @@ pub use empty_state::EmptyState;
 pub use entry::{EntryAction, EntryBase, EntryStates};
 pub use field::{ColumnSpan, Derive, DeriveFrom, FieldBase, FieldSlot, FormAction, FormTransform, LiveField};
 pub use fieldset::Fieldset;
+pub use file_entry::FileEntry;
 pub use file_upload::{AspectRatio, FileUpload, ImageDimensions, PanelLayout};
 pub use flex::Flex;
 pub use fused_group::FusedGroup;
@@ -306,6 +308,8 @@ pub enum BuiltinComponent {
     ProgressEntry(ProgressEntry),
     /// A [`SparklineEntry`].
     SparklineEntry(SparklineEntry),
+    /// A [`FileEntry`].
+    FileEntry(FileEntry),
 }
 
 impl From<BuiltinComponent> for Component {

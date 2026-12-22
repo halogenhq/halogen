@@ -104,6 +104,9 @@ type ImageEntry struct {
 	ImageWidth *uint16 `json:"imageWidth,omitzero"`
 	// Limit is how many images of a list show, followed by how many more there are.
 	Limit *int64 `json:"limit,omitzero"`
+	// Openable is whether an image opens over the page. The images whose bytes the server found to be
+	// one are then FileDetails in place of their URLs.
+	Openable *bool `json:"openable,omitzero"`
 	// Overlap is how far each stacked image overlaps the one before it, in CSS pixels.
 	Overlap *uint8 `json:"overlap,omitzero"`
 	// Ring is the width of the ring that sets stacked images apart, in CSS pixels.
@@ -116,6 +119,13 @@ type ImageEntry struct {
 	Stacked *bool `json:"stacked,omitzero"`
 	// Wrap is whether the images of a list wrap onto more lines, rather than staying on one.
 	Wrap *bool `json:"wrap,omitzero"`
+}
+
+// FileEntry is an entry that lists the files at its value's paths, each with its name, type and size.
+// The value is a list of FileDetails. A file with a viewer opens over the page, and any other one
+// downloads.
+type FileEntry struct {
+	EntryBase
 }
 
 // ColorEntry is an entry that shows its value, a CSS color such as `#2563eb`, as a swatch named by

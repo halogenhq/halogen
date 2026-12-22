@@ -2296,6 +2296,10 @@
                             "description": "The URLs that the entries link to, by name.",
                             "type": "object"
                         },
+                        "fileDetails": {
+                            "$ref": "./records.schema.json#/$defs/FileDetailsByPath",
+                            "description": "The files of the mounted data's `openable` fields that the user may open, for the renderer to show over the page. Absent where no field is `openable`."
+                        },
                         "fileUrls": {
                             "$ref": "./records.schema.json#/$defs/FileUrls",
                             "description": "The URLs of the files that the mounted data's file fields hold."
@@ -2442,6 +2446,10 @@
                     },
                     "description": "The URLs that the record's entries link to, by name.",
                     "type": "object"
+                },
+                "fileDetails": {
+                    "$ref": "./records.schema.json#/$defs/FileDetailsByPath",
+                    "description": "The files of the form's `openable` fields that the user may open, for the renderer to show over the page. Absent where no field is `openable`."
                 },
                 "fileUrls": {
                     "$ref": "./records.schema.json#/$defs/FileUrls",
@@ -2735,6 +2743,10 @@
                             },
                             "description": "The URLs that the record's entries link to, by name.",
                             "type": "object"
+                        },
+                        "fileDetails": {
+                            "$ref": "./records.schema.json#/$defs/FileDetailsByPath",
+                            "description": "The files of the record's `openable` fields that the user may open, for the renderer to show over the page. Absent where no field is `openable`."
                         },
                         "fileUrls": {
                             "$ref": "./records.schema.json#/$defs/FileUrls",
@@ -3271,6 +3283,10 @@
                             },
                             "description": "The URLs that the record's entries link to, by name.",
                             "type": "object"
+                        },
+                        "fileDetails": {
+                            "$ref": "./records.schema.json#/$defs/FileDetailsByPath",
+                            "description": "The files of the form's `openable` fields that the user may open, for the renderer to show over the page. Absent where no field is `openable`."
                         },
                         "fileUrls": {
                             "anyOf": [

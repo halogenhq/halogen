@@ -147,6 +147,16 @@ The backend reads `list` as it reads the list’s own address, with the same lim
 
 The backend writes the address that a cell or an entry carries as its peek, and a renderer sends it as it is.
 
+## Show a stored file
+
+`FileDetails` in `records.schema.json` says what a renderer may do with a stored file. A `FileEntry`'s value is a list of them, an openable image's is one in place of its URL, and an openable file field has them in `fileDetails`, by field and path.
+
+- **A backend decides `viewer` from the file's first bytes.** The name, the extension and the type that a disk reports are the uploader's to choose. `conformance/vectors/file-types.json` holds the types that open and those that never do, such as HTML, SVG and XML.
+- **`url` answers with that type** and `X-Content-Type-Options: nosniff`, inline. A file without a `viewer` has no `url`.
+- **A PDF's `url` is the panel's own**, `{panel}/uploads/pdf`, whose `file` names the file for as long as `expiresAt` says and is the authorization. Any other `file` answers `404`. The response can't carry a `sandbox` policy, in which WebKit draws no PDF.
+- **A missing file has its `name` alone.** One that the disk can't read has its `downloadUrl` and no `viewer`.
+- **The links expire.** A renderer reloads the prop that holds them before it opens a file whose `expiresAt` has passed.
+
 ## Open an action from a link
 
 A page’s address opens the modal of an action that the page shows, as the link of a notification or of an AI client does. Its keys sit beside the table’s.

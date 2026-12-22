@@ -18,6 +18,7 @@ final readonly class ImageColumn extends WireObject implements BuiltinColumn
         public string|Absent $defaultUrl = Absent::Property,
         public int|Absent $imageWidth = Absent::Property,
         public int|Absent $limit = Absent::Property,
+        public bool|Absent $openable = Absent::Property,
         public int|Absent $overlap = Absent::Property,
         public int|Absent $ring = Absent::Property,
         public int|Absent $size = Absent::Property,
