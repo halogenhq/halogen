@@ -1,6 +1,6 @@
 # P78: Halogen for Laravel PHP
 
-- **Status:** PH0 started: T78.3 is done, T78.1 and T78.2 in part. The rest is next, once 0.6.0 is out (D91). No Halogen release for Rust or Go waits for it.
+- **Status:** PH0 started: T78.2 and T78.3 are done, T78.1 in part. The rest is next, once 0.6.0 is out (D91). No Halogen release for Rust or Go waits for it.
 - **Effort:** about 178 lane-days (estimate): PH0 8, PH1 16, PH2 14, PH3 12, PH4 14, PH5 13, PH6 13, PH7 13, PH8 12, PH9 12, PH10 14, PH11 12, PH12 18, PH13 4, PH14 3. P70 estimates 203 for the same scope in Go. PHP saves where Laravel PHP has the facility (Precognition, session blocking, maintenance mode, Passport, Socialite, the AI SDK, MCP, Spatie's packages) and pays for its declarations' checks (T78.3) and its per-request boot (T78.27).
 - **Source:** D85, D86 and D62; `roadmap/research/php-2026-12-21.md`; P69's suites; P70's spec, whose notes record each place where a port departs from Rust; the spec of each Rust phase that a wave ports; Laravel PHP's docs (`https://laravel.com/php/docs/<page>/full.md`) and the source in `vendor/` at the versions that `php/composer.json` resolves.
 - **Milestone:** Halogen for Laravel PHP
@@ -97,7 +97,7 @@ Eloquent declares no columns: they live in the database and its migrations. PHP 
 
 ## Wire types
 
-- **`final readonly class`** for each of the contract's `$defs` and backed enums for its enums, written by hand as Rust's serde types and Go's are, each with `jsonSerialize()` and a named constructor from decoded JSON. `Halogen\Schema\Icon` is written from `icons.schema.json` by the package's generator, as `go generate` writes `icons.go`, and CI checks it.
+- **`final readonly class`** for each of the contract's `$defs` and backed enums for its enums, written by hand as Rust's serde types and Go's are, each with `jsonSerialize()` and, where a request sends one, a named constructor from decoded JSON. `Halogen\Schema\Icon` is written from `icons.schema.json` by the package's generator, as `go generate` writes `icons.go`, and CI checks it.
 - **Absent and `null`:** a field that may be absent or `null` is `T|null|Absent`, with a one-case enum `Absent` that `jsonSerialize()` leaves out.
 - **JSON traps,** each caught by a round trip of the corpus:
   - an empty PHP array encodes as `[]` where the contract wants `{}`;
@@ -248,7 +248,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | Task | Scope | Owns | Status |
 |---|---|---|---|
 | T78.1 | **The layout, the tools and CI.** See the notes below. | `php/**` (created), `.github/workflows/php.yml` (created) and its callers, `scripts/copies.json`'s PHP entries, AGENTS.md, `php/AGENTS.md` (created), `.agents/skills/writing-halogen-php-packages/**` (created), `vocabulary.md` | in part, see the notes |
-| T78.2 | **The contract's suites in PHP.** See the notes below. | `php/src/Schema/**` (PH1's page props), `php/tests/Contract/**`, the vectors' runners, `php` in the lists of languages of `conformance/http/case.schema.json` and `conformance/dev-mcp/cases.schema.json` | in part, see the notes |
+| T78.2 | **The contract's suites in PHP.** See the notes below. | `php/src/Schema/**` (PH1's page props), `php/tests/Contract/**`, the vectors' runners, `php` in the lists of languages of `conformance/http/case.schema.json` and `conformance/dev-mcp/cases.schema.json` | done but for the select of codes, see the notes |
 | T78.3 | **The declarations' spike.** See the notes below. | `roadmap/spike/s7-php.md` (created), `php/extension.neon`, `php/src/PHPStan/**` | done |
 | T78.4 | **The bundle, the root view and the panel's stack.** See the notes below. | `php/src/Http/**`, `php/resources/views/**`, `php/react/src/**` | todo |
 | T78.5 | **The panel, its pages and the security defaults (G1's scope).** As T70.1, over Laravel PHP's routing, sessions, guards and policies. | `php/src/**` (the panel, the resource, the pages), `php/src/Testing/**` (the page and HTTP case assertions) | todo |
@@ -319,10 +319,14 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The vectors:** the naming rule against `names.json`, the expressions and field states, `ability-names.json`, `stored-names.json` and `averages.json`, each read by a Pest dataset.
 - **The data keys:** `php` joins the lists of languages that T79.3 gives the HTTP cases' schema and the development server's cases.
 
-- **Done, whole files:** `catalog`, `errors`, `icons`, `query`, `records` and `uploads`, with `CellState` and `Color` from `schema`. `php/tests/Contract/Wire.php` lists the type of each definition, or why it has none. The corpus and the presence cases validate under Opis, and Laravel's own paginators match `paginator`.
+- **Done: the wire types.** Every definition of `contract/v1` has a class, an enum or an interface in `Halogen\Schema`, is a type that PHP has, or is in `Definitions::UNTYPED` with its reason. The suite compares each class's properties with its definition, and round-trips samples written from every schema, the corpus and the presence cases.
+- **The paginators have no type of Halogen's.** Laravel's own write the four shapes, which the suite checks, so a page's `records` takes Laravel's paginator contracts.
+- **Done: the vectors** of names, labels, ability names, stored names, averages, stat ranges, expressions, field states, icon search, icon sets and validation messages.
+- **Left: `codes.json` and `code-cases.json`,** which ask for a select of codes, its boot and its writes (T78.9). An ability whose PHP method is in camel case and whose wire name is in snake case takes its conversion with the policies (T78.5).
+- **Plurals** come from Laravel's `Str::plural()`, which passes every case. A host that calls `Pluralizer::useLanguage()` changes the slugs that Halogen derives, so T78.5 decides whether to ask Doctrine's English rules directly.
 - **Opis against Ajv:** 54,487 verdicts on the cases and on broken copies of them (a value set to null, removed, retyped, or an unknown property added) had no disagreement. That ran once, in a scratch directory. In CI each validator accepts the same cases in its own suite, so a disagreement on a case fails one of them.
-- **Reading JSON** is the tests' alone, through `cuyz/valinor`. The types have no named constructor from JSON until a request needs one.
-- **Left:** the types of `flash`, `paginator`, `broadcast`, `shared`, `api`, `pages`, `schema`, `screens` and `assistant`; the vectors, with the logic that they test; `php` in the languages of the HTTP and development server cases, with T79.3; and PHP's steps in `contract/README.md`.
+- **Reading JSON** is the tests' alone. The types have no named constructor from JSON until a request needs one.
+- **Later:** PHP's steps in `contract/README.md`, with the copy of `contract/v1` that the test kit ships (T78.5).
 
 **T78.3 notes**
 - **The spike** builds, in a scratch app with a `Post` model, its migration and its policy: a resource with a text input, a select over a relation, a column and an ability.

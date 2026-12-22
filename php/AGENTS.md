@@ -8,10 +8,12 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 |---|---|
 | `src` | `Resource`, and `Declarations`, the boot check that lists every problem in one `InvalidDeclarations` |
 | `src/Eloquent` | How a declaration names a model's columns and relations: `Columns`, `Column`, `Relation` and `RelatedColumn` |
-| `src/Form`, `src/Table` | The builders |
+| `src/Form`, `src/Table` | The builders, a form's conditions and a decimal column's average |
+| `src/Icons`, `src/Widgets` | An icon picker's search, an icon set's rules and a stat's ranges |
 | `src/Schema` | The wire's types, one for each definition of `contract/v1`. `Icon` is generated |
+| `src/Support` | Wire names, ability names and the names stored in Laravel's columns |
 | `src/PHPStan`, `extension.neon` | The extension that types `$post->title` for a host's analysis. `phpstan/extension-installer` loads it |
-| `tests` | Pest, under Testbench. `Fixtures/Faults` holds the declarations that analysis and the boot check must refuse. `Contract` runs the corpus and the presence cases against `contract/v1` and the types |
+| `tests` | Pest, under Testbench. `Fixtures/Faults` holds the declarations that analysis and the boot check must refuse. `Contract` runs the corpus, the presence cases and samples of each definition against `contract/v1` and the types. `VectorsTest` runs `conformance/vectors` |
 
 ## Commands
 
@@ -32,7 +34,11 @@ A pull request runs them on PHP 8.4 with the versions of `composer.lock`. The fu
 - **Pin Laravel's floor in `composer.lock`.** Raise it and `composer.json` together. PHPStan, Larastan and Pint are exact in `composer.json`, since a release of each changes what it reports.
 - **Take a release once it's a week old,** unless the older ones have an advisory.
 - **Declare a model's column through `Columns`.** A builder states the values that it takes in its `@param`, as `Column<Model, bool>`, and in `accepts()` for the boot check.
-- **Write a wire type by hand** as a `final readonly class` that extends `WireObject`, with the wire's property names. A property that may be absent takes `Absent`, and an object whose keys are data is a `Map`. List the type in `tests/Contract/Wire.php`, or the reason that a definition has none.
+- **Write a wire type by hand** as a `final readonly class` that extends `WireObject`, with the definition's name and the wire's property names. `tests/Contract` compares each with its definition.
+  - A property that may be absent takes `Absent`. An object whose keys are data is a `Map`.
+  - `TAGS` holds the constants that every value writes, such as `component`. `SPREADS` names the properties whose own properties the wire holds in their place, such as a field's `fieldBase`.
+  - A union of objects is an interface. A member that the contract describes in place is named after both, as `ExprAnd` is.
+  - A definition without a type is in `Definitions::UNTYPED` with its reason.
 - **Write `@extends \Halogen\Resource<Post>`** in full. Pint turns `Resource<Post>` into `resource<Post>`.
 
 ## Names
