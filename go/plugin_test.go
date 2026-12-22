@@ -25,6 +25,7 @@ import (
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/db/sqlite"
 	"go.laravel.com/event"
+	"go.laravel.com/lang"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/notificationtest"
 	"go.laravel.com/queue"
@@ -437,4 +438,11 @@ func TestTheSidebarCountsTheDestinationsThatBackupMonitorFoundUnhealthy(t *testi
 	client.ActingAs(&bao).Get("/admin/backups").AssertOK().
 		ReloadOnly("navigationBadges").AssertOK().
 		AssertProp("navigationBadges", map[string]any{"/admin/backups": map[string]any{"label": "2", "color": "danger"}})
+}
+
+func TestThePluginBringsItsVietnamese(t *testing.T) {
+	ctx := lang.WithLocale(newApp(t).Context(), "vi")
+	if label := lang.Get(ctx, "Backups"); label != "Sao lưu" {
+		t.Errorf("the label is %q", label)
+	}
 }

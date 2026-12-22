@@ -1,14 +1,14 @@
 use std::marker::PhantomData;
 
-use halogen::i18n::Catalog;
 use halogen::widgets::{Context, EmptyState, Formatted, Stat, StatsOverviewWidget, Widget};
 use halogen::{Color, Icon};
+use laravel::lang;
 use laravel::time::Timestamp;
 use spatie_backup::monitor::BackupDestinationStatus;
 
+use crate::BackupUser;
 use crate::destinations::{destinations, id};
 use crate::runs::{WHOLE_RUN, failed_at};
-use crate::{BackupText, BackupUser};
 
 /// The last run, scheduled or started with "Back up now", when it failed as a whole, until a run succeeds.
 #[derive(Widget)]
@@ -21,8 +21,8 @@ impl<U: BackupUser> Widget for LastRun<U> {
 
     async fn content(_context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
         let stats = failed_at(WHOLE_RUN).await?.map(|at| {
-            Stat::new(BackupText::LastRun.message(), BackupText::LastRunFailed.message())
-                .description(BackupText::LastRunFailure)
+            Stat::new(lang::get!("Last run"), lang::get!("Failed"))
+                .description("It failed :failed. The log has the error.")
                 .description_value("failed", Formatted::since(at))
                 .icon(Icon::CircleX)
                 .color(Color::Danger)
@@ -47,8 +47,8 @@ impl<U: BackupUser> Widget for DestinationCards<U> {
             cards.push(card(&status, failed)?);
         }
         Ok(StatsOverviewWidget::new(cards).empty_state(
-            EmptyState::new(BackupText::NoDestination)
-                .description(BackupText::NoDestinationDescription)
+            EmptyState::new("No destination is monitored")
+                .description("Monitor the backup on each disk that it's made to, in laravel-backup's settings.")
                 .icon(Icon::DatabaseBackup),
         ))
     }
@@ -62,40 +62,50 @@ fn card(status: &BackupDestinationStatus, failed: Option<Timestamp>) -> laravel:
     let mut own_checks = 0;
     for failure in &status.failure_messages {
         match failure.check.as_str() {
-            "IsReachable" => lines.push(BackupText::CantRead.message()),
-            "MaximumAgeInDays" if status.backups.is_empty() => lines.push(BackupText::NoArchive.message()),
-            "MaximumAgeInDays" => lines.push(BackupText::TooOld.message()),
-            "MaximumStorageInMegabytes" => lines.push(BackupText::TooLarge.message()),
+            "IsReachable" => lines.push(lang::get!("The disk can't be read.")),
+            "MaximumAgeInDays" if status.backups.is_empty() => {
+                lines.push(lang::get!("The destination has no archive."))
+            }
+            "MaximumAgeInDays" => lines.push(lang::get!("The newest archive is older than the monitor allows.")),
+            "MaximumStorageInMegabytes" => {
+                lines.push(lang::get!("The archives take more room than the monitor allows."))
+            }
             _ => own_checks += 1,
         }
     }
     if own_checks > 0 {
-        lines.push(BackupText::OwnChecksFail.message_count(own_checks, &[]));
+        lines.push(lang::choice!(
+            own_checks,
+            "The destination fails one of the application's own checks.",
+            "The destination fails :count of the application's own checks."
+        ));
     }
     let mut values = Vec::new();
     if let Some(at) = failed {
-        lines.push(BackupText::RunFailedOnDisk.message());
+        lines.push(lang::get!("The last run failed :failed."));
         values.push(("failed", Formatted::since(at)));
     }
     if !status.reachable || own_checks > 0 || failed.is_some() {
-        lines.push(BackupText::Logged.message());
+        lines.push(lang::get!("The log has the details."));
     }
     let healthy = status.is_healthy() && failed.is_none();
     if let Some(newest) = status.backups.newest() {
-        lines.push(BackupText::Usage.message());
+        lines.push(lang::get!(
+            "The newest archive was made :newest, and the archives take :size."
+        ));
         let made_at = Timestamp::from_millisecond(newest.date.timestamp_millis())?;
         values.push(("newest", Formatted::since(made_at)));
         values.push(("size", Formatted::bytes(status.backups.size())));
     }
-    let label = BackupText::Destination.message_with(&[("backup", &status.backup_name), ("disk", &status.disk_name)]);
+    let label = lang::get!(":backup on :disk", backup = status.backup_name, disk = status.disk_name);
     let card = match (status.reachable, healthy) {
-        (true, true) => Stat::new(label, BackupText::Healthy.message())
+        (true, true) => Stat::new(label, lang::get!("Healthy"))
             .icon(Icon::CircleCheck)
             .color(Color::Success),
-        (true, false) => Stat::new(label, BackupText::Unhealthy.message())
+        (true, false) => Stat::new(label, lang::get!("Unhealthy"))
             .icon(Icon::CircleX)
             .color(Color::Danger),
-        (false, _) => Stat::new(label, BackupText::Unreachable.message())
+        (false, _) => Stat::new(label, lang::get!("Unreachable"))
             .icon(Icon::CircleX)
             .color(Color::Danger),
     };

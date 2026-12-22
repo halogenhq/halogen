@@ -21,12 +21,21 @@
 package backup
 
 import (
+	"embed"
+	"io/fs"
+
 	spatie "github.com/spatie/laravel-backup-go"
 	laravel "go.laravel.com"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/i18n"
 )
+
+//go:embed lang/*.json
+var langFiles embed.FS
+
+// fs.Sub fails only on a path that isn't valid, which this one is.
+var translations, _ = fs.Sub(langFiles, "lang")
 
 // Plugin shows the application's backups on a page of the panel.
 type Plugin[U User] struct {
@@ -48,7 +57,7 @@ func (p *Plugin[U]) Cluster(cluster *halogen.Cluster) *Plugin[U] {
 }
 
 // NavigationGroup files the page under the application's sidebar group labeled
-// label, words or a catalog's label.
+// label.
 func (p *Plugin[U]) NavigationGroup[T i18n.Words](label T) *Plugin[U] {
 	p.placement.NavigationGroup(label)
 
@@ -61,9 +70,10 @@ func (*Plugin[U]) ID() string { return "backup" }
 // Schema returns the version of the schema that the plugin was built for.
 func (*Plugin[U]) Schema() int { return 1 }
 
-// Install installs Spatie's package and the listeners, once for the
-// application.
+// Install installs Spatie's package, the plugin's translations and the
+// listeners, once for the application.
 func (p *Plugin[U]) Install(app *laravel.Registrar) error {
+	app.Translations(translations)
 	app.Listeners(listeners()...)
 
 	return p.backup.Register(app)
@@ -72,5 +82,5 @@ func (p *Plugin[U]) Install(app *laravel.Registrar) error {
 // Register adds the page where the application files it, for the users who see
 // the backups.
 func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
-	panel.Catalog(Catalog).Resources(backupsResource[U]().Placement(&p.placement))
+	panel.Resources(backupsResource[U]().Placement(&p.placement))
 }

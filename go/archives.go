@@ -12,6 +12,7 @@ import (
 	"time"
 
 	spatie "github.com/spatie/laravel-backup-go"
+	"go.laravel.com/lang"
 	"go.laravel.com/storage"
 	"go.laravel.com/web"
 
@@ -162,7 +163,7 @@ func (Archives[U]) Delete(ctx context.Context, key string, _ *U) error {
 		return &web.Error{Status: http.StatusNotFound}
 	}
 	if archive.IsNewest {
-		return web.Errorf(http.StatusConflict, "%s", Catalog.Message(ctx, textNewest))
+		return web.Errorf(http.StatusConflict, "%s", lang.Get(ctx, "It is the newest archive of its destination."))
 	}
 	if err := archive.delete(ctx); err != nil {
 		return err

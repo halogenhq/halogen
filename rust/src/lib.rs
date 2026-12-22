@@ -37,7 +37,6 @@ mod backups;
 mod destinations;
 mod policy;
 mod runs;
-mod text;
 mod widgets;
 
 use halogen::i18n::Label;
@@ -53,7 +52,6 @@ pub use spatie_backup;
 pub use self::archives::{Archive, Archives};
 pub use self::backups::{BackUpNow, BackupResource, DownloadArchive};
 pub use self::policy::{BackupPolicy, BackupUser};
-pub use self::text::BackupText;
 pub use self::widgets::{DestinationCards, LastRun};
 
 /// The application's backups on a page of the panel.
@@ -88,9 +86,7 @@ impl<U: BackupUser, P: PanelId> Plugin<U, P> for Backup {
     }
 
     fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
-        panel
-            .catalog::<BackupText>()
-            .configured_resource(BackupResource::<U>::with_configuration(self.placement.clone()))
+        panel.configured_resource(BackupResource::<U>::with_configuration(self.placement.clone()))
     }
 }
 
@@ -99,6 +95,7 @@ struct BackupServiceProvider;
 impl ServiceProvider for BackupServiceProvider {
     fn register(&self, app: &mut Registrar) {
         app.instance(Archives);
+        app.translations(laravel::embed!("lang"));
         let events = app.events();
         events.listen(runs::on_success);
         events.listen(runs::on_failure);

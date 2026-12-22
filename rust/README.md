@@ -70,7 +70,15 @@ laravel-backup's [documentation](https://spatie.be/docs/laravel-backup-rust) has
 
 ## Languages
 
-The plugin speaks English and Vietnamese, from `lang/en.json` and `lang/vi.json`. An application can't give it another language yet, which waits on [laravel/rust-framework#1293](https://github.com/laravel/rust-framework/issues/1293).
+The plugin speaks English and Vietnamese. To add a language or change a wording, put the English text and your translation in your application's [language files](https://laravel.com/rust/docs/0.x/localization), which come before the plugin's:
+
+```json
+{
+    "Back up now": "Hacer una copia ahora"
+}
+```
+
+[`lang/vi.json`](lang/vi.json) lists every text. One without a translation shows in English.
 
 ## Schedule the backups
 

@@ -1,8 +1,8 @@
 use halogen::PanelUser;
-use halogen::i18n::Catalog;
 use laravel::auth::Access;
+use laravel::lang;
 
-use crate::{Archive, BackupText};
+use crate::Archive;
 
 /// What the plugin asks of the application's user, as `impl BackupUser for User`. A backup holds the
 /// data of every tenant, so answer for the application's own staff, never for a tenant's
@@ -24,7 +24,7 @@ pub struct BackupPolicy;
 impl BackupPolicy {
     /// Opens the page.
     pub fn view_any<U: BackupUser>(user: &U) -> Access {
-        allow(user.can_view_backups(), BackupText::CantView)
+        allow(user.can_view_backups(), "You can't see the application's backups.")
     }
 
     /// Shows an archive in the list.
@@ -45,26 +45,29 @@ impl BackupPolicy {
     /// Deletes an archive, but for the newest of its destination.
     pub fn delete<U: BackupUser>(user: &U, archive: &Archive) -> Access {
         if archive.is_newest {
-            return Access::deny(BackupText::Newest.message());
+            return Access::deny(lang::get!("It is the newest archive of its destination."));
         }
         Self::manage(user)
     }
 
     /// Makes a backup.
     pub fn manage<U: BackupUser>(user: &U) -> Access {
-        allow(user.can_manage_backups(), BackupText::CantManage)
+        allow(user.can_manage_backups(), "You can't change the application's backups.")
     }
 
     /// Downloads an archive.
     pub fn download<U: BackupUser>(user: &U) -> Access {
-        allow(user.can_download_backups(), BackupText::CantDownload)
+        allow(
+            user.can_download_backups(),
+            "You can't download the application's backups.",
+        )
     }
 }
 
-fn allow(allowed: bool, denial: BackupText) -> Access {
+fn allow(allowed: bool, denial: &str) -> Access {
     if allowed {
         Access::allow()
     } else {
-        Access::deny(denial.message())
+        Access::deny(lang::get!(denial))
     }
 }

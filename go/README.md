@@ -57,14 +57,15 @@ The page downloads and deletes an archive through Laravel's disk of the destinat
 
 ## Languages
 
-The plugin speaks English and Vietnamese, from `lang/en.json` and `lang/vi.json`. Give it each other locale of your panel from a file that you keep as `lang/vendor/halogen-backup/<locale>.json`, with the same keys:
+The plugin speaks English and Vietnamese. To add a language or change a wording, put the English text and your translation in your application's [language files](https://laravel.com/go/docs/0.x/localization), which come before the plugin's:
 
-```go
-//go:embed lang/vendor/halogen-backup/vi.json
-var backupVi []byte
-
-panel.CatalogTranslations(backup.Catalog, "vi", backupVi)
+```json
+{
+    "Back up now": "Hacer una copia ahora"
+}
 ```
+
+[`lang/vi.json`](lang/vi.json) lists every text. One without a translation shows in English.
 
 ## Schedule the backups
 

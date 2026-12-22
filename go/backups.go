@@ -8,6 +8,7 @@ import (
 	"time"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/lang"
 	"go.laravel.com/rate"
 
 	"halogenhq.dev/halogen"
@@ -24,11 +25,11 @@ type BackUpNow[U User] struct{}
 
 // Definition queues the action on the backups queue, one run at a time.
 func (BackUpNow[U]) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Label(Catalog.Label(textBackUpNow)).
+	return d.Label("Back up now").
 		Icon(schema.IconDatabaseBackup).
 		RateLimit(rate.PerHour(5)).
 		RequiresConfirmation().
-		ModalDescription(Catalog.Label(textBackUpNowDescription)).
+		ModalDescription("It backs up the databases and the files on the queue, and this page follows it.").
 		Queue("backups").
 		Timeout(6 * time.Hour).
 		WithoutOverlapping()
@@ -44,14 +45,14 @@ func (BackUpNow[U]) Handle(ctx context.Context, _ *U, _ struct{}) (*action.Resul
 	case err != nil:
 		laravel.Report(ctx, err)
 
-		return action.Notify(halogen.NewNotification(Catalog.Message(ctx, textBackUpNowFailed)).
-			Body(Catalog.Message(ctx, textBackUpNowFailedBody)).
+		return action.Notify(halogen.NewNotification(lang.Get(ctx, "The backup failed.")).
+			Body(lang.Get(ctx, "The log has the error.")).
 			Status(schema.StatusDanger)), nil
 	case !made:
-		return action.Notify(halogen.NewNotification(Catalog.Message(ctx, textBackUpNowSkipped)).Status(schema.StatusWarning)), nil
+		return action.Notify(halogen.NewNotification(lang.Get(ctx, "No backup was made: another one was running.")).Status(schema.StatusWarning)), nil
 	}
 
-	return action.Success(Catalog.Message(ctx, textBackUpNowMade)), nil
+	return action.Success(lang.Get(ctx, "The backup is made.")), nil
 }
 
 // DownloadArchive streams an archive from its disk, once the user has
@@ -60,7 +61,7 @@ type DownloadArchive[U User] struct{}
 
 // Definition labels the action.
 func (DownloadArchive[U]) Definition(d *action.Definition[Archive, struct{}]) *action.Definition[Archive, struct{}] {
-	return d.Label(Catalog.Label(textDownload)).Icon(schema.IconDownload).Downloads().RequiresPasswordConfirmation()
+	return d.Label("Download").Icon(schema.IconDownload).Downloads().RequiresPasswordConfirmation()
 }
 
 // Authorize lets the users who may have the whole database download it.
@@ -87,9 +88,9 @@ func backupsResource[U User]() *halogen.StoreResource[Archive, U] {
 	return halogen.NewStoreResource(Archives[U]{}, func(a *Archive) *string { return &a.ID }).
 		Slug("backups").
 		Policy(policy[U]()).
-		ModelLabel(Catalog.Label(textArchive)).
-		PluralModelLabel(Catalog.Label(textArchives)).
-		NavigationLabel(Catalog.Label(textBackups)).
+		ModelLabel("archive").
+		PluralModelLabel("archives").
+		NavigationLabel("Backups").
 		NavigationIcon(schema.IconDatabaseBackup).
 		NavigationBadgeFunc(func(ctx context.Context, _ *U) (*schema.NavigationBadge, error) {
 			count, err := unhealthy(ctx)
@@ -105,16 +106,16 @@ func backupsResource[U User]() *halogen.StoreResource[Archive, U] {
 		WithoutViewPage().
 		Table(func(a *Archive) *table.Table {
 			return table.New(
-				table.NewTextColumn(&a.Name).Label(Catalog.Label(textArchiveColumn)).Searchable().Sortable(),
-				table.NewTextColumn(&a.Disk).Label(Catalog.Label(textDiskColumn)).Badge().Searchable().Sortable(),
-				table.NewTextColumn(&a.Size).Label(Catalog.Label(textSizeColumn)).
-					DivideBy(1<<20).Numeric(2).Suffix(Catalog.Label(textMegabytes)).Sortable(),
-				table.NewTextColumn(&a.MadeAt).Label(Catalog.Label(textMadeColumn)).Since().DateTimeTooltip().Sortable(),
+				table.NewTextColumn(&a.Name).Label("Archive").Searchable().Sortable(),
+				table.NewTextColumn(&a.Disk).Label("Disk").Badge().Searchable().Sortable(),
+				table.NewTextColumn(&a.Size).Label("Size").
+					DivideBy(1<<20).Numeric(2).Suffix(" MB").Sortable(),
+				table.NewTextColumn(&a.MadeAt).Label("Made").Since().DateTimeTooltip().Sortable(),
 			).
 				DefaultSort(&a.MadeAt, table.SortDirectionDesc).
 				Poll(10*time.Second).
-				EmptyStateHeading(Catalog.Label(textEmptyHeading)).
-				EmptyStateDescription(Catalog.Label(textEmptyDescription)).
+				EmptyStateHeading("No archives").
+				EmptyStateDescription("Back up now, or schedule backup:run.").
 				EmptyStateIcon(schema.IconDatabaseBackup).
 				Paginated(25, 50, 100)
 		}).
