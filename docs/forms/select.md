@@ -241,7 +241,7 @@ If a label isn't enough, you may show a line of text under each option using the
 
 ### Adding icons
 
-You may show an icon beside each option using the :rust[`icons`]:go[`Icons`] method:
+You may show an icon beside each option. The :rust[`icons`]:go[`EnumIcons`] method takes them from your enum:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/17]{meta='title="src/admin/resources/orders.rs" preview="An open Status select with an icon before each status."'}
 
@@ -326,7 +326,7 @@ This table lists every method on this page. A select also has the [methods that 
 | Request limit | `max_items_for_processing`, `without_max_items_for_processing` | `MaxItemsForProcessing`, `WithoutMaxItemsForProcessing` | Change or remove the 500-value processing limit. |
 | Repeater | `distinct_sibling_options` | `DistinctSiblingOptions` | Disable choices taken by siblings and reject duplicates. |
 | Search | `searchable`, `search_debounce` | `Searchable`, `SearchDebounce` | Filter labels or set the delay before a search. |
-| Details | `descriptions`, `icons` | `Descriptions`, `Icons` | Explain or illustrate choices. |
+| Details | `descriptions`, `icons` | `Descriptions`, `Icons`, `EnumIcons` | Explain or illustrate choices. |
 | Unavailable choices | `disabled_options_with` | `DisabledOptionsFunc`, `DisabledOptions` | Show options the user can't select or save. |
 | Progress | `loading_message`, `searching_message`, `search_prompt` | `LoadingMessage`, `SearchingMessage`, `SearchPrompt` | Set loading, searching and prompt text. |
 | Empty results | `no_options_message`, `no_search_results_message` | `NoOptionsMessage`, `NoSearchResultsMessage` | Distinguish an empty list from a search without matches. |

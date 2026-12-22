@@ -81,7 +81,7 @@ func TestGenerateReadsTheMagazinesOwnModelsAndTables(t *testing.T) {
 		"form.NewRichEditor(&p.Description),",
 		"form.NewKeyValue(&p.SlideNames),",
 		"form.NewTextarea(&p.CancellationReason),",
-		"table.ValueLabel(models.MeetupKindTalk, models.MeetupKindTalk.Label()),",
+		"EnumLabels(models.MeetupKindTalk, models.MeetupKindWorkshop, models.MeetupKindSocial)",
 		`table.NewRelationshipSelectFilter(&p.Venue, "name").Searchable(),`,
 		"table.NewSelectFilter(&p.Kind).EnumOptions(",
 		"table.NewTernaryFilter(&p.Online),",

@@ -6,9 +6,7 @@ import (
 	"context"
 
 	"halogenhq.dev/halogen/entries"
-	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
-	"halogenhq.dev/halogen/table"
 
 	"shop/models"
 )
@@ -77,18 +75,11 @@ func PinAfterInfolist(o *models.Order) *entries.Infolist {
 
 // StatusInfolist shows the status as a badge in its color.
 func StatusInfolist(o *models.Order) *entries.Infolist {
-	var labels []i18n.ValueLabel
-	var colors []schema.ValueColor
-	for _, status := range models.OrderStatuses {
-		labels = append(labels, table.ValueLabel(status, status.Label()))
-		colors = append(colors, table.ValueColor(status, status.Color()))
-	}
-
 	return entries.New(
 		entries.NewTextEntry(&o.Status).
 			Badge().
-			Labels(labels...).
-			Colors(colors...),
+			EnumLabels(models.OrderStatuses...).
+			EnumColors(models.OrderStatuses...),
 	)
 }
 

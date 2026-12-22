@@ -95,6 +95,10 @@ By default, the chosen button uses your panel's primary color. You may give each
 
 ::include[../../go/examples/shop/docs/forms/checkbox-list/toggle-buttons/admin/products.go#forms/checkbox-list/toggle-buttons-6]{meta='title="admin/products.go"'}
 
+:::go
+If your enum has a `Color` method, pass its constants to `EnumColors` instead, as in `EnumColors(models.ProductStatuses...)`. The `EnumIcons` method below reads `Icon` in the same way.
+:::
+
 A button only shows its color while it is chosen.
 
 ### Adding icons
@@ -180,7 +184,7 @@ This table lists every method on this page. Toggle buttons also have the [method
 | List column | `multiple` | `Multiple` | Declare that several buttons can be chosen. |
 | Starting option | `default`, `default_with` | `Default`, `DefaultFunc` | Choose an option in advance on the create page. |
 | Unavailable choices | `disabled_options_with` | `DisabledOptionsFunc` | Show options that nobody can choose or save. |
-| Appearance | `colors`, `icons` | `Colors`, `Icons` | Give each option a color or an icon. |
+| Appearance | `colors`, `icons` | `Colors`, `EnumColors`, `Icons`, `EnumIcons` | Give each option a color or an icon. |
 | Icons alone | `tooltips`, `hidden_button_labels` | `Tooltips`, `HiddenButtonLabels` | Explain each button and hide its label. |
 | Size | `size`, `full_width` | `Size`, `FullWidth` | Resize the buttons or stretch them across the field. |
 | Joined buttons | `grouped` | `Grouped` | Join the buttons into one control. |

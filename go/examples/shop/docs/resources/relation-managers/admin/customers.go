@@ -6,7 +6,6 @@ package admin
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -32,8 +31,8 @@ func OrdersManager() *halogen.RelationManager[models.Customer, models.Order, mod
 				table.NewTextColumn(&o.Number).Prefix("#").Searchable(),
 				table.NewTextColumn(&o.Status).
 					Badge().
-					Labels(statusLabels()...).
-					Colors(statusColors()...),
+					EnumLabels(models.OrderStatuses...).
+					EnumColors(models.OrderStatuses...),
 				table.NewTextColumn(&o.Total).Money("USD"),
 				table.NewTextColumn(&o.PlacedAt).DateTime().Sortable(),
 			)
@@ -57,26 +56,6 @@ func Customers() *Resource[models.Customer] {
 			return table.New(table.NewTextColumn(&c.Name).Searchable())
 		}).
 		RelationManagers(OrdersManager())
-}
-
-// statusLabels are the words of the order's statuses.
-func statusLabels() []i18n.ValueLabel {
-	labels := make([]i18n.ValueLabel, 0, len(models.OrderStatuses))
-	for _, status := range models.OrderStatuses {
-		labels = append(labels, table.ValueLabel(status, status.Label()))
-	}
-
-	return labels
-}
-
-// statusColors are the colors of the order's statuses.
-func statusColors() []schema.ValueColor {
-	colors := make([]schema.ValueColor, 0, len(models.OrderStatuses))
-	for _, status := range models.OrderStatuses {
-		colors = append(colors, table.ValueColor(status, status.Color()))
-	}
-
-	return colors
 }
 
 //#endregion resources/relation-managers/3

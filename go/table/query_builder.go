@@ -621,7 +621,7 @@ func (c *SelectConstraint) Options(options ...form.SelectOption) *SelectConstrai
 // EnumOptions sets the choices to values, such as constants of an enum type,
 // labelled by their Label method: words, or a catalog's label, which reads
 // in the request's locale, as a select filter's EnumOptions does.
-func (c *SelectConstraint) EnumOptions[E form.Labeled[T], T i18n.Words](values ...E) *SelectConstraint {
+func (c *SelectConstraint) EnumOptions[E i18n.Labeled[T], T i18n.Words](values ...E) *SelectConstraint {
 	return c.Options(enumOptions[E, T](values)...)
 }
 

@@ -53,7 +53,7 @@ Here, the names and colors come from the `OrderStatus` enum. You may also pass p
 :::
 
 :::go
-Use `table.ValueLabel` to pair a value with its name and `table.ValueColor` to pair it with its color. Here, a loop builds both lists from the order's statuses.
+Here, `EnumLabels` and `EnumColors` read the `Label` and `Color` methods of each `OrderStatus`. You may also name a single value, such as `table.ValueLabel(models.OrderStatusShipped, "On its way")`.
 :::
 
 A badge is gray unless you give its value a color. If you name the same value twice, Halogen uses the last one.
@@ -461,7 +461,7 @@ A text entry also has the [methods that entries share](entries.md).
 | Value | `TextEntry::new` | `NewTextEntry` | Read a field from the record. |
 | Affixes | `prefix`, `suffix` | `Prefix`, `Suffix` | Put text before or after the value. |
 | Badge | `badge` | `Badge` | Put each value in a badge. |
-| Names and colors | `labels`, `colors`, `color` | `Labels`, `Colors`, `Color` | Name and color each value, or color them all. |
+| Names and colors | `labels`, `colors`, `color` | `Labels`, `EnumLabels`, `Colors`, `EnumColors`, `Color` | Name and color each value, or color them all. |
 | Icon | `icon`, `icon_color`, `icon_position` | `Icon`, `IconColor`, `IconPosition` | Show an icon on either side. |
 | Numbers | `numeric`, `money`, `locale` | `Numeric`, `Money`, `Locale` | Set decimal places, a currency or a language tag. |
 | Dates | `date`, `date_time`, `time`, `since` | `Date`, `DateTime`, `Time`, `Since` | Show a date, a time, both or the age. |

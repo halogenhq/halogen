@@ -85,6 +85,12 @@ func (g *Group) Labels(labels ...i18n.ValueLabel) *Group {
 	return g
 }
 
+// EnumLabels titles each group by the label of its value and orders the
+// groups as values are, such as the constants of an enum type, as Labels does.
+func (g *Group) EnumLabels[E i18n.Labeled[T], T i18n.Words](values ...E) *Group {
+	return g.Labels(bind.EnumLabels(values)...)
+}
+
 // Collapsible lets the user fold a group's records away under its title.
 func (g *Group) Collapsible() *Group {
 	g.collapsible = true

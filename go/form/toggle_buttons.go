@@ -64,7 +64,7 @@ func (t *ToggleButtons) Options(options ...SelectOption) *ToggleButtons {
 
 // EnumOptions adds an option for each of values, such as each constant of
 // an enum type, labelled by their Label method.
-func (t *ToggleButtons) EnumOptions[E Labeled[T], T i18n.Words](values ...E) *ToggleButtons {
+func (t *ToggleButtons) EnumOptions[E i18n.Labeled[T], T i18n.Words](values ...E) *ToggleButtons {
 	for _, value := range values {
 		t.options = append(t.options, enumOption(value, &t.optionKeys))
 	}
@@ -88,11 +88,23 @@ func (t *ToggleButtons) Colors(colors map[string]schema.Color) *ToggleButtons {
 	return t
 }
 
+// EnumColors colors the button of each of values while it is chosen, such as
+// each constant of an enum type, by their Color method.
+func (t *ToggleButtons) EnumColors[E schema.Colored](values ...E) *ToggleButtons {
+	return t.Colors(byOption(values, E.Color))
+}
+
 // Icons shows an icon on the button of each option of their values.
 func (t *ToggleButtons) Icons(icons map[string]schema.Icon) *ToggleButtons {
 	t.icons = icons
 
 	return t
+}
+
+// EnumIcons shows an icon on the button of each of values, such as each
+// constant of an enum type, from their Icon method.
+func (t *ToggleButtons) EnumIcons[E schema.Iconed](values ...E) *ToggleButtons {
+	return t.Icons(byOption(values, E.Icon))
 }
 
 // Tooltips explains the button of each option of their values in a

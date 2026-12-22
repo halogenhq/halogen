@@ -319,6 +319,21 @@ func LabelOf[T Words](words T) Label {
 	return Label{key: any(words).(string)}
 }
 
+// Labeled is a value with a label, such as a constant of an enum type, which
+// EnumOptions offers and EnumLabels shows: words, or a catalog's label, which
+// reads in the request's locale. An enum's constants may be its catalog's
+// keys:
+//
+//	var kinds = i18n.NewCatalog("kinds", KindImage, KindVideo)
+//
+//	func (k Kind) Label() i18n.Label {
+//		return kinds.Label(k)
+//	}
+type Labeled[T Words] interface {
+	comparable
+	Label() T
+}
+
 // ValueLabel is what shows in place of a value, such as the cells of a
 // column that hold it, as table.ValueLabel gives it: words, or a catalog's
 // label, which reads in the request's locale.

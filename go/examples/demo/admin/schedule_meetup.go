@@ -38,8 +38,8 @@ func (ScheduleMeetup) Definition(d *action.Definition[models.Venue, ScheduleMeet
 					form.NewTextInput(&in.Title).Required().MaxLength(255),
 					form.NewToggleButtons(&in.Kind).
 						EnumOptions(models.MeetupKinds...).
-						Colors(byValue(models.MeetupKinds, models.MeetupKind.Color)).
-						Icons(byValue(models.MeetupKinds, models.MeetupKind.Icon)).
+						EnumColors(models.MeetupKinds...).
+						EnumIcons(models.MeetupKinds...).
 						Default(models.MeetupKindTalk).
 						Required().
 						Grouped(),

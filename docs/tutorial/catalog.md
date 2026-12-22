@@ -308,14 +308,9 @@ This is the largest file of the chapter, and most of it is the form. A wide colu
 
 ::include[../../go/examples/shop/docs/getting-started/tutorial/admin/products.go#getting-started/tutorial/products-9]{meta='title="admin/products.go"'}
 
-:::go
-The form reads the label, the color and the icon of each status through these helpers. The table reads the label and the color:
-:::
-
-::include[../../go/examples/shop/docs/getting-started/tutorial/admin/statuses.go#getting-started/tutorial/products-9]{meta='title="admin/statuses.go"'}
-
 A few parts are worth a closer look:
 
+- The status tells its own label, color and icon. :rust[`enum_options`]:go[`EnumOptions`], :rust[`colors`]:go[`EnumColors`] and :rust[`icons`]:go[`EnumIcons`] read them.
 - :rust[`derive_from`]:go[`DeriveFrom`] writes the slug while Olivia types the name, until she changes the slug herself.
 - The [file upload](../forms/file-upload.md) takes up to eight photos, which she may drag into order. They are stored on the `public` disk.
 - The [tree select](../forms/relationship-select.md#tree-selects) shows the categories under their parents.

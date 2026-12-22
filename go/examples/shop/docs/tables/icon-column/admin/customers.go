@@ -33,18 +33,8 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 func contactColumn(c *models.Customer) *table.IconColumn {
 	return table.NewIconColumn(&c.ContactChannels).
 		Label("Reach by").
-		Icons(channelIcons()...).
+		EnumIcons(models.ContactChannels...).
 		Size(schema.IconSizeSM)
-}
-
-// channelIcons are the icons of the contact channels.
-func channelIcons() []schema.ValueIcon {
-	icons := make([]schema.ValueIcon, 0, len(models.ContactChannels))
-	for _, channel := range models.ContactChannels {
-		icons = append(icons, table.ValueIcon(channel, channel.Icon()))
-	}
-
-	return icons
 }
 
 //#endregion tables/icon-column/15
@@ -58,7 +48,7 @@ func ViaTable(c *models.Customer) *table.Table {
 		table.NewTextColumn(&c.Name),
 		table.NewIconColumn(&c.ContactChannels).
 			Label("Via").
-			Icons(channelIcons()...).
+			EnumIcons(models.ContactChannels...).
 			Size(schema.IconSize2XL).
 			Width("1%").
 			Wrap(),
