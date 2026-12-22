@@ -49,8 +49,9 @@ Some tokens change with the [density](#density) or the width of the window. If y
 |---|---|
 | `--background`, `--inset`, `--card`, `--popover` | The page, a shaded area in it, a card and an open menu |
 | `--sidebar` | The sidebar, with `--sidebar-accent` for the item under the pointer |
+| `--accent` | A button or a menu item under the pointer |
 | `--row-hover` | A table row under the pointer |
-| `--inverse`, `--overlay` | The opposite of the page, light on dark or dark on light, and the shade behind a dialog |
+| `--overlay` | The shade over the page behind a dialog |
 | `--foreground`, `--muted-foreground` | Text, and less important text |
 | `--border`, `--border-strong` | Lines between parts of the page |
 | `--input`, `--ring` | The edge of a field, and the ring around the focused control |
@@ -135,11 +136,11 @@ The panel also has methods for the [width of pages and the sidebar](../panels/ap
 |---|---|
 | `--font-sans`, `--font-mono`, `--font-serif` | The fonts of text, code and serif text |
 | `--elevation-xs` to `--elevation-lg` | The shadows of cards, menus and dialogs |
-| `--duration-fast`, `--duration-base`, `--duration-slow` | How long a change takes: 100, 160 and 220 ms |
+| `--duration-fast` | How long a change of color takes: 100 ms |
 | `--control-transition` | What fades when the pointer moves over a control |
 | `--layer-raised`, `--layer-sticky`, `--layer-shell`, `--layer-overlay`, `--layer-toast` | Which part is on top of another, from the lowest to the highest |
 
-When the user's system asks for less motion, every duration is 100 ms at most. If you animate something yourself, use these tokens or follow the same setting.
+When the user's system asks for less motion, menus and dialogs only fade, and nothing slides or spins. If you animate something yourself, follow the same setting.
 
 Your components may also use the text sizes of the panel as Tailwind classes. They are `text-count`, `text-small`, `text-label`, `text-section-title`, `text-page-title` and `text-stat`.
 

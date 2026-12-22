@@ -97,8 +97,6 @@
     --color-popover: var(--popover);
     --color-popover-foreground: var(--popover-foreground);
     --color-input: var(--input);
-    --color-inverse: var(--inverse);
-    --color-inverse-foreground: var(--inverse-foreground);
     --color-border: var(--border);
     --color-border-strong: var(--border-strong);
     --color-ring: var(--ring);
@@ -158,8 +156,8 @@
     --shadow-sm: var(--elevation-sm);
     --shadow-md: var(--elevation-md);
     --shadow-lg: var(--elevation-lg);
-    /* `shadow-scrim` dims the page around a box, such as the image editor's crop. */
-    --shadow-scrim: 0 0 0 9999px var(--overlay);
+    /* `shadow-scrim` dims what a crop leaves out of an image, in the same tone on either theme. */
+    --shadow-scrim: 0 0 0 9999px rgb(0 0 0 / 0.5);
     /* `inset-shadow-mark` draws a bar in the primary at a box's start, and `inset-shadow-mark-rtl` in right to left. */
     --inset-shadow-mark: inset 2px 0 0 0 var(--primary);
     --inset-shadow-mark-rtl: inset -2px 0 0 0 var(--primary);

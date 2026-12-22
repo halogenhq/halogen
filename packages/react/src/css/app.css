@@ -57,6 +57,11 @@
 
 /* The registry halves the fill in dark mode. The selector is the utility's own, so a selected state still wins over it. */
 @layer utilities {
+    /* The registry shades the page behind an overlay with a fixed black. */
+    [data-slot$='-backdrop'] {
+        background-color: var(--overlay);
+    }
+
     @media (hover: hover) {
         .dark\:hover\:bg-muted\/50:is(.dark *):hover {
             background-color: var(--accent);

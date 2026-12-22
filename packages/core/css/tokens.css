@@ -18,10 +18,8 @@
     /* Shape: shadcn's `--radius`, from which the preset derives the scale of `rounded-sm` to `rounded-4xl`. */
     --radius: 0.5rem;
 
-    /* Motion: hover and colour changes, menus and popovers, then dialogs, sheets and toasts. */
+    /* Motion: hover and colour changes. An overlay keeps the registry's own timing. */
     --duration-fast: 100ms;
-    --duration-base: 160ms;
-    --duration-slow: 220ms;
     /* What a control's hover, focus and invalid states change, which `transition-(--control-transition)` follows. */
     --control-transition: color, border-color, box-shadow;
 
@@ -86,8 +84,6 @@
     --card: #ffffff;
     --popover: #ffffff;
     --row-hover: #eeeeea;
-    --inverse: #151713;
-    --inverse-foreground: #ffffff;
 
     /*
      * Lines and focus: `--border` is a decorative hairline; `--input` is a control's boundary, as shadcn names it, and
@@ -97,7 +93,8 @@
     --border-strong: #85877f;
     --input: #8a8c84;
     --ring: #151713;
-    --overlay: rgb(19 21 18 / 0.44);
+    /* The page behind a dialog or a sheet, in both themes. */
+    --overlay: rgb(0 0 0 / 0.1);
 
     --foreground: #151713;
     --muted-foreground: #62655d;
@@ -164,14 +161,11 @@
     --card: #1b1c19;
     --popover: #212220;
     --row-hover: #292a25;
-    --inverse: #f1f2ec;
-    --inverse-foreground: #10110f;
 
     --border: #2e302b;
     --border-strong: #676a61;
     --input: #7c7f76;
     --ring: #c9f31d;
-    --overlay: rgb(0 0 0 / 0.6);
 
     --foreground: #f1f2ec;
     --muted-foreground: #a1a49a;
@@ -414,8 +408,6 @@
 @media (prefers-reduced-motion: reduce) {
     :root {
         --animate-pulse: none;
-        --duration-base: var(--duration-fast);
-        --duration-slow: var(--duration-fast);
     }
     *,
     ::before,

@@ -1,0 +1,3 @@
+kind: Removed
+body: The design tokens `--duration-base`, `--duration-slow`, `--inverse` and `--inverse-foreground`, which nothing in the panel read. The theme contract is at version 3, so a theme in a package sets its version to 3 and leaves them out.
+time: 2026-12-23T03:30:03.000000+07:00

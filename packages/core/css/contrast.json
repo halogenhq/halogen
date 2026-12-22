@@ -21,7 +21,6 @@
                 ["muted-foreground", "primary-subtle"],
                 ["foreground", "row-hover"],
                 ["muted-foreground", "row-hover"],
-                ["inverse-foreground", "inverse"],
                 ["secondary-foreground", "secondary"],
                 ["accent-foreground", "accent"],
                 ["sidebar-foreground", "sidebar"],
