@@ -1285,16 +1285,6 @@ func productToolbar(actions ...action.Item) func() resource {
 	}
 }
 
-// A board writes the category through the form's field.
-func boardForm(p *models.Product) *form.Form {
-	return form.New(form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name"))
-}
-
-// A calendar whose orders move writes their date through the form's field.
-func placedForm(o *models.Order) *form.Form {
-	return form.New(form.NewDateTimePicker(&o.PlacedAt))
-}
-
 func productTable(build func(p *models.Product) *table.Table) func() resource {
 	return func() resource {
 		return products().
