@@ -16,7 +16,7 @@ api:
 
 A slider lets your team set a number by dragging a handle. It works best when a rough position is enough, such as for a discount:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/slider.rs#forms/slider/1]{meta='title="src/admin/resources/customers.rs" preview="A Discount slider at 10 out of 100, with the number at the right of its label."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/slider/mod.rs#forms/slider/1]{meta='title="src/admin/resources/customers.rs" preview="A Discount slider at 10 out of 100, with the number at the right of its label."'}
 
 ::include[../../go/examples/shop/docs/forms/slider/admin/customers.go#forms/slider/1]{meta='title="admin/customers.go"'}
 
@@ -30,7 +30,7 @@ Like every field, a slider has methods for its [label and help](fields.md).
 
 By default, a slider goes from 0 to 100. You may change both ends using :rust[`min_value` and `max_value`]:go[`MinValue` and `MaxValue`]:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/slider.rs#forms/slider/3]{meta='title="src/admin/resources/customers.rs" preview="A Discount slider at 10 out of 30, a third of the way along."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/slider/mod.rs#forms/slider/3]{meta='title="src/admin/resources/customers.rs" preview="A Discount slider at 10 out of 30, a third of the way along."'}
 
 ::include[../../go/examples/shop/docs/forms/slider/admin/customers.go#forms/slider/3]{meta='title="admin/customers.go"'}
 
@@ -42,7 +42,7 @@ Both numbers are included. The server rejects a number outside of them.
 
 By default, each move adds or takes away 1. You may change this using the :rust[`step`]:go[`Step`] method. This discount goes up five percent at a time:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/slider.rs#forms/slider/step]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../rust/examples/shop/docs/forms-fields/src/slider/mod.rs#forms/slider/step]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/slider/admin/customers.go#forms/slider/step]{meta='title="admin/customers.go"'}
 
@@ -54,7 +54,7 @@ The step only affects the browser. The server accepts any number between the min
 
 If you bind the slider to a pair of numbers, it shows two handles. The product here keeps a low and a high stock level in one JSON column:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/slider.rs#forms/slider/4]{meta='title="src/admin/resources/products.rs" preview="A Stock levels slider with handles at 10 and 60."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/slider/mod.rs#forms/slider/4]{meta='title="src/admin/resources/products.rs" preview="A Stock levels slider with handles at 10 and 60."'}
 
 ::include[../../go/examples/shop/docs/forms/slider/admin/customers.go#forms/slider/4]{meta='title="admin/products.go"'}
 

@@ -13,7 +13,7 @@ related:
 
 Some fields only matter once another one has a certain value. You may show a field depending on the rest of the form using :rust[`visible_when`]:go[`VisibleWhen`]:
 
-::include[../../rust/examples/shop/docs/forms/src/expressions.rs#forms/expressions/1]{meta='title="src/admin/resources/orders.rs" preview="A Shipped status above the Shipped at picker, which holds November 15, 2026."'}
+::include[../../rust/examples/shop/docs/forms/src/expressions/mod.rs#forms/expressions/1]{meta='title="src/admin/resources/orders.rs" preview="A Shipped status above the Shipped at picker, which holds November 15, 2026."'}
 
 ::include[../../go/examples/shop/docs/forms/expressions/admin/orders.go#forms/expressions/1]{meta='title="admin/orders.go"'}
 
@@ -35,7 +35,7 @@ For a toggle or a checkbox, use :rust[`is_true`]:go[`IsTrue`].
 
 You may check that a field has a value using :rust[`filled`]:go[`Filled`]. For example, a sale only needs an end date once it has a price:
 
-::include[../../rust/examples/shop/docs/forms/src/expressions.rs#forms/expressions/filled]{meta='title="src/admin/resources/products.rs" preview="A Sale price of 199.00 above a Sale ends at picker holding December 1, 2026."'}
+::include[../../rust/examples/shop/docs/forms/src/expressions/mod.rs#forms/expressions/filled]{meta='title="src/admin/resources/products.rs" preview="A Sale price of 199.00 above a Sale ends at picker holding December 1, 2026."'}
 
 ::include[../../go/examples/shop/docs/forms/expressions/admin/products.go#forms/expressions/filled]{meta='title="admin/products.go"'}
 
@@ -45,7 +45,7 @@ The :rust[`blank`]:go[`Blank`] method checks the opposite. Spaces alone count as
 
 You may compare a field with a value or with another field. The methods are :rust[`gt`, `gte`, `lt` and `lte`, and each one takes either of them]:go[`GT`, `GTE`, `LT` and `LTE` for a value, and `GTField`, `GTEField`, `LTField` and `LTEField` for another field]. In this example, the form warns about a sale price that isn't lower than the price:
 
-::include[../../rust/examples/shop/docs/forms/src/expressions.rs#forms/expressions/compare-fields]{meta='title="src/admin/resources/products.rs" preview="A Price of 249.00 and a Sale price of 259.00 above a warning that the sale price isn’t lower than the price."'}
+::include[../../rust/examples/shop/docs/forms/src/expressions/mod.rs#forms/expressions/compare-fields]{meta='title="src/admin/resources/products.rs" preview="A Price of 249.00 and a Sale price of 259.00 above a warning that the sale price isn’t lower than the price."'}
 
 ::include[../../go/examples/shop/docs/forms/expressions/admin/products.go#forms/expressions/compare-fields]{meta='title="admin/products.go"'}
 
@@ -55,7 +55,7 @@ If either value is missing, the comparison doesn't hold, so an empty sale price 
 
 You may check how a text begins using :rust[`starts_with`]:go[`StartsWith`]. Here only audio products, whose codes start with `AUD-`, have a manual:
 
-::include[../../rust/examples/shop/docs/forms/src/expressions.rs#forms/expressions/text]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/forms/src/expressions/mod.rs#forms/expressions/text]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/expressions/admin/products.go#forms/expressions/text]{meta='title="admin/products.go"'}
 
@@ -65,7 +65,7 @@ To find the text anywhere in the value, use :rust[`contains`]:go[`Contains`]. Bo
 
 To check whether a list has more than one item, use :rust[`count_gt(1)`]:go[`CountGt(1)`]:
 
-::include[../../rust/examples/shop/docs/forms/src/expressions.rs#forms/expressions/count-gt]{meta='title="src/admin/resources/customers.rs" preview="New arrivals and Offers checked, above a note that this customer gets several emails a week."'}
+::include[../../rust/examples/shop/docs/forms/src/expressions/mod.rs#forms/expressions/count-gt]{meta='title="src/admin/resources/customers.rs" preview="New arrivals and Offers checked, above a note that this customer gets several emails a week."'}
 
 ::include[../../go/examples/shop/docs/forms/expressions/admin/customers.go#forms/expressions/count-gt]{meta='title="admin/customers.go"'}
 
@@ -73,13 +73,13 @@ To check whether a list has more than one item, use :rust[`count_gt(1)`]:go[`Cou
 
 Use :rust[`and`]:go[`And`] when two conditions must both hold. In this example, the home page only features active products that are in stock:
 
-::include[../../rust/examples/shop/docs/forms/src/expressions.rs#forms/expressions/2]{meta='title="src/admin/resources/products.rs" preview="An Active status and a Stock of 25 above the Featured switch, which is on."'}
+::include[../../rust/examples/shop/docs/forms/src/expressions/mod.rs#forms/expressions/2]{meta='title="src/admin/resources/products.rs" preview="An Active status and a Stock of 25 above the Featured switch, which is on."'}
 
 ::include[../../go/examples/shop/docs/forms/expressions/admin/products.go#forms/expressions/2]{meta='title="admin/products.go"'}
 
 Use :rust[`or`]:go[`Or`] when one of them is enough, and :rust[`not`]:go[`Not`] to turn a condition around. Here the form asks for notes on a parcel that leaves the country, and on every gift:
 
-::include[../../rust/examples/shop/docs/forms/src/expressions.rs#forms/expressions/or-not]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/forms/src/expressions/mod.rs#forms/expressions/or-not]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/expressions/admin/orders.go#forms/expressions/or-not]{meta='title="admin/orders.go"'}
 
@@ -91,7 +91,7 @@ You may also write `!` before a condition instead of calling `not`.
 
 The :rust[`visible_when`]:go[`VisibleWhen`] method shows a field while its condition holds, and :rust[`hidden_when`]:go[`HiddenWhen`] hides it. In this example, the end of the sale is hidden until the sale has a price:
 
-::include[../../rust/examples/shop/docs/forms/src/expressions.rs#forms/expressions/hidden-when]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/forms/src/expressions/mod.rs#forms/expressions/hidden-when]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/expressions/admin/products.go#forms/expressions/hidden-when]{meta='title="admin/products.go"'}
 
@@ -105,7 +105,7 @@ A field can't be shown, hidden or disabled by a condition on itself. Two fields 
 
 You don't need to repeat a condition on each field. Put the fields in a [group](layout.md#grouping-fields) and set the condition on the group. A [callout](layout.md#showing-a-callout) and the other parts of a layout take conditions too:
 
-::include[../../rust/examples/shop/docs/forms/src/expressions.rs#forms/expressions/5]{meta='title="src/admin/resources/products.rs" preview="An Active product with a Stock of 4 and Featured on, above a Running low warning."'}
+::include[../../rust/examples/shop/docs/forms/src/expressions/mod.rs#forms/expressions/5]{meta='title="src/admin/resources/products.rs" preview="An Active product with a Stock of 4 and Featured on, above a Running low warning."'}
 
 ::include[../../go/examples/shop/docs/forms/expressions/admin/products.go#forms/expressions/5]{meta='title="admin/products.go"'}
 
@@ -115,7 +115,7 @@ If the group is hidden, its fields save nothing and aren't validated. The except
 
 You may limit a field to certain pages and give it a condition as well. Both must allow it. In this example, the shipping date never appears on the create page:
 
-::include[../../rust/examples/shop/docs/forms/src/expressions.rs#forms/expressions/7]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/forms/src/expressions/mod.rs#forms/expressions/7]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/expressions/admin/orders.go#forms/expressions/7]{meta='title="admin/orders.go"'}
 
@@ -125,7 +125,7 @@ The [fields page](fields.md#showing-a-field-on-particular-pages) covers :rust[`h
 
 By default, a hidden field reads as empty in other conditions and isn't saved. The same is true of a disabled field. To validate and save its value anyway, use :rust[`dehydrated_when_hidden`]:go[`DehydratedWhenHidden`]:
 
-::include[../../rust/examples/shop/docs/forms/src/expressions.rs#forms/expressions/6]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/forms/src/expressions/mod.rs#forms/expressions/6]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/expressions/admin/products.go#forms/expressions/6]{meta='title="admin/products.go"'}
 
@@ -135,7 +135,7 @@ This applies to a field that a condition hides. If the page or a policy hides th
 
 You may require a value while a condition holds using :rust[`required_when`]:go[`RequiredWhen`]. In this example, your team must say why an order was cancelled:
 
-::include[../../rust/examples/shop/docs/forms/src/expressions.rs#forms/expressions/3]{meta='title="src/admin/resources/orders.rs" preview="A Cancelled status above a required Notes textarea saying the customer ordered it twice."'}
+::include[../../rust/examples/shop/docs/forms/src/expressions/mod.rs#forms/expressions/3]{meta='title="src/admin/resources/orders.rs" preview="A Cancelled status above a required Notes textarea saying the customer ordered it twice."'}
 
 ::include[../../go/examples/shop/docs/forms/expressions/admin/orders.go#forms/expressions/3]{meta='title="admin/orders.go"'}
 
@@ -143,7 +143,7 @@ If the condition only compares one field with one value, :rust[`required_if`]:go
 
 To keep a value as it is, use :rust[`disabled_when`]:go[`DisabledWhen`]. Here the shipping method can't change once the parcel has left:
 
-::include[../../rust/examples/shop/docs/forms/src/expressions.rs#forms/expressions/disabled-when]{meta='title="src/admin/resources/orders.rs" preview="A Shipped status above a disabled Shipping method holding Express."'}
+::include[../../rust/examples/shop/docs/forms/src/expressions/mod.rs#forms/expressions/disabled-when]{meta='title="src/admin/resources/orders.rs" preview="A Shipped status above a disabled Shipping method holding Express."'}
 
 ::include[../../go/examples/shop/docs/forms/expressions/admin/orders.go#forms/expressions/disabled-when]{meta='title="admin/orders.go"'}
 
@@ -153,7 +153,7 @@ The server ignores a value sent for a disabled field, so the record keeps its ow
 
 You may also call :rust[`disabled_when`]:go[`DisabledWhen`] on the form. In this example, nobody can edit an order that was delivered or cancelled:
 
-::include[../../rust/examples/shop/docs/forms/src/expressions.rs#forms/expressions/9]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/forms/src/expressions/mod.rs#forms/expressions/9]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/expressions/admin/orders.go#forms/expressions/9]{meta='title="admin/orders.go"'}
 

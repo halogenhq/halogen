@@ -13,7 +13,7 @@ related:
 
 A table shows a row for each record and a column for each value. If your team needs to know what a list is for, you may give the table a :rust[`heading`]:go[`Heading`] and a :rust[`description`]:go[`Description`]:
 
-::include[../../rust/examples/shop/docs/tables/src/layout.rs#tables/layout/heading]{meta='title="src/admin/resources/products.rs" preview="A Stock count heading over a line of text and two products with their stock."'}
+::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/heading]{meta='title="src/admin/resources/products.rs" preview="A Stock count heading over a line of text and two products with their stock."'}
 
 ::include[../../go/examples/shop/docs/tables/layout/admin/products.go#tables/layout/heading]{meta='title="admin/products.go"'}
 
@@ -23,19 +23,19 @@ To size, align or hide a single column, use the methods that [every column](colu
 
 To help the eye follow a wide row, use the :rust[`striped`]:go[`Striped`] method. It shades every other record:
 
-::include[../../rust/examples/shop/docs/tables/src/layout.rs#tables/layout/striped]{meta='title="src/admin/resources/products.rs" preview="Three products with a shaded row in the middle."'}
+::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/striped]{meta='title="src/admin/resources/products.rs" preview="Three products with a shaded row in the middle."'}
 
 ::include[../../go/examples/shop/docs/tables/layout/admin/products.go#tables/layout/striped]{meta='title="admin/products.go"'}
 
 You may also draw a line between the columns using :rust[`column_borders`]:go[`ColumnBorders`]:
 
-::include[../../rust/examples/shop/docs/tables/src/layout.rs#tables/layout/column-borders]{meta='title="src/admin/resources/products.rs" preview="A line between the Name and Stock columns."'}
+::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/column-borders]{meta='title="src/admin/resources/products.rs" preview="A line between the Name and Stock columns."'}
 
 ::include[../../go/examples/shop/docs/tables/layout/admin/products.go#tables/layout/column-borders]{meta='title="admin/products.go"'}
 
 By default, rows are compact. For taller rows, pass :rust[`TableDensity::Comfortable` to `density`]:go[`schema.TableDensityComfortable` to `Density`]:
 
-::include[../../rust/examples/shop/docs/tables/src/layout.rs#tables/layout/density]{meta='title="src/admin/resources/products.rs" preview="Two products in taller rows."'}
+::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/density]{meta='title="src/admin/resources/products.rs" preview="Two products in taller rows."'}
 
 ::include[../../go/examples/shop/docs/tables/layout/admin/products.go#tables/layout/density]{meta='title="admin/products.go"'}
 
@@ -45,7 +45,7 @@ Your team may change the density for themselves in the [column manager](#column-
 
 You may tint a row by the state of its record using :rust[`record_color_with`]:go[`RecordColorFunc`]. This list marks the products that run low:
 
-::include[../../rust/examples/shop/docs/tables/src/layout.rs#tables/layout/5]{meta='title="src/admin/resources/products.rs" preview="A red tint behind the product with 25 units left."'}
+::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/5]{meta='title="src/admin/resources/products.rs" preview="A red tint behind the product with 25 units left."'}
 
 ::include[../../go/examples/shop/docs/tables/layout/admin/products.go#tables/layout/5]{meta='title="admin/products.go"'}
 
@@ -55,7 +55,7 @@ The function runs on the server for each row. Return :rust[`None`]:go[an empty s
 
 By default, a row's actions come after its last column. To put them between the checkbox and the first column, pass :rust[`BeforeColumns` to `record_actions_position`]:go[`schema.RecordActionsPositionBeforeColumns` to `RecordActionsPosition`]:
 
-::include[../../rust/examples/shop/docs/tables/src/layout.rs#tables/layout/record-actions-position]{meta='title="src/admin/resources/products.rs" preview="An actions button before each product’s name."'}
+::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/record-actions-position]{meta='title="src/admin/resources/products.rs" preview="An actions button before each product’s name."'}
 
 ::include[../../go/examples/shop/docs/tables/layout/admin/products.go#tables/layout/record-actions-position]{meta='title="admin/products.go"'}
 
@@ -65,13 +65,13 @@ Use :rust[`BeforeCells`]:go[`schema.RecordActionsPositionBeforeCells`] to put th
 
 You may put one heading over several columns using :rust[`column_group`]:go[`ColumnGroup`]. The table shows the group after its other columns:
 
-::include[../../rust/examples/shop/docs/tables/src/layout.rs#tables/layout/3]{meta='title="src/admin/resources/orders.rs" preview="A Fulfilment heading over two columns, Ships to with each order’s country and Shipped at with 10263’s date and Not yet for the others."'}
+::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/3]{meta='title="src/admin/resources/orders.rs" preview="A Fulfilment heading over two columns, Ships to with each order’s country and Shipped at with 10263’s date and Not yet for the others."'}
 
 ::include[../../go/examples/shop/docs/tables/layout/admin/orders.go#tables/layout/3]{meta='title="admin/orders.go"'}
 
 By default, the heading sits in the center on one line. You may move it with :rust[`alignment`]:go[`Alignment`]. If the heading is longer than its columns, :rust[`wrap_header`]:go[`WrapHeader`] lets it take several lines:
 
-::include[../../rust/examples/shop/docs/tables/src/layout.rs#tables/layout/column-group-alignment]{meta='title="src/admin/resources/orders.rs" preview="A Fulfilment and delivery heading at the start of the Ships to and Shipped at columns."'}
+::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/column-group-alignment]{meta='title="src/admin/resources/orders.rs" preview="A Fulfilment and delivery heading at the start of the Ships to and Shipped at columns."'}
 
 ::include[../../go/examples/shop/docs/tables/layout/admin/orders.go#tables/layout/column-group-alignment]{meta='title="admin/orders.go"'}
 
@@ -81,7 +81,7 @@ Once a column is [toggleable](columns.md), the table has a column manager under 
 
 By default, the manager opens as a popover with one list. For a table with many columns, you may open it as a modal using :rust[`column_manager_layout`]:go[`ColumnManagerLayout`]. The :rust[`column_manager_columns`]:go[`ColumnManagerColumns`] method splits it into up to four lists side by side:
 
-::include[../../rust/examples/shop/docs/tables/src/layout.rs#tables/layout/4]{meta='title="src/admin/resources/orders.rs" preview="A Columns modal listing Number, Status and Total in two columns."'}
+::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/4]{meta='title="src/admin/resources/orders.rs" preview="A Columns modal listing Number, Status and Total in two columns."'}
 
 ::include[../../go/examples/shop/docs/tables/layout/admin/orders.go#tables/layout/4]{meta='title="admin/orders.go"'}
 
@@ -91,7 +91,7 @@ By default, clicking a row opens the record's edit page. If the user may only vi
 
 You may send the user to another address using :rust[`record_url_with`]:go[`RecordURLFunc`]. Here a click opens the product's page in the store:
 
-::include[../../rust/examples/shop/docs/tables/src/layout.rs#tables/layout/record-url]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/record-url]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/layout/admin/products.go#tables/layout/record-url]{meta='title="admin/products.go"'}
 
@@ -99,7 +99,7 @@ You may send the user to another address using :rust[`record_url_with`]:go[`Reco
 
 To leave every row without a link, use :rust[`without_record_url`]:go[`WithoutRecordURL`]. The row's actions still open the record:
 
-::include[../../rust/examples/shop/docs/tables/src/layout.rs#tables/layout/without-record-url]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/without-record-url]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/layout/admin/products.go#tables/layout/without-record-url]{meta='title="admin/products.go"'}
 
@@ -107,7 +107,7 @@ To leave every row without a link, use :rust[`without_record_url`]:go[`WithoutRe
 
 If your team reads many orders in a row, you may keep them on the list. Pass :rust[`RecordClick::Preview` to `record_click`]:go[`schema.RecordClickPreview` to `RecordClick`] to open the view page in a modal:
 
-::include[../../rust/examples/shop/docs/tables/src/layout.rs#tables/layout/record-click]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/record-click]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/layout/admin/orders.go#tables/layout/record-click]{meta='title="admin/orders.go"'}
 
@@ -115,7 +115,7 @@ If your team reads many orders in a row, you may keep them on the list. Pass :ru
 
 If your team mostly picks rows for a [bulk action](../actions/bulk-actions.md), you may select a row with a click anywhere on it. Pass :rust[`RecordClick::Select`]:go[`schema.RecordClickSelect`]:
 
-::include[../../rust/examples/shop/docs/tables/src/layout.rs#tables/layout/record-click-select]{meta='title="src/admin/resources/orders.rs" preview="Two orders, the first one selected, with a Delete selected button above the table."'}
+::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/record-click-select]{meta='title="src/admin/resources/orders.rs" preview="Two orders, the first one selected, with a Delete selected button above the table."'}
 
 ::include[../../go/examples/shop/docs/tables/layout/admin/orders.go#tables/layout/record-click-select]{meta='title="admin/orders.go"'}
 
@@ -125,7 +125,7 @@ The table needs a bulk action for this. Without one, you may make the table :rus
 
 Some details are only useful for one record at a time. You may put them under the row with the :rust[`expand`]:go[`Expand`] method, which takes an [infolist](../infolists/index.md):
 
-::include[../../rust/examples/shop/docs/tables/src/layout.rs#tables/layout/expand]{meta='title="src/admin/resources/orders.rs" preview="A button before each order’s number that shows its delivery note."'}
+::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/expand]{meta='title="src/admin/resources/orders.rs" preview="A button before each order’s number that shows its delivery note."'}
 
 ::include[../../go/examples/shop/docs/tables/layout/admin/orders.go#tables/layout/expand]{meta='title="admin/orders.go"'}
 
@@ -139,7 +139,7 @@ On a phone, each record becomes a card with its values one above the other. You 
 
 If your team needs to compare values across records, you may keep the rows on a phone using :rust[`without_stacked_on_mobile`]:go[`WithoutStackedOnMobile`]. The table then scrolls sideways:
 
-::include[../../rust/examples/shop/docs/tables/src/layout.rs#tables/layout/without-stacked-on-mobile]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/without-stacked-on-mobile]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/layout/admin/products.go#tables/layout/without-stacked-on-mobile]{meta='title="admin/products.go"'}
 
@@ -147,7 +147,7 @@ If your team needs to compare values across records, you may keep the rows on a 
 
 To show cards on every screen, pass your columns to :rust[`columns_layout`]:go[`ColumnsLayout`]. A split puts its parts side by side:
 
-::include[../../rust/examples/shop/docs/tables/src/layout.rs#tables/layout/split]{meta='title="src/admin/resources/products.rs" preview="Two product cards, each with the name at the start and the price at the end."'}
+::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/split]{meta='title="src/admin/resources/products.rs" preview="Two product cards, each with the name at the start and the price at the end."'}
 
 ::include[../../go/examples/shop/docs/tables/layout/cards/products.go#tables/layout/split]{meta='title="admin/products.go"'}
 
@@ -155,7 +155,7 @@ The :rust[`from`]:go[`From`] method sets how wide a card must be for this. Below
 
 To put parts one above the other, use a stack. You may align its parts using :rust[`alignment`]:go[`Alignment`]:
 
-::include[../../rust/examples/shop/docs/tables/src/layout.rs#tables/layout/stack]{meta='title="src/admin/resources/products.rs" preview="Product cards with the SKU under the name and the stock under the price."'}
+::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/stack]{meta='title="src/admin/resources/products.rs" preview="Product cards with the SKU under the name and the stock under the price."'}
 
 ::include[../../go/examples/shop/docs/tables/layout/cards/products.go#tables/layout/stack]{meta='title="admin/products.go"'}
 
@@ -165,7 +165,7 @@ A table of cards has no headings to click. If a column is sortable, the user cho
 
 For details that few people need, you may use a :rust[`CollapsiblePanel`]:go[panel]. It draws its parts on a surface of their own at the foot of the card. The :rust[`collapsed`]:go[`Collapsed`] method keeps it closed until the user presses **Show details**:
 
-::include[../../rust/examples/shop/docs/tables/src/layout.rs#tables/layout/panel]{meta='title="src/admin/resources/products.rs" preview="A product card with its panel open on the SKU and the stock, over a card with a Show details button."'}
+::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/panel]{meta='title="src/admin/resources/products.rs" preview="A product card with its panel open on the SKU and the stock, over a card with a Show details button."'}
 
 ::include[../../go/examples/shop/docs/tables/layout/cards/products.go#tables/layout/panel]{meta='title="admin/products.go"'}
 
@@ -175,13 +175,13 @@ Use :rust[`collapsible`]:go[`Collapsible`] instead to start with the panel open.
 
 By default, each card takes a whole line. You may fit more on a line using :rust[`content_grid`]:go[`ContentGrid`]:
 
-::include[../../rust/examples/shop/docs/tables/src/layout.rs#tables/layout/content-grid]{meta='title="src/admin/resources/products.rs" preview="Two product cards beside each other."'}
+::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/content-grid]{meta='title="src/admin/resources/products.rs" preview="Two product cards beside each other."'}
 
 ::include[../../go/examples/shop/docs/tables/layout/cards/products.go#tables/layout/content-grid]{meta='title="admin/products.go"'}
 
 Halogen shows up to this many cards on a line, as long as each has at least `14rem`. To choose the count for each width yourself, pass a responsive value :rust[to the same method]:go[to `ResponsiveContentGrid`]:
 
-::include[../../rust/examples/shop/docs/tables/src/layout.rs#tables/layout/responsive-content-grid]{meta='title="src/admin/resources/products.rs" preview="Three product cards beside each other."'}
+::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/responsive-content-grid]{meta='title="src/admin/resources/products.rs" preview="Three product cards beside each other."'}
 
 ::include[../../go/examples/shop/docs/tables/layout/cards/products.go#tables/layout/responsive-content-grid]{meta='title="admin/products.go"'}
 
@@ -191,7 +191,7 @@ The widths are those of the list, not the window. The list shows one card on a l
 
 You may let some users read a table without changing it. Pass a policy ability to :rust[`read_only_for`]:go[`ReadOnlyFor`]. In this example, only admins may change the catalog:
 
-::include[../../rust/examples/shop/docs/tables/src/layout.rs#tables/layout/6]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/6]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/layout/readonly/products.go#tables/layout/6]{meta='title="admin/products.go"'}
 

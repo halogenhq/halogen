@@ -17,7 +17,7 @@ api:
 
 A checkbox list lets your team choose several options, with every option in view. You may pass the options to the :rust[`options`]:go[`Options`] method:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/3]{meta='title="src/admin/resources/customers.rs" preview="A Newsletters list with What’s new this week and Sales and coupons, both checked."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/mod.rs#forms/checkbox-list/3]{meta='title="src/admin/resources/customers.rs" preview="A Newsletters list with What’s new this week and Sales and coupons, both checked."'}
 
 ::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/3]{meta='title="admin/customers.go"'}
 
@@ -33,7 +33,7 @@ Like every field, a checkbox list also has methods such as :rust[`label`]:go[`La
 
 If your options are an enum, you don't need to write the labels again. :rust[The `enum_options` method offers every variant with its label:]:go[Pass the constants to the `EnumOptions` method, which reads the label of each one:]
 
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/4]{meta='title="src/admin/resources/customers.rs" preview="A Newsletters list with New arrivals and Offers checked, and Back in stock not."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/mod.rs#forms/checkbox-list/4]{meta='title="src/admin/resources/customers.rs" preview="A Newsletters list with New arrivals and Offers checked, and Back in stock not."'}
 
 ::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/4]{meta='title="admin/customers.go"'}
 
@@ -49,7 +49,7 @@ The options appear in the order you pass the constants, and each label comes fro
 
 You may put related options under a heading using the :rust[`option_groups`]:go[`OptionGroups`] method:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/option-groups]{meta='title="src/admin/resources/customers.rs" preview="New arrivals and Back in stock under a Products heading, then Offers under a Savings heading."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/mod.rs#forms/checkbox-list/option-groups]{meta='title="src/admin/resources/customers.rs" preview="New arrivals and Back in stock under a Products heading, then Offers under a Savings heading."'}
 
 ::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/option-groups]{meta='title="admin/customers.go"'}
 
@@ -67,13 +67,13 @@ You may leave some options out of the groups by adding them with :rust[`options`
 
 You may check some options in advance on the create page using the :rust[`default`]:go[`Default`] method:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/5]{meta='title="src/admin/resources/customers.rs" preview="A Newsletters list with New arrivals and Back in stock checked, and Offers not."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/mod.rs#forms/checkbox-list/5]{meta='title="src/admin/resources/customers.rs" preview="A Newsletters list with New arrivals and Back in stock checked, and Offers not."'}
 
 ::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/5]{meta='title="admin/customers.go"'}
 
 If the default depends on who is creating the record, pass a function to :rust[`default_with`]:go[`DefaultFunc`]. When staff add a customer here, New arrivals is checked. When an admin adds one, every box starts unchecked:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/default-with]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/mod.rs#forms/checkbox-list/default-with]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/default-with]{meta='title="admin/customers.go"'}
 
@@ -83,7 +83,7 @@ A default is only used when creating a record. It never changes a record that al
 
 If your team often checks every option, you may add a "Select all" link using the :rust[`bulk_toggleable`]:go[`BulkToggleable`] method:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/bulk-toggleable]{meta='title="src/admin/resources/customers.rs" preview="A Newsletters list with a Select all link above its three options."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/mod.rs#forms/checkbox-list/bulk-toggleable]{meta='title="src/admin/resources/customers.rs" preview="A Newsletters list with a Select all link above its three options."'}
 
 ::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/bulk-toggleable]{meta='title="admin/customers.go"'}
 
@@ -95,13 +95,13 @@ The link doesn't appear when the list has a [maximum](#limiting-the-number-of-op
 
 You may set how many options your team may check using the :rust[`max_items`]:go[`MaxItems`] method. Once they reach the limit, the other boxes are disabled:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/8]{meta='title="src/admin/resources/customers.rs" preview="A Newsletters list with two options checked and the third faded, since two is the limit."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/mod.rs#forms/checkbox-list/8]{meta='title="src/admin/resources/customers.rs" preview="A Newsletters list with two options checked and the third faded, since two is the limit."'}
 
 ::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/8]{meta='title="admin/customers.go"'}
 
 To set the lowest number, use the :rust[`min_items`]:go[`MinItems`] method:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/min-items]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/mod.rs#forms/checkbox-list/min-items]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/min-items]{meta='title="admin/customers.go"'}
 
@@ -111,7 +111,7 @@ A form with nothing checked sends an empty list, which is below the minimum, so 
 
 To protect your server, Halogen refuses a request that sends more than 500 values for the field. It checks this before any other rule. You may change this number using the :rust[`max_items_for_processing`]:go[`MaxItemsForProcessing`] method:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/max-items-for-processing]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/mod.rs#forms/checkbox-list/max-items-for-processing]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/max-items-for-processing]{meta='title="admin/customers.go"'}
 
@@ -119,7 +119,7 @@ To protect your server, Halogen refuses a request that sends more than 500 value
 
 Sometimes you want to show an option without letting anyone check it. You may do this using the :rust[`disabled_options_with`]:go[`DisabledOptionsFunc`] method:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/7]{meta='title="src/admin/resources/customers.rs" preview="A Newsletters list with the Back in stock box faded, since it is disabled."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/mod.rs#forms/checkbox-list/7]{meta='title="src/admin/resources/customers.rs" preview="A Newsletters list with the Back in stock box faded, since it is disabled."'}
 
 ::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/7]{meta='title="admin/customers.go"'}
 
@@ -137,7 +137,7 @@ Your function runs for each request. You may read the user from its context, so 
 
 If a label isn't enough, you may show a line of text under each option using the :rust[`descriptions`]:go[`Descriptions`] method:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/6]{meta='title="src/admin/resources/customers.rs" preview="A Newsletters list with a line of text under each newsletter."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/mod.rs#forms/checkbox-list/6]{meta='title="src/admin/resources/customers.rs" preview="A Newsletters list with a line of text under each newsletter."'}
 
 ::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/6]{meta='title="admin/customers.go"'}
 
@@ -145,7 +145,7 @@ If a label isn't enough, you may show a line of text under each option using the
 
 By default, the options are stacked. You may split them into columns using the :rust[`columns`]:go[`Columns`] method:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/columns]{meta='title="src/admin/resources/customers.rs" preview="New arrivals and Offers side by side, with Back in stock on the next row."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/mod.rs#forms/checkbox-list/columns]{meta='title="src/admin/resources/customers.rs" preview="New arrivals and Offers side by side, with Back in stock on the next row."'}
 
 ::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/columns]{meta='title="admin/customers.go"'}
 
@@ -161,7 +161,7 @@ If you would like to choose the number for each width yourself, pass a `Responsi
 If you would like to choose the number for each width yourself, use the `ResponsiveColumns` method. This list has one column, and three once its container is at least `MD` wide:
 :::
 
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/9]{meta='title="src/admin/resources/customers.rs" preview="The three newsletters side by side in one row."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/mod.rs#forms/checkbox-list/9]{meta='title="src/admin/resources/customers.rs" preview="The three newsletters side by side in one row."'}
 
 ::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/9]{meta='title="admin/customers.go"'}
 
@@ -169,7 +169,7 @@ If you would like to choose the number for each width yourself, use the `Respons
 
 By default, the options fill each row from the start. You may fill the first column before the second using the :rust[`grid_direction`]:go[`GridDirection`] method:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/grid-direction]{meta='title="src/admin/resources/customers.rs" preview="New arrivals above Offers in the first column, with Back in stock in the second."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/mod.rs#forms/checkbox-list/grid-direction]{meta='title="src/admin/resources/customers.rs" preview="New arrivals above Offers in the first column, with Back in stock in the second."'}
 
 ::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/grid-direction]{meta='title="admin/customers.go"'}
 
@@ -177,7 +177,7 @@ By default, the options fill each row from the start. You may fill the first col
 
 If your options are records in a many-to-many relationship, you may show a checkbox for each one. Pass the relationship and the column to show as the label to :rust[`CheckboxList::belongs_to_many`]:go[`form.NewBelongsToManyCheckboxList`]. You may also add a search box using the :rust[`searchable`]:go[`Searchable`] method:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/10]{meta='title="src/admin/resources/products.rs" preview="Six tags in columns under a search box, with Wireless, Noise cancelling, Bestseller and Travel checked."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/mod.rs#forms/checkbox-list/10]{meta='title="src/admin/resources/products.rs" preview="Six tags in columns under a search box, with Wireless, Noise cancelling, Bestseller and Travel checked."'}
 
 ::include[../../go/examples/shop/docs/forms/checkbox-list/admin/products.go#forms/checkbox-list/10]{meta='title="admin/products.go"'}
 
@@ -203,7 +203,7 @@ Implement `RelatedValue` for your type, set `OPTIONS` to `true` and return the o
 Your type must implement `form.RelatedValue`, with its `Load` and `Save` methods, and `form.RelatedOptioner`, with its `Options` method. Then pass it to `form.NewRelatedCheckboxList` with a pointer to a field tagged `db:"-"`:
 :::
 
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/related]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/mod.rs#forms/checkbox-list/related]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/checkbox-list/admin/products.go#forms/checkbox-list/related]{meta='title="admin/products.go"'}
 

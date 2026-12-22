@@ -17,7 +17,7 @@ api:
 
 A toggle is a switch that your team turns on or off. You may add one by passing a boolean column to :rust[`Toggle::new`]:go[`form.NewToggle`]:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/1]{meta='title="src/admin/resources/products.rs" preview="A Featured switch that is on, with a line about the store’s home page under its label."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/toggle/mod.rs#forms/toggle/1]{meta='title="src/admin/resources/products.rs" preview="A Featured switch that is on, with a line about the store’s home page under its label."'}
 
 ::include[../../go/examples/shop/docs/forms/toggle/admin/products.go#forms/toggle/1]{meta='title="admin/products.go"'}
 
@@ -31,13 +31,13 @@ Like every field, a toggle also has methods such as :rust[`label`]:go[`Label`] a
 
 By default, the switch starts off on the create page. You may start with it on using the :rust[`default`]:go[`Default`] method:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/3]{meta='title="src/admin/resources/products.rs" preview="A Featured switch that is on."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/toggle/mod.rs#forms/toggle/3]{meta='title="src/admin/resources/products.rs" preview="A Featured switch that is on."'}
 
 ::include[../../go/examples/shop/docs/forms/toggle/admin/products.go#forms/toggle/3]{meta='title="admin/products.go"'}
 
 If the answer depends on who is creating the record, pass a function to :rust[`default_with`]:go[`DefaultFunc`]. In this example, the products that an admin creates start as featured:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/4]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/forms-fields/src/toggle/mod.rs#forms/toggle/4]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/toggle/admin/products.go#forms/toggle/4]{meta='title="admin/products.go"'}
 
@@ -47,7 +47,7 @@ A default is only used when creating a record. It never changes a record that al
 
 You may show an icon inside the switch using the :rust[`on_icon`]:go[`OnIcon`] and :rust[`off_icon`]:go[`OffIcon`] methods. Halogen changes the icon when the switch moves:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/5]{meta='title="src/admin/resources/products.rs" preview="A Featured switch that is on, with a star inside it."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/toggle/mod.rs#forms/toggle/5]{meta='title="src/admin/resources/products.rs" preview="A Featured switch that is on, with a star inside it."'}
 
 ::include[../../go/examples/shop/docs/forms/toggle/admin/products.go#forms/toggle/5]{meta='title="admin/products.go"'}
 
@@ -55,7 +55,7 @@ You may show an icon inside the switch using the :rust[`on_icon`]:go[`OnIcon`] a
 
 By default, the switch uses your panel's primary color while it is on and gray while it is off. You may choose other colors using the :rust[`on_color`]:go[`OnColor`] and :rust[`off_color`]:go[`OffColor`] methods:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/6]{meta='title="src/admin/resources/products.rs" preview="A Featured switch that is on, in green."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/toggle/mod.rs#forms/toggle/6]{meta='title="src/admin/resources/products.rs" preview="A Featured switch that is on, in green."'}
 
 ::include[../../go/examples/shop/docs/forms/toggle/admin/products.go#forms/toggle/6]{meta='title="admin/products.go"'}
 
@@ -63,7 +63,7 @@ By default, the switch uses your panel's primary color while it is on and gray w
 
 By default, the label sits beside the switch. If the other fields in the row have their labels above, you may line them up using the :rust[`without_inline`]:go[`WithoutInline`] method:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/7]{meta='title="src/admin/resources/products.rs" preview="A Featured label above a switch that is on."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/toggle/mod.rs#forms/toggle/7]{meta='title="src/admin/resources/products.rs" preview="A Featured label above a switch that is on."'}
 
 ::include[../../go/examples/shop/docs/forms/toggle/admin/products.go#forms/toggle/7]{meta='title="admin/products.go"'}
 
@@ -71,7 +71,7 @@ By default, the label sits beside the switch. If the other fields in the row hav
 
 If the form should only go through with the switch on, use the :rust[`accepted`]:go[`Accepted`] method. In this example, the gift desk requires every order to be gift-wrapped:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/accepted]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/forms-fields/src/toggle/mod.rs#forms/toggle/accepted]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/toggle/admin/products.go#forms/toggle/accepted]{meta='title="admin/orders.go"'}
 
@@ -85,7 +85,7 @@ The :rust[`required`]:go[`Required`] method doesn't do this. A switch that is of
 
 You may ask for the opposite using the :rust[`declined`]:go[`Declined`] method:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/declined]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/forms-fields/src/toggle/mod.rs#forms/toggle/declined]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/toggle/admin/products.go#forms/toggle/declined]{meta='title="admin/products.go"'}
 

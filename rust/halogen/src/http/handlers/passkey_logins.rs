@@ -23,8 +23,6 @@ const PATH: &str = "/login/passkey";
 // An assertion names its passkey, not a login.
 const LOGIN: &str = "passkey";
 
-pub(crate) const ENDPOINTS_PATH: &str = "/.well-known/passkey-endpoints";
-
 // The login page asks for options as it opens, for the login field's autofill, so a network's visitors share one a second.
 pub(crate) fn routes<U: PanelUser, I: PanelId>(route: &mut Router) {
     route

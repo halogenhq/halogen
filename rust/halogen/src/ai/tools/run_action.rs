@@ -8,7 +8,6 @@ use super::{Answer, Approval, Key, Proposal, Refusal, Reply, ToolError, Toolbox,
 use crate::action::run::RunInput;
 use crate::action::undo;
 use crate::ai::{Operation, ResourceScope, Scope};
-use crate::http::handlers::bulk_action_runs;
 use crate::http::precognition;
 use crate::panel::AnyPanel;
 use crate::panel::ai::OpenRun;
@@ -320,13 +319,12 @@ async fn undoable<U: PanelUser>(
             (RunResult::Ran(result), toast)
         }
         RunResult::Outcome(outcome) => {
-            let succeeded = bulk_action_runs::succeeded(&outcome);
-            let Some((undo, persistent)) =
-                bulk_action_runs::bulk_undo(panel, user, resource, &action.name, &succeeded).await?
+            let succeeded = outcome.succeeded_keys();
+            let Some((undo, persistent)) = undo::offer_bulk(panel, user, resource, &action.name, &succeeded).await?
             else {
                 return Ok((RunResult::Outcome(outcome), None));
             };
-            let summary = bulk_action_runs::summary(panel, &action.name, &action.label, &outcome);
+            let summary = outcome.summary(panel, &action.name, &action.label);
             let mut toast = summary.action(undo);
             if persistent {
                 toast = toast.persistent();

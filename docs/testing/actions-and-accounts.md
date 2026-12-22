@@ -16,7 +16,7 @@ An action changes your data with one click, so test what it changes and who may 
 
 This test ships an order, checks the message and the order, then tries to ship it again:
 
-::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_actions.rs#test-and-deploy/test-actions/1]{meta='title="tests/mark_as_shipped.rs"'}
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_actions/mod.rs#test-and-deploy/test-actions/1]{meta='title="tests/mark_as_shipped.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-actions/tests/mark_as_shipped_test.go#test-and-deploy/test-actions/1]{meta='title="tests/mark_as_shipped_test.go"'}
 
@@ -28,7 +28,7 @@ The second request must answer `403`, because a shipped order can't ship again.
 
 Compare a record that offers the action with one that doesn't:
 
-::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_actions.rs#test-and-deploy/test-actions/2]{meta='title="tests/mark_as_shipped.rs"'}
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_actions/mod.rs#test-and-deploy/test-actions/2]{meta='title="tests/mark_as_shipped.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-actions/tests/offers_test.go#test-and-deploy/test-actions/2]{meta='title="tests/offers_test.go"'}
 
@@ -47,7 +47,7 @@ Check the text of any button with :rust[`assert_action_has_label`, and its color
 
 Select a record that the action accepts and one that it skips. Check both, and the message that counts them:
 
-::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_actions.rs#test-and-deploy/test-actions/3]{meta='title="tests/mark_as_shipped.rs"'}
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_actions/mod.rs#test-and-deploy/test-actions/3]{meta='title="tests/mark_as_shipped.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-actions/tests/bulk_test.go#test-and-deploy/test-actions/3]{meta='title="tests/bulk_test.go"'}
 

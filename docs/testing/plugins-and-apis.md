@@ -16,7 +16,7 @@ A plugin, a script or an AI client reaches your panel in its own way. Halogen ha
 
 The first test to write for a plugin is one line long. It checks that the plugin fits the panel:
 
-::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions.rs#test-and-deploy/test-extensions/1]{meta='title="tests/stock_alerts_plugin.rs"'}
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions/mod.rs#test-and-deploy/test-extensions/1]{meta='title="tests/stock_alerts_plugin.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/tests/stock_alerts_test.go#test-and-deploy/test-extensions/1]{meta='title="tests/stock_alerts_test.go"'}
 
@@ -28,7 +28,7 @@ It starts a panel with the plugin and checks that its files were built for your 
 
 A plugin may need a certain panel, its settings or its tenants. Build this panel in the test:
 
-::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions.rs#test-and-deploy/test-extensions/2]{meta='title="tests/maintenance_banner.rs"'}
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions/mod.rs#test-and-deploy/test-extensions/2]{meta='title="tests/maintenance_banner.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/tests/suppliers_test.go#test-and-deploy/test-extensions/2]{meta='title="tests/suppliers_test.go"'}
 
@@ -60,7 +60,7 @@ If your plugin asks something of the user, such as who may publish, write a user
 
 Your [custom component](../customization/custom-components.md) has a schema file, which describes the values it receives. This test compares them:
 
-::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions.rs#test-and-deploy/test-extensions/4]{meta='title="tests/components.rs"'}
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions/mod.rs#test-and-deploy/test-extensions/4]{meta='title="tests/components.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/tests/components_test.go#test-and-deploy/test-extensions/4]{meta='title="tests/components_test.go"'}
 
@@ -70,7 +70,7 @@ Your [custom component](../customization/custom-components.md) has a schema file
 
 A resource may read its records from [a store that you write](../resources/custom-data-sources.md). Tell Halogen what your store holds:
 
-::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions.rs#test-and-deploy/test-extensions/6]{meta='title="tests/rate_cards.rs"'}
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions/mod.rs#test-and-deploy/test-extensions/6]{meta='title="tests/rate_cards.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/tests/rate_cards_test.go#test-and-deploy/test-extensions/6]{meta='title="tests/rate_cards_test.go"'}
 
@@ -82,7 +82,7 @@ Then pass this to :rust[`assert_store_conforms`]:go[`AssertStoreConforms`]. It l
 
 If you wrote a renderer, check the files that it ships:
 
-::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions.rs#test-and-deploy/test-extensions/7]{meta='title="tests/contract.rs"'}
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions/mod.rs#test-and-deploy/test-extensions/7]{meta='title="tests/contract.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/tests/renderer_test.go#test-and-deploy/test-extensions/7]{meta='title="tests/renderer_test.go"'}
 

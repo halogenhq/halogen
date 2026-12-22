@@ -43,6 +43,7 @@ yrs = "0.28.2"
 
 [workspace.lints.clippy]
 match_bool = "warn"
+self_named_module_files = "warn"
 
 # CI's builds: the dev profile without debug info, which keeps the workspace's test binaries within a hosted runner's
 # memory and disk.

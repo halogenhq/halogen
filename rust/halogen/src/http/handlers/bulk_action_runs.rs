@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use laravel::prelude::*;
@@ -8,17 +8,14 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use crate::action::run::RunInput;
-use crate::action::{
-    BulkOutcome, BulkReason, MAX_QUEUED_RECORDS, Outcome, QueuedRun, RecordOutcome, Selection, undo, version_text,
-};
+use crate::action::{BulkOutcome, MAX_QUEUED_RECORDS, QueuedRun, Selection, undo, version_text};
 use crate::broadcast::gathered;
 use crate::http::precognition::{self, Precognition};
-use crate::i18n::Label;
 use crate::macro_support::boxed;
 use crate::panel::AnyPanel;
 use crate::resource::pages::refuse_read_only;
 use crate::resource::{RunsOn, TableQuery};
-use crate::schema::{ActionItem, BuiltinActionName, Status};
+use crate::schema::{ActionItem, Status};
 use crate::tenancy::Segments;
 use crate::{ActionResult, Notification, NotificationAction, Panel, Resource};
 use crate::{PanelId, PanelUser};
@@ -146,7 +143,7 @@ async fn run<U: PanelUser>(
     }
     let actions = resource.actions();
     let outcome = gathered(actions.run_bulk_action(user, action, &keys, versions, RunInput::new(run.input))).await?;
-    let undo = bulk_undo(panel, user, &**resource, action, &succeeded(&outcome)).await?;
+    let undo = undo::offer_bulk(panel, user, &**resource, action, &outcome.succeeded_keys()).await?;
     bulk_response(
         panel,
         action,
@@ -155,35 +152,6 @@ async fn run<U: PanelUser>(
         undo,
         request.header("referer"),
     )
-}
-
-pub(crate) fn succeeded(outcome: &BulkOutcome) -> Vec<String> {
-    outcome
-        .records()
-        .iter()
-        .filter(|record| record.outcome == RecordOutcome::Succeeded)
-        .map(|record| record.key.clone())
-        .collect()
-}
-
-pub(crate) async fn bulk_undo<U: PanelUser>(
-    panel: &AnyPanel<U>,
-    user: &U,
-    resource: &dyn Resource<U>,
-    action: &str,
-    ran: &[String],
-) -> laravel::Result<Option<(NotificationAction, bool)>> {
-    let slug = resource.identity().slug();
-    Ok(if action == BuiltinActionName::Delete.as_str() {
-        undo::offer_restore(panel, user, resource, slug, ran)
-            .await?
-            .map(|action| (action, true))
-    } else {
-        let ran: BTreeSet<&str> = ran.iter().map(String::as_str).collect();
-        undo::offer(panel, user, resource, slug, |key| ran.contains(key))
-            .await?
-            .map(|action| (action, false))
-    })
 }
 
 pub(super) fn queued_response<U: PanelUser>(
@@ -239,88 +207,13 @@ pub(super) fn bulk_response<U: PanelUser>(
         .result
         .take()
         .unwrap_or_else(ActionResult::none)
-        .or_notify(|| summary(panel, action, label, &outcome));
+        .or_notify(|| outcome.summary(panel, action, label));
     match undo {
         Some((undo, true)) => result.with_undo_action(undo, panel),
         Some((undo, false)) => result.with_toast_action(undo, panel),
         None => result,
     }
     .respond(panel, referer)
-}
-
-const NAMED_RECORDS: usize = 3;
-
-pub(crate) fn summary<U: PanelUser>(
-    panel: &AnyPanel<U>,
-    action: &str,
-    label: &str,
-    outcome: &BulkOutcome,
-) -> Notification {
-    let (succeeded, unprocessed) = (outcome.succeeded(), outcome.unprocessed());
-    let title = match unprocessed {
-        0 => outcome.titles.success.as_ref(),
-        _ => outcome.titles.failure.as_ref(),
-    };
-    let message = match (action == BuiltinActionName::Delete.as_str(), unprocessed) {
-        _ if title.is_some() => title.map(Label::text).unwrap_or_default(),
-        (true, 0) => panel.trans("bulk_actions.deleted", &[("deleted", &succeeded)]),
-        (true, _) => panel.trans(
-            "bulk_actions.deleted_and_skipped",
-            &[("deleted", &succeeded), ("skipped", &unprocessed)],
-        ),
-        (false, 0) => panel.trans("bulk_actions.ran", &[("label", &label), ("count", &succeeded)]),
-        (false, _) => panel.trans(
-            "bulk_actions.ran_and_skipped",
-            &[("label", &label), ("count", &succeeded), ("skipped", &unprocessed)],
-        ),
-    };
-    let status = match (succeeded, unprocessed) {
-        (_, 0) => Status::Success,
-        (0, _) => Status::Danger,
-        _ => Status::Warning,
-    };
-    let reasons: Vec<String> = outcome
-        .reasons()
-        .iter()
-        .map(|group| {
-            let records = records(panel, group);
-            let key = match (group.outcome, group.reason.is_some()) {
-                (Outcome::Failed, false) => "bulk_actions.failed",
-                (Outcome::Failed, true) => "bulk_actions.failed_because",
-                (Outcome::NotAttempted, false) => "bulk_actions.not_attempted",
-                (Outcome::NotAttempted, true) => "bulk_actions.not_attempted_because",
-                (_, false) => "bulk_actions.skipped",
-                (_, true) => "bulk_actions.skipped_because",
-            };
-            // The message ends the sentence that a policy's denial is.
-            let reason = group.reason.as_deref().unwrap_or_default();
-            let reason = reason.strip_suffix('.').unwrap_or(reason);
-            panel.trans(key, &[("records", &records), ("reason", &reason)])
-        })
-        .collect();
-    let notification = Notification::new(message).status(status);
-    if reasons.is_empty() {
-        notification
-    } else {
-        notification.body(reasons.join(" "))
-    }
-}
-
-fn records<U: PanelUser>(panel: &AnyPanel<U>, group: &BulkReason) -> String {
-    if group.titles.len() as u64 != group.count {
-        return group.count.to_string();
-    }
-    let named = group
-        .titles
-        .iter()
-        .take(NAMED_RECORDS)
-        .cloned()
-        .collect::<Vec<_>>()
-        .join(", ");
-    match group.titles.len().checked_sub(NAMED_RECORDS) {
-        Some(more) if more > 0 => panel.trans("bulk_actions.records_and_more", &[("records", &named), ("more", &more)]),
-        _ => named,
-    }
 }
 
 #[cfg(test)]

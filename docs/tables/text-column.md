@@ -17,7 +17,7 @@ api:
 
 A text column shows a value from each record. For example, to show the order number, pass it to :rust[`TextColumn::new`]:go[`table.NewTextColumn`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/1]{meta='preview="A Number column with orders 10263, 10264 and 10265."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/1]{meta='preview="A Number column with orders 10263, 10264 and 10265."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/1]{meta='title="admin/columns.go"'}
 
@@ -29,7 +29,7 @@ See [columns](columns.md) for headings, visibility and links. You may also show 
 
 You may show another field below the value using :rust[`description`]:go[`Description`]. Here, the shipping country appears below the order number:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/9]{meta='preview="A Number column with each order number over its shipping country in muted text, such as 10263 over United States."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/9]{meta='preview="A Number column with each order number over its shipping country in muted text, such as 10263 over United States."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/9]{meta='title="admin/columns.go"'}
 
@@ -37,7 +37,7 @@ If a user can't see that field, Halogen leaves out the description.
 
 Sometimes the second line depends on several fields. You may pass a function to :rust[`description_with`]:go[`DescriptionFunc`]. It runs on the server for each record, like every function you pass to a column. In this example, the destination appears only after the order has shipped:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/28]{meta='preview="Order 10263 with Shipped to United States below it and 10264 without a second line."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/28]{meta='preview="Order 10263 with Shipped to United States below it and 10264 without a second line."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/28]{meta='title="admin/columns.go"'}
 
@@ -45,13 +45,13 @@ Sometimes the second line depends on several fields. You may pass a function to 
 
 You may put a number sign before each order number using :rust[`prefix`]:go[`Prefix`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/10]{meta='preview="A Number column with each order number after a # prefix: #10263, #10264 and #10265."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/10]{meta='preview="A Number column with each order number after a # prefix: #10263, #10264 and #10265."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/10]{meta='title="admin/columns.go"'}
 
 To put the unit after a quantity, use :rust[`suffix`]:go[`Suffix`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/11]{meta='preview="Aria Wireless Headphones with 25 units and Pulse Sport Earbuds with 64 units in the Stock column."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/11]{meta='preview="Aria Wireless Headphones with 25 units and Pulse Sport Earbuds with 64 units in the Stock column."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/11]{meta='title="admin/columns.go"'}
 
@@ -59,13 +59,13 @@ To put the unit after a quantity, use :rust[`suffix`]:go[`Suffix`]:
 
 By default, an empty cell shows a dash. You may explain why a date is missing using :rust[`placeholder`]:go[`Placeholder`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/12]{meta='preview="A Shipped at column with Nov 15, 2026, 4:05 PM for order 10263 and Not shipped in muted text for the others."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/12]{meta='preview="A Shipped at column with Nov 15, 2026, 4:05 PM for order 10263 and Not shipped in muted text for the others."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/12]{meta='title="admin/columns.go"'}
 
 A placeholder appears in muted text. If you want the column to format a fallback just like any other value, pass it to :rust[`default`]:go[`Default`] instead:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/13]{meta='preview="A Phone column with +1 415 555 0142 for the first customer and Not given for the second, who has none."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/13]{meta='preview="A Phone column with +1 415 555 0142 for the first customer and Not given for the second, who has none."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/13]{meta='title="admin/columns.go"'}
 
@@ -75,25 +75,25 @@ For example, a default of zero in a dollar column appears as **$0.00**. Neither 
 
 To put a badge around a value, use the :rust[`badge`]:go[`Badge`] method:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/24]{meta='preview="A Status column with active in a gray badge for both products."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/24]{meta='preview="A Status column with active in a gray badge for both products."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/24]{meta='title="admin/columns.go"'}
 
 By default, badges are gray. You may choose a color for the whole column using :rust[`color`]:go[`Color`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/25]{meta='preview="A Country column with United States and United Kingdom in blue badges."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/25]{meta='preview="A Country column with United States and United Kingdom in blue badges."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/25]{meta='title="admin/columns.go"'}
 
 If your team knows a value by another name, pass the stored value and its label to :rust[`labels`]:go[`Labels`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/27]{meta='preview="A Featured column reading Featured for the headphones and Not featured for the earbuds."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/27]{meta='preview="A Featured column reading Featured for the headphones and Not featured for the earbuds."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/27]{meta='title="admin/columns.go"'}
 
 You may also give each value its own color using :rust[`colors`]:go[`Colors`]. In this example, each status supplies both its label and its color:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/26]{meta='preview="A Status column of badges with the statuses’ labels and colors: Shipped in the primary color, Processing in blue and Pending in amber."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/26]{meta='preview="A Status column of badges with the statuses’ labels and colors: Shipped in the primary color, Processing in blue and Pending in amber."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/26]{meta='title="admin/columns.go"'}
 
@@ -103,7 +103,7 @@ The `EnumLabels` and `EnumColors` methods read the `Label` and `Color` methods o
 
 A value without a color uses the column's color. To choose a color from the whole record, use :rust[`color_with`]:go[`ColorFunc`]. In this example, zero appears in red and quantities from one to nine appear in amber:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/30]{meta='preview="Three products with a stock of 0 in red, 7 in amber and 64 in the usual text color."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/30]{meta='preview="Three products with a stock of 0 in red, 7 in amber and 64 in the usual text color."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/30]{meta='title="admin/columns.go"'}
 
@@ -111,13 +111,13 @@ A value without a color uses the column's color. To choose a color from the whol
 
 You may put an icon before each value using :rust[`icon`]:go[`Icon`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/21]{meta='preview="A Shipping country column with a map pin before United States, United Kingdom and France."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/21]{meta='preview="A Shipping country column with a map pin before United States, United Kingdom and France."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/21]{meta='title="admin/columns.go"'}
 
 If the icon depends on the record, return it from :rust[`icon_with`]:go[`IconFunc`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/31]{meta='preview="A truck beside shipped, a package beside processing and a clock beside pending."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/31]{meta='preview="A truck beside shipped, a package beside processing and a clock beside pending."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/31]{meta='title="admin/columns.go"'}
 
@@ -295,25 +295,25 @@ If the browser doesn't recognize a code, the cell shows the stored value.
 
 By default, text stays on one line. You may limit a note to its first 60 characters using :rust[`limit`]:go[`Limit`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/14]{meta='preview="A delivery note cut short after 60 characters and a shorter note shown in full."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/14]{meta='preview="A delivery note cut short after 60 characters and a shorter note shown in full."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/14]{meta='title="admin/columns.go"'}
 
 To stop at a word boundary, use :rust[`words`]:go[`Words`] instead. Hovering over shortened text shows the full value:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/15]{meta='preview="The first twelve words of a delivery note followed by an ellipsis."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/15]{meta='preview="The first twelve words of a delivery note followed by an ellipsis."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/15]{meta='title="admin/columns.go"'}
 
 If your team needs to read the whole note, let it continue onto another line using :rust[`wrap`]:go[`Wrap`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/16]{meta='preview="A Notes column with 10263’s delivery note wrapped over several lines, and dashes for the orders without notes."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/16]{meta='preview="A Notes column with 10263’s delivery note wrapped over several lines, and dashes for the orders without notes."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/16]{meta='title="admin/columns.go"'}
 
 To allow wrapping up to a certain number of lines, use :rust[`line_clamp`]:go[`LineClamp`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/17]{meta='preview="A Notes column with 10263’s delivery note cut after two lines with an ellipsis, and dashes for the orders without notes."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/17]{meta='preview="A Notes column with 10263’s delivery note cut after two lines with an ellipsis, and dashes for the orders without notes."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/17]{meta='title="admin/columns.go"'}
 
@@ -323,19 +323,19 @@ All three limits must be positive, and a cell may show up to 255 lines.
 
 The table uses small text by default. To fit a product code into less space, you may change its :rust[`size`]:go[`Size`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/18]{meta='preview="A Sku column with AUD-1001 and AUD-1002 in extra-small text."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/18]{meta='preview="A Sku column with AUD-1001 and AUD-1002 in extra-small text."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/18]{meta='title="admin/columns.go"'}
 
 Use :rust[`weight`]:go[`Weight`] to draw attention to the product name:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/19]{meta='preview="A Name column with Aria Wireless Headphones and Pulse Sport Earbuds in semibold type."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/19]{meta='preview="A Name column with Aria Wireless Headphones and Pulse Sport Earbuds in semibold type."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/19]{meta='title="admin/columns.go"'}
 
 If your team compares codes, a monospace font can help them spot a single different character. Choose one using :rust[`font_family`]:go[`FontFamily`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/20]{meta='preview="A Sku column with AUD-1001 and AUD-1002 in a monospace font."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/20]{meta='preview="A Sku column with AUD-1001 and AUD-1002 in a monospace font."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/20]{meta='title="admin/columns.go"'}
 
@@ -393,25 +393,25 @@ In both cases, the server keeps only the HTML allowed by the rich editor before 
 
 You may include a name in the table's [search](searching.md) using :rust[`searchable`]:go[`Searchable`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/5]{meta='preview="A Name column with Ethan Carter and Poppy Turner under a Search Name box."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/5]{meta='preview="A Name column with Ethan Carter and Poppy Turner under a Search Name box."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/5]{meta='title="admin/columns.go"'}
 
 By default, the search [ignores case and accents](searching.md#accents-and-capital-letters). If they distinguish one product code from another, use :rust[`without_search_folding`]:go[`WithoutSearchFolding`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/6]
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/6]
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/6]{meta='title="admin/columns.go"'}
 
 To give a column a search box of its own, use :rust[`searchable_individually`]:go[`SearchableIndividually`]. The column still takes part in the table's search:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/7]{meta='preview="An Email column with both customers’ addresses under the list’s search box and a Search Email box of its own."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/7]{meta='preview="An Email column with both customers’ addresses under the list’s search box and a Search Email box of its own."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/7]{meta='title="admin/columns.go"'}
 
 If you want to search a phone number only from its own box, add :rust[`without_global_search`]:go[`WithoutGlobalSearch`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/8]{meta='preview="A Phone column with +1 415 555 0142 and a dash, under a Search Phone box of its own and no list search."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/8]{meta='preview="A Phone column with +1 415 555 0142 and a dash, under a Search Phone box of its own and no list search."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/8]{meta='title="admin/columns.go"'}
 
@@ -419,7 +419,7 @@ If you want to search a phone number only from its own box, add :rust[`without_g
 
 By default, text sorts alphabetically, with upper and lower case together. To distinguish them when [sorting](columns.md#sorting-and-searching) a code, use :rust[`sort_collation`]:go[`SortCollation`] with binary collation:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/4]
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/4]
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/4]{meta='title="admin/columns.go"'}
 
@@ -427,7 +427,7 @@ By default, text sorts alphabetically, with upper and lower case together. To di
 
 Use :rust[`translatable`]:go[`Translatable`] to show a [translated field](../forms/translatable-fields.md) in the content language your team selects above the table:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/translated]{meta='preview="A Summary column with a Spanish translation and an English fallback marked en."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/translated]{meta='preview="A Summary column with a Spanish translation and an English fallback marked en."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/translated]{meta='title="admin/columns.go"'}
 
@@ -439,13 +439,13 @@ If you enable sorting, Halogen sorts by the selected language. A search checks b
 
 To explain what a total includes, you may give every cell the same :rust[`tooltip`]:go[`Tooltip`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/23]
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/23]
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/23]{meta='title="admin/columns.go"'}
 
 If the explanation varies by order, use :rust[`tooltip_with`]:go[`TooltipFunc`]. Here, an order without a note has no tooltip:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/29]
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/29]
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/29]{meta='title="admin/columns.go"'}
 
@@ -453,13 +453,13 @@ If the explanation varies by order, use :rust[`tooltip_with`]:go[`TooltipFunc`].
 
 The :rust[`copyable`]:go[`Copyable`] method puts a copy button beside the value. For example, your team may need a product code to look up a shipment:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/22]{meta='preview="A Sku column with AUD-1001 and AUD-1002, each followed by a copy button."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/22]{meta='preview="A Sku column with AUD-1001 and AUD-1002, each followed by a copy button."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/22]{meta='title="admin/columns.go"'}
 
 To let someone select the text without opening the record, use :rust[`without_click`]:go[`WithoutClick`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/33]
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/33]
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/33]{meta='title="admin/columns.go"'}
 
@@ -467,7 +467,7 @@ To let someone select the text without opening the record, use :rust[`without_cl
 
 The :rust[`action`]:go[`Action`] method lets a click on a cell run a [record action](../actions/index.md). Here, clicking the status lets a member of staff mark an order as shipped:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/32]
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/32]
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/32]{meta='title="admin/columns.go"'}
 

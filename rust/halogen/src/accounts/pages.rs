@@ -270,6 +270,18 @@ pub(crate) const REGISTRATION_PATH: &str = "/register";
 
 pub(crate) type AuthRoutes = fn(&mut Router);
 
+pub(crate) fn login_form<P: Login>(panel: &AnyPanel<P::User>) -> FormSpec {
+    P::form(Form::new().columns(1), LoginFields::new(panel)).into()
+}
+
+pub(crate) fn request_password_reset_form<Q: RequestPasswordReset>(panel: &AnyPanel<Q::User>) -> FormSpec {
+    Q::form(Form::new().columns(1), RequestPasswordResetFields::new(panel)).into()
+}
+
+pub(crate) fn reset_password_form<R: ResetPassword>(panel: &AnyPanel<R::User>) -> FormSpec {
+    R::form(Form::new().columns(1), ResetPasswordFields::new(panel)).into()
+}
+
 pub(crate) async fn validate<D: Input>(form: &FormSpec, write: Write) -> laravel::Result<(D, Map<String, Value>)> {
     if let Some(field) = form.fields().find(|field| field.is_unique() && !field.has_unique_in()) {
         return Err(laravel::Error::msg(format!(

@@ -13,10 +13,7 @@ use super::{form_action_runs, saved_views};
 use crate::cluster::{self, ClusterInfo, member_props};
 use crate::entries::InfolistAccess;
 use crate::errors::debug_detail;
-use crate::form::options::{icon_labels, item_option_labels};
-use crate::form::{
-    FieldAccess, download_urls, file_urls, hydrate_extra_inputs, item_search_result_labels, search_result_labels,
-};
+use crate::form::{FieldAccess, download_urls, file_urls, hydrate_extra_inputs};
 use crate::http::middleware::{deny_guest, note_denial};
 use crate::http::precognition::{self, Precognition};
 use crate::http::{memo, partial};
@@ -27,8 +24,9 @@ use crate::panel::AnyPanel;
 use crate::render_hook::{self, HookPage};
 use crate::resource::pages::{applied, offer_related, saved_toast, saved_url, summarizes, table_schema};
 use crate::resource::{
-    IndexRecords, Narrowing, PageAnswer, PageForm, PageHeader, PageReader, RecordLessPage, RecordOptions, SavedRecord,
-    Seen, TableQuery, Update, Write, WriteKind, key_segment, lens_items,
+    IndexRecords, Narrowing, PageAnswer, PageForm, PageHeader, PageReader, RecordLessPage, SavedRecord, Seen,
+    TableQuery, Update, Write, WriteKind, default_labels, guest_record_view, key_segment, lens_items,
+    member_record_view, option_labels, schema_form, value_icons,
 };
 use crate::resource_url::bracketed;
 use crate::schema::{self, IconNodes, Operation, PageComponent, Status};
@@ -904,111 +902,6 @@ pub(crate) async fn peek<U: PanelUser, I: PanelId>(
     }))
 }
 
-pub(crate) async fn member_record_view<U: PanelUser>(
-    panel: &AnyPanel<U>,
-    user: &U,
-    resource: &Arc<dyn Resource<U>>,
-    key: &str,
-) -> laravel::Result<schema::props::RecordView> {
-    if !resource.authorization().has_view_page() {
-        return Err(laravel::abort(404));
-    }
-    let related = panel.entry_resources(&**resource);
-    let seen = resource.reads().view_record(Some(user), key, &related).await?;
-    record_view_of(panel, Some(user), resource, key, &related, seen).await
-}
-
-// The View page's record as JSON: the infolist with its lazy sections, or else the form read-only.
-async fn record_view_of<U: PanelUser>(
-    panel: &AnyPanel<U>,
-    user: Option<&U>,
-    resource: &Arc<dyn Resource<U>>,
-    key: &str,
-    related: &[(&str, &dyn Resource<U>)],
-    mut seen: Seen<PageReader>,
-) -> laravel::Result<schema::props::RecordView> {
-    let (mut record, entry_urls) = (seen.take_values(), seen.take_entry_urls());
-    if user.is_some() {
-        hydrate_extra_inputs(&resource.schema().form_fields(), &mut record)?;
-    }
-    let mut view = schema::props::RecordView {
-        entry_urls,
-        ..schema::props::RecordView::default()
-    };
-    if seen.infolist().is_some() {
-        let sections = seen.lazy_sections().to_vec();
-        view.lazy_entries = all_lazy_entries(resource, user, key, sections, related).await?;
-    } else {
-        let labels = option_labels(panel, user, &**resource, &record, Operation::View).await?;
-        let fields = resource.schema().form_fields();
-        view.option_labels = Some(serde_json::from_value(Value::Object(labels))?);
-        view.file_urls = Some(file_urls(fields.iter().copied(), &record, seen.can_view()).await?);
-        view.download_urls = Some(download_urls(fields, &record, seen.can_view()).await?);
-    }
-    let nodes = value_icons(&**resource, &seen, &record);
-    view.record = serde_json::from_value(record)?;
-    let form = schema_form(&**resource, user, &seen).await?;
-    let answer = PageAnswer::of(&**resource, user, form, seen.infolist().cloned()).await?;
-    view.resource = drawn_schema(&**resource, &answer);
-    view.resource.icon_nodes.extend(nodes);
-    Ok(view)
-}
-
-// The drawings of the icons that the values of the infolist's icon entries name, when the page shows it.
-fn value_icons<U: PanelUser>(resource: &dyn Resource<U>, seen: &Seen<PageReader>, record: &Value) -> IconNodes {
-    let infolist = resource.schema().infolist().filter(|_| seen.infolist().is_some());
-    match (infolist, record.as_object()) {
-        (Some(infolist), Some(values)) => infolist.value_icons(values),
-        _ => IconNodes::new(),
-    }
-}
-
-// The form of a record page's schema: the one that shows the record, or beside a member's infolist, the resource's form
-// as the user sees it.
-async fn schema_form<U: PanelUser>(
-    resource: &dyn Resource<U>,
-    user: Option<&U>,
-    seen: &Seen<PageReader>,
-) -> laravel::Result<Option<PageForm>> {
-    match (seen.form(), user) {
-        (Some(form), _) => Ok(Some(form.clone())),
-        (None, Some(user)) => {
-            let access = resource.schema().form_access(user).await?;
-            Ok(Some(PageForm::Seen(Box::new(FieldAccess::clone(&access)))))
-        }
-        (None, None) => Ok(None),
-    }
-}
-
-// A guest reads the infolist, or else the form read-only, without the fields that a guest may not see.
-async fn guest_record_view<U: PanelUser>(
-    panel: &AnyPanel<U>,
-    resource: &Arc<dyn Resource<U>>,
-    key: &str,
-) -> laravel::Result<schema::props::RecordView> {
-    if !resource.authorization().has_view_page() {
-        return Err(laravel::abort(404));
-    }
-    let related = panel.entry_resources(&**resource);
-    let seen = resource.reads().view_record(None, key, &related).await?;
-    record_view_of(panel, None, resource, key, &related, seen).await
-}
-
-async fn all_lazy_entries<U: PanelUser>(
-    resource: &Arc<dyn Resource<U>>,
-    user: Option<&U>,
-    key: &str,
-    sections: Vec<String>,
-    related: &[(&str, &dyn Resource<U>)],
-) -> laravel::Result<Option<BTreeMap<String, schema::EntryStates>>> {
-    let mut lazy_entries = BTreeMap::new();
-    for section in sections {
-        let entries = resource.reads().lazy_entries(user, key, &section, related).await?;
-        lazy_entries.insert(section, entries);
-    }
-    Ok((!lazy_entries.is_empty()).then_some(lazy_entries))
-}
-
 pub(crate) async fn edit<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -1256,14 +1149,7 @@ async fn member_answer<U: PanelUser>(
 pub(super) fn schema_prop<U: PanelUser>(resource: &Arc<dyn Resource<U>>, answer: PageAnswer) -> laravel::Result<Prop> {
     let key = answer.key(&**resource)?;
     let resource = Arc::clone(resource);
-    Ok(inertia::lazy(async move || drawn_schema(&*resource, &answer)).once_as(key))
-}
-
-// The drawings follow from the schema, so its key leaves them out.
-fn drawn_schema<U: PanelUser>(resource: &dyn Resource<U>, answer: &PageAnswer) -> schema::Resource {
-    let mut schema = answer.schema(resource);
-    schema.icon_nodes = icon_nodes::of(&schema);
-    schema
+    Ok(inertia::lazy(async move || answer.drawn_schema(&*resource)).once_as(key))
 }
 
 // Read on each visit, so that a related record created, renamed or deleted since shows, and so that the options
@@ -1290,113 +1176,6 @@ fn filters_prop<U: PanelUser>(
         offer_related(&panel, &user, &*resource, &mut table).await?;
         Ok::<_, laravel::Error>(table.filters)
     })
-}
-
-pub(super) async fn option_labels<U: PanelUser>(
-    panel: &AnyPanel<U>,
-    user: Option<&U>,
-    resource: &dyn Resource<U>,
-    record: &Value,
-    operation: Operation,
-) -> laravel::Result<Map<String, Value>> {
-    let mut labels = Map::new();
-    let fields = resource.schema().form_fields();
-    for (name, _) in resource.schema().relationships() {
-        // A field that the user may not see has no value in the record.
-        let Some(value) = record.get(name) else {
-            continue;
-        };
-        // A form may declare the column twice, such as a hidden field that fills it on create beside the select that
-        // shows it on edit.
-        if !fields
-            .iter()
-            .any(|field| field.name() == name && !field.is_hidden_on(operation))
-        {
-            continue;
-        }
-        let Some(related) = panel.related(user, resource, name).await? else {
-            continue;
-        };
-        // A `#[belongs_to_many]` field's value is a list of keys, which gets a list of options.
-        let keys = match value {
-            Value::Array(keys) => keys.as_slice(),
-            value => std::slice::from_ref(value),
-        };
-        let mut options = resource
-            .reads()
-            .relationship_options_for(user, name, related, keys)
-            .await?
-            .into_iter()
-            .flatten();
-        if value.is_array() {
-            let options = options.map(serde_json::to_value).collect::<Result<Vec<_>, _>>()?;
-            if !options.is_empty() {
-                labels.insert(name.to_owned(), Value::Array(options));
-            }
-        } else if let Some(option) = options.next() {
-            labels.insert(name.to_owned(), Value::String(option.label));
-        }
-    }
-    let values = record.as_object();
-    for field in fields.iter().filter(|field| !field.is_hidden_on(operation)) {
-        let (Some(values), Some(_)) = (values, field.morph()) else {
-            continue;
-        };
-        let (Some(options), Some(key)) = (
-            field.record_options_in(values),
-            values.get(field.name()).filter(|key| !key.is_null()),
-        ) else {
-            continue;
-        };
-        let chosen = chosen_options(panel, user, options, std::slice::from_ref(key)).await?;
-        if let Some(option) = chosen.into_iter().flatten().next() {
-            labels.insert(field.name().to_owned(), Value::String(option.label));
-        }
-    }
-    for field in &fields {
-        if let Some(value) = record.get(field.name())
-            && let Some(label) = search_result_labels(field, value).await?
-        {
-            labels.insert(field.name().to_owned(), label);
-        }
-    }
-    if let Some(record) = record.as_object() {
-        labels.extend(item_search_result_labels(resource.schema().form_fields(), record).await?);
-        for (path, options) in item_option_labels(Some(panel), user, resource.schema().form_fields(), record).await? {
-            labels.insert(path, serde_json::to_value(options)?);
-        }
-        for (path, nodes) in icon_labels(fields, record) {
-            labels.insert(path, serde_json::to_value(nodes)?);
-        }
-    }
-    Ok(labels)
-}
-
-// `None` when the panel lets the user see none of the records' resource.
-async fn chosen_options<U: PanelUser>(
-    panel: &AnyPanel<U>,
-    user: Option<&U>,
-    options: &RecordOptions,
-    keys: &[Value],
-) -> laravel::Result<Option<Vec<schema::SelectOption>>> {
-    let Some(related) = options.model().and_then(|model| panel.resource_of(model)) else {
-        return Ok(None);
-    };
-    if !related.authorization().can_view_any(user).await? {
-        return Ok(None);
-    }
-    let found = related.reads().record_options_for(user, options, keys).await?;
-    Ok(Some(found.into_iter().flatten().collect()))
-}
-
-pub(super) async fn default_labels<U: PanelUser>(
-    panel: &AnyPanel<U>,
-    user: &U,
-    resource: &dyn Resource<U>,
-    access: &FieldAccess,
-) -> laravel::Result<Map<String, Value>> {
-    let defaults = Value::Object(access.defaults());
-    option_labels(panel, Some(user), resource, &defaults, Operation::Create).await
 }
 
 #[laravel::query]

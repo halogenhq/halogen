@@ -17,7 +17,7 @@ api:
 
 A tags input lets your team type several short values into one field. Each value becomes a tag:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/1]{meta='title="src/admin/resources/customers.rs" preview="A Tags input holding the tags wholesale and vip."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/1]{meta='title="src/admin/resources/customers.rs" preview="A Tags input holding the tags wholesale and vip."'}
 
 ::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/1]{meta='title="admin/customers.go"'}
 
@@ -33,7 +33,7 @@ Like every field, a tags input has methods for its [label, help and required mar
 
 If you already keep the tags in a text column, you may join them with a separator. :rust[Pass it to `TagsInput::separated`:]:go[Pass it to `form.NewSeparatedTagsInput`:]
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/3]{meta='title="src/admin/resources/products.rs" preview="A Keywords input holding over-ear, noise cancelling, bluetooth and travel."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/3]{meta='title="src/admin/resources/products.rs" preview="A Keywords input holding over-ear, noise cancelling, bluetooth and travel."'}
 
 ::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/3]{meta='title="admin/products.go"'}
 
@@ -45,7 +45,7 @@ Typing the separator also adds a tag. This means a tag can't contain it. If your
 
 You may offer the tags your team uses most with the :rust[`suggestions`]:go[`Suggestions`] method:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/suggestions]{meta='title="src/admin/resources/customers.rs" preview="An open Tags input suggesting wholesale, vip and press."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/suggestions]{meta='title="src/admin/resources/customers.rs" preview="An open Tags input suggesting wholesale, vip and press."'}
 
 ::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/suggestions]{meta='title="admin/customers.go"'}
 
@@ -55,7 +55,7 @@ The input still accepts any other tag.
 
 You may start the create page with some tags using the :rust[`default`]:go[`Default`] method:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/default]{meta='title="src/admin/resources/customers.rs" preview="A Tags input that starts with wholesale."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/default]{meta='title="src/admin/resources/customers.rs" preview="A Tags input that starts with wholesale."'}
 
 ::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/default]{meta='title="admin/customers.go"'}
 
@@ -65,7 +65,7 @@ If the tags depend on who is creating the record, pass a function to :rust[`defa
 
 Some people separate tags with a comma or a space. You may let those keys add a tag using :rust[`split_keys`]:go[`SplitKeys`]:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/4]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/4]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/4]{meta='title="admin/customers.go"'}
 
@@ -75,13 +75,13 @@ You may choose from a comma, a semicolon, a space and Tab. Enter always works. I
 
 You may show some text before each tag using :rust[`tag_prefix`]:go[`TagPrefix`]:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/5]{meta='title="src/admin/resources/customers.rs" preview="The tags wholesale and vip, each with a hash before it."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/5]{meta='title="src/admin/resources/customers.rs" preview="The tags wholesale and vip, each with a hash before it."'}
 
 ::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/5]{meta='title="admin/customers.go"'}
 
 To show text after each tag, use :rust[`tag_suffix`]:go[`TagSuffix`]:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/6]{meta='title="src/admin/resources/customers.rs" preview="The tags wholesale and vip, each followed by the word customer."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/6]{meta='title="src/admin/resources/customers.rs" preview="The tags wholesale and vip, each followed by the word customer."'}
 
 ::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/6]{meta='title="admin/customers.go"'}
 
@@ -89,7 +89,7 @@ This text is only for display. The saved tag is still `wholesale`.
 
 By default, the tags are gray. You may give them another color using the :rust[`color`]:go[`Color`] method:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/7]{meta='title="src/admin/resources/customers.rs" preview="The tags wholesale and vip in light blue."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/7]{meta='title="src/admin/resources/customers.rs" preview="The tags wholesale and vip in light blue."'}
 
 ::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/7]{meta='title="admin/customers.go"'}
 
@@ -99,7 +99,7 @@ By default, the tags are gray. You may give them another color using the :rust[`
 
 You may set how many tags the field needs and how many it takes:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/limits]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/limits]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/limits]{meta='title="admin/customers.go"'}
 
@@ -109,7 +109,7 @@ Once the field holds as many tags as :rust[`max_items`]:go[`MaxItems`] allows, t
 
 The :rust[`tag_rules`]:go[`TagRules`] method takes validation rules and checks every tag with them. These tags may only have letters, numbers, dashes and underscores, up to 20 characters:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/8]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/8]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/8]{meta='title="admin/customers.go"'}
 
@@ -117,7 +117,7 @@ The :rust[`tag_rules`]:go[`TagRules`] method takes validation rules and checks e
 
 As a safeguard, the server refuses more than 500 tags in one field. You may change this number using :rust[`max_items_for_processing`]:go[`MaxItemsForProcessing`]:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/processing]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/processing]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/processing]{meta='title="admin/customers.go"'}
 
@@ -125,7 +125,7 @@ As a safeguard, the server refuses more than 500 tags in one field. You may chan
 
 If people type characters you don't want to save, you may remove them using :rust[`strip_characters`]:go[`StripCharacters`]. Here `#vip` is saved as `vip`:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/11]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/11]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/11]{meta='title="admin/customers.go"'}
 
@@ -135,7 +135,7 @@ The input trims the spaces around each tag that the user types. By default, the 
 
 Tags are saved in the order they appear. You may let your team change that order using the :rust[`reorderable`]:go[`Reorderable`] method, which adds a handle to each tag:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/9]{meta='title="src/admin/resources/customers.rs" preview="The tags wholesale and vip, each with a handle to drag it by."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/9]{meta='title="src/admin/resources/customers.rs" preview="The tags wholesale and vip, each with a handle to drag it by."'}
 
 ::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/9]{meta='title="admin/customers.go"'}
 
@@ -143,7 +143,7 @@ The handles also work from the keyboard. Press Space to pick up a tag, move it w
 
 If you also want buttons that move a tag back or forward, use :rust[`reorderable_with_buttons`]:go[`ReorderableWithButtons`]. You don't need to call both methods:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/10]{meta='title="src/admin/resources/customers.rs" preview="The tags wholesale and vip, each with a handle and two arrow buttons."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/10]{meta='title="src/admin/resources/customers.rs" preview="The tags wholesale and vip, each with a handle and two arrow buttons."'}
 
 ::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/10]{meta='title="admin/customers.go"'}
 
