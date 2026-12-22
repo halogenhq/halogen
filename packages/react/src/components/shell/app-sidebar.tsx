@@ -92,8 +92,8 @@ export const AppSidebar = memo(function AppSidebar() {
     const collapsible = panel.sidebar?.collapsible ?? 'icon';
     const content = (
         <>
-            <SidebarHeader className={cn(overPage && 'pe-10')}>
-                <SidebarMenu>
+            <SidebarHeader>
+                <SidebarMenu className={cn(overPage && 'pe-8')}>
                     <SidebarMenuItem>
                         <SidebarMenuButton
                             size="lg"
@@ -127,12 +127,12 @@ export const AppSidebar = memo(function AppSidebar() {
                     </Suspense>
                 )}
             </SidebarHeader>
-            <SidebarContent>
+            <SidebarContent className="scroll-fade-b">
                 <RenderHook hook="sidebarNavStart" />
                 <NavMain />
                 <RenderHook hook="sidebarNavEnd" />
             </SidebarContent>
-            <SidebarFooter>
+            <SidebarFooter className="empty:hidden">
                 <DatabaseNotificationsTrigger placement="sidebar" />
                 <RenderHook hook="userMenuBefore" />
                 <NavUser placement="sidebar" />
