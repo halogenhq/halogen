@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"reflect"
 	"slices"
 
 	"go.laravel.com/auth"
@@ -194,10 +195,19 @@ func (rp *RecordPage[D, M, U]) URL(ctx context.Context, record *M) (string, erro
 	if !ok {
 		return "", errors.New("halogen: a URL of the panel is in the panel of the request it serves, and the context carries none")
 	}
+	var named *resource
 	for _, resource := range panel.resources {
 		if slices.Contains(resource.recordPages(), rp.engine) {
-			return resource.recordPageURL(ctx, record, rp.engine.slug)
+			named = resource
+			break
 		}
+		// A page built again for its URL is known by its model and its slug.
+		if named == nil && resource.modelType() == reflect.TypeFor[M]() && slices.ContainsFunc(resource.recordPages(), func(page *recordPage) bool { return page.slug == rp.engine.slug }) {
+			named = resource
+		}
+	}
+	if named != nil {
+		return named.recordPageURL(ctx, record, rp.engine.slug)
 	}
 
 	return "", fmt.Errorf("halogen: the %s record page is on no resource of the panel: list it in a resource's RecordSubNavigation", rp.engine.slug)
