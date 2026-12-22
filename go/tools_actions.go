@@ -354,6 +354,9 @@ func (b *toolbox) runPanelAction(r *web.Request, asked runArguments, approved ap
 	if !b.caller.grant.Allows(ai.ScopeActions, "") {
 		return toolReply{}, &missingScope{ai.ResourceScope{Scope: ai.ScopeActions}}
 	}
+	if err := opened.subscribed(r); err != nil {
+		return toolReply{}, err
+	}
 	confirmed := !confirmsRun(opened.action) && !b.asksEveryWrite
 	if !confirmed {
 		var err error

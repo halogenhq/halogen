@@ -698,8 +698,24 @@ func (p *panel) panelRun(name string) (panelRun, bool) {
 	return panelRun{}, false
 }
 
+// subscribed refuses the action whose page, or else the panel, needs a subscription that the tenant lacks.
+func (o panelRun) subscribed(ctx context.Context) error {
+	var own *bool
+	if o.page != nil {
+		own = subscriptionOf(o.page)
+	}
+	if !o.panel.requiresSubscription(own) {
+		return nil
+	}
+
+	return o.panel.unsubscribed(ctx)
+}
+
 // shows asks whether the user may run the action, whatever password it asks for.
 func (o panelRun) shows(r *web.Request) error {
+	if err := o.subscribed(r); err != nil {
+		return err
+	}
 	if o.page != nil {
 		if err := o.page.allows(r); err != nil {
 			return err

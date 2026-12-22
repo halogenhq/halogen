@@ -199,6 +199,9 @@ func (p *panel) apiPanelAction(r *web.Request, name string) *web.Response {
 	if !ok {
 		return web.Abort(http.StatusNotFound)
 	}
+	if err := opened.subscribed(r); err != nil {
+		return web.Fail(err)
+	}
 	body, err := requestObject(r)
 	if err != nil {
 		return web.Fail(err)
