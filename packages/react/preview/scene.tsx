@@ -233,8 +233,12 @@ function enabledButton(name: string) {
     );
 }
 
+// How long the page that embeds the frame has to give it the height that it asks for.
+const FRAME_WAIT = 400;
+
 // Opens the field's list as the keyboard does, or presses the named buttons in order, each once it has drawn. The box
-// grows to hold the popup, which sits over the page rather than in its flow, and the scene counts as loading until then.
+// reserves room under its content first, as a popup without room under its control opens above it. It then fits the
+// popup, which sits over the page rather than in its flow. The scene counts as loading until then.
 function Opened({ field, press = [], children }: { field?: string; press?: string[]; children: ReactNode }) {
     const box = useRef<HTMLDivElement>(null);
     const [height, setHeight] = useState(0);
@@ -251,6 +255,7 @@ function Opened({ field, press = [], children }: { field?: string; press?: strin
             const room = popup.ariaModal === 'true' ? bottom : control.getBoundingClientRect().bottom + POPUP_ROOM;
             // A shorter frame shortens a long popup, so the box never shrinks.
             setHeight((height) => Math.max(height, Math.min(bottom, room) - top));
+            setOpened(true);
         });
         const look = () => {
             if (field && !control) {
@@ -278,19 +283,29 @@ function Opened({ field, press = [], children }: { field?: string; press?: strin
             if (!last?.childElementCount) return;
             popup = last.closest<HTMLElement>('[data-slot$="-content"]') ?? last;
             resizes.observe(popup);
-            setOpened(true);
         };
         const changes = new MutationObserver(look);
-        changes.observe(document.body, { attributeFilter: ['disabled'], childList: true, subtree: true });
-        look();
+        const begin = () => {
+            clearTimeout(waiting);
+            removeEventListener('resize', grown);
+            changes.observe(document.body, { attributeFilter: ['disabled'], childList: true, subtree: true });
+            look();
+        };
+        const grown = () => {
+            if (innerHeight >= document.documentElement.getBoundingClientRect().height) begin();
+        };
+        const waiting = setTimeout(begin, FRAME_WAIT);
+        addEventListener('resize', grown);
         return () => {
+            clearTimeout(waiting);
+            removeEventListener('resize', grown);
             changes.disconnect();
             resizes.disconnect();
         };
     });
     useEffect(() => start(), []);
     return (
-        <div ref={box} style={{ minHeight: height }}>
+        <div ref={box} style={{ minHeight: height, paddingBottom: opened ? undefined : POPUP_ROOM }}>
             {children}
             {!opened && <Loading />}
         </div>
