@@ -6844,8 +6844,8 @@ export interface RecordVersions {
 }
 /**
  * The values of a table's summaries, by column name and then by the summarizer's kind: a sum, an
- * average or a count as a number, or as text for a `Decimal` or a whole number past what a
- * JavaScript number holds, and a range as its `min` and `max`. A summary of no values is `null`. A
+ * average or a count as a number, or as text for a `Decimal`, whose average has the sum's scale with a tie
+ * rounded away from zero, or a whole number past what a JavaScript number holds, and a range as its `min` and `max`. A summary of no values is `null`. A
  * count of an `IconColumn`'s icons carries each value's count under `icons` beside its own.
  *
  * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema

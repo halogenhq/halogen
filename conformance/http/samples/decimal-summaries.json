@@ -1,0 +1,110 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The total of an order is a decimal, which the list sums up and averages exactly: the sum of 10.10 and 10.15 is 20.25, and their average, at the scale of the sum with the tie rounded away from zero, 10.13. Both read as text, as the records' totals do. A segment compares it with a number too.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/orders",
+                "inertia": true,
+                "from": "/admin/orders/create",
+                "json": {
+                    "customer_id": 1,
+                    "total": "10.10",
+                    "shipping_country": "Iceland",
+                    "placed_at": "2026-01-05T09:00:00Z",
+                    "shipping_method": "standard",
+                    "gift_wrap": false,
+                    "notes": null,
+                    "deliver_after": null,
+                    "status": "pending",
+                    "shipped_at": null
+                }
+            },
+            "response": {
+                "status": 302
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/orders",
+                "inertia": true,
+                "from": "/admin/orders/create",
+                "json": {
+                    "customer_id": 1,
+                    "total": "10.15",
+                    "shipping_country": "Iceland",
+                    "placed_at": "2026-01-05T09:00:00Z",
+                    "shipping_method": "standard",
+                    "gift_wrap": false,
+                    "notes": null,
+                    "deliver_after": null,
+                    "status": "pending",
+                    "shipped_at": null
+                }
+            },
+            "response": {
+                "status": 302
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/orders",
+                "query": {
+                    "filter[builder][0][constraint]": "shipping_country",
+                    "filter[builder][0][operator]": "equals",
+                    "filter[builder][0][value]": "Iceland"
+                },
+                "partial": {
+                    "component": "Halogen/Resources/Index",
+                    "only": [
+                        "allSummaries"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "allSummaries": {
+                        "number": {
+                            "count": 2
+                        },
+                        "total": {
+                            "sum": "20.25",
+                            "average": "10.13"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/orders",
+                "query": {
+                    "filter[builder][0][constraint]": "shipping_country",
+                    "filter[builder][0][operator]": "equals",
+                    "filter[builder][0][value]": "Iceland",
+                    "filter[builder][1][constraint]": "total",
+                    "filter[builder][1][operator]": "is_min",
+                    "filter[builder][1][value]": "10.15"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "total": 1,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}
