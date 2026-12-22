@@ -66,18 +66,9 @@ func LightOnly() *halogen.Panel[models.User] {
 	//#region panels/branding/light-only
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
-		WithoutDarkMode()
-	//#endregion panels/branding/light-only
-}
-
-// WithoutSwitcher is the panel of the without-theme-switcher sample.
-func WithoutSwitcher() *halogen.Panel[models.User] {
-	//#region panels/branding/without-theme-switcher
-	return halogen.NewPanel("admin", policies.ViewPanel).
-		Renderer(react.New()).
-		DefaultThemeMode(schema.ThemeModeSystem).
+		DefaultThemeMode(schema.ThemeModeLight).
 		WithoutThemeSwitcher()
-	//#endregion panels/branding/without-theme-switcher
+	//#endregion panels/branding/light-only
 }
 
 // Marked is the panel of the environment-indicator sample.

@@ -128,13 +128,6 @@ func (t *TagsInput) MaxItemsForProcessing(count int) *TagsInput {
 	return t
 }
 
-// WithoutMaxItemsForProcessing reads a request however many tags it holds.
-func (t *TagsInput) WithoutMaxItemsForProcessing() *TagsInput {
-	t.processing = 0
-
-	return t
-}
-
 // TagRules adds Laravel Go's validation rules, which run on each tag:
 //
 //	form.NewTagsInput(&p.Tags).TagRules(rule.Max(20))
@@ -184,9 +177,7 @@ func (t *TagsInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 		problems = append(problems, fmt.Errorf("the %s tags input collects a list, which its column, of type %s, can't hold: use a list column, such as a db.JSON[[]string], or NewSeparatedTagsInput", column.Column, column.Type))
 	}
 	var own []validation.Rule
-	if t.processing > 0 {
-		own = append(own, itemsCap{max: t.processing})
-	}
+	own = append(own, itemsCap{max: t.processing})
 	own = append(own, rule.List)
 	if t.minItems > 0 {
 		own = append(own, rule.Min(t.minItems))

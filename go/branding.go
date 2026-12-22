@@ -95,23 +95,6 @@ func (p *Panel[U]) DefaultThemeMode(mode schema.ThemeMode) *Panel[U] {
 	return p
 }
 
-// WithoutDarkMode shows every page light, without the user menu's theme
-// choice.
-func (p *Panel[U]) WithoutDarkMode() *Panel[U] {
-	p.engine.checks.sets("DefaultThemeMode")
-	p.engine.look.defaultMode, p.engine.look.withoutSwitcher = schema.ThemeModeLight, true
-
-	return p
-}
-
-// ForceDarkMode shows every page dark, without the user menu's theme choice.
-func (p *Panel[U]) ForceDarkMode() *Panel[U] {
-	p.engine.checks.sets("DefaultThemeMode")
-	p.engine.look.defaultMode, p.engine.look.withoutSwitcher = schema.ThemeModeDark, true
-
-	return p
-}
-
 // WithoutThemeSwitcher leaves the theme choice out of the user menu, so that
 // every page has the DefaultThemeMode, whatever a user chose before.
 func (p *Panel[U]) WithoutThemeSwitcher() *Panel[U] {

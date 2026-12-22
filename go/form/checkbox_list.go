@@ -302,14 +302,6 @@ func (c *CheckboxList) MaxItemsForProcessing(count int) *CheckboxList {
 	return c
 }
 
-// WithoutMaxItemsForProcessing reads a request however many options it
-// checks.
-func (c *CheckboxList) WithoutMaxItemsForProcessing() *CheckboxList {
-	c.processing = 0
-
-	return c
-}
-
 // Default sets the values the create page starts with, a list of the
 // options, which a create also writes when the request leaves the field
 // out.
@@ -356,9 +348,7 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 	offered := choices{options: fixed}
 	problems = append(problems, offered.check(column.Column, column.Type, map[string]map[string]bool{"description": keysOf(c.descriptions.words)})...)
 	var own []validation.Rule
-	if c.processing > 0 {
-		own = append(own, itemsCap{max: c.processing})
-	}
+	own = append(own, itemsCap{max: c.processing})
 	own = append(own, rule.List)
 	if c.minItems > 0 {
 		own = append(own, rule.Min(c.minItems))

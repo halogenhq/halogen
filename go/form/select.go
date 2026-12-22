@@ -364,14 +364,6 @@ func (s *Select) MaxItemsForProcessing(count int) *Select {
 	return s
 }
 
-// WithoutMaxItemsForProcessing reads a request however many options it
-// chooses.
-func (s *Select) WithoutMaxItemsForProcessing() *Select {
-	s.processing = 0
-
-	return s
-}
-
 // CreateOptionForm lets the user create a record to choose in a modal,
 // through the form of the related model's resource in the panel, under its
 // policy, validation and hooks, for a user whom that resource lets list and
@@ -954,10 +946,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	var own []validation.Rule
 	switch {
 	case multiple:
-		if s.processing > 0 {
-			own = append(own, itemsCap{max: s.processing})
-		}
-		own = append(own, rule.List)
+		own = append(own, itemsCap{max: s.processing}, rule.List)
 		if s.minItems > 0 {
 			own = append(own, rule.Min(s.minItems))
 		}

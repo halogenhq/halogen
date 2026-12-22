@@ -582,7 +582,7 @@ impl<M, V: FormValue, R> Select<M, V, R> {
         field.set_json_schema(V::json_schema);
         if V::LIST {
             field.set_default(Value::Array(Vec::new()));
-            field.set_max_items_for_processing(Some(MAX_ITEMS_FOR_PROCESSING));
+            field.set_max_items_for_processing(MAX_ITEMS_FOR_PROCESSING);
         }
         let mut spec = SelectSpec {
             field,
@@ -692,16 +692,7 @@ impl<M, V: FormValue, R> Select<M, V, R> {
     where
         V: List,
     {
-        self.spec.field.set_max_items_for_processing(Some(items));
-        self
-    }
-
-    /// Processes every option that a multiple select's input holds, however many there are.
-    pub fn without_max_items_for_processing(mut self) -> Self
-    where
-        V: List,
-    {
-        self.spec.field.set_max_items_for_processing(None);
+        self.spec.field.set_max_items_for_processing(items);
         self
     }
 }

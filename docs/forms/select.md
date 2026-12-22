@@ -187,8 +187,6 @@ To protect your server, Halogen refuses a request that selects more than 500 opt
 
 ::include[../../go/examples/shop/docs/forms/select/admin/customer_forms.go#forms/select/max-items-for-processing]{meta='title="admin/customers.go"'}
 
-If your list can really be larger than that, you may remove the limit using :rust[`without_max_items_for_processing`]:go[`WithoutMaxItemsForProcessing`].
-
 ## Setting a default option
 
 You may select an option in advance on the create page using the :rust[`default`]:go[`Default`] method:
@@ -323,7 +321,7 @@ This table lists every method on this page. A select also has the [methods that 
 | Code lists | `only`, `preferred` | `Only`, `Preferred` | Restrict accepted codes or put favourites first. |
 | List column | `multiple`, `min_items`, `max_items` | `Multiple`, `MinItems`, `MaxItems` | Declare multiple selection explicitly and bound the count. |
 | Order | `reorderable` | `Reorderable` | Save the order the user chooses. |
-| Request limit | `max_items_for_processing`, `without_max_items_for_processing` | `MaxItemsForProcessing`, `WithoutMaxItemsForProcessing` | Change or remove the 500-value processing limit. |
+| Request limit | `max_items_for_processing` | `MaxItemsForProcessing` | Change the 500-value processing limit. |
 | Repeater | `distinct_sibling_options` | `DistinctSiblingOptions` | Disable choices taken by siblings and reject duplicates. |
 | Search | `searchable`, `search_debounce` | `Searchable`, `SearchDebounce` | Filter labels or set the delay before a search. |
 | Details | `descriptions`, `icons` | `Descriptions`, `Icons` | Explain or illustrate choices. |

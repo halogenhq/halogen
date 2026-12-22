@@ -141,14 +141,6 @@ func (e *RepeatableEntry) MaxItemsForProcessing(items int) *RepeatableEntry {
 	return e
 }
 
-// WithoutMaxItemsForProcessing shows every item, however many the record
-// has.
-func (e *RepeatableEntry) WithoutMaxItemsForProcessing() *RepeatableEntry {
-	e.maxItems = 0
-
-	return e
-}
-
 func (e *RepeatableEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.Component, func(ctx context.Context) (map[string]any, error), error) {
 	b, err := e.bindItems(probe, place)
 	if err != nil && b.entry.Name == "" {
@@ -232,7 +224,7 @@ func (e *RepeatableEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (s
 		if err != nil {
 			return nil, err
 		}
-		if maxItems > 0 && len(list) > maxItems {
+		if len(list) > maxItems {
 			return nil, web.Errorf(http.StatusRequestEntityTooLarge, "The %s entry processes at most %d items.", name, maxItems)
 		}
 		denied, err := deniedEntries(ctx, items.Entries)

@@ -88,13 +88,6 @@ func (b *Builder) MaxItemsForProcessing(count int) *Builder {
 	return b
 }
 
-// WithoutMaxItemsForProcessing reads every block that a save sends.
-func (b *Builder) WithoutMaxItemsForProcessing() *Builder {
-	b.processing = 0
-
-	return b
-}
-
 // AddActionLabel sets the label of the button that adds a block.
 func (b *Builder) AddActionLabel[T i18n.Words](label T) *Builder {
 	var key *i18n.Label

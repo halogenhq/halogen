@@ -65,7 +65,7 @@ pub struct Builder<M, E> {
 struct BuilderSpec {
     field: Field,
     blocks: Vec<BlockForm>,
-    max_items_for_processing: Option<usize>,
+    max_items_for_processing: usize,
     min_items: Option<u32>,
     max_items: Option<u32>,
     add_action_label: Option<Label>,
@@ -132,7 +132,7 @@ impl<M, E: Blocks> Builder<M, E> {
             spec: BuilderSpec {
                 field,
                 blocks: Vec::new(),
-                max_items_for_processing: Some(MAX_ITEMS_FOR_PROCESSING),
+                max_items_for_processing: MAX_ITEMS_FOR_PROCESSING,
                 min_items: None,
                 max_items: None,
                 add_action_label: None,
@@ -227,14 +227,7 @@ impl<M, E> Builder<M, E> {
 
     /// Sets how many blocks the field processes, rather than [`MAX_ITEMS_FOR_PROCESSING`].
     pub fn max_items_for_processing(mut self, items: usize) -> Self {
-        self.spec.max_items_for_processing = Some(items);
-        self.spec.settle_items();
-        self
-    }
-
-    /// Processes every block, however many there are.
-    pub fn without_max_items_for_processing(mut self) -> Self {
-        self.spec.max_items_for_processing = None;
+        self.spec.max_items_for_processing = items;
         self.spec.settle_items();
         self
     }
@@ -1012,9 +1005,6 @@ mod tests {
         let form = Form::<Post>::new().components((content().max_items_for_processing(1),));
         let record = json!({ "content": [heading("A"), heading("B")] });
         assert_eq!(form.spec.format_states(record).unwrap_err().status().as_u16(), 413);
-
-        let form = Form::<Post>::new().components((content().without_max_items_for_processing(),));
-        assert!(validate(&form, json!({ "content": vec![heading("A"); 600] })).is_ok());
     }
 
     #[test]

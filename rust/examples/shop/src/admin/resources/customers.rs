@@ -149,7 +149,6 @@ impl halogen::ResourceHooks for CustomerResource {
                     TextEntry::new(Address::city),
                     TextEntry::new(Address::country),
                 ))
-                .without_max_items_for_processing()
                 .column_span_full(),
         ))
     }

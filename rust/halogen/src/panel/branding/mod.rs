@@ -242,23 +242,6 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self
     }
 
-    /// Shows every page light, without the user menu's theme choice, as Filament's `darkMode(false)`.
-    pub fn without_dark_mode(mut self) -> Self {
-        self.branding.theme.default_mode = ThemeMode::Light;
-        self.branding.theme.has_switcher = false;
-        self.checks.sets("default_theme_mode");
-        self
-    }
-
-    /// Shows every page dark, without the user menu's theme choice, as Filament's
-    /// `darkMode(isForced: true)`.
-    pub fn force_dark_mode(mut self) -> Self {
-        self.branding.theme.default_mode = ThemeMode::Dark;
-        self.branding.theme.has_switcher = false;
-        self.checks.sets("default_theme_mode");
-        self
-    }
-
     /// Leaves the theme choice out of the user menu, so that every page has the
     /// [`default_theme_mode`](Self::default_theme_mode), whatever a user chose before.
     pub fn without_theme_switcher(mut self) -> Self {

@@ -44,7 +44,7 @@ func TestAMultipleSelectRefusesMoreItemsThanItProcesses(t *testing.T) {
 		"a list column without Multiple": {func(i *issue) *form.Select {
 			return form.NewSelect(&i.Channels).MaxItems(2).MaxItemsForProcessing(2).Options(form.Option("email", "Email"))
 		}, 3, true},
-		"no cap": {func(i *issue) *form.Select { return channels(i).WithoutMaxItemsForProcessing() }, 501, false},
+		"a raised cap": {func(i *issue) *form.Select { return channels(i).MaxItemsForProcessing(600) }, 501, false},
 		"a single choice": {func(i *issue) *form.Select {
 			return form.NewSelect(&i.Status).MaxItemsForProcessing(2).Options(form.Option("sent", "Sent"))
 		}, 3, false},

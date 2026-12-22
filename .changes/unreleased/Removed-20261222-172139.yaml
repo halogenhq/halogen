@@ -1,0 +1,3 @@
+kind: Removed
+body: '`without_dark_mode`, `force_dark_mode` and `without_max_items_for_processing` (`WithoutDarkMode`, `ForceDarkMode` and `WithoutMaxItemsForProcessing` in Go). Set `default_theme_mode` with `without_theme_switcher`, and a higher `max_items_for_processing`.'
+time: 2026-12-22T17:21:39.339644+07:00

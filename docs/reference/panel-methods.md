@@ -217,8 +217,7 @@ These methods give the panel your own look:
 | [Fonts](../panels/appearance.md#changing-the-fonts) | `font`, `mono_font`, `serif_font` | `Font`, `MonoFont`, `SerifFont` | Use other fonts. |
 | [Spacing](../panels/appearance.md#changing-the-spacing) | `density` | `Density` | Fit more on the screen. |
 | [First mode](../panels/appearance.md#light-and-dark-mode) | `default_theme_mode` | `DefaultThemeMode` | Start in light or dark mode. |
-| [One mode](../panels/appearance.md#light-and-dark-mode) | `without_dark_mode`, `force_dark_mode` | `WithoutDarkMode`, `ForceDarkMode` | Keep the panel light, or dark. |
-| [No choice](../panels/appearance.md#light-and-dark-mode) | `without_theme_switcher` | `WithoutThemeSwitcher` | Hide the choice of mode from the user menu. |
+| [No choice](../panels/appearance.md#light-and-dark-mode) | `without_theme_switcher` | `WithoutThemeSwitcher` | Take the choice of mode out of the user menu, for a panel in one mode. |
 | [Environment](../panels/appearance.md#mark-the-environment) | `environment_indicator`, `environment_indicator_with` | `EnvironmentIndicator`, `EnvironmentIndicatorFunc` | Show that this isn't production. |
 | [Icons](../panels/appearance.md#changing-icons) | `icons` | `Icons` | Replace the panel's own icons. |
 | [Icon sets](../panels/appearance.md#icon-sets) | `icon_set` | `IconSet` | Add drawings of your own. |

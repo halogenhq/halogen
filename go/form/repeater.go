@@ -116,11 +116,7 @@ type list struct {
 }
 
 func (l list) listRules() []validation.Rule {
-	var own []validation.Rule
-	if l.processing > 0 {
-		own = append(own, itemsCap{max: l.processing})
-	}
-	own = append(own, rule.List)
+	own := []validation.Rule{itemsCap{max: l.processing}, rule.List}
 	if l.minItems > 0 {
 		own = append(own, rule.Min(l.minItems))
 	}
@@ -262,13 +258,6 @@ func (r *Repeater) MaxItems(count int) *Repeater {
 // with more fails with a 413 before any item is read.
 func (r *Repeater) MaxItemsForProcessing(count int) *Repeater {
 	r.processing = count
-
-	return r
-}
-
-// WithoutMaxItemsForProcessing reads every item that a save sends.
-func (r *Repeater) WithoutMaxItemsForProcessing() *Repeater {
-	r.processing = 0
 
 	return r
 }

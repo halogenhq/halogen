@@ -185,8 +185,6 @@ By default, a list may hold 500 items when a record is opened or saved. With mor
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/processing]{meta='title="admin/customers.go"'}
 
-To remove the limit, call :rust[`without_max_items_for_processing`]:go[`WithoutMaxItemsForProcessing`].
-
 ## Requiring different values
 
 You may ask that no two items hold the same value using the :rust[`distinct`]:go[`Distinct`] rule on a field. On a toggle, it lets one item at most be on:
@@ -362,7 +360,7 @@ A repeater also has the [methods fields share](fields.md).
 | Copy | `cloneable` | `Cloneable` | Copy an item. |
 | Default | `default_items` | `DefaultItems` | Start a new record with a few items. |
 | Count | `min_items`, `max_items` | `MinItems`, `MaxItems` | Limit the number of items. |
-| Processing | `max_items_for_processing`, `without_max_items_for_processing` | `MaxItemsForProcessing`, `WithoutMaxItemsForProcessing` | Limit the items that the server reads. |
+| Processing | `max_items_for_processing` | `MaxItemsForProcessing` | Limit the items that the server reads. |
 | Different values | `distinct` on a field | `Distinct` on a field | Refuse a value that another item has. |
 | Order | `reorderable_with_buttons`, `without_reordering` | `ReorderableWithButtons`, `WithoutReordering` | Add buttons to move items, or keep them in place. |
 | Folding | `collapsible`, `collapsed` | `Collapsible`, `Collapsed` | Fold the cards. |

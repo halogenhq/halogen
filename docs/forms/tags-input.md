@@ -115,8 +115,6 @@ As a safeguard, the server refuses more than 500 tags in one field. You may chan
 
 ::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/processing]{meta='title="admin/customers.go"'}
 
-To remove the check, use :rust[`without_max_items_for_processing`]:go[`WithoutMaxItemsForProcessing`].
-
 ## Cleaning the tags
 
 If people type characters you don't want to save, you may remove them using :rust[`strip_characters`]:go[`StripCharacters`]. Here `#vip` is saved as `vip`:
@@ -157,7 +155,7 @@ A tags input also has the [methods fields share](fields.md).
 | Color | `color` | `Color` | Color the tags. |
 | Count | `min_items`, `max_items` | `MinItems`, `MaxItems` | Limit the number of tags. |
 | Rules | `tag_rules` | `TagRules` | Check each tag. |
-| Request limit | `max_items_for_processing`, `without_max_items_for_processing` | `MaxItemsForProcessing`, `WithoutMaxItemsForProcessing` | Change or remove the limit of 500. |
+| Request limit | `max_items_for_processing` | `MaxItemsForProcessing` | Change the limit of 500. |
 | Cleaning | `strip_characters`, `trim`, `without_trim` | `StripCharacters`, `Trim`, `WithoutTrim` | Remove characters or surrounding spaces. |
 | Order | `reorderable`, `reorderable_with_buttons` | `Reorderable`, `ReorderableWithButtons` | Move the tags. |
 | Initial value | None | `Default`, `DefaultFunc` | Prefill the create page. |

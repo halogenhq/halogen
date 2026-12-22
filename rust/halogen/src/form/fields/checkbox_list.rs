@@ -128,7 +128,7 @@ impl<M, V: FormValue> CheckboxList<M, V> {
     fn with_field(mut field: Field) -> Self {
         field.set_json_schema(V::json_schema);
         field.set_default(Value::Array(Vec::new()));
-        field.set_max_items_for_processing(Some(MAX_ITEMS_FOR_PROCESSING));
+        field.set_max_items_for_processing(MAX_ITEMS_FOR_PROCESSING);
         let mut spec = CheckboxListSpec {
             field,
             options: Vec::new(),
@@ -386,13 +386,7 @@ impl<M, V> CheckboxList<M, V> {
     /// Sets how many values the input may hold, rather than [`MAX_ITEMS_FOR_PROCESSING`]: a write
     /// that sends more is a `422` on the field before anything reads them.
     pub fn max_items_for_processing(mut self, items: usize) -> Self {
-        self.spec.field.set_max_items_for_processing(Some(items));
-        self
-    }
-
-    /// Processes every value that the input holds, however many there are.
-    pub fn without_max_items_for_processing(mut self) -> Self {
-        self.spec.field.set_max_items_for_processing(None);
+        self.spec.field.set_max_items_for_processing(items);
         self
     }
 }
@@ -848,12 +842,6 @@ mod tests {
         assert_eq!(error.status().as_u16(), 422);
         assert_eq!(error.to_string(), "The tags field has more than 500 items.");
         assert!(write(tags().max_items_for_processing(2), 3).is_err());
-        assert!(
-            write(
-                tags().max_items_for_processing(2).without_max_items_for_processing(),
-                600
-            )
-            .is_ok()
-        );
+        assert!(write(tags().max_items_for_processing(600), 600).is_ok());
     }
 }

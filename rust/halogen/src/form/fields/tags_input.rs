@@ -110,7 +110,7 @@ impl<M> TagsInput<M> {
     }
 
     fn with_field(mut field: Field, separator: Option<String>) -> Self {
-        field.set_max_items_for_processing(Some(MAX_ITEMS_FOR_PROCESSING));
+        field.set_max_items_for_processing(MAX_ITEMS_FOR_PROCESSING);
         Self {
             spec: TagsInputSpec {
                 field,
@@ -200,13 +200,7 @@ impl<M> TagsInput<M> {
     /// Sets how many tags the input may hold, rather than [`MAX_ITEMS_FOR_PROCESSING`]: a write that
     /// sends more is a `422` on the field before anything reads them.
     pub fn max_items_for_processing(mut self, items: usize) -> Self {
-        self.spec.field.set_max_items_for_processing(Some(items));
-        self
-    }
-
-    /// Processes every tag that the input holds, however many there are.
-    pub fn without_max_items_for_processing(mut self) -> Self {
-        self.spec.field.set_max_items_for_processing(None);
+        self.spec.field.set_max_items_for_processing(items);
         self
     }
 
@@ -341,13 +335,6 @@ mod tests {
         let error = write(TagsInput::separated(Post::BODY, ","), MAX_ITEMS_FOR_PROCESSING + 1).unwrap_err();
         assert_eq!(error.status().as_u16(), 422);
         assert!(write(TagsInput::separated(Post::BODY, ",").max_items_for_processing(1), 2).is_err());
-        assert!(
-            write(
-                TagsInput::separated(Post::BODY, ",").without_max_items_for_processing(),
-                MAX_ITEMS_FOR_PROCESSING + 1
-            )
-            .is_ok()
-        );
     }
 
     #[test]

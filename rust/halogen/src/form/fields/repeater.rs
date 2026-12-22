@@ -86,7 +86,7 @@ pub struct Repeater<M, I> {
 pub(super) struct RepeaterSpec {
     pub(super) field: Field,
     form: Arc<FormSpec>,
-    max_items_for_processing: Option<usize>,
+    max_items_for_processing: usize,
     min_items: Option<u32>,
     default_items: Option<u32>,
     max_items: Option<u32>,
@@ -176,7 +176,7 @@ impl<M, I: 'static> Repeater<M, I> {
             spec: RepeaterSpec {
                 field,
                 form: Arc::new(Form::<I>::new().columns(1).into()),
-                max_items_for_processing: Some(MAX_ITEMS_FOR_PROCESSING),
+                max_items_for_processing: MAX_ITEMS_FOR_PROCESSING,
                 min_items: None,
                 default_items: None,
                 max_items: None,
@@ -342,14 +342,7 @@ impl<M, I: 'static> Repeater<M, I> {
 
     /// Sets how many items the field processes, rather than [`MAX_ITEMS_FOR_PROCESSING`].
     pub fn max_items_for_processing(mut self, items: usize) -> Self {
-        self.spec.max_items_for_processing = Some(items);
-        self.spec.settle_items();
-        self
-    }
-
-    /// Processes every item, however many there are.
-    pub fn without_max_items_for_processing(mut self) -> Self {
-        self.spec.max_items_for_processing = None;
+        self.spec.max_items_for_processing = items;
         self.spec.settle_items();
         self
     }
@@ -466,12 +459,12 @@ impl RepeaterSpec {
     pub(super) fn settle_items(&mut self) {
         let has_many = self.relation.clone().map(|relation| HasMany {
             is_deletable: !self.without_deleting,
-            max_items_for_processing: self.max_items_for_processing,
+            max_items_for_processing: Some(self.max_items_for_processing),
             ..HasMany::of(relation, &self.form)
         });
         self.field.set_items(Items {
             form: Arc::new(ItemsOf(self.form.clone())),
-            max_items_for_processing: self.max_items_for_processing,
+            max_items_for_processing: Some(self.max_items_for_processing),
             has_many,
         });
     }
@@ -749,10 +742,10 @@ pub(crate) struct ItemAt<'a> {
 }
 
 impl Items {
-    pub(super) fn new(form: Arc<dyn ItemForm>, max_items_for_processing: Option<usize>) -> Self {
+    pub(super) fn new(form: Arc<dyn ItemForm>, max_items_for_processing: usize) -> Self {
         Self {
             form,
-            max_items_for_processing,
+            max_items_for_processing: Some(max_items_for_processing),
             has_many: None,
         }
     }
@@ -1555,9 +1548,6 @@ mod tests {
             413,
             "nor does the edit page load them"
         );
-
-        let form = Form::<Post>::new().components((members().without_max_items_for_processing(),));
-        assert!(validate(&form, json!({ "members": vec![member("Ann"); 600] })).is_ok());
     }
 
     #[test]

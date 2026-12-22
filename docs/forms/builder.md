@@ -139,8 +139,6 @@ By default, a list may hold 500 blocks when a record is opened or saved. With mo
 
 ::include[../../go/examples/shop/docs/forms/repeater/builder/admin/categories.go#forms/repeater/builder-processing]{meta='title="admin/categories.go"'}
 
-To remove the limit, call :rust[`without_max_items_for_processing`]:go[`WithoutMaxItemsForProcessing`].
-
 ## Adding blocks
 
 You may change the text of the add button using :rust[`add_action_label`]:go[`AddActionLabel`] and its place using :rust[`add_action_alignment`]:go[`AddActionAlignment`]. The :rust[`add_between`]:go[`AddBetween`] method adds a button between every two blocks:
@@ -192,7 +190,7 @@ A builder also has the [methods fields share](fields.md).
 | Groups | `group` on the block | `Group` on the block | Put blocks under a heading in the menu. |
 | Search | `searchable` | `Searchable` | Search the menu. |
 | Count | `min_items`, `max_items` | `MinItems`, `MaxItems` | Limit the list, or one kind of block. |
-| Processing | `max_items_for_processing`, `without_max_items_for_processing` | `MaxItemsForProcessing`, `WithoutMaxItemsForProcessing` | Limit the blocks that the server reads. |
+| Processing | `max_items_for_processing` | `MaxItemsForProcessing` | Limit the blocks that the server reads. |
 | Add button | `add_action_label`, `add_action_alignment` | `AddActionLabel`, `AddActionAlignment` | Change the button's text and place. |
 | Insert | `add_between` | `AddBetween` | Add a block between two others. |
 | Copy | `cloneable` | `Cloneable` | Copy a block. |
