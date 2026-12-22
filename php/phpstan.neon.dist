@@ -5,6 +5,8 @@ parameters:
     level: max
     parseModelCastsMethod: true
     paths:
+        - react/src
+        - react/tests
         - src
         - tests
     excludePaths:

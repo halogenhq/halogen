@@ -3,11 +3,13 @@
     <testsuites>
         <testsuite name="halogen">
             <directory>tests</directory>
+            <directory>react/tests</directory>
         </testsuite>
     </testsuites>
     <source>
         <include>
             <directory>src</directory>
+            <directory>react/src</directory>
         </include>
     </source>
 </phpunit>
