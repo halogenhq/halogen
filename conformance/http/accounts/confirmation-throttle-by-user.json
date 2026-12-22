@@ -1,0 +1,406 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A user has twenty answers on the confirm page in ten minutes from all networks together, beside the five a minute from each, and the next waits, right or wrong.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "ip": "2001:db8:0:1::1",
+                "json": {
+                    "recovery_code": "wrong"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "recovery_code": ["This recovery code is invalid or has been used."]
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "ip": "2001:db8:0:1::1",
+                "json": {
+                    "recovery_code": "wrong"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "recovery_code": ["This recovery code is invalid or has been used."]
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "ip": "2001:db8:0:1::1",
+                "json": {
+                    "recovery_code": "wrong"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "recovery_code": ["This recovery code is invalid or has been used."]
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "ip": "2001:db8:0:1::1",
+                "json": {
+                    "recovery_code": "wrong"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "recovery_code": ["This recovery code is invalid or has been used."]
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "ip": "2001:db8:0:2::1",
+                "json": {
+                    "recovery_code": "wrong"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "recovery_code": ["This recovery code is invalid or has been used."]
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "ip": "2001:db8:0:2::1",
+                "json": {
+                    "recovery_code": "wrong"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "recovery_code": ["This recovery code is invalid or has been used."]
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "ip": "2001:db8:0:2::1",
+                "json": {
+                    "recovery_code": "wrong"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "recovery_code": ["This recovery code is invalid or has been used."]
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "ip": "2001:db8:0:2::1",
+                "json": {
+                    "recovery_code": "wrong"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "recovery_code": ["This recovery code is invalid or has been used."]
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "ip": "2001:db8:0:3::1",
+                "json": {
+                    "recovery_code": "wrong"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "recovery_code": ["This recovery code is invalid or has been used."]
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "ip": "2001:db8:0:3::1",
+                "json": {
+                    "recovery_code": "wrong"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "recovery_code": ["This recovery code is invalid or has been used."]
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "ip": "2001:db8:0:3::1",
+                "json": {
+                    "recovery_code": "wrong"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "recovery_code": ["This recovery code is invalid or has been used."]
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "ip": "2001:db8:0:3::1",
+                "json": {
+                    "recovery_code": "wrong"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "recovery_code": ["This recovery code is invalid or has been used."]
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "ip": "2001:db8:0:4::1",
+                "json": {
+                    "recovery_code": "wrong"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "recovery_code": ["This recovery code is invalid or has been used."]
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "ip": "2001:db8:0:4::1",
+                "json": {
+                    "recovery_code": "wrong"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "recovery_code": ["This recovery code is invalid or has been used."]
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "ip": "2001:db8:0:4::1",
+                "json": {
+                    "recovery_code": "wrong"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "recovery_code": ["This recovery code is invalid or has been used."]
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "ip": "2001:db8:0:4::1",
+                "json": {
+                    "recovery_code": "wrong"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "recovery_code": ["This recovery code is invalid or has been used."]
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "ip": "2001:db8:0:5::1",
+                "json": {
+                    "recovery_code": "wrong"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "recovery_code": ["This recovery code is invalid or has been used."]
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "ip": "2001:db8:0:5::1",
+                "json": {
+                    "recovery_code": "wrong"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "recovery_code": ["This recovery code is invalid or has been used."]
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "ip": "2001:db8:0:5::1",
+                "json": {
+                    "recovery_code": "wrong"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "recovery_code": ["This recovery code is invalid or has been used."]
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "ip": "2001:db8:0:5::1",
+                "json": {
+                    "recovery_code": "wrong"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "recovery_code": ["This recovery code is invalid or has been used."]
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "ip": "2001:db8:0:6::1",
+                "json": {
+                    "recovery_code": "forgeadmin-singlecode"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "recovery_code": ["$any"]
+                    }
+                }
+            }
+        }
+    ]
+}

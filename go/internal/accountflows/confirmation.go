@@ -3,6 +3,7 @@ package accountflows
 import (
 	"cmp"
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"path"
@@ -262,6 +263,9 @@ func (a *Accounts) confirm(r *web.Request) *web.Response {
 	if err := r.ValidateInto(&answer); err != nil {
 		return web.Fail(err)
 	}
+// What a user answers from every network together.
+var confirmationsByUser = rate.Per(20, 10*time.Minute)
+
 	panel := a.services.Path
 	user := a.users.Current(r)
 	enabled := a.enabled(user)
@@ -290,6 +294,10 @@ func (a *Accounts) confirm(r *web.Request) *web.Response {
 		switch field {
 		case "password":
 			valid = answer.Password != "" && auth.CheckPassword(r, answer.Password)
+	anywhere := "halogen.password_confirmation.user:" + panel + "|" + auth.ID(r)
+	if _, err := rate.Attempt(r, anywhere, confirmationsByUser); err != nil {
+		return a.rateError(r, field, err)
+	}
 		case "recovery_code":
 			valid, err = a.services.Factors.SpendRecoveryCode(r, user, recovery)
 		default:
@@ -308,7 +316,7 @@ func (a *Accounts) confirm(r *web.Request) *web.Response {
 		dispatch(r, accounts.PasswordConfirmationFailed{Panel: panel, Actor: auth.ID(r), IP: r.IP()})
 		return web.Invalid(field, a.services.Trans(r, key, nil))
 	}
-	if err := rate.Clear(r, own); err != nil {
+	if err := errors.Join(rate.Clear(r, own), rate.Clear(r, anywhere)); err != nil {
 		return web.Fail(err)
 	}
 	r.Session().Put(accountsession.ConfirmedKey, accountsession.Confirmed{User: auth.ID(r), At: date.Now(r)})
