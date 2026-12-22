@@ -1,160 +1,251 @@
 ---
 title: Exporting
-description: Export matching or selected records and import mapped rows with validation, queue workers and resumable writes.
+description: Let your team download the records of a list as a CSV file, an Excel workbook or a format of your own.
 type: how-to
 related:
-  - resources/pages
-  - resources/relation-managers
-  - test-and-deploy/workers
-  - test-and-deploy/test-resources
+  - resources/importing
+  - resources/listing-records
+  - panels/notifications
+  - production/queues-and-files
+filament: Exporter
 ---
 
-Exports read the scoped list, and imports write mapped values through the resource's form.
+## Introduction
 
-## Exports
+An export downloads the records of a list as a file. It follows the search, filters and sort that your team has on the screen, so they get the records they see.
 
-::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exports/1]{meta='title="src/admin/resources/products.rs"'}
+Add :rust[`export`]:go[`Export`] to a resource to show an **Export** button above its list:
+
+::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exports/1]{meta='title="src/admin/resources/products.rs" preview="The Export dialog over the products, with a checkbox for each column."'}
 
 ::include[../../go/examples/shop/docs/resources/exports/offer/products.go#resources/exports/1]{meta='title="admin/products.go"'}
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Declaration | `export`, `columns` | `Export`, `export.New` | Offer the export and choose its columns. |
-| Data | `ExportColumn::new`, `relationship` | `NewColumn`, `NewRelationshipColumn` | Read a model or related value. |
-| Aggregates | `count`, `sum`, `avg` | `NewCountColumn`, `NewSumColumn`, `NewAvgColumn` | Summarize related records. |
-| Value | `state_with`, `state_with_options` | `StateFunc`, `StateOptionsFunc` | Calculate a cell from the record. |
-| Formatting | `format_with`, `format_with_options` | `FormatFunc`, `FormatOptionsFunc` | Format each value, optionally using the user's choices. |
-| Presentation | `label`, `prefix`, `suffix`, `separator`, `limit` | `Label`, `Prefix`, `Suffix`, `Separator`, `Limit` | Set the header, affixes, list separator and character limit. |
-| Selection | `without_default_selection` | `WithoutDefaultSelection` | Start with no columns selected. |
-| Dialog | `options` | `Options` | Collect and validate export settings. |
-| Files | `formats` | `Formats` | Offer formats in order, with the first selected. |
-| Streaming | `max_rows`, `timeout` | `MaxRows`, `Timeout` | Queue above 50,000 rows by default. Stop a stream after five minutes by default. |
-| Queue | `queued`, `file_disk` | `Queued`, `FileDisk` | Always queue or select a disk for stored files. |
+By default, the file has the table's columns, except images. A dialog lets your team leave some out before they download it. A column with :rust[`toggleable_hidden_by_default`]:go[`ToggleableHiddenByDefault`] starts unchecked. If a user hides another column in the table, it stays checked in the dialog.
 
-Generate a starting point with `laravel make:halogen-exporter Product`. Use `--generate` for additional model columns or `--xlsx` for workbook output. Columns follow declaration order. The table's :rust[`visible_for`]:go[`VisibleFor`] restrictions apply.
+If you [choose the list's header buttons](listing-records.md) yourself, add the export button to them using :rust[`add_export`]:go[`NewExportAction`].
+
+### Generating an export
+
+The `make:halogen-exporter` command writes an export with columns from a model:
+
+```sh
+laravel make:halogen-exporter Product --generate
+```
+
+:::rust
+The `--generate` option adds the model's columns that the table doesn't show. Without it, the export has the table's columns alone. Add `--xlsx` to write an Excel workbook in place of a CSV.
+:::
+
+:::go
+The `--generate` option adds the model's columns. Without it, the export has the table's columns alone. Add `--xlsx` to offer an Excel workbook beside the CSV.
+:::
+
+## Adding and changing columns
+
+The table may not have everything your team needs in a file. You may add columns using :rust[`columns`]:go[`export.New`]. If a column has the name of a table column, it replaces that one:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exports/2]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/exports/columns/products.go#resources/exports/2]{meta='title="admin/products.go"'}
 
-:::warning
-Use :rust[`without_formula_injection_protection`]:go[`WithoutFormulaInjectionProtection`] only for trusted values. Spreadsheet software can interpret text as a formula.
+The table's columns come first, and the added ones follow in this order. Each takes a value from the record or, with :rust[`ExportColumn::relationship`]:go[`NewRelationshipColumn`], from a related record. These methods change how the value looks:
+
+- :rust[`label`]:go[`Label`] sets the header.
+- :rust[`prefix`]:go[`Prefix`] and :rust[`suffix`]:go[`Suffix`] add text around the value.
+- :rust[`limit`]:go[`Limit`] shortens a long text and ends it with `...`.
+
+If a table column is hidden from some users with :rust[`visible_for`]:go[`VisibleFor`], those users can't export it either. A [translatable field](../panels/languages.md) becomes one column per language.
+
+### Calculating a value
+
+You may write a value that no column holds using :rust[`state_with`]:go[`StateFunc`]. The function receives the record. If a value is a list, such as a product's tags, :rust[`separator`]:go[`Separator`] sets the text between its items:
+
+::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exporting/state]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/resources/exports/columns/customers.go#resources/exporting/state]{meta='title="admin/products.go"'}
+
+By default, the items are separated by a comma and a space.
+
+To change only the text of a value, use :rust[`format_with`]:go[`FormatFunc`]. It receives the value in place of the record, and runs once for each item of a list.
+
+### Counting and adding up related records
+
+A file may summarize a relationship. Use :rust[`ExportColumn::count`]:go[`NewCountColumn`] to write the number of related records. Use :rust[`ExportColumn::sum`]:go[`NewSumColumn`] or :rust[`ExportColumn::avg`]:go[`NewAvgColumn`] for the total or the average of one of their columns:
+
+::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exporting/aggregates]{meta='title="src/admin/resources/customers.rs"'}
+
+::include[../../go/examples/shop/docs/resources/exports/columns/customers.go#resources/exporting/aggregates]{meta='title="admin/customers.go"'}
+
+:::go
+The model needs a field for each result, tagged `model:"count"`, `model:"sum=orders.total"` or `model:"avg=orders.total"`.
 :::
 
-### Collect export options
+### Starting with no columns checked
 
-Pass a discount from the dialog to the price formatter.
+A long list of columns is slow to clear by hand. If your team usually needs only a few, start with none checked using :rust[`without_default_selection`]:go[`WithoutDefaultSelection`]:
 
-::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exports/9]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exporting/selection]{meta='title="src/admin/resources/products.rs" preview="The Export dialog over the products, with every column unchecked."'}
+
+::include[../../go/examples/shop/docs/resources/exports/columns/customers.go#resources/exporting/selection]{meta='title="admin/products.go"'}
+
+### Allowing formulas
+
+A spreadsheet runs a cell that starts with `=`, `+`, `-` or `@` as a formula. A customer could type one into their name and have it run on your team's computer. To prevent that, Halogen puts a single quote before such text in a CSV. It does the same for text that starts with a tab or a line break. A signed number such as `-5` stays as it is.
+
+If a column only holds text that you control, turn this off using :rust[`without_formula_injection_protection`]:go[`WithoutFormulaInjectionProtection`]:
+
+::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exporting/formulas]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/resources/exports/columns/customers.go#resources/exporting/formulas]{meta='title="admin/products.go"'}
+
+:::warning
+Keep the protection on every column that a customer or a member of your team can fill in.
+:::
+
+## Asking for options
+
+You may ask your team a question in the dialog and use the answer in the file. For example, a wholesale price list takes a discount off each price.
+
+Declare the answers as a struct and pass their fields to :rust[`options`]:go[`Options`]. Then read them in :rust[`format_with_options` or `state_with_options`]:go[`StateOptionsFunc` or `FormatOptionsFunc`]:
+
+::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exports/9]{meta='title="src/admin/resources/products.rs" preview="The Export dialog with a Discount field under the columns."'}
 
 ::include[../../go/examples/shop/docs/resources/exports/options/products.go#resources/exports/9]{meta='title="admin/products.go"'}
 
-### Offer workbook output
+The fields are validated before the export starts. They can't include a file upload.
 
-CSV streams by default. Workbooks always queue. :rust[Enable the `xlsx` feature for workbook support.]:go[Use `xlsx.Workbook` from `halogenhq.dev/halogen/export/xlsx`.]
+## Choosing the format
 
-::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exports/3]{meta='title="src/admin/resources/products.rs"'}
+By default, the file is a CSV that Excel can open. You may offer several formats using :rust[`formats`]:go[`Formats`]. The dialog then asks for one and starts with the first:
+
+::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exports/3]{meta='title="src/admin/resources/products.rs" preview="The Export dialog with a choice between Excel and CSV."'}
 
 ::include[../../go/examples/shop/docs/resources/exports/workbook/products.go#resources/exports/3]{meta='title="admin/products.go"'}
 
-### Write a format of your own
+A workbook keeps numbers as numbers, so your team can add them up without converting them. It always runs [in the background](#exporting-in-the-background).
 
-Implement :rust[`ExportFormat`]:go[`export.Format`] with a kebab-case ID, label, extension, content type and writer. Honor the formula protection flag for each column. :rust[Read it with `is_protected`.]:go[Use the `protected` flags and check `Cell.IsNumber` for numeric values.] Return false from :rust[`is_streamed`]:go[`IsStreamed`] if the writer must finish before download.
+:::rust
+Workbooks need the crate's `xlsx` feature, which is on by default.
+:::
+
+:::go
+`xlsx.Workbook` is in the package `halogenhq.dev/halogen/export/xlsx`. An application that doesn't import it leaves the Excel library out of its binary.
+:::
+
+### Writing your own format
+
+Another system may expect a format of its own. You may implement :rust[`ExportFormat`]:go[`export.Format`] for it. This one writes a JSON object on each line:
 
 ::include[../../rust/examples/shop/src/admin/exports/json_lines.rs#resources/exports/4]{meta='title="src/admin/exports/json_lines.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/exports/format/json_lines.go#resources/exports/4]{meta='title="admin/json_lines.go"'}
 
+A format answers a few questions about its file:
+
+- :rust[`id`]:go[`ID`] identifies the format in the request. Write it in kebab case.
+- :rust[`label`]:go[`Label`] is the name that your team sees in the dialog.
+- :rust[`extension`]:go[`Extension`] ends the file's name, without the dot.
+- :rust[`content_type`]:go[`ContentType`] tells the browser what kind of file it is.
+- :rust[`is_streamed`]:go[`IsStreamed`] says whether the file can download while it's written. Return `false` if it's only complete after the last record. The export then runs in the background.
+- :rust[`write`]:go[`Write`] receives the chosen columns and the rows, and writes the file.
+
+:::rust
+Each `ExportedColumn` has a `name` that stays the same and a `label` in the user's language. Use the name for keys that another system reads.
+
+If a spreadsheet will open the file, check `is_protected` on each column and add the single quote yourself.
+:::
+
+:::go
+If a spreadsheet will open the file, check the `protected` flag of each column and add the single quote yourself. `Cell.IsNumber` tells you which values are numbers.
+:::
+
+Then offer the format like any other:
+
 ::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exports/5]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/exports/format/products.go#resources/exports/5]{meta='title="admin/products.go"'}
 
-### Export selected records
+## Exporting selected records
 
-Register :rust[`ExportBulkAction`]:go[`NewExportBulkAction`] in the toolbar for a selection. Use :rust[`add_export`]:go[`NewExportAction`] for the matching list.
+You may also let your team export only the rows they select. Add :rust[`ExportBulkAction`]:go[`NewExportBulkAction`] to the toolbar:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exports/6]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/exports/selection/products.go#resources/exports/6]{meta='title="admin/products.go"'}
 
-### Authorize every stage
+It uses the same columns and formats, so the resource still needs :rust[`export`]:go[`Export`].
 
-The policy's :rust[`export`]:go[`Export`] falls back to :rust[`view_any`]:go[`ViewAny`]. Queued jobs take a snapshot of ordered keys and check access again. Only the requester can download the file. Configure [database notifications](../panels/notifications.md) for completion. Use a private :rust[`files_disk`]:go[`FilesDisk`]. :rust[`allow_public_files_disk`]:go[`AllowPublicFilesDisk`] permits public storage, which can expose files outside the panel.
+## Exporting related records
+
+A [relation manager](managing-relationships.md) has its own :rust[`export`]:go[`Export`]. This one downloads the orders of the customer your team has open:
+
+::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exports/8]{meta='title="src/admin/relation_managers/orders.rs"'}
+
+::include[../../go/examples/shop/docs/resources/exports/relation/orders.go#resources/exports/8]{meta='title="admin/orders.go"'}
+
+## Deciding who can export
+
+By default, everyone who can list the records can export them. A file is easier to take away than a screen, so you may want a stricter rule. Add :rust[`export`]:go[an `Export` ability] to the policy:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exports/7]{meta='title="src/models/customer.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/exports/policies/customers.go#resources/exports/7]{meta='title="policies/customers.go"'}
 
-On a [relation manager](relation-managers.md), the owner limits which rows reach the file.
+:::go
+Then add it to the resource's `Policy` as `Export: policies.ExportCustomers`. The rule has no effect until you do.
+:::
 
-::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exports/8]{meta='title="src/admin/relation_managers/orders.rs"'}
+## Exporting in the background
 
-::include[../../go/examples/shop/docs/resources/exports/relation/orders.go#resources/exports/8]{meta='title="admin/orders_manager.go"'}
+A short CSV downloads at once. A larger export runs on your [queue](../production/queues-and-files.md), and a notification brings the link when the file is ready.
 
-## Imports
+This needs [database notifications](../panels/notifications.md) on the panel. Without them, your team has to narrow a long list until it fits the limit. An export that always runs in the background, such as an Excel workbook, can't do without them. The panel then doesn't start.
 
-::include[../../rust/examples/shop/src/admin/resources/customers.rs#resources/exports/imports-1]{meta='title="src/admin/resources/customers.rs"'}
+### Changing the limits
 
-::include[../../go/examples/shop/admin/imports.go#resources/exports/imports-1]{meta='title="admin/imports.go"'}
+By default, an export moves to the background above 50,000 records. A direct download stops after five minutes, and the browser marks it as failed. You may change the first using :rust[`max_rows`]:go[`MaxRows`] and the second using :rust[`timeout`]:go[`Timeout`]:
 
-Run `laravel make:halogen-importer Customer` to start from the resource's fields. Without a matching column, each row creates a record. When matching by email, keep the database constraint unique so two rows can't create the same customer.
+::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exporting/limits]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/resources/exports/columns/customers.go#resources/exporting/limits]{meta='title="admin/products.go"'}
+
+### Always using the queue
+
+You may send every export to the queue using :rust[`queued`]:go[`Queued`]. Use :rust[`file_disk`]:go[`FileDisk`] to store the finished files on another disk than the panel's:
+
+::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exporting/queued]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/resources/exports/columns/customers.go#resources/exporting/queued]{meta='title="admin/products.go"'}
+
+The queue works in two steps. The first job notes which records the file will have, and in which order. The next jobs read their values, so the file may hold a change made in between. Halogen checks the person's permissions again before it writes the file. Only they can download it.
+
+:::warning
+Use a private disk. On a public disk, anyone with the file's address can download it. The panel refuses to start with one, unless you call :rust[`allow_public_files_disk`]:go[`AllowPublicFilesDisk`].
+:::
+
+## Available methods
+
+These methods choose what a file holds and how your team gets it.
 
 | Option | Rust | Go | Does |
 |---|---|---|---|
-| Mapping | `import`, `columns`, `ImportColumn::new` | `Import`, `imports.New`, `NewColumn` | Map headers to fields. |
-| Header | `header_offset`, `guess`, `required_mapping` | `HeaderOffset`, `Guess`, `RequiredMapping` | Skip initial rows, accept alternate names or require a match. |
-| Example | `label`, `example` | `Label`, `Example` | Name a field and supply sample text. |
-| Lookup | `relationship`, `fallback` | `NewRelationshipColumn`, `Fallback` | Find a related record by title and optionally try a substitute title. |
-| Conversion | `cast_with`, `cast_with_options`, `separator` | `CastFunc`, `CastOptionsFunc`, `Separator` | Convert text or split a list. |
-| Blank cells | `ignore_blank_state` | `IgnoreBlankState` | Keep the stored value. |
-| Privacy | `sensitive` | `Sensitive` | Omit the cell from failure output. |
-| Matching | `resolve_record`, `update_only` | `ResolveRecord`, `UpdateOnly` | Choose a lookup column and optionally reject unmatched rows. |
-| Creation | `fill_on_create`, `fill_on_create_with` | `FillOnCreate`, `FillOnCreateFunc` | Supply fixed or option-dependent values for inserts. |
-| Dialog | `options` | `Options`, `ImportWithExtra` | Collect settings for the import or bind extra fields. |
-| Limits | `max_bytes`, `max_rows`, `chunk_size`, `file_disk` | `MaxBytes`, `MaxRows`, `ChunkSize`, `FileDisk` | Bound the file and row count, size each chunk and choose storage. |
-
-:::rust
-Use `ImportColumn::related_value` to let a related value read its own cell.
-:::
-
-:::go
-For workbooks, register `WorkbookImports(xlsx.Reader{})` from `halogenhq.dev/halogen/imports/xlsx` on the panel.
-:::
-
-### Update matching records only
-
-::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exports/imports-2]{meta='title="src/admin/resources/products.rs"'}
-
-::include[../../go/examples/shop/docs/resources/exports/imports/update/products.go#resources/exports/imports-2]{meta='title="admin/products.go"'}
-
-### Collect import options
-
-::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exports/imports-4]{meta='title="src/admin/resources/customers.rs"'}
-
-::include[../../go/examples/shop/docs/resources/exports/imports/options/customers.go#resources/exports/imports-4]{meta='title="admin/customers.go"'}
-
-### Bound file parsing
-
-Defaults allow 20 MiB and 10,000 rows. Each row can have 200 columns with 32 KiB per cell. Unpacked workbooks may reach ten times the file limit.
-
-### Process rows durably
-
-Run `laravel halogen:install --imports` and migrate. Configure [queue workers and workflow tables](../test-and-deploy/workers.md#give-imports-their-tables) and [database notifications](../panels/notifications.md).
-
-The policy's :rust[`import`]:go[`Import`] falls back to :rust[`create`]:go[`Create`], or :rust[`view_any`]:go[`ViewAny`] for update-only runs. Each successful row commits a receipt with its write. Chunks contain 100 rows by default. Cancellation keeps completed writes. Retry a stopped import from the notification to skip committed rows. Download the failures file to correct rejected rows.
-
-:::rust
-Let active workflows finish before renaming an importing resource. The generated workflow's type path identifies the run.
-:::
-
-:::go
-Register `queue.CreateTables` and `workflow.CreateTables` in the migration list along with the installer's receipt migration.
-:::
-
-### Import related rows
-
-A manager supplies the owner key. Each job resolves the owner again.
-
-::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exports/imports-3]{meta='title="src/admin/relation_managers/orders.rs"'}
-
-::include[../../go/examples/shop/docs/resources/exports/imports/relation/orders.go#resources/exports/imports-3]{meta='title="admin/orders_manager.go"'}
+| Button | `export`, `ExportAction` | `Export`, `export.New` | Offer an export above the list. |
+| Header button | `add_export` | `NewExportAction` | Keep the button in a header of your own. |
+| Columns | `columns`, `ExportColumn::new` | `export.New`, `NewColumn` | Add columns, or replace those of the table. |
+| Related value | `ExportColumn::relationship` | `NewRelationshipColumn` | Write a column of a related record. |
+| Totals | `ExportColumn::count`, `sum`, `avg` | `NewCountColumn`, `NewSumColumn`, `NewAvgColumn` | Count or add up related records. |
+| Header | `label` | `Label` | Change the column's header. |
+| Value | `state_with`, `state_with_options` | `StateFunc`, `StateOptionsFunc` | Calculate the value from the record. |
+| Text | `format_with`, `format_with_options` | `FormatFunc`, `FormatOptionsFunc` | Change the text of the value. |
+| Added text | `prefix`, `suffix` | `Prefix`, `Suffix` | Add text before or after the value. |
+| Length | `limit` | `Limit` | Shorten a long text. |
+| Lists | `separator` | `Separator` | Set the text between items. |
+| Formulas | `without_formula_injection_protection` | `WithoutFormulaInjectionProtection` | Let a cell start a formula. |
+| Checked columns | `without_default_selection` | `WithoutDefaultSelection` | Start with no columns checked. |
+| Questions | `options` | `Options` | Add fields to the dialog. |
+| Formats | `formats`, `Csv`, `Xlsx` | `Formats`, `export.CSV`, `xlsx.Workbook` | Choose the formats to offer. |
+| Own format | `ExportFormat` | `export.Format` | Write another kind of file. |
+| Selection | `ExportBulkAction` | `NewExportBulkAction` | Export the selected rows. |
+| Limits | `max_rows`, `timeout` | `MaxRows`, `Timeout` | Limit a direct download. |
+| Queue | `queued` | `Queued` | Always export in the background. |
+| Disk | `file_disk` | `FileDisk` | Choose where finished files are stored. |

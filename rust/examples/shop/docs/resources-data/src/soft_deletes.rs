@@ -92,6 +92,7 @@ pub mod configure_resource {
                 .filters((TrashedFilter::new().label("Deleted customers"),))
         }
 
+        //#region resources/listing-records/restore
         fn record_actions(actions: Actions<Self>) -> Actions<Self> {
             actions.group(
                 ActionGroup::new()
@@ -108,6 +109,7 @@ pub mod configure_resource {
                 .add::<RestoreBulkAction>()
                 .add::<ForceDeleteBulkAction>()
         }
+        //#endregion resources/listing-records/restore
     }
     //#endregion resources/soft-deletes/3
 

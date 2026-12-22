@@ -10,7 +10,8 @@ pub mod refuse_validated_write {
     #[halogen::resource(
         model = Customer,
         policy = CustomerPolicy,
-        record_title_attribute = Customer::name
+        record_title_attribute = Customer::name,
+        soft_deletes = Customer::deleted_at
     )]
     impl halogen::ResourceHooks for CustomerResource {
         /// A customer whose order hasn't shipped yet stays, so the order keeps its
@@ -82,11 +83,13 @@ pub mod run_follow_up_work {
 pub mod change_forms_values_theyre {
     //#region resources/lifecycle-hooks/3
     use halogen::HasOptions;
-    use halogen::form::{DateTimePicker, Form, FormData, TextInput, ToggleButtons};
+    use halogen::form::{
+        DateTimePicker, Form, FormData, Select, TextInput, ToggleButtons,
+    };
     use halogen::table::{Table, TextColumn};
     use laravel::time::Timestamp;
 
-    use crate::models::{Order, OrderPolicy, OrderStatus, User};
+    use crate::models::{Customer, Order, OrderPolicy, OrderStatus, User};
 
     #[halogen::resource(
         model = Order,
@@ -116,6 +119,14 @@ pub mod change_forms_values_theyre {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((
                 TextInput::new(Order::number).required().max_length(20),
+                Select::relationship(Order::customer_id, Customer::name)
+                    .searchable()
+                    .required(),
+                TextInput::new(Order::total).required().min_value(0.0),
+                TextInput::new(Order::shipping_country)
+                    .required()
+                    .max_length(100),
+                DateTimePicker::new(Order::placed_at).required(),
                 ToggleButtons::new(Order::status).options(OrderStatus::options()),
                 DateTimePicker::new(Order::shipped_at),
             ))
@@ -433,8 +444,8 @@ pub mod menu {
         //#endregion resources/lifecycle-hooks/refresh
     }
 
+    //#region resources/lifecycle-hooks/forget
     impl CategoryResource {
-        //#region resources/lifecycle-hooks/forget
         async fn refresh_menu() -> laravel::Result<()> {
             db::after_commit(async || {
                 cache::forget("storefront.menu").await?;
@@ -442,8 +453,8 @@ pub mod menu {
             })
             .await
         }
-        //#endregion resources/lifecycle-hooks/forget
     }
+    //#endregion resources/lifecycle-hooks/forget
 
     //#region resources/lifecycle-hooks/publishing
     impl CategoryResource {

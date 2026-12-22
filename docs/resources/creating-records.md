@@ -14,9 +14,9 @@ filament: CreateRecord
 
 When someone adds a customer from the list, Halogen opens the resource's form. The :rust[`create`]:go[`Create`] ability on the [policy](../users/policies.md) decides who may add a customer. Halogen checks it again when the user submits the form.
 
-Use the :rust[`form`]:go[`Form`] method to choose the fields. For example, a team taking calls may only need a name and an email address:
+Use the :rust[`form`]:go[`Form`] method to choose the fields. For example, a team taking calls may only need a name, an email address and a country:
 
-::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/creating-records/form]{meta='title="src/admin/resources/customers.rs" preview="A Create customer page with Name and Email fields, an All customers link and a single Create button beside Cancel."'}
+::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/creating-records/form]{meta='title="src/admin/resources/customers.rs" preview="A Create customer page with Name, Email and Country fields, an All customers link and a single Create button beside Cancel."'}
 
 ::include[../../go/examples/shop/docs/resources/pages/create-page/admin/customers.go#resources/creating-records/form]{meta='title="admin/customers.go"'}
 

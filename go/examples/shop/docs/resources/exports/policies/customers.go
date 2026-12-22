@@ -1,4 +1,4 @@
-// Package policies holds the ability of the page "Exports and imports"
+// Package policies holds the ability of the page "Exporting"
 // (docs/resources/exporting.md).
 package policies
 

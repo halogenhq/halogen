@@ -1,77 +1,180 @@
 ---
 title: Record Pages
-description: Add a form or related table to a record's navigation and choose who can open it and save changes.
+description: Give a record its own pages for one task or for a table of related records, and link them in its sub-navigation.
 type: how-to
 related:
-  - resources/pages
-  - resources/relation-managers
-  - resources/labels-and-urls
-  - forms/file-upload
+  - resources/managing-relationships
+  - resources/nested-resources
+  - resources/editing-records
+  - panels/custom-pages
+filament: getRecordSubNavigation
 ---
 
-A record page gives one task, such as restocking a product, its own URL under the record.
+## Introduction
 
-::include[../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/1]{meta='title="src/admin/resources/products.rs"'}
+A record has a View page and an Edit page. You may add more pages under the same record, each with its own URL and permission. For example, a **Stock** page may let the whole team count a product's stock, although only an admin edits the product.
 
-::include[../../go/examples/shop/docs/resources/record-pages/stock/products.go#resources/record-pages/1]{meta='title="admin/products.go"'}
+The links to a record's pages are its sub-navigation. This page shows how to add three kinds of link:
 
-## Options
+- a form for one task
+- a table of related records
+- the list of a [nested resource](nested-resources.md)
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Navigation | `record_sub_navigation`, `SubNavigation` | `RecordSubNavigation`, `NewSubNavigation` | List destinations in display order. |
-| Built-in pages | `view`, `edit` | `View`, `Edit` | Link to the record's View and Edit pages. |
-| Task | `page` | `Page` | Register a record form. |
-| Related records | `relation`, `resource` | `Relation`, `Resource` | Open a manager or [nested resource](relation-managers.md#nested-resources). |
-| Access | `policy` | `VisibleFor` | Require a page ability in addition to View access. |
-| Form | `components`, `mount` | `Form`, `MountFunc` | Declare the fields and populate them from the record. |
-| Save | `submit`, `authorize_submit` | `SubmitFunc`, `SubmitFor` | Handle validated data and override the default update check. |
-| Heading | `heading` | `HeadingFunc` | Use the record or form data in the page heading. |
-| Location | `slug`, `navigation_label`, `navigation_icon` | `Slug`, `NavigationLabel`, `NavigationIcon` | Customize the path segment and navigation item. |
-| Width | `max_content_width` | `MaxContentWidth` | Set the page's content width. |
-| Position | `sub_navigation_position` | `SubNavigationPosition` | Place the panel's sub-navigation above or beside the content. |
+## Adding a page with a form [#add-a-record-page]
 
-## Add a record form [#add-a-record-page]
+A record page has a form of its own. Describe the form's data with a struct, since it often differs from the model. Then name the resource and the title :rust[in `#[halogen::page]` and implement `RecordPage`:]:go[using `NewRecordPage`:]
+
+::include[../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/1]{meta='title="src/admin/pages/stock.rs" preview="The form of the Stock page, with a field for the number of units."'}
+
+::include[../../go/examples/shop/docs/resources/record-pages/stock/products.go#resources/record-pages/1]{meta='title="admin/stock.go"'}
+
+The page has three parts:
+
+- :rust[`components`]:go[`Form`] builds the form with the usual [fields](../forms/fields.md).
+- :rust[`mount`]:go[`MountFunc`] reads the current values from the record when the page opens.
+- :rust[`submit`]:go[`SubmitFunc`] receives the validated data and writes it. It returns the message to show.
 
 :::rust
-Name the `resource` and `title` in `#[halogen::page]` and implement `RecordPage` with the page's data type.
+If you leave out `submit`, the form is read-only.
 :::
 
 :::go
-Pass the title to `NewRecordPage` with the form data and model types. Use `SubmitLabel` to change the button text.
+If you return no message, your team sees "Saved." If you leave out `SubmitFunc`, the form is read-only.
 :::
 
-Mount the current stock level before the user edits it. Without a submit handler, or when submission is denied, the form is read-only. A separate submit ability lets staff restock without granting access to the full Edit form.
+Like the Edit page, a record page refuses to save over [someone else's change](editing-records.md#stale-saves).
 
-The page owns its write. The resource's :rust[`before_save`]:go[`BeforeSave`] and :rust[`after_save`]:go[`AfterSave`] hooks belong to Edit and don't run here. A change dispatches [`RecordUpdated`](../reference/events.md). The resource's [:rust[`without_activity_log`]:go[`WithoutActivityLog`]](activity-log.md) applies.
+The resource's save hooks don't run here, because the page writes the record itself. The change still dispatches [`RecordUpdated`](../reference/events.md). It also appears in the [activity log](activity-log.md), unless the resource turns the log off.
 
-## Choose related records, check unique values and upload files
+### Adding the page to the sub-navigation
 
-::include[../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/2]{meta='title="src/admin/pages/shelf.rs"'}
+A page opens only after you add it to the resource. Use :rust[`record_sub_navigation`]:go[`RecordSubNavigation`] to list the record's pages in the order you want:
+
+::include[../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/register]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/resources/record-pages/stock/products.go#resources/record-pages/register]{meta='title="admin/products.go"'}
+
+Use :rust[`view`]:go[`View`] and :rust[`edit`]:go[`Edit`] to include the two standard pages. :rust[`page`]:go[`Page`] adds a page of your own, and :rust[`resource`]:go[`Resource`] adds the list of a [nested resource](nested-resources.md#linking-from-the-parents-pages). A user only sees the links they may open.
+
+### Deciding who can open and save a page
+
+By default, a user who can view the record can open the page. A user who can update the record can save it. The Stock page asks for its own `restock` ability in both cases, so your team can count stock without permission to update the product:
+
+::include[../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/policy]{meta='title="src/policies/stock_policy.rs"'}
+
+::include[../../go/examples/shop/docs/resources/record-pages/stock/products.go#resources/record-pages/policy]{meta='title="policies/stock.go"'}
+
+The page checks this ability through :rust[`policy`]:go[`VisibleFor`] when it opens, and through :rust[`authorize_submit`]:go[`SubmitFor`] when it saves. Opening it always asks for permission to view the product too.
+
+:::rust
+The `policy` argument writes the page's `authorize` function for you. If a policy isn't enough, leave it out and implement `authorize` yourself.
+:::
+
+If a user may open the page but not save it, they see the form read-only.
+
+### Changing the name, URL and width
+
+:rust[By default, the URL comes from the name of the page's type, so `StockPage` is at `stock`. The title is the text of the link.]:go[By default, the title gives the page its URL and the text of its link.] You may change each part, along with the icon and the width of the content:
+
+::include[../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/names]{meta='title="src/admin/pages/search.rs"'}
+
+::include[../../go/examples/shop/docs/resources/record-pages/stock/products.go#resources/record-pages/names]{meta='title="admin/search.go"'}
+
+This page opens at `/admin/products/{slug}/seo`. The slug can't be one that the record already uses, such as `edit`.
+
+:::go
+You may also change the text of the save button using `SubmitLabel("Save the count")`.
+:::
+
+### Writing the heading
+
+By default, the heading is the page's title. You may write one from the record and the form's data using :rust[`heading`]:go[`HeadingFunc`]:
+
+::include[../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/heading]{meta='title="src/admin/pages/search.rs"'}
+
+::include[../../go/examples/shop/docs/resources/record-pages/stock/products.go#resources/record-pages/heading]{meta='title="admin/search.go"'}
+
+### Linking to the page
+
+:::rust
+Pass the record to the page's `url` to link to it from an action or a notification:
+:::
+
+:::go
+Add the page's slug to the record's View URL to link to it from an action or a notification:
+:::
+
+::include[../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/url]{meta='title="src/admin/links.rs"'}
+
+::include[../../go/examples/shop/docs/resources/record-pages/stock/products.go#resources/record-pages/url]{meta='title="admin/links.go"'}
+
+## Using selects, unique rules and uploads
+
+A page's form may use relationship selects and file uploads. This **Shelf** page moves a product to another category and stores its manual:
+
+::include[../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/2]{meta='title="src/admin/pages/shelf.rs" preview="The form of the Shelf page, with the SKU of a product, its category and an upload for the manual."'}
 
 ::include[../../go/examples/shop/docs/resources/record-pages/shelf/shelf.go#resources/record-pages/2]{meta='title="admin/shelf.go"'}
 
-Register the categories resource so the select can load options. The page's data has no table of its own. Use :rust[`unique_in`]:go[`UniqueIn`] to check the SKU against the product column. The [upload token](../forms/file-upload.md) belongs to this page and field.
+The form's data isn't a table, so a unique rule must name the column to check. Use :rust[`unique_in`]:go[`UniqueIn`] for that. It ignores the product you're editing.
 
-<details>
-<summary>When a form fails to boot</summary>
+An uploaded file belongs to this page and this field. Another form can't save it, so your team has to upload it again there.
 
-Record forms send no intermediate state. Remove :rust[`after_state_updated`]:go[`AfterStateUpdated`], step callbacks such as :rust[`after_validation`]:go[`AfterValidation`], server form actions and select option forms.
+To fill the category select, register a resource for categories in the panel. The options then follow that resource's scope and policy.
 
-</details>
+The form can't call the server while your team types. If you use any of these, the panel doesn't start:
 
-## Give related records a page [#show-a-manager-on-its-own-page]
+- :rust[`after_state_updated`]:go[`AfterStateUpdated`] on a field
+- :rust[`after_validation`]:go[`AfterValidation`] on a wizard step
+- a server action inside the form
+- a form that creates or edits a select's option
 
-Use a relation destination when the orders need the width of a page. The user needs View access to the customer and permission to list orders. The manager's visibility check still applies. The related policy controls writes.
+## Showing related records on their own page [#show-a-manager-on-its-own-page]
+
+A [relation manager](managing-relationships.md) usually sits below the record's form. If a customer has many orders, you may give the table a page of its own using :rust[`relation`]:go[`Relation`]:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/4]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/record-pages/relation/customers.go#resources/record-pages/4]{meta='title="admin/customers.go"'}
 
-## Position shared navigation
+The orders of customer 12 are then at `/admin/customers/12/orders`. To open the page, a user needs permission to view the customer and to list orders. The orders' policy decides what they can change there.
 
-Choose the top for a short row of links or the start or end for a longer list. Apply the setting on the panel.
+:::rust
+A manager with `is_visible` can't have its own page. Remove the hook, or keep the manager below the form.
+:::
+
+:::go
+If the manager has `VisibleFunc`, the page follows it.
+:::
+
+## Moving the sub-navigation
+
+By default, the links appear in a column before the content. You may move them for every record in the panel using :rust[`sub_navigation_position`]:go[`SubNavigationPosition`]:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/5]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/record-pages/position/panel.go#resources/record-pages/5]{meta='title="admin/panel.go"'}
+
+`Top` shows the links as tabs above the content, which suits a short row. `End` places the column after the content.
+
+## Available methods
+
+These methods build a record's pages and arrange their links.
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Sub-navigation | `record_sub_navigation`, `SubNavigation` | `RecordSubNavigation`, `NewSubNavigation` | List the record's pages in order. |
+| Standard pages | `view`, `edit` | `View`, `Edit` | Link to the View and Edit pages. |
+| Form page | `page` | `Page` | Add a page with a form. |
+| Related records | `relation`, `resource` | `Relation`, `Resource` | Add a manager's page or a nested resource. |
+| Position | `sub_navigation_position` | `SubNavigationPosition` | Move the links in the whole panel. |
+| Page | `#[halogen::page]`, `RecordPage` | `NewRecordPage` | Declare a page with its title. |
+| Form | `components`, `mount` | `Form`, `MountFunc` | Build the form and read its values. |
+| Save | `submit` | `SubmitFunc` | Write the validated data. |
+| Permission to open | `policy`, `authorize` | `VisibleFor` | Check another ability than the resource's View. |
+| Permission to save | `authorize_submit` | `SubmitFor` | Check another ability than the resource's Update. |
+| URL | `slug`, `url` | `Slug` | Change the path or link to the page. |
+| Link | `navigation_label`, `navigation_icon` | `NavigationLabel`, `NavigationIcon` | Change the link's text and icon. |
+| Heading | `heading` | `HeadingFunc` | Write the heading from the record. |
+| Width | `max_content_width` | `MaxContentWidth` | Limit the width of the content. |
+| Button | Not available | `SubmitLabel` | Change the text of the button. |

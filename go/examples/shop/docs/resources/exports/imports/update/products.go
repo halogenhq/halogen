@@ -1,8 +1,7 @@
 // Package admin holds the products that a supplier's price list updates of the
-// page "Exports and imports" (docs/resources/exporting.md).
+// page "Importing" (docs/resources/importing.md).
 package admin
 
-//#region resources/exports/imports-2
 import (
 	"strings"
 
@@ -25,6 +24,7 @@ func Products() *Resource[models.Product] {
 			Delete:  policies.DeleteProduct,
 		}).
 		RecordTitleAttribute(func(p *models.Product) *string { return &p.Name }).
+		//#region resources/exports/imports-2
 		Import(func(p *models.Product) *imports.Importer {
 			return imports.New(
 				imports.NewColumn(&p.SKU).Label("SKU").RequiredMapping().Guess("Item number"),
@@ -37,6 +37,7 @@ func Products() *Resource[models.Product] {
 				UpdateOnly().
 				HeaderOffset(2)
 		}).
+		//#endregion resources/exports/imports-2
 		Form(func(p *models.Product) *form.Form {
 			return form.New(
 				form.NewTextInput(&p.Name).Required().MaxLength(255),
@@ -49,5 +50,3 @@ func Products() *Resource[models.Product] {
 			return table.New(table.NewTextColumn(&p.Name).Searchable())
 		})
 }
-
-//#endregion resources/exports/imports-2

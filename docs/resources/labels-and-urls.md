@@ -21,7 +21,7 @@ If your team calls each user a team member, you may change the singular and plur
 
 ::include[../../go/examples/shop/docs/resources/labels-and-urls/admin/team.go#resources/labels-and-urls/1]{meta='title="admin/team.go"'}
 
-The resource uses **team member** for one person and **Team** for the list. The model keeps its name. You may change the labels again without changing the URL.
+The resource uses **team member** for one person and **Team** for the list. The model keeps its name. You may change the labels again without changing the URL.:go[ To read them in your own code, use `Labels()` on the resource. Its `In` method translates them for the current request.]
 
 ## Arranging the sidebar
 
@@ -100,7 +100,7 @@ Suppose your packing team wants a shortcut to paid orders waiting to be packed. 
 :::rust
 Implement `ResourceConfiguration` and choose a default configuration. Pass its type to `configuration` on the resource. The `query` method limits the queue to orders being processed. Use `configured_table` to keep the status filter on the full list alone.
 
-By default, each registration allows creation. Return `false` from `has_create_page` for the queue. The list's `index_header_actions` and both heading methods also receive the configuration:
+By default, each registration allows creation. Return `false` from `has_create_page` for the queue. A configuration may also set its own `slug`, `model_label`, `plural_model_label`, `navigation_label`, `navigation_group`, `navigation_icon`, `navigation_sort` and `cluster`. The list's `index_header_actions` and both heading methods also receive the configuration:
 :::
 
 :::go
@@ -112,7 +112,7 @@ Call `Clone` before changing the slug, labels or query so the Orders list keeps 
 ::include[../../go/examples/shop/docs/resources/labels-and-urls/queue/orders.go#resources/labels-and-urls/7]{meta='title="admin/orders.go"'}
 
 :::rust
-Register the default with `resource`. Pass `with_configuration` to `configured_resource` for the queue. Use `configured_url` to link to it in the admin panel or `configured_url_in` to choose another panel:
+Register the default with `resource`. Call `OrderResource::with_configuration(OrderList::Packing)` and pass the result to `configured_resource`. Use `configured_url` to link to it in the admin panel or `configured_url_in` to choose another panel:
 :::
 
 :::go
@@ -182,7 +182,7 @@ By default, links use the request's panel. Pass a panel to `IndexURLIn`, `Create
 
 ::include[../../go/examples/shop/docs/resources/labels-and-urls/linking/admin/links.go#resources/labels-and-urls/linking-3]{meta='title="admin/links.go"'}
 
-A [tenant](../users/tenancy.md) may change the path or the host. :go[Outside a request, use the panel's `InTenant` to get a context for the tenant. ]A [nested resource](managing-relationships.md) also needs its parent record.
+A [tenant](../users/tenancy.md) may change the path or the host. :go[Outside a request, use the panel's `InTenant` to get a context for the tenant. ]A [nested resource](nested-resources.md#linking-from-elsewhere) also needs its parent: :rust[pass the parent's route key as the first argument of `url`]:go[call `Under` with the parent record first, as in `items.Under(order).IndexURL(ctx)`].
 
 For a [simple resource](listing-records.md#simple-resources), the helpers link to the list with `?create=1` or `?edit={key}` to open the corresponding modal.
 
@@ -194,7 +194,7 @@ Use :rust[`action_url`]:go[`ActionURL`] to open an action's modal. For example, 
 
 ::include[../../go/examples/shop/docs/resources/labels-and-urls/linking/mail/to_ship.go#resources/labels-and-urls/linking-4]{meta='title="mail/to_ship.go"'}
 
-If an action needs no input, you may run it directly from a notification using :rust[`NotificationAction::run`]:go[`RunURL`]:
+If an action needs no input, you may run it directly from a notification using :rust[`NotificationAction::run`]:go[`RunURL`]. :go[The resource's `RunURL` builds the URL, and the button's `RunURL` runs the action when the user clicks it. The resource must offer the action:]:rust[For example, the team may ship an order as soon as it's paid:]
 
 ::include[../../rust/examples/shop/docs/actions/src/results.rs#actions/results/2]{meta='title="src/payments.rs"'}
 
@@ -220,7 +220,7 @@ Register the panel with your application. Halogen uses :rust[`routing().routes()
 
 ::include[../../go/examples/shop/bootstrap/app.go#resources/labels-and-urls/routes-1]{meta='title="bootstrap/app.go"'}
 
-Wrapping the panel in a second Inertia middleware can cause an asset version conflict on every visit. Use :rust[`middleware`]:go[`Middleware`] for all [panel routes](../panels/index.md) and :rust[`auth_middleware`]:go[`AuthMiddleware`] for protected routes. You may set a [language](../panels/languages.md) with :rust[`locale`]:go[`Locale`] or choose one per request with :rust[`locale_with`]:go[`LocaleFunc`].
+Wrapping the panel in a second Inertia middleware can cause an asset version conflict on every visit. Use :rust[`middleware`]:go[`Middleware`] for all [panel routes](../panels/index.md) and :rust[`auth_middleware`]:go[`AuthMiddleware`] for routes behind the login. If guests may read a resource, it runs for them too, without a user. You may set a [language](../panels/languages.md) with :rust[`locale`]:go[`Locale`] or choose one per request with :rust[`locale_with`]:go[`LocaleFunc`].
 
 ### Keeping links stable
 
@@ -244,7 +244,7 @@ These methods name resources, build links and keep paths stable across the panel
 
 | Option | Rust | Go | Does |
 |---|---|---|---|
-| Labels | `model_label`, `plural_model_label`, `navigation_label` | `ModelLabel`, `PluralModelLabel`, `NavigationLabel` | Name one record, the list and the sidebar item. |
+| Labels | `model_label`, `plural_model_label`, `navigation_label` | `ModelLabel`, `PluralModelLabel`, `NavigationLabel`, `Labels` | Name one record, the list and the sidebar item. |
 | Path | `slug` | `Slug` | Set a stable URL segment. |
 | Groups | `navigation_groups`, `navigation_group` | `NavigationGroups`, `NavigationGroup` | Order groups and choose one. |
 | Placement | `navigation_parent_item`, `navigation_sort` | `NavigationParentItem`, `NavigationSort` | Nest or order items. |
@@ -259,12 +259,13 @@ These methods name resources, build links and keep paths stable across the panel
 | Registration | `resource`, `with_configuration`, `configured_resource` | `Resources` | Register the default and the alternative. |
 | Registration links | `configured_url`, `configured_url_in` | `IndexURL`, `IndexURLIn` | Link to the queue. |
 | Page | `url` | `IndexURL`, `CreateURL`, `ViewURL`, `EditURL` | Build a link to a resource page. |
+| Nested page | `url` | `Under` | Name the parent when you link to a nested page. |
 | Other panel | `url_in` | `IndexURLIn`, `CreateURLIn`, `ViewURLIn`, `EditURLIn` | Choose the panel explicitly. |
 | Action | `action_url`, `NotificationAction::run` | `ActionURL`, `RunURL` | Open a modal or run an action from a notification. |
 | Initial values | `create_url_with` | `CreateURL` | Fill in a field from the link. |
 | Route key | `#[model(route_key = …)]` | `RouteKeyName` | Choose the value that identifies a record. |
 | Tenant paths | `tenancy::is_reserved_slug` | `tenancy.IsReservedSlug` | Check whether a tenant may use a path. |
-| Middleware | `middleware`, `auth_middleware` | `Middleware`, `AuthMiddleware` | Run middleware on all routes or just protected ones. |
+| Middleware | `middleware`, `auth_middleware` | `Middleware`, `AuthMiddleware` | Run middleware on all routes or on those behind the login. |
 | Language | `locale`, `locale_with` | `Locale`, `LocaleFunc` | Choose the language for the panel or request. |
 | Page and cluster paths | `slug`, `SLUG` | `Slug` | Fix the path of a page or cluster. |
 | Page links | `url`, `url_in` | `URL`, `URLIn`, `PageURL`, `PageURLIn` | Link to a schema or custom page. |

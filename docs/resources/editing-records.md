@@ -26,7 +26,7 @@ Include **Delete** in the list if you want to keep it. Here the action checks th
 
 Sometimes your team may still need to open an order after it's delivered. Use :rust[`form_locked`]:go[`FormLockedFunc`] to tell them why they can't change it:
 
-::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/pages/edit-page-6]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/pages/edit-page-6]{meta='title="src/admin/resources/orders.rs" preview="Order 10042 with a warning that it was delivered above read-only Shipping country and Notes fields."'}
 
 ::include[../../go/examples/shop/docs/resources/pages/edit-page/admin/orders.go#resources/pages/edit-page-6]{meta='title="admin/orders.go"'}
 
@@ -68,7 +68,7 @@ You may set the default for every resource using :rust[`resource_edit_page_redir
 
 ::include[../../go/examples/shop/docs/resources/pages/edit-page/admin/panel.go#resources/pages/edit-page-2]{meta='title="admin/panel.go"'}
 
-The resource takes precedence. If you stay on Edit or go to View, press `J` to [open the next record](viewing-records.md#move-through-the-list).
+The resource takes precedence. If you opened the record from a list, press `J` on Edit or View to [open the next record](viewing-records.md#move-through-the-list).
 
 ## Changing the confirmation
 
@@ -102,7 +102,7 @@ When Sam saves, Halogen leaves Olivia's changes intact. The form combines change
 
 ### Counting saves
 
-By default, Halogen uses `updated_at` when available. Otherwise, it calculates a hash from the edit fields. Two quick saves can share a timestamp, and a hash misses changes outside those fields.
+By default, Halogen uses `updated_at` when available. Otherwise, it calculates a hash from the edit fields. If the form edits related records, the version covers their values too. Two quick saves can share a timestamp, and a hash misses changes outside those fields.
 
 If you need to distinguish every save, add a counter that starts at zero:
 
@@ -116,7 +116,7 @@ Add :rust[`lock_version: i64`]:go[`LockVersion int64`] to the model and point :r
 
 ::include[../../go/examples/shop/docs/resources/lifecycle-hooks/stale-saves/admin/orders.go#resources/lifecycle-hooks/stale-saves-2]{meta='title="admin/orders.go"'}
 
-Leave the counter out of the form. Halogen increments it when saving. Remember to increment it in other code that changes the same record.
+Leave the counter out of the form, and don't name a field `version`, since Halogen uses that name for the check. Halogen increments it when saving. Remember to increment it in other code that changes the same record.
 
 ### Checking a version in an action
 
@@ -126,7 +126,7 @@ If an action depends on what the user saw, use :rust[`requires_version`]:go[`Req
 
 ::include[../../go/examples/shop/docs/actions/results/optimistic/refund_order.go#actions/results/optimistic-4]{meta='title="admin/refund_order.go"'}
 
-A custom client must send the version for Halogen to compare it.
+If you call the action from your own client, send the version back exactly as you received it.
 
 ### Allowing one save to overwrite another
 

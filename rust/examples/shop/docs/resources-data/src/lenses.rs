@@ -19,6 +19,7 @@ pub mod list_low_stock {
         fn lenses() -> Vec<Lens<Product>> {
             vec![
                 Lens::new("low-stock")
+                    .label("To restock")
                     .icon(Icon::PackageMinus)
                     .table(|table| {
                         table
@@ -29,7 +30,8 @@ pub mod list_low_stock {
                                 TextColumn::relationship(
                                     Product::category,
                                     Category::name,
-                                ),
+                                )
+                                .label("Category"),
                                 TextColumn::new(Product::stock).numeric(0).sortable(),
                             ))
                             .default_sort(Product::stock, SortDirection::Asc)
@@ -43,7 +45,10 @@ pub mod list_low_stock {
         }
 
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required().max_length(255),))
+            form.components((
+                TextInput::new(Product::name).required().max_length(255),
+                TextInput::new(Product::stock).required().min_value(0),
+            ))
         }
 
         fn table(table: Table<Product>) -> Table<Product> {

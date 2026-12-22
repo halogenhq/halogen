@@ -27,6 +27,13 @@
                     "name": "email",
                     "label": "Email",
                     "required": true
+                },
+                {
+                    "component": "TextInput",
+                    "maxLength": 100,
+                    "name": "country",
+                    "label": "Country",
+                    "required": true
                 }
             ],
             "maxWidth": "lg"

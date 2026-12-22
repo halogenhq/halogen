@@ -1,6 +1,8 @@
 //! The preview scenes of docs/resources.
 
 mod common;
+#[path = "common/related.rs"]
+mod related;
 
 use std::process::ExitCode;
 
@@ -9,7 +11,10 @@ use common::{
 };
 
 fn main() -> ExitCode {
-    run(|region| region.starts_with("resources/"), scenes())
+    run(
+        |region| region.starts_with("resources/") && !related::owns(region),
+        scenes(),
+    )
 }
 
 fn scenes() -> Vec<(&'static str, Scene)> {
@@ -20,6 +25,8 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ("resources/pages/4", resource_page_scene::<resources::pages::explain_empty_list::OrderResource>()),
         ("resources/pages/5", resource_page_scene::<resources::pages::set_heading_width::OrderResource>()),
         ("resources/pages/edit-page-4", resource_page_scene::<resources::pages::narrow_short_form::CustomerResource>()),
+        ("resources/pages/edit-page-6", resource_page_scene::<resources::pages::lock_records_form::OrderResource>()),
+        ("resources/listing-records/restore", resource_page_scene::<resources_data::soft_deletes::configure_resource::CustomerResource>()),
         ("resources/pages/view-page-5", resource_page_scene::<resources::pages::read_without_leaving_list::CategoryResource>()),
         ("resources/labels-and-urls/1", resource_page_scene::<resources_structure::labels_and_urls::set_record_labels::TeamResource>()),
         ("resources/labels-and-urls/5", resource_page_scene::<resources_structure::labels_and_urls::name_individual_records::OrderResource>()),

@@ -1,4 +1,4 @@
-// Package admin holds the panel of the page "Record pages"
+// Package admin holds the panel of the page "Record Pages"
 // (docs/resources/record-pages.md), which puts each record's sub-navigation
 // above its content.
 package admin

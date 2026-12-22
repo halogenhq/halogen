@@ -1,0 +1,131 @@
+{
+    "resourcePage": "edit",
+    "resource": {
+        "v": 1,
+        "slug": "orders",
+        "modelLabel": "order",
+        "pluralModelLabel": "orders",
+        "navigationLabel": "Orders",
+        "recordRouteKeyName": "number",
+        "recordTitleAttribute": "number",
+        "form": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": [
+                {
+                    "component": "Callout",
+                    "heading": "This order was delivered, so it can't change.",
+                    "status": "warning"
+                },
+                {
+                    "component": "TextInput",
+                    "maxLength": 100,
+                    "name": "shipping_country",
+                    "label": "Shipping country",
+                    "required": true,
+                    "readOnly": true
+                },
+                {
+                    "component": "Textarea",
+                    "rows": 3,
+                    "name": "notes",
+                    "label": "Notes",
+                    "required": false,
+                    "nullable": true,
+                    "readOnly": true
+                }
+            ],
+            "locked": true
+        },
+        "table": {
+            "columns": [
+                {
+                    "component": "TextColumn",
+                    "name": "number",
+                    "label": "Number",
+                    "sortable": false,
+                    "searchable": true,
+                    "toggleable": false,
+                    "card": "title"
+                }
+            ],
+            "filters": [],
+            "recordActions": [
+                {
+                    "group": [
+                        {
+                            "name": "edit",
+                            "label": "Edit",
+                            "icon": "pencil",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "delete",
+                            "label": "Delete",
+                            "icon": "trash",
+                            "color": "danger",
+                            "requiresConfirmation": true,
+                            "modalWidth": "md"
+                        }
+                    ]
+                }
+            ],
+            "toolbarActions": [
+                {
+                    "name": "delete",
+                    "label": "Delete",
+                    "icon": "trash",
+                    "color": "danger",
+                    "requiresConfirmation": true,
+                    "modalWidth": "md",
+                    "deselectRecordsAfterCompletion": true
+                }
+            ],
+            "headerActions": [],
+            "createAnother": true,
+            "searchable": true,
+            "paginationPageOptions": [
+                10,
+                25,
+                50,
+                100
+            ],
+            "defaultPaginationPageOption": 10,
+            "maxSelectableRecords": 1000,
+            "filtersLayout": "dropdown",
+            "filtersFormColumns": {
+                "default": 1,
+                "md": 2,
+                "2xl": 3,
+                "4xl": 4
+            },
+            "filtersFormWidth": "sm"
+        },
+        "formActionsAreSticky": true
+    },
+    "headerActions": [
+        {
+            "name": "view",
+            "label": "View",
+            "icon": "eye",
+            "requiresConfirmation": false
+        },
+        {
+            "name": "delete",
+            "label": "Delete",
+            "icon": "trash",
+            "color": "danger",
+            "requiresConfirmation": true,
+            "modalWidth": "md"
+        }
+    ],
+    "record": {
+        "id": 42,
+        "number": "10042",
+        "status": "delivered",
+        "shipping_country": "Germany",
+        "notes": "Leave the parcel with the neighbour if nobody is home."
+    }
+}

@@ -81,7 +81,7 @@ func tagOptions(tags []models.Tag) []schema.SelectOption {
 
 func featuredTags() *halogen.PanelFilter[models.User] {
 	return halogen.NewPanelFilter("tagged", tagged).
-		Options(form.Option("1", "Wireless"), form.Option("2", "Gift idea"))
+		Options(form.Option("1", "Wireless"), form.Option("4", "Gift idea"))
 }
 
 //#endregion resources/listing-records/fixed-tags

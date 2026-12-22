@@ -46,13 +46,15 @@ An infolist lets you show each item and its price without adding fields to the o
 
 ## Adding actions above the record
 
-By default, the header offers **Edit**. The :rust[`view_header_actions`]:go[`ViewHeaderActions`] method replaces the actions in the header. Include the Edit action to keep it beside a link to the packing slip:
+By default, the header offers **Edit**. The :rust[`view_header_actions`]:go[`ViewHeaderActions`] method replaces the actions in the header. Include the Edit action to keep it beside a link to the packing slip.
+
+Use :rust[`UrlAction::new`]:go[`NewURLAction`] for a button that opens a link, and :rust[`url_with`]:go[`URLFunc`] to build the link from the record. :rust[Pass it to `add_url`. ]Use :rust[`open_url_in_new_tab`]:go[`OpenURLInNewTab`] to keep the order open:
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/pages/view-page-4]{meta='title="src/admin/resources/orders.rs" preview="Order 10263 with Packing slip and Edit buttons above the order number."'}
 
 ::include[../../go/examples/shop/docs/resources/pages/view-page/header/orders.go#resources/pages/view-page-4]{meta='title="admin/orders.go"'}
 
-Here the link opens the packing slip in another browser tab. Use a [URL action](../actions/index.md) for other links above the record.
+You may also put an [action](../actions/index.md) that changes the order here.
 
 ## Opening a record in a modal
 
@@ -74,7 +76,7 @@ The [list parameter](../shared/records-and-queries.md) in the URL remembers the 
 
 Halogen looks up the neighbouring records after the page opens. It uses the reader's tenant, [scope](../users/authorization.md) and :rust[`view_any`]:go[`ViewAny`] permission.
 
-View skips orders the reader can't view. Edit skips orders they can't update. Each direction stops after 100 consecutive refusals.
+View skips orders the reader can't view. Edit skips orders they can't update. If about 100 records in a row are refused, Halogen stops looking in that direction.
 
 ### Reading your position
 
@@ -104,6 +106,7 @@ These methods control how your team reads a record.
 | Default layout | `form` | `Form` | Show the form read-only. |
 | Summary | `infolist` | `Infolist` | Give View its own layout. |
 | Header | `view_header_actions` | `ViewHeaderActions` | Choose the buttons above the record. |
+| Link | `add_url`, `UrlAction::new`, `url_with`, `open_url_in_new_tab` | `NewURLAction`, `URLFunc`, `OpenURLInNewTab` | Open a link built from the record. |
 | Row | `record_actions`, `add_with::<ViewAction>`, `in_modal` | `RecordActions`, `NewViewAction`, `InModal` | Open View over the list. |
 | List access | `view_any` | `ViewAny` | Decide who may browse the list. |
 | Position | `count_limit` | `CountLimit` | Limit how far the table counts. |

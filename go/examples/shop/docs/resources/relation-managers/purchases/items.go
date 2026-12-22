@@ -4,6 +4,10 @@
 package admin
 
 import (
+	"context"
+
+	"go.laravel.com/model"
+
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
@@ -32,5 +36,24 @@ func ItemsManager() *halogen.RelationManager[models.Customer, models.OrderItem, 
 }
 
 //#endregion resources/relation-managers/customer-items
+
+// AddingItemsManager creates an item in the order that its form names.
+func AddingItemsManager() *halogen.RelationManager[models.Customer, models.OrderItem, models.User] {
+	return ItemsManager().
+		//#region resources/managing-relationships/create-through
+		Form(func(i *models.OrderItem) *form.Form {
+			return form.New(
+				form.NewSelect(&i.OrderID).Relationship(&i.Order, "number").Required(),
+				form.NewSelect(&i.ProductID).Relationship(&i.Product, "name").Required(),
+				form.NewTextInput(&i.Quantity).Required().MinValue(1),
+				form.NewTextInput(&i.UnitPrice).Required(),
+			)
+		}).
+		HeaderActions(action.NewCreateAction()).
+		CreateRecordFunc(func(ctx context.Context, i *models.OrderItem) (*models.OrderItem, error) {
+			return i, model.Create(ctx, i)
+		})
+	//#endregion resources/managing-relationships/create-through
+}
 
 var panels = halogen.For[models.User]()

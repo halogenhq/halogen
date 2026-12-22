@@ -14,13 +14,13 @@ related:
 
 A lifecycle hook lets you run code before or after Halogen changes a record. For example, your team may delete customers, but you may want to keep a customer's address until their last order ships.
 
-Use :rust[`before_delete`]:go[`BeforeDelete`] to check for pending or processing orders. If you return an error, Halogen stops before deleting the customer:
+Use :rust[`before_delete`]:go[`BeforeDelete`] to check for pending or processing orders. If you return an error, Halogen stops before moving the customer to the trash:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/1]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/lifecycle-hooks/admin/customers.go#resources/lifecycle-hooks/1]{meta='title="admin/customers.go"'}
 
-The [policy](../users/policies.md) decides who may delete a customer. The hook checks whether the customer's orders allow the deletion to go ahead. It also runs when you [move a customer to the trash](deleting-records.md).
+The [policy](../users/policies.md) decides who may delete a customer. The hook checks whether the customer's orders allow the deletion to go ahead. It runs whether a delete [moves the customer to the trash](deleting-records.md) or removes them for good.
 
 ## Changing the values a form shows
 
@@ -45,11 +45,11 @@ Suppose someone marks an order as shipped but leaves the shipping time blank. Yo
 ::include[../../go/examples/shop/docs/resources/lifecycle-hooks/admin/orders.go#resources/lifecycle-hooks/3]{meta='title="admin/orders.go"'}
 
 :::rust
-For a nullable column, `Some(None)` means the user sent an empty value. `None` means the field was missing. The example leaves a missing field alone.
+For a nullable column, `Some(None)` means the value is empty. `None` means the form holds no value for that field. The example leaves a missing field alone.
 :::
 
 :::go
-Use the fields of `data.Record()` with `Get` and `Set`. The second value from `Get` tells you whether the form sent the field. If it did, a `nil` shipping time means the user left it empty.
+Use the fields of `data.Record()` with `Get` and `Set`. The second value from `Get` tells you whether the form holds a value for the field. If it does, a `nil` shipping time means it was left empty.
 :::
 
 ### Reading extra input
@@ -84,7 +84,7 @@ You may share the check across several hooks:
 
 ::include[../../go/examples/shop/docs/resources/lifecycle-hooks/admin/menu.go#resources/lifecycle-hooks/publishing]{meta='title="admin/menu.go"'}
 
-Use :rust[`before_create`]:go[`BeforeCreate`] before an insert and :rust[`before_save`]:go[`BeforeSave`] before an update. The save hook receives the record as it stands in the database.
+Use :rust[`before_create`]:go[`BeforeCreate`] before an insert and :rust[`before_save`]:go[`BeforeSave`] before an update. :rust[`before_save`]:go[`BeforeSave`] receives the stored record before Halogen applies the changes.
 
 For a [reorderable table](../tables/reordering.md), :rust[`before_reorder`]:go[`BeforeReorder`] receives the categories in the requested order, before Halogen writes their positions:
 
@@ -96,7 +96,7 @@ For a [reorderable table](../tables/reordering.md), :rust[`before_reorder`]:go[`
 
 Use :rust[`after_create`]:go[`AfterCreate`] and :rust[`after_save`]:go[`AfterSave`] when you need the saved record. After a reorder, :rust[`after_reorder`]:go[`AfterReorder`] receives the categories with their saved positions.
 
-For example, you may clear the cached menu after any of these changes. First, use :rust[`db::after_commit`]:go[`db.AfterCommit`] to wait until the transaction commits:
+An after hook may run before the transaction commits. If you send mail, dispatch a job or call another service, use :rust[`db::after_commit`]:go[`db.AfterCommit`] to wait until the change is certain. For example, you may clear the cached menu:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/forget]{meta='title="src/admin/resources/menu.rs"'}
 
@@ -110,7 +110,7 @@ Call the same function from each hook so the store reloads the menu on the next 
 
 ### After deletion
 
-The :rust[`after_delete`]:go[`AfterDelete`] hook receives the record as it was before deletion. For example, you may clear the cached catalog when an admin removes a product:
+The :rust[`after_delete`]:go[`AfterDelete`] hook receives the deleted record:rust[ as it was before the deletion]. For example, you may clear the cached catalog when an admin removes a product:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/2]{meta='title="src/admin/resources/products.rs"'}
 
@@ -122,7 +122,7 @@ When the user submits a form, Halogen runs these checks and hooks in order:
 
 1. Halogen checks permission. For an update, it also checks the [form lock](editing-records.md#locking-the-form) and any [submitted version](#stale-saves).
 2. It validates the fields and calls the hook that changes the validated values.
-3. It runs the before hook, writes the record and saves its related values.
+3. It runs the before hook, writes the record and saves its related values. A record that this one belongs to is saved first.
 4. It runs the after hook. An edit that changes the record dispatches [`RecordUpdated`](../reference/events.md).
 
 An error stops the operation. If the write runs in a transaction, even an error in an after hook can roll it back. Outside a transaction, an error can't undo a write that already succeeded.
@@ -133,7 +133,7 @@ By default, Halogen opens transactions for operations that need them, such as a 
 
 ::include[../../go/examples/shop/docs/panels/configuration/writes/panel.go#panels/configuration/2]{meta='title="admin/panel.go"'}
 
-You may opt a resource out using :rust[`database_transactions = false`]:go[`WithoutDatabaseTransactions`]. Operations that require their own transaction still use one:
+You may opt a resource out using :rust[`database_transactions = false`]:go[`WithoutDatabaseTransactions`]. :rust[If the panel doesn't use them, `database_transactions = true` turns them on for one resource. ]Operations that require their own transaction still use one:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/transactions]{meta='title="src/admin/resources/tags.rs"'}
 

@@ -53,9 +53,9 @@ By default, each row's menu offers **Edit** and **Delete**. The toolbar offers *
 
 For example, a resource that [keeps deleted records](deleting-records.md) can offer **Restore** in both places:
 
-::include[../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/soft-deletes/3]{meta='title="src/admin/resources/customers.rs" preview="The Customers list with Filters open and a Deleted customers filter above two customer names and email addresses."'}
+::include[../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/listing-records/restore]{meta='title="src/admin/resources/customers.rs" preview="The Customers list with Ethan Carter selected and Restore, Delete and Force delete buttons above the table."'}
 
-::include[../../go/examples/shop/docs/resources/soft-deletes/admin/customers.go#resources/soft-deletes/3]{meta='title="admin/customers.go"'}
+::include[../../go/examples/shop/docs/resources/soft-deletes/admin/customers.go#resources/listing-records/restore]{meta='title="admin/customers.go"'}
 
 ## Showing a summary
 
@@ -111,7 +111,7 @@ Use :rust[`slide_over`]:go[`SlideOver`] on the Edit action to open a side panel.
 
 ::include[../../go/examples/shop/docs/resources/pages/simple-resources/slide/categories.go#resources/pages/simple-resources-2]{meta='title="admin/categories.go"'}
 
-To close the Create modal after each category, remove the repeat entry button using :rust[`without_create_another`]:go[`WithoutCreateAnother`] on the table:
+Use :rust[`without_create_another`]:go[`WithoutCreateAnother`] on the table to hide **Create & create another**:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/pages.rs#resources/pages/simple-resources-3]{meta='title="src/admin/resources/categories.rs"'}
 
@@ -123,7 +123,7 @@ If your team needs the same action or column on several lists, use :rust[`resour
 
 ### Adding a column and a row action
 
-For example, your team may want to check how often a record changed and flag it for an admin. Use :rust[`add_column`]:go[`AddColumn`] with :rust[`PanelColumn::new`]:go[`NewPanelColumn`] to load the counts for a page at a time. Return the counts by route key.
+For example, your team may want to flag any record for an admin and check how often a customer changed. Use :rust[`add_column`]:go[`AddColumn`] with :rust[`PanelColumn::new`]:go[`NewPanelColumn`] to load the counts for a page at a time. Your function receives the route keys of the listed records and returns a value for each.
 
 The :rust[`label`]:go[`Label`] method sets the column heading and :rust[`placeholder`]:go[`Placeholder`] shows zero when the log has no entry. Use :rust[`toggleable`]:go[`Toggleable`] to let the user hide the column and :rust[`toggled_hidden_by_default`]:go[`ToggleableHiddenByDefault`] to start with it hidden.
 
@@ -137,9 +137,9 @@ Keep action, column and filter names unique within each resource and its lenses.
 
 ### Offering actions in other places
 
-Use :rust[`add_header_action`]:go[`AddHeaderAction`] with :rust[`PanelResourceAction`]:go[`NewPanelResourceAction`] to request a review of the whole list. Halogen checks list access before checking the action's own permission. Use :rust[`add_record_header_action`]:go[`AddRecordHeaderAction`] to offer a record action above an individual record.
+Use :rust[`add_header_action`]:go[`AddHeaderAction`] with :rust[`PanelResourceAction`]:go[`NewPanelResourceAction`] to request a review of the whole list. By default, the user needs access to the list. You may ask for another ability with :rust[`ABILITY`]:go[`Ability`]. Use :rust[`add_record_header_action`]:go[`AddRecordHeaderAction`] to offer a record action above an individual record.
 
-For a selection, pass :rust[`PanelBulkAction`]:go[`NewPanelBulkAction`] to :rust[`add_bulk_action`]:go[`AddBulkAction`]. Halogen checks each record separately. Use :rust[`atomic`]:go[`Atomic`] to roll back the whole selection on failure.
+For a selection, pass :rust[`PanelBulkAction`]:go[`NewPanelBulkAction`] to :rust[`add_bulk_action`]:go[`AddBulkAction`]. Halogen checks each record separately and reports the ones it refused. On a model resource, you may use :rust[`atomic`]:go[`Atomic`] so that an error on one record undoes the changes to the others.
 
 You may change the messages your team sees using :rust[`success_notification_title`]:go[`SuccessNotificationTitle`] and :rust[`failure_notification_title`]:go[`FailureNotificationTitle`]:
 
@@ -149,7 +149,7 @@ You may change the messages your team sees using :rust[`success_notification_tit
 
 ### Filtering by related records
 
-Use :rust[`add_filter`]:go[`AddFilter`] with :rust[`PanelFilter::new`]:go[`NewPanelFilter`] to add a filter to the lists you choose. Its query must select a single column containing the matching primary keys. Here the join table supplies the product IDs for the chosen tags.
+Use :rust[`add_filter`]:go[`AddFilter`] with :rust[`PanelFilter::new`]:go[`NewPanelFilter`] to add a filter to the model resources you choose. Its query must select a single column containing the matching primary keys. Here the join table supplies the product IDs for the chosen tags.
 
 Use :rust[`label`]:go[`Label`] and :rust[`placeholder`]:go[`Placeholder`] for the heading and prompt. The :rust[`multiple`]:go[`Multiple`] method lets the user choose several tags. Use :rust[`always_visible`]:go[`AlwaysVisible`] to show it without having to choose it from **Add filter**.
 
@@ -180,7 +180,7 @@ These methods arrange the list and extend the resources on a panel.
 | Empty list | `empty_state_heading`, `empty_state_description`, `empty_state_icon`, `empty_state_action` | `EmptyStateHeading`, `EmptyStateDescription`, `EmptyStateIcon`, `EmptyStateAction` | Explain an empty table and offer a header action. |
 | Width | `max_content_width` | `MaxContentWidth` | Override the panel's width. |
 | Modals | `simple`, `slide_over`, `modal_width` | `Simple`, `SlideOver`, `ModalWidth` | Create and edit over the list. |
-| Repeat entry | `without_create_another` | `WithoutCreateAnother` | Close the form after creation. |
+| Repeat entry | `without_create_another` | `WithoutCreateAnother` | Hide **Create & create another**. |
 | Registrations | `resources_with` | `ResourcesFunc` | Extend each resource on the panel. |
 | Column | `add_column`, `PanelColumn::new` | `AddColumn`, `NewPanelColumn` | Load values by route key. |
 | Visibility | `toggleable`, `toggled_hidden_by_default` | `Toggleable`, `ToggleableHiddenByDefault` | Let users choose when the column appears. |

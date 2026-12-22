@@ -1,5 +1,5 @@
 // Package admin holds the orders' lines that the palette finds under their
-// order, of the page "Global search" (docs/resources/global-search.md).
+// order, of the page "Global Search" (docs/resources/global-search.md).
 package admin
 
 import (

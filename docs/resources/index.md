@@ -46,7 +46,7 @@ If you already have a model, Halogen can write the resource for you. Run your mi
 laravel make:halogen-resource Customer --generate
 ```
 
-With `--generate` (`-G`), Halogen reads the model and its database table. It chooses fields, columns and filters, and writes [relation managers](managing-relationships.md) for the collections it recognizes. Without this option, you get an empty form and table.
+With `--generate` (`-G`), Halogen reads the model and its database table. It chooses fields, columns and filters, and writes [relation managers](managing-relationships.md) for the collections it recognizes. Without this option, you start with an empty form and :rust[an empty table]:go[a table that only shows the ID].
 
 :::rust
 Halogen follows the modules in `src/lib.rs`. If your model lives elsewhere, pass its file with `--path`. You may also give the model's name with `--model` or answer the prompt.
@@ -71,6 +71,14 @@ laravel make:halogen-resource Customer --generate --record-title-attribute email
 ```
 
 Add `--view` to give [viewing a record](viewing-records.md) its own policy check. If the form is short, `--simple` opens it [in a modal](listing-records.md#simple-resources).
+
+:::rust
+If the model already has a policy without a `view` method, the command prints one for you to add.
+:::
+
+### Reviewing the policy
+
+If the model has no policy, the command writes one that lets everyone in your panel manage every record. Decide [who may do what](../users/policies.md) before you deploy.
 
 ### Reviewing the form and table
 
@@ -108,7 +116,7 @@ Suppose your team adds and replaces photos on the product form. A [record store]
 
 Use :rust[`without_create_page`]:go[`WithoutCreatePage`] and :rust[`without_edit_page`]:go[`WithoutEditPage`] to leave out the two forms. If the list shows everything your team needs, you may leave out View with :rust[`without_view_page`]:go[`WithoutViewPage`] too:
 
-::include[../../rust/examples/shop/docs/resources-data/tests/samples/record_stores.rs#resources/record-stores/2]{meta='title="src/admin/resources/photos.rs"'}
+::include[../../rust/examples/shop/docs/resources-data/src/record_stores.rs#resources/record-stores/2]{meta='title="src/admin/resources/photos.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/record-stores/admin/photos.go#resources/record-stores/2]{meta='title="admin/photos.go"'}
 

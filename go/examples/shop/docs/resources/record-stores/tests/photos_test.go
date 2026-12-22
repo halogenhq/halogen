@@ -1,4 +1,4 @@
-// Package tests holds the store's test of the page "Record stores"
+// Package tests holds the store's test of the page "Custom Data Sources"
 // (docs/resources/custom-data-sources.md).
 package tests
 

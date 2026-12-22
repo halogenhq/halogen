@@ -223,7 +223,12 @@ pub mod add_actions_columns_every {
                 if resource.parent_model().is_some() {
                     return additions;
                 }
-                additions.add_record_action::<FlagForAdmin>().add_column(
+                let additions = additions.add_record_action::<FlagForAdmin>();
+                // The log keys its entries by ID, as a customer's URL does.
+                if resource.slug() != "customers" {
+                    return additions;
+                }
+                additions.add_column(
                     PanelColumn::new("changes", changes)
                         .label("Changes")
                         .placeholder("0")
@@ -233,7 +238,7 @@ pub mod add_actions_columns_every {
             })
     }
 
-    /// How many changes the activity log holds for each listed record.
+    /// How many changes the activity log holds for each listed customer.
     async fn changes(
         slug: &str,
         keys: &[String],
@@ -418,7 +423,7 @@ pub mod filter_every_list {
 
     //#region resources/listing-records/fixed-tags
     fn featured_tags() -> PanelFilter<User> {
-        PanelFilter::new("tagged", tagged).options([(1, "Wireless"), (2, "Gift idea")])
+        PanelFilter::new("tagged", tagged).options([(1, "Wireless"), (4, "Gift idea")])
     }
     //#endregion resources/listing-records/fixed-tags
 }
@@ -450,6 +455,7 @@ pub mod choose_destination {
             form.max_width(Width::Large).components((
                 TextInput::new(Customer::name).required().max_length(255),
                 TextInput::new(Customer::email).email().required().unique(),
+                TextInput::new(Customer::country).required().max_length(100),
             ))
         }
 

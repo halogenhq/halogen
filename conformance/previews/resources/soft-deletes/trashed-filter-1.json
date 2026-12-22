@@ -110,5 +110,10 @@
             "slug": "pulse-sport-earbuds"
         }
     ],
-    "simple": false
+    "simple": false,
+    "props": {
+        "press": [
+            "Filters"
+        ]
+    }
 }

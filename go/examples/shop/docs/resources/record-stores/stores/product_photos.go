@@ -1,4 +1,4 @@
-// Package stores holds the record store of the page "Record stores"
+// Package stores holds the record store of the page "Custom Data Sources"
 // (docs/resources/custom-data-sources.md).
 package stores
 

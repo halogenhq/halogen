@@ -51,8 +51,10 @@ You may choose the actions for a single customer using :rust[`record_actions`]:g
 - :rust[`ForceDeleteAction`]:go[`NewForceDeleteAction`] and :rust[`ForceDeleteBulkAction`]:go[`NewForceDeleteBulkAction`] permanently remove records that are already in the trash.
 
 :::warning
-Permanent deletion also removes the record's files. Use Delete if your team may need to recover them.
+Permanent deletion also removes the record's files, unless another record uses them. Use Delete if your team may need to recover them.
 :::
+
+To keep an upload after its record is gone, use :rust[`without_deleting_files_with_record`]:go[`WithoutDeletingFilesWithRecord`] on the [file field](../forms/file-upload.md#keep-or-remove-stored-files). If the disk fails to delete a file, Halogen dispatches [`FilesNotDeleted`](../reference/events.md).
 
 If the user may restore the customer, the [deletion notification](../actions/results-and-undo.md) offers **Restore**. Deleting a record dispatches `RecordDeleted`. Restoring it dispatches `RecordUpdated`. You may [listen for these events](../reference/events.md) in your application.
 
@@ -64,11 +66,11 @@ The trash filter reads the column you chose on the resource. If you add it to a 
 
 Use :rust[`name`]:go[`Name`] to change the query string key and :rust[`label`]:go[`Label`] to change the label. To put the [filters](../tables/filters.md) above the table, use :rust[`filters_layout`]:go[`FiltersLayout`]. Use :rust[`always_visible`]:go[`AlwaysVisible`] to keep **Deleted products** in sight even when the user hasn't chosen a filter:
 
-::include[../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/soft-deletes/trashed-filter-1]{meta='title="src/admin/resources/products.rs" preview="The Deleted products filter above a list showing Pulse Sport Earbuds."'}
+::include[../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/soft-deletes/trashed-filter-1]{meta='title="src/admin/resources/products.rs" preview="A Products list with the Deleted products filter open and set to Without deleted records."'}
 
 ::include[../../go/examples/shop/docs/resources/soft-deletes/trashed-filter/admin/products.go#resources/soft-deletes/trashed-filter-1]{meta='title="admin/products.go"'}
 
-The list always starts with active records. You can't change that default. When linking to the list, use `filter[trashed]` for the customer example or `filter[deleted]` for products:
+On a narrow screen, the filters open from the **Filters** button. The list always starts with active records. You can't change that default. When linking to the list, use `filter[trashed]` for the customer example or `filter[deleted]` for products:
 
 | Value | Records shown |
 |---|---|
@@ -104,6 +106,7 @@ These methods control which records your team can delete, find and restore.
 | Trash | `DeleteAction`, `DeleteBulkAction` | `NewDeleteAction`, `NewDeleteBulkAction` | Move active records to the trash. |
 | Recovery | `RestoreAction`, `RestoreBulkAction` | `NewRestoreAction`, `NewRestoreBulkAction` | Clear the deletion time. |
 | Permanent deletion | `ForceDeleteAction`, `ForceDeleteBulkAction` | `NewForceDeleteAction`, `NewForceDeleteBulkAction` | Remove deleted records and their files. |
+| Files | `without_deleting_files_with_record` | `WithoutDeletingFilesWithRecord` | Keep an upload after permanent deletion. |
 | Filter | `TrashedFilter::new` | `NewTrashedFilter` | Show active records, deleted records or both. |
 | Filter display | `name`, `label`, `filters_layout`, `always_visible` | `Name`, `Label`, `FiltersLayout`, `AlwaysVisible` | Set the key, label and placement. |
 | Related records | `TextColumn::count`, `TextColumn::exists`, `IconColumn::exists` | `NewCountTextColumn`, `NewExistsTextColumn`, `NewExistsIconColumn` | Count active records or check for one. |

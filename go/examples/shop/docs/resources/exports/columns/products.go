@@ -1,8 +1,7 @@
 // Package admin holds the products whose export lays out its own columns of the
-// page "Exports and imports" (docs/resources/exporting.md).
+// page "Exporting" (docs/resources/exporting.md).
 package admin
 
-//#region resources/exports/2
 import (
 	"context"
 	"strings"
@@ -25,6 +24,7 @@ func Products() *Resource[models.Product] {
 			Delete:  policies.DeleteProduct,
 		}).
 		RecordTitleAttribute(func(p *models.Product) *string { return &p.Name }).
+		//#region resources/exports/2
 		Export(func(p *models.Product) *export.Exporter {
 			return export.New(
 				export.NewColumn(&p.SKU).Label("SKU"),
@@ -37,6 +37,7 @@ func Products() *Resource[models.Product] {
 				export.NewColumn(&p.Description).Limit(200),
 			)
 		}).
+		//#endregion resources/exports/2
 		Form(func(p *models.Product) *form.Form {
 			return form.New(form.NewTextInput(&p.Name).Required().MaxLength(255))
 		}).
@@ -44,5 +45,3 @@ func Products() *Resource[models.Product] {
 			return table.New(table.NewTextColumn(&p.Name).Searchable())
 		})
 }
-
-//#endregion resources/exports/2

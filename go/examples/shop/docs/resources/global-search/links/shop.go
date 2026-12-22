@@ -1,5 +1,5 @@
 // Package admin holds the customers whose results link to an email, of the page
-// "Global search" (docs/resources/global-search.md).
+// "Global Search" (docs/resources/global-search.md).
 package admin
 
 import (

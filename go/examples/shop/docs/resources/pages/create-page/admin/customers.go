@@ -39,6 +39,7 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 			return form.New(
 				form.NewTextInput(&c.Name).Required().MaxLength(255),
 				form.NewTextInput(&c.Email).Email().Required().Unique(),
+				form.NewTextInput(&c.Country).Required().MaxLength(100),
 			).MaxWidth(schema.WidthLG)
 		}).
 		Table(func(c *models.Customer) *table.Table {

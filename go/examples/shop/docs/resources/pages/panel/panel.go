@@ -1,6 +1,6 @@
 // Package admin holds the panel of the page "Resource pages"
-// (docs/resources/listing-records.md), which adds an action and a column to every
-// resource's list.
+// (docs/resources/listing-records.md), which adds an action to every resource's list
+// and a column to the customers'.
 package admin
 
 //#region resources/pages/6
@@ -21,20 +21,24 @@ import (
 	"shop/policies"
 )
 
-// Panel adds Flag for an admin to every row, and a count of each record's
-// changes to every list.
+// Panel adds Flag for an admin to every row, and a count of each one's
+// changes to the customers.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		DatabaseNotifications(databasenotifications.New("notifications")).
-		ResourcesFunc(func(_ halogen.PanelResource[models.User], additions *halogen.ResourceAdditions[models.User]) *halogen.ResourceAdditions[models.User] {
-			return additions.
-				AddRecordAction(action.NewPanelRecordAction(FlagForAdmin{}).Ability(schema.RecordAbilityView)).
-				AddColumn(halogen.NewPanelColumn("changes", changes).Label("Changes").Placeholder("0").Toggleable().ToggleableHiddenByDefault())
+		ResourcesFunc(func(resource halogen.PanelResource[models.User], additions *halogen.ResourceAdditions[models.User]) *halogen.ResourceAdditions[models.User] {
+			additions.AddRecordAction(action.NewPanelRecordAction(FlagForAdmin{}).Ability(schema.RecordAbilityView))
+			// The log keys its entries by ID, as a customer's URL does.
+			if resource.Labels().Slug != "customers" {
+				return additions
+			}
+
+			return additions.AddColumn(halogen.NewPanelColumn("changes", changes).Label("Changes").Placeholder("0").Toggleable().ToggleableHiddenByDefault())
 		})
 }
 
-// changes counts the activity log's entries of each listed record.
+// changes counts the activity log's entries of each listed customer.
 func changes(ctx context.Context, slug string, keys []string, _ *models.User) (map[string]any, error) {
 	logged, err := db.Table("activity_log").
 		WhereEq("resource", slug).

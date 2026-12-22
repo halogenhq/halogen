@@ -1,4 +1,4 @@
-// Package admin holds the samples of the page "Relation managers"
+// Package admin holds the samples of the page "Managing Relationships"
 // (docs/resources/managing-relationships.md).
 package admin
 

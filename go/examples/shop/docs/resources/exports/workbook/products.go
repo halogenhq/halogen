@@ -1,8 +1,6 @@
-// Package admin holds the products that export a workbook of the page "Exports
-// and imports" (docs/resources/exporting.md).
+// Package admin holds the products that export a workbook of the page "Exporting" (docs/resources/exporting.md).
 package admin
 
-//#region resources/exports/3
 import (
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/export/xlsx"
@@ -24,9 +22,11 @@ func Products() *Resource[models.Product] {
 			Delete:  policies.DeleteProduct,
 		}).
 		RecordTitleAttribute(func(p *models.Product) *string { return &p.Name }).
+		//#region resources/exports/3
 		Export(func(*models.Product) *export.Exporter {
 			return export.New().Formats(xlsx.Workbook{}, export.CSV{})
 		}).
+		//#endregion resources/exports/3
 		Form(func(p *models.Product) *form.Form {
 			return form.New(form.NewTextInput(&p.Name).Required().MaxLength(255))
 		}).
@@ -34,5 +34,3 @@ func Products() *Resource[models.Product] {
 			return table.New(table.NewTextColumn(&p.Name).Searchable())
 		})
 }
-
-//#endregion resources/exports/3

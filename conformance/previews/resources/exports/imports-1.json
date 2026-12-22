@@ -1,0 +1,180 @@
+{
+  "resourcePage": "index",
+  "resource": {
+    "v": 1,
+    "slug": "customers",
+    "modelLabel": "customer",
+    "pluralModelLabel": "customers",
+    "navigationLabel": "Customers",
+    "recordRouteKeyName": "id",
+    "form": {
+      "columns": {
+        "default": 1,
+        "md": 2
+      },
+      "components": [
+        {
+          "component": "TextInput",
+          "name": "name",
+          "label": "Name",
+          "required": true,
+          "maxLength": 255
+        },
+        {
+          "component": "TextInput",
+          "name": "email",
+          "label": "Email",
+          "required": true,
+          "type": "email"
+        },
+        {
+          "component": "TextInput",
+          "name": "phone",
+          "label": "Phone",
+          "required": false,
+          "inputMode": "tel",
+          "nullable": true
+        },
+        {
+          "component": "TextInput",
+          "name": "country",
+          "label": "Country",
+          "required": true,
+          "maxLength": 100
+        }
+      ]
+    },
+    "table": {
+      "columns": [
+        {
+          "component": "TextColumn",
+          "name": "name",
+          "label": "Name",
+          "sortable": false,
+          "searchable": true,
+          "toggleable": false,
+          "card": "title"
+        },
+        {
+          "component": "TextColumn",
+          "name": "email",
+          "label": "Email",
+          "sortable": false,
+          "searchable": false,
+          "toggleable": false,
+          "card": "meta"
+        }
+      ],
+      "filters": [],
+      "recordActions": [
+        {
+          "group": [
+            {
+              "name": "edit",
+              "label": "Edit",
+              "icon": "pencil",
+              "requiresConfirmation": false
+            },
+            {
+              "name": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "color": "danger",
+              "requiresConfirmation": true,
+              "modalWidth": "md"
+            }
+          ]
+        }
+      ],
+      "toolbarActions": [
+        {
+          "name": "delete",
+          "label": "Delete",
+          "icon": "trash",
+          "color": "danger",
+          "requiresConfirmation": true,
+          "modalWidth": "md",
+          "deselectRecordsAfterCompletion": true
+        }
+      ],
+      "headerActions": [],
+      "createAnother": true,
+      "paginationPageOptions": [
+        10,
+        25,
+        50,
+        100
+      ],
+      "defaultPaginationPageOption": 10,
+      "maxSelectableRecords": 1000,
+      "filtersLayout": "dropdown",
+      "filtersFormColumns": {
+        "default": 1,
+        "md": 2,
+        "2xl": 3,
+        "4xl": 4
+      },
+      "filtersFormWidth": "sm",
+      "searchable": true,
+      "importer": {
+        "columns": [
+          {
+            "name": "name",
+            "label": "Name",
+            "requiredMapping": true,
+            "example": "Olivia Martin"
+          },
+          {
+            "name": "email",
+            "label": "Email",
+            "requiredMapping": true,
+            "guesses": [
+              "E-mail",
+              "Email address"
+            ],
+            "example": "olivia@example.com"
+          },
+          {
+            "name": "phone",
+            "label": "Phone"
+          },
+          {
+            "name": "country",
+            "label": "Country",
+            "requiredMapping": true,
+            "example": "Canada"
+          }
+        ],
+        "maxRows": 10000
+      }
+    },
+    "formActionsAreSticky": true,
+    "recordTitleAttribute": "name"
+  },
+  "headerActions": [
+    {
+      "name": "import",
+      "label": "Import",
+      "requiresConfirmation": false,
+      "resourceAction": true
+    }
+  ],
+  "records": [
+    {
+      "id": 2,
+      "name": "Ethan Carter",
+      "email": "ethan.carter@example.com"
+    },
+    {
+      "id": 3,
+      "name": "Poppy Turner",
+      "email": "poppy.turner@example.com"
+    }
+  ],
+  "simple": false,
+  "props": {
+    "press": [
+      "Import"
+    ]
+  }
+}

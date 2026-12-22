@@ -1,4 +1,4 @@
-// Package admin holds the relation page of the page "Record pages"
+// Package admin holds the relation page of the page "Record Pages"
 // (docs/resources/record-pages.md).
 package admin
 
@@ -10,8 +10,6 @@ import (
 	"shop/models"
 	"shop/policies"
 )
-
-//#region resources/record-pages/4
 
 // Customers gives each customer's orders a page of their own beside the
 // customer's View and Edit.
@@ -30,10 +28,12 @@ func Customers() *Resource[models.Customer] {
 		Table(func(c *models.Customer) *table.Table {
 			return table.New(table.NewTextColumn(&c.Name).Searchable())
 		}).
-		RecordSubNavigation(panels.NewSubNavigation[models.Customer]().View().Edit().Relation(OrdersManager()))
+		//#region resources/record-pages/4
+		RecordSubNavigation(
+			panels.NewSubNavigation[models.Customer]().View().Edit().Relation(OrdersManager()),
+		)
+	//#endregion resources/record-pages/4
 }
-
-//#endregion resources/record-pages/4
 
 // OrdersManager lists a customer's orders.
 func OrdersManager() *halogen.RelationManager[models.Customer, models.Order, models.User] {

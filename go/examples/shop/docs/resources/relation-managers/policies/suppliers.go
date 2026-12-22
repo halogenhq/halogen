@@ -1,4 +1,4 @@
-// Package policies holds the supplier policy of the page "Relation managers"
+// Package policies holds the supplier policy of the page "Managing Relationships"
 // (docs/resources/managing-relationships.md).
 package policies
 
