@@ -1,6 +1,10 @@
 package ai
 
-import "time"
+import (
+	"context"
+	"log/slog"
+	"time"
+)
 
 // AccessTokenCreated is a personal access token that a user created. It never
 // holds the token's plain text.
@@ -19,6 +23,10 @@ type AccessTokenCreated struct {
 	ExpiresAt time.Time
 }
 
+func (e AccessTokenCreated) log(ctx context.Context) {
+	slog.InfoContext(ctx, "Panel access token created", "panel", e.Panel, "actor", e.Actor, "token", e.Token, "grant", e.Grant.String(), "expires_at", e.ExpiresAt)
+}
+
 // AccessTokenRevoked is a personal access token that its user, or an
 // administrator, revoked.
 type AccessTokenRevoked struct {
@@ -28,6 +36,10 @@ type AccessTokenRevoked struct {
 	// User is the ID of the user whose token it was.
 	User  string
 	Token string
+}
+
+func (e AccessTokenRevoked) log(ctx context.Context) {
+	slog.InfoContext(ctx, "Panel access token revoked", "panel", e.Panel, "actor", e.Actor, "user", e.User, "token", e.Token)
 }
 
 // ClientAuthorized is an AI client that gained access to a user's account: the
