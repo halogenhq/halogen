@@ -1,17 +1,14 @@
-import { afterVisits, colorClass } from '@halogenhq/core';
+import { afterVisits } from '@halogenhq/core';
 import {
     AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
     AlertDialogContent,
     AlertDialogDescription,
     AlertDialogFooter,
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { AlertDialogAction, AlertDialogCancel } from '@/components/patterns/alert-dialog';
 import { useTranslator } from '@/lib/i18n';
-import { controlSurface } from '@/components/fields/control-state';
-import { cn } from '@/lib/cn';
 import { body } from '@/lib/body';
 
 export function ConfirmDialog(props: {
@@ -33,11 +30,9 @@ export function ConfirmDialog(props: {
                     <AlertDialogDescription>{props.description}</AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                    <AlertDialogCancel className={cn('h-control', controlSurface)}>
-                        {t('actions.cancel')}
-                    </AlertDialogCancel>
+                    <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
                     <AlertDialogAction
-                        className={cn('h-control', colorClass(props.danger ? 'danger' : 'primary', 'solid'))}
+                        variant={props.danger ? 'danger' : 'primary'}
                         onClick={() => {
                             void afterVisits().then(props.onConfirm);
                             props.onClose();

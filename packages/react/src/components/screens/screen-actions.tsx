@@ -5,16 +5,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { SubmitButton } from '@/components/submit-button';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
@@ -122,28 +113,15 @@ export function ScreenActions({ saved, source }: { saved?: SavedScreen; source?:
                 <RenameDialog title={saved.title} url={saved.url} onClose={() => setDialog(null)} />
             )}
             {saved && screensUrl && (
-                <AlertDialog open={dialog === 'delete'} onOpenChange={(open) => !open && setDialog(null)}>
-                    <AlertDialogContent data-halogen-modal="" className="modal">
-                        <AlertDialogHeader>
-                            <AlertDialogTitle>{t('screens.delete.heading', { title: saved.title })}</AlertDialogTitle>
-                            <AlertDialogDescription>
-                                {t(saved.shared ? 'screens.delete.shared' : 'screens.delete.description')}
-                            </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                            <AlertDialogCancel className={cn('h-control', controlSurface)}>
-                                {t('actions.cancel')}
-                            </AlertDialogCancel>
-                            <AlertDialogAction
-                                className={cn('h-control', colorClass('danger', 'solid'))}
-                                disabled={busy}
-                                onClick={() => router.delete(saved.url, writing)}
-                            >
-                                {t('actions.delete')}
-                            </AlertDialogAction>
-                        </AlertDialogFooter>
-                    </AlertDialogContent>
-                </AlertDialog>
+                <ConfirmDialog
+                    open={dialog === 'delete'}
+                    onClose={() => setDialog(null)}
+                    title={t('screens.delete.heading', { title: saved.title })}
+                    description={t(saved.shared ? 'screens.delete.shared' : 'screens.delete.description')}
+                    submit={t('actions.delete')}
+                    danger
+                    onConfirm={() => router.delete(saved.url, writing)}
+                />
             )}
         </div>
     );

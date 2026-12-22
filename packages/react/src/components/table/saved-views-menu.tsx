@@ -3,16 +3,7 @@ import { activeView, savedViewsUrl, viewGroups, viewQuery, viewUrl, type shownVi
 import { router } from '@inertiajs/react';
 import { BookmarkIcon, ChevronDownIcon } from 'lucide-react';
 import { useEffect, useEffectEvent, useId, useState, type FormEvent } from 'react';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -205,29 +196,15 @@ export function SavedViewsMenu({ views, shown, url, base, layout, onApply, onLay
                     }
                 />
             )}
-            <AlertDialog open={!!deleting} onOpenChange={(open) => !open && setDeleting(undefined)}>
-                <AlertDialogContent data-halogen-modal="" className="modal">
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            {t('table.views.delete_dialog.heading', { name: deleting?.name ?? '' })}
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>{t('table.views.delete_dialog.description')}</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel className={cn('h-control', controlSurface)}>
-                            {t('actions.cancel')}
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            variant="destructive"
-                            className="h-control"
-                            disabled={visiting}
-                            onClick={() => deleting && write('delete', savedViewsUrl(base, deleting.id), {})}
-                        >
-                            {t('table.views.delete_dialog.confirm')}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <ConfirmDialog
+                open={!!deleting}
+                onClose={() => setDeleting(undefined)}
+                title={t('table.views.delete_dialog.heading', { name: deleting?.name ?? '' })}
+                description={t('table.views.delete_dialog.description')}
+                submit={t('table.views.delete_dialog.confirm')}
+                danger
+                onConfirm={() => deleting && void write('delete', savedViewsUrl(base, deleting.id), {})}
+            />
         </>
     );
 }
