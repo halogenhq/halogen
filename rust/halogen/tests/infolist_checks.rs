@@ -95,8 +95,7 @@ impl halogen::ResourceHooks for TomeResource {
     fn form(form: Form<Tome>) -> Form<Tome> {
         form.components((
             TextInput::new(Tome::title).required(),
-            Select::new(Tome::shelf_id)
-                .relationship(Tome::shelf, Shelf::name)
+            Select::relationship(Tome::shelf_id, Shelf::name)
                 .required()
                 .create_option_form_with(|form: Form<Shelf>| {
                     form.components((TextInput::new(Shelf::name).required(),))
