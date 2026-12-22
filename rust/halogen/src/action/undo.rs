@@ -148,10 +148,12 @@ pub(crate) async fn offer_own<U: PanelUser>(
     let url = panel.url(&format!("{path}/{}", key_segment(key)));
     let offered = resource.actions().undo_offer(user, key, &url, undo).await?;
     // The renderer can't word a built-in action there as it words the action's own trigger.
-    Ok(offered.map(|action| match builtin_label_key(undo) {
-        Some(label) => action.label(panel.trans(label, &[])),
-        None => action,
-    }))
+    Ok(
+        offered.map(|action| match builtin_label_key(undo, &action.label_text()) {
+            Some(label) => action.label(panel.trans(label, &[])),
+            None => action,
+        }),
+    )
 }
 
 pub(crate) async fn offer<U: PanelUser>(
