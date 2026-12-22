@@ -27,7 +27,7 @@ impl halogen::ResourceHooks for EveningResource {
     }
 }
 
-#[halogen::relation_manager(relationship = Meetup::agenda_items)]
+#[halogen::relation_manager(relationship = Meetup::agenda_items, user = User)]
 impl halogen::RelationManagerHooks for SlotsRelationManager {
     fn is_visible(owner: &Meetup) -> bool {
         owner.kind != MeetupKind::Social
