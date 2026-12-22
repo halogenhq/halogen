@@ -12,8 +12,7 @@
                 "required": false,
                 "nullable": true,
                 "optionsFrom": "country",
-                "loadingMessage": "Loading the regions...",
-                "noOptionsMessage": "Addresses in this country have no region."
+                "emptyMessage": "Addresses in this country have no region."
             }
         ]
     },

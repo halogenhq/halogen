@@ -90,7 +90,7 @@ export function RelationshipSingle({
             >
                 <SearchInput
                     choice={choice}
-                    placeholder={choice.placeholder ?? choice.messages.searchPrompt ?? t('forms.fields.select.search')}
+                    placeholder={choice.placeholder ?? t('forms.fields.select.search')}
                     actions={
                         <>
                             {value !== null && forms.editButton(value)}
@@ -103,7 +103,6 @@ export function RelationshipSingle({
                     options={related.options}
                     isDisabled={isDisabled}
                     failed={related.failed}
-                    searched={related.searched}
                     total={related.total}
                     create={forms.create}
                 />
@@ -172,7 +171,7 @@ export function RelationshipMultiple({
                     choice={choice}
                     anchor={anchor}
                     label={label}
-                    placeholder={choice.placeholder ?? choice.messages.searchPrompt ?? t('forms.fields.select.search')}
+                    placeholder={choice.placeholder ?? t('forms.fields.select.search')}
                     actions={table.button}
                 />
                 <Options
@@ -181,7 +180,6 @@ export function RelationshipMultiple({
                     isDisabled={isDisabled}
                     anchor={anchor}
                     failed={related.failed}
-                    searched={related.searched}
                     total={related.total}
                     create={forms.create}
                 />
@@ -200,7 +198,6 @@ export function useRelatedSearch(
     initial: SelectOption[],
 ) {
     const [opened, setOpened] = useState(preload);
-    const [searched, setSearched] = useState(false);
     const [total, setTotal] = useState<number>();
     const async = useAsyncOptions<SelectOption>(
         async (search, { signal, page }) => {
@@ -222,7 +219,6 @@ export function useRelatedSearch(
     return {
         options,
         failed: async.status === 'error',
-        searched,
         total: opened ? total : undefined,
         props: {
             items: options,
@@ -235,10 +231,7 @@ export function useRelatedSearch(
                 async.reload();
             },
             onQueryChange: (search: string, details: { reason: string; composing?: boolean }) => {
-                if (details.reason === 'input-change' || details.reason === 'clear-press') {
-                    setSearched(search !== '');
-                    async.setQuery(search, details);
-                }
+                if (details.reason === 'input-change' || details.reason === 'clear-press') async.setQuery(search, details);
             },
         },
     };

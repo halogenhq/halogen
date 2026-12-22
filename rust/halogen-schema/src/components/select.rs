@@ -59,17 +59,9 @@ pub struct Select {
     pub search_results: bool,
     /// How long, in milliseconds, the user's typing pauses before a search goes to the server.
     pub search_debounce: Option<u32>,
-    /// The text shown while the first options load, in place of the catalog's.
-    pub loading_message: Option<String>,
-    /// The text shown while a search runs, in place of the catalog's.
-    pub searching_message: Option<String>,
-    /// The text shown when a search finds no option, in place of the catalog's.
-    pub no_search_results_message: Option<String>,
-    /// The text shown when there is no option to choose at all, in place of the catalog's.
-    pub no_options_message: Option<String>,
-    /// The text that invites the user to type, shown while the search is empty, in place of the
+    /// The text shown when there is no option to choose, or a search finds none, in place of the
     /// catalog's.
-    pub search_prompt: Option<String>,
+    pub empty_message: Option<String>,
     /// Whether the user can't go back to no choice once one is made, even on a nullable column.
     #[serde(default, skip_serializing_if = "is_false")]
     pub without_selectable_placeholder: bool,
@@ -363,7 +355,7 @@ mod tests {
                 ..SelectOption::new("7", "Ann")
             }],
             search_debounce: Some(500),
-            no_search_results_message: Some("No reviewers found.".into()),
+            empty_message: Some("No reviewers found.".into()),
             without_selectable_placeholder: true,
             position: Some(SelectPosition::Top),
             without_option_label_wrapping: true,

@@ -169,19 +169,18 @@ func StateForm(c *models.Customer) *form.Form {
 
 //#endregion forms/select/placeholder
 
-//#region forms/select/no-options-message
+//#region forms/select/empty-message
 
 // RegionMessagesForm says why some countries offer no region.
 func RegionMessagesForm(c *models.Customer) *form.Form {
 	return form.New(
 		form.NewSelect(&c.Region).
 			OptionsFunc(regions, &c.Country).
-			LoadingMessage("Loading the regions...").
-			NoOptionsMessage("Addresses in this country have no region."),
+			EmptyMessage("Addresses in this country have no region."),
 	)
 }
 
-//#endregion forms/select/no-options-message
+//#endregion forms/select/empty-message
 
 // regions offers none.
 func regions(context.Context, []string) ([]schema.SelectOption, error) {

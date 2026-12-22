@@ -1158,12 +1158,8 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(forms_fields::select::placeholder::form(Form::new())),
         ),
         (
-            "forms/select/messages",
-            form_scene(forms_fields::select::search_results::messages(Form::new())),
-        ),
-        (
-            "forms/select/no-options-message",
-            form_scene(forms_fields::select::no_options_message::form(Form::new())),
+            "forms/select/empty-message",
+            form_scene(forms_fields::select::empty_message::form(Form::new())),
         ),
         (
             "forms/select/distinct-sibling-options",

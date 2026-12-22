@@ -148,19 +148,6 @@ pub mod search_results {
             .option_label_with(shipping_country),))
     }
     //#endregion forms/select/7
-
-    pub fn messages(form: Form<Order>) -> Form<Order> {
-        form.components((
-            //#region forms/select/messages
-            Select::new(Order::shipping_country)
-                .search_results_with(countries_matching)
-                .option_label_with(shipping_country)
-                .search_prompt("Type the name of a country.")
-                .searching_message("Looking for countries...")
-                .no_search_results_message("We don't ship there yet."),
-            //#endregion forms/select/messages
-        ))
-    }
 }
 
 pub mod default {
@@ -317,16 +304,15 @@ pub mod disabled_options {
     }
 }
 
-pub mod no_search_results_message {
+pub mod empty_search {
     use crate::models::{Customer, Order};
     use halogen::form::{Form, Select};
     pub fn form(form: Form<Order>) -> Form<Order> {
         form.components((
             //#region forms/select/19
-            Select::relationship(Order::customer_id, Customer::name)
-                .no_search_results_message(
-                    "No customer by that name. Add them from Customers first.",
-                ),
+            Select::relationship(Order::customer_id, Customer::name).empty_message(
+                "No customer by that name. Add them from Customers first.",
+            ),
             //#endregion forms/select/19
         ))
     }
@@ -376,7 +362,7 @@ pub mod prefix_icon {
     //#endregion forms/select/23
 }
 
-pub mod no_options_message {
+pub mod empty_message {
     use crate::models::Customer;
     use halogen::form::{Form, Select};
     async fn regions(
@@ -386,12 +372,11 @@ pub mod no_options_message {
     }
     pub fn form(form: Form<Customer>) -> Form<Customer> {
         form.components((
-            //#region forms/select/no-options-message
+            //#region forms/select/empty-message
             Select::new(Customer::region)
                 .options_with(Customer::country, regions)
-                .loading_message("Loading the regions...")
-                .no_options_message("Addresses in this country have no region."),
-            //#endregion forms/select/no-options-message
+                .empty_message("Addresses in this country have no region."),
+            //#endregion forms/select/empty-message
         ))
     }
 }

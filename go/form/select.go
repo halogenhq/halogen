@@ -139,7 +139,7 @@ type Select struct {
 	suffix                 string
 	suffixIcon             schema.Icon
 	searchDebounce         time.Duration
-	messages               map[string]string
+	emptyMessage           string
 	processing             int
 	createOptionForm       bool
 	createForm             *ownForm
@@ -627,52 +627,12 @@ func (s *Select) Reorderable() *Select {
 	return s
 }
 
-// SearchPrompt sets the text that a searchable select shows before the user
-// types.
-func (s *Select) SearchPrompt[T i18n.Words](text T) *Select {
+// EmptyMessage sets the text shown when there is no option to choose, or a
+// search finds none.
+func (s *Select) EmptyMessage[T i18n.Words](text T) *Select {
 	words, key := messages.WordsOf(text)
-	s.set("searchPrompt", key)
-
-	return s.message("searchPrompt", words)
-}
-
-// NoSearchResultsMessage sets the text shown when a search finds nothing.
-func (s *Select) NoSearchResultsMessage[T i18n.Words](text T) *Select {
-	words, key := messages.WordsOf(text)
-	s.set("noSearchResultsMessage", key)
-
-	return s.message("noSearchResults", words)
-}
-
-// NoOptionsMessage sets the text shown when the select has no options.
-func (s *Select) NoOptionsMessage[T i18n.Words](text T) *Select {
-	words, key := messages.WordsOf(text)
-	s.set("noOptionsMessage", key)
-
-	return s.message("noOptions", words)
-}
-
-// LoadingMessage sets the text shown while the options load.
-func (s *Select) LoadingMessage[T i18n.Words](text T) *Select {
-	words, key := messages.WordsOf(text)
-	s.set("loadingMessage", key)
-
-	return s.message("loading", words)
-}
-
-// SearchingMessage sets the text shown while a search runs.
-func (s *Select) SearchingMessage[T i18n.Words](text T) *Select {
-	words, key := messages.WordsOf(text)
-	s.set("searchingMessage", key)
-
-	return s.message("searching", words)
-}
-
-func (s *Select) message(key, text string) *Select {
-	if s.messages == nil {
-		s.messages = map[string]string{}
-	}
-	s.messages[key] = text
+	s.emptyMessage = words
+	s.set("emptyMessage", key)
 
 	return s
 }
@@ -1027,13 +987,9 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		&sel.WithoutSelectablePlaceholder: s.withoutPlaceholder,
 	})
 	for value, text := range map[**string]string{
-		&sel.SearchPrompt:           s.messages["searchPrompt"],
-		&sel.NoSearchResultsMessage: s.messages["noSearchResults"],
-		&sel.NoOptionsMessage:       s.messages["noOptions"],
-		&sel.LoadingMessage:         s.messages["loading"],
-		&sel.SearchingMessage:       s.messages["searching"],
-		&sel.Prefix:                 s.prefix,
-		&sel.Suffix:                 s.suffix,
+		&sel.EmptyMessage: s.emptyMessage,
+		&sel.Prefix:       s.prefix,
+		&sel.Suffix:       s.suffix,
 	} {
 		if text != "" {
 			*value = new(text)

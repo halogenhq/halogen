@@ -271,13 +271,13 @@ If your column is nullable and the field isn't required, users may clear their s
 
 ::include[../../go/examples/shop/docs/forms/select/admin/customer_forms.go#forms/select/placeholder]{meta='title="admin/customers.go"'}
 
-### Customizing the search messages
+### Changing the empty message
 
-You may change what the list says while someone is searching. The :rust[`search_prompt`]:go[`SearchPrompt`] appears before they type, the :rust[`searching_message`]:go[`SearchingMessage`] while the search is running, and the :rust[`no_search_results_message`]:go[`NoSearchResultsMessage`] when nothing matches:
+When a list has no options, or a search finds none, it says "No options found." You may change this text using the :rust[`empty_message`]:go[`EmptyMessage`] method:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/messages]{meta='title="src/admin/resources/orders.rs" preview="An open Shipping country select reading Type the name of a country."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/empty-message]{meta='title="src/admin/resources/customers.rs" preview="An open Region select saying Addresses in this country have no region."'}
 
-::include[../../go/examples/shop/docs/forms/select/admin/shipping_countries.go#forms/select/messages]{meta='title="admin/orders.go"'}
+::include[../../go/examples/shop/docs/forms/select/admin/customer_forms.go#forms/select/empty-message]{meta='title="admin/customers.go"'}
 
 A good message tells your team what to do next. In this example, it sends them to the page where they can add the missing customer:
 
@@ -285,13 +285,7 @@ A good message tells your team what to do next. In this example, it sends them t
 
 ::include[../../go/examples/shop/docs/forms/select/admin/order_forms.go#forms/select/19]{meta='title="admin/order_forms.go"'}
 
-### Customizing the loading and empty messages
-
-If the options depend on another field, you may also change the text shown while they load using the :rust[`loading_message`]:go[`LoadingMessage`] method, and the text shown when there are none using the :rust[`no_options_message`]:go[`NoOptionsMessage`] method:
-
-::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/no-options-message]{meta='title="src/admin/resources/customers.rs" preview="An open Region select saying Addresses in this country have no region."'}
-
-::include[../../go/examples/shop/docs/forms/select/admin/customer_forms.go#forms/select/no-options-message]{meta='title="admin/customers.go"'}
+To change the text for every select in the panel, [change the panel's own text](../panels/languages.md#reword-english-messages) instead.
 
 ## Adding text or an icon beside the field
 
@@ -326,8 +320,7 @@ This table lists every method on this page. A select also has the [methods that 
 | Search | `searchable`, `search_debounce` | `Searchable`, `SearchDebounce` | Filter labels or set the delay before a search. |
 | Details | `descriptions`, `icons` | `Descriptions`, `Icons` | Explain or illustrate choices. |
 | Unavailable choices | `disabled_options_with` | `DisabledOptionsFunc`, `DisabledOptions` | Show options the user can't select or save. |
-| Progress | `loading_message`, `searching_message`, `search_prompt` | `LoadingMessage`, `SearchingMessage`, `SearchPrompt` | Set loading, searching and prompt text. |
-| Empty results | `no_options_message`, `no_search_results_message` | `NoOptionsMessage`, `NoSearchResultsMessage` | Distinguish an empty list from a search without matches. |
+| Empty message | `empty_message` | `EmptyMessage` | Set the text shown when there is nothing to choose. |
 | Clearing | `without_selectable_placeholder` | `WithoutSelectablePlaceholder` | Remove the empty choice and clear button. |
 | Menu | `position`, `without_option_label_wrapping` | `Position`, `WithoutOptionLabelWrapping` | Choose the opening side or truncate labels. |
 | Affixes | `prefix`, `suffix`, `prefix_icon`, `suffix_icon` | `Prefix`, `Suffix`, `PrefixIcon`, `SuffixIcon` | Put text or icons beside the control. |

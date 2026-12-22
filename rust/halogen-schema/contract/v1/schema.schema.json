@@ -9032,8 +9032,8 @@
                             "description": "Whether the user may edit the chosen related record in a modal, through the related resource's\nform, which the field's option-form endpoint serves and saves.",
                             "type": "boolean"
                         },
-                        "loadingMessage": {
-                            "description": "The text shown while the first options load, in place of the catalog's.",
+                        "emptyMessage": {
+                            "description": "The text shown when there is no option to choose, or a search finds none, in place of the\ncatalog's.",
                             "type": "string"
                         },
                         "maxItems": {
@@ -9049,14 +9049,6 @@
                         "multiple": {
                             "description": "Whether the user chooses several options, which the field writes as a list.",
                             "type": "boolean"
-                        },
-                        "noOptionsMessage": {
-                            "description": "The text shown when there is no option to choose at all, in place of the catalog's.",
-                            "type": "string"
-                        },
-                        "noSearchResultsMessage": {
-                            "description": "The text shown when a search finds no option, in place of the catalog's.",
-                            "type": "string"
                         },
                         "nullable": {
                             "description": "Whether the column takes `null`, which the renderer sends when the choice is cleared.",
@@ -9109,10 +9101,6 @@
                             "minimum": 0,
                             "type": "integer"
                         },
-                        "searchPrompt": {
-                            "description": "The text that invites the user to type, shown while the search is empty, in place of the\ncatalog's.",
-                            "type": "string"
-                        },
                         "searchResults": {
                             "description": "Whether the server finds the options as the user types, from the field-options endpoint's\n`?search=`, rather than the select holding them. With `optionsFrom`, each search carries the\nvalues of those fields as `parent`, the select offers nothing while one of them has no value,\nand a change of one clears the choice, as the type of a polymorphic relation does its record.",
                             "type": "boolean"
@@ -9120,10 +9108,6 @@
                         "searchable": {
                             "description": "Whether the user can filter the options by typing.",
                             "type": "boolean"
-                        },
-                        "searchingMessage": {
-                            "description": "The text shown while a search runs, in place of the catalog's.",
-                            "type": "string"
                         },
                         "suffix": {
                             "description": "Text shown after the select.",

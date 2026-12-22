@@ -190,8 +190,7 @@ func selectChoices(t testing.TB) []conformance.Parts {
 				Descriptions(map[string]string{"draft": "Only the staff can read it."}).
 				Icons(map[string]schema.Icon{"published": "globe"}).
 				Searchable().
-				SearchPrompt("Type a status").
-				NoSearchResultsMessage("No such status.").
+				EmptyMessage("No such status.").
 				Position(schema.SelectPositionTop).
 				WithoutOptionLabelWrapping().
 				Prefix("Now").

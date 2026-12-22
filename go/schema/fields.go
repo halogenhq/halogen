@@ -660,20 +660,15 @@ type Select struct {
 	// EditOptionForm is whether the user may edit the chosen related record in a modal, through the
 	// related resource's form.
 	EditOptionForm *bool `json:"editOptionForm,omitzero"`
-	// LoadingMessage is the text shown while the first options load, in place of the catalog's.
-	LoadingMessage *string `json:"loadingMessage,omitzero"`
+	// EmptyMessage is the text shown when there is no option to choose, or a search finds none, in
+	// place of the catalog's.
+	EmptyMessage *string `json:"emptyMessage,omitzero"`
 	// MaxItems is the most options that a multiple select takes.
 	MaxItems *int `json:"maxItems,omitzero"`
 	// MinItems is the fewest options that a multiple select takes.
 	MinItems *int `json:"minItems,omitzero"`
 	// Multiple is whether the user chooses several options, which the field writes as a list.
 	Multiple *bool `json:"multiple,omitzero"`
-	// NoOptionsMessage is the text shown when there is no option to choose at all, in place of the
-	// catalog's.
-	NoOptionsMessage *string `json:"noOptionsMessage,omitzero"`
-	// NoSearchResultsMessage is the text shown when a search finds no option, in place of the
-	// catalog's.
-	NoSearchResultsMessage *string `json:"noSearchResultsMessage,omitzero"`
 	// Nullable is whether the column takes `null`, which the renderer sends when the choice is
 	// cleared.
 	Nullable *bool `json:"nullable,omitzero"`
@@ -701,9 +696,6 @@ type Select struct {
 	// SearchDebounce is how long, in milliseconds, the user's typing pauses before a search goes to
 	// the server.
 	SearchDebounce *int64 `json:"searchDebounce,omitzero"`
-	// SearchPrompt is the text that invites the user to type, shown while the search is empty, in
-	// place of the catalog's.
-	SearchPrompt *string `json:"searchPrompt,omitzero"`
 	// SearchResults is whether the server finds the options as the user types, from the
 	// field-options endpoint's `?search=`. With OptionsFrom, each search carries the values of those
 	// fields as `parent`, the select offers nothing while one of them has no value, and a change of
@@ -711,8 +703,6 @@ type Select struct {
 	SearchResults *bool `json:"searchResults,omitzero"`
 	// Searchable is whether the user can filter the options by typing.
 	Searchable *bool `json:"searchable,omitzero"`
-	// SearchingMessage is the text shown while a search runs, in place of the catalog's.
-	SearchingMessage *string `json:"searchingMessage,omitzero"`
 	// Suffix is text shown after the select.
 	Suffix *string `json:"suffix,omitzero"`
 	// SuffixIcon is an icon shown after the select, before the suffix.

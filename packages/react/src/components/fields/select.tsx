@@ -47,11 +47,8 @@ export type Group = { label: string; items: SelectOption[] };
 // The field's own, or else the catalog's.
 type Messages = {
     loading: string;
-    searching: string;
     failed: string;
-    noOptions: string;
-    noSearchResults: string;
-    searchPrompt?: string;
+    empty: string;
 };
 
 export type Choice = {
@@ -148,12 +145,9 @@ export function SelectField(props: Props) {
         describedBy: ariaDescribedBy,
         onBlur,
         messages: {
-            loading: component.loadingMessage ?? t('forms.fields.select.searching'),
-            searching: component.searchingMessage ?? t('forms.fields.select.searching'),
+            loading: t('forms.fields.select.searching'),
             failed: t('forms.fields.select.failed'),
-            noOptions: component.noOptionsMessage ?? t('forms.fields.select.empty'),
-            noSearchResults: component.noSearchResultsMessage ?? t('forms.fields.select.empty'),
-            searchPrompt: component.searchPrompt ?? undefined,
+            empty: component.emptyMessage ?? t('forms.fields.select.empty'),
         },
         wrap: !component.withoutOptionLabelWrapping,
         side: component.position ?? undefined,

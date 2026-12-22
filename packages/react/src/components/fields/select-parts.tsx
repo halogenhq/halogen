@@ -96,7 +96,7 @@ export function isLocked(choice: Pick<Choice, 'disabled' | 'readOnly'>) {
 // registry's input fades a disabled control, so the group is composed here to draw the field's own states.
 export function SearchInput({
     choice,
-    placeholder = choice.placeholder ?? choice.messages.searchPrompt,
+    placeholder = choice.placeholder,
     actions,
 }: {
     choice: Choice;
@@ -193,7 +193,7 @@ export function SelectOptions({ choice, isDisabled }: { choice: Choice; isDisabl
     if (choice.options.length === 0) {
         return (
             <SelectItem value="" disabled>
-                {choice.messages.noOptions}
+                {choice.messages.empty}
             </SelectItem>
         );
     }
@@ -222,7 +222,6 @@ export function Options({
     isDisabled,
     anchor,
     failed,
-    searched,
     total,
     create,
 }: {
@@ -231,15 +230,12 @@ export function Options({
     isDisabled: (key: string) => boolean;
     anchor?: RefObject<HTMLDivElement | null>;
     failed?: boolean;
-    // Without it, a list that hides every option was searched.
-    searched?: boolean;
     // How many records the server's search finds, when it sends them a page at a time.
     total?: number;
     create?: ReactNode;
 }) {
     const t = useTranslator();
     const { messages } = choice;
-    const isSearch = searched ?? options.length > 0;
     const item = (option: SelectOption) => (
         <ComboboxItem key={option.value} value={option.value} label={option.label} disabled={isDisabled(option.value)}>
             <OptionContent option={option} wrap={choice.wrap} />
@@ -248,17 +244,7 @@ export function Options({
     return (
         <ComboboxContent anchor={anchor} side={choice.side}>
             <ComboboxEmpty>
-                {(state) =>
-                    state.loading
-                        ? isSearch
-                            ? messages.searching
-                            : messages.loading
-                        : failed
-                          ? messages.failed
-                          : isSearch
-                            ? messages.noSearchResults
-                            : messages.noOptions
-                }
+                {(state) => (state.loading ? messages.loading : failed ? messages.failed : messages.empty)}
             </ComboboxEmpty>
             <ComboboxList>
                 {choice.groups === null

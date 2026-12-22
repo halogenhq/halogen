@@ -87,11 +87,7 @@ type DisabledFn = dyn Fn(&str) -> bool + Send + Sync;
 
 #[derive(Debug, Clone, Default)]
 struct Words {
-    loading_message: Option<Label>,
-    searching_message: Option<Label>,
-    no_search_results_message: Option<Label>,
-    no_options_message: Option<Label>,
-    search_prompt: Option<Label>,
+    empty_message: Option<Label>,
     prefix: Option<Label>,
     suffix: Option<Label>,
 }
@@ -99,11 +95,7 @@ struct Words {
 impl Words {
     fn apply(&self, select: &mut schema::Select) {
         let text = |label: &Option<Label>| label.as_ref().map(Label::text);
-        select.loading_message = text(&self.loading_message);
-        select.searching_message = text(&self.searching_message);
-        select.no_search_results_message = text(&self.no_search_results_message);
-        select.no_options_message = text(&self.no_options_message);
-        select.search_prompt = text(&self.search_prompt);
+        select.empty_message = text(&self.empty_message);
         select.prefix = text(&self.prefix);
         select.suffix = text(&self.suffix);
     }
@@ -719,34 +711,10 @@ impl<M, V, R> Select<M, V, R> {
         self
     }
 
-    /// Shows `message` while the first options load, in place of the panel's.
-    pub fn loading_message(mut self, message: impl Into<Label>) -> Self {
-        self.spec.words.loading_message = Some(message.into());
-        self
-    }
-
-    /// Shows `message` while a search runs, in place of the panel's.
-    pub fn searching_message(mut self, message: impl Into<Label>) -> Self {
-        self.spec.words.searching_message = Some(message.into());
-        self
-    }
-
-    /// Shows `message` when a search finds no option, in place of the panel's.
-    pub fn no_search_results_message(mut self, message: impl Into<Label>) -> Self {
-        self.spec.words.no_search_results_message = Some(message.into());
-        self
-    }
-
-    /// Shows `message` when there is no option at all, in place of the panel's.
-    pub fn no_options_message(mut self, message: impl Into<Label>) -> Self {
-        self.spec.words.no_options_message = Some(message.into());
-        self
-    }
-
-    /// Shows `message` while the search is empty, inviting the user to type, in place of the
+    /// Shows `message` when there is no option to choose, or a search finds none, in place of the
     /// panel's.
-    pub fn search_prompt(mut self, message: impl Into<Label>) -> Self {
-        self.spec.words.search_prompt = Some(message.into());
+    pub fn empty_message(mut self, message: impl Into<Label>) -> Self {
+        self.spec.words.empty_message = Some(message.into());
         self
     }
 
@@ -2465,11 +2433,7 @@ mod tests {
     fn the_presentation_props_reach_the_schema() {
         let select = tags()
             .search_debounce(Duration::from_millis(750))
-            .loading_message("Loading tags…")
-            .searching_message("Looking…")
-            .no_search_results_message("No such tag.")
-            .no_options_message("No tags yet.")
-            .search_prompt("Type a tag")
+            .empty_message("No tags yet.")
             .without_selectable_placeholder()
             .position(SelectPosition::Top)
             .without_option_label_wrapping()
@@ -2478,11 +2442,7 @@ mod tests {
             .reorderable();
         let schema = schema(select);
         assert_eq!(schema["searchDebounce"], 750);
-        assert_eq!(schema["loadingMessage"], "Loading tags…");
-        assert_eq!(schema["searchingMessage"], "Looking…");
-        assert_eq!(schema["noSearchResultsMessage"], "No such tag.");
-        assert_eq!(schema["noOptionsMessage"], "No tags yet.");
-        assert_eq!(schema["searchPrompt"], "Type a tag");
+        assert_eq!(schema["emptyMessage"], "No tags yet.");
         assert_eq!(schema["withoutSelectablePlaceholder"], true);
         assert_eq!(schema["position"], "top");
         assert_eq!(schema["withoutOptionLabelWrapping"], true);

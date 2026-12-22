@@ -8062,9 +8062,10 @@ export type Select = FieldBase & {
      */
     editOptionForm?: boolean;
     /**
-     * The text shown while the first options load, in place of the catalog's.
+     * The text shown when there is no option to choose, or a search finds none, in place of the
+     * catalog's.
      */
-    loadingMessage?: string;
+    emptyMessage?: string;
     /**
      * The most options that a multiple select takes.
      */
@@ -8077,14 +8078,6 @@ export type Select = FieldBase & {
      * Whether the user chooses several options, which the field writes as a list.
      */
     multiple?: boolean;
-    /**
-     * The text shown when there is no option to choose at all, in place of the catalog's.
-     */
-    noOptionsMessage?: string;
-    /**
-     * The text shown when a search finds no option, in place of the catalog's.
-     */
-    noSearchResultsMessage?: string;
     /**
      * Whether the column takes `null`, which the renderer sends when the choice is cleared.
      */
@@ -8133,11 +8126,6 @@ export type Select = FieldBase & {
      */
     searchDebounce?: number;
     /**
-     * The text that invites the user to type, shown while the search is empty, in place of the
-     * catalog's.
-     */
-    searchPrompt?: string;
-    /**
      * Whether the server finds the options as the user types, from the field-options endpoint's
      * `?search=`, rather than the select holding them. With `optionsFrom`, each search carries the
      * values of those fields as `parent`, the select offers nothing while one of them has no value,
@@ -8148,10 +8136,6 @@ export type Select = FieldBase & {
      * Whether the user can filter the options by typing.
      */
     searchable?: boolean;
-    /**
-     * The text shown while a search runs, in place of the catalog's.
-     */
-    searchingMessage?: string;
     /**
      * Text shown after the select.
      */
