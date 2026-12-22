@@ -212,6 +212,16 @@ These are the `Representation` and `Input` methods of the resource itself, not o
 
 There is no form to check the values, so the rules come from the input's :rust[`#[validate]` attributes]:go[`Rules` method] and the resource's own :rust[`rules`]:go[`RulesFunc`]. A script must send every value on each write.
 
+:::warning
+A select on a form refuses a record of another store, but there is no form here. If the input holds the key of a related record, check that the record exists and belongs to the current tenant. Without this rule, a script may link to a record that its user can't see.
+:::
+
+For example, a redemption belongs to a coupon, so it only accepts the coupons of the current store:
+
+::include[../../rust/examples/shop/docs/integrations/src/http_api.rs#integrations/http-api/related-keys]{meta='title="src/admin/resources/redemptions.rs"'}
+
+::include[../../go/examples/shop/docs/integrations/http-api/admin/redemptions.go#integrations/http-api/related-keys]{meta='title="admin/redemptions.go"'}
+
 Don't set :rust[`ApiAccess::input`]:go[`Input` on `api.Access`] here. That one fills a form, so the panel doesn't start if the resource has none.
 
 ## Serving a panel without pages [#serve-a-panel-without-pages]
