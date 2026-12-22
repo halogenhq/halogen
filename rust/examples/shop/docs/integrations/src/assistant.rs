@@ -89,8 +89,7 @@ pub mod limits {
 
 pub mod gateway {
     //#region integrations/assistant/gateway
-    use halogen::assistant::Assistant;
-    use laravel::config::ai::Anthropic;
+    use halogen::assistant::{Anthropic, Assistant};
 
     use crate::models::User;
 
@@ -106,8 +105,7 @@ pub mod gateway {
 
 pub mod compatible_endpoint {
     //#region integrations/assistant/providers-compatible-endpoint
-    use halogen::assistant::Assistant;
-    use laravel::config::ai::OpenAiCompatible;
+    use halogen::assistant::{Assistant, OpenAiCompatible};
 
     use crate::models::User;
 
@@ -124,9 +122,7 @@ pub mod compatible_endpoint {
 
 pub mod provider_for_each_user {
     //#region integrations/assistant/providers-provider-for-each-user
-    use halogen::assistant::{Assistant, Settings};
-    use laravel::ai::ProviderTarget;
-    use laravel::config::ai::OpenAiCompatible;
+    use halogen::assistant::{Assistant, BoxTextProvider, OpenAiCompatible, Settings};
 
     use crate::models::User;
 
@@ -144,7 +140,7 @@ pub mod provider_for_each_user {
             }
             let ollama = OpenAiCompatible::new("http://ollama.internal:11434/v1")
                 .default_model("llama3.3");
-            Ok(ProviderTarget::from(ollama))
+            Ok(BoxTextProvider::new(ollama))
         })
     }
     //#endregion integrations/assistant/providers-provider-for-each-user
@@ -154,9 +150,8 @@ pub mod paused {
     //#region integrations/assistant/providers-provider-of-your-own
     use std::future::Future;
 
-    use halogen::assistant::Assistant;
-    use laravel::ai::{
-        StepEvent, StepRequest, StepResponse, StepStream, TextProvider, custom_provider,
+    use halogen::assistant::{
+        Assistant, StepEvent, StepRequest, StepResponse, StepStream, TextProvider,
     };
 
     use crate::models::User;
@@ -173,7 +168,6 @@ pub mod paused {
             let notice = "The assistant is paused until Monday.".to_owned();
             let events = [
                 StepEvent::TextDelta {
-                    id: "notice".to_owned(),
                     delta: notice.clone(),
                 },
                 StepEvent::Finish(StepResponse {
@@ -191,7 +185,7 @@ pub mod paused {
     }
 
     pub fn assistant() -> Assistant<User> {
-        Assistant::new().provider(custom_provider(Paused))
+        Assistant::new().provider(Paused)
     }
     //#endregion integrations/assistant/providers-provider-of-your-own
 }

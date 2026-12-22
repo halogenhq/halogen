@@ -1,12 +1,66 @@
-//! One step of the model as the run and its stored steps hold it, in the shape that both implementations share.
-//! [`super::providers`] hands it to Laravel's AI SDK in the SDK's own types.
+use std::fmt;
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::Arc;
 
 use laravel::stream::BoxStream;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+/// A model behind an API, which writes one step of an answer: [`Anthropic`](super::Anthropic),
+/// [`OpenAi`](super::OpenAi), [`OpenAiCompatible`](super::OpenAiCompatible), or a host's own.
+///
+/// A step is one call of the model. The assistant runs its tools between steps and holds the
+/// conversation, so a provider keeps no state.
+pub trait TextProvider: Send + Sync + 'static {
+    /// Sends `request` and streams what the model writes, ending with [`StepEvent::Finish`]. It fails
+    /// before its first event when the provider refuses the request, and after it when the stream
+    /// breaks. An error never shows the provider's key.
+    fn stream_step(&self, request: &StepRequest) -> impl Future<Output = laravel::Result<StepStream>> + Send;
+}
+
 /// What a step writes, in order.
 pub type StepStream = BoxStream<'static, laravel::Result<StepEvent>>;
+
+/// A provider whose type a host chooses at run time, such as a tenant's own key with its own wire.
+#[derive(Clone)]
+pub struct BoxTextProvider(Arc<dyn ErasedProvider>);
+
+impl BoxTextProvider {
+    /// Boxes `provider`.
+    pub fn new(provider: impl TextProvider) -> Self {
+        Self(Arc::new(provider))
+    }
+}
+
+impl fmt::Debug for BoxTextProvider {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("BoxTextProvider")
+    }
+}
+
+impl TextProvider for BoxTextProvider {
+    fn stream_step(&self, request: &StepRequest) -> impl Future<Output = laravel::Result<StepStream>> + Send {
+        let (provider, request) = (Arc::clone(&self.0), request.clone());
+        async move { provider.stream_step(&request).await }
+    }
+}
+
+trait ErasedProvider: Send + Sync {
+    fn stream_step<'a>(
+        &'a self,
+        request: &'a StepRequest,
+    ) -> Pin<Box<dyn Future<Output = laravel::Result<StepStream>> + Send + 'a>>;
+}
+
+impl<P: TextProvider> ErasedProvider for P {
+    fn stream_step<'a>(
+        &'a self,
+        request: &'a StepRequest,
+    ) -> Pin<Box<dyn Future<Output = laravel::Result<StepStream>> + Send + 'a>> {
+        Box::pin(TextProvider::stream_step(self, request))
+    }
+}
 
 /// One step of a model: what it reads and what it may call.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -50,6 +104,17 @@ impl Message {
             content: vec![ContentPart::Text { text: text.into() }],
             replay_blocks: Vec::new(),
         }
+    }
+
+    pub(crate) fn text(&self) -> String {
+        self.content
+            .iter()
+            .filter_map(|part| match part {
+                ContentPart::Text { text } => Some(text.as_str()),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+            .join("\n\n")
     }
 
     pub(crate) fn tool_calls(&self) -> impl Iterator<Item = &ToolCall> {
@@ -165,6 +230,8 @@ pub enum StepEvent {
     },
     /// A tool call, once its arguments are whole.
     ToolCall(ToolCall),
+    /// The step's tokens so far, each time the provider counts them.
+    Usage(Usage),
     /// The step's end, with all that it wrote.
     Finish(StepResponse),
 }
@@ -219,3 +286,37 @@ pub struct Usage {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning_tokens: Option<u64>,
 }
+
+/// A step that a provider failed, with the provider's own message and never its key.
+#[derive(Debug)]
+pub(crate) struct ProviderError {
+    pub(crate) status: Option<u16>,
+    message: String,
+    // The wait that the provider asked for before the request goes again.
+    pub(crate) retry_after: Option<std::time::Duration>,
+    // The provider couldn't be reached.
+    pub(crate) lost: bool,
+}
+
+impl ProviderError {
+    pub(crate) fn new(status: Option<u16>, message: String) -> Self {
+        Self {
+            status,
+            message,
+            retry_after: None,
+            lost: false,
+        }
+    }
+
+    pub(crate) fn message(&self) -> &str {
+        &self.message
+    }
+}
+
+impl fmt::Display for ProviderError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for ProviderError {}
