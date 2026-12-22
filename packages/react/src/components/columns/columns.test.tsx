@@ -68,7 +68,7 @@ describe('TextColumnCell', () => {
         cleanup();
         expect(text({ placeholder: 'Not set' }, '')).toBe('Not set');
         cleanup();
-        expect(text({}, undefined)).toBe('—');
+        expect(text({}, undefined)).toBe('—Empty');
     });
 
     it('lists items, the first ones when limited', () => {

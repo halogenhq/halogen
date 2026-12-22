@@ -72,7 +72,7 @@ describe('DataTableSummary', () => {
                 />
             </Table>,
         );
-        const all = screen.getByRole<HTMLTableCellElement>('rowheader', { name: /^All posts/ });
+        const all = screen.getByRole<HTMLTableCellElement>('rowheader', { name: 'All posts' });
         expect(all.cellIndex).toBe(1);
         expect(within(all).getByText('$3,750.50')).toBeTruthy();
         expect(all.previousElementSibling?.textContent).toBe('');

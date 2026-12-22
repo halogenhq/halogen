@@ -3,7 +3,7 @@
 // matches and no other. The search finds the subscribed readers whose address has a name ending in "h", more than a
 // page of them, and the scenario unsubscribes every one but the first, counting from the matches it reads. Unsubscribe
 // runs on the queue, which the E2E server runs at once, so the page shows the run done under the top bar.
-import { expect, records, staff, test, toast } from './support';
+import { cellsOf, expect, records, SELECT_RECORD, staff, test, toast } from './support';
 
 test.use({ storageState: staff('admin') });
 
@@ -27,8 +27,8 @@ test('Unsubscribe on every reader that an Email search matches but one runs on t
     const matching = Number((await selectAll.innerText()).match(/\d+/)![0]);
     await selectAll.click();
     await expect(bar.getByRole('status')).toHaveText(`All ${matching} subscribers selected`);
-    const kept = await readers.first().getByRole('cell').nth(1).innerText();
-    await readers.first().getByRole('checkbox', { name: 'Select row' }).uncheck();
+    const kept = await cellsOf(readers.first()).nth(1).innerText();
+    await readers.first().getByRole('checkbox', { name: SELECT_RECORD }).uncheck();
     const run = matching - 1;
     await expect(bar.getByRole('status')).toHaveText(`${run} of ${matching} subscribers selected`);
 

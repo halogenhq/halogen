@@ -16,6 +16,7 @@ import {
     answers,
     ask,
     audit,
+    cellsOf,
     closing,
     expect,
     navigation,
@@ -63,7 +64,7 @@ async function pendingComment(page: Page, name: string) {
     await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit(\?|$)/);
 }
 
-const titlesOf = (table: Locator) => records(table).getByRole('cell').first().allInnerTexts();
+const titlesOf = (table: Locator) => cellsOf(records(table)).first().allInnerTexts();
 // The number on a badge, which a count of none hides.
 const count = (text: string) => Number(text.match(/\d+/)?.[0] ?? 0);
 const pendingTab = async (page: Page) => count(await page.getByRole('tab', { name: /^Đang chờ/ }).innerText());

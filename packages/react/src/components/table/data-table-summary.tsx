@@ -1,6 +1,6 @@
 import type { Column, ColumnSummaries, IconColumn } from '@halogenhq/core';
 import { summarizers, summaryTexts, type SummaryText } from '@halogenhq/core/table';
-import type { ComponentProps, ReactNode } from 'react';
+import { useId, type ComponentProps, type ReactNode } from 'react';
 import { IconValue } from '@/components/columns/icon-column';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TableCell, TableFooter, TableHead, TableRow } from '@/components/ui/table';
@@ -31,6 +31,7 @@ export function DataTableSummaryRow({ cells, schemaColumns, heading, values }: R
     const summarized = (id: string) => summarizers(schemaColumns.get(id)).length > 0;
     const start = cells.findIndex((cell) => schemaColumns.has(cell.id));
     const first = cells.findIndex((cell) => summarized(cell.id));
+    const headingId = useId();
     return (
         <TableRow aria-busy={values ? undefined : true} className="hover:bg-transparent">
             {cells.slice(0, start).map(({ id, props }) => (
@@ -63,8 +64,10 @@ export function DataTableSummaryRow({ cells, schemaColumns, heading, values }: R
                 ));
                 // A table whose first column summarizes heads the row in that column's cell.
                 return first === start && index === 0 ? (
-                    <TableHead key={id} scope="row" {...(props as ComponentProps<'th'>)}>
-                        <span className="text-muted-foreground">{heading}</span>
+                    <TableHead key={id} scope="row" aria-labelledby={headingId} {...(props as ComponentProps<'th'>)}>
+                        <span id={headingId} className="text-muted-foreground">
+                            {heading}
+                        </span>
                         {content}
                     </TableHead>
                 ) : (

@@ -1,6 +1,7 @@
 import {
     cellState,
     colorClass,
+    recordTitle,
     recordUrl,
     type ActionItem,
     type ContainerSize,
@@ -125,6 +126,7 @@ export function useRowsContext({
         return {
             key: row.id,
             record,
+            title: recordTitle(resource, record),
             url,
             target: reordering ? null : rules.rowTarget(record),
             actions,

@@ -152,6 +152,15 @@ describe('the table’s chrome', () => {
         expect(page.querySelector('svg')?.classList).toContain('lucide-check');
     });
 
+    it('heads each row with its title, and names its controls after its record', () => {
+        const [row] = within(renderTable()).getAllByRole('row').slice(1);
+        const title = within(row).getByRole('rowheader', { name: 'Rust in production' });
+        expect(title.getAttribute('scope')).toBe('row');
+        expect(title.className.split(' ')).toEqual(expect.arrayContaining(['h-auto', 'p-2', 'font-normal']));
+        expect(within(row).getByRole('checkbox', { name: 'Select Rust in production' })).toBeTruthy();
+        expect(within(row).getByRole('button', { name: 'Open actions for Rust in production' })).toBeTruthy();
+    });
+
     it('shows a row’s state across all of its cells, the pinned ones taking the row’s own surface', () => {
         const [row] = within(renderTable()).getAllByRole('row').slice(1);
         fireEvent.click(within(row).getByRole('checkbox'));
@@ -161,7 +170,7 @@ describe('the table’s chrome', () => {
         expect(row.classList).toContain('hover:bg-(--row-hover)');
         expect(row.classList).not.toContain('hover:bg-muted/50');
         expect(row.querySelector('td')?.classList).toContain('group-data-[state=selected]/row:inset-shadow-mark');
-        const pinned = [...row.querySelectorAll<HTMLElement>('td[data-pinned]')];
+        const pinned = [...row.querySelectorAll<HTMLElement>('[data-pinned]')];
         expect(pinned.map((cell) => cell.dataset.pinned)).toEqual(['start', 'start', 'end']);
         for (const cell of pinned) {
             expect(cell.classList).toContain('group-data-[state=selected]/row:bg-inherit');
@@ -175,7 +184,7 @@ describe('the table’s chrome', () => {
         const [row] = within(table).getAllByRole('row').slice(1);
         expect(row.getAttribute('data-halogen-table-row')).toBe('');
         expect(row.getAttribute('data-halogen-state')).toBe('unselected');
-        const cells = [...row.querySelectorAll('td')];
+        const cells = [...row.children];
         expect(cells.every((cell) => cell.hasAttribute('data-halogen-table-cell'))).toBe(true);
         expect(cells.some((cell) => cell.getAttribute('data-halogen-table-cell') === 'title')).toBe(true);
         fireEvent.click(within(row).getByRole('checkbox'));
@@ -207,14 +216,14 @@ describe('the table’s chrome', () => {
 
     it("fills its title's column, whose width the table sizes by the title's measure", () => {
         const table = renderTable(undefined, { columns: [column('title', 'Title'), column('status', 'Status')] });
-        const title = within(table).getByText('Rust in production').closest('td')!.firstElementChild!;
+        const title = within(table).getByText('Rust in production').closest('th')!.firstElementChild!;
         expect(title.className).toMatch(/(^|\s)max-w-50(\s|$)/);
         expect(title.className).toMatch(/(^|\s)min-w-full(\s|$)/);
     });
 
     it('keeps an end-aligned title to the end of its cell, under its header', () => {
         const table = renderTable(undefined, { columns: [{ ...column('title', 'Title'), alignment: 'end' }] });
-        const title = within(table).getByText('Rust in production').closest('td')!.firstElementChild!;
+        const title = within(table).getByText('Rust in production').closest('th')!.firstElementChild!;
         expect(title.className).toContain('ms-auto');
     });
 
@@ -352,8 +361,8 @@ describe('cards', () => {
         expect(within(cards[0]).getByRole('definition').textContent).toBe('published');
         expect(within(cards[0]).queryByText('Body')).toBeNull();
         const line = cards[0].firstElementChild as HTMLElement;
-        expect(within(line).getByRole('checkbox', { name: t('table.selection.select_row') })).not.toBeNull();
-        const open = within(line).getByRole('button', { name: t('table.actions.open') });
+        expect(within(line).getByRole('checkbox', { name: /^Select (?!page)/ })).not.toBeNull();
+        const open = within(line).getByRole('button', { name: /^Open actions for / });
         // A coarse pointer's hit areas reach 10 px past a 24 px button, so the card's buttons keep that apart.
         expect(open.closest('.float-end')!.className.split(' ')).toContain('pointer-coarse:gap-2.5');
     });
@@ -434,7 +443,7 @@ describe('cards', () => {
             ],
         } as Partial<Resource['table']>);
         const [card] = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
-        const menu = within(card).getByRole('button', { name: t('table.actions.open') });
+        const menu = within(card).getByRole('button', { name: /^Open actions for / });
         const actions = menu.closest('.float-end');
         expect(actions).not.toBeNull();
         expect(actions!.nextElementSibling!.className).not.toMatch(/(^|\s)flex(\s|$)/);
@@ -460,7 +469,7 @@ describe('cards', () => {
         } as unknown as Partial<Resource['table']>);
         const [card] = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
         const toggle = await within(card).findByRole('button', { name: 'Show more of Rust in production' });
-        for (const trigger of [toggle, within(card).getByRole('button', { name: t('table.actions.open') })]) {
+        for (const trigger of [toggle, within(card).getByRole('button', { name: /^Open actions for / })]) {
             const classes = trigger.className.split(' ');
             expect(classes).toEqual(expect.arrayContaining(['size-6', 'relative', 'hit-area']));
             expect(classes.filter((name) => name.endsWith(':size-3'))).toEqual([]);
@@ -478,7 +487,7 @@ describe('cards', () => {
         await act(async () => {
             fireEvent.click(screen.getByText(t('table.selection.select_page')));
         });
-        for (const row of screen.getAllByRole('checkbox', { name: t('table.selection.select_row') }))
+        for (const row of screen.getAllByRole('checkbox', { name: /^Select (?!page)/ }))
             expect(row.getAttribute('aria-checked')).toBe('true');
         expect(page.getAttribute('aria-checked')).toBe('true');
     });
@@ -1804,7 +1813,7 @@ describe('the summaries of a group', () => {
             status: { count: 2 },
         });
         expect(within(plain).queryByRole('definition')).toBeNull();
-        expect(screen.getByRole('rowheader', { name: /^Draft/ })).toBeTruthy();
+        expect(screen.getByRole('rowheader', { name: 'Draft' })).toBeTruthy();
     });
 });
 

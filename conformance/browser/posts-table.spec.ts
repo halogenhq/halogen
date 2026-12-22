@@ -3,19 +3,30 @@
 // gated by the policy, and bulk delete. It creates two drafts and deletes them.
 import type { Locator, Page } from '@playwright/test';
 
-import { columnHeaders, columnIndex, expect, openDashboard, records, signIn, test, toast } from './support';
+import {
+    cellsOf,
+    columnHeaders,
+    columnIndex,
+    expect,
+    openDashboard,
+    records,
+    SELECT_RECORD,
+    signIn,
+    test,
+    toast,
+} from './support';
 
 // Apart from the header widget's table of values.
 const table = (page: Page) => page.getByRole('table', { name: 'Posts', exact: true });
 const rows = (page: Page) => records(table(page));
 
 async function cell(page: Page, row: Locator, header: string) {
-    return row.getByRole('cell').nth(await columnIndex(table(page), header));
+    return cellsOf(row).nth(await columnIndex(table(page), header));
 }
 
 async function cells(page: Page, header: string) {
     const index = await columnIndex(table(page), header);
-    return (await rows(page).all()).map((row) => row.getByRole('cell').nth(index));
+    return (await rows(page).all()).map((row) => cellsOf(row).nth(index));
 }
 
 // Without the excerpt under each.
@@ -155,7 +166,7 @@ test('the posts table', async ({ page, browser, run }) => {
         (await cell(page, draft, 'Published')).getByRole('img', { name: 'No', exact: true }),
         'a draft shows a cross',
     ).toHaveCount(1);
-    await expect(await cell(page, draft, 'Published at'), 'a draft shows no publication date').toHaveText('—');
+    await expect(await cell(page, draft, 'Published at'), 'a draft shows no publication date').toHaveText('—Empty');
     await visit(page, /\/admin\/forge\/posts\?(?!.*filter\[published\])/, () => filter(page, 'Published', 'All'));
 
     // The select filter, with the writers as options, the freelancers marked.
@@ -183,7 +194,7 @@ test('the posts table', async ({ page, browser, run }) => {
     // since "Copy category to selected" files any post that the editor may edit.
     const published = rows(page).filter({ has: page.getByRole('img', { name: 'Yes', exact: true }) });
     await expect(
-        rows(page).getByRole('checkbox', { name: 'Select row' }),
+        rows(page).getByRole('checkbox', { name: SELECT_RECORD }),
         'every row has a checkbox, for the actions that read the selection',
     ).toHaveCount(await rows(page).count());
     await published.first().getByRole('button', { name: 'Open actions' }).click();
@@ -214,7 +225,7 @@ test('the posts table', async ({ page, browser, run }) => {
     await page.goto(`/admin/forge/posts?search=${run}`);
     await rows(page).nth(1).waitFor();
     for (const title of titlesToDelete) {
-        await rows(page).filter({ hasText: title }).getByRole('checkbox', { name: 'Select row' }).click();
+        await rows(page).filter({ hasText: title }).getByRole('checkbox', { name: SELECT_RECORD }).click();
     }
     await page.getByText('2 selected').waitFor();
     await page.getByRole('button', { name: 'Delete selected' }).click();

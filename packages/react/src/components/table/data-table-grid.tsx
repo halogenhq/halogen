@@ -115,6 +115,8 @@ type Props = {
     resource: Resource;
     layout: TableLayout;
     schemaColumns: Map<string, Column>;
+    // The one whose cell heads its row.
+    recordTitleColumn: string | undefined;
     runs: Runs;
     loading: boolean;
     tableRef: RefObject<HTMLTableElement | null>;
@@ -138,6 +140,7 @@ export function DataTableGrid({
     resource,
     layout,
     schemaColumns,
+    recordTitleColumn,
     runs,
     loading,
     tableRef,
@@ -163,8 +166,16 @@ export function DataTableGrid({
     const startEdge = table.getStartVisibleLeafColumns().at(-1)?.id;
     const endEdge = table.getEndVisibleLeafColumns()[0]?.id;
     const cellLayout = useMemo<CellLayout>(
-        () => ({ schemaColumns, columns, columnPinning, columnSizing: layout.columnSizing, startEdge, endEdge }),
-        [schemaColumns, columns, columnPinning, layout.columnSizing, startEdge, endEdge],
+        () => ({
+            schemaColumns,
+            recordTitleColumn,
+            columns,
+            columnPinning,
+            columnSizing: layout.columnSizing,
+            startEdge,
+            endEdge,
+        }),
+        [schemaColumns, recordTitleColumn, columns, columnPinning, layout.columnSizing, startEdge, endEdge],
     );
     const { cellStyle, pinnedProps, pinnedClassName, cellClassName, fixedWidth } = cellStyles(cellLayout);
 
@@ -474,6 +485,7 @@ type TableCells = Cell<ListFeatures, ResourceRecord, unknown>[];
 // `memo`. It keeps its identity while the columns stay as they are.
 type CellLayout = {
     schemaColumns: Map<string, Column>;
+    recordTitleColumn: string | undefined;
     // In the order they show.
     columns: TableColumn[];
     columnPinning: ListTable['state']['columnPinning'];
@@ -533,16 +545,21 @@ function rowCells(cells: TableCells, tint: string | undefined, layout: CellLayou
     return cells.map((cell) => {
         const column = layout.schemaColumns.get(cell.column.id);
         const width = column && fixedWidth(cell.column);
+        const headsRow = cell.column.id === layout.recordTitleColumn;
+        const RowCell = headsRow ? TableHead : TableCell;
         return (
-            <TableCell
+            <RowCell
                 key={cell.id}
                 data-column={column && cell.column.id}
                 data-halogen-table-cell={column ? cell.column.id : ''}
                 data-align={column?.alignment ?? undefined}
                 data-fluid={column && width === undefined && !column.width ? '' : undefined}
+                {...(headsRow && { scope: 'row' })}
                 {...pinnedProps(cell.column)}
                 className={cn(
                     'group/cell',
+                    // The registry's header cell in a body cell's type and room.
+                    headsRow && 'h-auto p-2 font-normal',
                     cellClassName(cell.column),
                     pinnedClassName(cell.column, 'z-1', cn(PINNED_CELL, tint)),
                 )}
@@ -551,7 +568,7 @@ function rowCells(cells: TableCells, tint: string | undefined, layout: CellLayou
                 <Fixed width={width}>
                     <FlexRender cell={cell} />
                 </Fixed>
-            </TableCell>
+            </RowCell>
         );
     });
 }

@@ -46,6 +46,8 @@ const TITLE_ALIGNMENTS: Record<Alignment, string> = {
 export type RowState = {
     key: string;
     record: ResourceRecord;
+    // Names the row's controls.
+    title: string;
     // The record's, which its actions run under.
     url: string;
     target: RowTarget | null;
@@ -241,13 +243,13 @@ export function SelectPageCheckbox({ id }: { id?: string }) {
 export function SelectRowCheckbox() {
     const t = useTranslator();
     const { selection, selectRow } = use(RowsContext)!;
-    const { key, canSelect } = use(RowContext)!;
+    const { key, title, canSelect } = use(RowContext)!;
     if (!canSelect) return null;
     return (
         <WithSnapshot source={selection} select={({ keys }) => keys.has(key)}>
             {(checked) => (
                 <Checkbox
-                    aria-label={t('table.selection.select_row')}
+                    aria-label={t('table.selection.select_record', { title })}
                     className={fieldSurface}
                     checked={checked}
                     onCheckedChange={(next, details) => selectRow(key, next === true, isShiftEvent(details.event))}

@@ -139,7 +139,7 @@ export function ListTable({
         expands,
     });
     const { key, selectable } = rules;
-    const { layout, setLayout, schemaColumns, shownColumns, linkColumns, title, columnPinning, ...elements } =
+    const { layout, setLayout, schemaColumns, shownColumns, linkColumns, recordTitleColumn, title, columnPinning, ...elements } =
         useTableLayout({ resource, base: listBase, namespace: embedded?.namespace, narrow, expands });
     // The render hooks of each row's actions share the actions' cell, whose column stays out while no row of the page
     // has anything to put in it.
@@ -274,6 +274,7 @@ export function ListTable({
             resource={resource}
             layout={layout}
             schemaColumns={schemaColumns}
+            recordTitleColumn={recordTitleColumn}
             runs={runs}
             isEmpty={rows.length === 0}
             selectable={selectable && embedded?.choosing?.multiple !== false}

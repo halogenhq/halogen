@@ -103,7 +103,8 @@ type RowProps = Props & {
 export function RowActions(props: RowProps) {
     const { view, slots, reserved, inline } = props;
     const shown = recordActionRun(props, useTranslator());
-    const drawn = { ...shown, view, inline, row: recordKey(props.resource, props.record) };
+    const title = recordTitle(props.resource, props.record);
+    const drawn = { ...shown, view, inline, row: recordKey(props.resource, props.record), title };
     const slot = (item: ActionItem | undefined, isReserved: boolean, render: (item: ActionItem) => ReactNode) => {
         if (!item) return null;
         if (isShown(item, shown.states)) return render(item);
@@ -127,11 +128,12 @@ export function RowActions(props: RowProps) {
 type Drawn = ActionRun & {
     view: ActionView;
     inline?: boolean;
-    // The key of the table's row that they are on.
+    // The key of the table's row that they are on, and the title of its record.
     row?: string;
+    title?: string;
 };
 
-function trigger(item: ActionItem, index: number, { states, view, running, run, inline, row }: Drawn) {
+function trigger(item: ActionItem, index: number, { states, view, running, run, inline, row, title }: Drawn) {
     if ('group' in item)
         return (
             <ActionGroupMenu
@@ -142,6 +144,7 @@ function trigger(item: ActionItem, index: number, { states, view, running, run, 
                 onRun={run}
                 inline={inline}
                 row={row}
+                title={title}
             />
         );
     return (

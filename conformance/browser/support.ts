@@ -393,7 +393,13 @@ export const records = (table: Locator) =>
         .getByRole('rowgroup')
         .nth(1)
         .getByRole('row')
-        .filter({ has: table.page().getByRole('cell').nth(1) });
+        .filter({ has: cellsOf(table.page()).nth(1) });
+
+// A row's cells in order, the one with the record's title, which heads the row, among them.
+export const cellsOf = (row: Locator | Page) => row.getByRole('cell').or(row.getByRole('rowheader'));
+
+// A record's checkbox, which is named after it, apart from the page's.
+export const SELECT_RECORD = /^Select (?!page$)/;
 
 // Every header of the head, a group's heading among them. A grouped head puts the columns outside a group in its first
 // row, across both rows, and a group's columns in the second, so this order isn't the cells'; `columnIndex` gives that.

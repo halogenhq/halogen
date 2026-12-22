@@ -44,8 +44,8 @@ export function useTableLayout({ resource, base, namespace, narrow, expands }: O
     // columns that the viewer pins, after the selection. On a phone, the title would take the width that the rest
     // scrolls through, so it scrolls with them. The title is the record's title column where the table shows it, which
     // keeps its place though another column holds the row's link, as a copyable title does.
-    const titleColumn =
-        shownColumns.find((column) => column.name === resource.recordTitleAttribute)?.name ?? linkColumns[0];
+    const recordTitleColumn = shownColumns.find((column) => column.name === resource.recordTitleAttribute)?.name;
+    const titleColumn = recordTitleColumn ?? linkColumns[0];
     const title = !narrow && titleColumn && !layout.pinned.includes(titleColumn) ? titleColumn : undefined;
     const actionsPosition = resource.table.recordActionsPosition ?? 'afterColumns';
     const columnPinning = useMemo(() => {
@@ -65,7 +65,7 @@ export function useTableLayout({ resource, base, namespace, narrow, expands }: O
 
     // A pinned column keeps the width it renders at.
     const widthOf = (id: string) =>
-        tableElement.current?.querySelector<HTMLElement>(`th[data-column="${CSS.escape(id)}"]`)?.offsetWidth;
+        tableElement.current?.querySelector<HTMLElement>(`thead th[data-column="${CSS.escape(id)}"]`)?.offsetWidth;
 
     return {
         layout,
@@ -73,6 +73,7 @@ export function useTableLayout({ resource, base, namespace, narrow, expands }: O
         schemaColumns,
         shownColumns,
         linkColumns,
+        recordTitleColumn,
         title,
         columnPinning,
         tableElement,
