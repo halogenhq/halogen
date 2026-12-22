@@ -42,8 +42,11 @@ func (r *resource) openURL(ctx context.Context, record any) (string, error) {
 	return pageURL(ctx, r, verb, key)
 }
 
-// The URLs of the pages of records that the user on ctx may open, by key, for those that the resource's query reaches.
-func (r *resource) openURLs(ctx context.Context, records []any) (map[string]string, error) {
+// What gives the user on ctx a URL of record, or "" for none.
+type recordURL func(r *resource, ctx context.Context, record any) (string, error)
+
+// The URLs that urlOf gives records, by key, for those that the resource's query reaches.
+func (r *resource) urlsOf(ctx context.Context, records []any, urlOf recordURL) (map[string]string, error) {
 	keys := map[string]any{}
 	for _, record := range records {
 		key, err := r.recordKeyOf(record)
@@ -65,7 +68,7 @@ func (r *resource) openURLs(ctx context.Context, records []any) (map[string]stri
 		if err != nil {
 			return nil, err
 		}
-		location, err := r.openURL(ctx, record)
+		location, err := urlOf(r, ctx, record)
 		if err != nil {
 			return nil, err
 		}
@@ -89,44 +92,60 @@ func (p *panel) linkedResourceOf(model reflect.Type) (*resource, bool) {
 }
 
 func (pg *resourcePages) linkCells(r *web.Request, listing recordList) error {
-	if len(pg.resource.resolved.list.RelatedLinks) == 0 || pg.panel.accounts.IsGuestRead(r) {
+	list := pg.resource.resolved.list
+	if len(list.RelatedLinks) == 0 && len(list.RelatedPeeks) == 0 || pg.panel.accounts.IsGuestRead(r) {
 		return nil
 	}
 	table, err := pg.resource.tableFor(r)
 	if err != nil {
 		return err
 	}
-	rows := recordRows(listing.Records)
-	if len(rows) != len(listing.Rows) {
+	if len(recordRows(listing.Records)) != len(listing.Rows) {
 		return nil
 	}
 	for _, link := range table.list.RelatedLinks {
-		related, ok := pg.panel.linkedResourceOf(link.Model)
-		if !ok {
-			continue
-		}
-		shown := map[int]any{}
-		for i, record := range listing.Rows {
-			if one := link.Related(record); one != nil && queryText(rows[i][link.Name]) != "" {
-				shown[i] = one
-			}
-		}
-		locations, err := related.openURLs(r, slices.Collect(maps.Values(shown)))
+		err := pg.linkColumn(r, listing, link, (*resource).openURL, func(cell *schema.CellState, location string) { cell.URL = &location })
 		if err != nil {
 			return err
 		}
-		for i, one := range shown {
-			key, err := related.recordKeyOf(one)
-			if err != nil {
-				return err
-			}
-			location, ok := locations[fmt.Sprint(key)]
-			if !ok {
-				continue
-			}
-			if err := withCell(rows[i], link.Name, func(cell *schema.CellState) { cell.URL = &location }); err != nil {
-				return err
-			}
+	}
+	for _, peek := range table.list.RelatedPeeks {
+		err := pg.linkColumn(r, listing, peek.RelatedLink, peekURLOf(peek), func(cell *schema.CellState, location string) { cell.Peek = &location })
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (pg *resourcePages) linkColumn(r *web.Request, listing recordList, link bind.RelatedLink, urlOf recordURL, set func(cell *schema.CellState, location string)) error {
+	related, ok := pg.panel.linkedResourceOf(link.Model)
+	if !ok {
+		return nil
+	}
+	rows := recordRows(listing.Records)
+	shown := map[int]any{}
+	for i, record := range listing.Rows {
+		if one := link.Related(record); one != nil && queryText(rows[i][link.Name]) != "" {
+			shown[i] = one
+		}
+	}
+	locations, err := related.urlsOf(r, slices.Collect(maps.Values(shown)), urlOf)
+	if err != nil {
+		return err
+	}
+	for i, one := range shown {
+		key, err := related.recordKeyOf(one)
+		if err != nil {
+			return err
+		}
+		location, ok := locations[fmt.Sprint(key)]
+		if !ok {
+			continue
+		}
+		if err := withCell(rows[i], link.Name, func(cell *schema.CellState) { set(cell, location) }); err != nil {
+			return err
 		}
 	}
 

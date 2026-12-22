@@ -364,6 +364,7 @@ impl ModelFacts {
         let (values, relates_one) = match shown.value {
             RelationValue::Count => return json_schema::schema(json!({ "type": "integer", "minimum": 0 })),
             RelationValue::Exists => return json_schema::schema(json!({ "type": "boolean" })),
+            RelationValue::Trend(_) => return json_schema::array_of(json_schema::schema(json!({ "type": "number" }))),
             // A decimal's is text, and one of no records `null`.
             RelationValue::Sum(_) | RelationValue::Avg(_) => {
                 return json_schema::schema(json!({ "type": ["number", "string", "null"] }));

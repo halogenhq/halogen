@@ -30,6 +30,7 @@ type TextEntry struct {
 	translatable bool
 	// The disk of the HTML's images, or nil to leave their sources as stored.
 	attachments *files.Storage
+	peek        *bind.Peek
 }
 
 // Translatable shows a translatable column's value in the page's content
@@ -112,6 +113,46 @@ func NewRelationshipTextEntry[R any](relation *R, column string) *TextEntry {
 	e.ofRelationship(e, e.bindEntry, relation, column)
 
 	return e
+}
+
+// Peek shows more of a relationship entry's related record in a card, which
+// hovering or focusing the value opens, and pressing it: the entries of the
+// infolist of its model's resource, outside its lazy sections. The card loads
+// as it first opens, as that resource's View page would: under its query and
+// its policy's View, without which the entry has no card, and with the entries
+// that the infolist shows the user. The relationship must relate one record,
+// and the related model must have a resource with an infolist, which the
+// panel's boot checks. The entry shows on the View page, so a form holds none:
+//
+//	entries.NewRelationshipTextEntry(&p.Customer, "name").Peek()
+func (e *TextEntry) Peek() *TextEntry {
+	e.peek = &bind.Peek{}
+
+	return e
+}
+
+// PeekFunc is Peek with the entries of the infolist that choose names over
+// the related model's probe, in its order:
+//
+//	entries.NewRelationshipTextEntry(&c.Post, "title").PeekFunc(func(p *models.Post) *entries.Peek {
+//		return entries.NewPeek(&p.Title, &p.Status).Relationship(&p.Author, "name")
+//	})
+func (e *TextEntry) PeekFunc[M any](choose func(p *M) *Peek) *TextEntry {
+	e.peek = bind.PeekFuncOf(func(p *M) bind.PeekBinder { return choose(p) })
+
+	return e
+}
+
+func (e *TextEntry) bindPeek(probe *bind.Probe, place bind.EntryPlace, b bound) (*bind.RelatedPeek, error) {
+	what := "the " + b.entry.Name + " entry"
+	if e.source != sourceRelationship {
+		return nil, fmt.Errorf("%s shows no related record that Peek can open: show one with NewRelationshipTextEntry, or drop Peek", what)
+	}
+	if !place.Infolist {
+		return nil, fmt.Errorf("%s's Peek applies on the View page: put it in the resource's Infolist, or drop Peek", what)
+	}
+
+	return e.peek.Bind(probe, *b.relation, what, b.entry.Name)
 }
 
 // NewCountTextEntry returns an entry of how many records relation, a
@@ -240,6 +281,11 @@ func (e *TextEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 	format, render, formatErr := textformat.Bind(&e.formatter, b.field, b.field == nil, "the "+b.entry.Name+" entry")
 	if e.attachments != nil && !textformat.RendersHTML(&e.formatter) {
 		formatErr = errors.Join(formatErr, fmt.Errorf("the %s entry's FileAttachmentsDisk and FileAttachmentsVisibility read the images of HTML, which it doesn't render: add HTML, or drop them", b.entry.Name))
+	}
+	if e.peek != nil {
+		var peekErr error
+		b.entry.Peek, peekErr = e.bindPeek(probe, place, b)
+		formatErr = errors.Join(formatErr, peekErr)
 	}
 	if e.withoutWrap {
 		format.Wrap = new(false)

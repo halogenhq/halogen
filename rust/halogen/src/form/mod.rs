@@ -39,6 +39,7 @@ pub(crate) use fields::file_upload::{
     store_files, upload_rules, uploads,
 };
 pub use fields::hidden::Hidden;
+pub use fields::icon_picker::IconPicker;
 pub use fields::key_value::KeyValue;
 pub use fields::markdown_editor::MarkdownEditor;
 pub use fields::morph_to_select::{IntoMorphToSelectTypes, MorphToSelect, MorphToSelectType};

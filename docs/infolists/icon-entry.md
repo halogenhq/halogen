@@ -1,6 +1,6 @@
 ---
-title: Icon, image, color, progress, code and key-value entries
-description: Present a status, photo gallery, palette, target, source listing or specification table on a record.
+title: Icon, image, color, progress, sparkline, code and key-value entries
+description: Present a status, photo gallery, palette, target, trend, source listing or specification table on a record.
 type: reference
 related:
   - infolists/entry-basics
@@ -30,6 +30,8 @@ These entries share the options in [Entry basics](entry-basics.md).
 | Compact | `icon_only` | `IconOnly` | Shows the name on hover and focus. |
 | Size | `size` | `Size` | Changes the default large icon. |
 | Wrapping | `wrap` | `Wrap` | Allows a list to span lines. |
+
+A text value without a mapping names its own icon, as an [icon picker](../forms/slider.md#icon-picker) stores it.
 
 ### Distinguish flags from statuses
 
@@ -238,6 +240,16 @@ Tag the customer’s result fields `model:"count"` and `model:"sum=orders.total"
 ::include[../../rust/examples/shop/docs/infolists/src/icon_entry/progress_entry.rs#infolists/icon-entry/progress-entry-7]
 
 ::include[../../go/examples/shop/docs/infolists/icon-entry/admin/progress_entry.go#infolists/icon-entry/progress-entry-7]{meta='title="admin/customers.go"'}
+
+## SparklineEntry [#sparkline-entry]
+
+`SparklineEntry` draws how a record’s related records come in as a line without axes.
+
+::include[../../rust/examples/shop/docs/infolists/src/icon_entry/sparkline_entry.rs#infolists/icon-entry/sparkline-entry-1]{meta='title="src/admin/resources/customers.rs" preview="An Orders per month entry with a line of several peaks."'}
+
+::include[../../go/examples/shop/docs/infolists/icon-entry/admin/sparkline_entry.go#infolists/icon-entry/sparkline-entry-1]{meta='title="admin/customers.go"'}
+
+It takes the options of [SparklineColumn](../tables/icon-column.md#sparkline-column) and names its result the same way. The related resource’s policy and scope apply: a user who can’t list its records sees the placeholder.
 
 ## CodeEntry [#code-entry]
 

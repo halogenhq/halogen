@@ -15,6 +15,7 @@ import { IconColumnCell } from '@/components/columns/icon-column';
 import { ImageColumnCell } from '@/components/columns/image-column';
 import { isBlank, LazyPlaceholder } from '@/components/columns/placeholder';
 import { ProgressColumnCell } from '@/components/columns/progress-column';
+import { SparklineColumnCell } from '@/components/columns/sparkline-column';
 import { CELL_DESCRIPTION, CELL_ITEMS, TextColumnCell, valueText } from '@/components/columns/text-column';
 import { HostComponent } from '@/components/host-component';
 import { Tip } from '@/components/patterns/tip';
@@ -60,6 +61,8 @@ export function ColumnCell({
             return whole(<ImageColumnCell column={column} {...cell} />);
         case 'ProgressColumn':
             return <ProgressColumnCell column={column} link={link} {...cell} />;
+        case 'SparklineColumn':
+            return whole(<SparklineColumnCell column={column} {...cell} />);
         case 'ColorColumn':
             return whole(<ColorColumnCell column={column} {...cell} />);
         case 'ToggleColumn':

@@ -6,6 +6,7 @@ use laravel::db::Condition;
 use serde_json::{Map, Value};
 
 use crate::PanelUser;
+use crate::entries::PeekSpec;
 use crate::macro_support::{table_for, untrashed_condition};
 use crate::resource::{BoxFuture, ErasedRecord, RecordOptions, UserTable};
 use crate::schema;
@@ -72,6 +73,15 @@ pub trait Viewer: Send + Sync {
     /// record that they may open, through the model's resource in the panel. None for a guest.
     fn record_links<'a>(&'a self, model: TypeId, keys: &'a [Value]) -> BoxFuture<'a, Vec<Option<String>>>;
 
+    /// For each of `keys`, JSON values of the key of the model `model`, the URL that answers `peek` of its
+    /// record, through the model's resource in the panel, when they may view it. None for a guest.
+    fn peek_links<'a>(
+        &'a self,
+        model: TypeId,
+        peek: &'a PeekSpec,
+        keys: &'a [Value],
+    ) -> BoxFuture<'a, Vec<Option<String>>>;
+
     /// What `table`'s row expansion shows them of `record`.
     fn expansion_states<'a>(
         &'a self,
@@ -133,6 +143,27 @@ impl<U: PanelUser> Viewer for Option<&U> {
                 Some(related) => related.reads().record_links(user, keys).await,
                 None => Ok(vec![None; keys.len()]),
             }
+        })
+    }
+
+    fn peek_links<'a>(
+        &'a self,
+        model: TypeId,
+        peek: &'a PeekSpec,
+        keys: &'a [Value],
+    ) -> BoxFuture<'a, Vec<Option<String>>> {
+        Box::pin(async move {
+            let Some(user) = *self else {
+                return Ok(vec![None; keys.len()]);
+            };
+            let panel = crate::panel::current::<U>().await?;
+            let related = panel.unnested_resource_of(model);
+            let Some((related, infolist)) = related.and_then(|related| Some((related, related.schema().infolist()?)))
+            else {
+                return Ok(vec![None; keys.len()]);
+            };
+            let pages = related.reads().peek_links(user, keys).await?.into_iter();
+            Ok(pages.map(|page| Some(peek.url(&page?, infolist))).collect())
         })
     }
 

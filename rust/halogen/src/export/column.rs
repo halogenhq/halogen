@@ -161,7 +161,10 @@ impl<M, V> ExportColumn<M, V> {
 
     fn of_relation<R: 'static>(value: RelationValue) -> Self {
         let name = match value {
-            RelationValue::Column(name) | RelationValue::Sum(name) | RelationValue::Avg(name) => name,
+            RelationValue::Column(name)
+            | RelationValue::Sum(name)
+            | RelationValue::Avg(name)
+            | RelationValue::Trend(name) => name,
             RelationValue::Count => "count",
             RelationValue::Exists => "exists",
         };
@@ -351,8 +354,8 @@ struct SheetColumn {
 }
 
 impl Sheet {
-    // An image column has no text to write, and a translatable column writes a column for each of the panel's content
-    // locales.
+    // An image and a sparkline column have no text to write, and a translatable column writes a column for each of the
+    // panel's content locales.
     pub(super) fn new(table: &TableSpec, overrides: &[Column], selected: bool, options: Option<&Options>) -> Self {
         let locales = translatable::current()
             .map(|locales| locales.available)
@@ -580,7 +583,7 @@ impl Format {
     fn of(column: &schema::Column) -> Option<Self> {
         match serde_json::to_value(column).and_then(serde_json::from_value::<BuiltinColumn>) {
             Ok(BuiltinColumn::TextColumn(text)) => Some(Self::Text(Box::new(text))),
-            Ok(BuiltinColumn::ImageColumn(_)) => None,
+            Ok(BuiltinColumn::ImageColumn(_) | BuiltinColumn::SparklineColumn(_)) => None,
             Ok(
                 BuiltinColumn::IconColumn(_)
                 | BuiltinColumn::ColorColumn(_)

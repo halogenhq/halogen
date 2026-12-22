@@ -215,6 +215,14 @@ Attachment options require HTML. Match the [editor’s disk](../forms/rich-edito
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/33]{meta='title="admin/products.go"'}
 
+### Peek at the record [#peek]
+
+Open the related record’s infolist in a card beside its value. The card follows the rules of a [column’s peek](../tables/column-basics.md#peek), and :rust[`peek_with`]:go[`PeekFunc`] chooses its entries.
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/peek]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/peek]{meta='title="admin/orders.go"'}
+
 ### Summarize related records
 
 With no values, the sum is zero and the average is empty. :go[Tag the result fields `model:"count"`, `model:"sum=items.quantity"`, `model:"avg=items.unit_price"` and `model:"exists=items"`.]

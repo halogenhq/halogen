@@ -853,6 +853,19 @@ type RelationManagerTable struct {
 	Summaries *TableSummaries `json:"summaries,omitzero"`
 }
 
+// RecordPeek is what a cell or an entry of a relationship shows of its related record in a card,
+// `GET {resource}/{key}/peek`, under the policy's `view`: the infolist of the record's View page
+// with the entries that `entries[]` names, in their order, or else with every entry outside a lazy
+// section.
+type RecordPeek struct {
+	// IconNodes is the drawings of the icons that the infolist names. Absent without one.
+	IconNodes IconNodes `json:"iconNodes,omitzero"`
+	// Infolist is the entries, as the user may see them on the record, without an action.
+	Infolist Infolist `json:"infolist"`
+	// States is what the entries show.
+	States EntryStates `json:"states"`
+}
+
 // RecordView is what a record's View page shows of it in a modal, `GET
 // {resource}/{key}/record-view`, under the policy's `view`: the record's infolist with every
 // lazy section's entries, or else its form read-only with the labels and URLs that the form shows.

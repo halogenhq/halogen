@@ -26,6 +26,7 @@ import (
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/safeurl"
+	"halogenhq.dev/halogen/internal/sparkline"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -46,6 +47,8 @@ const (
 	sourceComputed
 	// A count, a sum, an average or the existence of the records that a relationship relates to the record.
 	sourceAggregate
+	// What a sparkline draws of the records that a relationship relates to the record.
+	sourceTrend
 	// A plugin's related value, which a field of the record that no column holds keeps.
 	sourceRelated
 )
@@ -58,6 +61,7 @@ type entry[C any] struct {
 	ptr       any
 	column    string
 	aggregate string
+	trend     *sparkline.Trend
 	name      string
 	model     reflect.Type
 	computed  reflect.Type
@@ -111,6 +115,11 @@ func (e *entry[C]) ofRelationship(self C, binding binds, relation any, column st
 
 func (e *entry[C]) ofAggregate(self C, binding binds, relation any, fn, column string) {
 	e.self, e.source, e.ptr, e.aggregate, e.column = self, sourceAggregate, relation, fn, column
+	e.Binds(binding)
+}
+
+func (e *entry[C]) ofTrend(self C, binding binds, trend *sparkline.Trend) {
+	e.self, e.source, e.trend = self, sourceTrend, trend
 	e.Binds(binding)
 }
 
@@ -386,6 +395,15 @@ func (e *entry[C]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, error)
 		b.field, b.entry.Name = field.Type, field.Column
 		b.entry.State = attribute(field.Column)
 		b.entry.Aggregate = &bind.Aggregate{Fn: e.aggregate, Column: e.column, Relation: relation, Field: field}
+	case sourceTrend:
+		trend, err := e.trend.Bind(probe)
+		if err != nil {
+			return b, err
+		}
+		if !place.Infolist {
+			return b, fmt.Errorf("the %s entry draws related records, which the View page loads with its record: put it in the resource's Infolist", trend.Field.Column)
+		}
+		b.field, b.entry.Name, b.entry.Trend = trend.Field.Type, trend.Field.Column, &trend
 	case sourceComputed:
 		if e.model != probe.Type() {
 			return b, fmt.Errorf("the %s entry computes its value from a *%s, but it shows the records of %s: write its function over *%s", e.name, e.model.Name(), probe.Model(), probe.Model())

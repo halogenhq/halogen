@@ -331,17 +331,22 @@ func (d *Derive) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 
 // OptionLabel is what a relationship field has chosen: a record's label, or as options, a
 // belongs-to-many field's records, or the records that a select in a list's items chose across the
-// items, those of a polymorphic relationship with their type as Parent. Options wins when it isn't
-// nil.
+// items, those of a polymorphic relationship with their type as Parent. An icon picker's is the
+// drawing of its icon. IconNodes wins when it isn't nil, then Options.
 type OptionLabel struct {
 	// Label is the chosen record's label.
 	Label string
 	// Options is the chosen records, as options.
 	Options []SelectOption
+	// IconNodes is the drawings of the icons that an icon picker holds.
+	IconNodes IconNodes
 }
 
-// MarshalJSONTo writes the options, or the label.
+// MarshalJSONTo writes the drawings, the options, or the label.
 func (l OptionLabel) MarshalJSONTo(enc *jsontext.Encoder) error {
+	if l.IconNodes != nil {
+		return json.MarshalEncode(enc, l.IconNodes)
+	}
 	if l.Options != nil {
 		return json.MarshalEncode(enc, l.Options)
 	}
@@ -349,8 +354,17 @@ func (l OptionLabel) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return enc.WriteToken(jsontext.String(l.Label))
 }
 
-// UnmarshalJSONFrom reads a label, or options.
+// UnmarshalJSONFrom reads a label, options or drawings.
 func (l *OptionLabel) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	if dec.PeekKind() == jsontext.KindBeginObject {
+		nodes := IconNodes{}
+		if err := json.UnmarshalDecode(dec, &nodes); err != nil {
+			return err
+		}
+		*l = OptionLabel{IconNodes: nodes}
+
+		return nil
+	}
 	if dec.PeekKind() == jsontext.KindBeginArray {
 		options := []SelectOption{}
 		if err := json.UnmarshalDecode(dec, &options); err != nil {

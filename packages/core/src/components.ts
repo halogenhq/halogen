@@ -28,6 +28,7 @@ export const BUILTINS = [
     'TagsInput',
     'KeyValue',
     'ColorPicker',
+    'IconPicker',
     'TimePicker',
     'CheckboxList',
     'Fieldset',
@@ -63,6 +64,7 @@ export const BUILTINS = [
     'OneTimeCodeInput',
     'AiAccess',
     'ProgressEntry',
+    'SparklineEntry',
 ] as const satisfies readonly BuiltinComponent['component'][];
 
 const builtinColumns: Record<BuiltinColumn['component'], true> = {
@@ -75,6 +77,7 @@ const builtinColumns: Record<BuiltinColumn['component'], true> = {
     SelectColumn: true,
     TextInputColumn: true,
     ProgressColumn: true,
+    SparklineColumn: true,
 };
 
 // No host's or plugin's filter takes one of these names.
@@ -134,6 +137,7 @@ const ENTRIES = [
     'ColorEntry',
     'CodeEntry',
     'ProgressEntry',
+    'SparklineEntry',
 ] as const satisfies readonly BuiltinComponent['component'][];
 
 export type EntryComponent = Extract<BuiltinComponent, { component: (typeof ENTRIES)[number] }>;

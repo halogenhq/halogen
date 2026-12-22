@@ -676,7 +676,7 @@ func (pg *resourcePages) show(r *web.Request) *web.Response {
 			return nil, err
 		}
 		states, err := actionStates()
-		return icons.Of(actions, states, tabs, page.SubNavigation), err
+		return icons.Merge(page.EntryIcons, icons.Of(actions, states, tabs, page.SubNavigation)), err
 	})
 	if page.Discussion, err = pg.discussionProp(r, record); err != nil {
 		return web.Fail(err)

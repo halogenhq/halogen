@@ -444,6 +444,13 @@
                     "description": "The value that fills the bar of each progress column or entry whose maximum is the record's own, by name: a number, or the text of an exact one. A maximum that the record lacks, or that its column withholds from the user, isn't among them.",
                     "type": "object"
                 },
+                "$peeks": {
+                    "additionalProperties": {
+                        "type": "string"
+                    },
+                    "description": "The URL that answers the `RecordPeek` of the related record of each entry that peeks at it, by name. A record that the user may not view isn't among them.",
+                    "type": "object"
+                },
                 "$title": {
                     "description": "What the resource's `record_title` gives the record, which its pages and toasts show in place of its title attribute.",
                     "type": "string"

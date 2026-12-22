@@ -12,7 +12,8 @@ import (
 )
 
 // IconEntry shows a value as an icon, as a table's IconColumn does: a check
-// or a cross for a yes or no value, or the icon that Icons names for it.
+// or a cross for a yes or no value, the icon that Icons gives the value, or
+// without Icons the icon that the value names, as an icon picker stores it.
 type IconEntry struct {
 	entry[*IconEntry]
 

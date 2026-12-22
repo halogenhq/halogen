@@ -98,12 +98,14 @@ When expressions `read one another in a cycle`, remove a self-reference or one d
 | `restore needs SoftDeletes` | Enable soft deletes or remove restore and force delete. |
 :::
 
-### Links, filters and edits
+### Links, peeks, filters and edits
 
 | Message | Cause and fix |
 |---|---|
-| `relates several records` | Link through a relationship to one record. |
-| `only one nested under a parent record` | Register a standalone resource for the link or build its URL yourself. |
+| `relates several records` | Link or peek through a relationship to one record. |
+| `only one nested under a parent record` | Register a standalone resource, build the link's URL yourself or remove :rust[`peek`]:go[`Peek`]. |
+| `can't peek at the related record` … `with an infolist` | Add an infolist to the related resource. |
+| `the infolist of the` … `has no entry of` | Choose the entries of :rust[`peek_with`]:go[`PeekFunc`] from that infolist. |
 | `filter out twice` | Place the filter once. |
 | `isn't among its table's filters` | Declare the filter before arranging it. |
 | `isn't one of its tabs` | Set :rust[`default_tab`]:go[`DefaultTab`] to an existing tab. |

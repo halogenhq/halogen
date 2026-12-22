@@ -208,7 +208,7 @@ impl halogen::ResourceHooks for RuledCategoryResource {
 }
 
 /// Chooses a staff member for a post's fee, an amount rather than any relation's key, and links a post
-/// to its tags and to its author.
+/// to its tags and to its author, which it peeks at too.
 #[halogen::resource(model = Post, policy = PostPolicy, without_tenant_scope, user = User, slug = "paid-posts")]
 impl halogen::ResourceHooks for PaidPostResource {
     fn form(form: Form<Post>) -> Form<Post> {
@@ -218,8 +218,10 @@ impl halogen::ResourceHooks for PaidPostResource {
     fn table(table: Table<Post>) -> Table<Post> {
         table.columns((
             TextColumn::new(Post::title),
-            TextColumn::relationship(Post::tags, Tag::handle).url_to_related(),
-            TextColumn::relationship(Post::user, User::name).url_to_related(),
+            TextColumn::relationship(Post::tags, Tag::handle)
+                .url_to_related()
+                .peek(),
+            TextColumn::relationship(Post::user, User::name).url_to_related().peek(),
         ))
     }
 }
@@ -310,6 +312,11 @@ fn every_misuse_fails_the_boot_in_one_report() {
 - the `paid-posts` resource can't link `user__name` to its related record: the panel has no resource for its model, \
          or only one nested under a parent record. Add the model's resource, whose policy decides the page that the \
          cell opens, or drop `url_to_related()`
+- the `paid-posts` resource can't peek at the related record of `tags__handle`: its relation relates several \
+         records. Peek from a relation to one record, or drop the peek
+- the `paid-posts` resource can't peek at the related record of `user__name`: the panel has no resource of its \
+         model with an infolist, or only one nested under a parent record. Add an `infolist()` to the model's \
+         resource, whose entries the peek shows, or drop the peek
 - the `paid-posts` resource's `fee` relates to a model that the panel has no resource for: add that model's \
          resource, whose query scope and policy bound the records it offers and writes
 - the `assigned-categories` resource's action `assign-category` relates its `user_id` to a model that the panel has \

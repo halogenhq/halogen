@@ -243,7 +243,7 @@ impl Unseen {
 // Whether `name` is `relation`'s, under which a model serializes its loaded records, or what a table, an infolist or
 // the model names after it: `user__name`, `comments_count` or `comments_sum_votes`.
 pub(crate) fn shows_relation(name: &str, relation: &str) -> bool {
-    let aggregates = ["_sum_", "_avg_", "_min_", "_max_"];
+    let aggregates = ["_sum_", "_avg_", "_min_", "_max_", "_trend_"];
     name.strip_prefix(relation).is_some_and(|value| {
         matches!(value, "" | "_count" | "_exists")
             || value.starts_with('.')

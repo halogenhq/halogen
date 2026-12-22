@@ -11,6 +11,7 @@ use serde_json::Value;
 use super::columns::{ColumnFact, Decoded};
 use super::model::ModelFacts;
 use super::query::ModelQuery;
+use crate::entries::PeekSpec;
 use crate::form::input::to_wire;
 use crate::resource::{ErasedRecord, RecordFn, decode_key};
 use crate::table::{RelationValue, TableSpec};
@@ -342,6 +343,31 @@ pub fn related_links(table: &TableSpec, model: &ModelFacts) -> Vec<(&'static str
         .filter_map(|name| {
             let (shown, relation, _) = model.related_column(name)?;
             shown.relates_one().then_some((name, relation.related))
+        })
+        .collect()
+}
+
+/// A column or an entry that peeks at its related record, with the related model.
+#[derive(Debug)]
+pub struct RelatedPeek<'a> {
+    pub(crate) name: &'static str,
+    pub(crate) relates_one: bool,
+    pub(crate) model: TypeId,
+    pub(crate) peek: &'a PeekSpec,
+}
+
+/// The columns of `table` that peek at their related record.
+pub fn related_peeks<'a>(table: &'a TableSpec, model: &ModelFacts) -> Vec<RelatedPeek<'a>> {
+    table
+        .peek_columns()
+        .filter_map(|(name, peek)| {
+            let (shown, relation, _) = model.related_column(name)?;
+            Some(RelatedPeek {
+                name,
+                relates_one: shown.relates_one(),
+                model: relation.related,
+                peek,
+            })
         })
         .collect()
 }

@@ -7,7 +7,9 @@ use serde_json::{Map, Value};
 use super::{DeclaredResource, ResourceReads};
 use crate::form::OPTIONS_LIMIT;
 use crate::resource::engine::aggregates::{Aggregated, Aggregation, aggregate};
-use crate::resource::engine::finders::{find_key, record_links, related_options, tree_node, viewable_records};
+use crate::resource::engine::finders::{
+    find_key, peek_links, record_links, related_options, tree_node, viewable_records,
+};
 use crate::resource::engine::list::{expansion, index, matching_keys, summaries, tab_counts};
 use crate::resource::engine::options::{can_choose, record_options, record_options_for};
 use crate::resource::engine::record_navigation::record_navigation;
@@ -325,6 +327,16 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         Box::pin(async move {
             let declares_view = self.policy()?.declares_view;
             record_links::<U>(self.engine(Some(user)), declares_view, self.parts.facts.is_simple, keys).await
+        })
+    }
+
+    fn peek_links<'a>(&'a self, user: &'a U, keys: &'a [Value]) -> BoxFuture<'a, Vec<Option<String>>> {
+        if self.parts.model.is_none() || !self.parts.facts.record_pages.view {
+            return Box::pin(async move { Ok(vec![None; keys.len()]) });
+        }
+        Box::pin(async move {
+            let declares_view = self.policy()?.declares_view;
+            peek_links::<U>(self.engine(Some(user)), declares_view, keys).await
         })
     }
 

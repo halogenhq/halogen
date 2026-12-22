@@ -16,6 +16,7 @@ func createCategoriesTable(ctx context.Context) error {
 		table.String("name")
 		table.String("slug")
 		table.String("color").Length(7).Nullable()
+		table.String("icon").Nullable()
 		// The section's place in the website's menu, from 1.
 		table.Integer("position").Default(0)
 		table.Timestamps()

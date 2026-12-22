@@ -425,6 +425,9 @@ func (r *resource) columnSchema(name string) map[string]any {
 			return aggregateSchema(aggregate.Fn)
 		}
 	}
+	if slices.ContainsFunc(r.resolved.list.Trends, func(trend bind.Trend) bool { return trend.Field.Column == name }) {
+		return readSchema(reflect.TypeFor[[]float64]())
+	}
 	if related, ok := r.resolved.list.RelatedTypes[name]; ok {
 		return relatedSchema(related)
 	}

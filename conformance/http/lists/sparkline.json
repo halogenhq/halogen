@@ -1,0 +1,90 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A sparkline's values come with the rows, one for each of its buckets: the sections' list holds the posts of each of the last twelve weeks, and a section without posts a line of zeros. A venue’s page holds the meetups of each of the last twelve months.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": {
+                        "table": {
+                            "columns": {
+                                "$contains": [
+                                    {
+                                        "component": "SparklineColumn",
+                                        "name": "posts_trend_published_at",
+                                        "label": "Posts per week",
+                                        "sortable": false,
+                                        "searchable": false,
+                                        "lazy": "$absent",
+                                        "$etc": true
+                                    }
+                                ]
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories",
+                "inertia": true,
+                "from": "/admin/forge/categories",
+                "json": { "name": "Quiet", "slug": "quiet", "parent_id": null, "color": "#2563eb" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/categories" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "slug": "news",
+                                    "posts_trend_published_at": ["$any", "$any", "$any", "$any", "$any", "$any", "$any", "$any", "$any", "$any", "$any", "$any"],
+                                    "$etc": true
+                                },
+                                { "slug": "quiet", "posts_count": 0, "posts_trend_published_at": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "$etc": true }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/venues/1" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "resource": {
+                        "infolist": {
+                            "components": { "$contains": [{ "component": "SparklineEntry", "name": "meetups_trend_starts_at", "label": "Meetups per month", "columnSpan": "$any" }] },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "record": {
+                        "meetups_trend_starts_at": ["$any", "$any", "$any", "$any", "$any", "$any", "$any", "$any", "$any", "$any", "$any", "$any"],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

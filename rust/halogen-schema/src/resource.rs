@@ -71,6 +71,11 @@ pub const RECORD_LOCALES: &str = "$locales";
 /// the bar of each progress column or entry whose maximum is the record's own, by name.
 pub const MAX_VALUES: &str = "$maxValues";
 
+/// The key under which a record or an infolist's entry states carry the URL that answers the
+/// [`RecordPeek`](crate::props::RecordPeek) of the related record of each entry that peeks at it, by
+/// name.
+pub const PEEKS: &str = "$peeks";
+
 /// What a page shows above its content in place of its defaults, each part that is set: the title
 /// of the browser's tab, the heading, which follows the title unless set, the line under the
 /// heading, and the page's own breadcrumb, the last.

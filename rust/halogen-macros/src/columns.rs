@@ -45,6 +45,7 @@ pub(crate) enum RelationValue {
     Exists,
     Sum(RelatedColumn),
     Avg(RelatedColumn),
+    Trend(RelatedColumn),
 }
 
 pub(crate) struct RelatedColumn {
@@ -61,6 +62,7 @@ impl RelationValue {
             Self::Exists => format!("{relation}_exists"),
             Self::Sum(related) => format!("{relation}_sum_{}", related.column.unraw()),
             Self::Avg(related) => format!("{relation}_avg_{}", related.column.unraw()),
+            Self::Trend(related) => format!("{relation}_trend_{}", related.column.unraw()),
         }
     }
 }
@@ -188,6 +190,7 @@ impl EntryRelations<'_> {
             "exists" => Some(RelationValue::Exists),
             "sum" => Some(RelationValue::Sum(related()?)),
             "avg" => Some(RelationValue::Avg(related()?)),
+            "trend" => Some(RelationValue::Trend(related()?)),
             _ => return None,
         };
         let relation = self.finder.column(call.args.first())?.clone();
@@ -233,6 +236,7 @@ impl<'a> Finder<'a> {
             "count" => RelationValue::Count,
             "exists" => RelationValue::Exists,
             "sum" => RelationValue::Sum(related()?),
+            "trend" => RelationValue::Trend(related()?),
             _ => RelationValue::Avg(related()?),
         };
         Some(RelationColumn { relation, value })
@@ -248,7 +252,7 @@ fn relation_constructor(call: &ExprCall) -> Option<String> {
         [.., component, constructor]
             if component.ident.to_string().ends_with("Column")
                 && component.ident != "SelectColumn"
-                && ["relationship", "count", "exists", "sum", "avg"]
+                && ["relationship", "count", "exists", "sum", "avg", "trend"]
                     .contains(&constructor.ident.to_string().as_str()) =>
         {
             Some(constructor.ident.to_string())

@@ -55,6 +55,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ("tables/icon-column/progress-column-5", preview!(table: Product, ProductPolicy, tables_columns::icon_column::progress_column::thresholds::table)),
         ("tables/icon-column/progress-column-7", preview!(table: Product, ProductPolicy, tables_columns::icon_column::progress_column::description_with::table)),
         ("tables/icon-column/progress-column-8", list_scene::<tables_columns::icon_column::progress_column::count::CustomerResource>()),
+        ("tables/icon-column/sparkline-column-1", list_scene::<tables_columns::icon_column::sparkline_column::trend::CustomerResource>()),
         ("tables/index/2", list_scene::<tables::index::table_resource::ProductResource>()),
         ("tables/layout/3", preview!(table: Order, OrderPolicy, tables::layout::head_columns_together::table)),
         ("tables/layout/4", preview!(table: Order, OrderPolicy, tables::layout::let_users_arrange_columns::table)),

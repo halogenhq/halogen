@@ -1579,6 +1579,10 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 	if err := r.leaveOutRelatedTrash(req, items, list.Relations()); err != nil {
 		return recordList{}, err
 	}
+	trends, err := listTrends(req, items, list.Trends)
+	if err != nil {
+		return recordList{}, err
+	}
 	joined, err := r.joinRowsOf(req, list.JoinRows, items)
 	if err != nil {
 		return recordList{}, err
@@ -1588,6 +1592,9 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 		return recordList{}, err
 	}
 	for i, row := range recordRows(records) {
+		for name, lines := range trends {
+			row[name] = lines[i]
+		}
 		if err := bind.TranslateRecord(req, items[i], row, list.Translatable); err != nil {
 			return recordList{}, err
 		}

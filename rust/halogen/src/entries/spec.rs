@@ -3,7 +3,8 @@ use std::fmt;
 
 use serde_json::{Map, Value};
 
-use super::{EntryRelationSpec, InfolistAccess, InfolistComponentSpec};
+use super::relation::RelatedColumn;
+use super::{EntryRelationSpec, InfolistAccess, InfolistComponentSpec, PeekSpec};
 use crate::action::{ActionName, UrlAction, UrlActionSpec};
 use crate::form::field::FieldAbility;
 use crate::form::{Field, FormComponentSpec, OPERATIONS, hide_within, translatable};
@@ -12,6 +13,7 @@ use crate::model_column::RelationValue;
 use crate::panel::AbilityList;
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{self, Alignment, ColumnSpan, Operation, Responsive, Visibility};
+use crate::sparkline::RelatedTrend;
 use crate::url::is_safe_url;
 
 /// What the engine reads of an entry: a component that shows a value of the record. The page
@@ -38,6 +40,11 @@ pub trait EntrySpec: Send + Sync + 'static {
     fn max_value(&self, record: &ErasedRecord<'_>, is_withheld: &dyn Fn(&str) -> bool) -> Option<Value> {
         let _ = (record, is_withheld);
         None
+    }
+
+    /// Whether the entry's value names the icon that it shows, as an icon picker stores it.
+    fn names_icon(&self) -> bool {
+        false
     }
 
     /// The column that fills the entry's bar, if any.
@@ -111,11 +118,58 @@ pub trait EntrySpec: Send + Sync + 'static {
     fn aggregate(&self) -> Option<(TypeId, RelationValue)> {
         None
     }
+
+    /// The trend of related records that a sparkline entry draws, which the View page reads beside the
+    /// record; none for any other entry.
+    fn trend(&self) -> Option<&RelatedTrend> {
+        None
+    }
+
+    /// What a relationship entry peeks at; none for any other entry.
+    fn peek(&self) -> Option<&EntryPeek> {
+        None
+    }
+}
+
+/// The peek of a relationship entry, with the related record that the page loaded.
+#[derive(Debug)]
+pub struct EntryPeek {
+    pub(crate) spec: PeekSpec,
+    pub(crate) relates_one: bool,
+    related: Option<RecordFn<Value>>,
+}
+
+impl EntryPeek {
+    pub(super) fn new(spec: PeekSpec) -> Self {
+        Self {
+            spec,
+            relates_one: true,
+            related: None,
+        }
+    }
+
+    pub(super) fn bind(&mut self, shown: &RelatedColumn) {
+        self.relates_one = shown.relates_one;
+        self.related = Some(shown.related.clone());
+    }
+
+    /// The value that the related record of `record` holds under `name`, or `null` without one.
+    pub(crate) fn related_value(&self, record: &ErasedRecord<'_>, name: &str) -> Value {
+        match self.related.as_ref().map(|related| related.call(record)) {
+            Some(Value::Object(mut related)) => related.remove(name).unwrap_or(Value::Null),
+            _ => Value::Null,
+        }
+    }
 }
 
 impl<E: EntrySpec> FormComponentSpec for E {
     fn to_schema(&self) -> schema::Component {
         self.base().assert_in_form();
+        assert!(
+            self.peek().is_none(),
+            "the `{}` entry's `peek` applies on the View page: put it in the resource's `infolist()`, or drop it",
+            self.base().name()
+        );
         self.to_builtin()
     }
 
@@ -150,7 +204,7 @@ pub(crate) fn entry_states<'a>(
     access: &InfolistAccess,
 ) -> laravel::Result<schema::EntryStates> {
     let mut states = schema::EntryStates::default();
-    let mut max_values = Map::new();
+    let (mut max_values, mut peeks) = (Map::new(), Map::new());
     for entry in entries {
         let (base, name) = (entry.base(), entry.base().name());
         if base.is_hidden_on(operation) || access.is_hidden(name) {
@@ -162,6 +216,9 @@ pub(crate) fn entry_states<'a>(
         if let Some(max) = entry.max_value(record, &|column| access.is_hidden(column)) {
             max_values.insert(name.to_owned(), max);
         }
+        if let Some(url) = record.peek(name) {
+            peeks.insert(name.to_owned(), url.into());
+        }
         let state = entry.state_for(record, attributes, access.items(name))?;
         states.values.insert(name.to_owned(), state);
     }
@@ -169,6 +226,9 @@ pub(crate) fn entry_states<'a>(
         states
             .values
             .insert(schema::MAX_VALUES.to_owned(), Value::Object(max_values));
+    }
+    if !peeks.is_empty() {
+        states.values.insert(schema::PEEKS.to_owned(), Value::Object(peeks));
     }
     Ok(states)
 }

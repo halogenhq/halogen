@@ -7,13 +7,14 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::form::{
-    FieldAccess, FormSpec, item_fields, item_form_fields, item_search_result_labels, located, search_result_labels,
-    search_results,
+    Field, FieldAccess, FormSpec, item_fields, item_form_fields, item_search_result_labels, located,
+    search_result_labels, search_results,
 };
+use crate::icon_nodes;
 use crate::panel::AnyPanel;
 use crate::resource::RecordOptions;
 use crate::schema::props::{OptionLabel, OptionLabels};
-use crate::schema::{CheckboxListOptions, SelectOption};
+use crate::schema::{CheckboxListOptions, Icon, IconNodes, IconOptions, SelectOption};
 use crate::{PanelUser, Resource};
 
 #[derive(Debug, Serialize)]
@@ -22,6 +23,7 @@ pub(crate) enum FieldOptions {
     List(Vec<SelectOption>),
     Page(Paginator<SelectOption>),
     Record(CheckboxListOptions),
+    Icons(IconOptions),
 }
 
 /// What the query string of a field's options asks for.
@@ -86,6 +88,9 @@ pub(crate) async fn form_options<U: PanelUser>(
     if locked {
         return Err(laravel::abort(403));
     }
+    if let Some(only) = found.icons() {
+        return Ok(FieldOptions::Icons(icon_options(panel, only, &query)));
+    }
     if let Some(morph) = found.morph()
         && morph.of(Some(&query.parent)).is_none()
     {
@@ -117,6 +122,53 @@ pub(crate) async fn form_options<U: PanelUser>(
         .await?
         .map(FieldOptions::List)
         .ok_or_else(|| laravel::abort(404))
+}
+
+pub(crate) fn icon_options<U: PanelUser>(panel: &AnyPanel<U>, only: &[Icon], query: &OptionsQuery) -> IconOptions {
+    let offered = if only.is_empty() {
+        icon_nodes::offered(panel.branding.icon_sets.iter().map(|set| set.id))
+    } else {
+        only.to_vec()
+    };
+    icon_nodes::options(
+        offered,
+        query.search.as_deref().unwrap_or_default(),
+        query.page.unwrap_or(1),
+    )
+}
+
+/// The drawings of the icons that the form's icon pickers hold in `values`, by field, and for one in a list's items,
+/// by its path.
+pub(crate) fn icon_labels<'a>(
+    fields: impl IntoIterator<Item = &'a Field> + Clone,
+    values: &'a Map<String, Value>,
+) -> BTreeMap<String, IconNodes> {
+    let own = fields
+        .clone()
+        .into_iter()
+        .map(|field| (field.name().to_owned(), field, values.get(field.name())));
+    let items = item_fields(fields, values)
+        .into_iter()
+        .map(|item| (item.path, item.field, item.values.get(item.field.name())));
+    let mut labels: BTreeMap<String, IconNodes> = BTreeMap::new();
+    for (path, field, value) in own.chain(items) {
+        let Some(icon) = value.and_then(Value::as_str).filter(|_| field.icons().is_some()) else {
+            continue;
+        };
+        let nodes = icon_nodes::of_names([icon]);
+        if !nodes.is_empty() {
+            labels.entry(path).or_default().extend(nodes);
+        }
+    }
+    labels
+}
+
+/// Whether what `form` holds has labels or drawings that its page preloads.
+pub(crate) fn has_option_labels(form: &FormSpec) -> bool {
+    let items = item_form_fields(form.fields());
+    form.fields()
+        .chain(items.into_iter().map(|(_, field)| field))
+        .any(Field::has_option_labels)
 }
 
 // Without a panel, a relationship select's choices have no labels.
@@ -170,6 +222,10 @@ pub(crate) async fn form_option_labels<U: Send + Sync + 'static>(
     for (path, options) in item_option_labels(panel, Some(user), form.fields(), values).await? {
         labels.0.insert(path, OptionLabel::Options(options));
     }
+    let icons = icon_labels(form.fields().collect::<Vec<_>>(), values);
+    labels
+        .0
+        .extend(icons.into_iter().map(|(path, nodes)| (path, OptionLabel::Icons(nodes))));
     Ok(labels)
 }
 
@@ -177,7 +233,7 @@ pub(crate) async fn form_option_labels<U: Send + Sync + 'static>(
 pub(crate) async fn item_option_labels<'a, U: Send + Sync + 'static>(
     panel: Option<&AnyPanel<U>>,
     user: Option<&U>,
-    fields: impl IntoIterator<Item = &'a crate::form::Field>,
+    fields: impl IntoIterator<Item = &'a Field>,
     values: &'a Map<String, Value>,
 ) -> laravel::Result<BTreeMap<String, Vec<SelectOption>>> {
     // The keys chosen at each path, and at a polymorphic relation's, of each type.

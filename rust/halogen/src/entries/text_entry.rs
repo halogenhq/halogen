@@ -9,7 +9,8 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
 use super::relation::{aggregate_key, column_of, related_column};
-use super::{EntryBase, EntryRelationSpec, EntrySpec, entry, entry_component, form_entry};
+use super::spec::EntryPeek;
+use super::{EntryBase, EntryRelationSpec, EntrySpec, Peek, PeekSpec, entry, entry_component, form_entry};
 use crate::form::fields::rich_editor::{rewrite_images, sanitize_html};
 use crate::form::{self, FileStorage, FileVisibility, List, RelatedValue};
 use crate::i18n::{self, CatalogLabels, Label};
@@ -62,10 +63,38 @@ struct TextEntrySpec {
     rendering: Option<Rendering>,
     attachments: Option<FileStorage>,
     loader: Option<Loader>,
+    peek: Option<EntryPeek>,
 }
 
 /// Reads the value of the record whose key the entry's state holds.
-type Loader = Arc<dyn Fn(Value) -> BoxFuture<'static, Value> + Send + Sync>;
+pub(super) type Loader = Arc<dyn Fn(Value) -> BoxFuture<'static, Value> + Send + Sync>;
+
+/// The state of an entry that a [`Loader`] resolves: the record's key.
+pub(super) fn key_state<M: 'static, K: Serialize>(key: impl Fn(&M) -> K + Send + Sync + 'static) -> RecordFn<Value> {
+    RecordFn::new(move |record: &M| serde_json::to_value(key(record)).unwrap_or(Value::Null))
+}
+
+pub(super) fn keyed_loader<K, V, L, Fut>(load: L) -> Loader
+where
+    V: Serialize + Send + 'static,
+    K: DeserializeOwned + Eq + Hash + Clone + Send + Sync + 'static,
+    L: Fn(Vec<K>) -> Fut + Send + Sync + 'static,
+    Fut: Future<Output = laravel::Result<HashMap<K, V>>> + Send + 'static,
+{
+    let load = Arc::new(load);
+    Arc::new(move |key: Value| {
+        let load = Arc::clone(&load);
+        Box::pin(async move {
+            let Ok(key) = serde_json::from_value::<K>(key) else {
+                return Ok(Value::Null);
+            };
+            let values = load(vec![key.clone()]).await?;
+            Ok(values
+                .get(&key)
+                .map_or(Value::Null, |value| serde_json::to_value(value).unwrap_or(Value::Null)))
+        })
+    })
+}
 
 impl<M, V, S> std::fmt::Debug for TextEntry<M, V, S> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -138,21 +167,8 @@ impl<M: 'static, V> TextEntry<M, V, Loaded> {
         L: Fn(Vec<K>) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = laravel::Result<HashMap<K, V>>> + Send + 'static,
     {
-        let state = RecordFn::new(move |record: &M| serde_json::to_value(key(record)).unwrap_or(Value::Null));
-        let mut entry = Self::of(EntryBase::computed(name, state), None);
-        let load = Arc::new(load);
-        entry.spec.loader = Some(Arc::new(move |key: Value| {
-            let load = Arc::clone(&load);
-            Box::pin(async move {
-                let Ok(key) = serde_json::from_value::<K>(key) else {
-                    return Ok(Value::Null);
-                };
-                let values = load(vec![key.clone()]).await?;
-                Ok(values
-                    .get(&key)
-                    .map_or(Value::Null, |value| serde_json::to_value(value).unwrap_or(Value::Null)))
-            })
-        }));
+        let mut entry = Self::of(EntryBase::computed(name, key_state(key)), None);
+        entry.spec.loader = Some(keyed_loader(load));
         entry
     }
 }
@@ -173,6 +189,27 @@ impl<M, V> TextEntry<M, V, Related> {
         C: ModelColumn<<M as HasRelation<R>>::Related, Value = V>,
     {
         Self::of(EntryBase::new(column.name()), Some((TypeId::of::<R>(), column.name())))
+    }
+
+    /// Shows more of the related record in a card, which hovering or focusing the value opens, and
+    /// pressing it: the entries of the infolist of its model's resource, outside its lazy sections. The
+    /// card loads as it first opens, as that resource's View page would: under its `query` and its
+    /// policy's `view`, without which the entry has no card, and with the entries that the infolist
+    /// shows the user. The panel checks at boot that the relation relates one record and that the
+    /// related model has a resource with an infolist.
+    pub fn peek(self) -> Self {
+        self.peeking(PeekSpec::default())
+    }
+
+    /// [`peek`](Self::peek), with the entries of the infolist that `choose` names, in its order, as in
+    /// `peek_with(|peek| peek.entry(Post::title).relationship(Post::user, User::name))`.
+    pub fn peek_with<N: 'static>(self, choose: impl FnOnce(Peek<N>) -> Peek<N>) -> Self {
+        self.peeking(PeekSpec::choosing(choose))
+    }
+
+    fn peeking(mut self, spec: PeekSpec) -> Self {
+        self.spec.peek = Some(EntryPeek::new(spec));
+        self
     }
 }
 
@@ -247,6 +284,7 @@ impl<M, V, S> TextEntry<M, V, S> {
                 rendering: None,
                 attachments: None,
                 loader: None,
+                peek: None,
             },
             model: PhantomData,
         }
@@ -847,14 +885,22 @@ impl EntrySpec for TextEntrySpec {
         let Some((relation, column)) = self.relation else {
             return;
         };
-        let Some((key, related)) = related_column(relations, relation, column) else {
+        let Some(shown) = related_column(relations, relation, column) else {
             panic!(
                 "an infolist can't name the relationship entry of `{column}`: write its relation as a path, as in \
                  `TextEntry::relationship(Post::user, User::name)`, in the `infolist()` of a `#[halogen::resource]`"
             );
         };
-        self.entry.set_name(key);
-        self.entry.set_state(related.map(move |value| column_of(value, column)));
+        self.entry.set_name(shown.key);
+        if let Some(peek) = &mut self.peek {
+            peek.bind(&shown);
+        }
+        self.entry
+            .set_state(shown.related.map(move |value| column_of(value, column)));
+    }
+
+    fn peek(&self) -> Option<&EntryPeek> {
+        self.peek.as_ref()
     }
 
     fn relation(&self) -> Option<TypeId> {

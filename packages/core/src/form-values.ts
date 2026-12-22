@@ -187,6 +187,7 @@ export function initialValue(component: FormField, value: unknown): FormDataConv
             return value === true;
         case 'DateTimePicker':
         case 'TimePicker':
+        case 'IconPicker':
             return typeof value === 'string' && value !== '' ? value : null;
         case 'ColorPicker':
         case 'OneTimeCodeInput':

@@ -1,6 +1,6 @@
 ---
-title: Slider and ColorPicker
-description: Choose a number, a range or a CSS color.
+title: Slider, ColorPicker and IconPicker
+description: Choose a number, a range, a CSS color or an icon.
 type: reference
 related:
   - forms/text-input
@@ -8,7 +8,7 @@ related:
   - forms/validation
 ---
 
-Use a slider for a bounded quantity and a picker for a stored color.
+Use a slider for a bounded quantity and a picker for a stored color or icon.
 
 ## Slider
 
@@ -68,3 +68,21 @@ Bind a number for one thumb or a two-element JSON array for two. The server reje
 ::include[../../go/examples/shop/docs/forms/slider/color-picker/admin/categories.go#forms/slider/color-picker-5]{meta='title="admin/categories.go"'}
 
 </details>
+
+## IconPicker [#icon-picker]
+
+`IconPicker` writes an icon's name to a string column. An [icon column](../tables/icon-column.md#icon-column) or an [icon entry](../infolists/icon-entry.md#icon-entry) without a mapping draws it.
+
+::include[../../rust/examples/shop/docs/forms-fields/src/slider/icon_picker.rs#forms/slider/icon-picker-1]{meta='title="src/admin/resources/categories.rs" preview="The Headphones category shows a headphones icon beside its name in Icon."'}
+
+::include[../../go/examples/shop/docs/forms/slider/icon-picker/admin/categories.go#forms/slider/icon-picker-1]{meta='title="admin/categories.go"'}
+
+The user searches the panel's [icon sets](../panels/branding.md#icon-sets), then [Lucide](https://lucide.dev/icons/), by the words of an icon's name. The server rejects a name that neither draws.
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Choices | `only` | `Only` | Offer these icons in this order and reject any other. |
+
+::include[../../rust/examples/shop/docs/forms-fields/src/slider/icon_picker.rs#forms/slider/icon-picker-2]{meta='title="src/admin/resources/categories.rs"'}
+
+::include[../../go/examples/shop/docs/forms/slider/icon-picker/admin/categories.go#forms/slider/icon-picker-2]{meta='title="admin/categories.go"'}

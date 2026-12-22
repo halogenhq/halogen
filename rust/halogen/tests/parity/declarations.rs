@@ -4,7 +4,7 @@
 
 use crate::{Built, support};
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::time::Duration;
 
 use halogen::action::{
@@ -14,15 +14,16 @@ use halogen::action::{
 };
 use halogen::entries::{
     CodeEntry, ColorEntry, EntryRelation, IconEntry, ImageEntry, Infolist, InfolistActions, KeyValueEntry,
-    ProgressEntry, RepeatableEntry, TableColumn, TextEntry,
+    ProgressEntry, RepeatableEntry, SparklineEntry, TableColumn, TextEntry,
 };
 use halogen::form::FormState;
 use halogen::form::{
     AiAccess, Builder, Callout, Checkbox, CheckboxList, CodeEditor, ColorPicker, DatePicker, DateRangePicker,
-    DateTimePicker, Derive, EmptyState, FileUpload, Flex, Form, FusedGroup, Grid, Group, Hidden, KeyValue, Language,
-    MarkdownEditor, MarkdownEditorTool, MorphToSelect, MorphToSelectType, OneTimeCodeInput, Operation, Radio, Repeater,
-    RichEditor, RichEditorNode, RichEditorTool, Section, Select, Slider, Slot, Step, Tab, Tabs, TagsInput, Text,
-    TextInput, Textarea, TimePicker, Toggle, ToggleButtons, ToolbarButtonGroup, ToolbarItem, Wizard, field, prime,
+    DateTimePicker, Derive, EmptyState, FileUpload, Flex, Form, FusedGroup, Grid, Group, Hidden, IconPicker, KeyValue,
+    Language, MarkdownEditor, MarkdownEditorTool, MorphToSelect, MorphToSelectType, OneTimeCodeInput, Operation, Radio,
+    Repeater, RichEditor, RichEditorNode, RichEditorTool, Section, Select, Slider, Slot, Step, Tab, Tabs, TagsInput,
+    Text, TextInput, Textarea, TimePicker, Toggle, ToggleButtons, ToolbarButtonGroup, ToolbarItem, Wizard, field,
+    prime,
 };
 use halogen::form::{
     AspectRatio, Autocapitalize, ColorFormat, GridDirection, ImageDimensions, Money, PanelLayout, Pattern, SplitKey,
@@ -41,8 +42,8 @@ use halogen::table::{
     ColumnManagerLayout, Count, CustomSummary, DateFilter, DateStyle, FiltersGrid, FiltersSection, FontFamily,
     FontWeight, IconColumn, IconSize, ImageColumn, ProgressColumn, QueryBuilder, QueryFilter, Range,
     RecordActionsPosition, RecordClick, RelationKey, RelationValue, SelectColumn, SelectConstraint, SelectFilter,
-    Split, Stack, Sum, Table, TableDensity, TernaryFilter, TextColumn, TextConstraint, TextInputColumn, TextSize,
-    ToggleColumn, TrashedFilter,
+    SparklineColumn, Split, Stack, Sum, Table, TableDensity, TernaryFilter, TextColumn, TextConstraint,
+    TextInputColumn, TextSize, ToggleColumn, TrashedFilter,
 };
 use halogen::testing::dashboard_schema;
 use halogen::widgets::{
@@ -54,8 +55,9 @@ use halogen::{
     Status, Width,
 };
 use laravel::auth::{Access, Authenticatable};
-use laravel::db::Json;
+use laravel::db::{self, Json};
 use laravel::hash::PasswordHash;
+use laravel::model::model;
 use laravel::time::{Timestamp, Weekday, civil};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -131,6 +133,7 @@ support::model!(Post {
     position: i32,
     fee: Option<f64>,
     accent_color: Option<String>,
+    icon: Option<String>,
     tags: Json<Vec<String>>,
     keywords: Option<String>,
     sources: Json<BTreeMap<String, String>>,
@@ -157,6 +160,7 @@ support::model!(Staff {
     website: Option<String>,
     password: PasswordHash,
     avatar: Option<String>,
+    created_at: Timestamp,
 });
 
 support::model!(Comment { id: i64, body: String });
@@ -250,6 +254,16 @@ impl Authenticatable for Editor {
 }
 
 fn author(_: &Post) {}
+
+/// What a post's sparkline draws, which the corpus never reads.
+#[model]
+struct Remark {
+    id: i64,
+}
+
+fn comments(_: &Post) -> db::Builder<Remark> {
+    Remark::query()
+}
 
 fn agenda(_: &Meetup) {}
 
@@ -860,6 +874,25 @@ fn key_value() -> Vec<Built> {
                     .reorderable_with_buttons(),))
                 .to_schema(),
         ),
+    ]
+}
+
+fn icon_picker() -> Vec<Built> {
+    let picker = || {
+        Built::form(
+            Form::<Post>::new()
+                .components((IconPicker::new(Post::icon),))
+                .to_schema(),
+        )
+    };
+    vec![
+        Built::form(
+            Form::<Post>::new()
+                .components((IconPicker::new(Post::icon).default(Icon::Newspaper),))
+                .to_schema(),
+        ),
+        picker(),
+        picker(),
     ]
 }
 
@@ -1852,6 +1885,27 @@ fn progress_entry() -> Vec<Built> {
     )]
 }
 
+fn sparkline_entry() -> Vec<Built> {
+    let trend = RelationValue::Trend("created_at");
+    vec![Built::infolist(
+        Infolist::with_relations([EntryRelation::aggregate(comments, trend, "comments_trend_created_at")])
+            .components((
+                SparklineEntry::trend(comments, Staff::created_at)
+                    .per(Interval::Week)
+                    .last(4)
+                    .label("Comments per week"),
+                SparklineEntry::loaded("views", |_: &Post| 0_i64, daily_views)
+                    .color(Color::Info)
+                    .placeholder("Not measured"),
+            ))
+            .to_schema(),
+    )]
+}
+
+async fn daily_views(_: Vec<i64>) -> laravel::Result<HashMap<i64, Vec<f64>>> {
+    Ok(HashMap::new())
+}
+
 fn image_entry() -> Vec<Built> {
     vec![Built::infolist(
         Infolist::<Post>::new()
@@ -2128,6 +2182,24 @@ fn progress_column() -> Vec<Built> {
                     .color(Color::Info)
                     .placeholder("Not measured"),
                 ProgressColumn::new(Post::fee).max_value(2000.0).lower_is_better(),
+            ))
+            .to_schema(),
+    )]
+}
+
+fn sparkline_column() -> Vec<Built> {
+    let trend = RelationValue::Trend("created_at");
+    vec![Built::table(
+        Table::<Post>::with_relation_keys([RelationKey::new(comments, trend, "comments_trend_created_at")])
+            .columns((
+                TextColumn::new(Post::title),
+                SparklineColumn::trend(comments, Staff::created_at)
+                    .per(Interval::Week)
+                    .last(4)
+                    .label("Comments per week")
+                    .color(Color::Info)
+                    .placeholder("No comments"),
+                SparklineColumn::loaded("views", |_: &Post| 0_i64, daily_views),
             ))
             .to_schema(),
     )]
@@ -2724,6 +2796,22 @@ fn cell_links() -> Vec<Built> {
         ))
         .to_schema();
     vec![Built::table(table)]
+}
+
+fn record_peek() -> Vec<Built> {
+    let table =
+        Table::<Post>::with_relation_keys([RelationKey::new(author, RelationValue::Column("name"), "author__name")])
+            .columns((
+                TextColumn::new(Post::title),
+                TextColumn::relationship(author, Staff::name).label("Author").peek(),
+            ))
+            .to_schema();
+    let infolist = Infolist::with_relations([EntryRelation::column(author, Staff::name, "author__name", no_author)])
+        .components((TextEntry::relationship(author, Staff::name)
+            .label("Author")
+            .peek_with(|peek| peek.entry(Staff::name)),))
+        .to_schema();
+    vec![Built::table(table), Built::infolist(infolist)]
 }
 
 fn saved_views() -> Vec<Built> {
@@ -3404,6 +3492,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("tags-input", tags_input),
         ("key-value", key_value),
         ("color-picker", color_picker),
+        ("icon-picker", icon_picker),
         ("text-details", text_details),
         ("money-input", money_input),
         ("choice-details", choice_details),
@@ -3437,6 +3526,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("icon-entry", icon_entry),
         ("image-entry", image_entry),
         ("progress-entry", progress_entry),
+        ("sparkline-entry", sparkline_entry),
         ("key-value-entry", key_value_entry),
         ("repeatable-entry", repeatable_entry),
         ("infolist-layouts", infolist_layouts),
@@ -3446,6 +3536,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("icon-column", icon_column),
         ("icon-column-labels", icon_column_labels),
         ("progress-column", progress_column),
+        ("sparkline-column", sparkline_column),
         ("column-details", column_details),
         ("image-column", image_column),
         ("column-presentation", column_presentation),
@@ -3490,5 +3581,6 @@ pub fn declarations() -> Vec<Declaration> {
         ("custom-colors", custom_colors),
         ("select-column-relationship", select_column_relationship),
         ("cell-links", cell_links),
+        ("record-peek", record_peek),
     ]
 }

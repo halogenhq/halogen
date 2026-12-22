@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/model"
 
+	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
@@ -115,7 +116,7 @@ func TestAColumnRefusesAFormatThatItsColumnCantShow(t *testing.T) {
 			"whose type is string, shows yes or no",
 		},
 		"an icon column without icons": {
-			func(s *story) *table.Table { return table.New(table.NewIconColumn(&s.Status)) },
+			func(s *story) *table.Table { return table.New(table.NewIconColumn(&s.ID)) },
 			"shows no icon",
 		},
 		"a ternary filter of a required text": {
@@ -195,6 +196,22 @@ func TestAColumnRefusesAFormatThatItsColumnCantShow(t *testing.T) {
 		"a link to the related record of a field": {
 			func(s *story) *table.Table { return table.New(table.NewTextColumn(&s.Title).URLToRelated()) },
 			"the title column shows no related record that URLToRelated can link to",
+		},
+		"a peek from a field": {
+			func(s *story) *table.Table { return table.New(table.NewTextColumn(&s.Title).Peek()) },
+			"the title column shows no related record that Peek can open",
+		},
+		"a peek at no entry": {
+			func(s *story) *table.Table {
+				return table.New(table.NewRelationshipTextColumn(&s.Writer, "name").PeekFunc(func(*writer) *entries.Peek { return entries.NewPeek() }))
+			},
+			"the writer__name column's PeekFunc: it chooses no entry",
+		},
+		"a peek at the entries of another model": {
+			func(s *story) *table.Table {
+				return table.New(table.NewRelationshipTextColumn(&s.Writer, "name").PeekFunc(func(s *story) *entries.Peek { return entries.NewPeek(&s.Title) }))
+			},
+			"the writer__name column's PeekFunc chooses entries of a *story, but its relationship relates a *writer",
 		},
 		"Markdown of an untyped value": {
 			func(s *story) *table.Table {

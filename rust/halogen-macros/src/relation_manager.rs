@@ -1184,6 +1184,10 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 ::halogen::macro_support::related_links(&self.parts.table, model_facts())
             }
 
+            fn peeks(&self) -> ::std::vec::Vec<::halogen::macro_support::RelatedPeek<'_>> {
+                ::halogen::macro_support::related_peeks(&self.parts.table, model_facts())
+            }
+
             fn importer(&self) -> ::core::option::Option<&::halogen::import::Importer> {
                 self.parts.import.as_ref()
             }

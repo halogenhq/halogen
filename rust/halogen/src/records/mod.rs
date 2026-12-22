@@ -58,7 +58,7 @@ use crate::resource::{
     Update, Write, WriteKind,
 };
 use crate::schema::props::{ColumnSummaries, RecordGroup, TableSummaries};
-use crate::schema::{CardRole, EditSuggestion, EditSuggestions, RECORD_TITLE};
+use crate::schema::{CardRole, EditSuggestion, EditSuggestions, PEEKS, RECORD_TITLE};
 use crate::table::PaginationMode;
 use crate::table::spec::TableSpec;
 use crate::{PanelUser, Resource, ResourcePage};
@@ -775,6 +775,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         let related = self.related(record).await?;
         let mut attributes = read.into_values();
         attributes.remove(RECORD_TITLE);
+        attributes.remove(PEEKS);
         // The edit page's record, which the View page shows without an infolist, carries the version,
         // which the client reads beside the attributes.
         if version.is_some() {

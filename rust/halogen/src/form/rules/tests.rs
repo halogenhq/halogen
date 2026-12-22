@@ -7,7 +7,9 @@ use serde_json::{Map, Value, json};
 
 use super::field_rules::UUID;
 use super::*;
-use crate::form::{Checkbox, DateTimePicker, Form, Operation, Radio, Select, TextInput, Textarea, Toggle, field};
+use crate::form::{
+    Checkbox, DateTimePicker, Form, IconPicker, Operation, Radio, Select, TextInput, Textarea, Toggle, field,
+};
 use crate::i18n::TestCatalog;
 use crate::model_column::ModelColumn;
 use crate::model_column::fixtures::Post;
@@ -138,10 +140,11 @@ fn an_edit_skips_what_it_does_not_require_and_nullable_fields_take_null() {
 
 #[test]
 fn a_choice_takes_no_blank_text_and_an_empty_one_chooses_nothing() {
-    let choices: [Form<Post>; 3] = [
+    let choices: [Form<Post>; 4] = [
         Form::new().components((Select::new(Post::BODY).options([("a", "A")]),)),
         Form::new().components((Radio::new(Post::BODY).options([("a", "A")]),)),
         Form::new().components((Select::language(Post::BODY),)),
+        Form::new().components((IconPicker::new(Post::BODY),)),
     ];
     for form in &choices {
         assert_eq!(

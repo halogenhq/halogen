@@ -51,10 +51,7 @@ impl FormSpec {
             if let Some(problem) = field.option_problem() {
                 return Err(problem.clone());
             }
-            if let Some(value) = field
-                .default_value()
-                .and_then(|default| field.field_rules().unoffered(default))
-            {
+            if let Some(value) = field.default_value().and_then(|default| field.unoffered(default)) {
                 return Err(SchemaError::UnofferedDefault {
                     field: [field.name()],
                     value,

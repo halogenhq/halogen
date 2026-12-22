@@ -8,7 +8,8 @@ use serde_json::{Map, Value};
 use super::{RelationManagerProp, ResourceRecord, SharedProps, WidgetData, WidgetProp};
 use crate::{
     ActionItem, ActivityPage, Breadcrumb, Discussion, EntryStates, Filter, FilterIndicator, Form, Icon, IconNodes,
-    NavigationBadge, PageHeading, RecordActionState, Resource, SelectOption, SubNavigationItem, TableDensity, Widget,
+    Infolist, NavigationBadge, PageHeading, RecordActionState, Resource, SelectOption, SubNavigationItem, TableDensity,
+    Widget,
 };
 
 /// The props of a resource's list, `Halogen/Resources/Index`.
@@ -921,7 +922,8 @@ impl OptionLabels {
 
 /// What a relationship field has chosen: a record's label, or as options, a `belongs_to_many`
 /// field's records, or the records that a select in a list's items chose across the items, those of a
-/// polymorphic relation with their type as `parent`.
+/// polymorphic relation with their type as `parent`. For an icon picker, the drawings of the icons
+/// that it holds.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum OptionLabel {
@@ -929,6 +931,8 @@ pub enum OptionLabel {
     Label(String),
     /// The chosen records, as options.
     Options(Vec<SelectOption>),
+    /// The drawings of the icons that an icon picker holds.
+    Icons(IconNodes),
 }
 
 /// What the modal of a simple resource's list starts from: blank, for a create, with the labels of
@@ -959,6 +963,21 @@ pub struct RecordModal {
 /// download them. A signed URL expires.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileUrls(pub BTreeMap<String, BTreeMap<String, String>>);
+
+/// What a cell or an entry of a relationship shows of its related record in a card, `GET
+/// {resource}/{key}/peek`, under the policy's `view`: the infolist of the record's View page with the
+/// entries that `entries[]` names, in their order, or else with every entry outside a lazy section.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RecordPeek {
+    /// The entries, as the user may see them on the record, without an action.
+    pub infolist: Infolist,
+    /// What the entries show.
+    pub states: EntryStates,
+    /// The drawings of the icons that the infolist names.
+    #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
+    pub icon_nodes: IconNodes,
+}
 
 /// What a record's View page shows of it in a modal, `GET {resource}/{key}/record-view`, under the
 /// policy's `view`: the record's infolist with every lazy section's entries, or else its form

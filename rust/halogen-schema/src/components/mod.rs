@@ -67,6 +67,7 @@ mod hidden;
 mod icon;
 mod icon_column;
 mod icon_entry;
+mod icon_picker;
 mod image;
 mod image_column;
 mod image_entry;
@@ -86,6 +87,7 @@ mod section;
 mod select;
 mod select_column;
 mod slider;
+mod sparkline;
 mod table;
 mod tabs;
 mod tags_input;
@@ -133,6 +135,7 @@ pub use group::{Group, LayoutRelationship, Visibility};
 pub use hidden::Hidden;
 pub use icon_column::{IconColumn, IconSize, ValueIcon};
 pub use icon_entry::IconEntry;
+pub use icon_picker::{IconOptions, IconPicker};
 pub use image_column::ImageColumn;
 pub use image_entry::ImageEntry;
 pub use key_binding::{Key, KeyBinding, KeyBindingError};
@@ -158,6 +161,7 @@ pub use select::{
 };
 pub use select_column::SelectColumn;
 pub use slider::Slider;
+pub use sparkline::{SparklineColumn, SparklineEntry};
 pub use table::{ColumnGroup, ColumnLayout, EmptyStateComponent, RECORD_COLOR, RecordClick, VerticalAlignment};
 pub use tabs::{Tab, Tabs};
 pub use tags_input::{SplitKey, TagsInput};
@@ -228,6 +232,8 @@ pub enum BuiltinComponent {
     KeyValue(KeyValue),
     /// A [`ColorPicker`].
     ColorPicker(ColorPicker),
+    /// An [`IconPicker`].
+    IconPicker(IconPicker),
     /// A [`TimePicker`].
     TimePicker(TimePicker),
     /// A [`CheckboxList`].
@@ -298,6 +304,8 @@ pub enum BuiltinComponent {
     OneTimeCodeInput(OneTimeCodeInput),
     /// A [`ProgressEntry`].
     ProgressEntry(ProgressEntry),
+    /// A [`SparklineEntry`].
+    SparklineEntry(SparklineEntry),
 }
 
 impl From<BuiltinComponent> for Component {
@@ -339,6 +347,8 @@ pub enum BuiltinColumn {
     TextInputColumn(TextInputColumn),
     /// A [`ProgressColumn`].
     ProgressColumn(ProgressColumn),
+    /// A [`SparklineColumn`].
+    SparklineColumn(SparklineColumn),
 }
 
 impl From<BuiltinColumn> for Column {

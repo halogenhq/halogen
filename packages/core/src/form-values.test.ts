@@ -71,6 +71,8 @@ describe('initialValue', () => {
         ],
         ['no pairs in order', field('KeyValue', { reorderable: true }), null, []],
         ['a color', field('ColorPicker'), '#fff', '#fff'],
+        ['an icon', field('IconPicker'), 'newspaper', 'newspaper'],
+        ['no icon', field('IconPicker', { nullable: true }), '', null],
         ['no color of a nullable column', field('ColorPicker', { nullable: true }), null, null],
         ['a time', field('TimePicker'), '18:30:00', '18:30:00'],
         ['no time', field('TimePicker'), '', null],
