@@ -34,14 +34,14 @@ describe('PhoneInputField', () => {
     it('shows a national number beside its calling code', () => {
         const { input } = draw('+842438260199', { format: 'national' });
         expect(input.value).toBe('024 3826 0199');
-        expect(countryButton('Country: Vietnam (+84)').textContent).toBe('VN+84');
+        expect(countryButton('Country: Vietnam, VN +84').textContent).toBe('VN +84');
     });
 
     it('takes the country of a number that the user pastes', () => {
         const { input, onChange } = draw(null, { defaultCountry: 'VN' });
         type(input, '+65 6521 1234');
         expect(onChange).toHaveBeenLastCalledWith('+6565211234');
-        expect(countryButton('Country: Singapore (+65)')).toBeTruthy();
+        expect(countryButton('Country: Singapore, SG +65')).toBeTruthy();
     });
 
     it('reads the digits again for the country that the user picks', async () => {
@@ -65,12 +65,12 @@ describe('PhoneInputField', () => {
         fireEvent.click(screen.getByRole('option'));
         expect(onChange).toHaveBeenLastCalledWith('+14155552671');
         expect(input.value).toBe('+1 415 555 2671');
-        expect(countryButton('Country: United States (+1)')).toBeTruthy();
+        expect(countryButton('Country: United States, US +1')).toBeTruthy();
     });
 
     it('starts each search empty, and says when no country matches', async () => {
         draw('+842438260199', { countries: ['VN', 'SG'] });
-        fireEvent.click(countryButton('Country: Vietnam (+84)'));
+        fireEvent.click(countryButton('Country: Vietnam, VN +84'));
         const search = await screen.findByRole<HTMLInputElement>('combobox', { name: 'Search countries…' });
         expect(search.value).toBe('');
         expect(screen.getAllByRole('option')).toHaveLength(2);
@@ -93,13 +93,13 @@ describe('PhoneInputField', () => {
         type(input, '+65 6521 1234');
         set('+842438260199');
         expect(input.value).toBe('+84 24 3826 0199');
-        expect(countryButton('Country: Vietnam (+84)')).toBeTruthy();
+        expect(countryButton('Country: Vietnam, VN +84')).toBeTruthy();
     });
 
     it('names the country without a picker where the user can’t change it', () => {
         draw('+842438260199', { readOnly: true });
         expect(screen.queryByRole('button')).toBeNull();
-        expect(screen.getByText('Country: Vietnam (+84)')).toBeTruthy();
+        expect(screen.getByText('Country: Vietnam, VN +84')).toBeTruthy();
         cleanup();
         draw(null, { countries: ['VN'], defaultCountry: 'VN' });
         expect(screen.queryByRole('button')).toBeNull();

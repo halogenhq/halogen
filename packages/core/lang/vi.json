@@ -651,7 +651,7 @@
     "forms.fields.icon.empty": "Không có biểu tượng nào.",
     "forms.fields.icon.failed": "Không tải được biểu tượng.",
     "forms.fields.phone.pick": "Chọn quốc gia",
-    "forms.fields.phone.country": "Quốc gia: :country (:code)",
+    "forms.fields.phone.country": "Quốc gia: :country, :code",
     "forms.fields.phone.search": "Tìm quốc gia…",
     "forms.fields.phone.empty": "Không có quốc gia nào.",
     "forms.fields.checkbox_list.search": "Tìm :label",

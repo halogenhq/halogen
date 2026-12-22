@@ -667,7 +667,7 @@
     "forms.fields.icon.empty": "No icons found.",
     "forms.fields.icon.failed": "The icons couldn't be loaded.",
     "forms.fields.phone.pick": "Choose the country",
-    "forms.fields.phone.country": "Country: :country (:code)",
+    "forms.fields.phone.country": "Country: :country, :code",
     "forms.fields.phone.search": "Search countries…",
     "forms.fields.phone.empty": "No countries found.",
     "forms.fields.checkbox_list.search": "Search :label",

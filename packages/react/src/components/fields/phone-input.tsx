@@ -132,12 +132,13 @@ function Country({ countries, country, withCallingCode, locked, anchor, onChange
     const byCode = useMemo(() => new Map(offered.map((each) => [each.code, each])), [offered]);
     // A pasted number may be of a country that the input doesn't offer, which the server then refuses.
     const chosen = country === null ? undefined : (byCode.get(country) ?? phoneCountries([country], language)[0]);
+    // The name holds the text that the button shows, which a voice control user says.
     const label = chosen
-        ? t('forms.fields.phone.country', { country: chosen.name, code: chosen.callingCode })
+        ? t('forms.fields.phone.country', { country: chosen.name, code: `${chosen.code} ${chosen.callingCode}` })
         : t('forms.fields.phone.pick');
     const shown = (
         <>
-            <span>{chosen?.code ?? '—'}</span>
+            <span>{chosen?.code ?? '—'}</span>{' '}
             {withCallingCode && chosen && <span className="text-muted-foreground">{chosen.callingCode}</span>}
         </>
     );
