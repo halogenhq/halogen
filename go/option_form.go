@@ -302,6 +302,10 @@ func (pg *resourcePages) optionFormEdit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	fileDetails, err := upload.FileDetails(r, related.resource.formInputs(), attributes, canView)
+	if err != nil {
+		return web.Fail(err)
+	}
 	declared, err := related.resource.declaredFor(r)
 	if err != nil {
 		return web.Fail(err)
@@ -332,6 +336,7 @@ func (pg *resourcePages) optionFormEdit(r *web.Request) *web.Response {
 		OptionLabels: optionLabels,
 		FileURLs:     fileURLs,
 		DownloadURLs: downloadURLs,
+		FileDetails:  fileDetails,
 	})
 }
 

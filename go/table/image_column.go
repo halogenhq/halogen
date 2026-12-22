@@ -121,6 +121,17 @@ func (c *ImageColumn) Visibility(visibility schema.FileVisibility) *ImageColumn 
 	return c
 }
 
+// Openable opens each image over the page, where the user zooms, walks
+// through a list's images and downloads them. The server reads the first
+// bytes of each file that shows, and one that is no PNG, JPEG, GIF, WebP or
+// AVIF, such as an SVG, shows without opening. The panel fails to boot
+// without a Disk or a Visibility to read the files from.
+func (c *ImageColumn) Openable() *ImageColumn {
+	c.builtin.Openable = new(true)
+
+	return c
+}
+
 // DefaultURL sets the URL of the image shown for a missing value.
 func (c *ImageColumn) DefaultURL(url string) *ImageColumn {
 	c.builtin.DefaultURL = &url
@@ -199,8 +210,11 @@ func (c *ImageColumn) bind(probe *bind.Probe) (bound, error) {
 	if c.ring > maxRing {
 		problems = append(problems, fmt.Errorf("the %s column's ring is %d pixels wide: a stacked image's ring is at most %d", name, c.ring, maxRing))
 	}
+	if c.builtin.Openable != nil && c.storage == nil {
+		problems = append(problems, fmt.Errorf("the %s column opens its images' files, which it reads from no disk: call Disk", name))
+	}
 	image := c.builtin
 	image.ColumnBase = base
 
-	return bound{base: &image.ColumnBase, label: c.shownLabel(), source: shown, image: true, storage: c.storage, builtin: schema.BuiltinColumn{ImageColumn: &image}}, errors.Join(problems...)
+	return bound{base: &image.ColumnBase, label: c.shownLabel(), source: shown, image: true, storage: c.storage, opensImages: c.builtin.Openable != nil, builtin: schema.BuiltinColumn{ImageColumn: &image}}, errors.Join(problems...)
 }

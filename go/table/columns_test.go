@@ -48,6 +48,21 @@ func bindTable(t *testing.T, build func(s *story) *table.Table) (bind.Table, err
 	return build(s).BindTable(probe, "title")
 }
 
+func TestATableRefusesTheFilesThatItCantOpen(t *testing.T) {
+	for problem, build := range map[string]func(s *story) *table.Table{
+		"the palette column opens its images' files, which it reads from no disk: call Disk": func(s *story) *table.Table {
+			return table.New(table.NewImageColumn(&s.Palette).Decorative().Openable())
+		},
+		"the table's expansion opens the files of its palette entry: open them on the View page": func(s *story) *table.Table {
+			return table.New(table.NewTextColumn(&s.Title)).Expand(entries.New(entries.NewFileEntry(&s.Palette).Disk("public")))
+		},
+	} {
+		if _, err := bindTable(t, build); err == nil || !strings.Contains(err.Error(), problem) {
+			t.Errorf("the table binds with %v, which doesn't say %q", err, problem)
+		}
+	}
+}
+
 func TestACustomColumnSearchesAndDescribesAsATextColumnDoes(t *testing.T) {
 	bound, err := bindTable(t, func(s *story) *table.Table {
 		return table.New(

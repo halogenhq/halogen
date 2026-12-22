@@ -47,6 +47,9 @@ type Entry struct {
 	// Trend, when set, is what a sparkline draws of related records, which
 	// the page computes with the record in place of State.
 	Trend *Trend
+	// OpensFiles is whether the entry opens files over the page, which only
+	// the View page's infolist has.
+	OpensFiles bool
 	// Peek, when set, is the related record that its value opens a card of.
 	Peek *RelatedPeek
 	// Maximum, when set, is what fills a progress entry's bar on record.

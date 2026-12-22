@@ -13,11 +13,13 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/cache"
 	"go.laravel.com/config"
+	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
 	"go.laravel.com/routing"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
+	"golang.org/x/sync/errgroup"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
@@ -414,6 +416,22 @@ func (r *resource) storeFiles(ctx context.Context, w write, written *written, re
 	return settled, err
 }
 
+// The files of the form's Openable fields, or nil without one.
+func (pg *resourcePages) fileDetailsProp(attributes schema.ResourceRecord, mayRead func() (bool, error)) *inertia.Prop {
+	inputs := pg.resource.formInputs()
+	if !slices.ContainsFunc(inputs, upload.OpensFiles) {
+		return nil
+	}
+
+	return inertia.Lazy(func(ctx context.Context) (schema.FileDetailsByPath, error) {
+		viewer, err := mayRead()
+		if err != nil {
+			return nil, err
+		}
+		return upload.FileDetails(ctx, inputs, attributes, viewer)
+	})
+}
+
 // A private image has a URL for a user who may read its record. The pages keep what the policy said of each of rows.
 func (pg *resourcePages) imageURLs(r *web.Request, rows []any, records *schema.Records) error {
 	if len(pg.resource.resolved.list.Images) == 0 {
@@ -440,41 +458,65 @@ func (r *resource) imageURLs(ctx context.Context, records *schema.Records, reada
 // imageURLs puts the URL of each image in place of its path. A private image shows in the rows that readable holds, by
 // their key under the column key.
 func imageURLs(ctx context.Context, images []bind.ImageColumn, key string, records *schema.Records, readable map[string]bool) error {
+	// An openable image costs a read of its disk.
+	rows, ctx := errgroup.WithContext(ctx)
+	rows.SetLimit(concurrentRows)
 	for _, row := range recordRows(*records) {
-		mayRead := readable[keyOf(row[key])]
-		for _, image := range images {
-			value, ok := row[image.Name]
-			if !ok {
-				continue
-			}
-			if !image.Storage.IsPublic() && !mayRead {
-				row[image.Name] = jsontext.Value("null")
-				continue
-			}
-			// A missing image stays as it is stored, null, "" or [], which
-			// the column shows as its default image or its placeholder.
-			paths, one, ok := upload.Paths(value)
-			if !ok || len(paths) == 0 {
-				continue
-			}
-			urls := make([]string, len(paths))
-			for i, path := range paths {
-				url, err := image.Storage.URL(ctx, path)
-				if err != nil {
-					return err
-				}
-				urls[i] = url
-			}
-			var resolved any = urls
-			if one {
-				resolved = urls[0]
-			}
-			encoded, err := json.Marshal(resolved)
+		rows.Go(func() error { return rowImageURLs(ctx, images, row, readable[keyOf(row[key])]) })
+	}
+
+	return rows.Wait()
+}
+
+const concurrentRows = 8
+
+func rowImageURLs(ctx context.Context, images []bind.ImageColumn, row schema.ResourceRecord, mayRead bool) error {
+	for _, image := range images {
+		value, ok := row[image.Name]
+		if !ok {
+			continue
+		}
+		if !image.Storage.IsPublic() && !mayRead {
+			row[image.Name] = jsontext.Value("null")
+			continue
+		}
+		// A missing image stays as it is stored, null, "" or [], which
+		// the column shows as its default image or its placeholder.
+		paths, one, ok := upload.Paths(value)
+		if !ok || len(paths) == 0 {
+			continue
+		}
+		if image.Openable {
+			images, err := image.Storage.OpenableImages(ctx, paths, false)
 			if err != nil {
 				return err
 			}
-			row[image.Name] = encoded
+			var resolved any = images
+			if one {
+				resolved = images[0]
+			}
+			if row[image.Name], err = json.Marshal(resolved); err != nil {
+				return err
+			}
+			continue
 		}
+		urls := make([]string, len(paths))
+		for i, path := range paths {
+			url, err := image.Storage.URL(ctx, path)
+			if err != nil {
+				return err
+			}
+			urls[i] = url
+		}
+		var resolved any = urls
+		if one {
+			resolved = urls[0]
+		}
+		encoded, err := json.Marshal(resolved)
+		if err != nil {
+			return err
+		}
+		row[image.Name] = encoded
 	}
 
 	return nil

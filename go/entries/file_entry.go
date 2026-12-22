@@ -1,0 +1,136 @@
+package entries
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"errors"
+	"fmt"
+
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/schema"
+)
+
+// FileEntry lists the files whose paths a column holds, each with its name,
+// type and size, as a form.FileUpload stores them. An image, a PDF, audio and
+// video open over the page, and any other file downloads. The server tells
+// them apart by each file's first bytes, never by its name, so each file
+// costs a read of its disk.
+//
+//	entries.NewFileEntry(&p.Slides).Disk("local").FileNames(&p.SlideNames)
+//
+// It shows on the View page, whose policy the user has passed.
+type FileEntry struct {
+	entry[*FileEntry]
+
+	storage *files.Storage
+	names   any
+}
+
+// NewFileEntry returns an entry that lists the files of the column of field,
+// a pointer to a field of the probe that holds a file's path or a list of
+// them.
+func NewFileEntry[V any](field *V) *FileEntry {
+	e := &FileEntry{}
+	e.of(e, e.bindEntry, field)
+
+	return e
+}
+
+// Disk reads the files from the disk named disk. The files of the disk named
+// public have public URLs, and any other disk's are signed URLs that last 30
+// minutes, unless Visibility says otherwise.
+func (e *FileEntry) Disk(disk string) *FileEntry {
+	e.storageOf().Disk = disk
+
+	return e
+}
+
+// Visibility sets whether the files are public or private. An entry with a
+// Visibility and no Disk reads the files from the default disk.
+func (e *FileEntry) Visibility(visibility schema.FileVisibility) *FileEntry {
+	e.storageOf().Visibility = visibility
+
+	return e
+}
+
+// FileNames shows and downloads the files under the names they had on the
+// user's computer, which form.FileUpload's StoreFileNamesIn keeps in field, a
+// pointer to a field of the probe: one file's name, or a list's names by path.
+// Without them, a file shows under the last segment of its path.
+func (e *FileEntry) FileNames[V any](field *V) *FileEntry {
+	e.names = field
+
+	return e
+}
+
+func (e *FileEntry) storageOf() *files.Storage {
+	if e.storage == nil {
+		e.storage = &files.Storage{}
+	}
+
+	return e.storage
+}
+
+func (e *FileEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.Component, func(ctx context.Context) (map[string]any, error), error) {
+	b, err := e.bind(probe, place)
+	if err != nil && b.entry.Name == "" {
+		return schema.Component{}, nil, err
+	}
+	problems := []error{err}
+	column := ""
+	if e.names != nil {
+		names, err := probe.Resolve(e.names)
+		switch {
+		case err != nil:
+			problems = append(problems, fmt.Errorf("the %s entry's FileNames: %w", b.entry.Name, err))
+		case bind.IsNames(names.Type) != bind.IsList(b.field):
+			problems = append(problems, fmt.Errorf("the %s entry's FileNames reads the %s column, a %s: a list of files keeps its names in a map by path, and one file in a text", b.entry.Name, names.Column, names.Type))
+		default:
+			column = names.Column
+		}
+	}
+	if e.storage == nil {
+		problems = append(problems, fmt.Errorf("the %s entry lists files that it reads from no disk: call Disk", b.entry.Name))
+	} else if b.entry.State != nil {
+		b.entry.State = fileDetails(*e.storage, column, b.entry.State)
+	}
+	if !place.Infolist {
+		problems = append(problems, fmt.Errorf("the %s entry shows files on the View page: put it in the resource's Infolist", b.entry.Name))
+	}
+	b.entry.OpensFiles = true
+	problems = append(problems, e.linkProblem(b.entry.Name))
+
+	return e.finish(probe, b, schema.BuiltinComponent{FileEntry: &schema.FileEntry{EntryBase: b.base}}, errors.Join(problems...))
+}
+
+func fileDetails(storage files.Storage, names string, state func(context.Context, any, schema.ResourceRecord) (any, error)) func(context.Context, any, schema.ResourceRecord) (any, error) {
+	return func(ctx context.Context, record any, attributes schema.ResourceRecord) (any, error) {
+		value, err := state(ctx, record, attributes)
+		if err != nil {
+			return nil, err
+		}
+		if value, err = decoded(value); err != nil {
+			return nil, err
+		}
+		var kept any
+		if raw := attributes[names]; len(raw) > 0 {
+			if kept, err = decoded(jsontext.Value(raw)); err != nil {
+				return nil, err
+			}
+		}
+		paths := pathsOf(value)
+		named := make([]files.Named, len(paths))
+		for i, path := range paths {
+			named[i].Path = path
+			switch kept := kept.(type) {
+			case string:
+				named[i].Name = kept
+			case map[string]any:
+				named[i].Name, _ = kept[path].(string)
+			}
+		}
+
+		return storage.AllDetails(ctx, named)
+	}
+}

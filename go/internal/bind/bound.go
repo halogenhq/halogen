@@ -1068,6 +1068,8 @@ func (o Reorder) Position(index, count int) int64 {
 type ImageColumn struct {
 	Name    string
 	Storage files.Storage
+	// Openable is whether the images open over the page.
+	Openable bool
 }
 
 // Aggregate describes a relationship calculation and its destination field.
