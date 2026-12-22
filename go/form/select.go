@@ -11,6 +11,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/pagination"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
@@ -101,8 +102,8 @@ type Select struct {
 	searchable         bool
 	preload            bool
 	ignoreRecord       bool
-	minItems           int
-	maxItems           int
+	minItems           *int
+	maxItems           *int
 	relationship       func(probe *bind.Probe, column bind.Field) (selectSource, error)
 	link               func(probe *bind.Probe) (linked, error)
 	pivot              db.Values
@@ -131,7 +132,7 @@ type Select struct {
 	suffixIcon             schema.Icon
 	searchDebounce         time.Duration
 	messages               map[string]string
-	processing             int
+	processing             *int
 	createOptionForm       bool
 	createForm             *ownForm
 	editOptionForm         bool
@@ -164,6 +165,7 @@ type selectSource struct {
 	related      reflect.Type
 	exists       validation.Rule
 	options      func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error)
+	page         func(ctx context.Context, query bind.OptionsQuery, page pagination.Page) (*pagination.Paginator[schema.SelectOption], error)
 	labels       func(ctx context.Context, base rows.Rows, values []string) ([]schema.SelectOption, error)
 	holds        func(ctx context.Context, base rows.Rows, keys []any) (bool, error)
 	records      *bind.Records
@@ -175,7 +177,7 @@ type selectSource struct {
 //
 //	form.NewSelect(&p.Status).Options(form.Option("draft", "Draft"), form.Option("published", "Published"))
 func NewSelect[V any](field *V) *Select {
-	s := &Select{processing: maxItemsForProcessing}
+	s := &Select{processing: new(maxItemsForProcessing)}
 	s.field = newField(s, field)
 
 	return s
@@ -335,14 +337,14 @@ func (s *Select) Preload() *Select {
 
 // MinItems requires a multiple select to choose at least count options.
 func (s *Select) MinItems(count int) *Select {
-	s.minItems = count
+	s.minItems = new(count)
 
 	return s
 }
 
 // MaxItems lets a multiple select choose at most count options.
 func (s *Select) MaxItems(count int) *Select {
-	s.maxItems = count
+	s.maxItems = new(count)
 
 	return s
 }
@@ -351,7 +353,7 @@ func (s *Select) MaxItems(count int) *Select {
 // options before any other rule reads them, in place of 500. It caps a
 // select that chooses several.
 func (s *Select) MaxItemsForProcessing(count int) *Select {
-	s.processing = count
+	s.processing = new(count)
 
 	return s
 }
@@ -359,7 +361,7 @@ func (s *Select) MaxItemsForProcessing(count int) *Select {
 // WithoutMaxItemsForProcessing reads a request however many options it
 // chooses.
 func (s *Select) WithoutMaxItemsForProcessing() *Select {
-	s.processing = 0
+	s.processing = nil
 
 	return s
 }
@@ -457,6 +459,7 @@ func (s *Select) Relationship[R any](relation **R, titleColumn string) *Select {
 			related:      reflect.TypeFor[R](),
 			exists:       model.Exists[R](),
 			options:      records.Options,
+			page:         records.Page,
 			labels:       records.Labels,
 			holds:        records.Holds,
 			records:      &records,
@@ -484,7 +487,7 @@ func (s *Select) IgnoreRecord() *Select {
 // The options come from the field-options endpoint, within the scope of the
 // related model's resource in the panel, and a write chooses among them.
 func NewBelongsToManySelect[R any](relation *[]R, titleColumn string) *Select {
-	s := &Select{multiple: true, titleColumn: titleColumn, processing: maxItemsForProcessing}
+	s := &Select{multiple: true, titleColumn: titleColumn, processing: new(maxItemsForProcessing)}
 	s.field = newField(s, relation)
 	s.link = func(probe *bind.Probe) (linked, error) {
 		choices, err := s.choices(probe, rows.ModelOf[R](), titleColumn)
@@ -820,7 +823,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	if s.boolean && kind != reflect.Bool {
 		problems = append(problems, fmt.Errorf("the %s select chooses Yes or No, which its column, of type %s, can't hold: use a bool column", column.Column, column.Type))
 	}
-	if (s.minItems > 0 || s.maxItems > 0) && !multiple {
+	if (s.minItems != nil || s.maxItems != nil) && !multiple {
 		problems = append(problems, fmt.Errorf("the %s select bounds how many options it chooses, which needs a list column", column.Column))
 	}
 
@@ -952,15 +955,15 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	var own []validation.Rule
 	switch {
 	case multiple:
-		if s.processing > 0 {
-			own = append(own, itemsCap{max: s.processing})
+		if s.processing != nil {
+			own = append(own, itemsCap{max: *s.processing})
 		}
 		own = append(own, rule.List)
-		if s.minItems > 0 {
-			own = append(own, rule.Min(s.minItems))
+		if s.minItems != nil {
+			own = append(own, rule.Min(*s.minItems))
 		}
-		if s.maxItems > 0 {
-			own = append(own, rule.Max(s.maxItems))
+		if s.maxItems != nil {
+			own = append(own, rule.Max(*s.maxItems))
 		}
 	case s.boolean:
 		own = append(own, sentBoolean)
@@ -979,6 +982,9 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	}
 	resolved, err := s.resolve(probe, own...)
 	if err != nil {
+		problems = append(problems, err)
+	}
+	if resolved.base.Default, err = bind.OptionValue(resolved.base.Default); err != nil {
 		problems = append(problems, err)
 	}
 	if s.fixed {
@@ -1017,12 +1023,8 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		if sel.Default == nil {
 			sel.Default = []byte("[]")
 		}
-		if s.minItems > 0 {
-			sel.MinItems = new(s.minItems)
-		}
-		if s.maxItems > 0 {
-			sel.MaxItems = new(s.maxItems)
-		}
+		sel.MinItems = s.minItems
+		sel.MaxItems = s.maxItems
 	}
 	setFlags(map[**bool]bool{
 		&sel.Boolean:                      s.boolean,
@@ -1052,6 +1054,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		sel.SearchDebounce = new(s.searchDebounce.Milliseconds())
 	}
 	input := resolved.input
+	input.Choice = true
 	if s.narrow != nil {
 		input.NarrowsFor = s.narrow.user
 	}
@@ -1072,7 +1075,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	withoutEmptyChoice(&input, column.Type, described.values())
 	input.Related = source.related
 	input.Exists = source.exists
-	input.Options = source.options
+	input.Options, input.OptionsPage = source.options, source.page
 	input.OptionLabels = source.labels
 	input.SearchResults = s.searchResults != nil
 	input.Holds = source.holds

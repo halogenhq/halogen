@@ -252,7 +252,7 @@ pub fn add_join_rows(page: &mut Value, route_key: &str, table: &TableSpec, join_
 
 /// The built-in Export and Import that a relation manager with `fn export` and `fn import` shows in
 /// its header, to the users whom `exports` and `imports` tell.
-pub fn exchange_actions(exports: bool, imports: bool) -> Vec<ActionItem> {
+pub(crate) fn exchange_actions(exports: bool, imports: bool) -> Vec<ActionItem> {
     [
         (exports, BuiltinActionName::Export),
         (imports, BuiltinActionName::Import),

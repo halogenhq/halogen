@@ -32,9 +32,9 @@ type TagsInput struct {
 	tagSuffix              string
 	splitKeys              []schema.SplitKey
 	color                  schema.Color
-	minItems               int
-	maxItems               int
-	processing             int
+	minItems               *int
+	maxItems               *int
+	processing             *int
 	tagRules               []validation.Rule
 	reorderable            bool
 	reorderableWithButtons bool
@@ -46,7 +46,7 @@ type TagsInput struct {
 //
 //	form.NewTagsInput(&p.Tags).Suggestions("go", "rust")
 func NewTagsInput[V any](field *V) *TagsInput {
-	t := &TagsInput{processing: maxItemsForProcessing}
+	t := &TagsInput{processing: new(maxItemsForProcessing)}
 	t.field = newField(t, field)
 	t.textCleaning = textCleaning[*TagsInput]{self: t}
 
@@ -106,16 +106,16 @@ func (t *TagsInput) Color(color schema.Color) *TagsInput {
 	return t
 }
 
-// MinItems requires at least count tags, when any is added.
+// MinItems requires at least count tags.
 func (t *TagsInput) MinItems(count int) *TagsInput {
-	t.minItems = count
+	t.minItems = new(count)
 
 	return t
 }
 
 // MaxItems lets the user add at most count tags.
 func (t *TagsInput) MaxItems(count int) *TagsInput {
-	t.maxItems = count
+	t.maxItems = new(count)
 
 	return t
 }
@@ -123,14 +123,14 @@ func (t *TagsInput) MaxItems(count int) *TagsInput {
 // MaxItemsForProcessing refuses a request of more than count tags before any
 // other rule reads them, in place of 500.
 func (t *TagsInput) MaxItemsForProcessing(count int) *TagsInput {
-	t.processing = count
+	t.processing = new(count)
 
 	return t
 }
 
 // WithoutMaxItemsForProcessing reads a request however many tags it holds.
 func (t *TagsInput) WithoutMaxItemsForProcessing() *TagsInput {
-	t.processing = 0
+	t.processing = nil
 
 	return t
 }
@@ -184,15 +184,15 @@ func (t *TagsInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 		problems = append(problems, fmt.Errorf("the %s tags input collects a list, which its column, of type %s, can't hold: use a list column, such as a db.JSON[[]string], or NewSeparatedTagsInput", column.Column, column.Type))
 	}
 	var own []validation.Rule
-	if t.processing > 0 {
-		own = append(own, itemsCap{max: t.processing})
+	if t.processing != nil {
+		own = append(own, itemsCap{max: *t.processing})
 	}
 	own = append(own, rule.List)
-	if t.minItems > 0 {
-		own = append(own, rule.Min(t.minItems))
+	if t.minItems != nil {
+		own = append(own, rule.Min(*t.minItems))
 	}
-	if t.maxItems > 0 {
-		own = append(own, rule.Max(t.maxItems))
+	if t.maxItems != nil {
+		own = append(own, rule.Max(*t.maxItems))
 	}
 	if len(t.tagRules) > 0 {
 		own = append(own, rule.Each(t.tagRules...))
@@ -221,12 +221,8 @@ func (t *TagsInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 			*value = new(text)
 		}
 	}
-	if t.minItems > 0 {
-		tags.MinItems = new(t.minItems)
-	}
-	if t.maxItems > 0 {
-		tags.MaxItems = new(t.maxItems)
-	}
+	tags.MinItems = t.minItems
+	tags.MaxItems = t.maxItems
 	setFlags(map[**bool]bool{&tags.Reorderable: t.reorderable, &tags.ReorderableWithButtons: t.reorderableWithButtons})
 	input := resolved.input
 	input.Wire = reflect.TypeFor[[]string]()

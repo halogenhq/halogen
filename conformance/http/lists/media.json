@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "Editors browse the article images on the private disk. The library searches file names without regard to case and orders the matches by name. A writer cannot browse it.",
+    "description": "Editors browse the article images on the private disk. The library searches file names without regard to case and orders the matches by name. A list whose resource declares no actions has a menu of Edit and Delete on each row, and Delete for the selected rows. A writer cannot browse it.",
     "persona": "editor",
     "steps": [
         {
@@ -8,7 +8,15 @@
             "response": {
                 "status": 200, "component": "Halogen/Resources/Index",
                 "props": {
-                    "resource": { "slug": "media", "recordRouteKeyName": "name", "$etc": true },
+                    "resource": {
+                        "slug": "media", "recordRouteKeyName": "name",
+                        "table": {
+                            "recordActions": [{ "group": [{ "name": "edit", "$etc": true }, { "name": "delete", "$etc": true }] }],
+                            "toolbarActions": [{ "name": "delete", "$etc": true }],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
                     "records": {
                         "data": [
                             { "name": "hanoi-meetup-crowd.jpg", "size": "$any", "modified_at": "$any", "$etc": true },

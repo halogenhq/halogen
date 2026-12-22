@@ -2784,7 +2784,7 @@
                             "type": "integer"
                         },
                         "minItems": {
-                            "description": "The fewest options that may be checked, when any is.",
+                            "description": "The fewest options to check. An empty list falls short of it too.",
                             "minimum": 0,
                             "type": "integer"
                         },
@@ -4654,7 +4654,7 @@
                     "description": "The column of its grid that the component starts at."
                 },
                 "default": {
-                    "description": "The value the create page starts with.",
+                    "description": "The value the create page starts with. A field that chooses among options starts with the value of one,\nwhich is text on a column of numbers too, or with a list of them. A yes or no choice starts with a boolean.",
                     "tsType": "unknown"
                 },
                 "dehydratedWhenHidden": {
@@ -5402,7 +5402,7 @@
             "properties": {
                 "columns": {
                     "$ref": "#/$defs/ResponsiveCount",
-                    "description": "The columns that the form lays its components out in. Each spans all of them unless it sets\nits `columnSpan`."
+                    "description": "The columns that the form lays its components out in, as many of two as its container fits\nunless it sets them. Each component spans all of them unless it sets its `columnSpan`."
                 },
                 "components": {
                     "description": "The form's fields, entries and layouts, in order.",
@@ -8044,7 +8044,7 @@
                             "type": "boolean"
                         },
                         "maxItems": {
-                            "description": "The most items the list takes, past which it can't add one.",
+                            "description": "The most items the list takes, past which it can't add one. As every limit of a list, zero takes none.",
                             "minimum": 0,
                             "type": "integer"
                         },
@@ -8872,7 +8872,7 @@
                     "type": "object",
                     "properties": {
                         "aside": {
-                            "description": "Whether the heading and the description sit beside the components, from the `md`\ncontainer size up, rather than above them.",
+                            "description": "Whether the heading and the description sit beside the components, from the `3xl`\ncontainer size up, rather than above them.",
                             "type": "boolean"
                         },
                         "children": {
@@ -10063,8 +10063,8 @@
                     "type": "array"
                 },
                 "pollingInterval": {
-                    "description": "How often the list reloads its records, in milliseconds.",
-                    "minimum": 0,
+                    "description": "How often the list reloads its records, in milliseconds: once a second at most.",
+                    "minimum": 1000,
                     "type": "integer",
                     "maximum": 9007199254740991
                 },
@@ -10077,7 +10077,7 @@
                     "type": "boolean"
                 },
                 "recordActions": {
-                    "description": "The actions on each row.",
+                    "description": "The actions on each row. A resource, a relation manager or a record store that declares none has one\nmenu, a group without a label, of Edit where its records have a form to edit them in, and Delete where\nthey can be deleted.",
                     "items": {
                         "$ref": "#/$defs/ActionItem"
                     },
@@ -10371,7 +10371,7 @@
                             "type": "integer"
                         },
                         "minItems": {
-                            "description": "The fewest tags that may be added, when any is.",
+                            "description": "The fewest tags to add. An empty list falls short of it too.",
                             "minimum": 0,
                             "type": "integer"
                         },
@@ -10750,7 +10750,7 @@
                             "type": "boolean"
                         },
                         "pattern": {
-                            "description": "A regex that the whole value must match, as the input's `pattern` checks it.",
+                            "description": "A regex that the whole value must match, as the input's `pattern` checks it. A built-in rule's is anchored at\nboth ends, such as `^[\\p{L}\\p{M}\\p{N}_\\-]+$` for letters, digits, dashes and underscores.",
                             "type": "string"
                         },
                         "prefix": {

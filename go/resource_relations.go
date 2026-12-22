@@ -3,6 +3,7 @@ package halogen
 import (
 	"context"
 	"slices"
+	"strings"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
@@ -13,7 +14,9 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// Relation registers the manager on a page beside the owner's View page.
+// Relation registers the manager on a page beside the owner's View page, at
+// its relation's name in kebab-case, such as posts/12/post-tags. An owner that
+// the manager's VisibleFunc hides it for has no such page.
 func (s *SubNavigation[M, U]) Relation[R any](manager *RelationManager[M, R, U]) *SubNavigation[M, U] {
 	s.engine.items = append(s.engine.items, subPage{relation: manager.engine})
 	return s
@@ -38,6 +41,17 @@ func (pg *resourcePages) relationPage(name string) *relationManager {
 	return nil
 }
 
+func (pg *resourcePages) relationPageAt(slug string) *relationManager {
+	for _, sub := range pg.resource.subPages() {
+		if sub.relation != nil && relationSlug(sub.relation.name()) == slug {
+			return sub.relation
+		}
+	}
+	return nil
+}
+
+func relationSlug(relation string) string { return strings.ReplaceAll(relation, "_", "-") }
+
 func (pg *resourcePages) relatedPage(r *web.Request, manager *relationManager, key string) *web.Response {
 	r.SetPathValue("record", key)
 	mp, err := pg.bindManagerNamed(r, manager.name(), recordView)
@@ -45,7 +59,7 @@ func (pg *resourcePages) relatedPage(r *web.Request, manager *relationManager, k
 		return web.Fail(err)
 	}
 	tab := manager.tab(r.Context())
-	frame, err := pg.recordFrame(r, mp.owner, key, tab.Name, tab.Label)
+	frame, err := pg.recordFrame(r, mp.owner, key, relationSlug(tab.Name), tab.Label)
 	if err != nil {
 		return web.Fail(err)
 	}

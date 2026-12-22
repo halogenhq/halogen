@@ -364,6 +364,8 @@ You may show a field of a related record using :rust[`TextEntry::relationship`]:
 
 If the relationship holds many records, the entry shows a list. The methods for lists above work on it too.
 
+The View page loads the related records, so use this entry in an infolist and not in a form.
+
 :::rust
 Write the relationship as a path, such as `Product::category`, inside the resource's own `infolist` method. The resource reads the relationship's name from there.
 :::

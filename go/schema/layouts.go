@@ -22,7 +22,7 @@ type Visibility struct {
 type Section struct {
 	Visibility
 
-	// Aside is whether the heading and the description sit beside the components, from the `md`
+	// Aside is whether the heading and the description sit beside the components, from the `3xl`
 	// container size up, rather than above them.
 	Aside *bool `json:"aside,omitzero"`
 	// Children is the fields, entries and layouts inside the section.

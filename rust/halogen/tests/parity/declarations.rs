@@ -3084,6 +3084,62 @@ fn select_choices() -> Vec<Built> {
     ]
 }
 
+fn choice_defaults() -> Vec<Built> {
+    vec![Built::form(
+        Form::<Post>::new()
+            .components((
+                Select::new(Post::author_id)
+                    .label("Author")
+                    .options([(1, "Ada"), (2, "Grace")])
+                    .default(2),
+                Radio::new(Post::reading_time)
+                    .options([(5, "Five minutes"), (10, "Ten minutes")])
+                    .default(5),
+            ))
+            .to_schema(),
+    )]
+}
+
+fn zero_limits() -> Vec<Built> {
+    vec![Built::form(
+        Form::<Post>::new()
+            .components((
+                TagsInput::new(Post::tags).max_items(0),
+                Repeater::new(Post::credits)
+                    .max_items(0)
+                    .schema(|item: Form<Credit>| item.components((TextInput::new(Credit::name).required(),))),
+            ))
+            .to_schema(),
+    )]
+}
+
+fn repeated_setters() -> Vec<Built> {
+    vec![Built::form(
+        Form::<Post>::new()
+            .components((
+                TextInput::new(Post::category)
+                    .max_length(40)
+                    .max_length(20)
+                    .datalist(["Rust"])
+                    .datalist(["Laravel"]),
+                DatePicker::new(Post::embargo_on)
+                    .min_date(civil::date(2026, 1, 1))
+                    .min_date(civil::date(2025, 1, 1))
+                    .max_date(civil::date(2026, 12, 31))
+                    .max_date(civil::date(2027, 6, 30)),
+                TagsInput::new(Post::tags)
+                    .suggestions(["rust"])
+                    .suggestions(["ops"])
+                    .default(["rust"]),
+                Repeater::new(Post::credits)
+                    .without_reordering()
+                    .reorderable_with_buttons()
+                    .schema(|item: Form<Credit>| item.components((TextInput::new(Credit::name).required(),))),
+            ))
+            .to_schema(),
+    )]
+}
+
 fn select_search_results() -> Vec<Built> {
     vec![Built::form(
         Form::<Post>::new()
@@ -3563,6 +3619,9 @@ pub fn declarations() -> Vec<Declaration> {
         ("table-options", table_options),
         ("relation-manager-actions", relation_manager_actions),
         ("select-choices", select_choices),
+        ("choice-defaults", choice_defaults),
+        ("zero-limits", zero_limits),
+        ("repeated-setters", repeated_setters),
         ("select-search-results", select_search_results),
         ("codes", codes),
         ("morph-to-select", morph_to_select),

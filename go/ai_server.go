@@ -280,17 +280,9 @@ func (p *panel) actingAs(r *web.Request, caller *caller) (*web.Request, error) {
 	return r.WithContext(p.withTenant(ctx, current)), nil
 }
 
-// The stores build the events of package ai without the panel. It logs them as the panel's own, never with a secret.
+// The client grants build their events without the panel. It logs them as the panel's own, never with a secret.
 func (p *panel) dispatchAI(r *web.Request, e any) {
 	switch named := e.(type) {
-	case ai.AccessTokenCreated:
-		named.Panel = p.path
-		slog.InfoContext(r, "Panel access token created", "panel", named.Panel, "actor", named.Actor, "token", named.Token, "grant", named.Grant.String(), "expires_at", named.ExpiresAt)
-		e = named
-	case ai.AccessTokenRevoked:
-		named.Panel = p.path
-		slog.InfoContext(r, "Panel access token revoked", "panel", named.Panel, "actor", named.Actor, "user", named.User, "token", named.Token)
-		e = named
 	case ai.ClientAuthorized:
 		named.Panel = p.path
 		slog.InfoContext(r, "Panel AI client authorized", "panel", named.Panel, "actor", named.Actor, "client", named.Client, "grant", named.Grant.String(), "issuer", named.Issuer)

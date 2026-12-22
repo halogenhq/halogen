@@ -230,9 +230,9 @@ impl ActionResult {
     /// }
     /// ```
     ///
-    /// The toast offers `A` like any other record action, so `A` authorizes and runs on its own. To
-    /// put back what a run changed on several records, declare the action
-    /// [`undoable`](super::ActionDefinition::undoable) instead.
+    /// The toast offers `A` like any other record action, so `A` authorizes and runs on its own. It takes
+    /// the place of the undo of an [`undoable`](super::ActionDefinition::undoable) action, which puts back
+    /// what a run changed on several records too.
     ///
     /// [`DeleteAction`]: super::DeleteAction
     /// [`RestoreAction`]: super::RestoreAction

@@ -278,16 +278,9 @@ export interface AssistantPanel {
     /**
      * The questions to start with, as the user would ask them.
      *
-     * @maxItems 6
+     * @maxItems 4
      */
-    suggestions?:
-        | []
-        | [string]
-        | [string, string]
-        | [string, string, string]
-        | [string, string, string, string]
-        | [string, string, string, string, string]
-        | [string, string, string, string, string, string];
+    suggestions?: [] | [string] | [string, string] | [string, string, string] | [string, string, string, string];
 }
 /**
  * A conversation of the user, in one panel and tenant.
@@ -683,7 +676,7 @@ export interface ConversationMessageWrite {
               SharedContext
           ];
     /**
-     * The message.
+     * The message, which isn't blank. The server drops the spaces at its ends first.
      */
     text: string;
 }
@@ -6630,11 +6623,11 @@ export interface TableQuery {
      */
     locale?: string;
     /**
-     * The page, `?page=..`.
+     * The page that the query string asks for, `?page=..`, or `null` when it asks for none: the paginator holds the one shown.
      */
     page: number | null;
     /**
-     * The page size, `?per_page=..`.
+     * The page size that the query string asks for, `?per_page=..`, or the table's default for one that it doesn't offer; `null` when it asks for none, unless a table widget sets its own.
      */
     perPage: number | null;
     /**
@@ -6775,9 +6768,9 @@ export type BulkSelection =
            */
           all: true;
           /**
-           * The route keys of the records deselected since.
+           * The route keys of the records deselected since. Without it, none was.
            */
-          except: string[];
+          except?: string[];
       };
 /**
  * What a bulk action's run did with one selected record.
@@ -6856,8 +6849,8 @@ export interface RecordVersions {
 }
 /**
  * The values of a table's summaries, by column name and then by the summarizer's kind: a sum, an
- * average or a count as a number, or as text for a `Decimal` or a whole number past what a
- * JavaScript number holds, and a range as its `min` and `max`. A summary of no values is `null`. A
+ * average or a count as a number, or as text for a `Decimal`, whose average has the sum's scale with a tie
+ * rounded away from zero, or a whole number past what a JavaScript number holds, and a range as its `min` and `max`. A summary of no values is `null`. A
  * count of an `IconColumn`'s icons carries each value's count under `icons` beside its own.
  *
  * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
@@ -7013,7 +7006,8 @@ export interface RecordOutcome {
 }
 /**
  * The URLs that a table's `record_url` gives its rows, by route key: none for a row that isn't a
- * link. A row the table gives no URL links to its record's page.
+ * link. A row the table gives no URL links to its record's page. A resource without
+ * an edit page gives a row that the user may update the View page's URL, or none without that page either.
  *
  * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
  * via the `definition` "RecordUrls".
@@ -7973,7 +7967,8 @@ export type TextInput = FieldBase & {
      */
     nullable?: boolean;
     /**
-     * A regex that the whole value must match, as the input's `pattern` checks it.
+     * A regex that the whole value must match, as the input's `pattern` checks it. A built-in rule's is anchored at
+     * both ends, such as `^[\p{L}\p{M}\p{N}_\-]+$` for letters, digits, dashes and underscores.
      */
     pattern?: string;
     /**
@@ -8405,7 +8400,7 @@ export type TextEntry = EntryBase &
  */
 export type Section = Visibility & {
     /**
-     * Whether the heading and the description sit beside the components, from the `md`
+     * Whether the heading and the description sit beside the components, from the `3xl`
      * container size up, rather than above them.
      */
     aside?: boolean;
@@ -8616,7 +8611,7 @@ export type TagsInput = FieldBase & {
      */
     maxItems?: number;
     /**
-     * The fewest tags that may be added, when any is.
+     * The fewest tags to add. An empty list falls short of it too.
      */
     minItems?: number;
     /**
@@ -8805,7 +8800,7 @@ export type CheckboxList = FieldBase & {
      */
     maxItems?: number;
     /**
-     * The fewest options that may be checked, when any is.
+     * The fewest options to check. An empty list falls short of it too.
      */
     minItems?: number;
     /**
@@ -9632,7 +9627,7 @@ export type Repeater = FieldBase & {
      */
     itemNumbers?: boolean;
     /**
-     * The most items the list takes, past which it can't add one.
+     * The most items the list takes, past which it can't add one. As every limit of a list, zero takes none.
      */
     maxItems?: number;
     /**
@@ -11618,7 +11613,8 @@ export interface FieldBase {
      */
     columnStart?: ResponsiveCount;
     /**
-     * The value the create page starts with.
+     * The value the create page starts with. A field that chooses among options starts with the value of one,
+     * which is text on a column of numbers too, or with a list of them. A yes or no choice starts with a boolean.
      */
     default?: unknown;
     /**
@@ -13095,8 +13091,8 @@ export interface FilterRelationship {
  */
 export interface Form {
     /**
-     * The columns that the form lays its components out in. Each spans all of them unless it sets
-     * its `columnSpan`.
+     * The columns that the form lays its components out in, as many of two as its container fits
+     * unless it sets them. Each component spans all of them unless it sets its `columnSpan`.
      */
     columns: ResponsiveCount;
     /**
@@ -14563,7 +14559,7 @@ export interface Table {
      */
     paginationPageOptions: number[];
     /**
-     * How often the list reloads its records, in milliseconds.
+     * How often the list reloads its records, in milliseconds: once a second at most.
      */
     pollingInterval?: number;
     /**
@@ -14577,7 +14573,9 @@ export interface Table {
      */
     readOnly?: boolean;
     /**
-     * The actions on each row.
+     * The actions on each row. A resource, a relation manager or a record store that declares none has one
+     * menu, a group without a label, of Edit where its records have a form to edit them in, and Delete where
+     * they can be deleted.
      */
     recordActions: ActionItem[];
     /**
@@ -16558,7 +16556,8 @@ export interface TenantItem {
 /**
  * An item of a sub-navigation: one of a record's pages that the user may open, such as its View page,
  * its edit page, a page of its own or a page of its related records, or one of a cluster's members
- * that the user may open, a resource's list or a page.
+ * that the user may open, a resource's list or a page. A relation page whose manager is hidden for the
+ * record has no item, and its URL answers `404`.
  *
  * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
  * via the `definition` "SubNavigationItem".
@@ -16577,7 +16576,8 @@ export interface SubNavigationItem {
      */
     label: string;
     /**
-     * The page's URL.
+     * The page's URL. A relation page is at its relation's name in kebab-case under the record,
+     * such as `posts/12/post-tags`.
      */
     url: string;
 }

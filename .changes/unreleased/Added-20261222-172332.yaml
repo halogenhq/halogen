@@ -1,0 +1,3 @@
+kind: Added
+body: 'Rust: a model''s resource takes `without_create_page`, `without_edit_page` and `without_view_page`, as a store''s does'
+time: 2026-12-22T17:23:32.240847+07:00

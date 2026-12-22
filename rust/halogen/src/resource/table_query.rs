@@ -24,12 +24,12 @@ pub struct TableQuery {
     /// The group that keeps the records together before the sort, `?group=stage`, or
     /// `?group=-stage` for the groups from the highest value down.
     pub group: Option<SortLevel>,
-    /// The page, `?page=..`.
+    /// The page that the query string asks for, `?page=..`.
     pub page: Option<u64>,
     /// The page of a cursor-paginated table, `?cursor=..`, which the table reads from here rather
     /// than from the request, so that a relation manager's `posts[cursor]` pages its own table.
     pub cursor: Option<String>,
-    /// The page size, `?per_page=..`.
+    /// The page size that the query string asks for, `?per_page=..`.
     pub per_page: Option<u64>,
     /// The total of records that the list counted before, `?total=..`, which a visit to another of
     /// its pages carries so that the list doesn't count them again. Only the pager shows it.

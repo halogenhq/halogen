@@ -234,6 +234,9 @@ func (t *ToggleButtons) bind(probe *bind.Probe) (schema.Component, []bind.Input,
 	if err != nil {
 		problems = append(problems, err)
 	}
+	if resolved.base.Default, err = bind.OptionValue(resolved.base.Default); err != nil {
+		problems = append(problems, err)
+	}
 	problems = append(problems, defaultProblem(column.Column, resolved.base.Default, t.allowed()))
 	if err := errors.Join(problems...); err != nil {
 		return schema.Component{}, nil, err
@@ -258,6 +261,7 @@ func (t *ToggleButtons) bind(probe *bind.Probe) (schema.Component, []bind.Input,
 		&buttons.Nullable:           isNullable(column.Type),
 	})
 	input := resolved.input
+	input.Choice = true
 	input.Wire, input.Dehydrate = unwrapped(column.Type)
 	withoutEmptyChoice(&input, column.Type, t.values())
 	component, err := schema.ComponentOf(schema.BuiltinComponent{ToggleButtons: buttons})

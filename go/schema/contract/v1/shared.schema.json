@@ -1173,7 +1173,7 @@
             ]
         },
         "SubNavigationItem": {
-            "description": "An item of a sub-navigation: one of a record's pages that the user may open, such as its View page,\nits edit page, a page of its own or a page of its related records, or one of a cluster's members\nthat the user may open, a resource's list or a page.",
+            "description": "An item of a sub-navigation: one of a record's pages that the user may open, such as its View page,\nits edit page, a page of its own or a page of its related records, or one of a cluster's members\nthat the user may open, a resource's list or a page. A relation page whose manager is hidden for the\nrecord has no item, and its URL answers `404`.",
             "properties": {
                 "icon": {
                     "$ref": "./icons.schema.json#/$defs/Icon",
@@ -1188,7 +1188,7 @@
                     "type": "string"
                 },
                 "url": {
-                    "description": "The page's URL.",
+                    "description": "The page's URL. A relation page is at its relation's name in kebab-case under the record,\nsuch as `posts/12/post-tags`.",
                     "type": "string"
                 }
             },

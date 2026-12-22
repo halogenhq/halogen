@@ -44,8 +44,8 @@ func loadChildren(ctx context.Context, inputs []bind.Input, record any, lock boo
 		}
 		query := inOrder(children, related.childrenOf(children, record))
 		// One record too many is the 413 of a list that holds too many items.
-		if most := input.Items.MaxItemsForProcessing; most > 0 {
-			query = query.Limit(most + 1)
+		if most := input.Items.MaxItemsForProcessing; most != nil {
+			query = query.Limit(*most + 1)
 		} else if children.One() {
 			query = query.Limit(1)
 		}

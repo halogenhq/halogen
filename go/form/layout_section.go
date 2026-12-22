@@ -95,7 +95,7 @@ func (s *Section) ResponsiveColumns(columns schema.Responsive[int]) *Section {
 }
 
 // Aside puts the heading and the description beside the components, from the
-// md container size up, rather than above them.
+// 3xl container size up, rather than above them.
 func (s *Section) Aside() *Section {
 	s.aside = true
 

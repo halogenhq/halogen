@@ -11,9 +11,9 @@ use halogen::form::{
 };
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{
-    BooleanConstraint, Count, DateConstraint, DateFilter, Group, QueryBuilder,
-    RelationshipConstraint, SelectConstraint, SortDirection, Tab, Table, TextColumn,
-    TextConstraint,
+    Average, BooleanConstraint, Count, DateConstraint, DateFilter, Group,
+    NumberConstraint, QueryBuilder, RelationshipConstraint, SelectConstraint,
+    SortDirection, Sum, Tab, Table, TextColumn, TextConstraint,
 };
 use halogen::{Color, HasColor, HasIcon, HasOptions, Icon};
 use laravel::time::{ToSpan, civil};
@@ -113,7 +113,10 @@ impl halogen::ResourceHooks for OrderResource {
                     })
                     .sortable(),
                 TextColumn::count(Order::items).label("Items"),
-                TextColumn::new(Order::total).money("USD").sortable(),
+                TextColumn::new(Order::total)
+                    .money("USD")
+                    .sortable()
+                    .summarize((Sum::new(), Average::new())),
                 TextColumn::new(Order::placed_at)
                     .label("Placed")
                     .date_time()
@@ -154,6 +157,7 @@ impl halogen::ResourceHooks for OrderResource {
                 QueryBuilder::new().label("Segment").constraints((
                     TextConstraint::new(Order::shipping_country).label("Ships to"),
                     SelectConstraint::new(Order::status).options(OrderStatus::options()),
+                    NumberConstraint::new(Order::total),
                     DateConstraint::new(Order::placed_at).label("Placed"),
                     DateConstraint::new(Order::shipped_at).label("Shipped"),
                     BooleanConstraint::new(Order::gift_wrap),

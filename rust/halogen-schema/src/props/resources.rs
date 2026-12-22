@@ -1021,8 +1021,9 @@ pub enum BulkSelection {
     All {
         /// Always `true`.
         all: bool,
-        /// The route keys of the records deselected since.
-        except: Vec<String>,
+        /// The route keys of the records deselected since. Without it, none was.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        except: Option<Vec<String>>,
     },
 }
 

@@ -214,7 +214,7 @@ pub(crate) fn activity_reach(user: &Path) -> TokenStream {
                     let state = if allows(scope, user, &model, ::halogen::RecordAbility::View).await?.allowed() {
                         let record = ::halogen::ErasedRecord::new(::halogen::Resource::identity(resource).slug(), &model);
                         ActivityReach::Viewable {
-                            route_key: ::core::option::Option::Some(route_key_of(&model)?),
+                            route_key: resource.facts.record_pages.view.then(|| route_key_of(&model)).transpose()?,
                             pages: ::halogen::macro_support::opened_pages(resource, user, &record).await?,
                         }
                     } else {

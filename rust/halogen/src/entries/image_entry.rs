@@ -127,7 +127,8 @@ impl<M, V, A> ImageEntry<M, V, A> {
 
     /// Checks that each image's file is on the entry's [`disk`](Self::disk) before the View page
     /// shows it: a missing file shows as no image, which the [`default_url`](Self::default_url) or the
-    /// placeholder stands in for, rather than as a broken one. Each check is a request to the disk.
+    /// placeholder stands in for, rather than as a broken one. Each check is a request to the disk. The
+    /// panel refuses to boot when the entry names neither a disk nor a [`visibility`](Self::visibility).
     pub fn check_file_existence(mut self) -> Self {
         self.spec.checks_file_existence = true;
         self
@@ -208,6 +209,17 @@ impl EntrySpec for ImageEntrySpec {
             ..self.builtin.clone()
         }
         .into()
+    }
+
+    fn problems(&self) -> Vec<String> {
+        let reads_none = self.checks_file_existence && self.storage.is_none();
+        let name = self.entry.name();
+        reads_none
+            .then(|| {
+                format!("the `{name}` entry checks its images' files, which it reads from no disk: add `disk(..)`")
+            })
+            .into_iter()
+            .collect()
     }
 
     /// Puts the URLs of the images on the entry's disk in place of their paths, without the images
@@ -310,5 +322,15 @@ mod tests {
         ready(cover.resolve(&mut state)).unwrap();
         assert_eq!(state, json!("https://example.com/cover.png"));
         assert_eq!(cover.state(&record(&Post), &Map::new()).unwrap(), Value::Null);
+    }
+
+    #[test]
+    fn a_check_of_the_files_needs_the_disk_that_holds_them() {
+        let cover = || ImageEntry::new(Post::BODY).alt("Cover").check_file_existence();
+        assert_eq!(
+            cover().spec.problems(),
+            ["the `body` entry checks its images' files, which it reads from no disk: add `disk(..)`"]
+        );
+        assert!(cover().disk("local").spec.problems().is_empty());
     }
 }

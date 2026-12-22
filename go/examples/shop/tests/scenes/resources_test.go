@@ -200,28 +200,11 @@ func TestEachPreviewedRelatedPageDrawsItsPreview(t *testing.T) {
 			drawn := scene.Resource
 			if strings.HasSuffix(sample.prop, ".table") {
 				drawn = drawn["table"].(map[string]any)
-				ungroup(built)
-				ungroup(drawn)
-			} else if strings.HasPrefix(sample.prop, manager) {
-				ungroup(built["table"].(map[string]any))
 			}
 			compare(t, "resource", built, drawn)
 			if scene.HeaderActions != nil {
 				compare(t, "header actions", page.Prop[any]("headerActions"), scene.HeaderActions)
 			}
 		})
-	}
-}
-
-// ungroup lays the row actions of a lone menu side by side. Without row
-// actions of its own, a manager's row has a menu in Go and buttons in Rust,
-// and a store's the other way round, so the test compares the actions alone.
-func ungroup(table map[string]any) {
-	items, _ := table["recordActions"].([]any)
-	if len(items) != 1 {
-		return
-	}
-	if group, ok := items[0].(map[string]any)["group"]; ok {
-		table["recordActions"] = group
 	}
 }

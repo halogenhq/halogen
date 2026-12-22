@@ -25,13 +25,13 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
     request: Request,
 ) -> laravel::Result<Json<FieldOptions>> {
     let resource = panel.resource_at(&user, &slug).await?;
-    options(&panel, &user, &resource, &field, &request).await
+    options(&panel, &user, &*resource, &field, &request).await
 }
 
 pub(crate) async fn options<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
-    resource: &Arc<dyn Resource<U>>,
+    resource: &dyn Resource<U>,
     field: &str,
     request: &Request,
 ) -> laravel::Result<Json<FieldOptions>> {
@@ -108,7 +108,7 @@ pub(crate) async fn options<U: PanelUser>(
         if access.is_read_only(field) {
             return Err(laravel::abort(403));
         }
-        let Some(related) = panel.related(Some(user), &**resource, field).await? else {
+        let Some(related) = panel.related(Some(user), resource, field).await? else {
             return Err(laravel::abort(403));
         };
         let fields = resource.schema().form_fields();

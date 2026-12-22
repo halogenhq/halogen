@@ -10,6 +10,7 @@ use super::{AnyPanel, HomeUrl, RowsPlace};
 use crate::action::PageActions;
 use crate::console::PanelSsr;
 use crate::form::{Field, item_form_fields};
+use crate::global_search::SearchText;
 use crate::hash::content_hash;
 use crate::http::middleware::request_user;
 use crate::page::{AnyPage, Page, PanelPage, Registered};
@@ -349,6 +350,15 @@ impl<U: PanelUser> AnyPanel<U> {
                 key_bindings: search.key_bindings.clone(),
             },
         )
+    }
+
+    pub(crate) fn search_text<'a>(&self, text: &'a str) -> SearchText<'a> {
+        let is_phrase = self
+            .features
+            .global_search
+            .as_ref()
+            .is_some_and(|search| search.is_phrase);
+        SearchText { text, is_phrase }
     }
 
     pub(crate) fn brand(&self) -> &str {

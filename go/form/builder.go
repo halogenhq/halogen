@@ -51,7 +51,7 @@ type Builder struct {
 //		return []form.Component{form.NewTextInput(&h.Content).Required()}
 //	}))
 func NewBuilder[V any](field *V) *Builder {
-	b := &Builder{list: list{listCounts: listCounts{processing: maxItemsForProcessing}}}
+	b := &Builder{list: list{listCounts: listCounts{processing: new(maxItemsForProcessing)}}}
 	b.field = newField(b, field)
 
 	return b
@@ -67,7 +67,7 @@ func (b *Builder) Block(block *BuilderBlock) *Builder {
 
 // MinItems requires at least count blocks.
 func (b *Builder) MinItems(count int) *Builder {
-	b.minItems = count
+	b.minItems = new(count)
 
 	return b
 }
@@ -75,7 +75,7 @@ func (b *Builder) MinItems(count int) *Builder {
 // MaxItems allows at most count blocks. The renderer stops offering to add
 // one once there are count.
 func (b *Builder) MaxItems(count int) *Builder {
-	b.maxItems = count
+	b.maxItems = new(count)
 
 	return b
 }
@@ -83,14 +83,14 @@ func (b *Builder) MaxItems(count int) *Builder {
 // MaxItemsForProcessing reads at most count blocks, 500 unless set: a save
 // with more fails with a 413 before any block is read.
 func (b *Builder) MaxItemsForProcessing(count int) *Builder {
-	b.processing = count
+	b.processing = new(count)
 
 	return b
 }
 
 // WithoutMaxItemsForProcessing reads every block that a save sends.
 func (b *Builder) WithoutMaxItemsForProcessing() *Builder {
-	b.processing = 0
+	b.processing = nil
 
 	return b
 }
@@ -144,7 +144,7 @@ func (b *Builder) WithoutReordering() *Builder {
 // ReorderableWithButtons gives each block buttons that move it up and down
 // too.
 func (b *Builder) ReorderableWithButtons() *Builder {
-	b.reorderableWithButtons = true
+	b.withoutReordering, b.reorderableWithButtons = false, true
 
 	return b
 }
@@ -281,9 +281,7 @@ func (b *Builder) bind(probe *bind.Probe) (schema.Component, []bind.Input, error
 			label = *block.labelKey
 		}
 		schemaBlock := schema.BuilderBlock{Name: block.name, Label: label.Message(context.Background()), Icon: block.icon, Group: optional.Of(block.group), Columns: block.items.columns, Children: items.components}
-		if block.maxItems > 0 {
-			schemaBlock.MaxItems = new(block.maxItems)
-		}
+		schemaBlock.MaxItems = block.maxItems
 		blocks, forms, declared = append(blocks, schemaBlock), append(forms, items), append(declared, block)
 		kinds = append(kinds, bind.ItemKind{Block: block.name, Label: label, MaxItems: block.maxItems, Inputs: items.inputs})
 	}
@@ -324,11 +322,7 @@ func (b *Builder) bind(probe *bind.Probe) (schema.Component, []bind.Input, error
 		&builder.Searchable: b.searchable, &builder.BlockIcons: b.blockIcons, &builder.BlockPreviews: b.blockPreviews,
 		&builder.WithoutBlockNumbers: b.withoutNumbers, &builder.WithoutBlockLabelTruncation: b.withoutTrunc,
 	})
-	for value, count := range map[**int]int{&builder.MinItems: b.minItems, &builder.MaxItems: b.maxItems} {
-		if count > 0 {
-			*value = new(count)
-		}
-	}
+	builder.MinItems, builder.MaxItems = b.minItems, b.maxItems
 	input := resolved.input
 	var all []bind.Input
 	for _, kind := range kinds {
@@ -389,7 +383,7 @@ type BuilderBlock struct {
 	icon     schema.Icon
 	group    string
 	groupKey *i18n.Label
-	maxItems int
+	maxItems *int
 	items    itemForm
 }
 
@@ -430,7 +424,7 @@ func (b *BuilderBlock) Group[T i18n.Words](group T) *BuilderBlock {
 // offering it once the list holds count, and a save with more fails on the
 // list.
 func (b *BuilderBlock) MaxItems(count int) *BuilderBlock {
-	b.maxItems = count
+	b.maxItems = new(count)
 
 	return b
 }

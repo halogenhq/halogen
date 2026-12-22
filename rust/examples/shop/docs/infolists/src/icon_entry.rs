@@ -128,10 +128,14 @@ pub mod stored {
 pub mod wrap {
     use crate::models::*;
     use halogen::entries::*;
+    use halogen::{HasIcon, HasOptions};
     pub fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
         infolist.components((
             //#region infolists/icon-entry/11
-            IconEntry::new(Customer::contact_channels).wrap(),
+            IconEntry::new(Customer::contact_channels)
+                .icons(ContactChannel::icons())
+                .labels(ContactChannel::options())
+                .wrap(),
             //#endregion infolists/icon-entry/11
         ))
     }

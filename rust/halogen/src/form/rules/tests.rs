@@ -998,10 +998,10 @@ fn text_rules_check_the_format_and_give_the_browser_their_patterns() {
         TextInput::new(Post::BODY).hex_color(),
     ));
     let schema = serde_json::to_value(form.to_schema()).unwrap();
-    assert_eq!(schema["components"][0]["pattern"], json!(r"[\p{L}\p{M}\p{N}_\-]+"));
+    assert_eq!(schema["components"][0]["pattern"], json!(r"^[\p{L}\p{M}\p{N}_\-]+$"));
     assert_eq!(
         schema["components"][1]["pattern"],
-        json!("#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})")
+        json!("^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
     );
     assert_eq!(
         errors(&form, Operation::Create, json!({ "title": "é_3", "body": "#f59e0b" })).len(),

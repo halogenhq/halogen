@@ -10,7 +10,6 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
-	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -45,8 +44,7 @@ func Photos() *halogen.StoreResource[stores.ProductPhoto, models.User] {
 			).
 				DefaultSort(&p.Size, table.SortDirectionDesc).
 				Paginated(25, 50)
-		}).
-		ToolbarActions(action.NewDeleteBulkAction())
+		})
 }
 
 // DeletePhoto lets an admin delete a photo that no product shows.

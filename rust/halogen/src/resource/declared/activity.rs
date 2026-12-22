@@ -1,6 +1,7 @@
 use super::{DeclaredResource, RecordMethod, ResourceActivityLog, ResourceDiscussions, ResourceGlobalSearch};
 use crate::activity_log::{ActivityReach, key_text};
 use crate::discussions::{DiscussionKey, RecordDiscussion};
+use crate::global_search::SearchText;
 use crate::records::search::FoundRecord;
 use crate::resource::{BoxFuture, ErasedRecord, RecordAbility, ResourceIdentity as _};
 use crate::{PanelUser, Resource, schema};
@@ -42,8 +43,12 @@ impl<U: PanelUser> ResourceDiscussions<U> for DeclaredResource<'_, U> {
         Box::pin(async move {
             let policy = self.policy()?;
             let mut read = policy.allows(Some(user), record, RecordAbility::View).await?;
-            let can_view = read.allowed();
+            let pages = self.parts.facts.record_pages;
+            let can_view = pages.view && read.allowed();
             if !can_view {
+                if !pages.edit {
+                    return Ok(None);
+                }
                 read = policy.allows(Some(user), record, RecordAbility::Update).await?;
             }
             if !read.allowed() {
@@ -72,14 +77,18 @@ impl<U: PanelUser> ResourceGlobalSearch<U> for DeclaredResource<'_, U> {
         self.typed.global_search_sort()
     }
 
-    fn search<'a>(&'a self, user: &'a U, search: &'a str) -> BoxFuture<'a, Option<schema::GlobalSearchResultGroup>> {
+    fn search<'a>(
+        &'a self,
+        user: &'a U,
+        search: SearchText<'a>,
+    ) -> BoxFuture<'a, Option<schema::GlobalSearchResultGroup>> {
         self.typed.search(self, user, search)
     }
 
     fn search_nested<'a>(
         &'a self,
         user: &'a U,
-        search: &'a str,
+        search: SearchText<'a>,
         parent: &'a dyn Resource<U>,
     ) -> BoxFuture<'a, Option<schema::GlobalSearchResultGroup>> {
         self.typed.search_nested(self, user, search, parent)
@@ -88,7 +97,7 @@ impl<U: PanelUser> ResourceGlobalSearch<U> for DeclaredResource<'_, U> {
     fn search_records<'a>(
         &'a self,
         user: &'a U,
-        search: &'a str,
+        search: SearchText<'a>,
         withheld: &'a [&'static str],
     ) -> BoxFuture<'a, Vec<FoundRecord>> {
         self.typed.search_records(self, user, search, withheld)

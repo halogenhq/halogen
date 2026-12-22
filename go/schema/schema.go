@@ -929,8 +929,8 @@ const (
 
 // Form is the create and edit form of a resource.
 type Form struct {
-	// Columns is the columns that the form lays its components out in. Each spans all of them unless
-	// it sets its `columnSpan`.
+	// Columns is the columns that the form lays its components out in, as many of two as its container
+	// fits unless it sets them. Each component spans all of them unless it sets its `columnSpan`.
 	Columns Responsive[int] `json:"columns"`
 	// Components is the form's fields, entries and layouts, in order.
 	Components []Component `json:"components"`

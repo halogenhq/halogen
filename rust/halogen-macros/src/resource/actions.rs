@@ -8,7 +8,7 @@ use crate::relation_manager::Uses;
 pub(super) fn action_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result<TokenStream> {
     match declaration.manager {
         None => resource_lists(declaration, exchange),
-        Some(manager) => manager_lists(declaration, &manager.uses),
+        Some(manager) => manager_lists(declaration, exchange, &manager.uses),
     }
 }
 
@@ -48,6 +48,9 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
     let lists =
         |name: &str, kind: &str, module: &str, default: TokenStream| list(declaration, name, kind, module, default);
     let (import, export) = (&exchange.import, &exchange.export);
+    let args = declaration.args;
+    let edit = (!args.without_edit_page).then(|| quote!(.add::<::halogen::action::EditAction>()));
+    let view = (!args.without_view_page).then(|| quote!(.add::<::halogen::action::ViewAction>()));
     let record_actions = lists(
         "record_actions",
         "Actions",
@@ -55,7 +58,7 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
         quote!(
             ::halogen::action::Actions::<#resource>::new().group(
                 ::halogen::action::ActionGroup::new()
-                    .add::<::halogen::action::EditAction>()
+                    #edit
                     .add::<::halogen::action::DeleteAction>()
             )
         ),
@@ -110,7 +113,7 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
         } else {
             quote!(
                 ::halogen::action::Actions::<#resource>::new()
-                    .add::<::halogen::action::ViewAction>()
+                    #view
                     .add::<::halogen::action::DeleteAction>()
             )
         },
@@ -119,7 +122,7 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
         "view_header_actions",
         "Actions",
         "action",
-        quote!(::halogen::action::Actions::<#resource>::new().add::<::halogen::action::EditAction>()),
+        quote!(::halogen::action::Actions::<#resource>::new() #edit),
     )?;
     let built = |name: &str, new: TokenStream| match function(name) {
         Some(hook) => {
@@ -225,7 +228,7 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
     })
 }
 
-fn manager_lists(declaration: &Declaration, uses: &Uses) -> syn::Result<TokenStream> {
+fn manager_lists(declaration: &Declaration, exchange: &Exchange, uses: &Uses) -> syn::Result<TokenStream> {
     let resource = declaration.resource;
     let compiled = [
         (uses.attach, quote!(Attach)),
@@ -242,9 +245,11 @@ fn manager_lists(declaration: &Declaration, uses: &Uses) -> syn::Result<TokenStr
         "Actions",
         "action",
         quote!(
-            ::halogen::action::Actions::<#resource>::new()
-                .add::<::halogen::action::EditAction>()
-                .add::<::halogen::action::DeleteAction>()
+            ::halogen::action::Actions::<#resource>::new().group(
+                ::halogen::action::ActionGroup::new()
+                    .add::<::halogen::action::EditAction>()
+                    .add::<::halogen::action::DeleteAction>()
+            )
         ),
     )?;
     let toolbar_actions = lists(
@@ -253,15 +258,22 @@ fn manager_lists(declaration: &Declaration, uses: &Uses) -> syn::Result<TokenStr
         "action",
         quote!(::halogen::action::BulkActions::<#resource>::new()),
     )?;
+    let (exports, imports) = (exchange.export.is_some(), exchange.import.is_some());
+    let add_export = exports.then(|| quote!(.add_export()));
+    let add_import = imports.then(|| quote!(.add_import()));
     let header_actions = lists(
         "header_actions",
         "HeaderActions",
         "relation_manager",
         // A `#[has_many_through]` relation only reads, so its manager's header creates nothing by default.
-        quote!(if is_through() {
-            ::halogen::relation_manager::HeaderActions::<#resource>::new()
-        } else {
-            ::halogen::relation_manager::HeaderActions::<#resource>::new().add::<::halogen::action::CreateAction>()
+        quote!({
+            let actions = ::halogen::relation_manager::HeaderActions::<#resource>::new();
+            let actions = if is_through() {
+                actions
+            } else {
+                actions.add::<::halogen::action::CreateAction>()
+            };
+            actions #add_export #add_import
         }),
     )?;
     Ok(quote! {
@@ -275,6 +287,23 @@ fn manager_lists(declaration: &Declaration, uses: &Uses) -> syn::Result<TokenStr
                  run actions on their records",
                 ::core::stringify!(#resource),
             ));
+        }
+        for (action, method, configured) in [
+            (::halogen::relation_manager::ManagerAction::Export, "export", #exports),
+            (::halogen::relation_manager::ManagerAction::Import, "import", #imports),
+        ] {
+            match (header_actions.contains(action), configured) {
+                (true, false) => problems.push(::std::format!(
+                    "{} shows the {method}, which it doesn't configure: add `fn {method}`",
+                    ::core::stringify!(#resource),
+                )),
+                (false, true) => problems.push(::std::format!(
+                    "{}'s `fn {method}` configures the {method}, which its header doesn't show: add \
+                     `add_{method}()` to `header_actions`",
+                    ::core::stringify!(#resource),
+                )),
+                _ => {}
+            }
         }
         problems.extend(::halogen::macro_support::link_problems(
             ::core::stringify!(#resource),

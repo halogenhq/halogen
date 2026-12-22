@@ -254,6 +254,9 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         parent_relationship: None,
         soft_deletes: None,
         simple: false,
+        without_create_page: false,
+        without_edit_page: false,
+        without_view_page: false,
         cluster: None,
         configuration: None,
         global_search: None,
@@ -807,7 +810,10 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
     let find_link = quote! {
         self.typed.manager.header_actions.iter().find(|candidate| {
             candidate.action().name() == action
-                && candidate.action() != ::halogen::relation_manager::ManagerAction::Create
+                && ::core::matches!(
+                    candidate.action(),
+                    ::halogen::relation_manager::ManagerAction::Attach | ::halogen::relation_manager::ManagerAction::Associate
+                )
         })
     };
     // A user to whom the related resource's form locks what relates a record to the owner links none.
@@ -1478,9 +1484,16 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 ::std::boxed::Box::pin(async move {
                     let mut items = ::std::vec::Vec::new();
                     let related = self.typed.related;
+                    let authorization = ::halogen::macro_support::ResourceCapabilities::<#user>::authorization(&self.resource);
                     for entry in self.typed.manager.header_actions.iter() {
                         let allowed = match entry.action() {
                             ::halogen::relation_manager::ManagerAction::Create => related.authorization().can_create(user).await?,
+                            ::halogen::relation_manager::ManagerAction::Export => {
+                                authorization.can(user, ::halogen::ResourceAbility::Export).await?
+                            }
+                            ::halogen::relation_manager::ManagerAction::Import => {
+                                authorization.can(user, ::halogen::ResourceAbility::Import).await?
+                            }
                             _ => related.authorization().can_view_any(::core::option::Option::Some(user)).await?,
                         };
                         if allowed {
@@ -1493,12 +1506,6 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                             items.push(::halogen::schema::ActionItem::from(schema));
                         }
                     }
-                    let authorization = ::halogen::macro_support::ResourceCapabilities::<#user>::authorization(&self.resource);
-                    let can = |ability| authorization.can(user, ability);
-                    items.extend(::halogen::macro_support::exchange_actions(
-                        can(::halogen::ResourceAbility::Export).await?,
-                        can(::halogen::ResourceAbility::Import).await?,
-                    ));
                     ::core::result::Result::Ok(items)
                 })
             }
@@ -1874,7 +1881,9 @@ mod tests {
             "{expanded}"
         );
         assert!(
-            expanded.contains("if is_through () { :: halogen :: relation_manager :: HeaderActions :: < IssuesRelationManager > :: new () }"),
+            expanded.contains(
+                "if is_through () { actions } else { actions . add :: < :: halogen :: action :: CreateAction > () }"
+            ),
             "{expanded}"
         );
     }

@@ -37,7 +37,7 @@ pub struct CheckboxList {
     /// The values of the options that show but can't be checked, which the server refuses too.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub disabled_options: Vec<String>,
-    /// The fewest options that may be checked, when any is.
+    /// The fewest options to check. An empty list falls short of it too.
     pub min_items: Option<u32>,
     /// The most options that may be checked. The renderer stops offering more once they are.
     pub max_items: Option<u32>,

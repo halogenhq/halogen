@@ -264,17 +264,7 @@ func (pg *resourcePages) triggerState(r *web.Request, action *bind.Action, recor
 		return nil, err
 	}
 	if denial != nil {
-		message, ok := denialMessage(denial)
-		if !ok && action.DeniedMessage != "" && denial.Status == http.StatusForbidden {
-			message, ok = action.Text(r.Context(), "deniedMessage", action.DeniedMessage), true
-		}
-		switch {
-		case ok && action.Denied == bind.DeniedTooltip:
-			return &schema.RecordActionState{Disabled: new(true), Tooltip: &message}, nil
-		case ok && action.Denied == bind.DeniedNotification:
-			return &schema.RecordActionState{AuthorizationNotification: &message}, nil
-		}
-		return nil, nil
+		return deniedState(denial, action.Denied, action.Text(r.Context(), "deniedMessage", action.DeniedMessage)), nil
 	}
 	if action.Disabled != nil && action.Disabled(r, record) {
 		return &schema.RecordActionState{Disabled: new(true)}, nil
@@ -1326,15 +1316,11 @@ func (pg *resourcePages) formActionStates(r *web.Request, operation schema.Opera
 				return nil, err
 			}
 			if denial != nil {
-				message, ok := denialMessage(denial)
-				switch {
-				case ok && action.Denied == bind.DeniedTooltip:
-					state = schema.RecordActionState{Disabled: new(true), Tooltip: &message}
-				case ok && action.Denied == bind.DeniedNotification:
-					state = schema.RecordActionState{AuthorizationNotification: &message}
-				default:
+				denied := deniedState(denial, action.Denied, action.DeniedMessage(r))
+				if denied == nil {
 					continue
 				}
+				state = *denied
 			}
 		}
 		states[action.Schema.Name] = state
@@ -1381,6 +1367,22 @@ func denialOf(err error) (*auth.Denial, error) {
 	}
 
 	return nil, err
+}
+
+// It is nil for an action that the denial hides. The fallback words a policy's plain no.
+func deniedState(denial *auth.Denial, shown bind.Denied, fallback string) *schema.RecordActionState {
+	message, ok := denialMessage(denial)
+	if !ok && denial.Status == http.StatusForbidden {
+		message, ok = fallback, fallback != ""
+	}
+	switch {
+	case ok && shown == bind.DeniedTooltip:
+		return &schema.RecordActionState{Disabled: new(true), Tooltip: &message}
+	case ok && shown == bind.DeniedNotification:
+		return &schema.RecordActionState{AuthorizationNotification: &message}
+	}
+
+	return nil
 }
 
 func denialMessage(denial *auth.Denial) (string, bool) {
