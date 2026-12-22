@@ -3,7 +3,7 @@ name: ci
 # The checks of every pull request and of every push to main and to a release branch, reported by the `ci` job, the
 # only required check (D73). A pull request runs the jobs of the areas it changes; a push runs them all. Each night on
 # main, each push to a release branch and a dispatch with `full` add the full matrix (full.yml), so a night tests what a
-# release waits for through `ci`, on one commit.
+# release waits for through `ci`, on one commit. rust.yml and go.yml hold each language's jobs.
 
 on:
   pull_request:
@@ -64,6 +64,8 @@ jobs:
             workflow:
               - '.github/workflows/ci.yml'
               - '.github/workflows/e2e.yml'
+              - '.github/workflows/go.yml'
+              - '.github/workflows/rust.yml'
               - '.github/actions/**'
             # What Rust's tests read, the copies of the frontend among them; `cargo`, what its lints read.
             rust:
@@ -208,255 +210,48 @@ jobs:
   rust-lint:
     needs: changes
     if: needs.changes.outputs.cargo == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    permissions:
-      contents: read
-    defaults:
-      run:
-        working-directory: rust
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup-rust
-        with:
-          cache: lint
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
-        with:
-          tool: cargo-deny@0.22.3,cargo-machete@0.10.1
-          fallback: none
-      - run: cargo fmt --all --check
-      - run: node ../scripts/copies.mjs copy packages/core/lang
-      # Two units at a time: Shop's docs crates and the previews' targets expand up to about 20 resources each, and four
-      # of them at once could outgrow a hosted runner's memory.
-      - run: cargo clippy --workspace --all-targets --locked --jobs 2 -- -D warnings
-      - if: ${{ !cancelled() }}
-        run: cargo clippy -p halogen --no-default-features --lib --tests --locked -- -D warnings
-      - if: ${{ !cancelled() }}
-        run: cargo machete
-      - if: ${{ !cancelled() }}
-        run: cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros --features laravel-rust/database-postgres --locked
-        env:
-          RUSTDOCFLAGS: -D warnings
-      - if: ${{ !cancelled() }}
-        run: cargo deny check advisories licenses sources
-      - if: ${{ !cancelled() }}
-        run: cargo deny --manifest-path halogen/Cargo.toml --all-features --exclude-dev --config deny.toml check bans
-
-  # Each leg builds the tests of its own packages: one build of the whole workspace's tests outgrows a hosted runner, and
-  # the Shop leg builds its docs crates one at a time. The backends' tests run whatever the frontend's checks find, since
-  # they need only the copies that its job uploads first.
-  rust-test:
-    name: rust-test (${{ matrix.name }})
-    needs: [changes, frontend, images]
-    if: ${{ !cancelled() && needs.changes.outputs.rust == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 75
     permissions:
       contents: read
       packages: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: the crates
-            packages: -p halogen -p halogen-macros -p halogen-schema -p halogen-react -p halogen-redirects -p halogen-forge-theme
-            doc: true
-            dev-mcp: true
-            postgres: ghcr.io/halogenhq/ci/postgres:19
-            url: postgres://postgres:password@127.0.0.1:5432/halogen
-          - name: Shop and its docs samples
-            packages: -p halogen-shop
-            docs: true
-            postgres: ghcr.io/halogenhq/ci/postgres:19
-            url: postgres://postgres:password@127.0.0.1:5432/halogen
-          - name: The Forge on PostgreSQL
-            packages: -p halogen-demo
-            postgres: ghcr.io/halogenhq/ci/postgres:19
-            url: postgres://postgres:password@127.0.0.1:5432/halogen
-    services:
-      postgres:
-        image: ${{ matrix.postgres || '' }}
-        credentials:
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-        env:
-          POSTGRES_PASSWORD: password
-          POSTGRES_DB: halogen
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      DATABASE_URL: ${{ matrix.url }}
-      PACKAGES: ${{ matrix.packages }}
-    defaults:
-      run:
-        working-directory: rust
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/use-copies
-      # The generators' tests format what they write with rustfmt.
-      - uses: ./.github/actions/setup-rust
-        with:
-          cache: tests
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
-        with:
-          tool: cargo-nextest@0.9.152
-          fallback: none
-      # trybuild's compile-fail cases run here too, on the toolchain that rust-toolchain.toml pins.
-      - run: cargo nextest run $PACKAGES --cargo-profile ci --locked --no-fail-fast
-      # The compile-fail cases expect the errors of the default features, which leave out the development server and the
-      # search engine.
-      - if: ${{ !cancelled() && matrix.dev-mcp }}
-        run: cargo nextest run -p halogen --lib --test search_engine --features dev-mcp,search --cargo-profile ci --locked --no-fail-fast
-      - if: ${{ !cancelled() && matrix.doc }}
-        run: cargo test $PACKAGES --doc --profile ci --locked
-      # Shop's docs crates expand up to about 20 resources each, which together outgrow a hosted runner, so each builds
-      # in a run of its own. The previews' crate reads the others and runs last, two of its targets at a time.
-      - if: ${{ !cancelled() && matrix.docs }}
-        run: |
-          status=0
-          for manifest in examples/shop/docs/*/Cargo.toml; do
-            [ "$manifest" = examples/shop/docs/previews/Cargo.toml ] && continue
-            cargo nextest run --manifest-path "$manifest" --cargo-profile ci --locked --no-fail-fast --no-tests pass \
-              || status=1
-          done
-          exit "$status"
-      - if: ${{ !cancelled() && matrix.docs }}
-        run: cargo nextest run -p halogen-shop-docs-previews --cargo-profile ci --locked --no-fail-fast --build-jobs 2
+      actions: read
+    uses: ./.github/workflows/rust.yml
+    with:
+      round: lint
+
+  # The backends' tests run whatever the frontend's checks find, on the copies that its job uploads first.
+  rust-test:
+    needs: [changes, frontend, images]
+    if: ${{ !cancelled() && needs.changes.outputs.rust == 'true' }}
+    permissions:
+      contents: read
+      packages: read
+      actions: read
+    uses: ./.github/workflows/rust.yml
+    with:
+      round: test
 
   go-lint:
     needs: changes
     if: needs.changes.outputs.gomod == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: read
-    env:
-      MODULES: go go/examples/shop go/examples/demo go/examples/demo/plugins/redirects
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup-go
-      - run: test -z "$(gofmt -l go)"
-      # The icon constants, written again from the contract, match the committed ones.
-      - run: (cd go && go generate ./schema) && test -z "$(git status --porcelain -- go)"
-      # The catalogs that the module and the Go Forge embed, as the copies that the test jobs download write them.
-      - run: node scripts/copies.mjs copy packages/core/lang rust/examples/demo/resources/lang
-      - run: for module in $MODULES; do (cd "$module" && go mod tidy -diff) || exit 1; done
-      # go-test lints Shop.
-      - if: ${{ !cancelled() }}
-        uses: ./.github/actions/golangci-lint
-        with:
-          module: go
-      - if: ${{ !cancelled() }}
-        uses: ./.github/actions/golangci-lint
-        with:
-          module: go/examples/demo
-      - if: ${{ !cancelled() }}
-        uses: ./.github/actions/golangci-lint
-        with:
-          module: go/examples/demo/plugins/redirects
-      - if: ${{ !cancelled() }}
-        run: >-
-          for module in $MODULES; do
-          (cd "$module" && go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" govulncheck ./...) || exit 1;
-          done
-
-  # The module's tests, The Forge's and its Redirects plugin's on both engines, and Shop's, whose docs samples build more
-  # than a hundred packages: whole on SQLite, and the smoke cases on PostgreSQL.
-  go-test:
-    name: go-test (${{ matrix.name }})
-    needs: [changes, frontend, images]
-    if: ${{ !cancelled() && needs.changes.outputs.go == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
     permissions:
       contents: read
       packages: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: the module and The Forge on SQLite
-            module: true
-            forge: true
-            raced: demo/tests/assistant
-            url: 'sqlite::memory:'
-            cache: save
-          - name: Shop and its docs samples
-            shop: ./...
-            url: 'sqlite::memory:'
-          - name: The Forge on PostgreSQL
-            forge: true
-            shop: ./tests/smoke
-            postgres: ghcr.io/halogenhq/ci/postgres:19
-            url: postgres://postgres:password@127.0.0.1:5432/halogen
-    services:
-      postgres:
-        image: ${{ matrix.postgres || '' }}
-        credentials:
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-        env:
-          POSTGRES_PASSWORD: password
-          POSTGRES_DB: halogen
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/use-copies
-      - uses: ./.github/actions/setup-go
-        with:
-          cache: ${{ matrix.cache || 'restore' }}
-      # The module's own tests register no driver, and a DATABASE_URL stops each application that they boot.
-      - if: matrix.module
-        run: go test ./...
-        working-directory: go
-      # Only a build with the tag has the command.
-      - if: ${{ !cancelled() && matrix.module }}
-        run: go test -tags halogen_dev_mcp ./console
-        working-directory: go
-      - if: ${{ !cancelled() && matrix.shop }}
-        run: go test "$PACKAGES"
-        working-directory: go/examples/shop
-        env:
-          DATABASE_URL: ${{ matrix.url }}
-          PACKAGES: ${{ matrix.shop }}
-      # The linter reads the types of every package that it lints from a build, which the tests leave for it.
-      - if: ${{ !cancelled() && matrix.shop == './...' && needs.changes.outputs.gomod == 'true' }}
-        uses: ./.github/actions/golangci-lint
-        with:
-          module: go/examples/shop
-      - if: ${{ !cancelled() && matrix.forge }}
-        run: |
-          set -o pipefail
-          go list ./... | grep -vx "$RACED" | xargs go test
-        working-directory: go/examples/demo
-        env:
-          DATABASE_URL: ${{ matrix.url }}
-          RACED: ${{ matrix.raced }}
-      # The assistant's run answers from several goroutines, which one job runs under the race detector.
-      - if: ${{ !cancelled() && matrix.raced }}
-        run: go test -race "$RACED"
-        working-directory: go/examples/demo
-        env:
-          DATABASE_URL: ${{ matrix.url }}
-          RACED: ${{ matrix.raced }}
-      - if: ${{ !cancelled() && matrix.forge }}
-        run: go test ./...
-        working-directory: go/examples/demo/plugins/redirects
-        env:
-          DATABASE_URL: ${{ matrix.url }}
+      actions: read
+    uses: ./.github/workflows/go.yml
+    with:
+      round: lint
+
+  go-test:
+    needs: [changes, frontend, images]
+    if: ${{ !cancelled() && needs.changes.outputs.go == 'true' }}
+    permissions:
+      contents: read
+      packages: read
+      actions: read
+    uses: ./.github/workflows/go.yml
+    with:
+      round: test
+      lint-shop: ${{ needs.changes.outputs.gomod == 'true' }}
 
   # The links of the docs, the READMEs, the changelog and the community files, offline (full.yml checks the web's), and
   # each language's rendering of the pages: their structure, includes and anchors, which lychee can't read from the
@@ -506,6 +301,7 @@ jobs:
     permissions:
       contents: read
       packages: read
+      actions: read
     uses: ./.github/workflows/full.yml
 
   ci:

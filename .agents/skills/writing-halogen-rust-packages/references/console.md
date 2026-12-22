@@ -70,7 +70,7 @@ A component's generator writes three files and a registration:
 - **An application's copy** in `stubs/halogen/` wins over both.
 - A stub's placeholders are `{{ name }}`. A template that only one command fills belongs to that command's file.
 
-Each generator's output is tested beside it in `console/`. `rust/halogen/tests/console.rs` runs the commands as an application does, `rust/examples/demo/tests/generate.rs` runs `--generate` on The Forge's tables, and the `skeleton` job of `full.yml` compiles what they write in a real application.
+Each generator's output is tested beside it in `console/`. `rust/halogen/tests/console.rs` runs the commands as an application does, `rust/examples/demo/tests/generate.rs` runs `--generate` on The Forge's tables, and the `skeleton` job of `rust.yml` compiles what they write in a real application.
 
 ## The skill that a host gets
 

@@ -1,0 +1,64 @@
+# Halogen for Laravel Rust
+
+What is particular to the Rust implementation. The [root guide](../AGENTS.md) holds everything that the languages share and applies here too. Run Cargo in this directory, the Cargo workspace.
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `halogen` | Panel, resources, builders, HTTP layer, console commands, the assistant and its screens (`assistant`, `screens`), the development server (`dev_mcp`, behind the `dev-mcp` feature) and the test kit (`halogen::testing`). `resources/agents` holds the skills that it ships |
+| `halogen-schema` | The wire's serde types |
+| `halogen-macros` | `#[halogen::resource]`, `#[halogen::page]` and the derives |
+| `halogen-react` | The React renderer's crate, with its bundle in `dist/` and its generator stubs in `stubs/`. A panel selects it with `.renderer::<React>()` |
+| `examples/demo` | The Forge, the reference application, with its Redirects plugin, the coverage map of every implementation and the benchmark |
+| `examples/shop` | Shop, the guide's application. `docs/*` are crates of their own that hold the samples of the docs, one for each section |
+
+## Commands
+
+| Area | Command |
+|---|---|
+| Format and lints | `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros --features laravel-rust/database-postgres`, `cargo machete`, `cargo deny check` |
+| Tests | `cargo test -p halogen --test parity`, `cargo test -p halogen-schema --test contract` for the contract, or any crate's. CI runs them with cargo-nextest. The compile-fail cases expect the errors of the toolchain that `rust-toolchain.toml` pins |
+| The Forge | `DATABASE_URL=postgres://.. cargo test -p halogen-demo --test posts`, one test crate for each area, and `--test conformance` for the HTTP cases. Another engine takes its feature (`--no-default-features --features mysql` or `sqlite`) |
+| Shop and the docs' samples | `cargo test -p halogen-shop` and `cargo test --manifest-path examples/shop/docs/<section>/Cargo.toml` |
+
+Before a push that changes a crate, run `cargo fmt --all`, and `cargo clippy -p <crate> --all-targets -- -D warnings` in place of `cargo check`, which costs the same.
+
+A pull request runs The Forge on PostgreSQL. The full round adds the other engines, and checks the crates on their oldest toolchain and as packages.
+
+## Rules
+
+- **Find the framework's docs** for the resolved version with `node .agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs`. Read the source under `~/.cargo/registry/src/index.crates.io-*/laravel-rust*/`.
+- **Never use a `#[doc(hidden)]` or `__`-prefixed item from laravel-rust.** They are its internals.
+- **Pin Laravel in `Cargo.lock`.** `main` holds a commit of `0.x`. `release/0.5` builds on `laravel-rust = "0.4.0"` by caret.
+- **Mount the panel with `routing().routes()`.** It carries Halogen's own middleware stack.
+- **Leave the database driver to a feature** of the host: `database-postgres`, `database-mysql` or `database-sqlite`. Have the macros generate database code in the host crate.
+
+## Names
+
+| A setter takes | Name |
+|---|---|
+| A fixed value, or nothing for a flag | `x(value)`, `x()` |
+| Nothing, to turn off a default | `without_x()` |
+| An `Operation` | `x_on` |
+| An expression, evaluated in the browser and on the server | `x_when` |
+| A closure, run on the server | `x_with` |
+| A policy's ability | `x_for` |
+| A container's size | `x_from` |
+
+- Name a callback `on_x`, `before_x` or `after_x`.
+- Use `new` or a named constructor such as `TextColumn::computed`. Reserve `with_` for constructors.
+- Take typed arguments as in `TextInput::new(Post::title)` and `hidden_on(Operation::Edit)`. Identify an action by type, as in a field's `suffix_action::<Publish>()` (D26).
+- Prefix a boxed trait object's name with `Box`.
+- Implement resource hooks as methods of `ResourceHooks`.
+
+## Code style
+
+- Write idiomatic Rust with `max_width = 120`.
+- Tell a missing prop from an explicit `null` with `Option<Option<T>>` and `double_option`.
+
+## Skills
+
+Load `writing-halogen-rust-packages` for work in `halogen` and `halogen-react`: provider, renderer, routes, middleware, Inertia, assets and accounts.
+
+`.agents/skills` copies the skills of `laravel/rust`'s `0.x` at `4b1b44a5a5912b26feeeeb3a190e9ad5b4896537`: `writing-laravel-rust-apps`, `testing-laravel-rust-apps`, `upgrading-laravel-rust`, `ai-sdk`, `database-and-models`, `validation-and-input`, `auth-and-authorization`, `inertia-frontend` and `queues-and-workflows`.
