@@ -27,7 +27,7 @@ pub fn panel() -> Panel<User> {
 }
 ```
 
-Follow the [installation guide](https://halogenhq.dev/rust/docs/0.x/getting-started/installation) to register the panel. [Schema and renderers](https://halogenhq.dev/rust/docs/0.x/concepts/schema-and-renderers) explains the contract between the panel and its renderer.
+Follow the [installation guide](https://halogenhq.dev/rust/docs/0.x/getting-started/installation) to register the panel. [Schema and renderers](https://halogenhq.dev/rust/docs/0.x/getting-started/how-it-works#schema-and-renderers) explains the contract between the panel and its renderer.
 
 ## License
 

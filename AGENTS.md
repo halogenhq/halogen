@@ -44,7 +44,7 @@ Each toolchain has its own root. All three read the neutral files in place. A pa
 | `packages/core` | `@halogenhq/core`: the types generated from the contract, the logic that every renderer runs, the registry, the custom elements' contract, the design tokens' CSS and the `en` catalog |
 | `packages/react` | `@halogenhq/react`: pages, layouts, components, hooks, and the generators' stubs in `stubs/` |
 | `packages/conformance` | `@halogenhq/conformance`: the suites that a renderer passes, over the corpus and the element fixtures |
-| `docs` | What halogenhq.dev renders: `<section>/`, each page written once with `:::rust` and `:::go` blocks where the languages differ and rendered for each (D89); `rust/` and `go/`, the sections not yet written once, with the same slugs and headings; and `shared/`, which names no language (D63). `go/known-missing.json` lists the Rust pages with no Go page yet |
+| `docs` | Write each page once in `<section>/<page>.md` and render it for Rust and Go (D89). `meta.json` orders the sections and each section's `meta.json` orders its pages. `shared/` has its own sidebar and names no language. `known-missing.json` lists Rust pages without a Go rendering, except upgrade guides. |
 | `roadmap` | The roadmap, the phases' specs, the decisions, the research and the spikes' records |
 | `.agents/skills`, `rust/.agents/skills`, `go/.agents/skills` | The [skills](#skills): Halogen's at the root, each framework's in its implementation's directory |
 | `.claude/references` | Clones of the reference repositories, ignored by git |
@@ -177,10 +177,11 @@ Consult `.agents/skills/halogen-components/references/vocabulary.md` for Halogen
 
 ### Docs and skills
 
-These rules cover `docs/**`, all READMEs, GitHub community files and templates, this file, the skills under `.agents/skills/**` and the skill Halogen ships in `rust/halogen/resources/agents/**`.
+Every pass starts with a blank file. Rewrite the whole page as one account of the current state, including during review, a code change or conflict resolution. Never patch or append. Keep release history in git and `CHANGELOG.md`. Use the present tense. Never use "now", "new", "no longer" or "previously".
 
-- Whenever you touch a page, start with a blank file. Rewrite the whole page as one account of the current state. Do the same when addressing a review, syncing with code or resolving a merge conflict.
-- Never append a paragraph or add an "Update:" notice. Never use "now", "new", "no longer" or "previously". Keep history in git and `CHANGELOG.md`.
+Apply this rule to `docs/**`, READMEs, GitHub community files and templates, this file, the root skills and the skills shipped in `rust/halogen/resources/agents` and `go/console/agents`.
+
+Write common prose once. Use `:::rust` and `:::go` for separate procedures, inline spans for names and paired includes for samples from both Shops. Check both renderings with `npm run test:docs`.
 
 ### The Forge
 
@@ -227,7 +228,7 @@ The root skills cover Halogen itself.
 | `halogen-components` | A field, column, filter, entry, widget, action or resource feature from end to end, with the vocabulary and the setter grammar |
 | `halogen-frontend` | `packages/*`, the npm workspace, the bundle and its copies |
 | `testing-halogen` | Every suite, in both languages, and the browser's |
-| `writing-halogen-docs` | `docs/` and the samples in both Shops |
+| `writing-halogen-docs` | Pages and navigation in `docs/`, language blocks and spans, Shop samples, previews and checks for both renderings |
 | `ui-sdk` | Any interactive control on `@ui-sdk/core` and `@ui-sdk/react`. Linked from the package |
 | `table-state` | TanStack Table's state. Linked from `@tanstack/react-table`; `halogen-frontend` says where Halogen differs |
 | `cf-cli` | The deploy in `rust/examples/demo/deploy/cloudflare`, with the `cf` that its `package.json` pins. From cloudflare/skills, at the commit in `skills-lock.json` |
