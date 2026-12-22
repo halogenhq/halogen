@@ -159,7 +159,7 @@ export function DataTableGrid({
     const heading = resource.table.heading;
     const columns = table.getVisibleLeafColumns();
     const { columnPinning } = table.state;
-    useStickyHeader(tableRef, head);
+    useStickyHeader(tableRef, head, rows.selection);
     useScrollEdges(frame, tableRef);
     usePinnedOffsets(tableRef, JSON.stringify(columnPinning));
     const startEdge = table.getStartVisibleLeafColumns().at(-1)?.id;
