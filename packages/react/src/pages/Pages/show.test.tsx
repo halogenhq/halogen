@@ -69,3 +69,22 @@ it("lists a profile's sections, the panel's own among them, and holds each form'
     expect(cardOf('Update password')!.textContent).toContain('New password');
     expect(cardOf('Update password')).not.toBe(cardOf('Save changes'));
 });
+
+it('says that a save the network dropped was not saved, and sends it again', async () => {
+    const patch = vi.spyOn(router, 'patch').mockImplementation(() => {});
+    render(<Show {...settings} />);
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Site name' }), { target: { value: 'The Anvil' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    const [, , options] = patch.mock.calls[0];
+    act(() => options?.onStart?.({} as never));
+    expect(screen.getByRole('status').textContent).toBe('Saving…');
+
+    act(() => {
+        expect(options?.onNetworkError?.(new Error('dropped') as never)).toBe(false);
+        options?.onFinish?.({} as never);
+    });
+    expect(screen.getByRole('alert').textContent).toContain('Not saved');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save changes' }));
+    expect(patch).toHaveBeenCalledTimes(2);
+});

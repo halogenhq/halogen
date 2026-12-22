@@ -10,8 +10,9 @@ import {
 } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { LockIcon } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { chunks as controls } from '@/components/form/form-chunks';
+import { FormActionsBar, FormStatus } from '@/components/form/form-actions-bar';
 import { FormRenderer, sectionHeadings } from '@/components/form/form-renderer';
 import { TableOfContents } from '@/components/layouts/table-of-contents';
 import { hasWizard, WizardActions } from '@/components/layouts/wizard-actions';
@@ -25,6 +26,7 @@ import { FieldGroup } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
 import { UpdatePasswordForm } from '@/components/update-password-form';
 import { Widgets } from '@/components/widgets/widget';
+import { useFormStatus } from '@/hooks/use-form-status';
 import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import AppLayout from '@/layouts/app-layout';
@@ -79,15 +81,27 @@ export default function Show({
     );
     const hasAiAccess = components.length < page.form.components.length;
     const store = useFormStore({ components, operation, record: record ?? undefined, endpoint, live, actions });
-    const isDirty = useFormSelector(store, (form) => form.isDirty);
-    const processing = useFormSelector(store, (form) => form.processing);
+    const status = useFormStatus(store);
     const conflicts = useFormSelector(store, (form) => form.conflicts);
-    useUnsavedChanges(!!endpoint && isDirty);
+    useUnsavedChanges(!!endpoint && status.isDirty);
+    const save = useRef<HTMLButtonElement>(null);
 
     const submit = (label?: string) =>
         endpoint && (
-            <SubmitButton pending={processing}>{label ?? page.submitLabel ?? t('resources.form.save')}</SubmitButton>
+            <SubmitButton ref={save} pending={status.saving}>
+                {label ?? page.submitLabel ?? t('resources.form.save')}
+            </SubmitButton>
         );
+    const statusLine = endpoint && (
+        <FormStatus
+            {...status}
+            onRetry={() => {
+                // The button goes with the failure.
+                save.current?.focus();
+                store.retry();
+            }}
+        />
+    );
 
     // A profile's form shares the page with the panel's own, so each is a card that holds its button.
     const hasFormCard = isProfile && !!endpoint && !hasWizard(components);
@@ -108,7 +122,8 @@ export default function Show({
             noValidate
             onSubmit={(event) => {
                 event.preventDefault();
-                if (endpoint) store.submit(endpoint.method, endpoint.url, { preserveScroll: true });
+                if (endpoint)
+                    store.submit(endpoint.method, endpoint.url, { preserveScroll: true, onNetworkError: () => false });
             }}
             className={formWidth(page.form)}
         >
@@ -120,11 +135,29 @@ export default function Show({
                     </Alert>
                 )}
                 <RenderHook hook="formStart" />
-                <WizardActions value={{ submit, cancel: null }}>
-                    {hasFormCard ? <FormCard footer={submit()}>{fields}</FormCard> : fields}
+                <WizardActions value={{ submit, cancel: statusLine }}>
+                    {hasFormCard ? (
+                        <FormCard
+                            footer={
+                                <>
+                                    {submit()}
+                                    {statusLine}
+                                </>
+                            }
+                        >
+                            {fields}
+                        </FormCard>
+                    ) : (
+                        fields
+                    )}
                 </WizardActions>
                 <RenderHook hook="formEnd" />
-                {endpoint && !hasFormCard && !hasWizard(components) && <div className="flex gap-2">{submit()}</div>}
+                {endpoint && !hasFormCard && !hasWizard(components) && (
+                    <FormActionsBar sticky={false}>
+                        {submit()}
+                        {statusLine}
+                    </FormActionsBar>
+                )}
             </FieldGroup>
             <Suspense>
                 {conflicts.length > 0 && (

@@ -22,7 +22,7 @@ import {
     type ResourceRecord,
 } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { FormActionsBar, FormStatus } from '@/components/form/form-actions-bar';
 import { FormRenderer } from '@/components/form/form-renderer';
@@ -38,6 +38,7 @@ import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
 import { fieldOf, useFieldFocus } from '@/hooks/use-field-focus';
 import { focusError } from '@/hooks/use-focus-first-error';
+import { useFormStatus } from '@/hooks/use-form-status';
 import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import { useBrowserState } from '@/hooks/use-hydrated';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
@@ -151,17 +152,11 @@ function DraftedForm({
         locales: resource.form.locales,
         address: page.url,
     });
-    const isDirty = useFormSelector(store, (form) => form.isDirty);
     const fields = useFormSelector(store, (form) => form.fields);
-    const processing = useFormSelector(store, (form) => form.processing);
     const busy = useFormSelector(store, (form) => form.processing || form.uploading);
     const autosave = useFormSelector(store, (form) => form.autosave);
-    const failure = useFormSelector(store, (form) => form.failure);
-    // As the tabs count them, a list with its items is one field.
-    const errors = useFormSelector(
-        store,
-        (form) => new Set(Object.keys(form.errors).map((name) => name.split('.')[0])).size,
-    );
+    const status = useFormStatus(store);
+    const { saving: processing, isDirty } = status;
     const conflicts = useFormSelector(store, (form) => form.conflicts);
     const recordConflicts = useFormSelector(store, (form) => form.recordConflicts);
     useUnsavedChanges(isDirty);
@@ -206,15 +201,6 @@ function DraftedForm({
               ],
     );
 
-    const retry = useEffectEvent(() => store.retry());
-    const dropped = failure === 'offline' || failure === 'unreachable';
-    useEffect(() => {
-        if (!dropped) return;
-        const again = () => retry();
-        window.addEventListener('online', again, { once: true });
-        return () => window.removeEventListener('online', again);
-    }, [dropped]);
-
     // A save that the user sent, rather than the autosave, shows on the button that sent it.
     const sending = processing && autosave !== 'saving';
     const another = sending && submitter?.getAttribute('name') === ANOTHER;
@@ -243,13 +229,9 @@ function DraftedForm({
         </Button>
     );
 
-    const status = !locked && (
+    const statusLine = !locked && (
         <FormStatus
-            saving={processing}
-            failure={failure}
-            errors={errors}
-            isDirty={isDirty}
-            saved={autosave === 'saved'}
+            {...status}
             onRetry={() => {
                 // The button goes with the failure.
                 save.current?.focus();
@@ -324,7 +306,7 @@ function DraftedForm({
                         cancel: (
                             <>
                                 {cancel}
-                                {status}
+                                {statusLine}
                             </>
                         ),
                     }}
@@ -355,7 +337,7 @@ function DraftedForm({
                     <FormActionsBar sticky={!!resource.formActionsAreSticky}>
                         {submit()}
                         {cancel}
-                        {status}
+                        {statusLine}
                     </FormActionsBar>
                 )}
             </div>
