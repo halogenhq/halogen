@@ -58,7 +58,7 @@ export function TabsLayout({ component, tabs, renderTab }: Props) {
             onValueChange={(value) => value !== null && setOpen(value)}
             orientation={vertical ? 'vertical' : 'horizontal'}
             data-contained={contained || undefined}
-            className={cn(contained && 'section-card gap-4 p-section data-vertical:flex-row')}
+            className={cn(contained && 'section-card gap-4 p-4 data-vertical:flex-row @[30rem]:p-section')}
         >
             {/* The builder takes no label for its tabs, so they are named as Filament names an unlabeled set. The selected
                 tab's bar hangs under it, which the scrolling list keeps room for rather than clip. */}

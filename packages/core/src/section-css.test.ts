@@ -25,3 +25,9 @@ it("keeps a flat section's header, body and footer apart by the card's padding, 
         declarations(css, `${flat} > * > ${body} + *, ${flat} > .section-aside > * > ${body} + *`).get('padding-top'),
     ).toBe('var(--section-padding)');
 });
+
+it('gives a narrow card a smaller inset, which its parts read, and a flat section none', () => {
+    const rule = css.slice(css.indexOf(".section-card:not([data-variant='flat']) > *"));
+    expect(css).toContain('@container section (width < 30rem)');
+    expect(rule).toContain('--section-inset: min(var(--section-padding), 1rem)');
+});
