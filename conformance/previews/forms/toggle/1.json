@@ -6,49 +6,6 @@
         },
         "components": [
             {
-                "component": "TextInput",
-                "maxLength": 255,
-                "name": "name",
-                "label": "Name",
-                "required": true
-            },
-            {
-                "component": "TextInput",
-                "deriveFrom": {
-                    "field": "name",
-                    "using": "slug"
-                },
-                "name": "slug",
-                "label": "Slug",
-                "required": true
-            },
-            {
-                "component": "TextInput",
-                "maxLength": 32,
-                "name": "sku",
-                "label": "SKU",
-                "required": true
-            },
-            {
-                "component": "TextInput",
-                "prefix": "$",
-                "name": "price",
-                "label": "Price",
-                "required": true,
-                "inputMode": "decimal",
-                "minValue": 0.0
-            },
-            {
-                "component": "TreeSelect",
-                "relationship": {
-                    "titleAttribute": "name",
-                    "preload": true
-                },
-                "name": "category_id",
-                "label": "Category id",
-                "required": true
-            },
-            {
                 "component": "Toggle",
                 "default": false,
                 "name": "featured",

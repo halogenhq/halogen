@@ -26,11 +26,11 @@ The browser can copy the code without asking the server. If you need to look up 
 
 ## Filling a field from another field
 
-Suppose you want to fill a product's slug only when someone clicks “Generate from name”. The form already has a Name input.
+Suppose you want to fill a product's slug only when someone clicks “Generate from name”. The form already has a Name input to read from.
 
 Pass the label, the field to fill, the field to read and the transformation to :rust[`ClientAction::set`]:go[`action.NewSetClientAction`]. Use :rust[`link`]:go[`Link`] to show a text link and :rust[`hint_client_action`]:go[`HintAction`] to place it beside the label:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics/form_actions.rs#forms/field-basics/form-actions-4]{meta='title="src/admin/resources/products.rs" preview="A Generate from name link beside the Slug label above aria-wireless-headphones."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/form_actions.rs#forms/field-basics/form-actions-4]{meta='title="src/admin/resources/products.rs" preview="A Generate from name link beside the Slug label above aria-headphones, with Aria Wireless Headphones in the Name input."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/form-actions/admin/forms.go#forms/field-basics/form-actions-4]{meta='title="admin/products.go"'}
 
@@ -42,7 +42,7 @@ If you want the slug to follow the name as someone types, use a [derived value](
 
 To show the same action at the end of a text input, give it an icon using :rust[`icon`]:go[`Icon`] and pass it to :rust[`suffix_client_action`]:go[`SuffixAction`]:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/23]{meta='title="src/admin/resources/products.rs" preview="A wand button at the end of the Slug input."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/23]{meta='title="src/admin/resources/products.rs" preview="A Name input holding Aria Wireless Headphones and a wand button at the end of the Slug input."'}
 
 ::include[../../go/examples/shop/docs/forms/text-input/admin/generate_slug.go#forms/text-input/23]{meta='title="admin/products.go"'}
 
@@ -72,13 +72,13 @@ If there's no customer to look up, the action asks your team to choose one first
 
 Add a [customer picker](relationship-select.md) to the order form first. :rust[Pass the action type to `suffix_action` to put the button at the end of the shipping country input:]:go[Wrap the action in `action.NewFormAction` and pass it to `SuffixAction` on the shipping country input:]
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics/form_actions.rs#forms/field-basics/form-actions-2]{meta='title="src/admin/resources/orders.rs" preview="A map pin button at the end of Shipping country, which holds United States."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/form_actions.rs#forms/field-basics/form-actions-2]{meta='title="src/admin/resources/orders.rs" preview="Ethan Carter in the Customer select and a map pin button at the end of an empty Shipping country input."'}
 
 ::include[../../go/examples/shop/admin/orders.go#forms/field-basics/form-actions-2]{meta='title="admin/orders.go"'}
 
 If you prefer the button beside the field's label, use :rust[`hint_action`]:go[`HintAction`] instead:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/29]{meta='title="src/admin/resources/orders.rs" preview="A map pin button beside the Shipping country label."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/29]{meta='title="src/admin/resources/orders.rs" preview="Ethan Carter in the Customer select and a map pin button beside the Shipping country label."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/orders.go#forms/field-basics/29]{meta='title="admin/orders.go"'}
 
@@ -88,7 +88,7 @@ Choose one place for each action. Halogen uses the action's name to find it when
 
 Use :rust[`requires_confirmation`]:go[`RequiresConfirmation`] if you'd like your team to confirm a change. You may explain what will happen using :rust[`modal_heading`]:go[`ModalHeading`] and :rust[`modal_description`]:go[`ModalDescription`].
 
-For example, the shop asks before changing a product code to capitals. Use :rust[`button`]:go[`Button`] to show the action as a button and :rust[`tooltip`]:go[`Tooltip`] to explain it. The :rust[`prefix_action`]:go[`PrefixAction`] method places the button before the code:
+For example, the shop asks for confirmation before converting a product code to uppercase. Use :rust[`button`]:go[`Button`] to show the action as a button and :rust[`tooltip`]:go[`Tooltip`] to explain it. The :rust[`prefix_action`]:go[`PrefixAction`] method places the button before the code:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/22]{meta='title="src/admin/actions/normalize_sku.rs" preview="A confirmation asking Capitalize the SKU? above the product code aud-1001."'}
 
@@ -96,14 +96,20 @@ For example, the shop asks before changing a product code to capitals. Use :rust
 
 The :rust[`rate_limit`]:go[`RateLimit`] call limits how often the action may run. Here the limit is 30 times an hour.
 
-A form action may ask for confirmation, but it can't open a second form or register keyboard shortcuts. To collect more values in a modal, use a [record action](../actions/modals.md).
+To check who is running the action, use :rust[`requires_password_confirmation`]:go[`RequiresPasswordConfirmation`]. If the user hasn't [confirmed their identity](../users/profile.md) recently, Halogen asks them to do that first:
+
+::include[../../rust/examples/shop/docs/forms/src/field_basics/form_actions.rs#forms/form-actions/password]{meta='title="src/admin/actions/normalize_sku.rs"'}
+
+::include[../../go/examples/shop/docs/forms/field-basics/form-actions/admin/forms.go#forms/form-actions/password]{meta='title="admin/normalize_sku.go"'}
+
+A form action may ask for confirmation, but it can't open a second form or register keyboard shortcuts. It also can't run on a queue, update a table row early or require a record version. For any of these, use a [record action](../actions/modals.md).
 
 ## Explaining why an action is unavailable
 
-By default, Halogen hides an action the user may not run. The :rust[`authorization_tooltip`]:go[`AuthorizationTooltip`] call above keeps the button visible and shows the reason for the denial in a tooltip. Give the denial a message so your team knows why.
+By default, Halogen hides an action the user may not run. The :rust[`authorization_tooltip`]:go[`AuthorizationTooltip`] call above keeps the button visible and shows the reason for the denial in a tooltip. Give the denial a message. Without one, the button stays hidden.
 
 :::rust
-To control when the button appears or is disabled, use `visible_with` and `disabled_with`. Both functions receive `&()`. Check access to the record in `authorize`.
+To control when the button appears or is disabled, use `visible_with` and `disabled_with`. Both functions receive `&()`. Check access to the record in `authorize`. If the policy denies access without a message, `authorization_message` supplies one.
 :::
 
 :::go
@@ -122,19 +128,29 @@ If an action belongs to several fields, you may give it a row of its own. :rust[
 
 For example, you may put these actions below the order number, customer and shipping country:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics/form_actions.rs#forms/field-basics/form-actions-3]{meta='title="src/admin/resources/orders.rs" preview="A row with the map pin button and a Copy order number button."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/form_actions.rs#forms/field-basics/form-actions-3]{meta='title="src/admin/resources/orders.rs" preview="Number, Customer and Shipping country above a row with the map pin button and a Copy order number button."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/form-actions/admin/forms.go#forms/field-basics/form-actions-3]{meta='title="admin/orders.go"'}
 
-The row spans all columns by default. You may use :rust[`column_span`]:go[`ColumnSpan`] to choose its width, :rust[`column_start`]:go[`ColumnStart`] to choose the first column and :rust[`column_order`]:go[`ColumnOrder`] to move it. For example, you may place a copy button in the second column beside the order number:
+In a form, the row spans all columns by default. You may use :rust[`column_span`]:go[`ColumnSpan`] to choose its width, :rust[`column_start`]:go[`ColumnStart`] to choose the first column and :rust[`column_order`]:go[`ColumnOrder`] to move it. For example, you may place a copy button in the second column beside the order number:
 
 ::include[../../rust/examples/shop/docs/forms/src/field_basics/form_actions.rs#forms/form-actions/columns]{meta='title="src/admin/resources/orders.rs" preview="The Number input holding 10263 with Copy order number in the second column."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/form-actions/admin/forms.go#forms/form-actions/columns]{meta='title="admin/orders.go"'}
 
 :::go
-You may also use `ResponsiveColumnSpan` or `ColumnSpanFull` as you would [on a field](fields.md#arranging-fields-in-columns). Use `HiddenOn` to leave the row off particular pages. To show or hide the row as your team edits the form, use `VisibleWhen` or `HiddenWhen` with a [condition](conditional-fields.md).
+You may also use `ResponsiveColumnSpan` or `ColumnSpanFull` as you would [on a field](fields.md#arranging-fields-in-columns).
 :::
+
+### Showing the row when it's useful
+
+The country button can't do anything until your team chooses a customer. :rust[Put the row in a [group](layout.md) and give the group a [condition](conditional-fields.md) using `visible_when`:]:go[Give the row a [condition](conditional-fields.md) using `VisibleWhen` to show it only then:]
+
+::include[../../rust/examples/shop/docs/forms/src/field_basics/form_actions.rs#forms/form-actions/visibility]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/forms/field-basics/form-actions/admin/forms.go#forms/form-actions/visibility]{meta='title="admin/orders.go"'}
+
+To hide the row while a condition holds, use :rust[`hidden_when`]:go[`HiddenWhen`]. To leave it off particular pages, use :rust[`hidden_on`]:go[`HiddenOn`].
 
 ## Available methods
 
@@ -152,8 +168,10 @@ See [actions](../actions/index.md) for the methods that customize a trigger and 
 | Trigger | `label`, `icon`, `button`, `link`, `icon_button`, `tooltip` | `Label`, `Icon`, `Button`, `Link`, `IconButton`, `Tooltip` | Choose how the action appears. |
 | Availability | `visible_with`, `disabled_with` | Use `Authorize` for access. | Show or disable the trigger in Rust. |
 | Denial | `authorization_tooltip`, `authorization_notification` | `AuthorizationTooltip`, `AuthorizationNotification` | Explain a denial in a tooltip or notification. |
+| Denial message | `authorization_message` | Return a message from `Authorize`. | Explain a denial that has no message. |
 | Confirmation | `requires_confirmation`, `modal_heading`, `modal_description` | `RequiresConfirmation`, `ModalHeading`, `ModalDescription` | Ask before making a change. |
+| Identity | `requires_password_confirmation` | `RequiresPasswordConfirmation` | Ask who is running the action. |
 | Frequency | `rate_limit` | `RateLimit` | Limit repeated runs. |
 | Row | `FormActions::new`, `add`, `add_client` | `NewActions` | Group actions between fields. |
-| Row visibility | Use a surrounding layout. | `HiddenOn`, `VisibleWhen`, `HiddenWhen` | Hide the row on a page or under a condition. |
+| Row visibility | `hidden_on`, `visible_when`, `hidden_when` on a group | `HiddenOn`, `VisibleWhen`, `HiddenWhen` | Hide the row on a page or under a condition. |
 | Grid | `column_span`, `column_start`, `column_order` | `ColumnSpan`, `ResponsiveColumnSpan`, `ColumnSpanFull`, `ColumnStart`, `ColumnOrder` | Place the row in a grid. |

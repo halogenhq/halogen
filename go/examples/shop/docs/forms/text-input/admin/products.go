@@ -9,7 +9,7 @@ import (
 
 //#region forms/text-input/11
 
-// StockForm counts the units in stock, none at least.
+// StockForm keeps the stock from falling below zero.
 func StockForm(p *models.Product) *form.Form {
 	return form.New(form.NewTextInput(&p.Stock).MinValue(0).Suffix("units"))
 }

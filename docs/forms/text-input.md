@@ -139,11 +139,13 @@ The server receives the amount without the currency symbol. If the amount can't 
 
 ### Using fixed separators
 
-If everyone enters amounts in the same format, pass a money mask to :rust[`mask`]:go[`Mask`]. You may choose the thousands separator, decimal separator and number of fractional digits. This example groups thousands with commas as you type and takes no fractional digits:
+If everyone enters amounts in the same format, pass a money mask to :rust[`mask`]:go[`Mask`]. You may choose the thousands separator, decimal separator and number of fractional digits. When the user leaves the input, this example groups thousands with commas and shows no fractional digits:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/25]{meta='title="src/admin/resources/quotes.rs" preview="An Amount input showing 1,250,000 with VND after it."'}
 
 ::include[../../go/examples/shop/docs/forms/text-input/admin/products.go#forms/text-input/25]{meta='title="admin/quotes.go"'}
+
+The precision only changes how the amount looks. Here the integer column makes the server refuse a fraction.
 
 Use an integer or floating-point column for a fixed money mask. A decimal column keeps its value as text.
 
@@ -169,7 +171,7 @@ The :rust[`password`]:go[`Password`] method hides the characters as the user typ
 
 :rust[Masking a password doesn't hash an ordinary string. A `PasswordHash` column hashes the password for you.]:go[The `Password` method only masks the input. Hash the password before storing it.]
 
-You may let the user check what they typed with the :rust[`revealable`]:go[`Revealable`] method. A second click hides the password again:
+You may let the user check what they typed with the :rust[`revealable`]:go[`Revealable`] method after :rust[`password`]:go[`Password`]. A second click hides the password again:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/7]{meta='title="src/admin/pages/team.rs" preview="An empty Password input with a button to show the password."'}
 
@@ -177,7 +179,7 @@ You may let the user check what they typed with the :rust[`revealable`]:go[`Reve
 
 ### Checking the current password
 
-Before changing an email address, you may ask for the signed-in user's password. The :rust[`current_password`]:go[`CurrentPassword`] method checks a supplied password against that user's hash. Use :rust[`required`]:go[`Required`] as well so the user can't leave it blank:
+Before changing an email address, you may ask for the signed-in user's password. The :rust[`current_password`]:go[`CurrentPassword`] method checks a supplied password against that user's hash. It also needs :rust[`password`]:go[`Password`] first. Use :rust[`required`]:go[`Required`] as well so the user can't leave it blank:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/8]{meta='title="src/admin/pages/account.rs"'}
 
@@ -185,7 +187,7 @@ Before changing an email address, you may ask for the signed-in user's password.
 
 ## Keeping a secret [#secret]
 
-For a setting such as a payment gateway key, you may use :rust[`Secret`]:go[`form.Secret`]. Halogen masks the field and its entry in the activity log. The form never sends the saved key back to the browser:
+For a setting such as a payment gateway key, you may use :rust[`Secret`]:go[`form.Secret`]. Halogen masks the field and its entry in the activity log. The form never sends the saved key back to the browser, and leaving the field blank keeps that key:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/payment-gateway-key]{meta='title="src/admin/pages/settings.rs" preview="An empty Payment gateway key input with a reminder that leaving it blank keeps the current key."'}
 
@@ -263,7 +265,7 @@ Both settings are suggestions to the browser. They don't change how Halogen vali
 
 ## Cleaning text before validation
 
-By default, Halogen trims spaces from both ends of the text. If you turn this off [across the panel](fields.md#setting-panel-defaults), you may turn it back on for one input using :rust[`trim`]:go[`Trim`]:
+By default, Halogen trims spaces from both ends of the text. A password keeps them. If you turn this off [across the panel](fields.md#setting-panel-defaults), you may turn it back on for one input using :rust[`trim`]:go[`Trim`]:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/29]{meta='title="src/admin/resources/customers.rs"'}
 

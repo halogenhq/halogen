@@ -78,7 +78,7 @@ To draw attention to the hint, choose a color using :rust[`hint_color`]:go[`Hint
 
 If you only need the icon, you may explain it in a tooltip using :rust[`hint_icon_tooltip`]:go[`HintIconTooltip`]:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/10]{meta='title="src/admin/resources/orders.rs" preview="A lock beside the Number label with a tooltip explaining how the store numbers orders."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/10]{meta='title="src/admin/resources/orders.rs" preview="A lock opposite the Number label. Hover over it to read how the store numbers orders."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/orders.go#forms/field-basics/10]{meta='title="admin/orders.go"'}
 
@@ -200,15 +200,15 @@ Use :rust[`disabled`]:go[`Disabled`] if your team needs to see a value but can't
 
 You may also disable a field on just one page using :rust[`disabled_on`]:go[`DisabledOn`]. This lets your team choose the customer when taking the order and keeps that choice on the edit page:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/22]{meta='title="src/admin/resources/orders.rs" preview="A disabled Customer id select showing Ethan Carter."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/22]{meta='title="src/admin/resources/orders.rs" preview="A disabled Customer select showing Ethan Carter."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/orders.go#forms/field-basics/22]{meta='title="admin/orders.go"'}
 
-If the decision depends on the form's values, use :rust[`disabled_when`]:go[`DisabledWhen`]. Here the shipping country is disabled once the order has shipped or been delivered:
+If the decision depends on the form's values, use :rust[`disabled_when`]:go[`DisabledWhen`]. Here the shipping method is disabled once the order has shipped or been delivered:
 
-::include[../../rust/examples/shop/docs/forms/src/expressions.rs#forms/expressions/4]{meta='preview="A Shipped status select above a disabled Shipping country input holding United States."'}
+::include[../../rust/examples/shop/docs/forms/src/expressions.rs#forms/expressions/disabled-when]{meta='title="src/admin/resources/orders.rs" preview="A Shipped status above a disabled Shipping method holding Express."'}
 
-::include[../../go/examples/shop/docs/forms/expressions/admin/orders.go#forms/expressions/4]{meta='title="admin/orders.go"'}
+::include[../../go/examples/shop/docs/forms/expressions/admin/orders.go#forms/expressions/disabled-when]{meta='title="admin/orders.go"'}
 
 For a value such as a total that your application calculates, you may use :rust[`read_only`]:go[`ReadOnly`]:
 
@@ -216,7 +216,9 @@ For a value such as a total that your application calculates, you may use :rust[
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/orders.go#forms/field-basics/23]{meta='title="admin/orders.go"'}
 
-Halogen neither validates nor writes disabled or read-only fields. An edit keeps the stored value. On creation, make sure a required column gets a value from a database default or a hook.
+Halogen neither validates nor writes a field the user can't change. An edit keeps the stored value.
+
+When creating a record, a required column still needs a value. Set it in the :rust[`mutate_before_create`]:go[`MutateBeforeCreate`] [hook](../resources/lifecycle-hooks.md) and give the field a [default](#setting-a-default) too. Without the default, Halogen reports the column when the panel starts.
 
 ### Deciding who may see or change a field
 
@@ -238,7 +240,7 @@ You may place the cursor in a field when the page opens using :rust[`autofocus`]
 
 ## Arranging fields in columns
 
-By default, a field takes the full row. Use :rust[`column_span`]:go[`ColumnSpan`] to choose how many columns it takes. Here the order number and total each take one column and the notes take two:
+By default, a field takes the full row of the form, or one column inside a [grid](layout.md). Use :rust[`column_span`]:go[`ColumnSpan`] to choose how many columns it takes. Here the order number and total each take one column and the notes take two:
 
 ::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/25]{meta='title="src/admin/resources/orders.rs" preview="Number and Total share a row above Notes spanning two columns."'}
 
@@ -258,9 +260,9 @@ To change the width as the container grows, pass a responsive value to :rust[`co
 
 ### Choosing a starting column and order
 
-The :rust[`column_start`]:go[`ColumnStart`] method counts columns from one. This example leaves the middle column empty:
+The :rust[`column_start`]:go[`ColumnStart`] method counts columns from one. If the form has room for two columns, this example leaves the first one empty beside the total:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/27]{meta='title="src/admin/resources/orders.rs" preview="Number in the first column and Total in the third with a gap between them."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/27]{meta='title="src/admin/resources/orders.rs" preview="Number across a full row above Total in the second column, with the first column empty."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/orders.go#forms/field-basics/27]{meta='title="admin/orders.go"'}
 
@@ -274,7 +276,7 @@ See [layouts](layout.md) for grids, groups and container sizes.
 
 ## Setting panel defaults
 
-To set defaults for the whole panel, pass :rust[`FormDefaults::new`]:go[`halogen.NewFormDefaults`] to :rust[`form_defaults`]:go[`FormDefaults`]. By default, text fields trim surrounding whitespace, time pickers show seconds and validation waits for submission.
+To set defaults for the whole panel, pass :rust[`FormDefaults::new`]:go[`halogen.NewFormDefaults`] to :rust[`form_defaults`]:go[`FormDefaults`]. By default, text fields other than passwords trim surrounding whitespace, time pickers show seconds and validation waits for submission.
 
 Use :rust[`without_trim`]:go[`WithoutTrim`] to keep the whitespace, :rust[`without_seconds`]:go[`WithoutSeconds`] to omit seconds and :rust[`live_validation`]:go[`LiveValidation`] to check fields as your team leaves them:
 
@@ -300,7 +302,9 @@ Use `FormWithExtra` to receive the extra input beside the model probe. In `After
 
 ::include[../../go/examples/shop/docs/forms/field-basics/extra-inputs/admin/orders.go#forms/field-basics/extra-inputs-1]{meta='title="admin/orders.go"'}
 
-Give an extra checkbox a safe default on the input type in case it's omitted. To prefill an extra field while editing, set it in :rust[`mutate_before_fill`]:go[`MutateBeforeFill`]. For decisions that must run before the write, use the [resource hooks](../resources/lifecycle-hooks.md) :rust[`before_create`]:go[`BeforeCreate`] and :rust[`before_save`]:go[`BeforeSave`].
+If a request leaves out the toggle, Halogen uses its default, so this example sends the email. If you'd rather send it only when someone asks, leave the default off.
+
+To prefill an extra field while editing, set it in :rust[`mutate_before_fill`]:go[`MutateBeforeFill`]. For decisions that must run before the write, use the [resource hooks](../resources/lifecycle-hooks.md) :rust[`before_create`]:go[`BeforeCreate`] and :rust[`before_save`]:go[`BeforeSave`].
 
 You may also ask someone to confirm an email address. The :rust[`confirmed`]:go[`Confirmed`] rule looks for a second field with `_confirmation` after the first field's name. Only the original address belongs on the record:
 

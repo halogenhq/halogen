@@ -292,6 +292,7 @@ pub mod visible {
         form.components((
             //#region forms/field-basics/20
             TextInput::new(Order::number)
+                .required()
                 .visible_on(Operation::Create)
                 .visible_on(Operation::View),
             //#endregion forms/field-basics/20
@@ -322,6 +323,8 @@ pub mod disabled_2 {
         form.components((
             //#region forms/field-basics/22
             Select::relationship(Order::customer_id, Customer::name)
+                .label("Customer")
+                .required()
                 .disabled_on(Operation::Edit),
             //#endregion forms/field-basics/22
         ))
@@ -395,13 +398,12 @@ pub mod column_start {
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.columns(3).components((
-            TextInput::new(Order::number).column_span(1),
+        form.columns(2).components((
+            TextInput::new(Order::number),
             TextInput::new(Order::total)
                 .prefix("$")
                 .column_span(1)
-                .column_start(3),
-            TextInput::new(Order::shipping_country).column_span_full(),
+                .column_start(2),
         ))
     }
     //#endregion forms/field-basics/27
@@ -428,12 +430,15 @@ pub mod column_order {
 
 pub mod hint_action {
     use crate::admin::actions::UseCustomerCountry;
-    use crate::models::Order;
-    use halogen::form::{Form, TextInput};
+    use crate::models::{Customer, Order};
+    use halogen::form::{Form, Select, TextInput};
 
     pub fn form(form: Form<Order>) -> Form<Order> {
         form.components((
             //#region forms/field-basics/29
+            Select::relationship(Order::customer_id, Customer::name)
+                .label("Customer")
+                .required(),
             TextInput::new(Order::shipping_country).hint_action::<UseCustomerCountry>(),
             //#endregion forms/field-basics/29
         ))
@@ -535,6 +540,7 @@ pub mod validation {
             //#region forms/fields/live-validation
             TextInput::new(Customer::email)
                 .email()
+                .required()
                 .unique()
                 .live_validation(),
             TextInput::new(Customer::phone)

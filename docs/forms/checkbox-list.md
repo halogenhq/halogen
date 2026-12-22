@@ -1,239 +1,251 @@
 ---
 title: Checkbox List
-description: Show choices together as checkboxes, radio buttons or toggle buttons.
+description: Let your team check several options from a list that is always in view.
 type: reference
 related:
   - forms/select
   - forms/relationship-select
-  - forms/toggle
+  - forms/toggle-buttons
+  - forms/fields
+filament: CheckboxList
+api:
+  rust: halogen::form::CheckboxList
+  go: halogenhq.dev/halogen/form.CheckboxList
 ---
 
-Show a short list of choices together so users can compare their labels and descriptions.
+## Introduction
 
-## CheckboxList [#checkbox-list]
+A checkbox list lets your team choose several options, with every option in view. You may pass the options to the :rust[`options`]:go[`Options`] method:
 
-`CheckboxList` writes checked values to a list column.
-
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/1]{meta='title="src/admin/resources/customers.rs" preview="A customer’s form with a checkbox list of newsletters in two columns, two of the three checked, each with its description."'}
-
-::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/1]{meta='title="admin/customers.go"'}
-
-See [Field basics](field-basics.md) for shared options and [Setter grammar](setters.md) for naming conventions.
-
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Choices | `options`, `enum_options`, `option_groups` | `Options`, `EnumOptions`, `OptionGroups` | Add labelled values, enum choices or groups. |
-| Details | `descriptions` | `Descriptions` | Explain each choice below its label. |
-| Availability | `disabled_options_with` | `DisabledOptionsFunc` | Keep unavailable options visible and refuse their values. |
-| Layout | `columns`, `grid_direction` | `Columns`, `ResponsiveColumns`, `GridDirection` | Set the column count and fill across or down. |
-| Search | `searchable` | `Searchable` | Filter by label. |
-| Bulk selection | `bulk_toggleable` | `BulkToggleable` | Offer controls to select or clear choices together. |
-| Count | `min_items`, `max_items` | `MinItems`, `MaxItems` | Bound the number of choices. |
-| Processing | `max_items_for_processing`, `without_max_items_for_processing` | `MaxItemsForProcessing`, `WithoutMaxItemsForProcessing` | Change or remove the 500-value limit before validation. |
-| Relationships | `CheckboxList::belongs_to_many` | `NewBelongsToManyCheckboxList` | Synchronize related keys through the join table. |
-| Custom storage | `CheckboxList::related` | `NewRelatedCheckboxList` | Load options and save through a related value. |
-
-<details>
-<summary>Fixed, grouped and enum choices</summary>
-
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/3]{meta='preview="A Newsletters checkbox list with two boxes, both checked."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/3]{meta='title="src/admin/resources/customers.rs" preview="A Newsletters list with What’s new this week and Sales and coupons, both checked."'}
 
 ::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/3]{meta='title="admin/customers.go"'}
 
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/4]{meta='preview="A Newsletters checkbox list of the enum’s three options, with the first two choices checked and Back in stock unchecked."'}
+The values of the checked boxes are saved as a list, so the column must be able to hold one, such as :rust[`Json<Vec<String>>`]:go[`db.JSON[[]string]`]. When the form is submitted, Halogen checks that each value is one of the options.
+
+If you have many options, a [select](select.md#selecting-multiple-options) takes less space. If your team should choose only one, use a [radio](radio.md).
+
+Like every field, a checkbox list also has methods such as :rust[`label`]:go[`Label`] and :rust[`required`]:go[`Required`]. You may read about them on the [fields page](fields.md).
+
+## Defining options
+
+### Using an enum
+
+If your options are an enum, you don't need to write the labels again. :rust[The `enum_options` method offers every variant with its label:]:go[Pass the constants to the `EnumOptions` method, which reads the label of each one:]
+
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/4]{meta='title="src/admin/resources/customers.rs" preview="A Newsletters list with New arrivals and Offers checked, and Back in stock not."'}
 
 ::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/4]{meta='title="admin/customers.go"'}
 
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/option-groups]{meta='title="src/admin/resources/customers.rs"'}
-
-::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/option-groups]{meta='title="admin/customers.go"'}
-
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/5]{meta='title="src/admin/resources/customers.rs"'}
-
-::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/5]{meta='title="admin/customers.go"'}
-
-</details>
-
-<details>
-<summary>Explain choices and limit selection</summary>
-
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/6]{meta='preview="A Newsletters checkbox list with a line of description under each of three newsletter choices."'}
-
-::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/6]{meta='title="admin/customers.go"'}
-
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/7]{meta='preview="A Newsletters checkbox list with the first two choices checked and the Back in stock box greyed out and disabled."'}
-
-::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/7]{meta='title="admin/customers.go"'}
-
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/8]{meta='preview="A Newsletters checkbox list with the first two choices checked and Back in stock greyed out, since two is the most it takes."'}
-
-::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/8]{meta='title="admin/customers.go"'}
-
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/9]{meta='preview="A Newsletters checkbox list laid out in three columns, with the first two choices checked and Back in stock unchecked."'}
-
-::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/9]{meta='title="admin/customers.go"'}
-
-</details>
-
-### Store related values
-
-For tags, use the many-to-many constructor. For a large catalog, a [relationship select](relationship-select.md) lets the user search beyond the first batch of 50. Use a related value when your application supplies both the available choices and the operation that saves them.
-
 :::rust
-Pass a name and a `RelatedValue` to `CheckboxList::related`. Set `OPTIONS` and return the record’s choices from `options`.
+The enum must derive `HasOptions`, which lists its variants, and `HasLabel`, which gives each one a label. The options appear in the order you declare the variants.
 :::
 
 :::go
-Pass a probe field tagged `db:"-"` and a `RelatedValue` implementing `RelatedOptioner` to `form.NewRelatedCheckboxList`. Its `Options` method supplies choices for the record.
+The options appear in the order you pass the constants, and each label comes from the enum's `Label` method.
 :::
 
-An existing selection can survive when it becomes unavailable. A save rejects a disabled or unlisted value the record didn't hold before it calls :rust[`check`]:go[`Check`]. Use :rust[`load` and `save`]:go[`Load` and `Save`] for the stored choices.
+### Grouping options
 
-<details>
-<summary>Tags and record-specific choices</summary>
+You may put related options under a heading using the :rust[`option_groups`]:go[`OptionGroups`] method:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/10]{meta='preview="A Tags checkbox list in three columns under a search box, with Wireless, Noise cancelling, Bestseller and Travel checked for the headphones."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/option-groups]{meta='title="src/admin/resources/customers.rs" preview="New arrivals and Back in stock under a Products heading, then Offers under a Savings heading."'}
+
+::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/option-groups]{meta='title="admin/customers.go"'}
+
+:::rust
+Each group is a pair of its heading and its options.
+:::
+
+:::go
+`form.NewOptionGroup` takes the heading, then the options. If the options are an enum, call `EnumOptions` on the group with the constants instead.
+:::
+
+You may leave some options out of the groups by adding them with :rust[`options`]:go[`Options`], and they come first. A value may only appear once, even when the options are in different groups.
+
+## Setting the default options
+
+You may check some options in advance on the create page using the :rust[`default`]:go[`Default`] method:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/5]{meta='title="src/admin/resources/customers.rs" preview="A Newsletters list with New arrivals and Back in stock checked, and Offers not."'}
+
+::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/5]{meta='title="admin/customers.go"'}
+
+If the default depends on who is creating the record, pass a function to :rust[`default_with`]:go[`DefaultFunc`]. When staff add a customer here, New arrivals is checked. When an admin adds one, every box starts unchecked:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/default-with]{meta='title="src/admin/resources/customers.rs"'}
+
+::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/default-with]{meta='title="admin/customers.go"'}
+
+A default is only used when creating a record. It never changes a record that already exists.
+
+## Selecting all options at once
+
+If your team often checks every option, you may add a "Select all" link using the :rust[`bulk_toggleable`]:go[`BulkToggleable`] method:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/bulk-toggleable]{meta='title="src/admin/resources/customers.rs" preview="A Newsletters list with a Select all link above its three options."'}
+
+::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/bulk-toggleable]{meta='title="admin/customers.go"'}
+
+Once every option is checked, the link reads "Deselect all". It leaves disabled options alone. If the list is being searched, it only changes the options in view.
+
+The link doesn't appear when the list has a [maximum](#limiting-the-number-of-options).
+
+## Limiting the number of options
+
+You may set how many options your team may check using the :rust[`max_items`]:go[`MaxItems`] method. Once they reach the limit, the other boxes are disabled:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/8]{meta='title="src/admin/resources/customers.rs" preview="A Newsletters list with two options checked and the third faded, since two is the limit."'}
+
+::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/8]{meta='title="admin/customers.go"'}
+
+To set the lowest number, use the :rust[`min_items`]:go[`MinItems`] method:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/min-items]{meta='title="src/admin/resources/customers.rs"'}
+
+::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/min-items]{meta='title="admin/customers.go"'}
+
+A form with nothing checked sends an empty list, which is below the minimum, so Halogen refuses it. The minimum is only skipped when a request leaves the field out or sends `null`.
+
+### Limiting the size of a request
+
+To protect your server, Halogen refuses a request that sends more than 500 values for the field. It checks this before any other rule. You may change this number using the :rust[`max_items_for_processing`]:go[`MaxItemsForProcessing`] method:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/max-items-for-processing]{meta='title="src/admin/resources/customers.rs"'}
+
+::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/max-items-for-processing]{meta='title="admin/customers.go"'}
+
+If your list can really be larger than any number you would choose, you may remove the limit using :rust[`without_max_items_for_processing`]:go[`WithoutMaxItemsForProcessing`]:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/without-max-items-for-processing]{meta='title="src/admin/resources/customers.rs"'}
+
+::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/without-max-items-for-processing]{meta='title="admin/customers.go"'}
+
+Halogen then reads every value of a request, however many there are, so a higher limit is usually the better choice.
+
+## Disabling options
+
+Sometimes you want to show an option without letting anyone check it. You may do this using the :rust[`disabled_options_with`]:go[`DisabledOptionsFunc`] method:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/7]{meta='title="src/admin/resources/customers.rs" preview="A Newsletters list with the Back in stock box faded, since it is disabled."'}
+
+::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/7]{meta='title="admin/customers.go"'}
+
+Halogen checks this on the server too, so nobody can submit the value by hand.
+
+:::rust
+Your function runs for each request. Its second argument gives you the user and their language, so you may disable an option for some people only.
+:::
+
+:::go
+Your function runs for each request. You may read the user from its context, so you may disable an option for some people only.
+:::
+
+## Adding descriptions
+
+If a label isn't enough, you may show a line of text under each option using the :rust[`descriptions`]:go[`Descriptions`] method:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/6]{meta='title="src/admin/resources/customers.rs" preview="A Newsletters list with a line of text under each newsletter."'}
+
+::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/6]{meta='title="admin/customers.go"'}
+
+## Arranging the options in columns
+
+By default, the options are stacked. You may split them into columns using the :rust[`columns`]:go[`Columns`] method:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/columns]{meta='title="src/admin/resources/customers.rs" preview="New arrivals and Offers side by side, with Back in stock on the next row."'}
+
+::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/columns]{meta='title="admin/customers.go"'}
+
+Halogen shows fewer columns when the form is too narrow for them.
+
+### Changing the columns with the width [#responsive-columns]
+
+:::rust
+If you would like to choose the number for each width yourself, pass a `Responsive` value. This list has one column, and three once its container is at least `Md` wide:
+:::
+
+:::go
+If you would like to choose the number for each width yourself, use the `ResponsiveColumns` method. This list has one column, and three once its container is at least `MD` wide:
+:::
+
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/9]{meta='title="src/admin/resources/customers.rs" preview="The three newsletters side by side in one row."'}
+
+::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/9]{meta='title="admin/customers.go"'}
+
+### Filling the columns from top to bottom
+
+By default, the options fill each row from the start. You may fill the first column before the second using the :rust[`grid_direction`]:go[`GridDirection`] method:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/grid-direction]{meta='title="src/admin/resources/customers.rs" preview="New arrivals above Offers in the first column, with Back in stock in the second."'}
+
+::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/grid-direction]{meta='title="admin/customers.go"'}
+
+## Choosing related records
+
+If your options are records in a many-to-many relationship, you may show a checkbox for each one. Pass the relationship and the column to show as the label to :rust[`CheckboxList::belongs_to_many`]:go[`form.NewBelongsToManyCheckboxList`]. You may also add a search box using the :rust[`searchable`]:go[`Searchable`] method:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/10]{meta='title="src/admin/resources/products.rs" preview="Six tags in columns under a search box, with Wireless, Noise cancelling, Bestseller and Travel checked."'}
 
 ::include[../../go/examples/shop/docs/forms/checkbox-list/admin/products.go#forms/checkbox-list/10]{meta='title="admin/products.go"'}
+
+When the form is saved, Halogen adds and removes rows in the join table to match the checked boxes. The records come from the related model's resource, so register that resource in your panel.
+
+The search runs in the browser and looks at the labels. It works with any checkbox list, not only with related records.
+
+:::warning
+The list shows the first 50 records, in the order of their labels. If you have more, use a [relationship select](relationship-select.md#many-to-many-relationships), which searches all of them.
+:::
+
+A list of related records doesn't take fixed options or disabled options.
+
+## Loading and saving the options yourself [#store-related-values]
+
+Sometimes neither a column nor a relationship holds the checked values. For example, you may keep them in a table that another package manages. In that case, you may write a [related value](../customization/custom-components.md), which loads the options and saves the choice.
+
+:::rust
+Implement `RelatedValue` for your type, set `OPTIONS` to `true` and return the options from its `options` method. Then pass a name and your type to `CheckboxList::related`:
+:::
+
+:::go
+Your type must implement `form.RelatedValue`, with its `Load` and `Save` methods, and `form.RelatedOptioner`, with its `Options` method. Then pass it to `form.NewRelatedCheckboxList` with a pointer to a field tagged `db:"-"`:
+:::
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/related]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/checkbox-list/admin/products.go#forms/checkbox-list/related]{meta='title="admin/products.go"'}
 
-</details>
+:rust[`load`]:go[`Load`] returns the saved values of each record, and :rust[`save`]:go[`Save`] receives the values that your team checked. Halogen saves them in the same transaction as the record, so a failure undoes both.
 
-## Radio
+The options can differ for each record and user. In this example, only an admin can add the "On sale" tag.
 
-`Radio` writes one value from a group of mutually exclusive choices.
+:::rust
+Build the list with `RelatedOptions::new`. Add options with its `options` method, and add options under a heading with `group`. Each one is a `RelatedOption::new` with a value and a label. You may give it a line of text with `description`, or stop anyone from checking it with `disabled`.
+:::
 
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/radio.rs#forms/checkbox-list/radio-1]{meta='title="src/admin/resources/orders.rs" preview="An order’s form ending in three shipping methods, Standard, Express and Pickup, each with its delivery time, and Express chosen."'}
+:::go
+`Options` returns a `schema.CheckboxListOptions`. Its `Options` field holds the options, and its `OptionGroups` field holds the ones under a heading. You may give an option a line of text with its `Description` field. To stop anyone from checking an option, add its value to `DisabledOptions`.
+:::
 
-::include[../../go/examples/shop/docs/forms/checkbox-list/radio/admin/orders.go#forms/checkbox-list/radio-1]{meta='title="admin/orders.go"'}
+If a value isn't offered or is disabled, nobody can add it. A record that already holds the value may keep it. Halogen checks this first, then calls the :rust[`check`]:go[`Check`] method of your type, if you wrote one.
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Choices | `options`, `enum_options`, `boolean` | `Options`, `EnumOptions`, `Boolean` | Use labelled values, an enum or yes and no. |
-| Details | `descriptions`, `disabled_options_with` | `Descriptions`, `DisabledOptionsFunc` | Explain choices or disable individual values. |
-| Arrangement | `inline`, `columns`, `grid_direction` | `Inline`, `Columns`, `ResponsiveColumns`, `GridDirection` | Arrange a row or fill a grid across or down. |
+These lists take their options from your type alone, so methods such as :rust[`options`, `option_groups`, `descriptions` and `disabled_options_with`]:go[`Options`, `OptionGroups`, `Descriptions` and `DisabledOptionsFunc`] don't apply to them.
 
-<details>
-<summary>Choices, labels and availability</summary>
+## Available methods
 
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/radio.rs#forms/checkbox-list/radio-3]{meta='preview="A Shipping method radio with two options, ‘Standard, free over $50’ and ‘Express, $12’, and Express chosen."'}
-
-::include[../../go/examples/shop/docs/forms/checkbox-list/radio/admin/orders.go#forms/checkbox-list/radio-3]{meta='title="admin/orders.go"'}
-
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/radio.rs#forms/checkbox-list/radio-4]{meta='preview="Standard, Express and Pickup radio options with Express selected."'}
-
-::include[../../go/examples/shop/docs/forms/checkbox-list/radio/admin/orders.go#forms/checkbox-list/radio-4]{meta='title="admin/orders.go"'}
-
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/radio.rs#forms/checkbox-list/radio-5]{meta='preview="A Gift wrap radio with Yes and No in one row, and Yes chosen for order 10263."'}
-
-::include[../../go/examples/shop/docs/forms/checkbox-list/radio/admin/orders.go#forms/checkbox-list/radio-5]{meta='title="admin/orders.go"'}
-
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/radio.rs#forms/checkbox-list/radio-6]{meta='title="src/admin/resources/orders.rs"'}
-
-::include[../../go/examples/shop/docs/forms/checkbox-list/radio/admin/orders.go#forms/checkbox-list/radio-6]{meta='title="admin/orders.go"'}
-
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/radio.rs#forms/checkbox-list/radio-7]{meta='preview="Shipping method options with delivery descriptions, and Express selected."'}
-
-::include[../../go/examples/shop/docs/forms/checkbox-list/radio/admin/orders.go#forms/checkbox-list/radio-7]{meta='title="admin/orders.go"'}
-
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/radio.rs#forms/checkbox-list/radio-8]{meta='preview="A Shipping method radio of Standard, Express and Pickup, with Express chosen and Pickup greyed out."'}
-
-::include[../../go/examples/shop/docs/forms/checkbox-list/radio/admin/orders.go#forms/checkbox-list/radio-8]{meta='title="admin/orders.go"'}
-
-</details>
-
-<details>
-<summary>Rows and grids</summary>
-
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/radio.rs#forms/checkbox-list/radio-9]{meta='preview="Standard, Express and Pickup radio choices in a row, with Express selected."'}
-
-::include[../../go/examples/shop/docs/forms/checkbox-list/radio/admin/orders.go#forms/checkbox-list/radio-9]{meta='title="admin/orders.go"'}
-
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/radio.rs#forms/checkbox-list/radio-10]{meta='preview="Five Status radio choices in two columns filled across, with Shipped selected."'}
-
-::include[../../go/examples/shop/docs/forms/checkbox-list/radio/admin/orders.go#forms/checkbox-list/radio-10]{meta='title="admin/orders.go"'}
-
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/radio.rs#forms/checkbox-list/radio-11]{meta='preview="Five Status radio choices filling down two columns, with Shipped selected."'}
-
-::include[../../go/examples/shop/docs/forms/checkbox-list/radio/admin/orders.go#forms/checkbox-list/radio-11]{meta='title="admin/orders.go"'}
-
-</details>
-
-## ToggleButtons [#toggle-buttons]
-
-`ToggleButtons` presents each choice as a button and highlights the selection.
-
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/toggle_buttons.rs#forms/checkbox-list/toggle-buttons-1]{meta='title="src/admin/resources/products.rs" preview="A product’s form ending in its status as three joined buttons, Draft, Active and Archived, with Active chosen."'}
-
-::include[../../go/examples/shop/docs/forms/checkbox-list/toggle-buttons/admin/products.go#forms/checkbox-list/toggle-buttons-1]{meta='title="admin/products.go"'}
+This table lists every method on this page. A checkbox list also has the [methods that all fields share](fields.md).
 
 | Option | Rust | Go | Does |
 |---|---|---|---|
-| Choices | `options`, `boolean` | `Options`, `EnumOptions`, `Boolean` | Supply labelled choices or use a boolean pair. |
-| List | `multiple` | `Multiple` | Allow several pressed buttons on a list column. |
-| Appearance | `colors`, `icons` | `Colors`, `Icons` | Assign a color and icon by value. |
-| Icon buttons | `tooltips`, `hidden_button_labels` | `Tooltips`, `HiddenButtonLabels` | Supply tooltips before hiding labels. |
-| Availability | `disabled_options_with` | `DisabledOptionsFunc` | Prevent specific choices. |
-| Arrangement | `grouped`, `columns`, `grid_direction` | `Grouped`, `Columns`, `ResponsiveColumns`, `GridDirection` | Join adjacent buttons or use a grid. |
-| Dimensions | `size`, `full_width` | `Size`, `FullWidth` | Size the buttons or stretch across the available width. |
-
-<details>
-<summary>Boolean, multiple and icon buttons</summary>
-
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/toggle_buttons.rs#forms/checkbox-list/toggle-buttons-3]{meta='preview="A Status field of five buttons, Pending, Processing, Shipped, Delivered and Cancelled, with Shipped chosen."'}
-
-::include[../../go/examples/shop/docs/forms/checkbox-list/toggle-buttons/admin/products.go#forms/checkbox-list/toggle-buttons-3]{meta='title="admin/products.go"'}
-
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/toggle_buttons.rs#forms/checkbox-list/toggle-buttons-4]{meta='preview="A Gift wrap field of joined Yes and No buttons, with Yes chosen for order 10263."'}
-
-::include[../../go/examples/shop/docs/forms/checkbox-list/toggle-buttons/admin/products.go#forms/checkbox-list/toggle-buttons-4]{meta='title="admin/products.go"'}
-
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/toggle_buttons.rs#forms/checkbox-list/toggle-buttons-5]{meta='preview="A Newsletters field of three buttons with icons, the first two selected."'}
-
-::include[../../go/examples/shop/docs/forms/checkbox-list/toggle-buttons/admin/products.go#forms/checkbox-list/toggle-buttons-5]{meta='title="admin/products.go"'}
-
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/toggle_buttons.rs#forms/checkbox-list/toggle-buttons-6]{meta='preview="Draft, Active and Archived status buttons with Active selected in green."'}
-
-::include[../../go/examples/shop/docs/forms/checkbox-list/toggle-buttons/admin/products.go#forms/checkbox-list/toggle-buttons-6]{meta='title="admin/products.go"'}
-
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/toggle_buttons.rs#forms/checkbox-list/toggle-buttons-7]{meta='preview="Draft, Active and Archived status buttons with pencil, circle-check and archive icons."'}
-
-::include[../../go/examples/shop/docs/forms/checkbox-list/toggle-buttons/admin/products.go#forms/checkbox-list/toggle-buttons-7]{meta='title="admin/products.go"'}
-
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/toggle_buttons.rs#forms/checkbox-list/toggle-buttons-8]{meta='preview="A Newsletters field of three icon-only buttons, sparkles, percent badge and package check, with the first two chosen."'}
-
-::include[../../go/examples/shop/docs/forms/checkbox-list/toggle-buttons/admin/products.go#forms/checkbox-list/toggle-buttons-8]{meta='title="admin/products.go"'}
-
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/toggle_buttons.rs#forms/checkbox-list/toggle-buttons-9]{meta='preview="Five Status buttons with Shipped selected and Delivered disabled."'}
-
-::include[../../go/examples/shop/docs/forms/checkbox-list/toggle-buttons/admin/products.go#forms/checkbox-list/toggle-buttons-9]{meta='title="admin/products.go"'}
-
-</details>
-
-<details>
-<summary>Group, arrange and size the buttons</summary>
-
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/toggle_buttons.rs#forms/checkbox-list/toggle-buttons-10]{meta='preview="Joined Draft, Active and Archived status buttons with Active selected."'}
-
-::include[../../go/examples/shop/docs/forms/checkbox-list/toggle-buttons/admin/products.go#forms/checkbox-list/toggle-buttons-10]{meta='title="admin/products.go"'}
-
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/toggle_buttons.rs#forms/checkbox-list/toggle-buttons-11]{meta='preview="Five Status buttons in two columns filled across, with Shipped selected."'}
-
-::include[../../go/examples/shop/docs/forms/checkbox-list/toggle-buttons/admin/products.go#forms/checkbox-list/toggle-buttons-11]{meta='title="admin/products.go"'}
-
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/toggle_buttons.rs#forms/checkbox-list/toggle-buttons-12]{meta='preview="Five Status buttons filling down two columns, with Shipped selected."'}
-
-::include[../../go/examples/shop/docs/forms/checkbox-list/toggle-buttons/admin/products.go#forms/checkbox-list/toggle-buttons-12]{meta='title="admin/products.go"'}
-
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/toggle_buttons.rs#forms/checkbox-list/toggle-buttons-13]{meta='preview="Three large Status buttons, Draft, Active and Archived, stretched across the form, with Active chosen."'}
-
-::include[../../go/examples/shop/docs/forms/checkbox-list/toggle-buttons/admin/products.go#forms/checkbox-list/toggle-buttons-13]{meta='title="admin/products.go"'}
-
-::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/toggle_buttons.rs#forms/checkbox-list/toggle-buttons-14]{meta='preview="Draft, Active and Archived buttons stretched across the Status field, with Active selected."'}
-
-::include[../../go/examples/shop/docs/forms/checkbox-list/toggle-buttons/admin/products.go#forms/checkbox-list/toggle-buttons-14]{meta='title="admin/products.go"'}
-
-</details>
+| Choices | `options`, `enum_options`, `option_groups` | `Options`, `EnumOptions`, `OptionGroups` | Supply value and label pairs, enum choices or named groups. |
+| Starting options | `default`, `default_with` | `Default`, `DefaultFunc` | Check options in advance on the create page. |
+| Bulk selection | `bulk_toggleable` | `BulkToggleable` | Add a link that checks or clears every option. |
+| Count | `min_items`, `max_items` | `MinItems`, `MaxItems` | Bound the number of checked options. |
+| Request limit | `max_items_for_processing`, `without_max_items_for_processing` | `MaxItemsForProcessing`, `WithoutMaxItemsForProcessing` | Change or remove the 500-value processing limit. |
+| Unavailable choices | `disabled_options_with` | `DisabledOptionsFunc` | Show options that nobody can check or save. |
+| Details | `descriptions` | `Descriptions` | Explain each option under its label. |
+| Columns | `columns` | `Columns`, `ResponsiveColumns` | Split the options into columns. |
+| Fill direction | `grid_direction` | `GridDirection` | Fill the columns across or down. |
+| Search | `searchable` | `Searchable` | Filter the options by their label. |
+| Related records | `CheckboxList::belongs_to_many` | `NewBelongsToManyCheckboxList` | Save the choice through a join table. |
+| Custom storage | `CheckboxList::related` | `NewRelatedCheckboxList` | Load the options and save the choice in your own code. |

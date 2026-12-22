@@ -42,7 +42,7 @@ If some instructions take a few words and others take a paragraph, use :rust[`au
 
 By default, the textarea fills its column. You may set its width in characters using :rust[`cols`]:go[`Cols`]:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/text_input/textarea.rs#forms/text-input/textarea-5]{meta='title="src/admin/resources/orders.rs" preview="A Notes textarea with a width of 60 characters where space allows."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/text_input/textarea.rs#forms/text-input/textarea-5]{meta='title="src/admin/resources/orders.rs" preview="A Notes textarea about 40 characters wide, with space beside it."'}
 
 ::include[../../go/examples/shop/docs/forms/text-input/textarea/admin/orders.go#forms/text-input/textarea-5]{meta='title="admin/orders.go"'}
 
@@ -78,9 +78,9 @@ To remove a character wherever it appears, use :rust[`strip_characters`]:go[`Str
 
 ## Filling the textarea from another field
 
-You may fill a search snippet from a product summary using :rust[`derive_from`]:go[`DeriveFrom`]. This example removes spaces from both ends of the summary as your team types:
+You may fill a search snippet from a product summary using :rust[`derive_from`]:go[`DeriveFrom`]. This example copies the summary without the spaces around it:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/text_input/textarea.rs#forms/text-input/textarea-10]{meta='title="src/admin/resources/listings.rs" preview="A Summary and Search snippet both reading Wireless headphones with a folding case."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/text_input/textarea.rs#forms/text-input/textarea-10]{meta='title="src/admin/resources/listings.rs" preview="A Summary indented by four spaces and a Search snippet with the same text and no indent."'}
 
 ::include[../../go/examples/shop/docs/forms/text-input/textarea/admin/orders.go#forms/text-input/textarea-10]{meta='title="admin/listings.go"'}
 

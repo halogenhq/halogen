@@ -14,6 +14,12 @@ import (
 // that the server runs, and one that the browser runs alone.
 func OrderActionsForm(o *models.Order) *form.Form {
 	return form.New(
+		form.NewTextInput(&o.Number).Required(),
+		form.NewSelect(&o.CustomerID).
+			Relationship(&o.Customer, "name").
+			Label("Customer").
+			Required(),
+		form.NewTextInput(&o.ShippingCountry).Required(),
 		form.NewActions(
 			action.NewFormAction(UseCustomerCountry{}),
 			action.NewCopyClientAction("Copy order number", &o.Number),
@@ -28,7 +34,8 @@ func OrderActionsForm(o *models.Order) *form.Form {
 // SlugForm fills the slug from the product's name, in the browser.
 func SlugForm(p *models.Product) *form.Form {
 	return form.New(
-		form.NewTextInput(&p.Slug).HintAction(
+		form.NewTextInput(&p.Name).Required(),
+		form.NewTextInput(&p.Slug).Required().HintAction(
 			action.NewSetClientAction("Generate from name", &p.Slug, &p.Name, schema.DeriveTransformSlug).Link(),
 		),
 	)
@@ -48,7 +55,10 @@ func SKUForm(p *models.Product) *form.Form {
 //#endregion forms/field-basics/form-actions-5
 
 func CountryAction(o *models.Order) *form.Form {
-	return form.New(form.NewTextInput(&o.ShippingCountry).Required().MaxLength(100).SuffixAction(action.NewFormAction(UseCustomerCountry{})))
+	return form.New(
+		form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").Label("Customer").Required(),
+		form.NewTextInput(&o.ShippingCountry).Required().MaxLength(100).SuffixAction(action.NewFormAction(UseCustomerCountry{})),
+	)
 }
 
 //#region forms/form-actions/availability
@@ -58,6 +68,23 @@ func availability(d *action.Definition[models.Product, struct{}]) *action.Defini
 }
 
 //#endregion forms/form-actions/availability
+
+//#region forms/form-actions/password
+
+func definition(d *action.Definition[models.Product, struct{}]) *action.Definition[models.Product, struct{}] {
+	return d.Label("Capitalize").RequiresPasswordConfirmation()
+}
+
+//#endregion forms/form-actions/password
+
+func CountryRow(o *models.Order) *form.Form {
+	return form.New(
+		//#region forms/form-actions/visibility
+		form.NewActions(action.NewFormAction(UseCustomerCountry{})).
+			VisibleWhen(form.Field(&o.CustomerID).Filled()),
+		//#endregion forms/form-actions/visibility
+	)
+}
 
 func NumberAndCopy(o *models.Order) *form.Form {
 	//#region forms/form-actions/columns

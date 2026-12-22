@@ -19,6 +19,12 @@
                     }
                 ],
                 "heading": "Gift order"
+            },
+            {
+                "component": "TextInput",
+                "name": "number",
+                "label": "Number",
+                "required": true
             }
         ]
     },

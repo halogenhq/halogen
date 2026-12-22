@@ -409,15 +409,18 @@ pub mod suffix_client_action {
     pub fn form(form: Form<Product>) -> Form<Product> {
         form.components((
             //#region forms/text-input/23
-            TextInput::new(Product::slug).suffix_client_action(
-                ClientAction::set(
-                    "Generate from name",
-                    Product::slug,
-                    Product::name,
-                    Derive::Slug,
-                )
-                .icon(Icon::WandSparkles),
-            ),
+            TextInput::new(Product::name).required(),
+            TextInput::new(Product::slug)
+                .required()
+                .suffix_client_action(
+                    ClientAction::set(
+                        "Generate from name",
+                        Product::slug,
+                        Product::name,
+                        Derive::Slug,
+                    )
+                    .icon(Icon::WandSparkles),
+                ),
             //#endregion forms/text-input/23
         ))
     }

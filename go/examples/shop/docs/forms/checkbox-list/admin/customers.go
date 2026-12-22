@@ -1,48 +1,18 @@
-// Package admin holds the samples of the page "CheckboxList"
+// Package admin holds the samples of the page "Checkbox List"
 // (docs/forms/checkbox-list.md) that a panel's package holds.
 package admin
 
-//#region forms/checkbox-list/1
 import (
 	"context"
 
-	"halogenhq.dev/halogen"
+	"go.laravel.com/auth"
+	"go.laravel.com/db"
+
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
-	"halogenhq.dev/halogen/table"
 
 	"shop/models"
-	"shop/policies"
 )
-
-// Customers is the people who buy from the shop, whose form checks the
-// newsletters each of them asked for.
-func Customers() *halogen.Resource[models.Customer, models.User] {
-	return panels.NewResource[models.Customer]().
-		Policy(halogen.Policy[models.Customer, models.User]{
-			ViewAny: policies.ViewAnyCustomers,
-			Create:  policies.CreateCustomer,
-			Update:  policies.UpdateCustomer,
-			Delete:  policies.DeleteCustomer,
-		}).
-		Form(func(c *models.Customer) *form.Form {
-			return form.New(
-				form.NewTextInput(&c.Name).Required().MaxLength(255),
-				form.NewTextInput(&c.Email).Email().Required().Unique(),
-				form.NewTextInput(&c.Country).Required().MaxLength(100),
-				form.NewCheckboxList(&c.Newsletters).
-					EnumOptions(models.Newsletters...).
-					Descriptions(models.NewsletterDescriptions()).
-					Columns(2).
-					BulkToggleable(),
-			)
-		}).
-		Table(func(c *models.Customer) *table.Table {
-			return table.New(table.NewTextColumn(&c.Name).Searchable())
-		})
-}
-
-//#endregion forms/checkbox-list/1
 
 //#region forms/checkbox-list/3
 
@@ -60,16 +30,16 @@ func NewslettersForm(c *models.Customer) *form.Form {
 
 //#region forms/checkbox-list/option-groups
 
-// GroupedNewslettersForm shows the newsletters that save the customer money
-// under a heading of their own.
+// GroupedNewslettersForm shows the newsletters about products apart from the
+// one that saves the customer money.
 func GroupedNewslettersForm(c *models.Customer) *form.Form {
 	return form.New(
 		form.NewCheckboxList(&c.Newsletters).
-			Options(form.Option(string(models.NewsletterNewArrivals), "New arrivals")).
-			OptionGroups(form.NewOptionGroup("Savings",
-				form.Option(string(models.NewsletterOffers), "Offers"),
-				form.Option(string(models.NewsletterBackInStock), "Back in stock"),
-			)),
+			OptionGroups(
+				form.NewOptionGroup("Products").
+					EnumOptions(models.NewsletterNewArrivals, models.NewsletterBackInStock),
+				form.NewOptionGroup("Savings", form.Option(string(models.NewsletterOffers), "Offers")),
+			),
 	)
 }
 
@@ -99,6 +69,25 @@ func SignedUpForm(c *models.Customer) *form.Form {
 }
 
 //#endregion forms/checkbox-list/5
+
+//#region forms/checkbox-list/default-with
+
+// CounterSignUpForm signs a customer whom the staff enter at the
+// counter up for the new arrivals.
+func CounterSignUpForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewCheckboxList(&c.Newsletters).
+			EnumOptions(models.Newsletters...).
+			DefaultFunc(func(ctx context.Context) (db.JSON[[]models.Newsletter], error) {
+				if auth.User[models.User](ctx).Role == models.RoleAdmin {
+					return db.JSON[[]models.Newsletter]{}, nil
+				}
+				return db.JSON[[]models.Newsletter]{V: []models.Newsletter{models.NewsletterNewArrivals}}, nil
+			}),
+	)
+}
+
+//#endregion forms/checkbox-list/default-with
 
 //#region forms/checkbox-list/6
 
@@ -130,6 +119,19 @@ func WishlistNewslettersForm(c *models.Customer) *form.Form {
 
 //#endregion forms/checkbox-list/7
 
+//#region forms/checkbox-list/min-items
+
+// PairOfNewslettersForm signs a customer up for two newsletters at least.
+func PairOfNewslettersForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewCheckboxList(&c.Newsletters).
+			EnumOptions(models.Newsletters...).
+			MinItems(2),
+	)
+}
+
+//#endregion forms/checkbox-list/min-items
+
 //#region forms/checkbox-list/8
 
 // TwoNewslettersForm signs a customer up for two newsletters at most.
@@ -140,6 +142,72 @@ func TwoNewslettersForm(c *models.Customer) *form.Form {
 }
 
 //#endregion forms/checkbox-list/8
+
+//#region forms/checkbox-list/max-items-for-processing
+
+// LongNewslettersForm reads up to a thousand values of a request.
+func LongNewslettersForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewCheckboxList(&c.Newsletters).
+			EnumOptions(models.Newsletters...).
+			MaxItemsForProcessing(1000),
+	)
+}
+
+//#endregion forms/checkbox-list/max-items-for-processing
+
+//#region forms/checkbox-list/without-max-items-for-processing
+
+// UncappedNewslettersForm reads every value of a request.
+func UncappedNewslettersForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewCheckboxList(&c.Newsletters).
+			EnumOptions(models.Newsletters...).
+			WithoutMaxItemsForProcessing(),
+	)
+}
+
+//#endregion forms/checkbox-list/without-max-items-for-processing
+
+//#region forms/checkbox-list/bulk-toggleable
+
+// AllNewslettersForm checks or clears every newsletter at once.
+func AllNewslettersForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewCheckboxList(&c.Newsletters).
+			EnumOptions(models.Newsletters...).
+			BulkToggleable(),
+	)
+}
+
+//#endregion forms/checkbox-list/bulk-toggleable
+
+//#region forms/checkbox-list/columns
+
+// TwoColumnsForm lays the newsletters out in two columns.
+func TwoColumnsForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewCheckboxList(&c.Newsletters).
+			EnumOptions(models.Newsletters...).
+			Columns(2),
+	)
+}
+
+//#endregion forms/checkbox-list/columns
+
+//#region forms/checkbox-list/grid-direction
+
+// DownColumnsForm fills the first column before the second.
+func DownColumnsForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewCheckboxList(&c.Newsletters).
+			EnumOptions(models.Newsletters...).
+			Columns(2).
+			GridDirection(schema.GridDirectionColumn),
+	)
+}
+
+//#endregion forms/checkbox-list/grid-direction
 
 //#region forms/checkbox-list/9
 
@@ -154,5 +222,3 @@ func NewsletterColumnsForm(c *models.Customer) *form.Form {
 }
 
 //#endregion forms/checkbox-list/9
-
-var panels = halogen.For[models.User]()

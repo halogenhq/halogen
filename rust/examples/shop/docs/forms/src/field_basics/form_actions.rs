@@ -54,10 +54,13 @@ pub mod usage_2 {
     use halogen::form::*;
 
     use crate::admin::actions::UseCustomerCountry;
-    use crate::models::Order;
+    use crate::models::{Customer, Order};
 
     pub fn form(form: Form<Order>) -> Form<Order> {
         form.components((
+            Select::relationship(Order::customer_id, Customer::name)
+                .label("Customer")
+                .required(),
             //#region forms/field-basics/form-actions-2
             TextInput::new(Order::shipping_country)
                 .required()
@@ -73,11 +76,16 @@ pub mod actions {
     use halogen::form::*;
 
     use crate::admin::actions::UseCustomerCountry;
-    use crate::models::Order;
+    use crate::models::{Customer, Order};
 
     pub fn form(form: Form<Order>) -> Form<Order> {
         form.components((
             //#region forms/field-basics/form-actions-3
+            TextInput::new(Order::number).required(),
+            Select::relationship(Order::customer_id, Customer::name)
+                .label("Customer")
+                .required(),
+            TextInput::new(Order::shipping_country).required(),
             FormActions::new()
                 .add::<UseCustomerCountry>()
                 .add_client(ClientAction::copy("Copy order number", Order::number)),
@@ -95,7 +103,8 @@ pub mod clientactionset {
     pub fn form(form: Form<Product>) -> Form<Product> {
         form.components((
             //#region forms/field-basics/form-actions-4
-            TextInput::new(Product::slug).hint_client_action(
+            TextInput::new(Product::name).required(),
+            TextInput::new(Product::slug).required().hint_client_action(
                 ClientAction::set(
                     "Generate from name",
                     Product::slug,
@@ -139,8 +148,37 @@ pub mod availability {
             .visible_with(move |_| enabled)
             .disabled_with(move |_| catalog_locked)
             .authorization_notification()
+            .authorization_message("Only an admin changes the catalog.")
     }
     //#endregion forms/form-actions/availability
+}
+
+pub mod password {
+    use halogen::ActionDefinition;
+    //#region forms/form-actions/password
+    pub fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+        definition
+            .label("Capitalize")
+            .requires_password_confirmation()
+    }
+    //#endregion forms/form-actions/password
+}
+
+pub mod visibility {
+    use halogen::form::*;
+
+    use crate::admin::actions::UseCustomerCountry;
+    use crate::models::Order;
+
+    pub fn form(form: Form<Order>) -> Form<Order> {
+        form.components((
+            //#region forms/form-actions/visibility
+            Group::new()
+                .visible_when(field(Order::customer_id).filled())
+                .schema((FormActions::new().add::<UseCustomerCountry>(),)),
+            //#endregion forms/form-actions/visibility
+        ))
+    }
 }
 
 pub mod beside_number {

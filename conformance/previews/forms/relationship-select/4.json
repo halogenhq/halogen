@@ -6,60 +6,15 @@
         },
         "components": [
             {
-                "component": "TextInput",
-                "maxLength": 255,
-                "name": "name",
-                "label": "Name",
-                "required": true
-            },
-            {
-                "component": "TextInput",
-                "deriveFrom": {
-                    "field": "name",
-                    "using": "slug"
-                },
-                "name": "slug",
-                "label": "Slug",
-                "required": true
-            },
-            {
-                "component": "TextInput",
-                "maxLength": 32,
-                "name": "sku",
-                "label": "SKU",
-                "required": true
-            },
-            {
-                "component": "TextInput",
-                "prefix": "$",
-                "name": "price",
-                "label": "Price",
-                "required": true,
-                "inputMode": "decimal",
-                "minValue": 0.0
-            },
-            {
-                "component": "TreeSelect",
-                "relationship": {
-                    "titleAttribute": "name",
-                    "preload": true
-                },
-                "name": "category_id",
-                "label": "Category",
-                "required": true
-            },
-            {
                 "component": "Select",
                 "relationship": {
-                    "titleAttribute": "name",
-                    "preload": true
+                    "titleAttribute": "name"
                 },
+                "multiple": true,
+                "default": [],
                 "name": "tags",
                 "label": "Tags",
-                "required": false,
-                "default": [],
-                "multiple": true,
-                "maxItems": 10
+                "required": false
             }
         ]
     },
@@ -165,14 +120,6 @@
         ],
         "tags": [
             {
-                "value": "1",
-                "label": "Wireless"
-            },
-            {
-                "value": "2",
-                "label": "Noise cancelling"
-            },
-            {
                 "value": "3",
                 "label": "Bestseller"
             },
@@ -181,13 +128,22 @@
                 "label": "Gift idea"
             },
             {
-                "value": "5",
-                "label": "Travel"
+                "value": "2",
+                "label": "Noise cancelling"
             },
             {
                 "value": "6",
                 "label": "Sport"
+            },
+            {
+                "value": "5",
+                "label": "Travel"
+            },
+            {
+                "value": "1",
+                "label": "Wireless"
             }
         ]
-    }
+    },
+    "open": "tags"
 }

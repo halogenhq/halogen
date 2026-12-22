@@ -10,7 +10,7 @@
                 "type": "email",
                 "name": "email",
                 "label": "Email",
-                "required": false,
+                "required": true,
                 "liveValidation": true
             },
             {

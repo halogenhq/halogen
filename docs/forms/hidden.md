@@ -46,7 +46,7 @@ Halogen leaves this field out of the page. When it creates the order, it uses th
 
 ## Calculating a default
 
-If your team may change the value, you may calculate a [default](fields.md#setting-a-default) using :rust[`default_with`]:go[`DefaultFunc`]. For example, the phone order form can start the notes with the name of the person taking the call:
+If you only need a starting value, you may calculate a [default](fields.md#setting-a-default) using :rust[`default_with`]:go[`DefaultFunc`]. For example, the phone order form can start the notes with the name of the person taking the call:
 
 ::include[../../rust/examples/shop/docs/forms/src/field_basics/hidden.rs#forms/hidden/notes]{meta='title="src/admin/resources/orders.rs"'}
 

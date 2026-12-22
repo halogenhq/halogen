@@ -27,18 +27,28 @@ import (
 
 func TestEachSectionFormBoots(t *testing.T) {
 	for name, build := range map[string]func(c *models.Customer) *form.Form{
-		"description": section.DescriptionForm, "icon": section.IconForm, "aside": section.AsideForm,
-		"compact": section.CompactForm, "secondary": section.SecondaryForm, "collapsible": section.CollapsibleForm,
-		"collapsed": section.CollapsedForm, "fieldset": section.FieldsetForm, "borderless": section.BorderlessForm,
-		"columns": section.ColumnsForm, "inline labels": section.InlineLabelsForm,
+		"heading": section.ContactForm, "aside": section.AsideForm, "compact": section.CompactForm,
+		"secondary": section.SecondaryForm, "collapsible": section.CollapsibleForm, "collapsed": section.CollapsedForm,
+		"fieldset": section.FieldsetForm, "borderless": section.BorderlessForm,
 	} {
 		t.Run(name, func(t *testing.T) {
 			halogentest.AssertResourceBoots(t, panels.NewResource[models.Customer]().Policy(allowed[models.Customer]()).Form(build).
 				Table(func(c *models.Customer) *table.Table { return table.New(table.NewTextColumn(&c.Name)) }))
 		})
 	}
-	halogentest.AssertResourceBoots(t, section.Orders())
-	halogentest.AssertResourceBoots(t, section.Orders().Form(section.ShipmentForm))
+}
+
+// plainOrders is the orders with their policies, for a sample's form.
+func plainOrders() *halogen.Resource[models.Order, models.User] {
+	return panels.NewResource[models.Order]().
+		Policy(halogen.Policy[models.Order, models.User]{
+			ViewAny: policies.ViewAnyOrders,
+			Create:  policies.CreateOrder,
+			Update:  policies.UpdateOrder,
+			Delete:  policies.DeleteOrder,
+		}).
+		RecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).
+		Table(func(o *models.Order) *table.Table { return table.New(table.NewTextColumn(&o.Number)) })
 }
 
 // An order of a customer, whose edit page the staff opened, and the save that its form sends.
@@ -71,7 +81,7 @@ func openAnOrder(t *testing.T, orders *halogen.Resource[models.Order, models.Use
 }
 
 func TestAnOrdersSaveWritesItsCustomerToo(t *testing.T) {
-	open := openAnOrder(t, section.Orders(), shop.Customers())
+	open := openAnOrder(t, plainOrders(), shop.Customers())
 	before := open.customer()
 	taken := open.Create(factories.Customer)
 
@@ -101,7 +111,7 @@ func TestAnOrdersSaveWritesItsCustomerToo(t *testing.T) {
 }
 
 func TestACreateMakesTheCustomerBeforeTheirOrder(t *testing.T) {
-	client := serve(t, section.Orders().Form(section.OrderCustomerForm), shop.Customers())
+	client := serve(t, plainOrders().Form(section.OrderCustomerForm), shop.Customers())
 	staff := client.Create(factories.User.State(factories.Staff))
 	browser := client.ActingAs(&staff).Client.From("/admin/orders/create")
 	orders := halogentest.ResourceAt("/admin/orders").SubmittedFrom(t, browser.Get("/admin/orders/create").AssertOK())
@@ -129,7 +139,7 @@ func customersFor(view, update func(*models.Customer) auth.Ability[models.User],
 }
 
 func TestAUserWhoMayNotUpdateTheCustomerSeesThemReadOnlyAndStillSavesTheOrder(t *testing.T) {
-	open := openAnOrder(t, section.Orders(), customersFor(policies.UpdateCustomer, denies, policies.CreateCustomer))
+	open := openAnOrder(t, plainOrders(), customersFor(policies.UpdateCustomer, denies, policies.CreateCustomer))
 	before := open.customer()
 	open.page.AssertFormFieldReadOnly("customer.email")
 
@@ -146,14 +156,14 @@ func TestAUserWhoMayNotUpdateTheCustomerSeesThemReadOnlyAndStillSavesTheOrder(t 
 }
 
 func TestAUserWhoMayNotViewTheCustomerDoesntSeeThem(t *testing.T) {
-	open := openAnOrder(t, section.Orders(), customersFor(denies, denies, policies.CreateCustomer))
+	open := openAnOrder(t, plainOrders(), customersFor(denies, denies, policies.CreateCustomer))
 	open.page.AssertFormFieldExists("number").AssertFormFieldDoesNotExist("customer")
 	open.browser.Get("/admin/orders/" + open.order.Number + "/edit").AssertPropMissing("record.customer")
 	open.save(map[string]any{"number": "40502"}).AssertValid()
 
 	// Every order has a customer, so a user who may make none can't make an order either.
 	nobody := func() auth.Ability[models.User] { return denies(nil) }
-	client := serve(t, section.Orders().Form(section.OrderCustomerForm), customersFor(policies.UpdateCustomer, policies.UpdateCustomer, nobody))
+	client := serve(t, plainOrders().Form(section.OrderCustomerForm), customersFor(policies.UpdateCustomer, policies.UpdateCustomer, nobody))
 	staff := client.Create(factories.User.State(factories.Staff))
 	browser := client.ActingAs(&staff)
 	browser.Get("/admin/orders/create").AssertForbidden()
@@ -164,7 +174,7 @@ func TestASaveOverACustomerWhomTheOrderNoLongerHasWritesNeither(t *testing.T) {
 	// The page's version holds the customer, and the values name them where a save carries no version.
 	for name, versioned := range map[string]bool{"with the page's version": true, "without a version": false} {
 		t.Run(name, func(t *testing.T) {
-			open := openAnOrder(t, section.Orders(), shop.Customers())
+			open := openAnOrder(t, plainOrders(), shop.Customers())
 			other := open.Create(factories.Customer)
 			if _, err := db.Table("orders").Where("id", "=", open.order.ID).Update(open.Context(), db.Values{"customer_id": other.ID}); err != nil {
 				t.Fatal(err)

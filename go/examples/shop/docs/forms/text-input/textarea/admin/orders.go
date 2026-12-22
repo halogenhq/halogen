@@ -46,7 +46,7 @@ func GrowingNotes(o *models.Order) *form.Form {
 // NarrowNotes builds the order form.
 func NarrowNotes(o *models.Order) *form.Form {
 	return form.New(
-		form.NewTextarea(&o.Notes).Cols(60),
+		form.NewTextarea(&o.Notes).Cols(40),
 	)
 }
 

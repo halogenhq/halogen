@@ -1,3 +1,5 @@
+// Package admin holds the samples of the page "Layout" (docs/forms/layout.md)
+// that explain something between the fields.
 package admin
 
 import (
@@ -8,52 +10,29 @@ import (
 	"shop/models"
 )
 
-//#region forms/layout/content-2
-
-// AddressCheckForm asks the team to check the address.
-func AddressCheckForm(o *models.Order) *form.Form {
-	return form.New(form.NewCallout("Check the shipping address"))
-}
-
-//#endregion forms/layout/content-2
-
-//#region forms/layout/content-3
-
-// GiftOrderForm tells the packer what a gift's parcel leaves out.
-func GiftOrderForm(o *models.Order) *form.Form {
-	return form.New(
-		form.NewCallout("Gift order").Description("Leave the price off the packing slip."),
-	)
-}
-
-//#endregion forms/layout/content-3
-
 //#region forms/layout/content-4
 
-// AddressWarningForm makes the address check a warning.
+// AddressWarningForm warns about the address before a label is bought.
 func AddressWarningForm(o *models.Order) *form.Form {
-	return form.New(form.NewCallout("Check the shipping address").Status(schema.StatusWarning))
+	return form.New(
+		form.NewCallout("Check the shipping address").
+			Description("Confirm the ZIP code before buying a label.").
+			Status(schema.StatusWarning),
+	)
 }
 
 //#endregion forms/layout/content-4
 
 //#region forms/layout/content-5
 
-// GiftIconForm puts a gift beside the notice's heading.
-func GiftIconForm(o *models.Order) *form.Form {
-	return form.New(form.NewCallout("Gift order").Icon(schema.IconGift))
+// GiftForm draws the notice green, with a gift.
+func GiftForm(o *models.Order) *form.Form {
+	return form.New(
+		form.NewCallout("Gift order").Icon(schema.IconGift).Color(schema.ColorSuccess),
+	)
 }
 
 //#endregion forms/layout/content-5
-
-//#region forms/layout/content-6
-
-// GreenGiftForm colors the notice green.
-func GreenGiftForm(o *models.Order) *form.Form {
-	return form.New(form.NewCallout("Gift order").Color(schema.ColorSuccess))
-}
-
-//#endregion forms/layout/content-6
 
 //#region forms/layout/content-7
 
@@ -62,6 +41,7 @@ func GreenGiftForm(o *models.Order) *form.Form {
 func CopyBelowForm(o *models.Order) *form.Form {
 	return form.New(
 		form.NewCallout("Gift order").FooterActions(action.NewCopyClientAction("Copy number", &o.Number)),
+		form.NewTextInput(&o.Number).Required(),
 	)
 }
 
@@ -73,6 +53,7 @@ func CopyBelowForm(o *models.Order) *form.Form {
 func CopyBesideForm(o *models.Order) *form.Form {
 	return form.New(
 		form.NewCallout("Gift order").ControlActions(action.NewCopyClientAction("Copy number", &o.Number)),
+		form.NewTextInput(&o.Number).Required(),
 	)
 }
 
@@ -89,14 +70,28 @@ func RefundPolicyForm(o *models.Order) *form.Form {
 
 //#endregion forms/layout/content-10
 
+//#region forms/layout/content-11
+
 // DeletionForm marks who deletes an order.
 func DeletionForm(o *models.Order) *form.Form {
 	return form.New(
-		//#region forms/layout/content-11
-		form.NewIcon(schema.IconLock).Label("Only an admin deletes an order"),
-		//#endregion forms/layout/content-11
+		form.NewIcon(schema.IconLock).Label("Only an admin deletes an order").Color(schema.ColorWarning),
 	)
 }
+
+//#endregion forms/layout/content-11
+
+//#region forms/layout/image
+
+// SizeChartForm shows the sizes beside a product.
+func SizeChartForm(p *models.Product) *form.Form {
+	return form.New(
+		form.NewImage("/images/size-chart.png", "The sizes in centimeters").Width(480),
+		form.NewDecorativeImage("/images/divider.svg").Width(480).Height(24),
+	)
+}
+
+//#endregion forms/layout/image
 
 // PackingStepsForm lists the packer's steps.
 func PackingStepsForm(o *models.Order) *form.Form {

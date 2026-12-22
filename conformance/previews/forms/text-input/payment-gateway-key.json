@@ -16,7 +16,7 @@
             }
         ]
     },
-    "operation": "create",
+    "operation": "edit",
     "record": {},
     "props": {
         "optionLabels": {}

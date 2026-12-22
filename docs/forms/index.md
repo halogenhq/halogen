@@ -20,7 +20,7 @@ You may define these fields in your resource's `form` method. Pass each field th
 :::go
 Your resource's `Form` callback receives a model called a probe. Halogen uses pointers to its fields to find the columns when the panel starts.
 
-Pass each input a pointer to the field it edits. Give `form.New` the inputs in the order you want them to appear:
+Pass each input a pointer to the field it edits. Give `form.New` the inputs in the order you want them to appear. The `panels` variable comes from your `panel.go`:
 :::
 
 ::include[../../rust/examples/shop/docs/forms/src/index.rs#forms/index/2]{meta='title="src/admin/resources/customers.rs" preview="A customer form showing Ethan Carter’s details, with an asterisk beside Name, Email and Country."'}
@@ -41,11 +41,23 @@ You may change a value as Halogen fills the form using :rust[`after_state_hydrat
 
 Opening the form leaves the stored code alone. When your team saves the form, it submits the code in capitals.
 
+This method receives the value in its column's type. If you also [format the value for display](conditional-fields.md), Halogen does that afterwards.
+
 ## Responding to changes
 
-Suppose your team marks an order as shipped. You may show the shipping date and require it as soon as they change the status. A [condition](conditional-fields.md) on the field tells the browser when to show it and the server when to require it.
+Suppose your team marks an order as shipped. You may show the shipping date and require it as soon as they change the status. A [condition](conditional-fields.md) on the field tells the browser when to show it. The server checks the same condition again, so it refuses a shipped order without a date.
 
 If the answer depends on a database query, use a [live field](conditional-fields.md) to ask the server when the value changes. Or let your team decide when to run the query with a [form action](form-actions.md).
+
+## Locking the whole form
+
+Once an order is delivered or cancelled, you may want to keep it as it is. Pass a [condition](conditional-fields.md) to the form's :rust[`disabled_when`]:go[`DisabledWhen`] method:
+
+::include[../../rust/examples/shop/docs/forms/src/expressions.rs#forms/expressions/9]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/forms/expressions/admin/orders.go#forms/expressions/9]{meta='title="admin/orders.go"'}
+
+The edit page checks the saved order. If the condition holds, your team may read every field but can't save the form. The create page is never locked.
 
 ## Saving the form
 

@@ -49,7 +49,7 @@ pub mod cols {
     pub fn form(form: Form<Order>) -> Form<Order> {
         form.components((
             //#region forms/text-input/textarea-5
-            Textarea::new(Order::notes).cols(60),
+            Textarea::new(Order::notes).cols(40),
             //#endregion forms/text-input/textarea-5
         ))
     }

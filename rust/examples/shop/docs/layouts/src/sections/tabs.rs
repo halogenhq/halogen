@@ -3,52 +3,22 @@
 pub mod usage {
     //#region forms/sections/tabs-1
     use halogen::Icon;
-    use halogen::form::{Form, KeyValue, RichEditor, Select, Tab, Tabs, TextInput};
-    use halogen::table::{Table, TextColumn};
+    use halogen::form::{Form, Tab, Tabs, TextInput, Textarea};
 
-    use crate::models::{Category, Product, ProductPolicy};
+    use crate::models::Product;
 
-    #[halogen::resource(
-        model = Product,
-        policy = ProductPolicy,
-        record_title_attribute = Product::name
-    )]
-    impl halogen::ResourceHooks for ProductResource {
-        fn form(form: Form<Product>) -> Form<Product> {
-            form.components((Tabs::new()
-                .tab(Tab::new("Details").icon(Icon::Info).schema((
-                    TextInput::new(Product::name).required().max_length(255),
-                    TextInput::new(Product::slug).required().unique(),
-                    Select::relationship(Product::category_id, Category::name).required(),
-                    RichEditor::new(Product::description),
-                )))
-                .tab(
-                    Tab::new("Pricing").icon(Icon::Tag).columns(3).schema((
-                        TextInput::new(Product::price)
-                            .prefix("$")
-                            .required()
-                            .min_value(0.0),
-                        TextInput::new(Product::sku)
-                            .required()
-                            .max_length(32)
-                            .unique(),
-                        TextInput::new(Product::stock).min_value(0).suffix("units"),
-                    )),
-                )
-                .tab(Tab::new("Specifications").icon(Icon::Package).schema((
-                    KeyValue::new(Product::specifications).key_label("Specification"),
-                ))),))
-        }
-
-        fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name).searchable(),))
-        }
+    pub fn form(form: Form<Product>) -> Form<Product> {
+        form.components((Tabs::new()
+            .tab(Tab::new("Details").icon(Icon::Info).schema((
+                TextInput::new(Product::name).required(),
+                Textarea::new(Product::keywords),
+            )))
+            .tab(Tab::new("Pricing").icon(Icon::Tag).columns(2).schema((
+                TextInput::new(Product::price).prefix("$").required(),
+                TextInput::new(Product::cost).prefix("$"),
+            ))),))
     }
     //#endregion forms/sections/tabs-1
-
-    pub fn form(form: halogen::form::Form<Product>) -> halogen::form::Form<Product> {
-        <ProductResource as halogen::ResourceHooks>::form(form)
-    }
 }
 
 pub mod vertical {
@@ -61,7 +31,9 @@ pub mod vertical {
         form.components((Tabs::new()
             .vertical()
             .tab(Tab::new("Details").schema((TextInput::new(Product::name),)))
-            .tab(Tab::new("Pricing").schema((TextInput::new(Product::price),))),))
+            .tab(
+                Tab::new("Pricing").schema((TextInput::new(Product::price).prefix("$"),)),
+            ),))
     }
     //#endregion forms/sections/tabs-2
 }
@@ -76,7 +48,9 @@ pub mod active_tab {
         form.components((Tabs::new()
             .active_tab(2)
             .tab(Tab::new("Details").schema((TextInput::new(Product::name),)))
-            .tab(Tab::new("Pricing").schema((TextInput::new(Product::price),))),))
+            .tab(
+                Tab::new("Pricing").schema((TextInput::new(Product::price).prefix("$"),)),
+            ),))
     }
     //#endregion forms/sections/tabs-3
 }
@@ -91,40 +65,11 @@ pub mod without_container {
         form.components((Tabs::new()
             .without_container()
             .tab(Tab::new("Details").schema((TextInput::new(Product::name),)))
-            .tab(Tab::new("Pricing").schema((TextInput::new(Product::price),))),))
+            .tab(
+                Tab::new("Pricing").schema((TextInput::new(Product::price).prefix("$"),)),
+            ),))
     }
     //#endregion forms/sections/tabs-4
-}
-
-pub mod inline_label {
-    //#region forms/sections/tabs-5
-    use halogen::form::*;
-
-    use crate::models::Product;
-
-    pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((Tabs::new()
-            .inline_label()
-            .tab(Tab::new("Details").schema((TextInput::new(Product::name),)))
-            .tab(Tab::new("Pricing").schema((TextInput::new(Product::price),))),))
-    }
-    //#endregion forms/sections/tabs-5
-}
-
-pub mod tabbadge {
-    //#region forms/sections/tabs-6
-    use halogen::form::*;
-
-    use crate::models::Product;
-
-    pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((Tabs::new().tab(
-            Tab::new("Details")
-                .badge("Public")
-                .schema((TextInput::new(Product::name),)),
-        ),))
-    }
-    //#endregion forms/sections/tabs-6
 }
 
 pub mod tabbadge_color {
@@ -159,9 +104,11 @@ pub mod tabbadge_count {
                 .schema((Repeater::has_many(Order::items).schema(
                     |item: Form<OrderItem>| {
                         item.components((
-                            Select::relationship(OrderItem::product_id, Product::name),
-                            TextInput::new(OrderItem::quantity),
-                            TextInput::new(OrderItem::unit_price).prefix("$"),
+                            Select::relationship(OrderItem::product_id, Product::name)
+                                .label("Product")
+                                .required(),
+                            TextInput::new(OrderItem::quantity).required(),
+                            TextInput::new(OrderItem::unit_price).prefix("$").required(),
                         ))
                     },
                 ),)),
@@ -190,4 +137,21 @@ pub mod visibility {
             ),))
     }
     //#endregion forms/sections/tabs-9
+}
+
+pub mod persist_tab {
+    //#region forms/sections/tabs-persist
+    use halogen::form::{Form, Tab, Tabs, TextInput};
+
+    use crate::models::Product;
+
+    pub fn form(form: Form<Product>) -> Form<Product> {
+        form.components((Tabs::new()
+            .persist_tab()
+            .tab(Tab::new("Details").schema((TextInput::new(Product::name),)))
+            .tab(
+                Tab::new("Pricing").schema((TextInput::new(Product::price).prefix("$"),)),
+            ),))
+    }
+    //#endregion forms/sections/tabs-persist
 }

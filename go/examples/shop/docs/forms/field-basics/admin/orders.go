@@ -98,7 +98,7 @@ func ShippedAtForm(o *models.Order) *form.Form {
 // alone.
 func NumberOnCreateAndViewForm(o *models.Order) *form.Form {
 	return form.New(
-		form.NewTextInput(&o.Number).VisibleOn(schema.OperationCreate, schema.OperationView),
+		form.NewTextInput(&o.Number).Required().VisibleOn(schema.OperationCreate, schema.OperationView),
 	)
 }
 
@@ -112,6 +112,8 @@ func CustomerOnCreateForm(o *models.Order) *form.Form {
 	return form.New(
 		form.NewSelect(&o.CustomerID).
 			Relationship(&o.Customer, "name").
+			Label("Customer").
+			Required().
 			DisabledOn(schema.OperationEdit),
 	)
 }
@@ -157,17 +159,16 @@ func FullRowNotesForm(o *models.Order) *form.Form {
 
 //#region forms/field-basics/27
 
-// TotalOnTheRightForm starts the total in the third column, leaving a gap
-// after the number.
+// TotalOnTheRightForm starts the total in the second column, leaving the
+// first one empty.
 func TotalOnTheRightForm(o *models.Order) *form.Form {
 	return form.New(
-		form.NewTextInput(&o.Number).ColumnSpan(1),
+		form.NewTextInput(&o.Number),
 		form.NewTextInput(&o.Total).
 			Prefix("$").
 			ColumnSpan(1).
-			ColumnStart(schema.NewResponsive(3)),
-		form.NewTextInput(&o.ShippingCountry).ColumnSpanFull(),
-	).Columns(3)
+			ColumnStart(schema.NewResponsive(2)),
+	).Columns(2)
 }
 
 //#endregion forms/field-basics/27
@@ -191,8 +192,15 @@ func TotalFirstForm(o *models.Order) *form.Form {
 
 //#region forms/field-basics/29
 
+// CustomerCountryForm fills the shipping country from the chosen customer.
 func CustomerCountryForm(o *models.Order) *form.Form {
-	return form.New(form.NewTextInput(&o.ShippingCountry).HintAction(action.NewFormAction(shop.UseCustomerCountry{})))
+	return form.New(
+		form.NewSelect(&o.CustomerID).
+			Relationship(&o.Customer, "name").
+			Label("Customer").
+			Required(),
+		form.NewTextInput(&o.ShippingCountry).HintAction(action.NewFormAction(shop.UseCustomerCountry{})),
+	)
 }
 
 //#endregion forms/field-basics/29

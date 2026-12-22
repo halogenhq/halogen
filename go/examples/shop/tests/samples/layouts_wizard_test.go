@@ -14,13 +14,13 @@ import (
 )
 
 func TestTheOrdersWizardBoots(t *testing.T) {
-	serve(t, wizard.Orders(), admin.Customers(), admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags())
+	serve(t, plainOrders().Form(wizard.OrderForm), admin.Customers(), admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags())
 }
 
 func TestTheCustomerStepSuggestsWhereTheOrderShips(t *testing.T) {
 	client := client(t, admin.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
 		DatabaseNotifications(admin.Notifications).
-		Resources(wizard.Orders().Form(wizard.ShippingForm), admin.Customers()))
+		Resources(plainOrders().Form(wizard.ShippingForm), admin.Customers()))
 	staff := client.Create(factories.User.State(factories.Staff))
 	customer := client.Create(factories.Customer)
 	browser := client.ActingAs(&staff)

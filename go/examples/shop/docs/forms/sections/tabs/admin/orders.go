@@ -20,7 +20,7 @@ func SeeTotals() auth.Ability[models.User] {
 }
 
 // AdminTotalsForm shows an order's total to the admins alone. The order that
-// anyone else creates takes the default.
+// anyone else creates needs its total from a hook.
 func AdminTotalsForm(o *models.Order) *form.Form {
 	return form.New(form.NewTabs().
 		Tab(form.NewTab("Order").Schema(form.NewTextInput(&o.Number).Required())).

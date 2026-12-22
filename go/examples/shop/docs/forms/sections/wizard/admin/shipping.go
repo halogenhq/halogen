@@ -17,7 +17,7 @@ import (
 func ShippingForm(o *models.Order) *form.Form {
 	return form.New(form.NewWizard().
 		Step(form.NewStep("Customer").
-			Schema(form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").Required()).
+			Schema(form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").Label("Customer").Required()).
 			AfterValidation(shipToCustomer(o))).
 		Step(form.NewStep("Shipping").
 			Schema(form.NewTextInput(&o.ShippingCountry).Required())))

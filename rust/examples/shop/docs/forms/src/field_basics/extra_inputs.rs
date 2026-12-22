@@ -2,7 +2,7 @@
 
 pub mod add_input_resources_form {
     //#region forms/field-basics/extra-inputs-1
-    use halogen::form::{Form, Operation, Select, TextInput, Toggle};
+    use halogen::form::{DateTimePicker, Form, Operation, Select, TextInput, Toggle};
     use halogen::table::{Table, TextColumn};
     use laravel::mail::{self, Message};
     use serde::{Deserialize, Serialize};
@@ -33,6 +33,14 @@ pub mod add_input_resources_form {
                 Select::relationship(Order::customer_id, Customer::name)
                     .searchable()
                     .required(),
+                TextInput::new(Order::total)
+                    .prefix("$")
+                    .required()
+                    .min_value(0.0),
+                TextInput::new(Order::shipping_country)
+                    .required()
+                    .max_length(100),
+                DateTimePicker::new(Order::placed_at).required(),
                 Toggle::new(OrderInput::send_confirmation)
                     .label("Email the customer a confirmation")
                     .default(true)

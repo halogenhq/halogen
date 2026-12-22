@@ -1,0 +1,62 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "FusedGroup",
+                "label": "Opens",
+                "columns": {
+                    "default": 1,
+                    "md": 2,
+                    "2xl": 3
+                },
+                "children": [
+                    {
+                        "component": "Select",
+                        "options": [
+                            {
+                                "value": "product",
+                                "label": "Product"
+                            },
+                            {
+                                "value": "category",
+                                "label": "Category"
+                            }
+                        ],
+                        "name": "target_type",
+                        "label": "Target type",
+                        "required": true
+                    },
+                    {
+                        "component": "Select",
+                        "searchable": true,
+                        "searchResults": true,
+                        "optionsFrom": "target_type",
+                        "name": "target_id",
+                        "label": "Opens",
+                        "required": true,
+                        "columnSpan": {
+                            "default": 2
+                        }
+                    }
+                ]
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 1,
+        "heading": "Quiet at last",
+        "target_type": "product",
+        "target_id": 1
+    },
+    "props": {
+        "optionLabels": {
+            "target_id": "Aria Wireless Headphones"
+        }
+    },
+    "options": {}
+}

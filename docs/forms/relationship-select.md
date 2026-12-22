@@ -1,175 +1,318 @@
 ---
 title: Relationship Select
-description: Choose related records by title, search a resource, edit an option or browse a tree.
+description: Let your team choose related records, create one without leaving the form or pick one from a tree.
 type: reference
 related:
   - forms/select
   - forms/checkbox-list
   - forms/repeater
-  - forms/field-basics
+  - forms/fields
+filament: Select
+api:
+  rust: halogen::form::Select
+  go: halogenhq.dev/halogen/form.Select
 ---
 
-A relationship select shows a record's title and writes its key or synchronizes links through a join table.
+## Introduction
 
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s form with a Customer select on Ethan Carter, the customer the order belongs to."'}
+A relationship select lets your team choose a record of another model, such as the customer of an order. :rust[Pass the foreign key and the column to show as the label to `Select::relationship`:]:go[Create a select on the foreign key, then pass the relationship and the column to show as the label to the `Relationship` method:]
 
-::include[../../go/examples/shop/docs/forms/relationship-select/admin/orders.go#forms/relationship-select/1]{meta='title="admin/orders.go"'}
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/1]{meta='title="src/admin/resources/orders.rs" preview="An open Customer select offering Ethan Carter, who is chosen, Hugo Fontaine and Poppy Turner."'}
 
-## Options
+::include[../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/1]{meta='title="admin/orders.go"'}
 
-See [Field basics](field-basics.md) for shared options and [Setter grammar](setters.md) for naming conventions.
+Your team sees the customers' names, and the chosen customer's key is saved in `customer_id`.
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Foreign key | `Select::relationship` | `NewSelect`, `Relationship` | Choose one record by title. |
-| Join table | `Select::belongs_to_many`, `pivot_data` | `NewBelongsToManySelect`, `PivotData` | Synchronize links and set join values on added and retained rows. |
-| Scope | `query_with` | `QueryFunc` | Narrow both search and allowed writes. |
-| Search | `searchable_columns` | `SearchableColumns` | Search other columns in place of the title. |
-| Presentation | `option_label_with`, `option_description_with`, `option_image_with` | `OptionLabelFunc`, `OptionDescriptionFunc`, `OptionImageFunc` | Build a label, description or image URL from each record. |
-| Loading | `preload`, `options_limit` | `Preload`, `OptionsLimit` | Fetch on display or change the batch size from 50. |
-| Self-reference | `ignore_record` | `IgnoreRecord` | Exclude the record being edited. |
-| Create | `create_option_form`, `create_option_form_with` | `CreateOptionForm`, `CreateOptionFormWith` | Open the related resource's form or a smaller form. |
-| Edit | `edit_option_form` | `EditOptionForm` | Edit one chosen record and refresh its label. |
-| Table | `table_select` | `TableSelect` | Offer the related resource's searchable table without its actions. |
+The options load when someone opens the list. As they type, Halogen searches the records on the server, so a relationship select works with large tables too. The list holds up to 50 records at a time. :rust[More load when someone scrolls to the end of it.]:go[To find any other record, your team types part of its name.]
 
-### Limit the choices
+For options that aren't records, use a plain [select](select.md). A relationship select has the same methods for its [placeholder and messages](select.md#customizing-the-empty-state), its [search delay](select.md#changing-the-search-delay) and its [icons and text beside the field](select.md#adding-text-or-an-icon-beside-the-field).
 
-Register the related resource in the panel. Its list policy and query determine what the user can find. Apply the field's scope to limit orders to eligible customers. A custom label changes presentation alone.
+### Which records appear
 
-<details>
-<summary>Customer keys, tags and extra join values</summary>
+The related model needs a [resource](../resources/index.md) in the same panel. If it has none, the panel doesn't start.
 
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/3]{meta='title="src/admin/resources/orders.rs"'}
+The select offers the records that this resource lets the user list. It follows the resource's query and its :rust[`view_any`]:go[`ViewAny`] [policy](../users/policies.md). When the form is saved, Halogen checks that the chosen record is one of them. A record that was already chosen may stay, even if the user can't list it.
 
-::include[../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/3]{meta='title="admin/orders.go"'}
+## Setting a default record
 
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/4]{meta='title="src/admin/resources/products.rs" preview="A form for the Aria Wireless Headphones with a Category tree select on Headphones and a Tags select holding Wireless, Noise cancelling, Bestseller and Travel."'}
+You may choose a record in advance on the create page by passing its key to the :rust[`default`]:go[`Default`] method:
 
-::include[../../go/examples/shop/docs/forms/relationship-select/admin/products.go#forms/relationship-select/4]{meta='title="admin/products.go"'}
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/default]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/forms/relationship-select/admin/product_forms.go#forms/relationship-select/default]{meta='title="admin/products.go"'}
+
+The page shows the record's label at once, before anyone opens the list.
+
+If the default depends on who is creating the record, pass a function that returns the key to :rust[`default_with`]:go[`DefaultFunc`]. It works as it does for a [select](select.md#setting-a-default-option).
+
+## Many-to-many relationships
+
+To choose several records through a join table, use :rust[`Select::belongs_to_many`]:go[`form.NewBelongsToManySelect`]. In this example, a product has many tags:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/4]{meta='title="src/admin/resources/products.rs" preview="A Tags select holding Wireless, Noise cancelling, Bestseller and Travel, open on the list of six tags."'}
+
+::include[../../go/examples/shop/docs/forms/relationship-select/admin/product_forms.go#forms/relationship-select/4]{meta='title="admin/products.go"'}
+
+When the form is saved, Halogen adds and removes rows in the join table to match the selection. This happens in the same transaction as the record, so a failure undoes both.
+
+If you have a short list of records, you may show them all as a [checkbox list](checkbox-list.md#choosing-related-records) instead. To let your team fill in columns of each join row, use a [repeater](repeater.md).
+
+### Limiting the number of records
+
+You may set how many records your team must select, and how many they may select, using the :rust[`min_items`]:go[`MinItems`] and :rust[`max_items`]:go[`MaxItems`] methods:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/max-items]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/forms/relationship-select/admin/product_forms.go#forms/relationship-select/max-items]{meta='title="admin/products.go"'}
+
+A form with nothing selected sends an empty list, which is below the minimum, so Halogen refuses it. The minimum is only skipped when a request leaves the field out or sends `null`.
+
+A request may hold 500 keys at most. You may [change this limit](select.md#limiting-the-size-of-a-request) as you would for any select.
+
+### Saving values to the join table
+
+Your join table may have columns of its own. If the form should always write the same values to them, use the :rust[`pivot_data`]:go[`PivotData`] method. Here, every tag that the form saves is marked as curated:
 
 ::include[../../rust/examples/shop/src/admin/resources/products.rs#forms/relationship-select/pivot-data]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/admin/products.go#forms/relationship-select/pivot-data]{meta='title="admin/products.go"'}
 
-</details>
+Halogen writes these values to the rows that it adds and to the rows that it keeps.
 
-<details>
-<summary>Scope the query and customize search results</summary>
+## Limiting the records [#limit-the-choices]
+
+You may offer only some of the records using the :rust[`query_with`]:go[`QueryFunc`] method. Your function receives the query and the user. In this example, staff who take phone orders can only choose customers in Canada:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/6]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/6]{meta='title="admin/orders.go"'}
 
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/7]{meta='title="src/admin/resources/orders.rs"'}
+The same query applies when the form is saved, so nobody can submit another record by hand.
 
-::include[../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/7]{meta='title="admin/orders.go"'}
+If your query orders the records, the list follows that order. Records that are equal in it, and all records by default, appear in the order of the label's column.
 
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/8]{meta='title="src/admin/resources/orders.rs"'}
+### Leaving out the record being edited
 
-::include[../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/8]{meta='title="admin/orders.go"'}
-
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/9]{meta='title="src/admin/resources/orders.rs"'}
-
-::include[../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/9]{meta='title="admin/orders.go"'}
-
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/10]{meta='title="src/admin/resources/products.rs"'}
-
-::include[../../go/examples/shop/docs/forms/relationship-select/admin/product_forms.go#forms/relationship-select/10]{meta='title="admin/products.go"'}
+Some models relate to themselves, such as a category with a parent category. A record shouldn't be its own parent, so you may leave it out using the :rust[`ignore_record`]:go[`IgnoreRecord`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/11]{meta='title="src/admin/resources/categories.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/admin/product_forms.go#forms/relationship-select/11]{meta='title="admin/categories.go"'}
 
-</details>
+This example shows the categories as a [tree](#tree-selects). In a tree, the method also leaves out every record below the one being edited.
 
-### Manage records in a modal
+## Searching other columns
 
-Use option forms on a resource form. Creation and editing run the related resource's policy, validation and hooks. Include every required create field in a smaller form and keep its fields within the resource's own form. Creating selects the result. Editing needs a single selection.
+By default, the search looks in the column that you show as the label. You may search other columns using the :rust[`searchable_columns`]:go[`SearchableColumns`] method:
 
-<details>
-<summary>Create, edit and browse in a table</summary>
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/7]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/7]{meta='title="admin/orders.go"'}
+
+These columns replace the label's column, so add it to the list if your team should still search by name. :rust[To search columns of different types, call the method again for each type.]
+
+## Customizing the options
+
+### Changing the label
+
+One column may not be enough to tell two records apart. You may build the label yourself using the :rust[`option_label_with`]:go[`OptionLabelFunc`] method:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/8]{meta='title="src/admin/resources/orders.rs" preview="An open Customer select with each customer’s email in brackets after the name."'}
+
+::include[../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/8]{meta='title="admin/orders.go"'}
+
+This only changes the label. The search and the order still use the column that you chose.
+
+### Adding descriptions
+
+You may show a line of text under each label using the :rust[`option_description_with`]:go[`OptionDescriptionFunc`] method:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/9]{meta='title="src/admin/resources/orders.rs" preview="An open Customer select with each customer’s email under the name."'}
+
+::include[../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/9]{meta='title="admin/orders.go"'}
+
+:rust[Return `None`]:go[Return an empty string] for a record that has nothing to show.
+
+### Adding images
+
+You may show an image before each label using the :rust[`option_image_with`]:go[`OptionImageFunc`] method. Your function returns the URL of the image:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/10]{meta='title="src/admin/resources/products.rs" preview="An open Category select with a small round picture before each category."'}
+
+::include[../../go/examples/shop/docs/forms/relationship-select/admin/product_forms.go#forms/relationship-select/10]{meta='title="admin/products.go"'}
+
+:rust[Return `None`]:go[Return an empty string] for a record without an image.
+
+## Loading the options
+
+By default, the options load when someone opens the list. You may load them with the page instead using the :rust[`preload`]:go[`Preload`] method:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/preload]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/preload]{meta='title="admin/orders.go"'}
+
+The list then opens without a wait, but the page makes one more request each time it is shown.
+
+The list holds 50 records at a time. You may change this number using the :rust[`options_limit`]:go[`OptionsLimit`] method:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/options-limit]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/options-limit]{meta='title="admin/orders.go"'}
+
+## Creating a record from the select
+
+Your team may need a record that doesn't exist yet. You may let them create it without leaving the form using the :rust[`create_option_form`]:go[`CreateOptionForm`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/12]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/admin/product_forms.go#forms/relationship-select/12]{meta='title="admin/products.go"'}
 
+When someone types a name in the list, the last option offers to create a record with it. A window opens with the form of the related resource, and the name is filled in already. Once the record is saved, the select chooses it.
+
+The record is created as it would be on the related resource's own page, with the same policy, validation and [hooks](../resources/lifecycle-hooks.md). The option only appears for users who may list the related records and create one.
+
+### Using a shorter form
+
+The full form may be more than your team needs at that moment. You may ask for fewer fields using the :rust[`create_option_form_with`]:go[`CreateOptionFormWith`] method:
+
 ::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/13]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/13]{meta='title="admin/orders.go"'}
 
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/14]{meta='title="src/admin/resources/orders.rs"'}
+Each field must also be in the related resource's own form. If one isn't, the panel doesn't start.
+
+Include every field that a record can't be created without. :rust[Halogen doesn't check this when the panel starts, so a missing one only shows as an error when someone saves the form.]:go[If one is missing, the panel doesn't start.]
+
+### Editing the chosen record
+
+You may also let your team correct the chosen record using the :rust[`edit_option_form`]:go[`EditOptionForm`] method. This adds a button with a pencil inside the field:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/14]{meta='title="src/admin/resources/orders.rs" preview="An order’s Edit page with a pencil button inside the Customer select, where Ethan Carter is chosen."'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/14]{meta='title="admin/orders.go"'}
 
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/15]{meta='title="src/admin/resources/orders.rs"'}
+The button opens the related resource's form. Saving it works as it does on that resource's own edit page, with the same validation and hooks. The label in the select then changes to match.
+
+The button appears for users who may list the related records. To open the form and save it, they must also be allowed to update the chosen record.
+
+A select of several records can't have this button, since it can't tell which record to edit. :rust[The code doesn't compile.]:go[The panel doesn't start.]
+
+:::warning
+These methods only work in the form of a resource. The panel doesn't start if you use them in an action, a relation manager, a page or a dashboard.
+:::
+
+## Choosing a record from a table
+
+A name isn't always enough to find the right record. You may let your team choose from the table of the related resource using the :rust[`table_select`]:go[`TableSelect`] method:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/15]{meta='title="src/admin/resources/orders.rs" preview="An order’s Edit page with a table button inside the Customer select, where Ethan Carter is chosen."'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/15]{meta='title="admin/orders.go"'}
 
-</details>
+:rust[Pass the related resource as the type.] The button opens the table in a window, with its columns, search, sorting, filters and tabs. The table only lists the records that the select offers, and it leaves out the resource's actions. The button only appears for users who may list those records.
 
-## MorphToSelect [#morph-to-select]
+Your team may still search in the select itself. Unlike the forms above, the table also works in the form of a [relation manager](../resources/managing-relationships.md).
 
-A banner can link to a product or a category. Bind the type and key together with :rust[`MorphToSelect::new`]:go[`form.NewMorphToSelect`]. Declare each target with :rust[`MorphToSelectType`]:go[`form.NewMorphToSelectType`]. Set its title column and override the type name with :rust[`label`]:go[`Label`] if needed. Changing the type calls for a choice from that type's resource.
+## Tree selects [#tree-selects]
+
+If your records form a tree, such as categories within categories, you may show them that way. :rust[Pass the foreign key, the label's column and the column that holds the parent's key to `Select::tree`:]:go[Pass the foreign key, the relationship, the label's column and the column that holds the parent's key to `form.NewTreeSelect`:]
+
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/5]{meta='title="src/admin/resources/products.rs" preview="An open Category tree with Headphones chosen under Audio, and Kitchen closed."'}
+
+::include[../../go/examples/shop/docs/forms/relationship-select/admin/product_forms.go#forms/relationship-select/5]{meta='title="admin/products.go"'}
+
+By default, the tree opens the branches that lead to the chosen record. You may open every branch using the :rust[`expanded`]:go[`Expanded`] method:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/tree_selects.rs#forms/relationship-select/tree-selects-3]{meta='title="src/admin/resources/products.rs" preview="An open Category tree with the branches of Audio and Kitchen open."'}
+
+::include[../../go/examples/shop/docs/forms/relationship-select/tree-selects/admin/categories.go#forms/relationship-select/tree-selects-3]{meta='title="admin/products.go"'}
+
+A tree loads its records at once, up to 1,000 of them, and it has no search. For more records than that, use a relationship select.
+
+You may limit the records of a tree with :rust[`query_with`]:go[`QueryFunc`]. If your query leaves out a record, the records below it don't appear either.
+
+The table of the related resource still shows its records as a flat list.
+
+## Choosing between several models [#morph-to-select]
+
+A polymorphic relationship may point to records of more than one model. For example, a banner on the store's home page may open a product or a category:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/morph_to_select.rs#forms/relationship-select/morph-to-select-banner-model]{meta='title="src/models/banner.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/morph-to-select/models/banner.go#forms/relationship-select/morph-to-select-banner-model]{meta='title="models/banner.go"'}
 
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/morph_to_select.rs#forms/relationship-select/morph-to-select-banner-form]{meta='title="src/admin/resources/banners.rs"'}
+:::go
+List both models in the `Morphs` option of your application, so Laravel can find them by name.
+:::
+
+You may edit both columns with one field. Your team chooses the type first, then a record of that type. :rust[Pass the two columns to `MorphToSelect::new` with a `MorphToSelectType` for each model:]:go[Pass the relationship to `form.NewMorphToSelect` with a `form.NewMorphToSelectType` for each model:]
+
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/morph_to_select.rs#forms/relationship-select/morph-to-select-banner-form]{meta='title="src/admin/resources/banners.rs" preview="An Opens field with Product chosen as the type and Aria Wireless Headphones as the record."'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/morph-to-select/admin/banners.go#forms/relationship-select/morph-to-select-banner-form]{meta='title="admin/banners.go"'}
 
-Set the query, search columns, option presentation, limit, table and create or edit forms separately on each type. In a repeater, put both columns on the item.
+Each type takes the column to show as the label of its records. When someone changes the type, the chosen record is cleared.
 
-<details>
-<summary>Limit products and configure each type's modal</summary>
+Each model needs a resource in the panel, and the field follows the [same rules](#which-records-appear) as any relationship select.
 
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/morph_to_select.rs#forms/relationship-select/morph-to-select-active-products]{meta='title="src/admin/resources/banners.rs"'}
+If either column can't be null, the field is required without calling :rust[`required`]:go[`Required`]. If both can be null, your team may leave both empty, but not only one.
+
+You may add each model once. :rust[A field takes up to 32 types.]
+
+The field also has methods from the [fields page](fields.md) that set its label and placeholder, require it, disable it, hide it or place it in the grid.
+
+### Customizing each type
+
+By default, the label of a type comes from the model's morph name, so `blog_post` becomes "Blog post". You may change this using the :rust[`label`]:go[`Label`] method of the type. Each type also has its own query, search columns and options:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/morph_to_select.rs#forms/relationship-select/morph-to-select-active-products]{meta='title="src/admin/resources/banners.rs" preview="A field with Catalog product chosen, open on three products with a product code under each name."'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/morph-to-select/admin/banners.go#forms/relationship-select/morph-to-select-active-products]{meta='title="admin/banners.go"'}
+
+A type takes the same methods as a relationship select for [labels, descriptions and images](#customizing-the-options) and for the [number of records](#loading-the-options) to load.
+
+You may also let your team create, edit or choose the records of a type in a window:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/morph_to_select.rs#forms/relationship-select/morph-to-select-type-modals]{meta='title="src/admin/resources/banners.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/morph-to-select/admin/banners.go#forms/relationship-select/morph-to-select-type-modals]{meta='title="admin/banners.go"'}
 
-</details>
+:::rust
+Here, `table_select` doesn't take a resource, since the type already names the model.
+:::
 
-<details>
-<summary>Choose a destination for each carousel slide</summary>
+### Using the field in a repeater
+
+You may use the field in a [repeater](repeater.md) too. Its types can't open forms or tables there, so leave out those methods. Put both columns on the item:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/morph_to_select.rs#forms/relationship-select/morph-to-select-carousel-model]{meta='title="src/models/carousel.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/morph-to-select/models/carousel.go#forms/relationship-select/morph-to-select-carousel-model]{meta='title="models/carousel.go"'}
 
+Then add the field to the form of the item:
+
 ::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/morph_to_select.rs#forms/relationship-select/morph-to-select-carousel-form]{meta='title="src/admin/resources/carousels.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/morph-to-select/admin/banners.go#forms/relationship-select/morph-to-select-carousel-form]{meta='title="admin/carousels.go"'}
 
-</details>
+## Available methods
 
-## Tree selects [#tree-selects]
+This table lists every method on this page. A relationship select also has the [methods that all fields share](fields.md).
 
-Use :rust[`Select::tree`]:go[`form.NewTreeSelect`] with the title and parent columns to fetch the hierarchy together. The resource list stays flat. For a category's own parent, :rust[`ignore_record`]:go[`IgnoreRecord`] also excludes descendants so the category can't become its own ancestor.
-
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/tree_selects.rs#forms/relationship-select/tree-selects-1]{meta='title="src/admin/resources/categories.rs"'}
-
-::include[../../go/examples/shop/docs/forms/relationship-select/tree-selects/admin/categories.go#forms/relationship-select/tree-selects-1]{meta='title="admin/categories.go"'}
-
-Use :rust[`expanded`]:go[`Expanded`] to open every branch. Otherwise the tree opens the path to the selection.
-
-<details>
-<summary>Pick a product category and open its branches</summary>
-
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/5]{meta='preview="A required Category tree select on Headphones, for the Aria Wireless Headphones."'}
-
-::include[../../go/examples/shop/docs/forms/relationship-select/admin/product_forms.go#forms/relationship-select/5]{meta='title="admin/products.go"'}
-
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/tree_selects.rs#forms/relationship-select/tree-selects-2]{meta='title="src/admin/resources/products.rs"'}
-
-::include[../../go/examples/shop/docs/forms/relationship-select/tree-selects/admin/categories.go#forms/relationship-select/tree-selects-2]{meta='title="admin/categories.go"'}
-
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/tree_selects.rs#forms/relationship-select/tree-selects-3]{meta='title="src/admin/resources/products.rs"'}
-
-::include[../../go/examples/shop/docs/forms/relationship-select/tree-selects/admin/categories.go#forms/relationship-select/tree-selects-3]{meta='title="admin/categories.go"'}
-
-</details>
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| One record | `Select::relationship` | `NewSelect`, `Relationship` | Save the key of the chosen record. |
+| Several records | `Select::belongs_to_many` | `NewBelongsToManySelect` | Save the selection through a join table. |
+| Starting record | `default`, `default_with` | `Default`, `DefaultFunc` | Choose a record in advance on the create page. |
+| Count | `min_items`, `max_items` | `MinItems`, `MaxItems` | Bound the number of selected records. |
+| Join values | `pivot_data` | `PivotData` | Write fixed values to the join rows. |
+| Records | `query_with` | `QueryFunc` | Limit the records that can be found and saved. |
+| Own record | `ignore_record` | `IgnoreRecord` | Leave out the record being edited. |
+| Search | `searchable_columns` | `SearchableColumns` | Search other columns than the label's. |
+| Details | `option_label_with`, `option_description_with`, `option_image_with` | `OptionLabelFunc`, `OptionDescriptionFunc`, `OptionImageFunc` | Build a label, a description or an image from each record. |
+| Loading | `preload`, `options_limit` | `Preload`, `OptionsLimit` | Load the options with the page or change how many load at a time. |
+| Create | `create_option_form`, `create_option_form_with` | `CreateOptionForm`, `CreateOptionFormWith` | Create a record in a window, with its full form or a shorter one. |
+| Edit | `edit_option_form` | `EditOptionForm` | Edit the chosen record in a window. |
+| Table | `table_select` | `TableSelect` | Choose from the related resource's table. |
+| Tree | `Select::tree`, `expanded` | `NewTreeSelect`, `Expanded` | Show the records as a tree and open its branches. |
+| Several models | `MorphToSelect::new`, `MorphToSelectType::new` | `NewMorphToSelect`, `NewMorphToSelectType` | Choose a type, then one of its records. |

@@ -1,0 +1,73 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "name": "number",
+                "label": "Number",
+                "required": true,
+                "prefix": "#"
+            },
+            {
+                "component": "Group",
+                "children": [
+                    {
+                        "component": "TextInput",
+                        "name": "name",
+                        "label": "Name",
+                        "required": true,
+                        "maxLength": 255
+                    },
+                    {
+                        "component": "TextInput",
+                        "name": "email",
+                        "label": "Email",
+                        "required": true,
+                        "type": "email"
+                    },
+                    {
+                        "component": "TextInput",
+                        "name": "phone",
+                        "label": "Phone",
+                        "required": false,
+                        "nullable": true,
+                        "inputMode": "tel",
+                        "maxLength": 32
+                    }
+                ],
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "relationship": {
+                    "name": "customer",
+                    "key": "id",
+                    "label": "Customer"
+                }
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 263,
+        "number": "10263",
+        "status": "shipped",
+        "total": "378.00",
+        "customer_id": 2,
+        "shipping_country": "United States",
+        "customer": {
+            "id": 2,
+            "name": "Ethan Carter",
+            "email": "ethan.carter@example.com",
+            "phone": "+1 415 555 0142"
+        }
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}
