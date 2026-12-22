@@ -55,4 +55,4 @@ Coordinate `halogen`, `halogen-schema`, `halogen-macros`, `halogen-react`, `@hal
 
 [Report privately on GitHub](https://github.com/halogenhq/halogen/security/advisories/new). Include the package, version or commit, reproduction steps, required access and impact. Keep details out of public discussions. Report dependency defects upstream. If ownership is unclear, Halogen maintainers can forward the report.
 
-Maintainers confirm the report and publish an advisory with the fix. They credit reporters unless they decline. Read the [security policy](https://github.com/halogenhq/halogen/blob/main/SECURITY.md) for coverage.
+Maintainers confirm the report and publish an advisory with the fix. They credit reporters unless they decline. Read the [security policy](https://github.com/halogenhq/halogen/security/policy) for coverage.
