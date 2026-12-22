@@ -94,10 +94,7 @@ func reruns(t *testing.T) *laraveltest.Client {
 	panel := halogen.NewPanel("reruns", policies.ViewPanel).Renderer(renderer).Resources(
 		resource("reruns", "RerunPolicy", policies.ReplicateMeetup),
 		resource("repeats", "RepeatPolicy", nil),
-	)
-	// The Forge's panel installs the plugin, and this one shows its field.
-	tags.New[models.User]().Register(panel)
-
+	).Plugins(tags.New[models.User]())
 	return tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		options.Packages = append(options.Packages, renderer, panel)
 	}))
