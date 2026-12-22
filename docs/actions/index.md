@@ -242,7 +242,7 @@ By default, a button is medium in a header or toolbar, and small in a row or the
 
 ### Hiding the label on a narrow list
 
-In a row, an action with an icon hides its label when the list is narrower than `4xl`. Use :rust[`labeled_from`]:go[`LabeledFrom`] to choose the width from which the label shows:
+If a table would scroll sideways, its rows show an action's icon alone, and an action without an icon moves into the row's menu. An action with an icon also hides its label when the list is narrower than `4xl`. Use :rust[`labeled_from`]:go[`LabeledFrom`] to choose the width from which the label shows:
 
 ::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/labeled-from]{meta='title="src/admin/resources/orders.rs" preview="A Mark as shipped button with its label in an order row."'}
 

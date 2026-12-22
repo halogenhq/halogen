@@ -90,7 +90,7 @@ You don't need :rust[`collapsible`]:go[`Collapsible`] beside it.
 
 ## Adding totals to a group
 
-If your columns have [summaries](summaries.md), each group shows its own. For example, you may see the units in stock for each category. If only one column has a summary, it's in the group's heading. With more, each group ends with a row of its own.
+If your columns have [summaries](summaries.md), each group shows its own. For example, you may see the units in stock for each category. If only one column has a summary, it's in the group's heading. With more, an open group ends with a row of its own, and a closed one shows them all in its heading.
 
 ## Available methods
 

@@ -109,4 +109,31 @@ test.describe('an organiser', () => {
         expect(filled.get('fill[starts_at]')).toBe(`${date}T02:00:00.000Z`);
         expect(filled.get('fill[ends_at]')).toBe(`${date}T03:00:00.000Z`);
     });
+
+    test('opens on the agenda on a phone, until the organiser chooses the month', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto('/admin/forge/meetups?layout=calendar');
+        const views = page.getByRole('group', { name: 'View', exact: true });
+        const pressed = views.getByRole('button', { pressed: true });
+        await expect(pressed).toHaveText('Agenda');
+        await page.getByRole('button', { name: 'Next', exact: true }).click();
+        await page.waitForURL(/date=/);
+        await expect(pressed, 'and stays on it from month to month').toHaveText('Agenda');
+        await views.getByRole('button', { name: 'Month' }).click();
+        await page.waitForURL(/calendar=month/);
+        await expect(pressed).toHaveText('Month');
+        await page.getByRole('button', { name: 'Next', exact: true }).click();
+        await expect(page).toHaveURL(/calendar=month/);
+        await expect(pressed).toHaveText('Month');
+    });
+
+    test('tells the open view apart in forced colours', async ({ page }) => {
+        await page.emulateMedia({ forcedColors: 'active' });
+        await page.goto('/admin/forge/meetups?layout=calendar');
+        const views = page.getByRole('group', { name: 'View', exact: true });
+        const outline = (view: string) =>
+            views.getByRole('button', { name: view }).evaluate((button) => getComputedStyle(button).outlineStyle);
+        expect(await outline('Month')).toBe('solid');
+        expect(await outline('Week')).toBe('none');
+    });
 });

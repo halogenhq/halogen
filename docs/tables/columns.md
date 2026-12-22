@@ -141,7 +141,7 @@ By default, values sit in the middle of a tall row. To line up a date with the f
 
 When the table is too narrow for rows, Halogen shows a card for each record. By default, it uses the record title or the first plain text column as the heading. It also looks for a badge, an image and up to two more values.
 
-You may choose the heading and the line below it using :rust[`card_title`]:go[`CardTitle`] and :rust[`card_description`]:go[`CardDescription`]. Use :rust[`card_badge`]:go[`CardBadge`] for the badge beside the heading and :rust[`card_meta`]:go[`CardMeta`] for each fact at the foot:
+You may choose the heading and the line below it using :rust[`card_title`]:go[`CardTitle`] and :rust[`card_description`]:go[`CardDescription`]. Use :rust[`card_badge`]:go[`CardBadge`] for the badge that starts the last line and :rust[`card_meta`]:go[`CardMeta`] for each fact after it. A card leaves out a fact that's empty, unless its column has a placeholder:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/17]{meta='preview="Order 10263 with its destination, status badge and total. On a narrow screen, they form a card."'}
 
