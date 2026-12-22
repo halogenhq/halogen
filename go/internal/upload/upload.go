@@ -34,7 +34,7 @@ import (
 // rules, such as cover, a repeater item's speakers.headshot or a builder
 // block's sections.sponsor.logo, which the user on ctx may write on
 // operation's page: a 404 when path names no such field, and a 403 when the
-// user may not change it, or the list that holds it.
+// user may not change it, or a list that holds it.
 func FieldAt(ctx context.Context, inputs []bind.Input, path string, operation schema.Operation) (bind.Input, error) {
 	owner, field, ok := locateField(inputs, path, operation)
 	if _, takes := field.UploadRules(); !ok || !takes {
@@ -44,7 +44,7 @@ func FieldAt(ctx context.Context, inputs []bind.Input, path string, operation sc
 	if err != nil {
 		return bind.Input{}, err
 	}
-	if access.IsLocked(owner.Field.Column) || !owner.Writes(operation) || !field.Writes(operation) {
+	if _, locked := access.At(path); locked || !owner.Writes(operation) || !field.Writes(operation) {
 		return bind.Input{}, web.Errorf(http.StatusForbidden, "This action is unauthorized.")
 	}
 

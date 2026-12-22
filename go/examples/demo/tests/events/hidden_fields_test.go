@@ -77,7 +77,11 @@ func reads(t *testing.T, client *laraveltest.Client, role models.Role, resource 
 }
 
 func hiding(slug string) *halogen.Resource[models.Meetup, models.User] {
-	return panels.NewResource[models.Meetup]().Slug(slug).WithoutCreatePage().
+	return creating(slug).WithoutCreatePage()
+}
+
+func creating(slug string) *halogen.Resource[models.Meetup, models.User] {
+	return panels.NewResource[models.Meetup]().Slug(slug).
 		Policy(Policy[models.Meetup]{
 			ViewAny: policies.ViewAnyMeetups, Create: policies.CreateMeetup, Update: policies.UpdateMeetup, Delete: policies.DeleteMeetup,
 		}).
@@ -930,5 +934,142 @@ func TestARecordsTagCoversTheRelatedRecordsThatItsReadLeavesOut(t *testing.T) {
 			stale := script.WithHeader("If-Match", saved.Header.Get("ETag")).Patch("evenings", meetup.ID, map[string]any{"title": "Rust Hanoi, again"})
 			halogentest.AssertProblemStatus(t, stale, http.StatusPreconditionFailed)
 		})
+	}
+}
+
+// The entry shows a column beside the field that writes it, and has no ability of its own in a form.
+func TestAFormsEntryGoesByTheAbilityOfTheFieldBesideIt(t *testing.T) {
+	client := feed(t, hiding("prices").
+		Form(func(m *models.Meetup) *form.Form {
+			return form.New(
+				form.NewTextInput(&m.Title),
+				form.NewTextInput(&m.Price).VisibleFor(adminsAlone),
+				entries.NewTextEntry(&m.Price).URLFunc(func(*models.Meetup) string { return "/fees" }),
+			)
+		}).
+		API(func(*models.Meetup) *api.Access { return api.NewReadAccess() }).
+		AI(func(*models.Meetup) *ai.Access { return ai.NewReadAccess() }))
+	meetup := lineUp(t, client)
+	page := "/feed/prices/" + itoa(meetup.ID)
+
+	for role, sees := range map[models.Role]bool{models.RoleAdmin: true, models.RoleEditor: false} {
+		browser := tests.As(t, client, role).WithoutRedirects()
+		type sent struct {
+			record map[string]any
+			urls   map[string]string
+		}
+		ways := map[string]sent{}
+		for way, path := range map[string]string{"the View page": page, "the edit page": page + "/edit"} {
+			answer := browser.Get(path).AssertOK()
+			ways[way] = sent{answer.Prop[map[string]any]("record"), answer.Prop[map[string]string]("entryUrls")}
+		}
+		view := browser.Get(page + "/record-view").AssertOK().JSON[schema.RecordView]()
+		record := map[string]any{}
+		for name, value := range view.Record {
+			record[name] = value
+		}
+		ways["the record's view"] = sent{record, view.EntryURLs}
+		for way, sent := range ways {
+			_, value := sent.record["price"]
+			_, url := sent.urls["price"]
+			if value != sees || url != sees {
+				t.Errorf("%s sends the %s the price: %v, and its URL: %v", way, role, value, url)
+			}
+		}
+		for program, read := range reads(t, client, role, "prices", meetup.ID) {
+			if _, price := read["price"]; price != sees {
+				t.Errorf("the %s's %s reads the price: %v", role, program, price)
+			}
+		}
+	}
+}
+
+func TestAListSendsNoDescriptionOfAHiddenColumn(t *testing.T) {
+	client := feed(t, hiding("described").
+		Table(func(m *models.Meetup) *table.Table {
+			return table.New(
+				table.NewTextColumn(&m.Title),
+				table.NewTextColumn(&m.Capacity).Description(&m.Price).VisibleFor(adminsAlone),
+			)
+		}).
+		API(func(*models.Meetup) *api.Access { return api.NewReadAccess() }))
+	meetup := lineUp(t, client)
+
+	for role, sees := range map[models.Role]bool{models.RoleAdmin: true, models.RoleEditor: false} {
+		pages := tests.As(t, client, role).Get("/feed/described?per_page=50").AssertOK().Prop[[]map[string]any]("records.data")
+		script := halogentest.NewAPI(t, client, "feed", "/feed/api", tests.Staff(t, client.Context(), role))
+		listed := script.Request(http.MethodGet, "/described?per_page=50", nil).AssertOK().JSON[struct {
+			Data []map[string]any `json:"data"`
+		}]().Data
+		for way, rows := range map[string][]map[string]any{"the list": pages, "the HTTP API": listed} {
+			at := slices.IndexFunc(rows, func(row map[string]any) bool { return row["title"] == meetup.Title })
+			if at < 0 {
+				t.Fatalf("%s lacks the meetup", way)
+			}
+			if _, price := rows[at]["price"]; price != sees {
+				t.Errorf("%s sends the %s the price that describes a column: %v", way, role, price)
+			}
+		}
+	}
+}
+
+func TestAComputedColumnsOwnSearchLeavesOutAHiddenColumn(t *testing.T) {
+	client := feed(t, hiding("labels").
+		Table(func(m *models.Meetup) *table.Table {
+			return table.New(
+				table.NewTextColumn(&m.Title),
+				table.NewTextColumn(&m.ReservedSeats).VisibleFor(adminsAlone),
+				table.NewComputedTextColumn("label", func(_ context.Context, m *models.Meetup) string { return m.Title }).
+					SearchableBy(&m.Title, &m.ReservedSeats).SearchableIndividually(),
+				table.NewComputedTextColumn("seats", func(_ context.Context, m *models.Meetup) string { return m.Title }).
+					SearchableBy(&m.ReservedSeats).SearchableIndividually(),
+			)
+		}))
+	meetup := lineUp(t, client)
+	if _, err := model.Query[models.Meetup]().WhereEq("id", meetup.ID).Update(client.Context(), map[string]any{"reserved_seats": 73219}); err != nil {
+		t.Fatal(err)
+	}
+
+	for role, finds := range map[models.Role][2]int{models.RoleAdmin: {1, 1}, models.RoleEditor: {0, -1}} {
+		browser := tests.As(t, client, role)
+		all := browser.Get("/feed/labels").AssertOK().Prop[int]("records.total")
+		for at, column := range []string{"label", "seats"} {
+			want := finds[at]
+			if want < 0 {
+				// A search that looks in no column the user sees keeps every record.
+				want = all
+			}
+			found := browser.Get("/feed/labels?search_columns[" + column + "]=73219").AssertOK().Prop[int]("records.total")
+			if found != want {
+				t.Errorf("the %s's search of %s finds %d records, not %d", role, column, found, want)
+			}
+		}
+	}
+}
+
+func TestASelectOfARelatedItemAnswersToItsOwnAbility(t *testing.T) {
+	half := []schema.SelectOption{{Value: "30", Label: "Half an hour"}}
+	slots := panels.NewResource[models.AgendaItem]().WithoutCreatePage().WithoutTenantScope().
+		Policy(Policy[models.AgendaItem]{
+			ViewAny: policies.ViewAnyAgendaItems, Create: policies.CreateAgendaItem, Update: policies.UpdateAgendaItem, Delete: policies.DeleteAgendaItem,
+		}).
+		Table(func(a *models.AgendaItem) *table.Table { return table.New(table.NewTextColumn(&a.Title)) })
+	client := feed(t, slots, creating("stages").Form(func(m *models.Meetup) *form.Form {
+		return form.New(form.NewTextInput(&m.Title).Required(), form.NewDateTimePicker(&m.StartsAt).Required(), form.NewHasManyRepeater(&m.AgendaItems).
+			Schema(func(a *models.AgendaItem) []form.Component {
+				return []form.Component{
+					form.NewTextInput(&a.Title).Required(),
+					form.NewTimePicker(&a.StartsAt).Required(),
+					form.NewSelect(&a.Minutes).
+						SearchResultsFunc(func(context.Context, string) ([]schema.SelectOption, error) { return half, nil }).
+						OptionLabelsFunc(func(context.Context, []string) ([]schema.SelectOption, error) { return half, nil }).
+						VisibleFor(adminsAlone),
+				}
+			}))
+	}))
+
+	for role, status := range map[models.Role]int{models.RoleAdmin: http.StatusOK, models.RoleModerator: http.StatusForbidden} {
+		tests.As(t, client, role).WithHeader("Accept", "application/json").
+			Get("/feed/stages/fields/agenda_items.minutes/options?search=half").AssertStatus(status)
 	}
 }

@@ -136,7 +136,7 @@ Halogen asks each user for the strongest proof they have:
 
 "Remember me" doesn't count as a login here. Neither does [impersonating](impersonation.md) the user.
 
-A user may try five times a minute from one network, and a right answer clears that count. Wrong answers also count for the network as a whole. This count is separate from its [failed logins](login.md#limit-failed-logins), but has the same limit.
+A user may try five times a minute from one network, and 20 times in ten minutes from all networks together. A right answer clears both counts. Wrong answers also count for the network as a whole. The network's count is separate from its [failed logins](login.md#limit-failed-logins), but has the same limit.
 
 ### Changing how long it lasts
 

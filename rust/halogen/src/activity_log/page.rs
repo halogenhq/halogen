@@ -79,7 +79,7 @@ pub(crate) async fn table<U: PanelUser>(
     let resources = listed(panel, user).await?;
     let pages = listed_pages(panel, user).await?;
     let mut actors = Vec::new();
-    for actor in store.actors(&panel.path).await? {
+    for actor in store.actors(panel.rows_place().key()).await? {
         let attributes = serde_json::to_value(&actor)?;
         let shown = crate::http::middleware::panel_user(panel, &actor, &attributes)?;
         actors.push((super::key_text(&shown.id), shown.name));
@@ -278,7 +278,7 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
         let resources = listed(&self.panel, user).await?;
         let pages = listed_pages(&self.panel, user).await?;
         let mut query = ActivityQuery {
-            panel: self.panel.path.to_string(),
+            panel: self.panel.rows_place().key().to_owned(),
             resources: resources
                 .iter()
                 .map(|resource| resource.identity().slug().to_owned())

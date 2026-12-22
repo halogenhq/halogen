@@ -102,6 +102,9 @@ pub(crate) async fn store<U: PanelUser>(
             answered(&outcome, result.data_value()?.cloned())
         }
         RunResult::Outcome(mut outcome) => {
+            if !call.reads() {
+                outcome.without_titles();
+            }
             let result = outcome.result.take();
             let data = result.as_ref().map(|result| result.data_value()).transpose()?;
             answered(&outcome, data.flatten().cloned())

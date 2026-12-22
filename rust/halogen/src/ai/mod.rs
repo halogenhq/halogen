@@ -30,7 +30,7 @@ use laravel::time::{ToSpan, ZonedDateTimeArithmetic};
 
 use crate::action::ActionName;
 pub use access::Operation;
-pub(crate) use access::{Decision, can};
+pub(crate) use access::{Decision, can, reads};
 pub use declared::{ActionTool, AiAccess};
 pub use oauth::Oauth;
 pub use resource_server::{AiCaller, Credential};

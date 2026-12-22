@@ -174,7 +174,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                             <CommandItem
                                 value={`page:${panel.path}`}
                                 label={t('pages.dashboard.title')}
-                                onSelect={() => visit(panel.path)}
+                                onSelect={() => visit(panel.path || '/')}
                             >
                                 <AliasedIcon alias="dashboardNavigationItem" fallback={LayoutGridIcon} />
                                 <Title>{t('pages.dashboard.title')}</Title>

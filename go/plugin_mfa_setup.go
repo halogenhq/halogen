@@ -36,7 +36,7 @@ func (p *panel) factorState(ctx context.Context, user auth.Authenticatable) (sch
 	if err != nil {
 		return state, err
 	}
-	state.IsRequired, state.ConfirmURL = required, p.ownURL(ctx, p.path+"/confirm-password")
+	state.IsRequired, state.ConfirmURL = required, p.ownURL(ctx, p.basePath()+"/confirm-password")
 	providers, err := p.factorStates(ctx, user)
 	state.Providers = providers
 

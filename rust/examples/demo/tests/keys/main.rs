@@ -1,5 +1,6 @@
 //! A publisher whose editors, imprints and collections have UUID keys and no `updated_at`, which nothing of The Forge
 //! has, with its cache, its workflows and its batches in the database, whose `string` columns hold 255 characters.
+//! Another of its panels names an imprint by its own name in the URL, and bills it.
 
 use halogen::form::{Form, Select, TextInput};
 use halogen::import::{DurableImport, ImportAction, ImportColumn};
@@ -7,11 +8,12 @@ use halogen::relation_manager::RelationManagers;
 use halogen::table::{Table, TextColumn};
 use halogen::testing::ImportMapping;
 use halogen::testing::prelude::*;
-use halogen::{HasTenants, Notification, Panel, Tenant, any_user};
+use halogen::{BillingProvider, HasTenants, Notification, Panel, Tenant, any_user};
 use halogen_react::React;
 use laravel::auth::{Authenticatable, RememberToken, policy};
 use laravel::db::{Json, seeder};
 use laravel::hash::PasswordHash;
+use laravel::http::{Request, Response};
 use laravel::model::{BelongsToMany, HasMany, Users, create, model};
 use laravel::str::{Ulid, Uuid};
 use laravel::testing::prelude::*;
@@ -154,7 +156,14 @@ impl BookPolicy {
     }
 }
 
-#[halogen::resource(model = Collection, policy = CollectionPolicy, without_tenant_scope, user = Editor)]
+#[halogen::resource(
+    model = Collection,
+    policy = CollectionPolicy,
+    without_tenant_scope,
+    user = Editor,
+    record_title_attribute = Collection::title,
+    globally_searchable_attributes = [Collection::title]
+)]
 impl halogen::ResourceHooks for CollectionResource {
     fn form(form: Form<Collection>) -> Form<Collection> {
         form.components((
@@ -225,7 +234,42 @@ async fn catalog() -> laravel::Result<()> {
     Ok(())
 }
 
+struct Subscriptions;
+
+impl BillingProvider<Imprint> for Subscriptions {
+    async fn billing(&self, _imprint: &Imprint, _request: &Request) -> laravel::Result<Response> {
+        Err(laravel::abort(404))
+    }
+
+    async fn is_subscribed(&self, imprint: &Imprint) -> laravel::Result<bool> {
+        Ok(imprint.name == "Red River")
+    }
+}
+
 fn publisher() -> Application {
+    publishing(panel())
+}
+
+fn billed_publisher() -> Application {
+    publishing(
+        panel()
+            .tenant_slug_attribute(Imprint::name)
+            .tenant_billing_provider(Subscriptions)
+            .requires_tenant_subscription(),
+    )
+}
+
+fn panel() -> Panel<Editor> {
+    Panel::new(any_user::<Editor>)
+        .renderer::<React>()
+        .tenant::<Imprint>()
+        .database_notifications::<EditorNotification>()
+        .resource::<CollectionResource>()
+        .resource::<GenreResource>()
+        .resource::<BookResource>()
+}
+
+fn publishing(panel: Panel<Editor>) -> Application {
     Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_envs([
@@ -241,15 +285,7 @@ fn publisher() -> Application {
             auth.session::<Users<Editor>>();
         })
         .with_providers(|providers| {
-            providers.add(
-                Panel::new(any_user::<Editor>)
-                    .renderer::<React>()
-                    .tenant::<Imprint>()
-                    .database_notifications::<EditorNotification>()
-                    .resource::<CollectionResource>()
-                    .resource::<GenreResource>()
-                    .resource::<BookResource>(),
-            );
+            providers.add(panel);
         })
         .create()
 }
@@ -259,6 +295,32 @@ const SHEET: &str = "Title\r\nThe Mekong in Flood\r\n";
 async fn titles() -> laravel::Result<Vec<String>> {
     let books = Book::query().get().await?;
     Ok(books.into_iter().map(|book| book.title).collect())
+}
+
+#[laravel::test(app = billed_publisher)]
+async fn a_tenant_whose_url_has_its_slug_is_billed_as_the_one_that_the_url_names(
+    app: Application,
+) -> laravel::Result<()> {
+    let editor = Editor::query().first_or_fail().await?;
+    let imprint = Imprint::query().first_or_fail().await?;
+    let found = app
+        .halogen::<Editor>()
+        .tenant(&imprint)
+        .global_search("Deltas")
+        .acting_as(&editor)
+        .await;
+    found.assert_ok();
+    assert!(found.text().contains("Deltas"), "{}", found.text());
+
+    let imprint = create!(Imprint { name: "Lapsed" }).await?;
+    let found = app
+        .halogen::<Editor>()
+        .tenant(&imprint)
+        .global_search("Deltas")
+        .acting_as(&editor)
+        .await;
+    found.assert_status(402);
+    Ok(())
 }
 
 #[laravel::test(app = publisher)]

@@ -28,6 +28,14 @@ Version 0.5.0 came out on December 21, 2026, and runs on Laravel 0.4. It is the 
 - **Forms over several records.** A form may edit a related record, the values of a join table, or a polymorphic relationship. Read [Relationship select](../forms/relationship-select.md) and [Repeater](../forms/repeater.md).
 - **Security.** Many checks are stricter, for example for access tokens, tenants and two saves at once. The changelog describes each one.
 
+Version 0.5.1 came out on December 22, 2026, with security fixes and other corrections. A few of them change what your users or your scripts see:
+
+- A user confirms their password before they allow an app through [OAuth](../ai-and-api/oauth.md).
+- The [HTTP API](../ai-and-api/http-api.md) answers a write without the record if the token can't read, and with a `402` if the tenant has no subscription.
+- The [readiness route](../production/health-checks.md) answers `503` for a missing table, a missing column or a disk that can't be written to. Advice doesn't change its status.
+
+Read [Moving from 0.5.0 to 0.5.1](upgrade/0-5.md#from-0-5-0) before you update.
+
 Follow [Upgrade to 0.5](upgrade/0-5.md) to move from 0.4.
 
 ## Halogen 0.4

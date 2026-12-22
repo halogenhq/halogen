@@ -65,6 +65,11 @@ A long backup may hold up shorter work. Use :rust[`queue`]:go[`Queue`] to give i
 
 ::include[../../go/examples/shop/docs/actions/queued-actions/admin/back_up.go#actions/queued-actions/queue]{meta='title="admin/back_up.go"'}
 
+If a job runs longer than that, it stops and its open transaction is rolled back. What happens to the selection depends on the kind of bulk action:
+
+- When it runs on each record, the finished records keep their outcome. The one that was running fails, and the rest count as not attempted.
+- When it changes all records or none, or takes the selection in one call, it fails for every record.
+
 Then start a worker for that queue:
 
 ```shell

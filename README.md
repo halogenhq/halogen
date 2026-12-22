@@ -70,10 +70,10 @@ Add `.resource::<ProductResource>()` to the panel. The [quickstart](https://halo
 
 ### Go
 
-Install Halogen 0.5.0 in your Laravel Go 0.4 application. The repository tag `go/v0.5.0` identifies the module version `v0.5.0`.
+Install Halogen 0.5.1 in your Laravel Go 0.4 application. The repository tag `go/v0.5.1` identifies the module version `v0.5.1`.
 
 ```shell
-go get halogenhq.dev/halogen@v0.5.0
+go get halogenhq.dev/halogen@v0.5.1
 ```
 
 Register `halogenhq.dev/halogen/console` with `console.New[models.User]()` in `Packages` in `bootstrap/app.go`. Run `go mod tidy` to resolve the command package's dependencies. Run `laravel halogen:install --renderer halogenhq.dev/halogen/react`, add `admin.Panel()` alongside the commands and run `go mod tidy` again.

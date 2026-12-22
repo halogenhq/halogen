@@ -58,7 +58,7 @@ use crate::resource::{
     Update, Write, WriteKind,
 };
 use crate::schema::props::{ColumnSummaries, RecordGroup, TableSummaries};
-use crate::schema::{CardRole, EditSuggestion, EditSuggestions, RECORD_TITLE};
+use crate::schema::{CardRole, EditSuggestion, EditSuggestions, ProposalInput, RECORD_TITLE};
 use crate::table::PaginationMode;
 use crate::table::spec::TableSpec;
 use crate::{PanelUser, Resource, ResourcePage};
@@ -266,6 +266,13 @@ pub(crate) struct PaginatedRecords {
     pub(crate) page: Value,
     pub(crate) groups: Option<Vec<RecordGroup>>,
     pub(crate) summaries: Option<TableSummaries>,
+}
+
+pub(crate) struct DescribedRecord {
+    // The model's, in JSON.
+    pub(crate) key: Value,
+    pub(crate) title: String,
+    pub(crate) description: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -1055,6 +1062,30 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         }
     }
 
+    /// Those of `values` that the form takes without a field of the record's, under their labels.
+    pub(crate) async fn extra_inputs(&self, values: &Map<String, Value>) -> Result<Vec<ProposalInput>, ResourceError> {
+        let extra = self.resource().schema().extra_inputs();
+        if !values.keys().any(|name| extra.contains(&name.as_str())) {
+            return Ok(Vec::new());
+        }
+        let fields = self.described().await?.fields;
+        Ok(extra
+            .into_iter()
+            .filter_map(|name| {
+                let label = fields
+                    .iter()
+                    .find(|field| field.name == name)
+                    .map(|field| field.label.clone());
+                Some(ProposalInput {
+                    field: name.to_owned(),
+                    label: label.unwrap_or_else(|| name.to_owned()),
+                    value: values.get(name)?.clone(),
+                    component: None,
+                })
+            })
+            .collect())
+    }
+
     /// The values of the user's form of the record of `key`, or of a create without one, that the model
     /// may read: those of the fields that the write takes from the user through AI, but secrets.
     ///
@@ -1072,10 +1103,10 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         let properties = takes.get("properties").and_then(Value::as_object).unwrap_or(&empty);
         Ok(values
             .into_iter()
-            .filter(|(name, _)| {
-                properties
-                    .get(name)
-                    .is_some_and(|property| property.get("writeOnly") != Some(&Value::Bool(true)))
+            .filter(|(name, _)| properties.get(name).is_some_and(|property| !is_write_only(property)))
+            .map(|(name, mut value)| {
+                leave_out_secrets(&mut value, &properties[&name]);
+                (name, value)
             })
             .collect())
     }
@@ -1311,10 +1342,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
 
     // The title of each record of `keys`, with the first line of what the list's card shows under it: a column of the
     // record's own, which the user sees wherever it shows and the interface doesn't keep out.
-    pub(crate) async fn described_titles(
-        &self,
-        keys: &[String],
-    ) -> Result<Vec<(String, Option<String>)>, ResourceError> {
+    pub(crate) async fn described_titles(&self, keys: &[String]) -> Result<Vec<DescribedRecord>, ResourceError> {
         let column = self.card_description().await?;
         let mut described = Vec::new();
         for key in keys {
@@ -1333,7 +1361,11 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                     .and_then(first_line),
                 None => None,
             };
-            described.push((self.title_of(&owner)?, description));
+            described.push(DescribedRecord {
+                key: self.resource().identity().record_key(&owner)?,
+                title: self.title_of(&owner)?,
+                description,
+            });
         }
         Ok(described)
     }
@@ -1649,6 +1681,51 @@ fn first_line(text: &str) -> Option<String> {
     })
 }
 
+fn is_write_only(schema: &Value) -> bool {
+    schema.get("writeOnly") == Some(&Value::Bool(true))
+}
+
+// Takes the secrets of a list's items, a block's data and a related record out of `value`, which `schema` describes.
+fn leave_out_secrets(value: &mut Value, schema: &Value) {
+    for branches in ["anyOf", "oneOf"].iter().filter_map(|key| schema.get(key)?.as_array()) {
+        for branch in branches {
+            if is_of(value, branch) {
+                leave_out_secrets(value, branch);
+            }
+        }
+    }
+    match value {
+        Value::Array(items) => {
+            if let Some(schema) = schema.get("items") {
+                items.iter_mut().for_each(|item| leave_out_secrets(item, schema));
+            }
+        }
+        Value::Object(members) => {
+            let Some(properties) = schema.get("properties").and_then(Value::as_object) else {
+                return;
+            };
+            members.retain(|name, _| !properties.get(name).is_some_and(is_write_only));
+            for (name, member) in members {
+                if let Some(schema) = properties.get(name) {
+                    leave_out_secrets(member, schema);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+// Whether `branch` may describe `value`: a block's names its type.
+fn is_of(value: &Value, branch: &Value) -> bool {
+    let properties = branch.get("properties").and_then(Value::as_object);
+    properties.is_none_or(|properties| {
+        properties
+            .iter()
+            .filter_map(|(name, property)| Some((name, property.get("const")?)))
+            .all(|(name, constant)| value.get(name) == Some(constant))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -1670,6 +1747,32 @@ mod tests {
         assert_eq!(
             first_line(&long[..long.len() - 2]),
             Some("é".repeat(DESCRIPTION_CHARACTERS))
+        );
+    }
+
+    #[test]
+    fn a_shared_form_leaves_out_the_secrets_of_its_items_and_blocks() {
+        let secret = json!({ "type": "string", "writeOnly": true });
+        let item = json!({
+            "type": "object",
+            "properties": { "name": { "type": "string" }, "token": secret },
+        });
+        let block = |name: &str, data: Value| json!({ "type": "object", "properties": { "type": { "const": name }, "data": data } });
+        let list = json!({ "anyOf": [{ "type": "array", "items": item }, { "type": "null" }] });
+        let mut value = json!([{ "id": 1, "name": "Staging", "token": "s3cret" }]);
+        leave_out_secrets(&mut value, &list);
+        assert_eq!(value, json!([{ "id": 1, "name": "Staging" }]));
+
+        let open = json!({ "type": "object", "properties": { "token": { "type": "string" } } });
+        let blocks = json!({ "type": "array", "items": { "oneOf": [block("hook", item), block("quote", open)] } });
+        let mut value = json!([
+            { "type": "hook", "data": { "name": "Deploy", "token": "s3cret" } },
+            { "type": "quote", "data": { "token": "of thanks" } },
+        ]);
+        leave_out_secrets(&mut value, &blocks);
+        assert_eq!(
+            value,
+            json!([{ "type": "hook", "data": { "name": "Deploy" } }, { "type": "quote", "data": { "token": "of thanks" } }])
         );
     }
 

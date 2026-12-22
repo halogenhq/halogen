@@ -235,7 +235,7 @@ function isFile(path) {
     return statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
 }
 
-// A page, as `widgets/stats`, `widgets/index`, `widgets` for its index or `shared/glossary`: the file that `language`
+// A page, as `widgets/stats`, `widgets/index`, `widgets` for its index or `reference/glossary`: the file that `language`
 // reads it from, or undefined when the language has no such page.
 export function source(page, language) {
     return [`${page}.${language}.md`, `${page}.md`, `${page}/index.${language}.md`, `${page}/index.md`]

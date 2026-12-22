@@ -96,15 +96,8 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 		}
 	}
 	r.apply(record, written)
-	if tenant, ok := tenantOf(ctx); ok && r.resolved.ownerField != nil {
-		if err := setField(reflect.ValueOf(record).Elem().FieldByIndex(r.resolved.ownerField.Index), tenant.Key); err != nil {
-			return nil, fmt.Errorf("halogen: the %s resource's tenant's column: %w", r.labels.Slug, err)
-		}
-	}
-	if r.relation != nil && r.relation.fill != nil {
-		if err := r.relation.fill(record); err != nil {
-			return nil, fmt.Errorf("halogen: the %s relation manager's foreign key: %w", r.labels.Slug, err)
-		}
+	if err := r.fillOwners(ctx, record); err != nil {
+		return nil, err
 	}
 	// A replaced create may write before it fails.
 	stored.Hold(ctx)
@@ -112,10 +105,7 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 	if err != nil {
 		return nil, err
 	}
-	for column, key := range keys {
-		field, _ := bind.ColumnField(r.model.Type(), column)
-		reflect.ValueOf(record).Elem().FieldByIndex(field.Index).Set(reflect.ValueOf(key))
-	}
+	r.takeKeys(record, keys)
 	if err := r.translate(ctx, record, nil, &written); err != nil {
 		return nil, err
 	}
@@ -189,6 +179,30 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 		Actor:    auth.ID(ctx),
 		Changes:  append(changes, relatedChanges...),
 	})
+}
+
+// fillOwners gives a record to create the tenant and the relation manager's owner that it belongs to.
+func (r *resource) fillOwners(ctx context.Context, record any) error {
+	if tenant, ok := tenantOf(ctx); ok && r.resolved.ownerField != nil {
+		if err := setField(reflect.ValueOf(record).Elem().FieldByIndex(r.resolved.ownerField.Index), tenant.Key); err != nil {
+			return fmt.Errorf("halogen: the %s resource's tenant's column: %w", r.labels.Slug, err)
+		}
+	}
+	if r.relation != nil && r.relation.fill != nil {
+		if err := r.relation.fill(record); err != nil {
+			return fmt.Errorf("halogen: the %s relation manager's foreign key: %w", r.labels.Slug, err)
+		}
+	}
+
+	return nil
+}
+
+// takeKeys sets the foreign keys that record takes from the related values that precede it.
+func (r *resource) takeKeys(record any, keys db.Values) {
+	for column, key := range keys {
+		field, _ := bind.ColumnField(r.model.Type(), column)
+		reflect.ValueOf(record).Elem().FieldByIndex(field.Index).Set(reflect.ValueOf(key))
+	}
 }
 
 // A version, a form that may lock, a related value, a file or a tree's check needs the transaction. A save in
@@ -310,6 +324,9 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 		next := reflect.New(current.Type()).Elem()
 		next.SetInt(current.Int() + 1)
 		values[r.resolved.versionField.Column] = next.Interface()
+		if w.replaced == nil && r.lifecycle.replacedSave == nil {
+			values[r.resolved.versionField.Column] = r.nextVersion(ctx)
+		}
 	}
 	stored.Hold(ctx)
 	keys, err := r.writePreceding(ctx, record, written)
@@ -362,7 +379,7 @@ func (r *resource) save(ctx context.Context, record, before any, values db.Value
 	if err := write(ctx, record, values); err != nil {
 		return err
 	}
-	if err := r.advanceVersion(ctx, record, before, values); err != nil {
+	if err := r.advanceVersion(ctx, record, before); err != nil {
 		return err
 	}
 
@@ -385,7 +402,7 @@ func (r *resource) touch(ctx context.Context, record, before any) error {
 }
 
 // A replaced save that leaves the version where it was would let a save from that version overwrite it.
-func (r *resource) advanceVersion(ctx context.Context, record, before any, values db.Values) error {
+func (r *resource) advanceVersion(ctx context.Context, record, before any) error {
 	if r.resolved.versionField == nil {
 		return nil
 	}
@@ -394,7 +411,12 @@ func (r *resource) advanceVersion(ctx context.Context, record, before any, value
 		return nil
 	}
 
-	return r.model.Update(ctx, record, db.Values{r.resolved.versionField.Column: values[r.resolved.versionField.Column]})
+	return r.model.Update(ctx, record, db.Values{r.resolved.versionField.Column: r.nextVersion(ctx)})
+}
+
+// nextVersion counts from the version that the row holds, which another save may have moved since this one read it.
+func (r *resource) nextVersion(ctx context.Context) db.Expr {
+	return db.Raw(db.From(ctx).Dialect().Quote(r.resolved.versionField.Column) + " + 1")
 }
 
 // A replaced write that keepsTenant refuses has run already, so a transaction undoes it.

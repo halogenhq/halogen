@@ -215,6 +215,10 @@ It runs before Halogen asks the user to verify their email or enter a second fac
 
 In a panel with [tenants](../users/tenancy.md), use :rust[`tenant_middleware`]:go[`TenantMiddleware`] for code that needs the tenant. It runs once Halogen has checked that the user belongs to it.
 
+### Requests of scripts and AI apps
+
+The [HTTP API](../ai-and-api/http-api.md) and the [MCP server](../ai-and-api/mcp-server.md) run none of these middlewares. If a rule should count for them too, put it in a [policy](../users/policies.md).
+
 ### Writing to the session
 
 Some requests are sent by the page itself, such as the ones that refresh a list. They only read the session, and anything you write there is lost. Ask :rust[`is_session_read_only`]:go[`IsSessionReadOnly`] before you write:

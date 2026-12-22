@@ -169,6 +169,8 @@ By default, a store may use the panel without a subscription. To change that, us
 
 A user of a store that hasn't paid goes to the billing page, through a `303` redirect and with a message that says why. A JSON request gets a `402`. The same is true when they save or run an action. The billing page, logout, both profiles and the actions of the tenant menu stay open.
 
+The [HTTP API](../ai-and-api/http-api.md) answers with a `402` too, and a tool of an AI app or the assistant fails with `subscription_required`.
+
 ### Choosing which pages need it
 
 A resource or a page may decide for itself. In this example, :rust[`requires_tenant_subscription = false`]:go[`WithoutTenantSubscription`] keeps the categories open to every store:

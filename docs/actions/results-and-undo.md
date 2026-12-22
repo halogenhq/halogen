@@ -168,7 +168,7 @@ If your action changes fields that are on the resource's form, Halogen can put t
 
 The toast has an **Undo** button. For this action, the form needs both the status and the shipping time, or only one of them comes back.
 
-Only the person who ran the action can undo it. The offer works once and lasts ten minutes, or until the toast closes. After that, the answer is `404`. Anyone else who tries gets a `404` too.
+Only the person who ran the action can undo it. The offer works once and lasts ten minutes, or until the toast closes. If an error stops the restore, they may try again within those ten minutes. After that, the answer is `404`. Anyone else who tries gets a `404` too.
 
 Before it restores anything, Halogen checks that the user may update the record, that the values are still valid and that nobody changed the record since. In a selection, it restores the records it can and counts the others.
 

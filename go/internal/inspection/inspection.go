@@ -13,6 +13,8 @@ import (
 	"strings"
 
 	"go.laravel.com/db"
+
+	"halogenhq.dev/halogen/internal/doctor"
 )
 
 // Large is how many rows a table holds before its list should page
@@ -96,15 +98,15 @@ func (i *Resource) Read(ctx context.Context, table string) error {
 }
 
 // Findings returns the problems of the resource that i inspects.
-func (i Resource) Findings() []string {
+func (i Resource) Findings() []doctor.Finding {
 	name := i.Table
 	if len(i.Columns) == 0 {
-		return []string{fmt.Sprintf("The table `%s` doesn't exist: run its migration.", name)}
+		return []doctor.Finding{doctor.Blocker(fmt.Sprintf("The table `%s` doesn't exist: run its migration.", name))}
 	}
-	var findings []string
+	var findings []doctor.Finding
 	for _, column := range i.ModelColumns {
 		if _, ok := i.column(column); !ok {
-			findings = append(findings, fmt.Sprintf("`%s.%s` is missing, which the model reads.", name, column))
+			findings = append(findings, doctor.Blocker(fmt.Sprintf("`%s.%s` is missing, which the model reads.", name, column)))
 		}
 	}
 	for _, column := range i.Written {
@@ -114,9 +116,9 @@ func (i Resource) Findings() []string {
 		// A NOT NULL column with a default takes it for a nil pointer that
 		// the field's db:",default" leaves out.
 		case slices.Contains(i.Pointers, column) && !stored.Nullable && stored.Default == nil:
-			findings = append(findings, fmt.Sprintf("`%s.%s` is `NOT NULL` with no default, but the model's field is a pointer, so a save without a value fails.", name, column))
+			findings = append(findings, doctor.Advice(fmt.Sprintf("`%s.%s` is `NOT NULL` with no default, but the model's field is a pointer, so a save without a value fails.", name, column)))
 		case !slices.Contains(i.Pointers, column) && !slices.Contains(i.Scanners, column) && stored.Nullable:
-			findings = append(findings, fmt.Sprintf("`%s.%s` allows `NULL`, but the model's field isn't a pointer, so a record with none fails to load.", name, column))
+			findings = append(findings, doctor.Advice(fmt.Sprintf("`%s.%s` allows `NULL`, but the model's field isn't a pointer, so a record with none fails to load.", name, column)))
 		}
 	}
 	for _, column := range i.Unique {
@@ -124,9 +126,9 @@ func (i Resource) Findings() []string {
 			continue
 		}
 		if i.TenantKey != "" {
-			findings = append(findings, fmt.Sprintf("`%s.%s` is unique with no unique index on it alone or on `(%s, %s)`, so two saves at once can both pass the check.", name, column, i.TenantKey, column))
+			findings = append(findings, doctor.Advice(fmt.Sprintf("`%s.%s` is unique with no unique index on it alone or on `(%s, %s)`, so two saves at once can both pass the check.", name, column, i.TenantKey, column)))
 		} else {
-			findings = append(findings, fmt.Sprintf("`%s.%s` is unique with no unique index on it alone, so two saves at once can both pass the check.", name, column))
+			findings = append(findings, doctor.Advice(fmt.Sprintf("`%s.%s` is unique with no unique index on it alone, so two saves at once can both pass the check.", name, column)))
 		}
 	}
 	var keys [][]string
@@ -141,7 +143,7 @@ func (i Resource) Findings() []string {
 	keys = append(keys, i.MorphKeys...)
 	for _, key := range keys {
 		if !i.isLookedUpBy(key) {
-			findings = append(findings, fmt.Sprintf("`%s.%s` is a relation's key with no index, which its relation managers, filters, counts and cascades look up.", name, strings.Join(key, ", ")))
+			findings = append(findings, doctor.Advice(fmt.Sprintf("`%s.%s` is a relation's key with no index, which its relation managers, filters, counts and cascades look up.", name, strings.Join(key, ", "))))
 		}
 	}
 	for _, column := range i.Sorted {
@@ -149,9 +151,9 @@ func (i Resource) Findings() []string {
 			continue
 		}
 		if i.TenantKey != "" {
-			findings = append(findings, fmt.Sprintf("`%s.%s` sorts the list with no index on it after `%s`, so each sort reads the whole table.", name, column, i.TenantKey))
+			findings = append(findings, doctor.Advice(fmt.Sprintf("`%s.%s` sorts the list with no index on it after `%s`, so each sort reads the whole table.", name, column, i.TenantKey)))
 		} else {
-			findings = append(findings, fmt.Sprintf("`%s.%s` sorts the list with no index, so each sort reads the whole table.", name, column))
+			findings = append(findings, doctor.Advice(fmt.Sprintf("`%s.%s` sorts the list with no index, so each sort reads the whole table.", name, column)))
 		}
 	}
 	// A search for a part of a value reads every row whatever the column's
@@ -159,17 +161,17 @@ func (i Resource) Findings() []string {
 	if i.Rows >= Large {
 		// An order that an index holds in part still sorts the rows that tie on what it holds.
 		if i.OrderIndex != "" {
-			findings = append(findings, fmt.Sprintf("`%s` holds %d rows with no index in the list's default order, so each page sorts the rows it matches: index `(%s)`.", name, i.Rows, i.OrderIndex))
+			findings = append(findings, doctor.Advice(fmt.Sprintf("`%s` holds %d rows with no index in the list's default order, so each page sorts the rows it matches: index `(%s)`.", name, i.Rows, i.OrderIndex)))
 		}
 		for _, column := range i.Searched {
-			findings = append(findings, fmt.Sprintf("`%s.%s` is searched in %d rows, each of which a search reads: give it a trigram or full-text index.", name, column, i.Rows))
+			findings = append(findings, doctor.Advice(fmt.Sprintf("`%s.%s` is searched in %d rows, each of which a search reads: give it a trigram or full-text index.", name, column, i.Rows)))
 		}
 		if i.Counted {
-			findings = append(findings, fmt.Sprintf("`%s` holds %d rows, which each page of the list counts: SimplePaginate or CursorPaginate skip the count.", name, i.Rows))
+			findings = append(findings, doctor.Advice(fmt.Sprintf("`%s` holds %d rows, which each page of the list counts: SimplePaginate or CursorPaginate skip the count.", name, i.Rows)))
 		}
 	}
 	if i.WholeRecords {
-		findings = append(findings, "WithoutProjection sends the pages whole records, every column a user may not see included.")
+		findings = append(findings, doctor.Advice("WithoutProjection sends the pages whole records, every column a user may not see included."))
 	}
 
 	return findings

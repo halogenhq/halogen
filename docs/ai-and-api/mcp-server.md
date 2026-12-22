@@ -58,7 +58,7 @@ By default, each user may make 120 calls per minute, and 30 of those may write o
 
 ::include[../../go/examples/shop/docs/integrations/mcp-server/admin/server.go#integrations/mcp-server/4]{meta='title="admin/server.go"'}
 
-An app that calls too often gets the error `rate_limited` and the number of seconds to wait. Asking which tools exist doesn't count.
+An app that calls too often gets the error `rate_limited` and the number of seconds to wait. Asking which tools exist doesn't count. In a panel that needs a [subscription](../users/tenant-domains-and-billing.md#billing), an app gets `subscription_required` for a tenant without one.
 
 There is also a fixed limit of 600 requests per minute for each network, and a request may not be larger than 4 MiB.
 
@@ -119,7 +119,9 @@ If a resource is missing, there are three possible reasons. You closed it to AI,
 
 `create-record` and `update-record` take only the fields to write in `values`. Your form's validation rules check them. If the form requires something an app can't send, such as a file, the app can't create a record. `describe-resources` then gives the reason in `create.unavailable`.
 
-An update must include the `version` the app read. If someone changed the record in between, the app gets the error `stale` with the current values, and nothing is written. For a delete, the version is optional.
+An update must include the `version` the app read. If someone changed the record in between, the app gets the error `stale` with the values in `current` and their version, and nothing is written. The app may compare them and try again. Without the `read` scope, it only gets the version.
+
+For a delete, the version is optional. After a `stale` delete, the app reads the record again to get its version.
 
 ### Running actions
 
@@ -138,7 +140,7 @@ The answer has the action's result in `data` and what happened to each record in
 
 ### Asking before a change that can't be undone [#confirmation]
 
-Before it deletes or unlinks a record, or runs an action that asks for confirmation, the server asks the user. The app shows the question and sends the answer back. This works once and for five minutes. If the user says no, nothing changes and the app gets `cancelled`.
+Before it deletes or unlinks a record, or runs an action that asks for confirmation, the server asks the user. The app shows the question and sends the answer back. The answer works once, within five minutes, and only for the records and versions that the question named. If the user says no, nothing changes and the app gets `cancelled`.
 
 Some apps can open a web page but can't show a question. For those, the server returns the address of a page in your panel, where the user confirms up to 100 records. This only works for something the panel can open by its address, so not for unlinking a record or for an action that no page shows.
 

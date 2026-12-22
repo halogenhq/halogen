@@ -40,7 +40,7 @@ These parts of `panel` are always there:
 
 | Key | Holds |
 |---|---|
-| `path` | Where the panel's URLs start. In a panel with tenants, it includes the tenant. |
+| `path` | Where the panel's URLs start. In a panel with tenants, it includes the tenant. It is empty for a panel at the root of its host. |
 | `brandName` | The name of the panel, for the sidebar and the page titles. |
 | `loginField` | The attribute that a user logs in with, such as `email`. |
 | `locale`, `catalogUrl` | The language of the text, and the file with its [messages](catalog-and-icons.md). |

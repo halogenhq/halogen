@@ -54,14 +54,18 @@ type toolReply struct {
 // the write's label with the keys of the records that it writes, whether it destroys them and whether what it writes can
 // be put back, by its step's Undo or from the trash.
 type proposal struct {
-	message, page, label  string
-	keys                  []string
+	message, page, label string
+	keys                 []string
+	// shown are the route keys of keys, where a link's keys are the model's.
+	shown                 []string
 	destructive, undoable bool
 	// version is the record's that the write takes, which an approval checks.
 	version string
 	input   []schema.ProposalInput
 	// resource is the slug of the resource whose records keys names, where it isn't the call's, as a relation's.
 	resource string
+	// place says whose relation the records are linked to or unlinked from, after their names.
+	place string
 }
 
 // answered is the reply of a tool that did what it was asked.
@@ -442,7 +446,7 @@ func (b *toolbox) target(r *web.Request, slug string, parent *recordKey, kind bi
 		err = decidedOn(decided, slug)
 	}
 
-	return exposed{panel: b.panel, resource: res, at: bind.InterfaceAI}, err
+	return exposed{panel: b.panel, resource: res, at: bind.InterfaceAI, caller: b.caller}, err
 }
 
 // toolReach is what the caller reaches of a resource: the tools that apply to it, its actions and the relations whose

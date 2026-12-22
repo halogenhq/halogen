@@ -181,6 +181,10 @@ Run `laravel migrate`, then add the bell to the panel using :rust[`database_noti
 
 Halogen uses the bell too. It tells users when an import, a [queued export](../resources/exporting.md), an Excel export or a queued action is done, and when a colleague [mentions them](collaboration.md#discussions). A panel with one of these features needs the bell, and the application doesn't start without it.
 
+:::go
+A store holds the messages of one type of user. If two panels have different user types, give each a store with its own table. A panel that shares the store of another type has no bell and stores no messages.
+:::
+
 ### Sending to a user
 
 The :rust[`send_to_database`]:go[`SendToDatabase`] method stores the notification for one user at once:

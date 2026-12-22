@@ -16,10 +16,11 @@ use crate::events::{
     ImportStarted, LoggedIn, LoggedOut, Origin, PageActionRan, PageSaved, PanelActionRan, PasswordReset, RecordCreated,
     RecordDeleted, RecordUpdated, ResourceActionRan,
 };
-use crate::panel::AnyPanel;
+use crate::panel::{AnyPanel, RowsPlace};
 
 struct Log<U> {
     path: String,
+    place: RowsPlace,
     name: String,
     store: Arc<dyn UserActivity<U>>,
     without: BTreeSet<String>,
@@ -42,6 +43,7 @@ pub(crate) fn listen<U: 'static>(
 ) {
     let log = Arc::new(Log {
         path: panel.path.to_string(),
+        place: panel.rows_place(),
         name: panel.name(),
         store,
         without,
@@ -61,7 +63,7 @@ pub(crate) fn listen<U: 'static>(
                         let activity = NewActivity {
                             user: $e.actor.clone(),
                             origin: $e.origin.clone(),
-                            panel: $e.panel.clone(),
+                            panel: log.place.key().to_owned(),
                             resource: Some($e.resource.clone()),
                             record_key: Some(key_text(&$e.key)),
                             event: $name,
@@ -97,7 +99,7 @@ pub(crate) fn listen<U: 'static>(
                         let activity = NewActivity {
                             user: $e.actor.clone(),
                             origin: $e.origin.clone(),
-                            panel: $e.panel.clone(),
+                            panel: log.place.key().to_owned(),
                             resource,
                             record_key: None,
                             event: $name,
@@ -132,7 +134,7 @@ pub(crate) fn listen<U: 'static>(
                         let activity = NewActivity {
                             user: $e.actor.clone(),
                             origin: $origin,
-                            panel: $e.panel.clone(),
+                            panel: log.place.key().to_owned(),
                             resource,
                             record_key: None,
                             event: $name.to_owned(),

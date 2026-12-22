@@ -57,7 +57,9 @@ The user logs in to the panel as usual. A page then names the app, shows its add
 - limit it to some resources
 - limit it to some tenants, in a panel that has them
 
-If they choose **Allow**, the app gets access. If the app asks for more later, the page asks again. If the user takes a tenant away at that point, the tokens the app had before stop working.
+If they choose **Allow**, the app gets access. Halogen asks them to confirm their password first, unless they [confirmed it recently](../users/profile.md#password-confirmation). A user who is [impersonating a colleague](../users/impersonation.md) gets a `403`, so they can't connect an app for them.
+
+If the app asks for more later, the page asks again. If the user takes a tenant away at that point, the tokens the app had before stop working.
 
 Each app appears under **Connected clients** on the user's [profile page](access-tokens.md#let-users-create-tokens). **Revoke** disconnects it from the MCP server and the HTTP API at once.
 

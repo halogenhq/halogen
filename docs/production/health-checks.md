@@ -134,7 +134,15 @@ Laravel answers `/up` as soon as the application runs. If your load balancer sho
 
 ::include[../../go/examples/shop/docs/test-and-deploy/doctor/admin/panel.go#test-and-deploy/doctor/18]{meta='title="admin/panel.go"'}
 
-`GET /admin/ready` checks this panel alone, and it doesn't look for security problems in plugins. It answers `204` when they find nothing and `503` when they do. :rust[It also answers `503` during [maintenance](deployment.md#pausing-the-panel). ]Nobody has to log in, and the answer doesn't say what is wrong. Run the command to see that.
+`GET /admin/ready` checks this panel alone. Nobody has to log in, and the answer has no body:
+
+| Status | When |
+|---|---|
+| `503` | A table or a column that the panel reads is missing, or the panel can't write to its private disk. |
+| `500` | Halogen can't look into the database. |
+| `204` | Everything else. |
+
+:rust[The route also answers `503` during [maintenance](deployment.md#pausing-the-panel). ]Other findings, such as a missing index, are advice and never change the status. Run the command to read them. With `--strict`, it fails on advice too.
 
 The checks count rows and write a file, so the route accepts six requests a minute. Ask it during a release, and use `/up` for a check every few seconds.
 

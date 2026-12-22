@@ -273,10 +273,22 @@ func TestPanelsOnTwoHostsShareAPathAndNameTheirHost(t *testing.T) {
 		t.Errorf("the staff's login is at %s", got)
 	}
 	guest := client.NewBrowser().WithoutRedirects()
-	guest.Get("http://admin.example.com/login").AssertOK().AssertProp("panel.path", "/")
+	guest.Get("http://admin.example.com/login").AssertOK().AssertProp("panel.path", "")
 	guest.Get("http://readers.example.com/login").AssertOK().AssertProp("panel.loginUrl", "http://readers.example.com/login")
 	guest.Get("http://readers.example.com/").AssertRedirect("http://readers.example.com/login")
 	guest.Get("/login").AssertNotFound()
+}
+
+func TestAPanelAtARootResetsAPasswordOnItsOwnHost(t *testing.T) {
+	renderer := halogentest.NewFixtureRenderer()
+	panel := halogen.NewPanel("desk", readers).Renderer(renderer).Path("/").Domain("desk.example.com").PasswordReset().ContentSecurityPolicyReportToPanel()
+	guest := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).NewBrowser().WithoutRedirects()
+
+	login := guest.Get("http://desk.example.com/login").AssertOK().AssertProp("requestPasswordResetUrl", "http://desk.example.com/forgot-password")
+	if policy := login.Header.Get("Content-Security-Policy"); !strings.Contains(policy, "http://desk.example.com/csp-reports") {
+		t.Errorf("the policy reports elsewhere: %s", policy)
+	}
+	guest.Get("http://desk.example.com/forgot-password").AssertOK().AssertProp("url", "http://desk.example.com/forgot-password")
 }
 
 func TestAPanelOnAHostOfItsOwnLinksItsPagesThereFromAnyHost(t *testing.T) {

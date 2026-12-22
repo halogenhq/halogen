@@ -62,7 +62,7 @@ All channels are private or presence channels. The protocol adds `private-` to t
 | `halogen.{panel}.{page}` | Changes to the discussion of a page. |
 | `presence-halogen.{panel}.{resource}.{key}` | Who has the record open, and which field they are in. |
 | `halogen-navigation.{panel}` | Changes to the counts in the menu. |
-| `halogen-user.{key}` | Notifications and queued actions of one user. |
+| `halogen-user.{key}`, `halogen-user.{type}.{key}` | Notifications and queued actions of one user. |
 | `halogen-collaboration.{panel}.{resource}.{key}.{field}` | A text that several people edit. |
 
 For a panel at `/admin`, the list of orders listens to `halogen.admin.orders`. The order with the ID 42 has `halogen.admin.orders.42`. This is its primary key, even if the URL shows its number.
@@ -75,8 +75,13 @@ A few characters can't be in a channel's name, so the parts change a little:
 - If the panel has a domain, the domain comes first, followed by a semicolon.
 - Under a tenant, `{panel}` ends with a dot and the tenant.
 - A slash inside a path or a slug becomes a semicolon.
+- `{type}` is only there when the application's panels have several user types, as in `halogen-user.customer.1`. If two types have the same name, a hash follows it.
 
 A record whose primary key has a dot, or another character that a channel can't have, has no channel of its own. Its list still hears about it.
+
+### Joining a channel
+
+The server checks who may join when the browser joins. Events then arrive until the connection closes. They carry keys and not the records, and each reload follows the policy of that moment.
 
 ### Your application's own events
 

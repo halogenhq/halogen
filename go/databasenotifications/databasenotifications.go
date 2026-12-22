@@ -28,6 +28,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"time"
 
 	laravel "go.laravel.com"
@@ -54,7 +55,9 @@ type Notifications struct {
 }
 
 // New returns the notifications kept in table, which each panel that shows them
-// takes with DatabaseNotifications.
+// takes with DatabaseNotifications. It keeps those of one type of user: the
+// bell is off in a panel whose users are of another type than those of the
+// first panel that takes the store, and nothing is stored for them.
 func New(table string) *Notifications {
 	return &Notifications{table: table}
 }
@@ -69,7 +72,14 @@ func (n *Notifications) Register(app *laravel.Registrar) error {
 	if err := registry.For(app).Keep("the application's Packages", n); err != nil {
 		return err
 	}
-	app.NotificationChannels(notification.NewChannel(Channel, route, n.Store))
+	panels := registry.For(app)
+	app.NotificationChannels(notification.NewChannel(Channel, func(user auth.Authenticatable) string {
+		// The row would show to the user of another type who has the key.
+		if !panels.Notifies(*n, reflect.TypeOf(user)) {
+			return ""
+		}
+		return user.AuthIdentifier()
+	}, n.Store))
 
 	return nil
 }
@@ -92,10 +102,6 @@ func (m Message) Validate() error {
 	}
 
 	return nil
-}
-
-func route(user auth.Authenticatable) string {
-	return user.AuthIdentifier()
 }
 
 // Store keeps message in the notifications of the user whose key is user,
