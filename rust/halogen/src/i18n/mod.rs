@@ -501,6 +501,19 @@ pub(crate) fn share_attributes(translator: &Translator, locale: &str) {
     }
 }
 
+/// Runs `work` with the panel's attribute map in `locale`, which the next panel that a command reads doesn't get.
+pub(crate) fn with_attributes<T>(translator: &Translator, locale: &str, work: impl FnOnce() -> T) -> T {
+    share_attributes(translator, locale);
+    let done = work();
+    let language = locale.split('-').next().unwrap_or(locale);
+    for tag in [locale, language, FALLBACK] {
+        for (name, _) in translator.attributes(tag) {
+            laravel::context::forget_hidden(&format!("{ATTRIBUTES}{tag}.{name}"));
+        }
+    }
+    done
+}
+
 /// What the panel's catalogs call the column `name` in `locale` or its language, Laravel's
 /// `validation.attributes.<name>`, with its first letter in upper case, if they call it anything.
 pub(crate) fn attribute_label(locale: &str, name: &str) -> Option<String> {
@@ -551,6 +564,22 @@ pub(crate) mod tests {
         let mut labelled = Field::new("first_name", false);
         labelled.set_label("Given name".into());
         assert_eq!(labelled.label(), "Given name", "a label of the field's own wins");
+    }
+
+    #[laravel::test(app = localized)]
+    fn a_column_that_the_attribute_map_words_has_a_translation(_app: laravel::Application) {
+        let mut translator = Translator::default();
+        translator
+            .add("vi", r#"{ "validation.attributes.stage": "giai đoạn" }"#)
+            .expect("the attribute map is a panel's message");
+        let stage = Field::new("stage", false);
+        let missing = || in_locale("vi", || untranslated(|| drop(stage.label())));
+        assert!(with_attributes(&translator, "vi", missing).is_empty());
+        assert_eq!(
+            missing().into_iter().collect::<Vec<_>>(),
+            ["Stage"],
+            "another panel's map doesn't count"
+        );
     }
 
     fn messages(translator: &Translator, locale: &str) -> BTreeMap<String, String> {

@@ -323,7 +323,8 @@ impl<U: PanelUser> AnyPanel<U> {
             .filter(|locale| *locale != i18n::FALLBACK)
             .map(|locale| {
                 let kept = i18n::written(locale);
-                let words = i18n::in_locale(locale, || i18n::untranslated(|| self.read_labels()));
+                let read = || i18n::in_locale(locale, || i18n::untranslated(|| self.read_labels()));
+                let words = i18n::with_attributes(translator, locale, read);
                 let words = words.into_iter().filter(|words| !kept.contains(words)).collect();
                 (locale.to_owned(), words)
             })
