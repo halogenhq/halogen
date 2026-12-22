@@ -2,7 +2,7 @@ use halogen::action::{ActionGroup, Actions, ClientAction, DeleteAction, EditActi
 use halogen::form::{ColorPicker, Derive, Form, IconPicker, RuleKind, Select, TextInput};
 use halogen::table::{ColorColumn, IconColumn, SortDirection, SparklineColumn, Table, TextColumn};
 use halogen::widgets::Interval;
-use halogen::{Icon, ResourcePage, SubNavigation};
+use halogen::{Icon, SubNavigation};
 
 use crate::admin::navigation::Desk;
 use crate::admin::relation_managers::SectionCommentsRelationManager;
@@ -105,8 +105,7 @@ impl halogen::ResourceHooks for CategoryResource {
                         .label("Comments")
                         .icon(Icon::MessageSquare)
                         .url_with(|category: &Category| {
-                            let section = CategoryResource::url(ResourcePage::View(&category.slug)).ok()?;
-                            Some(format!("{section}/comments"))
+                            CategoryResource::relation_url::<SectionCommentsRelationManager>(&category.slug).ok()
                         }),
                 )
                 .add::<EditAction>()
