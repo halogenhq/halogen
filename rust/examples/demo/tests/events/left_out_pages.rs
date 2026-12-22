@@ -84,7 +84,7 @@ async fn a_resource_without_a_view_page_keeps_its_edit_page(app: Application) ->
         .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
-    assert_eq!(Meetup::where_eq(Meetup::title, "Go Hanoi").count().await?, 0);
+    assert_eq!(Meetup::query().filter(Meetup::title.eq("Go Hanoi")).count().await?, 0);
     app.get(base)
         .acting_as_past_challenge(&editor)
         .await
