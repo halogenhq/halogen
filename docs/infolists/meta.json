@@ -8,6 +8,7 @@
     "icon-entry",
     "image-entry",
     "color-and-progress-entries",
+    "sparkline-entry",
     "code-and-key-value-entries",
     "repeatable-entry"
   ]

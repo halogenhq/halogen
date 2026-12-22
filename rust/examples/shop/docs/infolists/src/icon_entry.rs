@@ -113,6 +113,18 @@ pub mod size {
     }
 }
 
+pub mod stored {
+    use crate::models::*;
+    use halogen::entries::*;
+    pub fn infolist(infolist: Infolist<Category>) -> Infolist<Category> {
+        infolist.components((
+            //#region infolists/icon-entry/stored
+            IconEntry::new(Category::icon),
+            //#endregion infolists/icon-entry/stored
+        ))
+    }
+}
+
 pub mod wrap {
     use crate::models::*;
     use halogen::entries::*;

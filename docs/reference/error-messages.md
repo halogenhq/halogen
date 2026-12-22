@@ -457,8 +457,12 @@ One mistake has no message. If your panel has no home dashboard, it starts but s
 | `isn't one of its tabs` | Give :rust[`default_tab`]:go[`DefaultTab`] the name of a tab that exists. |
 | `writes through the form's field` | Add a field for this column to the form, since an editable column uses its rules. |
 | `no page may hold more` | Choose smaller pages, or raise :rust[`max_selectable_records`]:go[`MaxSelectableRecords`]. |
-| `relates several records` | Choose a relationship that leads to one record. |
-| `only one nested under a parent record` | Add a resource for that model that isn't nested, or write the link yourself. |
+| `relates several records` | Link or peek through a relationship that leads to one record. |
+| `only one nested under a parent record` | Add a resource for that model that isn't nested. For a link, you may also write it yourself. |
+| `can't peek at the related record` … `with an infolist` | Add an infolist to the resource of the related model. |
+| `has no entry of` | Choose the entries of :rust[`peek_with`]:go[`PeekFunc`] from the infolist of the related resource. |
+| `chooses no entry` | Choose an entry, or use :rust[`peek`]:go[`Peek`] to show them all. |
+| `chooses entries of` | Choose the entries on the model that the column relates to. |
 | `counts no records` | Remove :rust[`count_limit`]:go[`CountLimit`]. This table doesn't count its records. |
 
 :::rust

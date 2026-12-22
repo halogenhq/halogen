@@ -118,6 +118,8 @@ import (
 	wideorders "shop/docs/resources/pages/width"
 	softdeletes "shop/docs/resources/soft-deletes/admin"
 	deletedproducts "shop/docs/resources/soft-deletes/trashed-filter/admin"
+	board "shop/docs/tables/board/admin"
+	calendar "shop/docs/tables/calendar/admin"
 	columnbasics "shop/docs/tables/column-basics/admin"
 	clientside "shop/docs/tables/custom-data/client-side/admin"
 	editablecells "shop/docs/tables/editable-cells/admin"
@@ -303,7 +305,9 @@ var scenes = map[string]func() resource{
 	"forms/slider/1":                                        customer(slider.DiscountForm),
 	"forms/slider/3":                                        customer(slider.DiscountRangeForm),
 	"forms/slider/4":                                        product(slider.StockLevelsForm),
-	"forms/slider/icon-picker-1":                            func() resource { return iconpicker.Categories() },
+	"forms/icon-picker/1":                                   category(iconpicker.ShelfIconForm),
+	"forms/icon-picker/only":                                category(iconpicker.GadgetIconForm),
+	"forms/icon-picker/default":                             category(iconpicker.PackageIconForm),
 	"forms/slider/color-picker-1":                           category(colorpicker.AccentForm),
 	"forms/slider/color-picker-3":                           category(colorpicker.OklchAccentForm),
 	"forms/slider/color-picker-alpha":                       category(colorpicker.TranslucentAccentForm),
@@ -525,7 +529,12 @@ var scenes = map[string]func() resource{
 	"infolists/image-entry/wrap":                                productInfolist(iconentry.WrappedPhotosInfolist),
 	"infolists/icon-entry/color-entry-1":                        productInfolist(iconentry.ColorsInfolist),
 	"infolists/color-and-progress-entries/copyable":             productInfolist(iconentry.CopyableColorsInfolist),
-	"infolists/icon-entry/sparkline-entry-1":                    customerInfolist(iconentry.OrdersPerMonthInfolist),
+	"infolists/icon-entry/stored":                               categoryInfolist(iconentry.ShelfIconInfolist),
+	"infolists/sparkline-entry/1":                               customerInfolist(iconentry.OrdersPerMonthInfolist),
+	"infolists/sparkline-entry/days":                            customerInfolist(iconentry.OrdersPerDayInfolist),
+	"infolists/sparkline-entry/sum":                             customerInfolist(iconentry.SpentPerMonthInfolist),
+	"infolists/sparkline-entry/color":                           customerInfolist(iconentry.GreenOrdersInfolist),
+	"infolists/sparkline-entry/loaded":                          productInfolist(iconentry.VisitsInfolist),
 	"infolists/icon-entry/progress-entry-1":                     productInfolist(iconentry.StockInfolist),
 	"infolists/icon-entry/progress-entry-3":                     productInfolist(iconentry.CostInfolist),
 	"infolists/icon-entry/progress-entry-4":                     productInfolist(iconentry.KeptStockInfolist),
@@ -595,7 +604,20 @@ var scenes = map[string]func() resource{
 	"tables/icon-column/icon-only":                              productTable(iconcolumn.IconsOnlyTable),
 	"tables/icon-column/11":                                     orderTable(iconcolumn.NotedTable),
 	"tables/icon-column/12":                                     orderTable(iconcolumn.OverdueTable),
-	"tables/icon-column/sparkline-column-1":                     customerTable(progresscolumn.OrdersPerMonthTable),
+	"tables/sparkline-column/1":                                 customerTable(progresscolumn.OrdersPerMonthTable),
+	"tables/sparkline-column/weeks":                             customerTable(progresscolumn.OrdersPerWeekTable),
+	"tables/sparkline-column/sum":                               customerTable(progresscolumn.SpentPerMonthTable),
+	"tables/sparkline-column/color":                             customerTable(progresscolumn.GreenOrdersTable),
+	"tables/sparkline-column/loaded":                            productTable(progresscolumn.ViewsTable),
+	"tables/board/1":                                            func() resource { return orders().Form(board.OrderForm).Table(board.OrdersTable) },
+	"tables/board/columns":                                      func() resource { return orders().Form(board.OrderForm).Table(board.OpenOrdersTable) },
+	"tables/board/colors":                                       func() resource { return orders().Form(board.OrderForm).Table(board.ColoredOrdersTable) },
+	"tables/board/icons":                                        func() resource { return orders().Form(board.OrderForm).Table(board.PicturedOrdersTable) },
+	"tables/board/relationship":                                 func() resource { return products().Form(boardForm).Table(board.ProductsTable) },
+	"tables/calendar/1":                                         func() resource { return products().Form(calendar.ProductForm).Table(calendar.ProductsTable) },
+	"tables/calendar/end":                                       func() resource { return products().Form(calendar.ProductForm).Table(calendar.SalesTable) },
+	"tables/calendar/title":                                     func() resource { return products().Form(calendar.ProductForm).Table(calendar.SalesBySKUTable) },
+	"tables/calendar/default-view":                              func() resource { return orders().Form(placedForm).Table(calendar.OrdersByWeekTable) },
 	"tables/icon-column/progress-column-3":                      productTable(progresscolumn.SaleTable),
 	"tables/icon-column/progress-column-4":                      productTable(progresscolumn.KeptStockTable),
 	"tables/icon-column/progress-column-6":                      productTable(progresscolumn.CostWarningTable),
@@ -637,6 +659,7 @@ var scenes = map[string]func() resource{
 	"tables/icon-column/9":                                      productTable(iconcolumn.AmberCheckTable),
 	"tables/icon-column/10":                                     productTable(iconcolumn.RedCrossTable),
 	"tables/icon-column/14":                                     orderTable(iconcolumn.SortableStatusTable),
+	"tables/icon-column/stored":                                 categoryTable(iconcolumn.ShelfIconsTable),
 	"tables/icon-column/15":                                     func() resource { return iconcolumn.Customers() },
 	"tables/icon-column/16":                                     customerTable(iconcolumn.ViaTable),
 	"tables/icon-column/17":                                     customerTable(iconcolumn.OrderedTable),
@@ -1110,6 +1133,7 @@ func registered() []string {
 		slices.Collect(maps.Keys(accountActionScenes)),
 		slices.Collect(maps.Keys(relatedScenes)),
 		slices.Collect(maps.Keys(guideScenes)),
+		[]string{calendarWidget},
 	)
 }
 
@@ -1158,17 +1182,38 @@ func read(t *testing.T, path string, value any) {
 	}
 }
 
+func categories() *Resource[models.Category] {
+	return panels.NewResource[models.Category]().
+		Policy(Policy[models.Category]{
+			ViewAny: policies.ViewAnyCategories,
+			Create:  policies.CreateCategory,
+			Update:  policies.UpdateCategory,
+			Delete:  policies.DeleteCategory,
+		})
+}
+
 func category(build func(c *models.Category) *form.Form) func() resource {
 	return func() resource {
-		return panels.NewResource[models.Category]().
-			Policy(Policy[models.Category]{
-				ViewAny: policies.ViewAnyCategories,
-				Create:  policies.CreateCategory,
-				Update:  policies.UpdateCategory,
-				Delete:  policies.DeleteCategory,
-			}).
+		return categories().
 			Form(build).
 			Table(func(c *models.Category) *table.Table { return table.New(table.NewTextColumn(&c.Name)) })
+	}
+}
+
+func categoryInfolist(build func(c *models.Category) *entries.Infolist) func() resource {
+	return func() resource {
+		return categories().
+			Form(func(c *models.Category) *form.Form { return form.New(form.NewTextInput(&c.Name)) }).
+			Table(func(c *models.Category) *table.Table { return table.New(table.NewTextColumn(&c.Name)) }).
+			Infolist(build)
+	}
+}
+
+func categoryTable(build func(c *models.Category) *table.Table) func() resource {
+	return func() resource {
+		return categories().
+			Form(func(c *models.Category) *form.Form { return form.New(form.NewTextInput(&c.Name)) }).
+			Table(build)
 	}
 }
 
@@ -1322,6 +1367,16 @@ func productToolbar(actions ...action.Item) func() resource {
 			RecordActions().
 			ToolbarActions(actions...)
 	}
+}
+
+// A board writes the category through the form's field.
+func boardForm(p *models.Product) *form.Form {
+	return form.New(form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name"))
+}
+
+// A calendar whose orders move writes their date through the form's field.
+func placedForm(o *models.Order) *form.Form {
+	return form.New(form.NewDateTimePicker(&o.PlacedAt))
 }
 
 func productTable(build func(p *models.Product) *table.Table) func() resource {

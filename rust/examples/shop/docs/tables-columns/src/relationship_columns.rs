@@ -55,6 +55,39 @@ pub mod textcolumnrelationship {
     }
 }
 
+pub mod peek {
+    use crate::models::*;
+    use halogen::table::*;
+    pub fn table(table: Table<Order>) -> Table<Order> {
+        table.columns((
+            //#region tables/relationship-columns/peek
+            TextColumn::relationship(Order::customer, Customer::name)
+                .label("Customer")
+                .peek(),
+            //#endregion tables/relationship-columns/peek
+        ))
+    }
+}
+
+pub mod peek_with {
+    use crate::models::*;
+    use halogen::table::*;
+    pub fn table(table: Table<Order>) -> Table<Order> {
+        table.columns((
+            //#region tables/relationship-columns/peek-with
+            TextColumn::relationship(Order::customer, Customer::name)
+                .label("Customer")
+                .peek_with(|customer| {
+                    customer
+                        .entry(Customer::email)
+                        .entry(Customer::phone)
+                        .entry(Customer::country)
+                }),
+            //#endregion tables/relationship-columns/peek-with
+        ))
+    }
+}
+
 pub mod related_list {
     use halogen::form::Form;
     use halogen::table::*;

@@ -281,3 +281,14 @@ func CustomerCardInfolist(o *models.Order) *entries.Infolist {
 		//#endregion infolists/text-entry/peek
 	)
 }
+
+// CustomerContactInfolist opens the customer's email and phone alone.
+func CustomerContactInfolist(o *models.Order) *entries.Infolist {
+	return entries.New(
+		//#region infolists/text-entry/peek-with
+		entries.NewRelationshipTextEntry(&o.Customer, "name").
+			Label("Customer").
+			PeekFunc(func(c *models.Customer) *entries.Peek { return entries.NewPeek(&c.Email, &c.Phone) }),
+		//#endregion infolists/text-entry/peek-with
+	)
+}

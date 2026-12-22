@@ -21,6 +21,7 @@
     "image-column",
     "color-column",
     "progress-column",
+    "sparkline-column",
     "relationship-columns",
     "editable-columns"
   ]

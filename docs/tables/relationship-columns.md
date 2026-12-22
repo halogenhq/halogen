@@ -49,6 +49,31 @@ If a record has many related records, the column shows a value from each. You ma
 
 The [text column](text-column.md) page shows the other ways to display a list.
 
+### Peeking at the related record
+
+While your team packs an order, they may need the customer's phone number. The :rust[`peek`]:go[`Peek`] method shows more of the related record in a small card, so nobody has to leave the list:
+
+::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/peek]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/tables/relationship-columns/admin/peeks.go#tables/relationship-columns/peek]{meta='title="admin/orders.go"'}
+
+The name has a dotted line below it. The card opens when the user rests the pointer on the name, focuses it or presses it. If the name is also a link, a button beside it opens the card.
+
+The card shows the [infolist](../infolists/index.md) of the customer's resource, so that resource needs one. It leaves out the sections that [load later](../infolists/entries.md#loading-a-section-later). The user only gets a card if they may view the customer.
+
+To show only a few values, choose them with the :rust[`peek_with`]:go[`PeekFunc`] method. They appear in the order you name them:
+
+::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/peek-with]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/tables/relationship-columns/admin/peeks.go#tables/relationship-columns/peek-with]{meta='title="admin/orders.go"'}
+
+Each value must be an entry of the infolist, and the card uses the label and the format it has there. For an entry that isn't a field of the customer, use :rust[`relationship` or `named`]:go[`Relationship` or `Named`]:
+
+- :rust[`relationship`]:go[`Relationship`] takes a relationship and a related column.
+- :rust[`named`]:go[`Named`] takes the name of a computed entry or a count, such as `orders_count`.
+
+A peek needs a relationship that leads to one record. You may also use it on an [entry](../infolists/text-entry.md).
+
 ## Counting related records
 
 To count related records, use :rust[`TextColumn::count`]:go[`table.NewCountTextColumn`]. A record without any shows 0:
@@ -163,6 +188,7 @@ The methods you may use on a [text column](text-column.md) and on [every column]
 | Option | Rust | Go | Does |
 |---|---|---|---|
 | Related value | `TextColumn::relationship` | `NewRelationshipTextColumn` | Show a column of the related records. |
+| Card | `peek`, `peek_with` | `Peek`, `PeekFunc` | Show more of the related record in a card. |
 | Count | `TextColumn::count` | `NewCountTextColumn` | Count the related records. |
 | Existence | `TextColumn::exists`, `IconColumn::exists` | `NewExistsTextColumn`, `NewExistsIconColumn` | Show whether there are any related records. |
 | Sum | `TextColumn::sum` | `NewSumTextColumn` | Add up a related column. |

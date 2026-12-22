@@ -339,3 +339,16 @@ pub mod icon_only {
         ))
     }
 }
+
+pub mod stored {
+    use crate::models::*;
+    use halogen::table::*;
+    pub fn table(table: Table<Category>) -> Table<Category> {
+        table.columns((
+            //#region tables/icon-column/stored
+            IconColumn::new(Category::icon),
+            TextColumn::new(Category::name),
+            //#endregion tables/icon-column/stored
+        ))
+    }
+}

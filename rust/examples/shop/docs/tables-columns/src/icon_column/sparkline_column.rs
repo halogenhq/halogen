@@ -1,4 +1,4 @@
-//! The samples of docs/tables/icon-column.md.
+//! The samples of docs/tables/sparkline-column.md.
 
 pub mod trend {
     use halogen::form::Form;
@@ -12,7 +12,7 @@ pub mod trend {
             form
         }
 
-        //#region tables/icon-column/sparkline-column-1
+        //#region tables/sparkline-column/1
         fn table(table: Table<Customer>) -> Table<Customer> {
             use halogen::table::SparklineColumn;
             use halogen::widgets::Interval;
@@ -25,13 +25,13 @@ pub mod trend {
                     .label("Orders per month"),
             ))
         }
-        //#endregion tables/icon-column/sparkline-column-1
+        //#endregion tables/sparkline-column/1
     }
 }
 
-pub mod sum {
+pub mod weeks {
     use halogen::form::Form;
-    use halogen::table::{SparklineColumn, Table};
+    use halogen::table::{SparklineColumn, Table, TextColumn};
     use halogen::widgets::Interval;
 
     use crate::models::{Customer, CustomerPolicy, Order};
@@ -44,35 +44,102 @@ pub mod sum {
 
         fn table(table: Table<Customer>) -> Table<Customer> {
             table.columns((
-                //#region tables/icon-column/sparkline-column-2
+                TextColumn::new(Customer::name),
+                //#region tables/sparkline-column/weeks
+                SparklineColumn::trend(Customer::orders, Order::placed_at)
+                    .per(Interval::Week)
+                    .last(8)
+                    .label("Orders per week"),
+                //#endregion tables/sparkline-column/weeks
+            ))
+        }
+    }
+}
+
+pub mod sum {
+    use halogen::form::Form;
+    use halogen::table::{SparklineColumn, Table, TextColumn};
+    use halogen::widgets::Interval;
+
+    use crate::models::{Customer, CustomerPolicy, Order};
+
+    #[halogen::resource(model = Customer, policy = CustomerPolicy)]
+    impl halogen::ResourceHooks for CustomerResource {
+        fn form(form: Form<Customer>) -> Form<Customer> {
+            form
+        }
+
+        fn table(table: Table<Customer>) -> Table<Customer> {
+            table.columns((
+                TextColumn::new(Customer::name),
+                //#region tables/sparkline-column/sum
                 SparklineColumn::trend(Customer::orders, Order::placed_at)
                     .sum(Order::total)
                     .per(Interval::Month)
                     .last(12)
                     .label("Spent per month"),
-                //#endregion tables/icon-column/sparkline-column-2
+                //#endregion tables/sparkline-column/sum
+            ))
+        }
+    }
+}
+
+pub mod color {
+    use halogen::form::Form;
+    use halogen::table::{SparklineColumn, Table, TextColumn};
+    use halogen::widgets::Interval;
+
+    use crate::models::{Customer, CustomerPolicy, Order};
+
+    #[halogen::resource(model = Customer, policy = CustomerPolicy)]
+    impl halogen::ResourceHooks for CustomerResource {
+        fn form(form: Form<Customer>) -> Form<Customer> {
+            form
+        }
+
+        fn table(table: Table<Customer>) -> Table<Customer> {
+            use halogen::Color;
+
+            table.columns((
+                TextColumn::new(Customer::name),
+                //#region tables/sparkline-column/color
+                SparklineColumn::trend(Customer::orders, Order::placed_at)
+                    .color(Color::Success)
+                    .per(Interval::Month)
+                    .last(12)
+                    .label("Orders per month"),
+                //#endregion tables/sparkline-column/color
             ))
         }
     }
 }
 
 pub mod loaded {
+    //#region tables/sparkline-column/loaded
     use std::collections::HashMap;
 
-    use halogen::table::{SparklineColumn, Table};
+    use halogen::table::{SparklineColumn, Table, TextColumn};
+    use laravel::http::client;
 
     use crate::models::Product;
 
-    async fn daily_views(products: Vec<i64>) -> laravel::Result<HashMap<i64, Vec<f64>>> {
-        Ok(products.into_iter().map(|id| (id, vec![0.0; 30])).collect())
-    }
-
     pub fn table(table: Table<Product>) -> Table<Product> {
         table.columns((
-            //#region tables/icon-column/sparkline-column-3
+            TextColumn::new(Product::name),
             SparklineColumn::loaded("views", |product: &Product| product.id, daily_views)
                 .placeholder("No visits yet"),
-            //#endregion tables/icon-column/sparkline-column-3
         ))
     }
+
+    /// Asks the analytics service for the daily visits of `products`, in one request, and
+    /// returns its answers by key.
+    async fn daily_views(products: Vec<i64>) -> laravel::Result<HashMap<i64, Vec<f64>>> {
+        let views = client::post("https://api.analytics.example/daily-views")
+            .json(products)
+            .ensure_successful()
+            .await?
+            .json()?;
+        Ok(views)
+    }
+    //#endregion tables/sparkline-column/loaded
 }

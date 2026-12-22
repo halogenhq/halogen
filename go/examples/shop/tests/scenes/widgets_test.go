@@ -23,6 +23,8 @@ import (
 	shopwidgets "shop/admin/widgets"
 	"shop/database/factories"
 	plugins "shop/docs/extending/build-a-plugin/widgets"
+	calendar "shop/docs/tables/calendar/admin"
+	calendarwidgets "shop/docs/tables/calendar/widgets"
 	charts "shop/docs/widgets/charts/widgets"
 	headeraction "shop/docs/widgets/dashboards/actions"
 	stock "shop/docs/widgets/dashboards/admin"
@@ -348,6 +350,36 @@ func TestEachPreviewedTableWidgetDrawsItsPreview(t *testing.T) {
 		})
 	}
 }
+
+// The days of a calendar are today's unless the query names a date, so the test
+// compares the calendar's columns, its settings and its view.
+func TestThePreviewedCalendarWidgetDrawsItsPreview(t *testing.T) {
+	var scene struct {
+		Data struct {
+			Preview struct {
+				Resource struct {
+					Table struct {
+						Columns  any `json:"columns"`
+						Calendar any `json:"calendar"`
+					} `json:"table"`
+				} `json:"resource"`
+				Query struct {
+					Calendar any `json:"calendar"`
+				} `json:"query"`
+			} `json:"preview"`
+		} `json:"data"`
+	}
+	read(t, filepath.Join(previews, calendarWidget+".json"), &scene)
+	page := visit(t, "/admin/preview", halogen.NewPanel("admin", policies.ViewPanel).
+		Renderer(react.New()).
+		Dashboards(panels.NewDashboard[struct{}]("preview").Title("Preview").Widgets(widgets.New(calendarwidgets.Sales{}))).
+		Resources(products().Form(calendar.ProductForm).Table(calendar.ProductsTable)))
+	data := halogentest.TableWidgetData[calendarwidgets.Sales](t, page)
+	drawn := scene.Data.Preview
+	compare(t, "calendar", []any{data.Resource.Table.Columns, data.Resource.Table.Calendar, data.Query.Calendar}, []any{drawn.Resource.Table.Columns, drawn.Resource.Table.Calendar, drawn.Query.Calendar})
+}
+
+const calendarWidget = "tables/calendar/widget"
 
 // The dashboards, each on a panel that has no other.
 var dashboardScenes = map[string]struct {

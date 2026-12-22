@@ -6,7 +6,10 @@ mod preview;
 
 use std::process::ExitCode;
 
-use app::models::{Customer, CustomerPolicy, Order, OrderPolicy, Product, ProductPolicy};
+use app::models::{
+    Category, CategoryPolicy, Customer, CustomerPolicy, Order, OrderPolicy, Product,
+    ProductPolicy,
+};
 use common::{Scene, infolist_scene, resource_page_scene, run};
 use preview::preview;
 
@@ -185,6 +188,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             preview!(infolist: Product, ProductPolicy, infolists::icon_entry::size::infolist),
         ),
         (
+            "infolists/icon-entry/stored",
+            preview!(infolist: Category, CategoryPolicy, infolists::icon_entry::stored::infolist),
+        ),
+        (
             "infolists/icon-entry/image-entry-1",
             preview!(infolist: Product, ProductPolicy, infolists::icon_entry::image_entry::usage::infolist),
         ),
@@ -280,10 +287,31 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             ),
         ),
         (
-            "infolists/icon-entry/sparkline-entry-1",
+            "infolists/sparkline-entry/1",
             infolist_scene::<
                 infolists::icon_entry::sparkline_entry::trend::CustomerResource,
             >(),
+        ),
+        (
+            "infolists/sparkline-entry/days",
+            infolist_scene::<
+                infolists::icon_entry::sparkline_entry::days::CustomerResource,
+            >(),
+        ),
+        (
+            "infolists/sparkline-entry/sum",
+            infolist_scene::<infolists::icon_entry::sparkline_entry::sum::CustomerResource>(
+            ),
+        ),
+        (
+            "infolists/sparkline-entry/color",
+            infolist_scene::<
+                infolists::icon_entry::sparkline_entry::color::CustomerResource,
+            >(),
+        ),
+        (
+            "infolists/sparkline-entry/loaded",
+            preview!(infolist: Product, ProductPolicy, infolists::icon_entry::sparkline_entry::loaded::infolist),
         ),
         (
             "infolists/repeatable-entry/1",

@@ -41,7 +41,7 @@ A pointer such as `&p.Price` tells Halogen which field to read on each product. 
 
 A [text column](text-column.md) can show a price in dollars or a status as a badge. A [relationship column](relationship-columns.md) can show the category's name or count a customer's orders.
 
-You may also show [photos](image-column.md), [icons](icon-column.md), [color swatches](color-column.md) and [progress bars](progress-column.md). If your team counts stock as they walk the shelves, an [editable column](editable-columns.md) lets them update it in place.
+You may also show [photos](image-column.md), [icons](icon-column.md), [color swatches](color-column.md), [progress bars](progress-column.md) and [lines of change over time](sparkline-column.md). If your team counts stock as they walk the shelves, an [editable column](editable-columns.md) lets them update it in place.
 
 ### Adding columns to an existing table
 
@@ -67,6 +67,7 @@ You may add a [search box](searching.md) for a name or a [filter](filters.md) fo
 
 - If your team checks the same queue every day, give it a [tab](tabs-and-saved-views.md). Each person can also save a view.
 - [Group orders by customer](grouping.md) and total their values.
+- Show orders on a [board](board.md) by their status, or sales on a [calendar](calendar.md).
 - [Arrange products as cards](layout.md) or let your team [reorder records](reordering.md) by hand.
 - [Build a table from an API](custom-data.md). If the whole collection is small, the browser can search and sort it locally.
 

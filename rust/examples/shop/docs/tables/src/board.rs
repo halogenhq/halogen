@@ -4,9 +4,8 @@ pub mod show_orders_on_a_board {
     //#region tables/board/1
     use halogen::form::{Form, Select};
     use halogen::table::{Board, Table, TextColumn};
-    use halogen::{HasColor, HasIcon};
 
-    use crate::models::{Order, OrderPolicy, OrderStatus};
+    use crate::models::{Order, OrderPolicy};
 
     #[halogen::resource(
         model = Order,
@@ -25,11 +24,7 @@ pub mod show_orders_on_a_board {
                     TextColumn::new(Order::shipping_country).card_badge(),
                     TextColumn::new(Order::total).money("USD").card_meta(),
                 ))
-                .board(
-                    Board::new(Order::status)
-                        .colors(OrderStatus::colors())
-                        .icons(OrderStatus::icons()),
-                )
+                .board(Board::new(Order::status))
         }
     }
     //#endregion tables/board/1
@@ -39,28 +34,56 @@ pub mod choose_the_columns {
     use crate::models::*;
     use halogen::table::*;
     pub fn table(table: Table<Order>) -> Table<Order> {
-        //#region tables/board/2
+        let table = table.columns((TextColumn::new(Order::number),));
+        //#region tables/board/columns
         table.board(Board::new(Order::status).columns([
             OrderStatus::Pending,
             OrderStatus::Processing,
             OrderStatus::Shipped,
         ]))
-        //#endregion tables/board/2
+        //#endregion tables/board/columns
     }
 }
 
-pub mod group_by_a_relation {
+pub mod group_by_a_relationship {
     use crate::models::*;
     use halogen::table::*;
     pub fn table(table: Table<Product>) -> Table<Product> {
-        //#region tables/board/3
+        let table = table.columns((TextColumn::new(Product::name),));
+        //#region tables/board/relationship
         table.board(Board::relationship(Product::category_id, Category::name))
-        //#endregion tables/board/3
+        //#endregion tables/board/relationship
+    }
+}
+
+pub mod color_the_headings {
+    use crate::models::*;
+    use halogen::table::*;
+    pub fn table(table: Table<Order>) -> Table<Order> {
+        let table = table.columns((TextColumn::new(Order::number),));
+        //#region tables/board/colors
+        use halogen::HasColor;
+
+        table.board(Board::new(Order::status).colors(OrderStatus::colors()))
+        //#endregion tables/board/colors
+    }
+}
+
+pub mod add_icons_to_the_headings {
+    use crate::models::*;
+    use halogen::table::*;
+    pub fn table(table: Table<Order>) -> Table<Order> {
+        let table = table.columns((TextColumn::new(Order::number),));
+        //#region tables/board/icons
+        use halogen::HasIcon;
+
+        table.board(Board::new(Order::status).icons(OrderStatus::icons()))
+        //#endregion tables/board/icons
     }
 }
 
 pub mod refuse_a_move {
-    //#region tables/board/4
+    //#region tables/board/can-move
     use halogen::table::{Board, Table};
     use laravel::auth::Access;
 
@@ -76,5 +99,5 @@ pub mod refuse_a_move {
             },
         ))
     }
-    //#endregion tables/board/4
+    //#endregion tables/board/can-move
 }

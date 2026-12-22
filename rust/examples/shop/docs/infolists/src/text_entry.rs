@@ -561,6 +561,20 @@ pub mod peek {
     }
 }
 
+pub mod peek_with {
+    use crate::models::*;
+    use halogen::entries::*;
+    pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
+        infolist.components((
+            //#region infolists/text-entry/peek-with
+            TextEntry::relationship(Order::customer, Customer::name)
+                .label("Customer")
+                .peek_with(|peek| peek.entry(Customer::email).entry(Customer::phone)),
+            //#endregion infolists/text-entry/peek-with
+        ))
+    }
+}
+
 pub mod textentrycomputed {
     use crate::models::*;
     use halogen::entries::*;

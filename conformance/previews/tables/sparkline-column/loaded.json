@@ -1,0 +1,157 @@
+{
+    "resource": {
+        "v": 1,
+        "slug": "products",
+        "modelLabel": "product",
+        "pluralModelLabel": "products",
+        "navigationLabel": "Products",
+        "recordRouteKeyName": "slug",
+        "recordTitleAttribute": "name",
+        "form": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": [
+                {
+                    "component": "TextInput",
+                    "required": true,
+                    "name": "name",
+                    "label": "Name"
+                }
+            ]
+        },
+        "table": {
+            "columns": [
+                {
+                    "component": "TextColumn",
+                    "name": "name",
+                    "label": "Name",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "title"
+                },
+                {
+                    "component": "SparklineColumn",
+                    "name": "views",
+                    "label": "Views",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "meta",
+                    "lazy": true,
+                    "placeholder": "No visits yet"
+                }
+            ],
+            "filters": [],
+            "recordActions": [
+                {
+                    "group": [
+                        {
+                            "name": "edit",
+                            "label": "Edit",
+                            "icon": "pencil",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "delete",
+                            "label": "Delete",
+                            "icon": "trash",
+                            "color": "danger",
+                            "requiresConfirmation": true,
+                            "modalWidth": "md"
+                        }
+                    ]
+                }
+            ],
+            "toolbarActions": [
+                {
+                    "name": "delete",
+                    "label": "Delete",
+                    "icon": "trash",
+                    "color": "danger",
+                    "requiresConfirmation": true,
+                    "modalWidth": "md",
+                    "deselectRecordsAfterCompletion": true
+                }
+            ],
+            "headerActions": [],
+            "createAnother": true,
+            "paginationPageOptions": [
+                10,
+                25,
+                50,
+                100
+            ],
+            "defaultPaginationPageOption": 10,
+            "maxSelectableRecords": 1000,
+            "filtersLayout": "dropdown",
+            "filtersFormColumns": {
+                "default": 1,
+                "md": 2,
+                "2xl": 3,
+                "4xl": 4
+            },
+            "filtersFormWidth": "sm"
+        },
+        "formActionsAreSticky": true
+    },
+    "records": [
+        {
+            "id": 1,
+            "category_id": 5,
+            "name": "Aria Wireless Headphones",
+            "slug": "aria-wireless-headphones",
+            "sku": "AUD-1001"
+        },
+        {
+            "id": 2,
+            "category_id": 5,
+            "name": "Pulse Sport Earbuds",
+            "slug": "pulse-sport-earbuds",
+            "sku": "AUD-1002"
+        }
+    ],
+    "props": {
+        "lazyStates": {
+            "aria-wireless-headphones": {
+                "views": [
+                    42,
+                    38,
+                    45,
+                    51,
+                    48,
+                    60,
+                    72,
+                    55,
+                    49,
+                    53,
+                    58,
+                    61,
+                    64,
+                    70,
+                    83,
+                    62,
+                    57,
+                    60,
+                    66,
+                    71,
+                    69,
+                    75,
+                    88,
+                    74,
+                    68,
+                    72,
+                    79,
+                    81,
+                    85,
+                    97
+                ]
+            },
+            "pulse-sport-earbuds": {
+                "views": null
+            }
+        }
+    }
+}

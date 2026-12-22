@@ -261,6 +261,8 @@ When the next step is to act on a record, show a table. A table widget uses the 
 
 The table keeps the scope of its resource, and only appears for users who may list the records.
 
+To show the records by date instead, [put the resource's calendar on the dashboard](../tables/calendar.md#putting-a-calendar-on-a-dashboard).
+
 The :rust[`record_actions`]:go[`RecordActions`] method adds the actions of each row. Without it, the table is for reading only. The buttons above the list, the bulk actions and the inline editing of cells don't come along.
 
 After an action runs, the widget reloads and stays on the same page, sort and search. The badges in the menu are updated too.

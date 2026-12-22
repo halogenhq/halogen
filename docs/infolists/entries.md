@@ -258,11 +258,11 @@ If you calculate the value, give the entry a name that no field of the form uses
 - a [code entry](code-and-key-value-entries.md) and a [key-value entry](code-and-key-value-entries.md)
 
 :::rust
-Images, repeatable entries, related records and loaded values need an infolist, and the compiler rejects them in a form. An entry with a suffix action, `visible_for` or `visible_with` needs one too. If a form holds such an entry, the panel fails to start.
+Images, sparklines, repeatable entries, related records and loaded values need an infolist, and the compiler rejects them in a form. An entry with a suffix action, `visible_for` or `visible_with` needs one too. If a form holds such an entry, the panel fails to start.
 :::
 
 :::go
-Images, repeatable entries, summaries of related records and loaded values need an infolist. So does an entry with a suffix action, `VisibleFor` or `VisibleFunc`. If a form holds one of these, the panel fails to start.
+Images, sparklines, repeatable entries, summaries of related records and loaded values need an infolist. So does an entry with a suffix action, `VisibleFor` or `VisibleFunc`. If a form holds one of these, the panel fails to start.
 :::
 
 To hide an entry of a form from some users, call :rust[`visible_for`]:go[`VisibleFor`] on the section around it.

@@ -1,5 +1,5 @@
 //! The preview scenes of docs/tables, but its text column's and text formatting's,
-//! which have targets of their own.
+//! which have targets of their own, and the calendar's widget, which is in widgets.rs.
 
 mod common;
 mod preview;
@@ -16,7 +16,9 @@ use preview::preview;
 fn main() -> ExitCode {
     run(
         |region| {
-            region.starts_with("tables/") && !region.starts_with("tables/text-column/")
+            region.starts_with("tables/")
+                && !region.starts_with("tables/text-column/")
+                && region != "tables/calendar/widget"
         },
         scenes(),
     )
@@ -73,6 +75,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ("tables/icon-column/9", preview!(table: Product, ProductPolicy, tables_columns::icon_column::true_color::table)),
         ("tables/icon-column/10", preview!(table: Product, ProductPolicy, tables_columns::icon_column::false_color::table)),
         ("tables/icon-column/14", preview!(table: Order, OrderPolicy, tables_columns::icon_column::sortable::table)),
+        ("tables/icon-column/stored", preview!(table: Category, CategoryPolicy, tables_columns::icon_column::stored::table)),
         ("tables/icon-column/15", list_scene::<tables_columns::icon_column::iconcolumnlist::CustomerResource>()),
         ("tables/icon-column/16", preview!(table: Customer, CustomerPolicy, tables_columns::icon_column::wrap::table)),
         ("tables/icon-column/17", list_scene::<tables_columns::icon_column::iconcolumnexists::CustomerResource>()),
@@ -81,7 +84,20 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ("tables/icon-column/progress-column-7", preview!(table: Product, ProductPolicy, tables_columns::icon_column::progress_column::description_with::table)),
         ("tables/icon-column/progress-column-8", list_scene::<tables_columns::icon_column::progress_column::count::CustomerResource>()),
         ("tables/index/stock", preview!(table: Product, ProductPolicy, (|_| tables::index::stock::stock_table()))),
-        ("tables/icon-column/sparkline-column-1", list_scene::<tables_columns::icon_column::sparkline_column::trend::CustomerResource>()),
+        ("tables/sparkline-column/1", list_scene::<tables_columns::icon_column::sparkline_column::trend::CustomerResource>()),
+        ("tables/sparkline-column/weeks", list_scene::<tables_columns::icon_column::sparkline_column::weeks::CustomerResource>()),
+        ("tables/sparkline-column/sum", list_scene::<tables_columns::icon_column::sparkline_column::sum::CustomerResource>()),
+        ("tables/sparkline-column/color", list_scene::<tables_columns::icon_column::sparkline_column::color::CustomerResource>()),
+        ("tables/sparkline-column/loaded", preview!(table: Product, ProductPolicy, tables_columns::icon_column::sparkline_column::loaded::table)),
+        ("tables/board/1", list_scene::<tables::board::show_orders_on_a_board::OrderResource>()),
+        ("tables/board/columns", preview!(table: Order, OrderPolicy, tables::board::choose_the_columns::table)),
+        ("tables/board/colors", preview!(table: Order, OrderPolicy, tables::board::color_the_headings::table)),
+        ("tables/board/icons", preview!(table: Order, OrderPolicy, tables::board::add_icons_to_the_headings::table)),
+        ("tables/board/relationship", preview!(table: Product, ProductPolicy, tables::board::group_by_a_relationship::table)),
+        ("tables/calendar/1", list_scene::<tables::calendar::show_sales_on_a_calendar::ProductResource>()),
+        ("tables/calendar/end", preview!(table: Product, ProductPolicy, tables::calendar::show_how_long_a_record_takes::table)),
+        ("tables/calendar/title", preview!(table: Product, ProductPolicy, tables::calendar::name_the_records::table)),
+        ("tables/calendar/default-view", preview!(table: Order, OrderPolicy, tables::calendar::open_on_the_week::table)),
         ("tables/index/2", list_scene::<tables::index::table_resource::ProductResource>()),
         ("tables/layout/3", preview!(table: Order, OrderPolicy, tables::layout::head_columns_together::table)),
         ("tables/layout/4", preview!(table: Order, OrderPolicy, tables::layout::let_users_arrange_columns::table)),

@@ -1,7 +1,6 @@
 package admin
 
 import (
-	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -103,19 +102,3 @@ func CustomerTable(o *models.Order) *table.Table {
 }
 
 //#endregion tables/column-basics/19
-
-//#region tables/column-basics/peek
-
-// CustomerCardTable opens a card of each order's customer beside their name.
-func CustomerCardTable(o *models.Order) *table.Table {
-	return table.New(
-		table.NewTextColumn(&o.Number),
-		table.NewRelationshipTextColumn(&o.Customer, "name").
-			Label("Customer").
-			PeekFunc(func(c *models.Customer) *entries.Peek {
-				return entries.NewPeek(&c.Email, &c.Phone, &c.Country)
-			}),
-	)
-}
-
-//#endregion tables/column-basics/peek

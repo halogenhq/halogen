@@ -70,6 +70,7 @@ Start with the [methods all entries share](entries.md), such as labels, links an
 - For a status or a yes or no answer, use an [icon entry](icon-entry.md).
 - For photos, use an [image entry](image-entry.md).
 - For a color or a number with a target, use a [color or progress entry](color-and-progress-entries.md).
+- For numbers over time, such as orders per month, use a [sparkline entry](sparkline-entry.md).
 - For JSON or a table of specifications, use a [code or key-value entry](code-and-key-value-entries.md).
 - For a customer's orders or addresses, use a [repeatable entry](repeatable-entry.md).
 

@@ -24,7 +24,7 @@ An icon column shows an icon in place of a value. For example, you may show a cl
 If a status has no icon, its cell shows a dash. If you give the same status two icons, Halogen uses the last one.
 
 :::go
-Every icon column needs either `Icons` or the `Boolean` method below, but not both. Halogen checks this when the panel registers.
+Give a column `Icons` or the `Boolean` method below, but not both. A text field may go without, because it can [name its own icon](#showing-a-stored-icon). Halogen checks this when the panel registers.
 :::
 
 Like a [text column](text-column.md), an icon column may have a [heading or a link](columns.md). To show a photo instead, use an [image column](image-column.md).
@@ -62,6 +62,16 @@ Use :rust[`false_color`]:go[`FalseColor`] to change the color of the cross:
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/10]{meta='preview="A Featured column with a green check and a red cross."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/products.go#tables/icon-column/10]{meta='title="admin/products.go"'}
+
+## Showing a stored icon
+
+The record may store the name of an icon, for example one that your team chose with an [icon picker](../forms/icon-picker.md). If the field holds text and you don't call :rust[`icons`]:go[`Icons`], the column draws the icon with that name:
+
+::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/stored]{meta='title="src/admin/resources/categories.rs" preview="Headphones, a speaker and a watch, each beside the name of its category."'}
+
+::include[../../go/examples/shop/docs/tables/icon-column/admin/categories.go#tables/icon-column/stored]{meta='title="admin/categories.go"'}
+
+The name may be a [Lucide](https://lucide.dev/icons/) icon, such as `headphones`, or one of [your own](../panels/appearance.md#icon-sets), such as `custom:shop-icons-mark`. A screen reader reads the name in words. If no icon has that name, its place stays empty.
 
 ## Naming the icons
 
@@ -171,7 +181,7 @@ An icon column also has the [methods that columns share](columns.md).
 
 | Option | Rust | Go | Does |
 |---|---|---|---|
-| Value | `IconColumn::new` | `NewIconColumn` | Read a value from the record. |
+| Value | `IconColumn::new` | `NewIconColumn` | Read a value from the record, or draw the icon it names. |
 | Icons | `icons` | `Icons`, `ValueIcon` | Choose an icon for each value. |
 | Colors | `colors` | `Colors`, `ValueColor` | Choose a color for each value. |
 | Names | `labels`, `icon_only` | `Labels`, `ValueLabel`, `IconOnly` | Name each icon and choose when to show the label. |

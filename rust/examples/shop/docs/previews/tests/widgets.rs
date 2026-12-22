@@ -1,4 +1,5 @@
-//! The preview scenes of docs/widgets, and of the widget that docs/plugins adds.
+//! The preview scenes of docs/widgets, and of the widgets that docs/plugins and
+//! docs/tables/calendar.md add.
 
 mod common;
 
@@ -22,6 +23,8 @@ use halogen_react::React;
 use laravel::testing::prelude::*;
 use laravel::time::{Timestamp, ToSpan, civil};
 use serde_json::{Value, json};
+use tables::calendar::put_a_calendar_on_a_dashboard::Sales;
+use tables::calendar::show_sales_on_a_calendar::ProductResource;
 use widgets::{charts, dashboards, index, stats};
 
 fn main() -> ExitCode {
@@ -29,6 +32,7 @@ fn main() -> ExitCode {
         |region| {
             region.starts_with("widgets/")
                 || region == "extending/build-a-plugin/reference-9"
+                || region == "tables/calendar/widget"
         },
         scenes(),
     )
@@ -189,6 +193,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         ("widgets/dashboards/table-widgets-2", table::<Summary>()),
         ("widgets/dashboards/table-widgets-7", table::<Latest>()),
+        ("tables/calendar/widget", calendar()),
         (
             "widgets/dashboards/1",
             dashboard::<app::admin::dashboard::ShopDashboard>(),
@@ -378,6 +383,30 @@ fn table<W: Widget<User = User, Filters = ()>>() -> Scene {
             .collect()
         },
     )
+}
+
+/// A calendar widget, over the resource that its sample gives a calendar. Its days are today's
+/// unless the query names a date, so the test compares its columns, its calendar and its view.
+fn calendar() -> Scene {
+    let panel = Panel::new(AdminPolicy::view_panel)
+        .renderer::<React>()
+        .database_notifications::<DatabaseNotification>()
+        .dashboard::<Shown<Sales>>()
+        .resource::<ProductResource>();
+    answered(panel, async |app, admin| {
+        let data = content::<Sales>(app, admin, "").await;
+        [
+            "resource/table/columns",
+            "resource/table/calendar",
+            "query/calendar",
+        ]
+        .into_iter()
+        .map(|part| {
+            let value = data.pointer(&format!("/{part}")).cloned();
+            (format!("data/preview/{part}"), value.unwrap_or(Value::Null))
+        })
+        .collect()
+    })
 }
 
 #[derive(Widget)]

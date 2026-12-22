@@ -6,6 +6,7 @@ related:
   - infolists/entries
   - infolists/text-entry
   - tables/icon-column
+  - forms/icon-picker
   - panels/appearance
 filament: IconEntry
 api:
@@ -23,7 +24,7 @@ An icon entry shows an icon beside the meaning of a value. For example, an order
 
 The :rust[`icons`]:go[`Icons`], :rust[`colors`]:go[`Colors`] and :rust[`labels`]:go[`Labels`] methods each take pairs of a value and what to show for it. :rust[Here, all three come from the `OrderStatus` enum.]:go[Here, a loop builds them from the order's statuses using `table.ValueIcon`, `table.ValueColor` and `table.ValueLabel`.]
 
-You may use the built-in icons or [register your own](../panels/appearance.md#icon-sets). A value without an icon shows the entry's [placeholder](entries.md#explaining-a-value), or a dash if there's none. If you give the same value two icons, Halogen uses the last one.
+You may use the built-in icons or [register your own](../panels/appearance.md#icon-sets). A value that you leave out shows the entry's [placeholder](entries.md#explaining-a-value), or a dash if there's none. If you give the same value two icons, Halogen uses the last one.
 
 ## Showing a yes or no answer
 
@@ -69,6 +70,16 @@ error[E0277]: a boolean component can't show a column of type `ProductStatus`
 ```
 :::
 
+## Showing a stored icon
+
+The record may store the name of an icon, for example one that your team chose with an [icon picker](../forms/icon-picker.md). If the field holds text and you don't call :rust[`icons`]:go[`Icons`], the entry draws the icon with that name:
+
+::include[../../rust/examples/shop/docs/infolists/src/icon_entry.rs#infolists/icon-entry/stored]{meta='title="src/admin/resources/categories.rs" preview="Headphones as the icon of a category."'}
+
+::include[../../go/examples/shop/docs/infolists/icon-entry/admin/categories.go#infolists/icon-entry/stored]{meta='title="admin/categories.go"'}
+
+The name may be a [Lucide](https://lucide.dev/icons/) icon, such as `headphones`, or one of [your own](../panels/appearance.md#icon-sets), such as `custom:shop-icons-mark`. A screen reader reads the name in words. If no icon has that name, its place stays empty.
+
 ## Showing the icon alone
 
 If the label above already says enough, you may hide the text beside the icon using :rust[`icon_only`]:go[`IconOnly`]. The value's label, or Yes or No, still appears when someone hovers over the icon or focuses it:
@@ -88,11 +99,11 @@ Icons are large by default, which is 20 pixels. You may choose another size usin
 ## Showing a list of values
 
 :::rust
-If the field holds a list, the entry shows its items side by side. The `icons` method only accepts values of the column's own type, so the items can't have icons of their own and each one shows a dash. For a list of statuses or channels, use a [text entry](text-entry.md) with badges.
+If the field holds a list of icon names, the entry draws the icons side by side. The `icons` method only accepts values of the column's own type, so you can't give an icon to each item of another list. For a list of statuses or channels, use a [text entry](text-entry.md) with badges.
 :::
 
 :::go
-If the field holds a list, the entry shows an icon for each item. An item without an icon shows a dash.
+If the field holds a list, the entry shows an icon for each item. An item without an icon shows a dash. If you don't call `Icons`, each item names its own icon.
 :::
 
 By default, the items stay on one line. The :rust[`wrap`]:go[`Wrap`] method lets them continue on another:
@@ -107,7 +118,7 @@ An icon entry also has the [methods that entries share](entries.md).
 
 | Option | Rust | Go | Does |
 |---|---|---|---|
-| Value | `IconEntry::new` | `NewIconEntry` | Read a field from the record. |
+| Value | `IconEntry::new` | `NewIconEntry` | Read a field from the record, or draw the icon it names. |
 | Meanings | `icons`, `colors`, `labels` | `Icons`, `Colors`, `Labels` | Give each value an icon, a color and a name. |
 | Yes or no | `boolean` | `Boolean` | Show a check for true and a cross for false. |
 | Answer icons | `true_icon`, `false_icon` | `TrueIcon`, `FalseIcon` | Replace the check or the cross. |
