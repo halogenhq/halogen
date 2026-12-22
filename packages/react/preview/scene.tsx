@@ -126,9 +126,16 @@ function shownAction(view?: ActionView) {
 }
 
 export function SceneView({ scene }: { scene: Scene }) {
+    const press = 'props' in scene ? scene.props?.press : undefined;
     return (
         <PanelProvider>
-            <SceneContent scene={scene} />
+            {press ? (
+                <Opened press={press}>
+                    <SceneContent scene={scene} />
+                </Opened>
+            ) : (
+                <SceneContent scene={scene} />
+            )}
         </PanelProvider>
     );
 }
@@ -208,44 +215,64 @@ function FormPage({ scene }: { scene: FormScene }) {
             tableOfContents={form.tableOfContents}
         />
     );
-    return scene.open ? <OpenedList field={scene.open}>{fields}</OpenedList> : fields;
+    return scene.open ? <Opened field={scene.open}>{fields}</Opened> : fields;
 }
 
-// The room that an opened list has under its field, past which it scrolls, and the space under a shorter one.
-const LIST_ROOM = 304;
-const LIST_MARGIN = 24;
+// The room that a popup has under what opens it, past which it scrolls, and the space under a shorter one.
+const POPUP_ROOM = 304;
+const POPUP_MARGIN = 24;
 
-// Opens the field's list as the keyboard does, once the field has drawn. The box grows to hold the list, which sits over
-// the page rather than in its flow, and the scene counts as loading until the list shows an option or a message.
-function OpenedList({ field, children }: { field: string; children: ReactNode }) {
+const POPUP = ['listbox', 'menu', 'dialog', 'alertdialog'].map((role) => `[role="${role}"]`).join();
+
+function enabledButton(name: string) {
+    return [...document.querySelectorAll<HTMLElement>('button, [role="button"], [role="menuitem"], [role="tab"]')].find(
+        (button) =>
+            button.checkVisibility() &&
+            !button.matches(':disabled, [aria-disabled="true"]') &&
+            (button.getAttribute('aria-label') ?? button.textContent?.trim()) === name,
+    );
+}
+
+// Opens the field's list as the keyboard does, or presses the named buttons in order, each once it has drawn. The box
+// grows to hold the popup, which sits over the page rather than in its flow, and the scene counts as loading until then.
+function Opened({ field, press = [], children }: { field?: string; press?: string[]; children: ReactNode }) {
     const box = useRef<HTMLDivElement>(null);
     const [height, setHeight] = useState(0);
     const [opened, setOpened] = useState(false);
-    useEffect(() => {
-        let control: HTMLElement | null = null;
-        let list: HTMLElement | null = null;
+    const start = useEffectEvent(() => {
+        const names = [...press];
+        let control: HTMLElement | undefined;
+        let popup: HTMLElement | undefined;
         const resizes = new ResizeObserver(() => {
-            if (!control || !list) return;
+            if (!control || !popup) return;
             const top = box.current!.getBoundingClientRect().top;
-            const room = control.getBoundingClientRect().bottom + LIST_ROOM;
             // Its offsets, as its box grows while it enters.
-            const bottom = list.offsetTop + list.offsetHeight + LIST_MARGIN;
-            // A shorter frame shortens a long list, so the box never shrinks.
+            const bottom = popup.offsetTop + popup.offsetHeight + POPUP_MARGIN;
+            const room = popup.ariaModal === 'true' ? bottom : control.getBoundingClientRect().bottom + POPUP_ROOM;
+            // A shorter frame shortens a long popup, so the box never shrinks.
             setHeight((height) => Math.max(height, Math.min(bottom, room) - top));
         });
         const look = () => {
-            if (!control) {
-                // A select whose options depend on another field is disabled until they load.
-                control = box.current!.querySelector(`#${CSS.escape(field)}:enabled`);
+            if (field && !control) {
+                control = box.current!.querySelector<HTMLElement>(`#${CSS.escape(field)}:not(:disabled)`) ?? undefined;
                 control?.focus({ preventScroll: true });
                 control?.dispatchEvent(
                     new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
                 );
             }
-            const options = document.querySelector<HTMLElement>('[role="listbox"]');
-            if (list || !options?.childElementCount) return;
-            list = options.closest<HTMLElement>('[data-slot$="-content"]') ?? options;
-            resizes.observe(list);
+            const button = names.length ? enabledButton(names[0]) : undefined;
+            if (button) {
+                names.shift();
+                control = button;
+                button.click();
+                // A press that opens nothing, as one that adds an item.
+                if (!names.length) setTimeout(() => setOpened(true), 500);
+            }
+            if (popup?.isConnected || names.length || !control) return;
+            const last = [...document.querySelectorAll<HTMLElement>(POPUP)].at(-1);
+            if (!last?.childElementCount) return;
+            popup = last.closest<HTMLElement>('[data-slot$="-content"]') ?? last;
+            resizes.observe(popup);
             setOpened(true);
         };
         const changes = new MutationObserver(look);
@@ -255,7 +282,8 @@ function OpenedList({ field, children }: { field: string; children: ReactNode })
             changes.disconnect();
             resizes.disconnect();
         };
-    }, [field]);
+    });
+    useEffect(() => start(), []);
     return (
         <div ref={box} style={{ minHeight: height }}>
             {children}

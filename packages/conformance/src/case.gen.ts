@@ -122,6 +122,12 @@ export interface ActionScene {
  */
 export interface SceneProps {
     /**
+     * The accessible names, in `en`, of the buttons that the scene presses in order once it has drawn, such as `Filters`. The scene shows what the last one opens.
+     *
+     * @minItems 1
+     */
+    press?: [string, ...string[]];
+    /**
      * The user's AI access, which a form's `AiAccess` component shows.
      */
     aiAccess?: AiAccessState;
