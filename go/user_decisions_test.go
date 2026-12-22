@@ -93,3 +93,33 @@ func TestAWriteAsksAPolicyEachTime(t *testing.T) {
 		policy.assertAsked(t, 2)
 	}
 }
+
+// It counts what the provider is asked.
+type billsOnce struct {
+	tenantBilling
+	asked int
+}
+
+func (b *billsOnce) isSubscribed(context.Context) (bool, error) {
+	b.asked++
+
+	return true, nil
+}
+
+func TestATenantWhoseKeyIsBytesIsAskedOnceForItsSubscription(t *testing.T) {
+	billing := &billsOnce{}
+	p := &panel{id: "admin"}
+	p.tenantOptions.billing = billing
+	for _, key := range []string{"\x01", "\x02"} {
+		ctx := tenant.With(requestOf(t, http.MethodGet), tenant.Current{Model: "Imprint", Segment: "red-river", Key: []byte(key)}, tenant.Routing{})
+		before := billing.asked
+		for range 2 {
+			if err := p.unsubscribed(ctx); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if billing.asked != before+1 {
+			t.Errorf("the provider is asked %d times", billing.asked-before)
+		}
+	}
+}

@@ -168,6 +168,9 @@ func fieldSchema(input bind.Input, props map[string]jsontext.Value, access bind.
 	if len(descriptions) > 0 {
 		described["description"] = strings.Join(descriptions, " ")
 	}
+	if input.Password {
+		described["writeOnly"] = true
+	}
 	if raw, ok := props["default"]; ok && string(raw) != "null" {
 		described["default"] = raw
 	}

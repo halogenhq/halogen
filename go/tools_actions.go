@@ -244,7 +244,11 @@ func (b *toolbox) runAction(r *web.Request, asked runArguments, approved approva
 				return toolReply{}, err
 			}
 		}
-		message, err := b.runQuestion(r, e, action, run.target, keys)
+		// A selection of no record has nothing to ask about.
+		if run.target == runsOnRecords && len(keys) == 0 {
+			return ranReply(&slug, asked.Action, ranAction{outcomes: []schema.RecordOutcome{}, data: jsontext.Value("null")})
+		}
+		message, err := b.runQuestion(r, e, action, run.target, keys, "")
 		if err != nil {
 			return toolReply{}, err
 		}
@@ -354,6 +358,9 @@ func (b *toolbox) runPanelAction(r *web.Request, asked runArguments, approved ap
 	if !b.caller.grant.Allows(ai.ScopeActions, "") {
 		return toolReply{}, &missingScope{ai.ResourceScope{Scope: ai.ScopeActions}}
 	}
+	if err := opened.subscribed(r); err != nil {
+		return toolReply{}, err
+	}
 	confirmed := !confirmsRun(opened.action) && !b.asksEveryWrite
 	if !confirmed {
 		var err error
@@ -404,10 +411,16 @@ func proposedInput(r *web.Request, action *bind.Action, sent map[string]jsontext
 	if err != nil {
 		return nil, err
 	}
-	modal := activityProjection{}
-	modal.collect(shown.Schema)
+
+	return sentInput(shown.Schema, access, sent), nil
+}
+
+// sentInput is each field of components that sent fills and that the user sees, in the components' order and words.
+func sentInput(components []schema.Component, access bind.Access, sent map[string]jsontext.Value) []schema.ProposalInput {
+	form := activityProjection{}
+	form.collect(components)
 	var input []schema.ProposalInput
-	for _, field := range modal.fields {
+	for _, field := range form.fields {
 		name := bind.FieldOf(field)
 		value, ok := sent[name]
 		if !ok || access.IsHidden(name) {
@@ -418,7 +431,7 @@ func proposedInput(r *web.Request, action *bind.Action, sent map[string]jsontext
 		input = append(input, schema.ProposalInput{Field: name, Label: label, Value: value, Component: &field})
 	}
 
-	return input, nil
+	return input
 }
 
 // readTitle is the title of a record that the caller may read, which an action's run on it asks for.
@@ -437,7 +450,7 @@ func (b *toolbox) readTitle(r *web.Request, e exposed, key string) (string, erro
 // The records that a question names, up to so many.
 const namedRecords = 3
 
-func (b *toolbox) runQuestion(r *web.Request, e exposed, action *bind.Action, target runTarget, keys []string) (string, error) {
+func (b *toolbox) runQuestion(r *web.Request, e exposed, action *bind.Action, target runTarget, keys []string, place string) (string, error) {
 	p, label := b.panel, b.panel.actionLabel(r, action)
 	if target == runsOnResource || len(keys) == 0 {
 		return p.trans(r, "ai.proposals.run", map[string]string{"action": label}), nil
@@ -445,21 +458,24 @@ func (b *toolbox) runQuestion(r *web.Request, e exposed, action *bind.Action, ta
 	var named []string
 	for _, key := range keys[:min(len(keys), namedRecords)] {
 		title, err := b.readTitle(r, e, key)
-		if err != nil {
-			return "", err
+		// The question names a record that the user may not view by its key.
+		if allowed, failed := isAllowed(err); failed != nil {
+			return "", failed
+		} else if !allowed {
+			title = key
 		}
 		named = append(named, "“"+title+"”")
 	}
 	records := strings.Join(named, ", ")
 	if len(keys) == 1 {
-		return p.trans(r, "ai.proposals.record", map[string]string{"action": label, "record": records}), nil
+		return p.trans(r, "ai.proposals.record", map[string]string{"action": label, "record": records + place}), nil
 	}
 	if more := len(keys) - len(named); more > 0 {
 		records = p.trans(r, "bulk_actions.records_and_more", map[string]string{"records": records, "more": fmt.Sprint(more)})
 	}
 
 	return localize.Replace(p.transChoice(r, "ai.proposals.records", len(keys)), map[string]string{
-		"action": label, "label": e.resource.Labels().In(r).PluralModelLabel, "records": records,
+		"action": label, "label": e.resource.Labels().In(r).PluralModelLabel, "records": records + place,
 	}), nil
 }
 

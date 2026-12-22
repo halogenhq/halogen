@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	laravel "go.laravel.com"
@@ -167,7 +166,7 @@ func (p *panel) passkeyLogin(r *web.Request) *web.Response {
 func (p *panel) passkeyEndpoints(r *web.Request) *web.Response {
 	url := p.ownURL(r, p.path)
 	if p.profile != nil && p.tenancy == nil {
-		url = p.ownURL(r, strings.TrimSuffix(p.path, "/")+"/"+p.profile.path())
+		url = p.ownURL(r, p.basePath()+"/"+p.profile.path())
 	}
 
 	return web.JSON(map[string]string{"enroll": url, "manage": url}).WithHeader("Cache-Control", "public, max-age=3600")

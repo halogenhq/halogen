@@ -171,12 +171,52 @@ const (
 	ConstraintAny
 	// The column equals one of the values that Sub selects.
 	ConstraintInSub
+	// No record passes, as for an integer that equals a fraction.
+	ConstraintNever
+	// Every record whose column holds a value passes, the inverse of Never.
+	ConstraintHeld
 )
+
+// Whole is an integer that a [Constraint] compares an integer column of any
+// width with.
+type Whole int64
+
+// UnsignedWhole is a whole number past a [Whole]'s, which only an unsigned
+// column of an engine that has them holds.
+type UnsignedWhole uint64
+
+var wholeOperators = map[ConstraintOp]string{
+	ConstraintEq: "=", ConstraintNe: "!=", ConstraintGt: ">", ConstraintGe: ">=", ConstraintLt: "<", ConstraintLe: "<=",
+}
+
+func pastEveryValue(op ConstraintOp) ConstraintOp {
+	if op == ConstraintLe || op == ConstraintLt || op == ConstraintNe {
+		return ConstraintHeld
+	}
+
+	return ConstraintNever
+}
 
 // Constrain keeps q's records to those that pass every one of constraints,
 // for the request on ctx.
 func Constrain(ctx context.Context, q rows.Rows, constraints []Constraint) rows.Rows {
 	for _, constraint := range constraints {
+		if len(constraint.Values) == 1 {
+			// A join may have a column of the name.
+			column, engine := TableOf(q.Model())+"."+constraint.Column, db.From(ctx).Dialect()
+			switch whole := constraint.Values[0].(type) {
+			case Whole:
+				q = q.WhereRaw(dialect.Whole(engine, column, wholeOperators[constraint.Op]), int64(whole))
+				continue
+			case UnsignedWhole:
+				if condition, ok := dialect.UnsignedWhole(engine, column, wholeOperators[constraint.Op]); ok {
+					q = q.WhereRaw(condition, strconv.FormatUint(uint64(whole), 10))
+					continue
+				}
+				// The bound is past every value that the column can hold.
+				constraint.Values, constraint.Op = nil, pastEveryValue(constraint.Op)
+			}
+		}
 		switch constraint.Op {
 		case ConstraintEq:
 			q = q.Where(constraint.Column, "=", constraint.Values[0])
@@ -186,7 +226,9 @@ func Constrain(ctx context.Context, q rows.Rows, constraints []Constraint) rows.
 			q = q.WhereIn(constraint.Column, constraint.Sub(ctx))
 		case ConstraintNull:
 			q = q.WhereNull(constraint.Column)
-		case ConstraintNotNull:
+		case ConstraintNever:
+			q = q.WhereRaw("1 = 0")
+		case ConstraintNotNull, ConstraintHeld:
 			q = q.WhereNotNull(constraint.Column)
 		case ConstraintGt:
 			q = q.Where(constraint.Column, ">", constraint.Values[0])

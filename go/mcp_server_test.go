@@ -3,6 +3,7 @@ package halogen
 import (
 	"encoding/json/jsontext"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -13,6 +14,7 @@ import (
 	"go.laravel.com/rate"
 
 	"halogenhq.dev/halogen/internal/mcpwire"
+	"halogenhq.dev/halogen/internal/messages"
 )
 
 func TestAServersErrorOrPanicTellsTheClientNothingOfItself(t *testing.T) {
@@ -130,5 +132,42 @@ func TestAnAnswerHoldsItsDataInsideABoundaryOfItsOwn(t *testing.T) {
 	again, err := answered("a comment", map[string]any{"body": body})
 	if err != nil || strings.Contains(resultOf(again).Text, boundary) {
 		t.Errorf("two answers share the boundary %s: %v", boundary, err)
+	}
+}
+
+// A selection of every record freezes as its keys, which a client couldn't send back.
+func TestAQuestionsStateIsSmallWhateverItIsAbout(t *testing.T) {
+	translator, err := messages.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &panel{path: "/admin"}
+	p.languages.translator = translator
+	r := inProduction(t)
+	server := &mcpServer{request: r, panel: p, caller: &caller{user: discussant{id: "1"}, credential: "token:1"}}
+	keys := make([]string, 100_000)
+	for i := range keys {
+		keys[i] = fmt.Sprintf("%048d", i)
+	}
+	call := mcpwire.Call{Tool: "run-action", Arguments: jsontext.Value(`{"resource":"posts","action":"publish","selection":{"all":true}}`), TakesQuestions: true, Elicitation: mcpwire.ElicitsForms}
+
+	asked, err := server.ask(r, call, proposal{message: "Publish 100,000 posts?", keys: keys})
+	if err != nil {
+		t.Fatal(err)
+	}
+	call.State = asked.Question.State
+	if len(call.State) > 4<<10 {
+		t.Errorf("the client holds %d bytes", len(call.State))
+	}
+	arguments, err := server.argumentsOf(r, call)
+	if err != nil || !strings.Contains(string(arguments), keys[len(keys)-1]) {
+		t.Errorf("the call runs on %d bytes, %v", len(arguments), err)
+	}
+	call.Answers = map[string]mcpwire.Answer{confirmField: {Accepted: true, Content: map[string]any{confirmField: true}}}
+	if confirmed, err := server.confirmed(r, call); err != nil || !confirmed {
+		t.Errorf("the answer confirms %t, %v", confirmed, err)
+	}
+	if _, err := server.confirmed(r, call); err == nil {
+		t.Error("a second answer confirms")
 	}
 }

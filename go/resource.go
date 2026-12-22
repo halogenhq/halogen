@@ -815,7 +815,7 @@ func fillValue(t reflect.Type, value any) (jsontext.Value, bool) {
 	var raw jsontext.Value
 	switch value := value.(type) {
 	case string:
-		raw = queryJSON(t, value)
+		raw = bind.TextJSON(t, value)
 	case []string:
 		list := t
 		for list.Kind() == reflect.Pointer {
@@ -826,7 +826,7 @@ func fillValue(t reflect.Type, value any) (jsontext.Value, bool) {
 		}
 		items := make([]jsontext.Value, len(value))
 		for i, item := range value {
-			items[i] = queryJSON(list.Elem(), item)
+			items[i] = bind.TextJSON(list.Elem(), item)
 		}
 		var err error
 		if raw, err = json.Marshal(items); err != nil {
@@ -840,15 +840,6 @@ func fillValue(t reflect.Type, value any) (jsontext.Value, bool) {
 	encoded, err := json.Marshal(decoded.Elem().Interface())
 
 	return encoded, err == nil
-}
-
-func queryJSON(t reflect.Type, text string) jsontext.Value {
-	if json.Unmarshal([]byte(text), reflect.New(t).Interface()) == nil {
-		return jsontext.Value(text)
-	}
-	quoted, _ := json.Marshal(text)
-
-	return quoted
 }
 
 // IndexURL returns the URL of the resource's list in the panel of the
@@ -1459,7 +1450,12 @@ func (r *resource) includingTrash(ctx context.Context) rows.Rows {
 // alone, so it fails outside a tenant, as in a command that no request
 // started: enter one with the panel's InTenant.
 func (r *Resource[M, U]) ScopedQuery(ctx context.Context) (*model.Builder[M], error) {
-	if _, ok := tenantOf(ctx); !ok && r.engine.resolved.ownedBy != nil {
+	_, inTenant := tenantOf(ctx)
+	if inTenant && r.engine.resolved.keyColumn == "" {
+		// Only a panel's boot tells which tenant owns the records.
+		return nil, fmt.Errorf("halogen: the %s resource is in no panel that has booted, so its records can't be kept to the tenant: query the value that the panel registers", r.engine.labels.Slug)
+	}
+	if !inTenant && r.engine.resolved.ownedBy != nil {
 		return nil, fmt.Errorf("halogen: the %s resource's records belong to tenants, and the context is under none: query them under a tenant's request, or enter one with the panel's InTenant", r.engine.labels.Slug)
 	}
 
@@ -1515,7 +1511,11 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 	if err != nil {
 		return recordList{}, err
 	}
-	columns := slices.DeleteFunc(slices.Clone(r.resolved.indexColumns), func(column string) bool { return slices.Contains(seen.hidden, column) })
+	columns := r.resolved.indexColumns
+	if len(seen.hidden) > 0 {
+		// A hidden column's description leaves with it.
+		columns = slices.DeleteFunc(indexColumns(r.resolved.routeKey, r.resolved.titleColumn, seen.settings), func(column string) bool { return slices.Contains(seen.hidden, column) })
+	}
 	indicators, err := r.filterIndicators(req, list, query)
 	if err != nil {
 		return recordList{}, err

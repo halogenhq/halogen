@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"reflect"
 	"strings"
@@ -12,6 +13,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/cache"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/str"
 	"go.laravel.com/urls"
@@ -27,6 +29,8 @@ type pendingUndo struct {
 	Owner    string
 	Resource string
 	Records  []inverse
+	// Expires is when the toast's Undo ends.
+	Expires time.Time
 }
 
 // Version is the record's after the run, so that the undo overwrites no later change.
@@ -201,7 +205,7 @@ func (pg *resourcePages) offerUndo(r *web.Request, toast *Notification, keys []s
 		return sendOriginal(r, toast)
 	}
 	run, _ := r.Value(undoKey{}).(collectingUndo)
-	pending := pendingUndo{Owner: auth.ID(r), Resource: pg.panel.base(r) + "/" + pg.resource.Labels().Slug}
+	pending := pendingUndo{Owner: auth.ID(r), Resource: pg.panel.base(r) + "/" + pg.resource.Labels().Slug, Expires: date.Now(r).Add(undoLifetime)}
 	for _, key := range keys {
 		undo := run.changes[key]
 		if !restore && len(undo.Previous) == 0 {
@@ -277,7 +281,9 @@ func (pg *resourcePages) undo(r *web.Request) *web.Response {
 		transaction = func(ctx context.Context, write func(ctx context.Context) error) error { return write(ctx) }
 	}
 	var restored, kept, refused int
+	var written *db.TransactionObserver
 	err = transaction(ctx, func(ctx context.Context) error {
+		written, _ = db.ObserveTransaction(ctx)
 		for _, patch := range pending.Records {
 			err := transaction(ctx, func(ctx context.Context) error { return pg.putBack(ctx, patch) })
 			switch {
@@ -294,6 +300,17 @@ func (pg *resourcePages) undo(r *web.Request) *web.Response {
 		return nil
 	})
 	if err != nil {
+		// The user may try again what left nothing written.
+		if written == nil || !rolledBack(written) {
+			return web.Fail(err)
+		}
+		isKept, failed := giveBack(context.WithoutCancel(ctx), key, pending)
+		if failed != nil {
+			r.Report(failed)
+		}
+		if isKept {
+			err = keptUndoError{err}
+		}
 		return web.Fail(err)
 	}
 	title, status := "actions.undo.undone", schema.StatusSuccess
@@ -323,6 +340,35 @@ func (pg *resourcePages) undo(r *web.Request) *web.Response {
 	return web.Back()
 }
 
+// keptUndoError tells the toast that its Undo may run again.
+type keptUndoError struct{ error }
+
+func (e keptUndoError) Unwrap() error { return e.error }
+
+func (keptUndoError) Header() http.Header { return http.Header{"Halogen-Undo": {"kept"}} }
+
+func rolledBack(transaction *db.TransactionObserver) bool {
+	outcome, done := transaction.Outcome()
+
+	return done && outcome == db.TransactionRolledBack
+}
+
+// giveBack lets the undo that claimed key run again within the time that its toast gave it, and tells whether it may.
+func giveBack(ctx context.Context, key string, pending pendingUndo) (bool, error) {
+	left := pending.Expires.Sub(date.Now(ctx))
+	if left <= 0 {
+		return false, nil
+	}
+	if err := cache.Put(ctx, key, pending, left); err != nil {
+		return false, err
+	}
+	if err := cache.Forget(ctx, key+":claimed"); err != nil {
+		return false, err
+	}
+
+	return true, nil
+}
+
 func (pg *resourcePages) putBack(ctx context.Context, patch inverse) error {
 	record, err := pg.resource.find(ctx, patch.Key)
 	if err != nil {
@@ -345,9 +391,10 @@ func (pg *resourcePages) putBack(ctx context.Context, patch inverse) error {
 			changed = append(changed, input)
 		}
 	}
-	if err := formatStates(changed, patch.Previous); err != nil {
+	previous := maps.Clone(patch.Previous)
+	if err := formatStates(changed, previous); err != nil {
 		return err
 	}
 
-	return pg.resource.update(ctx, record, write{kind: writeUndo, values: patch.Previous, version: patch.Version})
+	return pg.resource.update(ctx, record, write{kind: writeUndo, values: previous, version: patch.Version})
 }
