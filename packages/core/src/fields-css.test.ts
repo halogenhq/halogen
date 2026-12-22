@@ -14,7 +14,8 @@ it("puts an inline label's heading and control in three columns once the field's
     expect(css).toContain('@container (width >= 24rem)');
     expect(css).toContain(".inline-label > [role='group']:not([data-orientation='horizontal'])");
     expect(css).toContain('grid-template-columns: repeat(3, minmax(0, 1fr));');
-    expect(css).toContain('grid-template-columns: subgrid;');
+    // A hint wraps under the label rather than over the control.
+    expect(css).not.toContain('subgrid');
     // The control's rule leaves the heading out, which keeps the first column.
     expect(css).toContain(':not([popover], :first-child)');
 });

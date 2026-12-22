@@ -81,8 +81,8 @@
 
 /*
  * A field whose label sits beside its control once its grid is `sm` (`--container-sm`) wide: the heading takes the
- * first of three columns, and the control, the helper text and the error the other two. A heading that holds more than
- * its label, such as a hint, spans the three columns as a subgrid above the control instead. A field drawn in a row,
+ * first of three columns, and the control, the helper text and the error the other two. What the heading holds beside
+ * its label, such as a hint, wraps under the label, so the control stays on the label's line. A field drawn in a row,
  * such as a toggle beside its label, keeps its layout in the control's two columns. A popup that renders in place
  * keeps out of the grid. The control's rule leaves the heading out, as the two rules weigh the same.
  */
@@ -98,14 +98,6 @@
 
         & > [role='group']:not([data-orientation='horizontal']) > :first-child {
             @apply col-span-1 col-start-1 row-start-1 pt-2;
-        }
-
-        & > [role='group']:not([data-orientation='horizontal']) > :first-child:has(> :nth-child(2)) {
-            @apply col-span-3 grid grid-cols-subgrid pt-0;
-        }
-
-        & > [role='group']:not([data-orientation='horizontal']) > :first-child:has(> :nth-child(2)) > :last-child {
-            @apply col-end-4;
         }
 
         &:has(> [role='group'][data-orientation='horizontal']) {

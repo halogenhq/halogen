@@ -25,7 +25,6 @@ import {
     type FieldState,
     type Flex,
     type FormField,
-    type FormSnapshot,
     type FormStore,
     type FormValues,
     type LayoutComponent,
@@ -198,7 +197,7 @@ export function FormRenderer({
 // A form whose sections sit beside each other in a row, from its flex's size, shows them all at once and hides it. It
 // stays in the form's chunk: a chunk of its own would cost Edit a request for about a kilobyte.
 function Contents({ store }: { store: FormStore }) {
-    const headings = useFormSelector(store, (form) => sectionHeadings(form.components, form, form.operation));
+    const headings = useFormSelector(store, (form) => sectionHeadings(form.components, store, form.operation));
     const row = useFormSelector(store, (form) =>
         form.components.find(
             (component): component is Extract<typeof component, { component: 'Flex' }> =>
@@ -380,7 +379,7 @@ function EntryItem({ component, place, context }: ItemProps<EntryComponent | Cus
 
 function CustomLayoutItem({ component, place, context }: ItemProps<CustomLayout>) {
     const { store, operation } = context;
-    const hidden = useFormSelector(store, (form) => isHidden(component, form, operation));
+    const hidden = useFormSelector(store, () => isHidden(component, store, operation));
     // Each component it holds is a slot of its own, in a grid of one column.
     const slots = useMemo(
         () =>
@@ -400,7 +399,7 @@ function CustomLayoutItem({ component, place, context }: ItemProps<CustomLayout>
 // too.
 function LayoutItem({ component, place, context }: ItemProps<LayoutComponent>) {
     const { store, operation } = context;
-    const hidden = useFormSelector(store, (form) => isHidden(component, form, operation));
+    const hidden = useFormSelector(store, () => isHidden(component, store, operation));
     const inlines = 'inlineLabel' in component && !!component.inlineLabel;
     const inner = useMemo(() => (inlines ? { ...context, inlineLabel: true } : context), [inlines, context]);
     return (
@@ -429,7 +428,8 @@ function RelatedRecord({ component, context }: { component: RelatedLayout; conte
 }
 
 function ContentItem({ component, place, context }: ItemProps<ContentComponent>) {
-    const hidden = useFormSelector(context.store, (form) => isHiddenByConditions(component, form.submitted));
+    const { store, operation } = context;
+    const hidden = useFormSelector(store, () => isHidden(component, store, operation));
     return (
         <div hidden={hidden} className={cn('min-w-0', place.className)} style={place.style}>
             <Content component={component} />
@@ -454,9 +454,7 @@ function Cards({ components, context }: { components: Component[]; context: Form
 
 function Card({ components, context }: { components: Component[]; context: FormContext }) {
     const { store, operation, columns } = context;
-    const hidden = useFormSelector(store, (form) =>
-        components.every((component) => isHidden(component, form, operation)),
-    );
+    const hidden = useFormSelector(store, () => components.every((component) => isHidden(component, store, operation)));
     return (
         <div hidden={hidden} className="col-span-full min-w-0">
             <div data-halogen-card="" className="section-card">
@@ -650,7 +648,7 @@ function useParts<Part extends TabComponent | StepComponent>(
                 .map((part) => ({ part, fields: fieldNames(part.children, operation) })),
         [children, isPart, operation],
     );
-    const hidden = useFormSelector(store, (form) => parts.map(({ part }) => isHidden(part, form, operation)));
+    const hidden = useFormSelector(store, () => parts.map(({ part }) => isHidden(part, store, operation)));
     const errors = useFormSelector(store, (form) =>
         parts.map(({ fields }) => fields.filter((name) => hasError(form.errors, name)).length),
     );
@@ -693,9 +691,10 @@ function isHiddenByConditions(component: LayoutComponent | CustomLayout | Conten
     return 'visibleWhen' in component || 'hiddenWhen' in component ? fieldState(component, values).hidden : false;
 }
 
-// A layout every one of whose components hides is hidden too, so that no empty layout shows.
-function isHidden(component: Component, form: FormSnapshot, operation: Operation): boolean {
-    const { states, submitted } = form;
+// A layout every one of whose components hides is hidden too, and so is a row of actions none of which shows, so that
+// neither leaves an empty row.
+function isHidden(component: Component, store: FormStore, operation: Operation): boolean {
+    const { states, submitted } = store.getSnapshot();
     if (isCustomField(component)) return states.get(component.name)?.hidden ?? false;
     if (isBuiltin(component) && isRelated(component)) {
         return states.get(component.relationship.name)?.hidden ?? false;
@@ -703,20 +702,24 @@ function isHidden(component: Component, form: FormSnapshot, operation: Operation
     if (isCustomLayout(component) || (isBuiltin(component) && isLayout(component))) {
         if (isHiddenByConditions(component, submitted)) return true;
         const children = shownComponents(component.children, operation);
-        return component.children.length > 0 && children.every((child) => isHidden(child, form, operation));
+        return component.children.length > 0 && children.every((child) => isHidden(child, store, operation));
     }
     if (!isBuiltin(component) || isEntry(component)) return false;
-    if (isContent(component)) return isHiddenByConditions(component, submitted);
+    if (isContent(component)) {
+        if (component.component === 'Actions' && !component.actions.some((action) => store.actionState(action)))
+            return true;
+        return isHiddenByConditions(component, submitted);
+    }
     if (component.component === 'Hidden') return true;
     return states.get(component.name)?.hidden ?? false;
 }
 
 // In the form's order, inside layouts or not, but not those of a related record, whose form is its own.
-function sectionHeadings(components: Component[], form: FormSnapshot, operation: Operation): string[] {
+function sectionHeadings(components: Component[], store: FormStore, operation: Operation): string[] {
     return shownComponents(components, operation).flatMap((component) => {
         if (!isBuiltin(component) || !isLayout(component) || isRelated(component)) return [];
-        if (isHidden(component, form, operation)) return [];
-        const inner = sectionHeadings(component.children, form, operation);
+        if (isHidden(component, store, operation)) return [];
+        const inner = sectionHeadings(component.children, store, operation);
         return component.component === 'Section' ? [component.heading, ...inner] : inner;
     });
 }
