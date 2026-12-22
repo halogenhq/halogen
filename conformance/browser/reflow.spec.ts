@@ -468,6 +468,26 @@ test("a phone's tab row opens with the selected tab in view after the visit that
     await context.close();
 });
 
+test("a list's main action sits beside a phone's title, and a record's actions fold into one menu", async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await context.newPage();
+    await signIn(page, 'admin');
+    const middle = async (part: Locator) => {
+        const box = (await part.boundingBox())!;
+        return box.y + box.height / 2;
+    };
+    await page.goto('/admin/forge/posts');
+    const title = page.getByRole('heading', { level: 1 });
+    const create = page.getByRole('main').getByRole('link', { name: 'New post', exact: true });
+    expect(await middle(create), "the list's New button sits on the title's line").toBeCloseTo(await middle(title), 0);
+    await page.goto('/admin/forge/posts/1');
+    const actions = page.getByRole('group', { name: 'Page actions' });
+    await expect(actions.getByRole('link', { name: 'Edit', exact: true })).toHaveCount(0);
+    await actions.getByRole('button', { name: 'More' }).tap();
+    await expect(page.getByRole('menuitem', { name: 'Change author' })).toBeVisible();
+    await context.close();
+});
+
 test("the comment queue's status and time sit level with each comment", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page, 'moderator');

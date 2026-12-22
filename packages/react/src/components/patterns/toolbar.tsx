@@ -44,14 +44,17 @@ type Props = {
     moreRef?: Ref<HTMLButtonElement>;
     // The "More" button's height, the small one where the row's controls are small, as in the selection bar.
     size?: 'sm' | 'md';
+    // Keeps every item in the "More" menu, whatever the row's room.
+    isFolded?: boolean;
     className?: string;
 };
 
 // A control out of the row stays in it, hidden and inert, so that it is measured again when room comes back.
-export function Toolbar({ items, primary, menuEnd, label, moreRef, size = 'md', className }: Props) {
+export function Toolbar({ items, primary, menuEnd, label, moreRef, size = 'md', isFolded = false, className }: Props) {
     const t = useTranslator();
     const row = useRef<HTMLDivElement>(null);
-    const [shown, setShown] = useState(items.length);
+    const [fitting, setFitting] = useState(items.length);
+    const shown = isFolded ? 0 : fitting;
     const alwaysMore = !!menuEnd;
     const hasPrimary = !!primary;
     // Callers build the items as they render. Another set of controls is measured at once, and the observer sees a
@@ -69,7 +72,7 @@ export function Toolbar({ items, primary, menuEnd, label, moreRef, size = 'md', 
             const widths = controls.map((control) => control.getBoundingClientRect().width);
             const more = width('[data-toolbar-more]');
             const fixed = (hasPrimary ? width('[data-toolbar-primary]') + gap : 0) + (alwaysMore ? more + gap : 0);
-            setShown(fittingCount(widths, element.clientWidth - fixed, gap, alwaysMore ? 0 : more));
+            setFitting(fittingCount(widths, element.clientWidth - fixed, gap, alwaysMore ? 0 : more));
         };
         const observer = new ResizeObserver(measure);
         observer.observe(element);

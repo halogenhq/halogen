@@ -218,7 +218,8 @@ test.describe('on a phone', () => {
 
     test("a select near the sheet's foot opens its list above, with room for its options", async ({ page }) => {
         await page.goto('/admin/forge/posts/1');
-        await page.getByRole('group', { name: 'Page actions' }).getByRole('button', { name: 'Change author' }).click();
+        await page.getByRole('group', { name: 'Page actions' }).getByRole('button', { name: 'More' }).click();
+        await page.getByRole('menuitem', { name: 'Change author' }).click();
         const modal = page.getByRole('dialog', { name: 'Hand the post over' });
         const author = modal.getByRole('combobox', { name: 'New author' });
         await author.click();
