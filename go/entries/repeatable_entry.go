@@ -37,7 +37,7 @@ type RepeatableEntry struct {
 	grid      *schema.Responsive[int]
 	table     []*TableColumn
 	contained bool
-	maxItems  int
+	maxItems  *int
 }
 
 // NewRepeatableEntry returns an entry that repeats its Schema for each item
@@ -72,7 +72,7 @@ type itemSchema struct {
 }
 
 func newRepeatableEntry() *RepeatableEntry {
-	return &RepeatableEntry{columns: grid.Columns(1), contained: true, maxItems: MaxItemsForProcessing}
+	return &RepeatableEntry{columns: grid.Columns(1), contained: true, maxItems: new(MaxItemsForProcessing)}
 }
 
 // Schema adds what each item shows, entries and layouts of them, which
@@ -136,7 +136,7 @@ func (e *RepeatableEntry) WithoutContainer() *RepeatableEntry {
 // MaxItemsForProcessing shows at most items items: a record with more
 // answers 413.
 func (e *RepeatableEntry) MaxItemsForProcessing(items int) *RepeatableEntry {
-	e.maxItems = items
+	e.maxItems = new(items)
 
 	return e
 }
@@ -144,7 +144,7 @@ func (e *RepeatableEntry) MaxItemsForProcessing(items int) *RepeatableEntry {
 // WithoutMaxItemsForProcessing shows every item, however many the record
 // has.
 func (e *RepeatableEntry) WithoutMaxItemsForProcessing() *RepeatableEntry {
-	e.maxItems = 0
+	e.maxItems = nil
 
 	return e
 }
@@ -232,8 +232,8 @@ func (e *RepeatableEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (s
 		if err != nil {
 			return nil, err
 		}
-		if maxItems > 0 && len(list) > maxItems {
-			return nil, web.Errorf(http.StatusRequestEntityTooLarge, "The %s entry processes at most %d items.", name, maxItems)
+		if maxItems != nil && len(list) > *maxItems {
+			return nil, web.Errorf(http.StatusRequestEntityTooLarge, "The %s entry processes at most %d items.", name, *maxItems)
 		}
 		denied, err := deniedEntries(ctx, items.Entries)
 		if err != nil {

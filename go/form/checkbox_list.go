@@ -31,9 +31,9 @@ type CheckboxList struct {
 	disabledFor    func(ctx context.Context, value string) bool
 	bulkToggleable bool
 	searchable     bool
-	minItems       int
-	maxItems       int
-	processing     int
+	minItems       *int
+	maxItems       *int
+	processing     *int
 	relationship   func(probe *bind.Probe) (linked, error)
 	titleColumn    string
 	// The related value whose options the list offers for each record.
@@ -49,7 +49,7 @@ type CheckboxList struct {
 //
 //	form.NewCheckboxList(&p.Channels).Options(form.Option("web", "Website"), form.Option("newsletter", "Newsletter"))
 func NewCheckboxList[V any](field *V) *CheckboxList {
-	c := &CheckboxList{processing: maxItemsForProcessing}
+	c := &CheckboxList{processing: new(maxItemsForProcessing)}
 	c.field = newField(c, field)
 
 	return c
@@ -64,7 +64,7 @@ func NewCheckboxList[V any](field *V) *CheckboxList {
 // The options come from the field-options endpoint, within the scope of the
 // related model's resource in the panel, and a write chooses among them.
 func NewBelongsToManyCheckboxList[R any](relation *[]R, titleColumn string) *CheckboxList {
-	c := &CheckboxList{processing: maxItemsForProcessing, relationship: linkTo(relation, titleColumn), titleColumn: titleColumn}
+	c := &CheckboxList{processing: new(maxItemsForProcessing), relationship: linkTo(relation, titleColumn), titleColumn: titleColumn}
 	c.field = newField(c, relation)
 	c.column = func(probe *bind.Probe) (bind.Field, error) {
 		link, err := c.relationship(probe)
@@ -91,7 +91,7 @@ func NewBelongsToManyCheckboxList[R any](relation *[]R, titleColumn string) *Che
 // The options are the value's alone, so the list takes no Options,
 // EnumOptions, OptionGroups, Descriptions or DisabledOptionsFunc.
 func NewRelatedCheckboxList[M, V any](field *V, value RelatedValue[M, V]) *CheckboxList {
-	c := &CheckboxList{processing: maxItemsForProcessing, related: relatedOf[M, V]{value}}
+	c := &CheckboxList{processing: new(maxItemsForProcessing), related: relatedOf[M, V]{value}}
 	c.field = newField(c, field)
 	c.column = func(probe *bind.Probe) (bind.Field, error) { return probe.ResolveRelated(field) }
 	if optioner, ok := value.(RelatedOptioner[M]); ok {
@@ -282,16 +282,16 @@ func (c *CheckboxList) DisabledOptionsFunc(disabled func(ctx context.Context, va
 	return c
 }
 
-// MinItems requires at least count options checked, when any is.
+// MinItems requires at least count options checked.
 func (c *CheckboxList) MinItems(count int) *CheckboxList {
-	c.minItems = count
+	c.minItems = new(count)
 
 	return c
 }
 
 // MaxItems lets the user check at most count options.
 func (c *CheckboxList) MaxItems(count int) *CheckboxList {
-	c.maxItems = count
+	c.maxItems = new(count)
 
 	return c
 }
@@ -299,7 +299,7 @@ func (c *CheckboxList) MaxItems(count int) *CheckboxList {
 // MaxItemsForProcessing refuses a request that checks more than count
 // options before any other rule reads them, in place of 500.
 func (c *CheckboxList) MaxItemsForProcessing(count int) *CheckboxList {
-	c.processing = count
+	c.processing = new(count)
 
 	return c
 }
@@ -307,7 +307,7 @@ func (c *CheckboxList) MaxItemsForProcessing(count int) *CheckboxList {
 // WithoutMaxItemsForProcessing reads a request however many options it
 // checks.
 func (c *CheckboxList) WithoutMaxItemsForProcessing() *CheckboxList {
-	c.processing = 0
+	c.processing = nil
 
 	return c
 }
@@ -358,15 +358,15 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 	offered := choices{options: fixed}
 	problems = append(problems, offered.check(column.Column, column.Type, map[string]map[string]bool{"description": keysOf(c.descriptions.words)})...)
 	var own []validation.Rule
-	if c.processing > 0 {
-		own = append(own, itemsCap{max: c.processing})
+	if c.processing != nil {
+		own = append(own, itemsCap{max: *c.processing})
 	}
 	own = append(own, rule.List)
-	if c.minItems > 0 {
-		own = append(own, rule.Min(c.minItems))
+	if c.minItems != nil {
+		own = append(own, rule.Min(*c.minItems))
 	}
-	if c.maxItems > 0 {
-		own = append(own, rule.Max(c.maxItems))
+	if c.maxItems != nil {
+		own = append(own, rule.Max(*c.maxItems))
 	}
 	switch {
 	case loads:
@@ -399,12 +399,8 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 		OptionGroups:  c.groups,
 		Options:       c.options,
 	}
-	if c.minItems > 0 {
-		list.MinItems = new(c.minItems)
-	}
-	if c.maxItems > 0 {
-		list.MaxItems = new(c.maxItems)
-	}
+	list.MinItems = c.minItems
+	list.MaxItems = c.maxItems
 	setFlags(map[**bool]bool{&list.BulkToggleable: c.bulkToggleable, &list.Searchable: c.searchable, &list.RecordOptions: c.related != nil})
 	input := resolved.input
 	input.Choice = true

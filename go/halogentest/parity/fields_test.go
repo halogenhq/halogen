@@ -20,6 +20,7 @@ func init() {
 		"v1/select.json":                     selectField,
 		"v1/select-choices.json":             selectChoices,
 		"v1/choice-defaults.json":            choiceDefaults,
+		"v1/zero-limits.json":                zeroLimits,
 		"v1/select-search-results.json":      selectSearchResults,
 		"v1/morph-to-select.json":            morphToSelect,
 		"v1/tree-select.json":                treeSelect,
@@ -220,6 +221,24 @@ func choiceDefaults(t testing.TB) []conformance.Parts {
 			return form.New(
 				form.NewSelect(&p.AuthorID).Label("Author").Options(form.Option("1", "Ada"), form.Option("2", "Grace")).Default(2),
 				form.NewRadio(&p.ReadingTime).Options(form.Option("5", "Five minutes"), form.Option("10", "Ten minutes")).Default(5))
+		}))},
+	}
+}
+
+type limited struct {
+	ID      int64             `json:"id"`
+	Tags    db.JSON[[]string] `json:"tags"`
+	Credits db.JSON[[]credit] `json:"credits"`
+}
+
+func zeroLimits(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
+		{Form: new(formOf(t, func(p *limited) *form.Form {
+			return form.New(
+				form.NewTagsInput(&p.Tags).MaxItems(0),
+				form.NewRepeater(&p.Credits).MaxItems(0).Schema(func(c *credit) []form.Component {
+					return []form.Component{form.NewTextInput(&c.Name).Required()}
+				}))
 		}))},
 	}
 }

@@ -8604,7 +8604,7 @@ export type TagsInput = FieldBase & {
      */
     maxItems?: number;
     /**
-     * The fewest tags that may be added, when any is.
+     * The fewest tags to add. An empty list falls short of it too.
      */
     minItems?: number;
     /**
@@ -8793,7 +8793,7 @@ export type CheckboxList = FieldBase & {
      */
     maxItems?: number;
     /**
-     * The fewest options that may be checked, when any is.
+     * The fewest options to check. An empty list falls short of it too.
      */
     minItems?: number;
     /**
@@ -9620,7 +9620,7 @@ export type Repeater = FieldBase & {
      */
     itemNumbers?: boolean;
     /**
-     * The most items the list takes, past which it can't add one.
+     * The most items the list takes, past which it can't add one. As every limit of a list, zero takes none.
      */
     maxItems?: number;
     /**
@@ -16544,7 +16544,8 @@ export interface TenantItem {
 /**
  * An item of a sub-navigation: one of a record's pages that the user may open, such as its View page,
  * its edit page, a page of its own or a page of its related records, or one of a cluster's members
- * that the user may open, a resource's list or a page.
+ * that the user may open, a resource's list or a page. A relation page whose manager is hidden for the
+ * record has no item, and its URL answers `404`.
  *
  * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
  * via the `definition` "SubNavigationItem".
@@ -16563,7 +16564,8 @@ export interface SubNavigationItem {
      */
     label: string;
     /**
-     * The page's URL.
+     * The page's URL. A relation page is at its relation's name in kebab-case under the record,
+     * such as `posts/12/post-tags`.
      */
     url: string;
 }

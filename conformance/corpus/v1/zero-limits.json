@@ -1,0 +1,51 @@
+{
+    "description": "Lists whose limit is zero: they hold what the record has and take nothing more.",
+    "cases": [
+        {
+            "name": "a tags input and a repeater that take no item",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "TagsInput",
+                        "name": "tags",
+                        "label": "Tags",
+                        "required": false,
+                        "default": [],
+                        "maxItems": 0
+                    },
+                    {
+                        "component": "Repeater",
+                        "children": [
+                            {
+                                "component": "TextInput",
+                                "required": true,
+                                "name": "name",
+                                "label": "Name"
+                            }
+                        ],
+                        "name": "credits",
+                        "label": "Credits",
+                        "required": false,
+                        "default": [],
+                        "maxItems": 0
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "combobox",
+                    "name": "Tags"
+                },
+                {
+                    "text": "Credits"
+                }
+            ]
+        }
+    ]
+}

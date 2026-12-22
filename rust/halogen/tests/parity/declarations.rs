@@ -3097,6 +3097,19 @@ fn choice_defaults() -> Vec<Built> {
     )]
 }
 
+fn zero_limits() -> Vec<Built> {
+    vec![Built::form(
+        Form::<Post>::new()
+            .components((
+                TagsInput::new(Post::tags).max_items(0),
+                Repeater::new(Post::credits)
+                    .max_items(0)
+                    .schema(|item: Form<Credit>| item.components((TextInput::new(Credit::name).required(),))),
+            ))
+            .to_schema(),
+    )]
+}
+
 fn select_search_results() -> Vec<Built> {
     vec![Built::form(
         Form::<Post>::new()
@@ -3577,6 +3590,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("relation-manager-actions", relation_manager_actions),
         ("select-choices", select_choices),
         ("choice-defaults", choice_defaults),
+        ("zero-limits", zero_limits),
         ("select-search-results", select_search_results),
         ("codes", codes),
         ("morph-to-select", morph_to_select),

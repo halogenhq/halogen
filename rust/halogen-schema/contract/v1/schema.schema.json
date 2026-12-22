@@ -2784,7 +2784,7 @@
                             "type": "integer"
                         },
                         "minItems": {
-                            "description": "The fewest options that may be checked, when any is.",
+                            "description": "The fewest options to check. An empty list falls short of it too.",
                             "minimum": 0,
                             "type": "integer"
                         },
@@ -8044,7 +8044,7 @@
                             "type": "boolean"
                         },
                         "maxItems": {
-                            "description": "The most items the list takes, past which it can't add one.",
+                            "description": "The most items the list takes, past which it can't add one. As every limit of a list, zero takes none.",
                             "minimum": 0,
                             "type": "integer"
                         },
@@ -10367,7 +10367,7 @@
                             "type": "integer"
                         },
                         "minItems": {
-                            "description": "The fewest tags that may be added, when any is.",
+                            "description": "The fewest tags to add. An empty list falls short of it too.",
                             "minimum": 0,
                             "type": "integer"
                         },
