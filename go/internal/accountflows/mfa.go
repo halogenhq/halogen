@@ -33,6 +33,9 @@ const (
 // accounts.MultiFactorAuthentication, and the user model's columns that
 // they keep their state in, which Check binds.
 type MultiFactor struct {
+	// ReaderLocale returns the language that an emailed code is written in.
+	ReaderLocale func(ctx context.Context, user auth.Authenticatable) string
+
 	users    users.Users
 	settings accountsession.Factors
 	factors  []factor

@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/eventtest"
 	"go.laravel.com/hash"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
@@ -232,6 +233,19 @@ func TestEmailCodesAreBoundToTheBrowserExpireAndAreReplaced(t *testing.T) {
 	emails.AssertQueuedTimes[accounts.EmailAuthenticationCode](3)
 	browser.PostJSON(challenge, map[string]string{"code": halogentest.EmailAuthenticationCode(t, emails, author)}).AssertRedirect("/admin")
 	browser.Get("/admin/forge").AssertOK()
+}
+
+func TestAnEmailedCodeIsInItsReadersLanguage(t *testing.T) {
+	client := tests.New(t)
+	emails := mailtest.New(client)
+	author := tests.Staff(t, client.Context(), models.RoleAuthor)
+	if _, err := model.Query[models.User]().WhereEq("id", author.ID).Update(client.Context(), db.Values{"has_email_authentication": true, "locale": "vi"}); err != nil {
+		t.Fatal(err)
+	}
+	passwordStep(client, author).WithHeader("Accept-Language", "en").Get(challenge).AssertOK()
+	emails.AssertQueued(func(_ accounts.EmailAuthenticationCode, email mail.QueuedEmail) bool {
+		return email.Subject == "Mã đăng nhập của bạn" && strings.Contains(email.Text, "Nhập mã này để hoàn tất đăng nhập") && strings.Contains(email.Text, "Mã hết hạn sau 4 phút.")
+	})
 }
 
 // A browser in which the member confirmed it's them.

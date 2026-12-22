@@ -465,17 +465,12 @@ func (p *panel) notifyDiscussion(r *web.Request, author auth.Authenticatable, di
 	if err != nil {
 		return err
 	}
-	key := "discussions.notifications.mentioned"
-	if reason == DiscussionReasonReply {
-		key = "discussions.notifications.replied"
-	}
-	title := p.trans(r, key, map[string]string{"name": shown.Name, "title": discussed.title})
-	toast := NewNotification(title).
+	toast := NewNotification(p.discussionTitle(r, reason, shown.Name, discussed.title)).
 		Body(discussion.Excerpt(body)).
 		Icon(schema.IconMessageCircle).
 		Actions(NewNotificationAction(p.trans(r, "discussions.notifications.open", nil)).URL(discussed.link)).
 		Toast(r)
-	delivery := discussion.Delivery{Panel: p.id, ContextType: discussed.contextType, ContextKey: discussed.key, Reason: string(reason), Notification: toast}
+	delivery := discussion.Delivery{Panel: p.id, ContextType: discussed.contextType, ContextKey: discussed.key, Reason: string(reason), Author: shown.Name, Notification: toast}
 	if discussed.tenant != "" {
 		delivery.Tenant = &discussed.tenant
 	}
@@ -485,6 +480,15 @@ func (p *panel) notifyDiscussion(r *web.Request, author auth.Authenticatable, di
 	}
 
 	return notification.Queue[any](r, discussion.Notification{Delivery: delivery}, notifiables...)
+}
+
+func (p *panel) discussionTitle(ctx context.Context, reason DiscussionReason, author, title string) string {
+	key := "discussions.notifications.mentioned"
+	if reason == DiscussionReasonReply {
+		key = "discussions.notifications.replied"
+	}
+
+	return p.trans(ctx, key, map[string]string{"name": author, "title": title})
 }
 
 func (p *panel) throttleDiscussion(r *web.Request, user auth.Authenticatable, discussed *discussionContext) error {

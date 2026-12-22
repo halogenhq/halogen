@@ -1,5 +1,6 @@
 mod action;
 
+use laravel::auth::Authenticatable;
 use laravel::broadcast;
 use laravel::notification::{self, Receives};
 use laravel::time::ZonedDateTimeArithmetic;
@@ -254,18 +255,13 @@ impl Notification {
 
 // What the panel that the request or the job is in gives `user`, as PHP's `HasLocalePreference` does, or else
 // `preferred`, the user's own, or else the current locale.
-async fn recipient_locale<N: PanelUser>(user: &N, preferred: Option<String>) -> String {
+pub(crate) async fn recipient_locale<N: Authenticatable>(user: &N, preferred: Option<String>) -> String {
     let Ok(panel) = crate::panel::current::<N>().await else {
         return preferred.unwrap_or_else(i18n::locale);
     };
-    let localization = &panel.localization;
-    let offered = |locale: String| localization.translator.negotiate(&locale).map(str::to_owned);
-    localization
-        .preferred_locale_resolver
-        .as_ref()
-        .and_then(|resolve| resolve(user))
-        .and_then(offered)
-        .or_else(|| preferred.and_then(offered))
+    panel
+        .localization
+        .preferred_locale(user, preferred)
         .unwrap_or_else(i18n::locale)
 }
 

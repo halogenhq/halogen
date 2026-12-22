@@ -63,6 +63,7 @@ func (p *panel) factorProblems() []error {
 		return []error{fmt.Errorf("halogen: the %s panel's multi-factor authentication %w", p.id, err)}
 	}
 	p.factors = accountflows.NewMultiFactor(p.users, settings)
+	p.factors.ReaderLocale = readerLocale
 	var problems []error
 	if p.profile == nil {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel needs a Profile where users manage multi-factor authentication", p.id))

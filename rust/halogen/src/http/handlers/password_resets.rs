@@ -17,6 +17,7 @@ use crate::form::{Form, FormSpec, Wording};
 use crate::http::handlers::auth::throttled;
 use crate::http::precognition::Precognition;
 use crate::icon_nodes;
+use crate::mail::Reader;
 use crate::panel::AnyPanel;
 use crate::resource::{Write, WriteKind};
 use crate::schema::PageComponent;
@@ -133,7 +134,11 @@ where
         .send_reset_link_with(email, async |user, token| {
             panel.access.rule.check(&user).await?.authorize()?;
             let url = reset_url(panel, &token, email);
-            mail::to(&user).queue(ResetPasswordEmail { url, token }).await
+            let reader = Reader::of(&user).await?;
+            mail::to(&user)
+                .locale(&reader.locale)
+                .queue(ResetPasswordEmail { url, token })
+                .await
         })
         .await;
     if let Err(error) = sent {

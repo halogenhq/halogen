@@ -471,6 +471,26 @@ async fn an_emailed_code_passes_its_own_challenge_for_four_minutes(app: Applicat
 }
 
 #[laravel::test]
+async fn an_emailed_code_is_in_its_readers_language(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let mut minh = emailed_author().await?;
+    minh.update().locale("vi").await?;
+    let login = log_in(&app, &minh).await;
+    app.get(CHALLENGE)
+        .header("accept-language", "en")
+        .with_cookies_from(&login)
+        .await
+        .assert_ok();
+    mail.assert_queued_where::<EmailAuthenticationCode>(|email| {
+        email.subject() == "Mã đăng nhập của bạn"
+            && email.html().is_some_and(|html| {
+                html.contains("Nhập mã này để hoàn tất đăng nhập") && html.contains("Mã hết hạn sau 4 phút.")
+            })
+    });
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_third_emailed_code_in_a_minute_waits(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     app.freeze_time();
