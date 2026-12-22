@@ -301,15 +301,23 @@ jobs:
         env:
           DATABASE_URL: 'sqlite::memory:'
 
-  # Follow docs/getting-started/installation.md in the Laravel Go skeleton through sign-in.
-  # The tests in go/console compile themes, icon sets and tenant pages.
-  skeleton:
+  # The docs' own first hour in a new application: the commands of docs/getting-started/installation.md and
+  # quickstart.md, for this commit and for the latest release with its branch's pages. The commit's application then
+  # generates a User resource and compiles the other generators' output alongside it. The tests in go/console compile
+  # themes, icon sets and tenant pages.
+  first-install:
+    name: first install (${{ matrix.halogen }})
     if: inputs.round == 'full'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: read
       packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # A release branch may hold the fix of what stops the released version.
+        halogen: ${{ fromJSON(startsWith(github.ref, 'refs/heads/release/') && '["commit"]' || '["commit", "released"]') }}
     services:
       postgres:
         image: ghcr.io/halogenhq/ci/postgres:19
@@ -318,17 +326,14 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
         env:
           POSTGRES_PASSWORD: password
-          POSTGRES_DB: skeleton
+          POSTGRES_DB: first_install
         ports:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/skeleton
-      GOPRIVATE: halogenhq.dev
-    defaults:
-      run:
-        working-directory: skeleton
+      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/first_install
+      GOPRIVATE: ${{ matrix.halogen == 'commit' && 'halogenhq.dev' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -336,51 +341,23 @@ jobs:
       - uses: ./.github/actions/use-copies
         with:
           name: ${{ inputs.copies }}
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: laravel/go
-          ref: v0.4.0
-          path: skeleton
-          persist-credentials: false
       - uses: ./.github/actions/setup-go
-      # A release branch's commit comes from GitHub, as its tag will from the proxy. Any other run takes the checkout, whose
-      # copies may be newer than the committed ones.
-      - run: |
-          if [[ "$GITHUB_REF" == refs/heads/release/* ]]; then
-            go get "halogenhq.dev/halogen/console@$GITHUB_SHA"
-          else
-            go mod edit -replace halogenhq.dev/halogen=../go
-            go get halogenhq.dev/halogen/console
-          fi
-      - run: |
-          sed -i \
-            -e 's|^\t"app/commands"$|\t"halogenhq.dev/halogen/console"\n\n&|' \
-            -e 's|^\t\tCommands: *commands.All,$|\t\tPackages: []laravel.Package{console.New[models.User]()},\n&|' \
-            bootstrap/app.go
-          grep 'console.New' bootstrap/app.go
-      - run: cp .env.example .env && go run . key:generate
-      - run: go run . halogen:install --renderer halogenhq.dev/halogen/react </dev/null
-      # The generator reads the model's table.
-      - run: go run . migrate
-      - run: go run . make:halogen-resource User --generate </dev/null
-      # What the two commands print to add.
-      - run: |
-          sed -i 's|^\t\tRenderer(react.New())$|&.\n\t\tResources(Users())|' admin/panel.go
-          grep 'Resources(Users())' admin/panel.go
-          sed -i \
-            -e 's|^\t"app/commands"$|\t"app/admin"\n&|' \
-            -e 's|console.New\[models.User\]()|&, admin.Panel()|' \
-            bootstrap/app.go
-          grep 'admin.Panel()' bootstrap/app.go
-      - run: go mod tidy
-      - run: go run . make:halogen-user --name "Olivia Martin" --email admin@example.com --password "correct horse 7 battery" --verified
-      - run: go run . halogen:doctor
+      - uses: ./.github/actions/first-install
+        with:
+          language: go
+          halogen: ${{ matrix.halogen }}
       # One build runs the rest.
-      - run: |
-          go build -o "$RUNNER_TEMP/skeleton" .
+      - if: matrix.halogen == 'commit'
+        working-directory: first-install/my-app
+        run: |
+          go run . make:halogen-resource User --generate </dev/null
+          sed -i 's|Resources(Products())|Resources(Products(), Users())|' admin/panel.go
+          grep 'Resources(Products(), Users())' admin/panel.go
+          go mod tidy
+          go build -o "$RUNNER_TEMP/my-app" .
           while read -r command; do
             # shellcheck disable=SC2086
-            "$RUNNER_TEMP/skeleton" $command </dev/null
+            "$RUNNER_TEMP/my-app" $command </dev/null
           done <<'COMMANDS'
           halogen:install --notifications --saved-views --activity-log --discussions --collaboration --imports --ai --assistant
           make:halogen-exporter User --generate --xlsx
@@ -400,7 +377,9 @@ jobs:
           make:halogen-panel Write --renderer halogenhq.dev/halogen/react
           COMMANDS
       # The policy that a model's action calls, which the application writes.
-      - run: |
+      - if: matrix.halogen == 'commit'
+        working-directory: first-install/my-app
+        run: |
           mkdir policies
           cat >policies/user.go <<'GO'
           package policies
@@ -417,26 +396,31 @@ jobs:
           	return func(context.Context, *models.User) error { return nil }
           }
           GO
-      # What the commands print to add, for the tests that they write. An export and an import tell their user how they
-      # went in a database notification.
-      - run: |
+      # What the commands print to add, for the tests that they write.
+      - if: matrix.halogen == 'commit'
+        working-directory: first-install/my-app
+        run: |
           sed -i \
             -e 's|^\t"halogenhq.dev/halogen/form"$|\t"halogenhq.dev/halogen/action"\n&|' \
             -e 's|^\t\tRecordTitleAttribute(.*$|&\n\t\tExport(UserExport).\n\t\tImport(UserImport).\n\t\tRecordActions(action.NewRecordAction(Welcome{})).|' \
             admin/users.go
           grep 'NewRecordAction(Welcome{})' admin/users.go
-          sed -i 's|^\t\tResources(Users())$|&.\n\t\tPages(ReportsPage(), NewsletterPage(), UsagePage()).\n\t\tDatabaseNotifications(Notifications)|' admin/panel.go
-          grep 'DatabaseNotifications(Notifications)' admin/panel.go
+          sed -i 's|^\t\tResources(Products(), Users())$|&.\n\t\tPages(ReportsPage(), NewsletterPage(), UsagePage())|' admin/panel.go
+          grep 'Pages(ReportsPage()' admin/panel.go
           for file in database/migrations/2*.go; do
+            if grep -qF "$(basename "$file" .go)" database/migrations/migrations.go; then continue; fi
             run=$(sed -n 's/^func \([A-Za-z]*\)(.*/\1/p' "$file")
             sed -i "s|^}\$|\t{Name: \"$(basename "$file" .go)\", Run: $run},\n&|" database/migrations/migrations.go
           done
-      - run: go mod tidy
-      - run: go run . migrate
-      - run: go vet ./...
       # As on Rust, the first run writes the resource's schema for the newcomer to review and commit.
-      - run: go test ./... || test -s admin/testdata/snapshots/users.user.json
-      - run: go test ./...
+      - if: matrix.halogen == 'commit'
+        working-directory: first-install/my-app
+        run: |
+          go mod tidy
+          go run . migrate
+          go vet ./...
+          go test ./... || test -s admin/testdata/snapshots/users.user.json
+          go test ./...
 
   # go/examples/demo/bench, whose cases rust/examples/demo/benches/panel shares.
   bench:

@@ -1,0 +1,210 @@
+#!/usr/bin/env bash
+# Follows the "Installation" and "Quickstart" pages in a new application, as a reader does: it runs their commands in
+# order and, after some of them, makes the edits that the page's text asks for. PAGES is the docs of APP_LANGUAGE with
+# their samples, as scripts/docs.mjs writes them. HALOGEN is a checkout to install in place of the release that the page
+# names, or empty.
+
+# shellcheck disable=SC2094 # `sample` reads a page, whatever file it is asked for.
+set -euo pipefail
+
+url=http://localhost:${PORT:-8000}
+password='correct horse 7 battery'
+scratch=$(mktemp -d)
+server=
+
+finish() {
+  local status=$?
+  stop
+  if [ "$status" != 0 ] && [ -f "$scratch/server.log" ]; then
+    echo '::group::The log of laravel dev'
+    cat "$scratch/server.log"
+    echo '::endgroup::'
+  fi
+}
+trap finish EXIT
+
+fail() {
+  echo "::error::$*"
+  exit 1
+}
+
+page() {
+  jq -er --arg page "getting-started/$1" '.pages[] | select(.page == $page).sections[].markdown' "$PAGES"
+}
+
+# The first sample of the quickstart whose title has `$1`.
+sample() {
+  page quickstart | awk -v title="$1" '
+    /^```/ { if (found) done = 1; found = !done && index($0, "title=\"") && index($0, title); next }
+    found { print; any = 1 }
+    END { exit !any }'
+}
+
+# Replaces with sed and fails when the file then lacks `$1`, which an edit that matched nothing leaves out.
+edit() {
+  local expected=$1 file=${*: -1}
+  sed "${@:2:$#-2}" "$file" > "$scratch/edited"
+  cat "$scratch/edited" > "$file"
+  grep -qF -- "$expected" "$file" || fail "$file has no place for $expected."
+}
+
+visit() {
+  curl -sS -b "$scratch/cookies" -c "$scratch/cookies" -H 'Sec-Fetch-Site: same-origin' "$@"
+}
+
+start() {
+  # A process group of its own, which `stop` ends whole.
+  set -m
+  laravel dev </dev/null >"$scratch/server.log" 2>&1 &
+  server=$!
+  set +m
+  for _ in {1..300}; do
+    kill -0 "$server" 2>/dev/null || fail 'laravel dev stopped.'
+    if curl -fs -o /dev/null "$url/admin/login"; then return; fi
+    sleep 2
+  done
+  fail "$url/admin/login doesn't answer."
+}
+
+stop() {
+  if [ -n "$server" ]; then
+    kill -- "-$server" 2>/dev/null || true
+    wait "$server" 2>/dev/null || true
+    server=
+  fi
+}
+
+sign_in() {
+  visit -f -o /dev/null "$url/admin/login"
+  jq -n --arg email "$email" --arg password "$password" '{$email, $password}' > "$scratch/login.json"
+  visit -f -o /dev/null --json "@$scratch/login.json" "$url/admin/login"
+  visit -fL -o "$scratch/panel.html" "$url/admin"
+  grep -qF "$name" "$scratch/panel.html" || fail "The panel doesn't greet $name."
+}
+
+create_a_product() {
+  local status
+  status=$(visit -o "$scratch/refused.json" -w '%{http_code}' --json '{"name": "Desk Lamp", "sku": "LAMP-01", "stock": 5}' "$url/admin/products")
+  if [ "$status" != 422 ] || ! jq -e '.errors | keys == ["price"]' "$scratch/refused.json" >/dev/null; then
+    fail "A product without a price answers $status: $(cat "$scratch/refused.json")"
+  fi
+  visit -f -o /dev/null --json '{"name": "Desk Lamp", "sku": "LAMP-01", "price": "25", "stock": 5}' "$url/admin/products"
+  visit -fL -o "$scratch/products.html" "$url/admin/products"
+  grep -F 'Desk Lamp' "$scratch/products.html" | grep -qF '25.00' || fail "The list doesn't hold the lamp and its price."
+}
+
+# What the text of page `$1` asks for once command `$2` has run.
+after() {
+  case "$APP_LANGUAGE $1: $2" in
+    'rust installation: cargo add halogen@'*)
+      edit HalogenServiceProvider 's/^    Application::configure()$/&\
+        .with_providers(|providers| {\
+            providers.add(halogen::HalogenServiceProvider::<halogen_react::React>::new());\
+        })/' src/app.rs
+      ;;
+    'rust installation: laravel halogen:install --notifications --saved-views')
+      edit SavedView 's/^        \.dashboard::<dashboard::AdminDashboard>()$/&\
+        .database_notifications::<crate::models::DatabaseNotification>()\
+        .saved_views::<crate::models::SavedView>()/' src/admin/mod.rs
+      ;;
+    'rust quickstart: laravel make:migration '*)
+      sample create_products_table.rs > "$(ls database/migrations/*_create_products_table.rs)"
+      ;;
+    'rust quickstart: laravel migrate')
+      sample src/models/product.rs > src/models/product.rs
+      printf 'mod product;\npub use product::{Product, ProductFactory};\n' >> src/models/mod.rs
+      ;;
+    'go installation: go get halogenhq.dev/halogen@'*)
+      edit console.New \
+        -e 's|^	"app/commands"$|	"halogenhq.dev/halogen/console"\
+\
+&|' \
+        -e 's|^		Commands: *commands.All,$|		Packages: []laravel.Package{console.New[models.User]()},\
+&|' bootstrap/app.go
+      ;;
+    'go installation: laravel halogen:install --renderer '*)
+      edit 'admin.Panel()' \
+        -e 's|^	"app/commands"$|	"app/admin"\
+&|' \
+        -e 's|console.New\[models.User\]()|&, admin.Panel()|' bootstrap/app.go
+      go mod tidy
+      ;;
+    'go installation: laravel halogen:install --notifications --saved-views')
+      edit SavedViews 's|^		Renderer(react.New())$|&.\
+		DatabaseNotifications(Notifications).\
+		SavedViews(SavedViews)|' admin/panel.go
+      for file in database/migrations/2*.go; do
+        run=$(sed -n 's/^func \([A-Za-z]*\)(.*/\1/p' "$file")
+        edit "$run" "s|^}\$|	{Name: \"$(basename "$file" .go)\", Run: $run},\\
+&|" database/migrations/migrations.go
+      done
+      ;;
+    'go quickstart: laravel make:migration '*)
+      { printf 'package migrations\n\n' && sample create_products_table.go; } > "$(ls database/migrations/*_create_products_table.go)"
+      ;;
+    'go quickstart: laravel migrate')
+      { printf 'package models\n\n' && sample models/product.go; } > models/product.go
+      {
+        printf 'package factories\n\nimport (\n\t"strings"\n\n\t"go.laravel.com/factory"\n\n\t"app/models"\n)\n'
+        sample database/factories/product.go
+      } > database/factories/product.go
+      ;;
+    'go quickstart: laravel make:halogen-resource '*)
+      edit 'Resources(Products())' 's|^		SavedViews(SavedViews)$|&.\
+		Resources(Products())|' admin/panel.go
+      ;;
+  esac
+}
+
+follow() {
+  local commands written command
+  mapfile -t commands < <(page "$1" | awk '/^```/ { shell = $0 == "```sh"; next } shell')
+  [ "${#commands[@]}" != 0 ] || fail "$1 has no commands."
+  if [ "$1" = installation ] && [[ "${commands[*]}" != *'git clone '* ]]; then
+    laravel new my-app "--$APP_LANGUAGE" </dev/null
+    cd my-app
+  fi
+  for written in "${commands[@]}"; do
+    command=$written
+    echo "::group::$written"
+    case "$written" in
+      'cargo add halogen@'*)
+        if [ -n "$HALOGEN" ]; then
+          # Laravel's 0.x, which main builds on (D75), through the file that the application's .cargo/config.toml includes.
+          cp "$HALOGEN/.github/laravel-rust-0.x.toml" .cargo/config.local.toml
+          command="cargo add halogen --path '$HALOGEN/rust/halogen' && cargo add halogen-react --path '$HALOGEN/rust/halogen-react'"
+        fi
+        ;;
+      'go get halogenhq.dev/halogen@'*)
+        # A release branch's commit comes from GitHub, as its tag will from the proxy.
+        if [ -n "$HALOGEN" ] && [[ "${GITHUB_REF:-}" == refs/heads/release/* ]]; then
+          command="go get halogenhq.dev/halogen@$GITHUB_SHA"
+        elif [ -n "$HALOGEN" ]; then
+          command="go mod edit -replace 'halogenhq.dev/halogen=$HALOGEN/go' && go get halogenhq.dev/halogen"
+        fi
+        ;;
+      'laravel make:halogen-user '*)
+        [[ "$written" =~ --name\ \"([^\"]+)\"\ --email\ ([^ ]+) ]] || fail "No name and email in: $written"
+        name=${BASH_REMATCH[1]} email=${BASH_REMATCH[2]}
+        command+=" --password '$password'"
+        ;;
+      'laravel dev')
+        command='start && sign_in'
+        ;;
+      'cargo test '* | 'go test '*)
+        # The first run writes the snapshot and fails, as the page says.
+        command="$written || $written"
+        ;;
+    esac
+    eval "$command" </dev/null
+    after "$1" "$written"
+    echo '::endgroup::'
+  done
+}
+
+follow installation
+stop
+follow quickstart
+start
+sign_in
+create_a_product
