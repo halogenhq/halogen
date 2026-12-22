@@ -117,7 +117,7 @@ On 2026-12-05 Dan Harrin committed a draft cross-language Filament specification
 - **A capability contract, not an API:** the specification leaves each language's API to its implementation (its future-scope, "Open decisions"). Halogen meets each capability its own way, in every language it runs on (D62): typed builders and typed actions (D23), one contract that every language is tested against (D1), its naming rules (D6), and Filament 6.x's names where a concept is shared (D10). It copies neither the specification's terms nor PHP's methods.
 - **Its later scope stays later:** the specification's approved later features and open ideas aren't v1 requirements. Where Halogen ships one already, it keeps it: the activity log (P53), which the specification defers as "history", and soft deletes (P37), which it lists as an idea.
 - **Its agent and API interfaces are in v1 (D60):** the MCP server and the agent chat of "Collaboration and agents" (P55 with T55.8, P56) and the API interface with API-only panels (P59) come before the gate, so 1.0 covers the whole initial scope, record collaboration (P60, P61) and resources beyond one ORM (P62) included. The MCP server is stable at 1.0 (D68). Only the assistant's provider layer waits for the framework's AI SDK (D51). The assistant's part in a discussion follows P56 in a phase of its own.
-- **Each revision is reviewed again:** the specification is a draft. When it changes, the matrix is redone against the revision's commit, and each gap it adds becomes a task the same way.
+- **Later revisions are read for ideas:** the review of 2026-12-05 stands, and a revision opens no task by itself.
 - **One contract in every language:** the Rust edition meets it at 1.0, and the Go edition at Go parity, through the same conformance suites (D62).
 
 Why: the specification is the yardstick against which users will measure any admin on a Laravel edition, and Filament builds its PHP, Rust and Go panels to it. Halogen already meets most of it and goes further in places (stale-write protection by default, typed actions, one wire contract tested in every language, the activity log in v1), so closing the rest before the launch leaves no capability of the contract that only the official port has.
@@ -1166,19 +1166,19 @@ The maintainer set this rule for both editions on 2026-12-11 (D62), and limited 
 
 ### D17: Localization
 
-Halogen owns the message keys and resolves the locale per request. Core maintains English and Vietnamese (D82). Both backends embed the same English fallback, `packages/core/lang/en.json` (P69 T69.2). The catalog's shape is the contract's (D1). The browser gets a locale's merged messages as one ES module at `{panel}/lang/{locale}.js`, immutable at its content's hash, which `panel.catalogUrl` names, the document preloads and the renderer awaits before it draws the page (P74 T74.9). As a prop, the catalog was 54 kB of each first document. Halogen's layouts support right-to-left languages, and its numbers, money, dates and times follow a configurable locale, as Filament's cross-language specification requires (D55, P35 T35.6–T35.7). Hosts add locales and override messages through their own catalogs (P35 T35.4). Neither edition has a translation module: Taylor Otwell's prototype for laravel-rust is open upstream (#309, U7), and Laravel for Go closed #462 and #475. Halogen's catalogs are its own in both (D38), with a host API kept close to #309's.
+Halogen owns the message keys and resolves the locale per request. Core maintains English and Vietnamese (D82). Both backends embed the same English fallback, `packages/core/lang/en.json` (P69 T69.2). The catalog's shape is the contract's (D1). The browser gets a locale's merged messages as one ES module at `{panel}/lang/{locale}.js`, immutable at its content's hash, which `panel.catalogUrl` names, the document preloads and the renderer awaits before it draws the page (P74 T74.9). As a prop, the catalog was 54 kB of each first document. Halogen's layouts support right-to-left languages, and its numbers, money, dates and times follow a configurable locale, as Filament's cross-language specification requires (D55, P35 T35.6–T35.7). Hosts add locales and override messages with `translations` (P35 T35.4). Both frameworks have translations since 2026-12-21, keyed by the English text, and an application's and a plugin's own words live in those `lang` files (P35 T35.12–T35.15, D36).
 
 ### D82: English and Vietnamese are Halogen's official locales
 
 On 2026-12-19 the maintainer decided:
 - **Halogen maintains English (`en`) and Vietnamese (`vi`).** Core and every official plugin ship complete catalogs in both locales. A change to a message includes both translations.
-- **The boot check and CI keep both complete.** At boot Halogen checks every key in every locale a registered catalog supplies, even one the panel doesn't use (#821). CI boots the plugins and checks Vietnamese against core's English keys, allowing each language its own plural forms.
+- **The boot check and CI keep both complete.** CI checks Vietnamese against core's English keys, allowing each language its own plural forms. `halogen:doctor` lists the words of an application or a plugin that a panel's locale leaves in English.
 
 Why: the maintainer made Vietnamese a supported locale for every host. The translations already cover core's messages, including validation (#816), and the official plugins (#826). The Forge uses them alongside its own Vietnamese labels and messages (#842, #850).
 
 Amends:
 - **D16:** the v1 scope expands from English to English and Vietnamese.
-- **D17:** English remains the fallback. Hosts add other locales through their own catalogs.
+- **D17:** English remains the fallback. Hosts add other locales with `translations` or Laravel's `lang` files.
 
 ### D19: Soft deletes
 
