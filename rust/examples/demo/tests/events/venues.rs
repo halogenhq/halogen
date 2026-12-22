@@ -388,11 +388,11 @@ async fn the_view_page_shows_the_logistics_and_the_meetups_held_there(app: Appli
         (&entries[6]["component"], &entries[6]["keyLabel"]),
         (&json!("KeyValueEntry"), &json!("Detail"))
     );
-    let meetups = &entries[9];
-    assert_eq!(
-        (&meetups["component"], &meetups["grid"]),
-        (&json!("RepeatableEntry"), &json!({ "default": 1, "md": 2 }))
-    );
+    let meetups = entries
+        .as_array()
+        .and_then(|entries| entries.iter().find(|entry| entry["component"] == "RepeatableEntry"))
+        .expect("the meetups held there");
+    assert_eq!(meetups["grid"], json!({ "default": 1, "md": 2 }));
     assert_eq!(meetups["children"][3]["numeric"], json!({ "currency": "VND" }));
     assert_eq!(meetups["children"][2]["format"], "time");
 
