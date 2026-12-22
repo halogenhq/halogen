@@ -62,7 +62,7 @@ function ErrorContent({ error, description, loadFailed }: Props) {
             ) : props.auth?.user ? (
                 <Button
                     className={cn('h-control', colorClass('primary', 'solid'))}
-                    render={<PanelLink href={props.panel.homeUrl ?? props.panel.path} />}
+                    render={<PanelLink href={props.panel.homeUrl ?? (props.panel.path || '/')} />}
                 >
                     {t('errors.actions.go_to', { label: homeLabel(props, t) })}
                 </Button>
