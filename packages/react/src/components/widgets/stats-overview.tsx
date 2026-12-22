@@ -108,7 +108,7 @@ function StatCard({ stat, reload }: { stat: Stat; reload?: WidgetReload }) {
     const content = (
         <div className="flex flex-col gap-1 p-(--section-inset)">
             <dl className="flex flex-col gap-1">
-                <dt className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                <dt className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
                     {stat.icon && <Icon name={stat.icon} aria-hidden className="size-4" />}
                     {stat.url && picker ? (
                         <Link href={stat.url} className="outline-none after:absolute after:inset-0">
@@ -120,7 +120,7 @@ function StatCard({ stat, reload }: { stat: Stat; reload?: WidgetReload }) {
                     {picker}
                 </dt>
                 {/* The sparkline takes the room the figure leaves, and moves under a long figure in a narrow tile. */}
-                <dd className={cn('flex flex-wrap items-end justify-between gap-x-3', picker && 'mt-1')}>
+                <dd className="mt-1 flex flex-wrap items-end justify-between gap-x-3">
                     <span className="text-stat tabular-nums">
                         {value ?? '—'}
                         {max && (
