@@ -3,19 +3,22 @@
 
 use app::models::{Meetup, Role, Speaker, User};
 use halogen::action::Actions;
+use halogen::ai::{AiAccess, Tool};
+use halogen::api::ApiAccess;
 use halogen::entries::{ImageEntry, Infolist, RepeatableEntry, TextEntry};
 use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
+use halogen::table::{ImageColumn, Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::{Action, ActionDefinition, ActionResult};
 use laravel::auth::{Access, policy};
 use laravel::foundation::Providers;
+use laravel::http::Method;
 use laravel::model::create;
 use laravel::storage;
 use laravel::testing::prelude::*;
-use serde_json::Value;
+use serde_json::{Value, json};
 
-use crate::support::staff;
+use crate::support::{forge, staff};
 
 struct PressPolicy;
 
@@ -66,7 +69,15 @@ impl halogen::ResourceHooks for PressKitResource {
     }
 
     fn table(table: Table<Meetup>) -> Table<Meetup> {
-        table.columns((TextColumn::new(Meetup::title),)).expand(press_kit())
+        table
+            .columns((
+                TextColumn::new(Meetup::title),
+                ImageColumn::new(Meetup::stream_url).alt("Poster").disk("public"),
+                ImageColumn::new(Meetup::cancellation_reason)
+                    .alt("Contract")
+                    .disk("local"),
+            ))
+            .expand(press_kit())
     }
 
     fn infolist(_infolist: Infolist<Meetup>) -> Infolist<Meetup> {
@@ -75,6 +86,14 @@ impl halogen::ResourceHooks for PressKitResource {
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
         actions.add::<Announce>()
+    }
+
+    fn api() -> ApiAccess<Self> {
+        ApiAccess::read()
+    }
+
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read()
     }
 }
 
@@ -108,10 +127,9 @@ fn with_press_kits() -> Application {
 }
 
 #[laravel::test(app = with_press_kits)]
-async fn a_row_and_a_modal_show_private_files_to_whom_the_policy_lets_view_the_record(
-    app: Application,
-) -> laravel::Result<()> {
+async fn a_private_file_shows_to_whom_the_policy_lets_view_the_record(app: Application) -> laravel::Result<()> {
     storage::fake("local")?;
+    let forge = forge().await?;
     let speaker = Speaker {
         name: "Lan Phan".into(),
         topic: "Shipping Rust".into(),
@@ -167,6 +185,27 @@ async fn a_row_and_a_modal_show_private_files_to_whom_the_policy_lets_view_the_r
             // Each of the four has a URL of its own.
             let signed = values.to_string().matches("signature=").count();
             assert_eq!(signed, if views { 4 } else { 0 }, "{place}");
+        }
+
+        let panel = app.halogen().tenant(&forge);
+        let script = panel.api(&user).request(Method::GET, "/press-kits").await;
+        script.assert_ok();
+        let script: Value = script.json();
+        let agent = panel
+            .mcp(&user)
+            .tool(Tool::ListRecords, json!({ "resource": "press-kits" }))
+            .await;
+        agent.assert_ok();
+        let agent = agent.structured();
+        let records = agent["records"].as_array().into_iter().flatten();
+        let agent: Vec<&Value> = records.map(|record| &record["attributes"]).collect();
+        let script: Vec<&Value> = script["data"].as_array().into_iter().flatten().collect();
+        for (client, rows) in [("script", script), ("AI client", agent)] {
+            let row = rows.into_iter().find(|row| row["title"] == "Rust Hanoi");
+            let row = row.expect("the meetup is on the page");
+            let place = format!("{role:?}'s {client}: {row}");
+            assert!(row["stream_url"].is_string(), "{place}");
+            assert_eq!(row["cancellation_reason"].is_null(), !views, "{place}");
         }
     }
     Ok(())
