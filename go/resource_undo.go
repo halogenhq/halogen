@@ -281,13 +281,9 @@ func (pg *resourcePages) undo(r *web.Request) *web.Response {
 		transaction = func(ctx context.Context, write func(ctx context.Context) error) error { return write(ctx) }
 	}
 	var restored, kept, refused int
+	var written *db.TransactionObserver
 	err = transaction(ctx, func(ctx context.Context) error {
-		// The user may try again what left nothing written.
-		afterTransaction(ctx, db.TransactionRolledBack, func(ctx context.Context) {
-			if err := giveBack(ctx, key, pending); err != nil {
-				r.Report(err)
-			}
-		})
+		written, _ = db.ObserveTransaction(ctx)
 		for _, patch := range pending.Records {
 			err := transaction(ctx, func(ctx context.Context) error { return pg.putBack(ctx, patch) })
 			switch {
@@ -304,6 +300,17 @@ func (pg *resourcePages) undo(r *web.Request) *web.Response {
 		return nil
 	})
 	if err != nil {
+		// The user may try again what left nothing written.
+		if written == nil || !rolledBack(written) {
+			return web.Fail(err)
+		}
+		isKept, failed := giveBack(context.WithoutCancel(ctx), key, pending)
+		if failed != nil {
+			r.Report(failed)
+		}
+		if isKept {
+			err = keptUndoError{err}
+		}
 		return web.Fail(err)
 	}
 	title, status := "actions.undo.undone", schema.StatusSuccess
@@ -333,17 +340,33 @@ func (pg *resourcePages) undo(r *web.Request) *web.Response {
 	return web.Back()
 }
 
-// giveBack lets the undo that claimed key run again within the time that its toast gave it.
-func giveBack(ctx context.Context, key string, pending pendingUndo) error {
+// keptUndoError tells the toast that its Undo may run again.
+type keptUndoError struct{ error }
+
+func (e keptUndoError) Unwrap() error { return e.error }
+
+func (keptUndoError) Header() http.Header { return http.Header{"Halogen-Undo": {"kept"}} }
+
+func rolledBack(transaction *db.TransactionObserver) bool {
+	outcome, done := transaction.Outcome()
+
+	return done && outcome == db.TransactionRolledBack
+}
+
+// giveBack lets the undo that claimed key run again within the time that its toast gave it, and tells whether it may.
+func giveBack(ctx context.Context, key string, pending pendingUndo) (bool, error) {
 	left := pending.Expires.Sub(date.Now(ctx))
 	if left <= 0 {
-		return nil
+		return false, nil
 	}
 	if err := cache.Put(ctx, key, pending, left); err != nil {
-		return err
+		return false, err
+	}
+	if err := cache.Forget(ctx, key+":claimed"); err != nil {
+		return false, err
 	}
 
-	return cache.Forget(ctx, key+":claimed")
+	return true, nil
 }
 
 func (pg *resourcePages) putBack(ctx context.Context, patch inverse) error {

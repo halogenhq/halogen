@@ -128,10 +128,11 @@ async fn an_undo_that_an_error_rolled_back_can_be_tried_again(app: Application) 
             .undo(&undo)
             .acting_as_past_challenge(&editor)
             .from("/admin/forge/leaflets")
+            .header("x-inertia", "true")
             .await
     };
 
-    request().await.assert_status(500);
+    request().await.assert_status(500).assert_header("halogen-undo", "kept");
     assert_eq!(keywords().await?.as_deref(), Some("go"));
     request().await.assert_redirect();
     assert_eq!(keywords().await?.as_deref(), Some("rust,saigon"));

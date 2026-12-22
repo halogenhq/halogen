@@ -239,7 +239,7 @@ describe('Toaster', () => {
         }
     });
 
-    it('forgets the undo of a toast that closes without it, and offers the one that the server failed again', async () => {
+    it('forgets the undo of a toast that closes without it, and offers again the one that the server kept', async () => {
         const request = vi.fn().mockResolvedValue({ status: 204, data: '', headers: {} });
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
@@ -272,7 +272,16 @@ describe('Toaster', () => {
             expect(request).toHaveBeenCalledTimes(1);
 
             await act(async () => {
-                post.mock.lastCall?.[2]?.onHttpException?.({ status: 500 } as never);
+                post.mock.lastCall?.[2]?.onHttpException?.({ status: 500, headers: {} } as never);
+                await settle();
+            });
+            expect(screen.queryByText('Comment approved.'), 'nothing is left to undo').toBeNull();
+
+            await act(async () => {
+                post.mock.lastCall?.[2]?.onHttpException?.({
+                    status: 500,
+                    headers: { 'halogen-undo': 'kept' },
+                } as never);
                 await settle();
             });
             await screen.findByText('Comment approved.');

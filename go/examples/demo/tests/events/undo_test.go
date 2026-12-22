@@ -111,7 +111,7 @@ func TestAnUndoThatRolledBackRunsAgainWithinItsTime(t *testing.T) {
 	before := ran()
 
 	undo := undoOf()
-	editor.From(list).WithoutRedirects().PostJSON(undo, map[string]any{}).AssertServerError()
+	editor.From(list).WithHeader("X-Inertia", "true").WithoutRedirects().PostJSON(undo, map[string]any{}).AssertServerError().AssertHeader("Halogen-Undo", "kept")
 	failing = false
 	editor.From(list).WithoutRedirects().PostJSON(undo, map[string]any{}).AssertFound()
 	if ran() != before {
@@ -122,7 +122,7 @@ func TestAnUndoThatRolledBackRunsAgainWithinItsTime(t *testing.T) {
 	failing = true
 	undo = undoOf()
 	client.Travel(6 * time.Minute)
-	editor.From(list).WithoutRedirects().PostJSON(undo, map[string]any{}).AssertServerError()
+	editor.From(list).WithHeader("X-Inertia", "true").WithoutRedirects().PostJSON(undo, map[string]any{}).AssertServerError().AssertHeader("Halogen-Undo", "kept")
 	failing = false
 	client.Travel(5 * time.Minute)
 	editor.From(list).WithoutRedirects().PostJSON(undo, map[string]any{}).AssertNotFound()

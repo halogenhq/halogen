@@ -14,7 +14,7 @@ type NotificationActionsProps = {
     // A link's URL opens after it unless it prevents the click's default. A run passes `run`, which the callback calls
     // once its own request is done, since the run's visit would cancel a visit still on its way.
     onAction?: (action: Action, event: MouseEvent, run?: () => void) => void;
-    // The server failed the action's run, which may be tried again.
+    // The server failed the action's run and says that it may be tried again.
     onFailure?: (action: Action) => void;
     onClose?: () => void;
 };
@@ -81,8 +81,8 @@ function NotificationAction({
                     {
                         preserveScroll: true,
                         onError: toastErrors,
-                        onHttpException: ({ status }) => {
-                            if (status >= 500) onFailure?.(action);
+                        onHttpException: ({ headers }) => {
+                            if (headers['halogen-undo'] === 'kept') onFailure?.(action);
                         },
                     },
                 );
@@ -106,5 +106,5 @@ function NotificationAction({
 
 function link(url: string, action: Action, panelPath: string | undefined) {
     if (action.openUrlInNewTab) return <a href={url} target="_blank" rel="noopener noreferrer" />;
-    return panelPath && isPanelUrl(url, panelPath) ? <Link href={url} /> : <a href={url} />;
+    return panelPath !== undefined && isPanelUrl(url, panelPath) ? <Link href={url} /> : <a href={url} />;
 }

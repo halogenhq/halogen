@@ -25,13 +25,17 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let actions = resource.actions();
     if let Err(error) = gathered(actions.transaction(restored)).await {
         // A commit that failed may have written, and a store has no transaction.
-        if is_refused
-            && actions.has_transactions()
-            && let Err(error) = undo::give_back(&id, &pending).await
-        {
-            laravel::report(error);
+        if !is_refused || !actions.has_transactions() {
+            return Err(error);
         }
-        return Err(error);
+        return match undo::give_back(&id, &pending).await {
+            Ok(true) => Err(error.with_header("halogen-undo", "kept")),
+            Ok(false) => Err(error),
+            Err(failed) => {
+                laravel::report(failed);
+                Err(error)
+            }
+        };
     }
     undone.toast(&panel, &resource.schema().declared()).send()?;
     Ok(Redirect::back().into_response())

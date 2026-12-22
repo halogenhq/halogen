@@ -233,13 +233,14 @@ pub(crate) async fn take<U: PanelUser>(user: &U, slug: &str, id: &str) -> larave
     Ok(pending)
 }
 
-// After an undo that a rollback left without effect, until the time that the offer had at first.
-pub(crate) async fn give_back(id: &str, pending: &PendingUndo) -> laravel::Result<()> {
+// After an undo that a rollback left without effect, until the time that the offer had at first. Whether it may run
+// again.
+pub(crate) async fn give_back(id: &str, pending: &PendingUndo) -> laravel::Result<bool> {
     let left = pending.expires_at - laravel::now().timestamp().as_second();
     if left > 0 {
         cache::put(&cache_key(id), pending, left.seconds()).await?;
     }
-    Ok(())
+    Ok(left > 0)
 }
 
 fn expires_at() -> i64 {
