@@ -268,6 +268,13 @@ pub(crate) struct PaginatedRecords {
     pub(crate) summaries: Option<TableSummaries>,
 }
 
+pub(crate) struct DescribedRecord {
+    // The model's, in JSON.
+    pub(crate) key: Value,
+    pub(crate) title: String,
+    pub(crate) description: Option<String>,
+}
+
 #[derive(Serialize, Deserialize)]
 struct Cursor {
     panel: String,
@@ -1335,10 +1342,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
 
     // The title of each record of `keys`, with the first line of what the list's card shows under it: a column of the
     // record's own, which the user sees wherever it shows and the interface doesn't keep out.
-    pub(crate) async fn described_titles(
-        &self,
-        keys: &[String],
-    ) -> Result<Vec<(String, Option<String>)>, ResourceError> {
+    pub(crate) async fn described_titles(&self, keys: &[String]) -> Result<Vec<DescribedRecord>, ResourceError> {
         let column = self.card_description().await?;
         let mut described = Vec::new();
         for key in keys {
@@ -1357,7 +1361,11 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                     .and_then(first_line),
                 None => None,
             };
-            described.push((self.title_of(&owner)?, description));
+            described.push(DescribedRecord {
+                key: self.resource().identity().record_key(&owner)?,
+                title: self.title_of(&owner)?,
+                description,
+            });
         }
         Ok(described)
     }

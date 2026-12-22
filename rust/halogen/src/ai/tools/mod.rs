@@ -341,6 +341,8 @@ impl Writes {
 // The records of a frozen run, which the question names. A bulk run stays one when a single record is left, which a record
 // action of the same name would take instead, and a relationship's action takes its related records as keys alone.
 pub(crate) fn freeze_targets(arguments: &mut Map<String, Value>, keys: &[String]) {
+    // A null argument is one that the call leaves out.
+    arguments.retain(|_, value| !value.is_null());
     if arguments.contains_key("relationship") {
         if arguments.contains_key("keys") {
             arguments.insert("keys".to_owned(), json!(keys));
@@ -647,16 +649,16 @@ impl<U: PanelUser> Toolbox<'_, U> {
         changes: &[FieldChange],
     ) -> laravel::Result<Writes> {
         let named = &keys[..keys.len().min(PROPOSED_RECORDS)];
-        let titles = self.records(resource).described_titles(named).await?;
-        let values: Vec<Value> = named.iter().map(|key| key_value(key)).collect();
-        let links = resource.reads().record_links(self.user, &values).await?;
-        let records = titles
+        let described = self.records(resource).described_titles(named).await?;
+        let model_keys: Vec<Value> = described.iter().map(|record| record.key.clone()).collect();
+        let links = resource.reads().record_links(self.user, &model_keys).await?;
+        let records = described
             .into_iter()
             .zip(links)
-            .map(|((title, description), url)| ProposalRecord {
-                title,
+            .map(|(record, url)| ProposalRecord {
+                title: record.title,
                 url,
-                description,
+                description: record.description,
             })
             .collect::<Vec<_>>();
         let summary = self.summary(

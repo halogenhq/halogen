@@ -992,7 +992,11 @@ func (x *run) writeProposal(r *web.Request, call assistant.ToolCall, asked propo
 	if asked.resource != "" {
 		named.Resource = asked.resource
 	}
-	records, err := x.panel.proposedRecords(r, named.Resource, asked.keys)
+	keys := asked.keys
+	if asked.shown != nil {
+		keys = asked.shown
+	}
+	records, err := x.panel.proposedRecords(r, named.Resource, keys)
 	if err != nil {
 		return schema.Proposal{}, err
 	}
@@ -1022,15 +1026,17 @@ func frozenArguments(arguments jsontext.Value, asked proposal) jsontext.Value {
 	}
 	selected := jsontext.Value(`{"keys":` + string(keys) + `}`)
 	var sent []jsontext.Value
+	// A null argument is one that the call leaves out.
+	sends := func(name string) bool { return members[name] != nil && members[name].Kind() != 'n' }
 	switch {
-	case members["relationship"] != nil:
+	case sends("relationship"):
 		members["keys"] = keys
-	case members["selection"] != nil:
+	case sends("selection"):
 		members["selection"] = selected
-	case members["keys"] != nil && json.Unmarshal(members["keys"], &sent) == nil && len(sent) > 1:
+	case sends("keys") && json.Unmarshal(members["keys"], &sent) == nil && len(sent) > 1:
 		delete(members, "keys")
 		members["selection"] = selected
-	case members["keys"] != nil:
+	case sends("keys"):
 		members["keys"] = keys
 	}
 	if asked.version != "" {

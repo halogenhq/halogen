@@ -195,12 +195,20 @@ func (b *toolbox) runRelationship(r *web.Request, asked runArguments, approved a
 		// Who reads the record reads the titles of what it relates to, but none of a resource that is closed to AI.
 		of := exposed{panel: b.panel, resource: related, at: bind.InterfaceAI}
 		of.unnamed = !e.reads() || !of.exposure().Allows(bind.Operation{Kind: bind.OperationRead})
-		message, err := b.runQuestion(owned, of, action, runsOnRecords, keys, place)
+		// The resource finds the records that it names by their route keys. A link takes the model's keys, as its form's
+		// select holds them.
+		shownKeys := keys
+		if !isUnlink(action.Builtin) {
+			if shownKeys, err = mp.resource.linkableRouteKeys(owned, action, keys); err != nil {
+				return toolReply{}, err
+			}
+		}
+		message, err := b.runQuestion(owned, of, action, runsOnRecords, shownKeys, place)
 		if err != nil {
 			return toolReply{}, err
 		}
 		return toolReply{proposal: &proposal{
-			message: message, label: b.panel.actionLabel(owned, action), keys: keys, resource: related.labels.Slug, input: shown, place: place,
+			message: message, label: b.panel.actionLabel(owned, action), keys: keys, shown: shownKeys, resource: related.labels.Slug, input: shown, place: place,
 		}}, nil
 	}
 	ran := ranAction{data: jsontext.Value("null")}

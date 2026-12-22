@@ -94,6 +94,48 @@ fn with_inputs() -> Application {
         .create()
 }
 
+// What the user approves runs, on the records that the card shows.
+#[laravel::test(app = with_inputs)]
+async fn an_approved_attach_and_detach_change_the_section_that_the_card_names(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let correspondent = create!(User::factory() { name: "Lan Phan" }).await?;
+    let section = create!(app::models::Category::factory() { name: "Compilers", slug: "compilers" })
+        .recycle(&forge)
+        .await?;
+    let change = |action: &str, key: Value| {
+        json!({
+            "resource": "correspondents",
+            "relationship": "categories",
+            "record": correspondent.id,
+            "action": action,
+            "keys": [key],
+        })
+    };
+    let _provider = app.fake_assistant().script([
+        Reply::call("run-action", change("attach", json!(section.id))),
+        Reply::text("Attached."),
+        Reply::call("run-action", change("detach", json!("compilers"))),
+        Reply::text("Detached."),
+    ]);
+    let assistant = app.halogen().tenant(&forge).assistant(&admin);
+    for (summary, linked) in [
+        ("Attach “Compilers” (Correspondent “Lan Phan”, Beats)", vec![section.id]),
+        ("Detach “Compilers” (Correspondent “Lan Phan”, Beats)", vec![]),
+    ] {
+        let asked = assistant.send("Go on").await;
+        asked.assert_status(MessageStatus::AwaitingApproval);
+        let proposal = &proposals(&asked)[0];
+        assert_eq!(proposal.summary, summary);
+        let url = proposal.records[0].url.as_deref().unwrap_or_default();
+        assert!(url.contains("/compilers"), "{url}");
+        assistant.approve(&asked).await;
+        let held = correspondent.categories().query().get().await?;
+        assert_eq!(held.iter().map(|category| category.id).collect::<Vec<_>>(), linked);
+    }
+    Ok(())
+}
+
 async fn inputs(app: &Application, user: &User, tool: &str, arguments: Value) -> laravel::Result<(String, Value)> {
     let _provider = app.fake_assistant().script([Reply::call(tool, arguments)]);
     let asked = app

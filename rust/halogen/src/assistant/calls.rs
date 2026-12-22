@@ -788,6 +788,21 @@ mod tests {
     }
 
     #[test]
+    fn a_null_argument_is_one_left_out() {
+        let sent = json!({ "resource": "posts", "action": "publish", "keys": [3], "selection": null });
+        assert_eq!(
+            frozen(sent, &["3"]),
+            json!({ "resource": "posts", "action": "publish", "keys": ["3"] })
+        );
+        let sent =
+            json!({ "resource": "posts", "action": "publish", "relationship": null, "selection": { "all": true } });
+        assert_eq!(
+            frozen(sent, &["3", "4"]),
+            json!({ "resource": "posts", "action": "publish", "selection": { "keys": ["3", "4"] } })
+        );
+    }
+
+    #[test]
     fn a_run_on_one_key_and_a_relationship_s_keep_their_keys() {
         let sent = json!({ "resource": "posts", "action": "publish", "keys": [3] });
         assert_eq!(

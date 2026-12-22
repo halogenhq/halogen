@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use laravel::str::Str;
 use serde_json::{Map, Value, json};
@@ -119,11 +119,14 @@ pub(super) async fn call<U: PanelUser>(
             resource.identity().model_label().upper_first(),
             registered.map(|manager| manager.title()).unwrap_or_default()
         );
-        // The related resource names the records, as the manager's rows show them, and finds them by their route keys.
-        let mut route_keys = Vec::new();
-        for key in keys.iter().take(PROPOSED_RECORDS) {
-            let route_key = related.reads().route_key_of(user, key).await?;
-            route_keys.push(route_key.ok_or_else(|| laravel::abort(404))?);
+        // The related resource names the records, as the manager's rows show them, and finds them by their route keys. A
+        // link takes the model's keys, as its form's select holds them.
+        let mut route_keys: Vec<String> = keys.iter().take(PROPOSED_RECORDS).cloned().collect();
+        if !unlinks(&action) {
+            for key in &mut route_keys {
+                let route_key = related.reads().route_key_of(user, key).await?;
+                *key = route_key.ok_or_else(|| laravel::abort(404))?;
+            }
         }
         let mut writes = toolbox.writes(&**related, label.clone(), route_keys, &[]).await?;
         writes.keys = keys;
@@ -279,7 +282,8 @@ async fn check_unlink<U: PanelUser>(
     let actions = manager.actions();
     if is_in_toolbar(manager, action) {
         let check = actions.check_bulk_action(toolbox.user, action, keys).await?;
-        if keys.iter().all(|key| check.keys.contains(key)) {
+        let allowed: HashSet<&String> = check.keys.iter().collect();
+        if keys.iter().all(|key| allowed.contains(key)) {
             return Ok(());
         }
         return Err(check.refusal.unwrap_or_else(|| laravel::abort(404)));

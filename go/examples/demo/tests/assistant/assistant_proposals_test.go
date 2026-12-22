@@ -5,7 +5,9 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -107,12 +109,19 @@ func asksFor(t *testing.T, client *laraveltest.Client, user *models.User, tool s
 	t.Helper()
 	halogentest.FakeAssistant(t, client).Script(halogentest.CallReply(tool, arguments))
 	asked := halogentest.NewAssistant(t, client, "/desk", user).Send("Do it").AssertStatus(schema.MessageStatusAwaitingApproval)
+
+	return cardOf(t, asked)
+}
+
+func cardOf(t *testing.T, asked *halogentest.AssistantAnswer) schema.Proposal {
+	t.Helper()
 	for _, part := range asked.Message.Parts {
-		if part.Tool != nil && part.Tool.Approval != nil {
+		if part.Tool != nil && part.Tool.Approval != nil && part.Tool.Approval.Approved == nil && part.Tool.Approval.Descriptor != nil {
 			return *part.Tool.Approval.Descriptor
 		}
 	}
-	t.Fatal("the assistant asked for nothing")
+	parts, _ := json.Marshal(asked.Message.Parts)
+	t.Fatalf("the assistant asked for nothing: %s", parts)
 
 	return schema.Proposal{}
 }
@@ -126,27 +135,53 @@ func versionOf(t *testing.T, client *laraveltest.Client, user *models.User, reso
 	}]().Version
 }
 
-func TestAnAttachsCardNamesItsOwnerItsRelationAndItsJoinRow(t *testing.T) {
+func TestAnApprovedAttachAndDetachChangeTheSectionThatTheCardNames(t *testing.T) {
 	client := desk(t, deskPosts(), deskStaff())
 	ctx := client.Context()
-	owner := tests.Staff(t, ctx, models.RoleAuthor)
+	owner, manager := tests.Staff(t, ctx, models.RoleAuthor), tests.Staff(t, ctx, models.RoleAdmin)
 	category := client.Find[models.Category](1)
-	if _, err := db.Table("category_user").WhereEq("user_id", owner.ID).WhereEq("category_id", category.ID).Delete(ctx); err != nil {
+	beat := func() *db.Query {
+		return db.Table("category_user").WhereEq("user_id", owner.ID).WhereEq("category_id", category.ID)
+	}
+	if _, err := beat().Delete(ctx); err != nil {
 		t.Fatal(err)
 	}
+	change := func(action string, key any) map[string]any {
+		return map[string]any{"resource": "staff", "relationship": "categories", "record": owner.ID, "action": action, "keys": []any{key}}
+	}
+	attach := change("attach", category.ID)
+	attach["input"] = map[string]any{"lead_editor": true}
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("run-action", attach),
+		halogentest.TextReply("Attached."),
+		halogentest.CallReply("run-action", change("detach", category.Slug)),
+		halogentest.TextReply("Detached."),
+	)
+	conversation := halogentest.NewAssistant(t, client, "/desk", manager)
 
-	card := asksFor(t, client, tests.Staff(t, ctx, models.RoleAdmin), "run-action", map[string]any{
-		"resource": "staff", "relationship": "categories", "record": owner.ID, "action": "attach", "keys": []string{category.Slug}, "input": map[string]any{"lead_editor": true},
-	})
-
+	asked := conversation.Send("Give them the section")
+	card := cardOf(t, asked)
 	if want := "Attach “" + category.Name + "” (User “" + owner.Name + "”, Beats)"; card.Summary != want {
 		t.Errorf("the card says %q, not %q", card.Summary, want)
 	}
-	if len(card.Records) != 1 || card.Count != nil {
+	if len(card.Records) != 1 || card.Count != nil || card.Records[0].Title != category.Name || card.Records[0].URL == nil || !strings.Contains(*card.Records[0].URL, "/"+category.Slug) {
 		t.Errorf("the card counts %v of the records %+v", card.Count, card.Records)
 	}
 	if len(card.Input) != 1 || card.Input[0].Field != "lead_editor" || card.Input[0].Label != "Lead editor" || string(card.Input[0].Value) != "true" {
 		t.Errorf("the card shows the join row %+v", card.Input)
+	}
+	conversation.Approve(asked)
+	if links, err := beat().WhereEq("lead_editor", true).Count(ctx); err != nil || links != 1 {
+		t.Errorf("the approval linked %d sections: %v", links, err)
+	}
+
+	asked = conversation.Send("Take it back")
+	if card, want := cardOf(t, asked), "Detach “"+category.Name+"” (User “"+owner.Name+"”, Beats)"; card.Summary != want {
+		t.Errorf("the card says %q, not %q", card.Summary, want)
+	}
+	conversation.Approve(asked)
+	if links, err := beat().Count(ctx); err != nil || links != 0 {
+		t.Errorf("the approval left %d links: %v", links, err)
 	}
 }
 
@@ -208,4 +243,42 @@ func assertCard(t *testing.T, card schema.Proposal, tags string) {
 	if len(card.Input) != 1 || card.Input[0].Field != "notify_writer" || card.Input[0].Label != "Notify the writer" || string(card.Input[0].Value) != "true" {
 		t.Errorf("the card shows the input %+v", card.Input)
 	}
+}
+
+// The hook ends the preview's transaction itself, so that its rollback fails.
+func TestACardWhosePreviewCantRollBackIsAnError(t *testing.T) {
+	meetups := panels.NewResource[models.Meetup]().
+		Policy(Policy[models.Meetup]{ViewAny: policies.ViewAnyMeetups, Create: policies.CreateMeetup, Update: policies.UpdateMeetup, Delete: policies.DeleteMeetup}).
+		AI(func(*models.Meetup) *ai.Access { return ai.NewReadAccess().Create() }).
+		Form(func(m *models.Meetup) *form.Form {
+			return form.New(
+				form.NewTextInput(&m.Title).Required(),
+				form.NewHidden(&m.StartsAt).FillOnCreateFunc(func(context.Context) (time.Time, error) { return time.Now(), nil }),
+				form.NewHasManyRepeater(&m.AgendaItems).
+					Schema(func(a *models.AgendaItem) []form.Component {
+						return []form.Component{form.NewTextInput(&a.Title).Required(), form.NewTimePicker(&a.StartsAt).Required()}
+					}).
+					AfterCreate(func(ctx context.Context, _ *models.AgendaItem) error {
+						_, err := db.Exec(ctx, "rollback")
+						return err
+					}))
+		}).
+		Table(func(m *models.Meetup) *table.Table { return table.New(table.NewTextColumn(&m.Title)) })
+	agenda := panels.NewResource[models.AgendaItem]().WithoutCreatePage().
+		Policy(Policy[models.AgendaItem]{ViewAny: policies.ViewAnyMeetups, Create: policies.CreateMeetup, Update: func(*models.AgendaItem) auth.Ability[models.User] { return policies.CreateMeetup() }, Delete: func(*models.AgendaItem) auth.Ability[models.User] { return policies.CreateMeetup() }}).
+		Table(func(a *models.AgendaItem) *table.Table { return table.New(table.NewTextColumn(&a.Title)) })
+	client := desk(t, meetups, agenda)
+	if db.From(client.Context()).Dialect() != db.SQLite {
+		t.Skip("the other engines roll back a transaction that has ended")
+	}
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("create-record", map[string]any{"resource": "meetups", "values": map[string]any{
+			"title": "Rust Hanoi", "agenda_items": []any{map[string]any{"title": "Doors", "starts_at": "18:30:00"}},
+		}}),
+		halogentest.TextReply("It failed."),
+	)
+
+	halogentest.NewAssistant(t, client, "/desk", tests.Staff(t, client.Context(), models.RoleAdmin)).Send("Plan it").
+		AssertNothingProposed().
+		AssertToolError("create-record", "The tool failed.")
 }

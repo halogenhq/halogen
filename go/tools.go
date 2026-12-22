@@ -54,8 +54,10 @@ type toolReply struct {
 // the write's label with the keys of the records that it writes, whether it destroys them and whether what it writes can
 // be put back, by its step's Undo or from the trash.
 type proposal struct {
-	message, page, label  string
-	keys                  []string
+	message, page, label string
+	keys                 []string
+	// shown are the route keys of keys, where a link's keys are the model's.
+	shown                 []string
 	destructive, undoable bool
 	// version is the record's that the write takes, which an approval checks.
 	version string

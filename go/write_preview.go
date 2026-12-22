@@ -121,7 +121,7 @@ func (r *resource) previewRelated(ctx context.Context, record, before any, writt
 
 		return errPreviewed
 	})
-	if !errors.Is(err, errPreviewed) {
+	if err != errPreviewed { //nolint:errorlint // a rollback that failed is joined to it
 		return nil, err
 	}
 
