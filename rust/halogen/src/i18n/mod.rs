@@ -545,8 +545,8 @@ pub(crate) mod tests {
         );
         assert_eq!(
             Field::new("last_name", false).label(),
-            "Last name",
-            "a column that the map leaves out"
+            "Họ",
+            "a column that the map leaves out reads the lang files"
         );
         let mut labelled = Field::new("first_name", false);
         labelled.set_label("Given name".into());
