@@ -17,12 +17,21 @@
             "columns": [
                 {
                     "component": "TextColumn",
+                    "name": "name",
+                    "label": "Name",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "title"
+                },
+                {
+                    "component": "TextColumn",
                     "name": "stock",
                     "label": "Stock",
                     "sortable": false,
                     "searchable": false,
                     "toggleable": false,
-                    "card": "title",
+                    "card": "meta",
                     "alignment": "end",
                     "numeric": {
                         "decimalPlaces": 0
@@ -91,7 +100,8 @@
                 "stock": {
                     "color": "danger"
                 }
-            }
+            },
+            "name": "Aria Wireless Headphones"
         },
         {
             "id": 2,
@@ -101,12 +111,14 @@
                 "stock": {
                     "color": "warning"
                 }
-            }
+            },
+            "name": "Pulse Sport Earbuds"
         },
         {
             "id": 3,
             "slug": "stand",
-            "stock": 64
+            "stock": 64,
+            "name": "Walnut Headphone Stand"
         }
     ]
 }

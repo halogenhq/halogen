@@ -70,6 +70,7 @@ func ViaTable(c *models.Customer) *table.Table {
 // OrderedTable shows whether each customer has placed an order.
 func OrderedTable(c *models.Customer) *table.Table {
 	return table.New(
+		table.NewTextColumn(&c.Name),
 		//#region tables/icon-column/17
 		table.NewExistsIconColumn(&c.Orders).Label("Has ordered"),
 		//#endregion tables/icon-column/17

@@ -1,0 +1,147 @@
+{
+    "resource": {
+        "v": 1,
+        "slug": "orders",
+        "modelLabel": "order",
+        "pluralModelLabel": "orders",
+        "navigationLabel": "Orders",
+        "recordRouteKeyName": "number",
+        "form": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": []
+        },
+        "table": {
+            "columns": [
+                {
+                    "component": "TextColumn",
+                    "name": "number",
+                    "label": "Number",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "title"
+                }
+            ],
+            "filters": [
+                {
+                    "component": "QueryBuilder",
+                    "name": "builder",
+                    "label": "Builder",
+                    "constraints": [
+                        {
+                            "name": "placed_at",
+                            "label": "Placed",
+                            "kind": "date",
+                            "operators": [
+                                "is_after",
+                                "is_before",
+                                "is_date",
+                                "is_month",
+                                "is_year"
+                            ]
+                        }
+                    ],
+                    "maxRules": 100,
+                    "maxDepth": 5
+                }
+            ],
+            "recordActions": [
+                {
+                    "group": [
+                        {
+                            "name": "edit",
+                            "label": "Edit",
+                            "icon": "pencil",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "delete",
+                            "label": "Delete",
+                            "icon": "trash",
+                            "color": "danger",
+                            "requiresConfirmation": true,
+                            "modalWidth": "md"
+                        }
+                    ]
+                }
+            ],
+            "toolbarActions": [
+                {
+                    "name": "delete",
+                    "label": "Delete",
+                    "icon": "trash",
+                    "color": "danger",
+                    "requiresConfirmation": true,
+                    "modalWidth": "md",
+                    "deselectRecordsAfterCompletion": true
+                }
+            ],
+            "headerActions": [],
+            "createAnother": true,
+            "paginationPageOptions": [
+                10,
+                25,
+                50,
+                100
+            ],
+            "defaultPaginationPageOption": 10,
+            "maxSelectableRecords": 1000,
+            "filtersLayout": "dropdown",
+            "filtersFormColumns": {
+                "default": 1,
+                "md": 2,
+                "2xl": 3,
+                "4xl": 4
+            },
+            "filtersFormWidth": "sm"
+        },
+        "formActionsAreSticky": true
+    },
+    "records": [
+        {
+            "id": 264,
+            "customer__name": "Poppy Turner",
+            "number": "10264",
+            "status": "processing",
+            "total": "129.00",
+            "shipping_country": "United Kingdom",
+            "notes": null,
+            "placed_at": "2026-11-20T14:12:00Z",
+            "shipped_at": null,
+            "gift_wrap": false
+        },
+        {
+            "id": 265,
+            "customer__name": "Hugo Fontaine",
+            "number": "10265",
+            "status": "pending",
+            "total": "64.50",
+            "shipping_country": "France",
+            "notes": null,
+            "placed_at": "2026-11-21T08:47:00Z",
+            "shipped_at": null,
+            "gift_wrap": false
+        }
+    ],
+    "props": {
+        "press": [
+            "Filters 1",
+            "Condition"
+        ],
+        "query": {
+            "sort": [],
+            "filters": {
+                "builder": {
+                    "0": {
+                        "constraint": "placed_at",
+                        "operator": "is_after",
+                        "value": "2026-11-15"
+                    }
+                }
+            }
+        }
+    }
+}

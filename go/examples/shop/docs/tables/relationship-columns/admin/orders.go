@@ -1,5 +1,5 @@
-// Package admin holds the samples of the page "Relationship and aggregate
-// columns" (docs/tables/relationship-columns.md).
+// Package admin holds the samples of the page "Relationship
+// Columns" (docs/tables/relationship-columns.md).
 package admin
 
 //#region tables/relationship-columns/1

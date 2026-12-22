@@ -11,7 +11,10 @@ import (
 
 // PriceTable shows each product's price in whole US dollars.
 func PriceTable(p *models.Product) *table.Table {
-	return table.New(table.NewTextColumn(&p.Price).Money("USD").Numeric(0))
+	return table.New(
+		table.NewTextColumn(&p.Name),
+		table.NewTextColumn(&p.Price).Money("USD").Numeric(0),
+	)
 }
 
 //#endregion tables/text-column/text-formatting-1
@@ -19,6 +22,7 @@ func PriceTable(p *models.Product) *table.Table {
 // WholeUnitsTable shows the stock as whole units.
 func WholeUnitsTable(p *models.Product) *table.Table {
 	return table.New(
+		table.NewTextColumn(&p.Name),
 		//#region tables/text-column/text-formatting-13
 		table.NewTextColumn(&p.Stock).Numeric(0),
 		//#endregion tables/text-column/text-formatting-13
@@ -28,6 +32,7 @@ func WholeUnitsTable(p *models.Product) *table.Table {
 // DollarsTable shows the price as an amount in dollars.
 func DollarsTable(p *models.Product) *table.Table {
 	return table.New(
+		table.NewTextColumn(&p.Name),
 		//#region tables/text-column/text-formatting-14
 		table.NewTextColumn(&p.Price).Money("USD"),
 		//#endregion tables/text-column/text-formatting-14
@@ -37,6 +42,7 @@ func DollarsTable(p *models.Product) *table.Table {
 // DozensTable counts the stock in dozens.
 func DozensTable(p *models.Product) *table.Table {
 	return table.New(
+		table.NewTextColumn(&p.Name),
 		//#region tables/text-column/text-formatting-15
 		table.NewTextColumn(&p.Stock).
 			Numeric(1).
@@ -49,6 +55,7 @@ func DozensTable(p *models.Product) *table.Table {
 // CompactStockTable shows the stock in the locale's short form.
 func CompactStockTable(p *models.Product) *table.Table {
 	return table.New(
+		table.NewTextColumn(&p.Name),
 		//#region tables/text-column/text-formatting-17
 		table.NewTextColumn(&p.Stock).Numeric(0).Compact(),
 		//#endregion tables/text-column/text-formatting-17

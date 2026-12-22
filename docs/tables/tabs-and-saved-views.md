@@ -1,88 +1,183 @@
 ---
 title: Tabs & Saved Views
-description: Offer named queues on tabs and let users save a list’s query and column layout.
+description: Give a queue its own tab and let people save the way they like to see a list.
 type: how-to
 related:
-  - tables/search
   - tables/filters
-  - tables/layout
-  - resources/pages
+  - tables/searching
+  - tables/sorting-and-pagination
+  - resources/listing-records
 ---
 
-Use tabs for queues you define and saved views for combinations that people choose themselves.
+## Introduction
 
-::include[../../rust/examples/shop/docs/tables/src/saved_views/tabs.rs#tables/saved-views/tabs-1]{meta='title="src/admin/resources/orders.rs" preview="Orders 10263, 10264 and 10265 under the tabs All, Pending, Processing and Shipped with their icons, open on All, with a count of 1 on Pending and on Processing."'}
+Your team may open the orders list several times a day to find what needs packing. You may put a queue like this on a tab above the table. Pass a list of tabs to :rust[`tabs`]:go[`Tabs`] and make each one with :rust[`Tab::new`]:go[`table.NewTab`]:
+
+::include[../../rust/examples/shop/docs/tables/src/saved_views/tabs.rs#tables/saved-views/tabs-1]{meta='title="src/admin/resources/orders.rs" preview="The Pending tab open between All and Shipped, with one pending order."'}
 
 ::include[../../go/examples/shop/docs/tables/saved-views/tabs/admin/orders.go#tables/saved-views/tabs-1]{meta='title="admin/orders.go"'}
 
-## Tabs
+You decide on the tabs. If people want to keep a search or a sort of their own, let them [save a view](#saved-views).
 
-| Option | Rust | Go | Does |
+## Choosing a tab's records
+
+A tab without a condition shows every record. To show the records with one value, pass the column and the value to :rust[`filter`]:go[`Filter`]. Use :rust[`None`]:go[`nil`] for the records without a value.
+
+If you need more than one value, use :rust[`constraint`]:go[`Constraint`]. You may combine conditions, and a record must meet all of them. This tab holds the orders that still have to leave the warehouse:
+
+::include[../../rust/examples/shop/docs/tables/src/saved_views/tabs.rs#tables/saved-views/tabs-2]{meta='title="src/admin/resources/orders.rs" preview="A Waiting to ship tab over two orders."'}
+
+::include[../../go/examples/shop/docs/tables/saved-views/tabs/admin/queues.go#tables/saved-views/tabs-2]{meta='title="admin/orders.go"'}
+
+A constraint may also compare a number or a date. To keep the values between two bounds, add a constraint for each:
+
+::include[../../rust/examples/shop/docs/tables/src/saved_views/tabs.rs#tables/saved-views/tabs-bounds]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/tables/saved-views/tabs/admin/queues.go#tables/saved-views/tabs-bounds]{meta='title="admin/orders.go"'}
+
+Here is what you may check with a constraint:
+
+| Condition | Rust | Go | Keeps |
 |---|---|---|---|
-| Queues | `tabs` | `Tabs` | Show the tabs in declaration order. |
-| Title | `label`, `icon` | `Label`, `Icon` | Replace the tab’s name and add an icon. |
-| Condition | `filter`, `constraint` | `Filter`, `Constraint` | Match a field value or apply a comparison. |
-| Presence | `Is::Null`, `Is::NotNull` | `IsNull`, `IsNotNull` | Check whether a field has a value. |
-| Bounds | `Is::Above`, `Is::AtLeast`, `Is::Below`, `Is::AtMost` | `IsAbove`, `IsAtLeast`, `IsBelow`, `IsAtMost` | Set an exclusive or inclusive bound. |
-| Membership | `Is::OneOf` | `IsOneOf` | Match any listed value. |
-| Custom condition | `query_with` | `QueryFunc` | Narrow the query further for the user. |
-| Badge | `badge_count`, `badge_color` | `BadgeCount`, `BadgeColor` | Count the tab’s records and choose the badge color. |
-| Initial tab | `default_tab` | `DefaultTab` | Open a declared tab by name. Otherwise the first opens. |
+| Presence | `Is::Null`, `Is::NotNull` | `IsNull`, `IsNotNull` | Records without a value, or with one. |
+| Lower bound | `Is::Above`, `Is::AtLeast` | `IsAbove`, `IsAtLeast` | Greater values. The second includes the bound. |
+| Upper bound | `Is::Below`, `Is::AtMost` | `IsBelow`, `IsAtMost` | Smaller values. The second includes the bound. |
+| Several values | `Is::OneOf` | `IsOneOf` | Any of the values you list. |
 
-Combine conditions when both must hold. For a condition that depends on the user or several fields, use a query callback.
+### Changing the query yourself
 
-::include[../../rust/examples/shop/docs/tables/src/saved_views/tabs.rs#tables/saved-views/tabs-2]
-
-::include[../../go/examples/shop/docs/tables/saved-views/tabs/admin/orders.go#tables/saved-views/tabs-2]{meta='title="admin/orders.go"'}
+Some conditions depend on the time or on the user. You may change the query for each request using :rust[`query_with`]:go[`QueryFunc`]. This tab shows the orders that have waited for more than three days:
 
 ::include[../../rust/examples/shop/docs/tables/src/saved_views/tabs.rs#tables/saved-views/tabs-3]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/saved-views/tabs/late/orders.go#tables/saved-views/tabs-3]{meta='title="admin/orders.go"'}
 
-### Open another tab first
+Your function also receives the user. You may use it to show the orders assigned to them, for example.
 
-Use the tab’s name even when its visible label changes. A name outside the declared tabs fails the boot check.
+## Naming and counting
 
-::include[../../rust/examples/shop/docs/tables/src/saved_views/tabs.rs#tables/saved-views/tabs-4]{meta='preview="The Pending and All tabs with All selected above orders 10263, 10264 and 10265 and their statuses."'}
+By default, a tab's text comes from its name. The name `needs_review` becomes "Needs review". You may write your own with :rust[`label`]:go[`Label`] and add an :rust[`icon`]:go[`Icon`].
+
+To show how many records are waiting, use :rust[`badge_count`]:go[`BadgeCount`]. The badge is gray unless you choose a :rust[`badge_color`]:go[`BadgeColor`]. It also stays gray while the tab is empty:
+
+::include[../../rust/examples/shop/docs/tables/src/saved_views/tabs.rs#tables/saved-views/tabs-badge]{meta='title="src/admin/resources/orders.rs" preview="A Pending tab with a clock and an amber count of 1."'}
+
+::include[../../go/examples/shop/docs/tables/saved-views/tabs/admin/queues.go#tables/saved-views/tabs-badge]{meta='title="admin/orders.go"'}
+
+Halogen counts the tabs after the page opens, so a slow count doesn't hold up the list. It uses one query for all of them. If the table has a [count limit](sorting-and-pagination.md#limiting-the-count), a badge stops there too.
+
+## Opening another tab first
+
+By default, the list opens on the first tab. To open another one, pass its name to :rust[`default_tab`]:go[`DefaultTab`]:
+
+::include[../../rust/examples/shop/docs/tables/src/saved_views/tabs.rs#tables/saved-views/tabs-4]{meta='title="src/admin/resources/orders.rs" preview="The All tab open after the Pending tab, over three orders and their statuses."'}
 
 ::include[../../go/examples/shop/docs/tables/saved-views/tabs/admin/orders.go#tables/saved-views/tabs-4]{meta='title="admin/orders.go"'}
+
+Use the tab's name here, not its label. If no tab has that name, the panel doesn't start.
+
+The address of the page holds the open tab, as in `/admin/orders?tab=pending`. You may link to a tab from anywhere in your app.
+
+## Testing a tab
+
+You may test that a tab holds the right records by opening it in a test:
 
 ::include[../../rust/examples/shop/docs/tables/tests/samples/saved_views.rs#tables/saved-views/tabs-5]{meta='title="tests/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/saved-views/tabs/tests/orders_test.go#tables/saved-views/tabs-5]{meta='title="tests/orders_test.go"'}
 
-## Saved views
+## Saving views [#saved-views]
 
-A view keeps the query and column layout under a name. The owner can rename it, replace its contents, delete it or make it the default. The default applies when the list opens without a query.
+A saved view lets someone return to a list the way they left it. It keeps the search, filters, sort, grouping, tab, page size and column layout under a name. The menu is under **View** and **Views** on each list:
 
-:::rust
-Create the table for the model that derives `SavedViewStore`. Register the model with `Panel::saved_views`.
-:::
+::include[../../rust/examples/shop/docs/tables/src/saved_views.rs#tables/saved-views/views]{meta='title="src/admin/resources/orders.rs" preview="The open Views menu with Highest totals as the user’s default view and By country shared with the team."'}
 
-:::go
-Create the store’s table in a migration. Pass `savedviews.New` the same table name and register the store with `Panel.SavedViews`.
-:::
+::include[../../go/examples/shop/docs/tables/saved-views/admin/orders.go#tables/saved-views/views]{meta='title="admin/orders.go"'}
+
+The person who saved a view may rename, update or delete it. They may also make it the view that the list opens with. This applies when they open the list without a query string.
+
+If you later remove a column or a filter, a view that used it still works. Halogen leaves that part out.
+
+### Setting up the store
+
+Halogen keeps views in your database. The installer writes :rust[the model and its migration]:go[the migration] when you pass `--saved-views`:
+
+```sh
+laravel halogen:install --saved-views
+```
+
+:rust[The model holds a name, an owner and the state of the list:]:go[The table holds a name, an owner and the state of the list:]
 
 ::include[../../rust/examples/shop/docs/tables/src/saved_views.rs#tables/saved-views/2]{meta='title="src/models/saved_view.rs"'}
 
 ::include[../../go/examples/shop/database/migrations/migrations.go#tables/saved-views/2]{meta='title="database/migrations/migrations.go"'}
 
+:::go
+Add the migration to `All` in the same file.
+:::
+
+Then create the table:
+
+```sh
+laravel migrate
+```
+
+Finally, register the store on your panel using :rust[`saved_views`. Pass it your model:]:go[`SavedViews`. Pass the name of the table to `savedviews.New`:]
+
 ::include[../../rust/examples/shop/docs/tables/src/saved_views.rs#tables/saved-views/3]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/saved-views/admin/panel.go#tables/saved-views/3]{meta='title="admin/panel.go"'}
 
-### Share views with the team
+Every list in the panel then has a **Views** menu.
 
-The resource policy must allow :rust[`share_views`]:go[`ShareViews`]. Other users can apply a shared view or save their own copy. Only the owner can change it. Views stay within the tenant.
+### Testing a view
+
+You may save a view from a test. This one makes a view the default and checks that the list opens with it:
+
+::include[../../rust/examples/shop/docs/tables/tests/samples/saved_views.rs#tables/saved-views/views-test]{meta='title="tests/orders.rs"'}
+
+::include[../../go/examples/shop/docs/tables/saved-views/tests/orders_test.go#tables/saved-views/views-test]{meta='title="tests/orders_test.go"'}
+
+To change or delete a view, use :rust[`update_view` and `delete_view`]:go[`UpdateView` and `DeleteView`].
+
+### Sharing views with the team
+
+By default, a view belongs to one person. To let people share theirs, add :rust[`share_views`]:go[`ShareViews`] to the resource's policy. Here only admins may do so:
 
 ::include[../../rust/examples/shop/docs/tables/src/saved_views.rs#tables/saved-views/4]{meta='title="src/models/order.rs"'}
 
 ::include[../../go/examples/shop/policies/policies.go#tables/saved-views/4]{meta='title="policies/policies.go"'}
 
-### Leave a list without views
+:::go
+Pass the ability to the resource as `ShareViews: policies.ShareOrderViews` in its `halogen.Policy`.
+:::
 
-Use :rust[`without_saved_views`]:go[`WithoutSavedViews`] to remove **Views** from one table. The browser also remembers a user’s last query independently. Set :rust[`without_query_persistence`]:go[`WithoutQueryPersistence`] to forget it when they leave.
+Everyone who can open the list sees a shared view and may save a copy. Only the person who made it can change it. If your panel has [tenants](../users/tenancy.md), a view stays within its own tenant.
 
-::include[../../rust/examples/shop/docs/tables/src/saved_views.rs#tables/saved-views/5]
+## Leaving a list without views
+
+If a list needs no views, you may remove the menu using :rust[`without_saved_views`]:go[`WithoutSavedViews`].
+
+The browser also remembers each user's last search, filters, sort and page. It does this with or without saved views. If a user has a default view, the list opens with that instead.
+
+Use :rust[`without_query_persistence`]:go[`WithoutQueryPersistence`] to open the list fresh each time:
+
+::include[../../rust/examples/shop/docs/tables/src/saved_views.rs#tables/saved-views/5]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/saved-views/admin/customers.go#tables/saved-views/5]{meta='title="admin/customers.go"'}
+
+## Available methods
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Tabs | `tabs`, `Tab::new` | `Tabs`, `NewTab` | Show tabs above the table in the order you list them. |
+| First tab | `default_tab` | `DefaultTab` | Open a tab other than the first. |
+| Text | `label`, `icon` | `Label`, `Icon` | Change a tab's text and add an icon. |
+| One value | `filter` | `Filter` | Keep the records with this value. |
+| Condition | `constraint` | `Constraint` | Keep the records that pass a comparison. |
+| Query | `query_with` | `QueryFunc` | Change the query for the user or the time. |
+| Count | `badge_count`, `badge_color` | `BadgeCount`, `BadgeColor` | Show the number of records and color its badge. |
+| Views | `saved_views` | `SavedViews`, `savedviews.New` | Let people save views on the panel's lists. |
+| Sharing | `share_views` | `ShareViews` | Decide who may share a view. |
+| No views | `without_saved_views` | `WithoutSavedViews` | Remove the menu from one table. |
+| No memory | `without_query_persistence` | `WithoutQueryPersistence` | Forget the last search, filters, sort and page. |

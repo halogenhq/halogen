@@ -41,6 +41,7 @@ var panels = halogen.For[models.User]()
 // Swatches shows each color the product comes in.
 func Swatches(p *models.Product) *table.Table {
 	return table.New(
+		table.NewTextColumn(&p.Name),
 		//#region tables/color-column/swatches
 		table.NewColorColumn(&p.Colors),
 	//#endregion tables/color-column/swatches

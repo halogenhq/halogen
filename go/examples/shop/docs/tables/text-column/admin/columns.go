@@ -96,7 +96,10 @@ func OrderNumber(o *models.Order) *table.Table {
 
 // Units counts the products on hand.
 func Units(p *models.Product) *table.Table {
-	return table.New(table.NewTextColumn(&p.Stock).Numeric(0).Suffix(" units"))
+	return table.New(
+		table.NewTextColumn(&p.Name),
+		table.NewTextColumn(&p.Stock).Numeric(0).Suffix(" units"),
+	)
 }
 
 //#endregion tables/text-column/11
@@ -286,16 +289,19 @@ func DeliveryNote(o *models.Order) *table.Table {
 
 // LowStock distinguishes an empty shelf from a low one.
 func LowStock(p *models.Product) *table.Table {
-	return table.New(table.NewTextColumn(&p.Stock).Numeric(0).ColorFunc(func(product *models.Product) schema.Color {
-		switch {
-		case product.Stock == 0:
-			return schema.ColorDanger
-		case product.Stock < 10:
-			return schema.ColorWarning
-		default:
-			return ""
-		}
-	}))
+	return table.New(
+		table.NewTextColumn(&p.Name),
+		table.NewTextColumn(&p.Stock).Numeric(0).ColorFunc(func(product *models.Product) schema.Color {
+			switch {
+			case product.Stock == 0:
+				return schema.ColorDanger
+			case product.Stock > 0 && product.Stock < 10:
+				return schema.ColorWarning
+			default:
+				return ""
+			}
+		}),
+	)
 }
 
 //#endregion tables/text-column/30

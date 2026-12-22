@@ -34,6 +34,7 @@ pub mod swatches {
     use halogen::table::*;
     pub fn table(table: Table<Product>) -> Table<Product> {
         table.columns((
+            TextColumn::new(Product::name),
             //#region tables/color-column/swatches
             ColorColumn::new(Product::colors),
             //#endregion tables/color-column/swatches

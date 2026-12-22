@@ -289,7 +289,7 @@ pub mod wrap {
 
 pub mod iconcolumnexists {
     use halogen::form::Form;
-    use halogen::table::{IconColumn, Table};
+    use halogen::table::{IconColumn, Table, TextColumn};
 
     use crate::models::{Customer, CustomerPolicy};
 
@@ -301,6 +301,7 @@ pub mod iconcolumnexists {
 
         fn table(table: Table<Customer>) -> Table<Customer> {
             table.columns((
+                TextColumn::new(Customer::name),
                 //#region tables/icon-column/17
                 IconColumn::exists(Customer::orders).label("Has ordered"),
                 //#endregion tables/icon-column/17

@@ -1,4 +1,4 @@
-// Package admin holds the samples of the page "Let users reorder records"
+// Package admin holds the samples of the page "Reordering"
 // (docs/tables/reordering.md).
 package admin
 

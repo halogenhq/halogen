@@ -12,7 +12,8 @@ import (
 // DescribedPhotos describes each of the product's photos.
 func DescribedPhotos(p *models.Product) *table.ImageColumn {
 	return table.NewImageColumn(&p.Images).
-		Alt("Product photo")
+		Alt("Product photo").
+		Disk("public")
 }
 
 //#endregion tables/icon-column/image-column-3
@@ -28,16 +29,6 @@ func CoverPhoto(p *models.Product) *table.ImageColumn {
 }
 
 //#endregion tables/icon-column/image-column-4
-
-//#region tables/icon-column/image-column-5
-
-// StoredPhotos reads the photos from the public disk.
-func StoredPhotos(p *models.Product) *table.ImageColumn {
-	return table.NewImageColumn(&p.Images).
-		Alt("Product photo")
-}
-
-//#endregion tables/icon-column/image-column-5
 
 //#region tables/icon-column/image-column-6
 
@@ -107,10 +98,11 @@ func Thumbnails(p *models.Product) *table.Table {
 // WrappedPhotos lets a narrow column use several lines.
 func WrappedPhotos(p *models.Product) *table.Table {
 	return table.New(
+		table.NewTextColumn(&p.Name),
 		//#region tables/image-column/wrap
 		table.NewImageColumn(&p.Images).Alt("Product photo").
 			Disk("public").
-			Square().Width("6rem").Wrap(),
+			Square().Width("8rem").Wrap(),
 	//#endregion tables/image-column/wrap
 	)
 }

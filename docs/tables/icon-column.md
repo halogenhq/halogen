@@ -15,7 +15,7 @@ api:
 
 ## Introduction
 
-An icon column shows an icon in place of a value. For example, you may show a clock for an order awaiting payment and a truck for one that has shipped. Pass each value and its icon to the :rust[`icons`]:go[`Icons`] method:
+An icon column shows an icon in place of a value. For example, you may show a clock for an order awaiting payment and a truck for one that has shipped. Pass the field to :rust[`IconColumn::new`]:go[`table.NewIconColumn`], then pass each value and its icon to the :rust[`icons`]:go[`Icons`] method:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/3]{meta='preview="A Status column with a truck for Shipped, a package for Processing and a clock for Pending."'}
 
@@ -23,7 +23,11 @@ An icon column shows an icon in place of a value. For example, you may show a cl
 
 If a status has no icon, its cell shows a dash. If you give the same status two icons, Halogen uses the last one.
 
-Like a [text column](text-column.md), an icon column may have a [heading or a link](columns.md).
+:::go
+Every icon column needs either `Icons` or the `Boolean` method below, but not both. Halogen checks this when the panel registers.
+:::
+
+Like a [text column](text-column.md), an icon column may have a [heading or a link](columns.md). To show a photo instead, use an [image column](image-column.md).
 
 ## Showing a yes or no answer
 
@@ -67,6 +71,10 @@ Does a check mean a product is featured or in stock? You may say what each icon 
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/products.go#tables/icon-column/labels]{meta='title="admin/products.go"'}
 
+:::go
+Each `table.ValueLabel` pairs a value with its label.
+:::
+
 The label appears beside the icon and gives screen readers a name to announce. To save space, use :rust[`icon_only`]:go[`IconOnly`]. The label still appears when someone hovers over the icon or focuses it:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/icon-only]{meta='preview="A check and a cross with the labels Featured and Standard available on hover or focus."'}
@@ -77,7 +85,7 @@ The label appears beside the icon and gives screen readers a name to announce. T
 
 You may pass a color for each status to :rust[`colors`]:go[`Colors`]. If your statuses already have icons and colors, you may use them together:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/1]{meta='preview="A Status column with a blue truck, a teal package and an amber clock."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/1]{meta='preview="A Status column with a truck in the primary color, a blue package and an amber clock."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/orders.go#tables/icon-column/1]{meta='title="admin/orders.go"'}
 
@@ -109,7 +117,7 @@ If you want to [count each icon](grouping.md), give each value a fixed icon. Hal
 
 You may also use :rust[`color_with`]:go[`ColorFunc`] to draw attention to an open order that's more than two days old:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/12]{meta='preview="A red clock for an overdue order and a blue truck for a shipped order."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/12]{meta='preview="A red clock for an overdue order and a truck in the primary color for a shipped order."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/orders.go#tables/icon-column/12]{meta='title="admin/orders.go"'}
 
@@ -133,11 +141,13 @@ By default, all the icons stay on one line. The :rust[`wrap`]:go[`Wrap`] method 
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/customers.go#tables/icon-column/16]{meta='title="admin/customers.go"'}
 
+You can't sort by a list. The functions in [Using the whole record](#using-the-whole-record) have no effect on one either, since each item keeps its own icon.
+
 ## Checking for related records
 
 To show whether a customer has ever placed an order, use :rust[`IconColumn::exists`]:go[`table.NewExistsIconColumn`]. It shows a check if the customer has any orders and a cross otherwise:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/17]{meta='preview="A Has ordered column with a green check for both customers."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/17]{meta='preview="A Has ordered column with a green check for Ethan Carter and a gray cross for Poppy Turner."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/customers.go#tables/icon-column/17]{meta='title="admin/customers.go"'}
 
@@ -154,10 +164,6 @@ You may use :rust[`sortable`]:go[`Sortable`] to let your team sort by the stored
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/14]{meta='preview="A Status column with a sortable header above a truck, a package and a clock."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/orders.go#tables/icon-column/14]{meta='title="admin/orders.go"'}
-
-## Choosing an image for a card [#card_image]
-
-An icon can tell your team which products are featured. If you want a product photo beside the title on a narrow screen, use an [image column on the card](image-column.md#card_image).
 
 ## Available methods
 

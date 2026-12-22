@@ -19,6 +19,10 @@ A progress column shows a number beside a bar. For example, if a shelf holds 100
 
 ::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/products.go#tables/icon-column/progress-column-1]{meta='title="admin/products.go"'}
 
+:::go
+The field must hold a number. If it doesn't, Halogen reports an error when the panel registers.
+:::
+
 The bar stops at either end. If you have 110 units, the bar is full and the text still reads **110 of 100**. [Sorting](columns.md#sorting-and-searching) uses the actual number, even when each row has a different maximum.
 
 ## Choosing a maximum
@@ -43,7 +47,7 @@ You may use :rust[`max_with`]:go[`MaxFunc`] when the maximum depends on the reco
 
 ::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/stock.go#tables/icon-column/progress-column-4]{meta='title="admin/products.go"'}
 
-Return :rust[`None`]:go[`0`] if you want to show the number without a bar.
+Return :rust[`None`]:go[`0`] if you want to show the number without a bar. Everyone who sees the column also sees the maximum, so don't return a number that only some of them may know.
 
 ## Changing the bar's color [#thresholds]
 
@@ -63,7 +67,7 @@ Each `table.ProgressThreshold` pairs a percentage with the color to use from tha
 
 ### Warning when a value gets too high
 
-Sometimes a full bar means a product costs as much as you sell it for. The :rust[`lower_is_better`]:go[`LowerIsBetter`] method uses the warning color from 75% and the danger color from 100%:
+If a product's cost reaches its selling price, you earn nothing from it. The :rust[`lower_is_better`]:go[`LowerIsBetter`] method uses the warning color from 75% and the danger color from 100%:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-6]{meta='preview="An amber bar for a cost of 80 out of 100, a full red bar for 110 out of 100 and No cost yet for a missing cost."'}
 
@@ -91,15 +95,23 @@ Both functions run on the server for each record. Return :rust[`None`]:go[an emp
 
 If your team rewards customers on their tenth order, use :rust[`ProgressColumn::count`]:go[`table.NewCountProgressColumn`] to show how close each customer is:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-8]{meta='preview="A Loyalty column with bars for 7 of 10 and 1 of 10 orders."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-8]{meta='preview="Ethan Carter with a bar for 7 of 10 orders and Poppy Turner with a bar for 1 of 10."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/stock.go#tables/icon-column/progress-column-8]{meta='title="admin/customers.go"'}
 
+:::go
+The customer model holds the count in a field named `OrdersCount` and tagged `model:"count"`.
+:::
+
 If the reward depends on how much a customer spends, use :rust[`ProgressColumn::sum`]:go[`table.NewSumProgressColumn`]. Pass the relationship and the field to add up:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-9]{meta='preview="A Spent column with a full bar for 1,149 of 1,000 and a shorter bar for 129 of 1,000."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-9]{meta='preview="Ethan Carter with a full bar for 1,149 of 1,000 and Poppy Turner with a short bar for 129 of 1,000."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/stock.go#tables/icon-column/progress-column-9]{meta='title="admin/customers.go"'}
+
+:::go
+Here, the model needs a field tagged `model:"sum=orders.total"`.
+:::
 
 As with [relationship columns](relationship-columns.md), you may sort by a count unless the table uses cursor pagination. You can't sort by a related sum.
 

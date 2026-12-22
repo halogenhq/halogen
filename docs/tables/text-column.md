@@ -35,7 +35,7 @@ You may show another field below the value using :rust[`description`]:go[`Descri
 
 If a user can't see that field, Halogen leaves out the description.
 
-Sometimes the second line depends on several fields. You may pass a function to :rust[`description_with`]:go[`DescriptionFunc`]. It runs on the server for each record. In this example, the destination appears only after the order has shipped:
+Sometimes the second line depends on several fields. You may pass a function to :rust[`description_with`]:go[`DescriptionFunc`]. It runs on the server for each record, like every function you pass to a column. In this example, the destination appears only after the order has shipped:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/28]{meta='preview="Order 10263 with Shipped to United States below it and 10264 without a second line."'}
 
@@ -51,7 +51,7 @@ You may put a number sign before each order number using :rust[`prefix`]:go[`Pre
 
 To put the unit after a quantity, use :rust[`suffix`]:go[`Suffix`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/11]{meta='preview="A Stock column reading 25 units for the headphones and 64 units for the earbuds."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/11]{meta='preview="Aria Wireless Headphones with 25 units and Pulse Sport Earbuds with 64 units in the Stock column."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/11]{meta='title="admin/columns.go"'}
 
@@ -81,7 +81,7 @@ To put a badge around a value, use the :rust[`badge`]:go[`Badge`] method:
 
 By default, badges are gray. You may choose a color for the whole column using :rust[`color`]:go[`Color`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/25]{meta='preview="A Country column with United States and United Kingdom in teal badges."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/25]{meta='preview="A Country column with United States and United Kingdom in blue badges."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/25]{meta='title="admin/columns.go"'}
 
@@ -93,7 +93,7 @@ If your team knows a value by another name, pass the stored value and its label 
 
 You may also give each value its own color using :rust[`colors`]:go[`Colors`]. In this example, each status supplies both its label and its color:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/26]{meta='preview="A Status column of badges with the statuses’ labels and colors: Shipped in blue, Processing in teal and Pending in amber."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/26]{meta='preview="A Status column of badges with the statuses’ labels and colors: Shipped in the primary color, Processing in blue and Pending in amber."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/26]{meta='title="admin/columns.go"'}
 
@@ -103,7 +103,7 @@ Use `table.ValueLabel` to pair a status with its label and `table.ValueColor` to
 
 A value without a color uses the column's color. To choose a color from the whole record, use :rust[`color_with`]:go[`ColorFunc`]. In this example, zero appears in red and quantities from one to nine appear in amber:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/30]{meta='preview="A Stock column showing 0 in red, 7 in amber and 64 in the usual text color."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/30]{meta='preview="Three products with a stock of 0 in red, 7 in amber and 64 in the usual text color."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/30]{meta='title="admin/columns.go"'}
 
@@ -127,7 +127,7 @@ To show the icon on its own, use an [icon column](icon-column.md).
 
 The :rust[`numeric`]:go[`Numeric`] method groups the digits of a number and aligns it at the end of the cell. Pass the number of decimal places to show:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-13]{meta='preview="A Stock column with the whole numbers 25 and 64 aligned at the end."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-13]{meta='preview="Two products with the whole numbers 25 and 64 aligned at the end of the Stock column."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/products.go#tables/text-column/text-formatting-13]{meta='title="admin/products.go"'}
 
@@ -161,7 +161,7 @@ The divisor must be greater than zero. To shorten large numbers, use :rust[`comp
 
 By default, numbers follow the panel's locale. You may pass a BCP 47 language tag to :rust[`locale`]:go[`Locale`] to use a different format. Here, the totals are in euros and use German punctuation:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-16]{meta='preview="A Total column in euros written the German way: 378,00 €, 129,00 € and 64,50 €."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-16]{meta='preview="Three orders with their totals in euros written the German way: 378,00 €, 129,00 € and 64,50 €."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/orders.go#tables/text-column/text-formatting-16]{meta='title="admin/orders.go"'}
 
@@ -229,7 +229,7 @@ To include seconds, use :rust[`time_style`]:go[`TimeStyle`] with the medium styl
 
 When your team checks a queue, the age of an order may matter more than the date. The :rust[`since`]:go[`Since`] method shows a relative time such as **3 days ago**:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-5]{meta='preview="A Placed at column giving each order’s placement as relative time, counted back from today."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-5]{meta='preview="A Placed at column that says how long ago each of three orders was placed."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/orders.go#tables/text-column/text-formatting-5]{meta='title="admin/orders.go"'}
 
@@ -261,7 +261,7 @@ Or you may show the exact date and time in the cell and use :rust[`since_tooltip
 
 ### Choosing a time zone
 
-By default, timestamps follow the viewer's time zone. If your team ships from one warehouse, you may prefer its local time. Pass an IANA time zone name to :rust[`timezone`]:go[`Timezone`]:
+By default, timestamps use the panel's [time zone](../panels/languages.md#time-zones), which is UTC unless you change it. If your team ships from one warehouse, you may prefer its local time for one column. Pass an IANA time zone name to :rust[`timezone`]:go[`Timezone`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-12]{meta='preview="A Shipped at column with 10263’s shipping time in Berlin, Nov 15, 2026, 5:05 PM, and dashes for the orders not shipped."'}
 
@@ -317,7 +317,7 @@ To allow wrapping up to a certain number of lines, use :rust[`line_clamp`]:go[`L
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/17]{meta='title="admin/columns.go"'}
 
-Use a positive limit for characters, words or lines.
+All three limits must be positive, and a cell may show up to 255 lines.
 
 ### Changing the size, weight and font
 
@@ -355,7 +355,7 @@ To put a bullet before each item, use :rust[`bulleted`]:go[`Bulleted`]:
 
 If you store the items in one string, pass the text between them to :rust[`separator`]:go[`Separator`]. Here, each part of a delivery note gets a badge:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-22]{meta='preview="A Notes column with 10263’s delivery note split at its semicolon into two gray badges, each cut at the column’s width, and dashes for the other orders."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-22]{meta='preview="A Notes column with Leave at the front desk and Ring the bell twice in two gray badges, and dashes for the other orders."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/orders.go#tables/text-column/text-formatting-22]{meta='title="admin/orders.go"'}
 
@@ -397,7 +397,7 @@ You may include a name in the table's [search](searching.md) using :rust[`search
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/5]{meta='title="admin/columns.go"'}
 
-By default, the search ignores case and accents. If they distinguish one product code from another, use :rust[`without_search_folding`]:go[`WithoutSearchFolding`]:
+By default, the search [ignores case and accents](searching.md#accents-and-capital-letters). If they distinguish one product code from another, use :rust[`without_search_folding`]:go[`WithoutSearchFolding`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/6]
 
@@ -417,7 +417,7 @@ If you want to search a phone number only from its own box, add :rust[`without_g
 
 ### Sorting codes
 
-By default, text sorts alphabetically according to the database's collation. To distinguish upper and lower case when [sorting](columns.md#sorting-and-searching) a code, use :rust[`sort_collation`]:go[`SortCollation`] with binary collation:
+By default, text sorts alphabetically, with upper and lower case together. To distinguish them when [sorting](columns.md#sorting-and-searching) a code, use :rust[`sort_collation`]:go[`SortCollation`] with binary collation:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column.rs#tables/text-column/4]
 
@@ -471,7 +471,13 @@ The :rust[`action`]:go[`Action`] method lets a click on a cell run a [record act
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/32]{meta='title="admin/columns.go"'}
 
-Register the action with the resource's :rust[`record_actions`]:go[`RecordActions`] method. If the action isn't available on a row, clicking the cell does what clicking the row usually does.
+The action must also be one of the resource's :rust[`record_actions`]:go[`RecordActions`]:
+
+::include[../../rust/examples/shop/src/admin/resources/orders.rs#getting-started/tutorial-actions/3]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/getting-started/tutorial/admin/order_pages.go#getting-started/tutorial-actions/3]{meta='title="admin/order_pages.go"'}
+
+If the action isn't available on a row, clicking the cell does what clicking the row usually does.
 
 ## Available methods
 

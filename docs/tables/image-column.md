@@ -14,13 +14,13 @@ api:
 
 ## Introduction
 
-An image column shows a photo or a list of photos in each row. Pass the field that holds the URLs to :rust[`ImageColumn::new`]:go[`table.NewImageColumn`] and describe the photos using :rust[`alt`]:go[`Alt`]:
+An image column shows a photo or a list of photos in each row. Pass the field to :rust[`ImageColumn::new`]:go[`table.NewImageColumn`], describe the photos using :rust[`alt`]:go[`Alt`] and name the storage disk that holds them using :rust[`disk`]:go[`Disk`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/image_column.rs#tables/icon-column/image-column-3]{meta='preview="Two pairs of headphones side by side in the Images column."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/image-column/admin/columns.go#tables/icon-column/image-column-3]{meta='title="admin/products.go"'}
 
-Screen readers announce this text in place of each image. If the row already says everything the image conveys, you may use :rust[`decorative`]:go[`Decorative`] to let screen readers skip it:
+Screen readers announce the description in place of each image. If the row already says everything the image conveys, you may use :rust[`decorative`]:go[`Decorative`] to let screen readers skip it:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/image_column.rs#tables/icon-column/image-column-4]
 
@@ -38,11 +38,7 @@ See [columns](columns.md) to change the heading or choose who may see the photos
 
 ## Reading files from a disk
 
-A [file upload](../forms/file-upload.md) saves a path on a disk. Pass the disk's name to :rust[`disk`]:go[`Disk`] so Halogen can turn each path into a URL:
-
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/image_column.rs#tables/icon-column/image-column-5]
-
-::include[../../go/examples/shop/docs/tables/icon-column/image-column/admin/columns.go#tables/icon-column/image-column-5]{meta='title="admin/products.go"'}
+A [file upload](../forms/file-upload.md) saves a path on a disk. The :rust[`disk`]:go[`Disk`] method tells Halogen where to find the file, so it can turn each path into a URL.
 
 By default, files on the `public` disk have public URLs. On other disks, Halogen signs URLs for 30 minutes and only sends them for records the user may view.
 
@@ -70,13 +66,15 @@ By default, images are 40 pixels tall and keep their proportions. You may set th
 
 ::include[../../go/examples/shop/docs/tables/icon-column/image-column/admin/columns.go#tables/image-column/dimensions]{meta='title="admin/columns.go"'}
 
-To give both sides the same length, use :rust[`image_size`]:go[`ImageSize`]. Here, :rust[`limit`]:go[`Limit`] shows just the first photo and a count of the others:
+To give both sides the same length, use :rust[`image_size`]:go[`ImageSize`]. If the field holds a list, :rust[`limit`]:go[`Limit`] shows the first few photos and a count of the others:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/image_column.rs#tables/icon-column/image-column-8]{meta='preview="A 32-pixel thumbnail followed by a count of two more photos."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/image-column/admin/columns.go#tables/icon-column/image-column-8]{meta='title="admin/products.go"'}
 
 ## Showing several photos
+
+The methods in this section that stack or wrap photos need a field that holds a list, as :rust[`limit`]:go[`Limit`] does.
 
 You may crop each photo to a square using :rust[`square`]:go[`Square`]. If there are several photos, the :rust[`stacked`]:go[`Stacked`] method overlaps them to save space:
 
@@ -98,7 +96,7 @@ You may change both measurements using :rust[`overlap`]:go[`Overlap`] and :rust[
 
 If you want to see each photo in full, you may let the images wrap using :rust[`wrap`]:go[`Wrap`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/image_column.rs#tables/image-column/wrap]{meta='preview="Three square thumbnails that can wrap onto another line in a narrow column."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/image_column.rs#tables/image-column/wrap]{meta='preview="Aria Wireless Headphones beside three square thumbnails, with two on the first line and one below."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/image-column/admin/columns.go#tables/image-column/wrap]{meta='title="admin/columns.go"'}
 
@@ -106,7 +104,7 @@ If you want to see each photo in full, you may let the images wrap using :rust[`
 
 When the table shows [cards](columns.md#cards), the first image column visible by default supplies the picture. If you choose which columns appear on the card, give the image a place too. The :rust[`card_image`]:go[`CardImage`] method puts the first photo beside the title:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/image_column.rs#tables/image-column/card]{meta='preview="Photos and the name Aria Wireless Headphones, with the first photo beside the title on a narrow card."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/image_column.rs#tables/image-column/card]{meta='preview="Photos and the name Aria Wireless Headphones. On a narrow screen, the first photo sits beside the name on a card."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/image-column/admin/columns.go#tables/image-column/card]{meta='title="admin/columns.go"'}
 

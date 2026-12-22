@@ -13,6 +13,7 @@ import (
 
 	"shop/admin"
 	"shop/database/factories"
+	editable "shop/docs/tables/editable-cells/admin"
 	columns "shop/docs/tables/editable-cells/select-column/admin"
 	"shop/models"
 	"shop/policies"
@@ -36,7 +37,7 @@ func installTables(options *laravel.Options, orders func(*models.Order) *table.T
 func TestStatusRestrictions(t *testing.T) {
 	for name, column := range map[string]func(*models.Order) *table.SelectColumn{
 		"choice": columns.BeforeDispatch,
-		"cell":   columns.Status,
+		"cell":   editable.OrderStatus,
 	} {
 		t.Run(name, func(t *testing.T) {
 			client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {

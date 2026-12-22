@@ -80,6 +80,7 @@ func RunningLowTable(p *models.Product) *table.Table {
 // LoyaltyTable shows each customer's orders toward the tenth.
 func LoyaltyTable(c *models.Customer) *table.Table {
 	return table.New(
+		table.NewTextColumn(&c.Name),
 		//#region tables/icon-column/progress-column-8
 		table.NewCountProgressColumn(&c.Orders).Label("Loyalty").MaxValue(10),
 		//#endregion tables/icon-column/progress-column-8
@@ -89,6 +90,7 @@ func LoyaltyTable(c *models.Customer) *table.Table {
 // SpentTable shows what each customer has spent toward free shipping.
 func SpentTable(c *models.Customer) *table.Table {
 	return table.New(
+		table.NewTextColumn(&c.Name),
 		//#region tables/icon-column/progress-column-9
 		table.NewSumProgressColumn(&c.Orders, "total").Label("Spent").MaxValue(1_000),
 		//#endregion tables/icon-column/progress-column-9

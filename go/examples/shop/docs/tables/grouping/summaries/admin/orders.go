@@ -1,23 +1,39 @@
-// Package admin holds the samples for "Summarize columns".
+// Package admin holds the samples of the page "Summaries"
+// (docs/tables/summaries.md).
 package admin
 
-//#region tables/grouping/summaries-1
 import (
+	"go.laravel.com/db"
+
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
 )
 
-// ItemsTable counts units and shows the average quantity per line.
-func ItemsTable(i *models.OrderItem) *table.Table {
+//#region tables/grouping/summaries-1
+
+// StockTable adds up the units on the shelf.
+func StockTable(p *models.Product) *table.Table {
 	return table.New(
-		table.NewRelationshipTextColumn(&i.Product, "name").Label("Product"),
-		table.NewTextColumn(&i.Quantity).Summarize(table.NewSum(), table.NewAverage()),
+		table.NewTextColumn(&p.Name),
+		table.NewTextColumn(&p.Stock).Summarize(table.NewSum()),
 	)
 }
 
 //#endregion tables/grouping/summaries-1
+
+//#region tables/summaries/average
+
+// AverageTable shows the average stock beside the total.
+func AverageTable(p *models.Product) *table.Table {
+	return table.New(
+		table.NewTextColumn(&p.Name),
+		table.NewTextColumn(&p.Stock).Summarize(table.NewSum(), table.NewAverage()),
+	)
+}
+
+//#endregion tables/summaries/average
 
 //#region tables/grouping/summaries-2
 
@@ -26,7 +42,7 @@ func OrdersTable(o *models.Order) *table.Table {
 	return table.New(
 		table.NewTextColumn(&o.Number),
 		table.NewTextColumn(&o.PlacedAt).Date().Summarize(table.NewRange()),
-		table.NewTextColumn(&o.ShippedAt).Date().Summarize(table.NewCount().Label("Shipped")),
+		table.NewTextColumn(&o.ShippedAt).Date().Summarize(table.NewCount()),
 	)
 }
 
@@ -46,11 +62,28 @@ func PackingTable(o *models.Order) *table.Table {
 
 //#endregion tables/grouping/summaries-count-icons
 
+//#region tables/summaries/custom
+
+// CountriesTable counts the countries that the orders ship to.
+func CountriesTable(o *models.Order) *table.Table {
+	return table.New(
+		table.NewTextColumn(&o.Number),
+		table.NewTextColumn(&o.ShippingCountry).Summarize(
+			table.NewCustomSummary[int64]("countries", db.Raw("count(distinct shipping_country)")).Label("Countries"),
+		),
+	)
+}
+
+//#endregion tables/summaries/custom
+
 //#region tables/grouping/summaries-4
 
-// Units labels the sum and formats it for a US warehouse.
-func Units(i *models.OrderItem) *table.TextColumn {
-	return table.NewTextColumn(&i.Quantity).Summarize(table.NewSum().Label("Units").Locale("en-US"))
+// GermanTable labels the sum and writes it as Germans do.
+func GermanTable(p *models.Product) *table.Table {
+	return table.New(
+		table.NewTextColumn(&p.Name),
+		table.NewTextColumn(&p.Stock).Summarize(table.NewSum().Label("Units").Locale("de-DE")),
+	)
 }
 
 //#endregion tables/grouping/summaries-4

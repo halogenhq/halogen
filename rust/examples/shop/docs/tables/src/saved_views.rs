@@ -29,27 +29,12 @@ pub mod store_views {
     //#endregion tables/saved-views/2
 }
 
-pub mod store_views_2 {
-    use laravel::model::model;
-    #[model(table = "saved_views")]
-    #[derive(halogen::SavedViewStore)]
-    pub struct SavedView {
-        pub id: laravel::str::Ulid,
-        pub user_id: i64,
-        pub panel: String,
-        pub resource: String,
-        pub name: String,
-        pub state: laravel::db::Json<halogen::schema::props::TableState>,
-        pub shared: bool,
-        pub is_default: bool,
-        pub created_at: laravel::time::Timestamp,
-        pub updated_at: laravel::time::Timestamp,
-    }
+pub mod register_store {
     //#region tables/saved-views/3
     use halogen::Panel;
     use halogen_react::React;
 
-    use crate::models::User;
+    use crate::models::{SavedView, User};
     use crate::policies::AdminPolicy;
 
     pub fn panel() -> Panel<User> {
@@ -58,6 +43,22 @@ pub mod store_views_2 {
             .saved_views::<SavedView>()
     }
     //#endregion tables/saved-views/3
+}
+
+pub mod views_menu {
+    use crate::models::*;
+    use halogen::table::*;
+    pub fn table(table: Table<Order>) -> Table<Order> {
+        //#region tables/saved-views/views
+        table.columns((
+            TextColumn::new(Order::number).searchable(),
+            TextColumn::new(Order::shipping_country)
+                .label("Ships to")
+                .sortable(),
+            TextColumn::new(Order::total).money("USD").sortable(),
+        ))
+        //#endregion tables/saved-views/views
+    }
 }
 
 pub mod share_views_team {

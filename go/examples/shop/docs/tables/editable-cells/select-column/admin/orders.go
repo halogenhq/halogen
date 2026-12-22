@@ -1,4 +1,5 @@
-// Package admin holds the examples for "SelectColumn".
+// Package admin holds samples of the page "Editable Columns"
+// (docs/tables/editable-columns.md).
 package admin
 
 //#region tables/editable-cells/select-column-1
@@ -59,13 +60,3 @@ func Category(p *models.Product) *table.SelectColumn {
 }
 
 //#endregion tables/editable-cells/select-column-7
-
-//#region tables/editable-cells/select-column-9
-
-// Status locks orders that have left the warehouse.
-func Status(o *models.Order) *table.SelectColumn {
-	return table.NewSelectColumn(&o.Status).EnumOptions(models.OrderStatuses...).
-		DisabledFunc(func(order *models.Order) bool { return order.ShippedAt != nil })
-}
-
-//#endregion tables/editable-cells/select-column-9

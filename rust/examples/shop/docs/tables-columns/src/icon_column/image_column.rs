@@ -38,7 +38,9 @@ pub mod alt {
     pub fn table(table: Table<Product>) -> Table<Product> {
         table.columns((
             //#region tables/icon-column/image-column-3
-            ImageColumn::new(Product::images).alt("Product photo"),
+            ImageColumn::new(Product::images)
+                .alt("Product photo")
+                .disk("public"),
             //#endregion tables/icon-column/image-column-3
         ))
     }
@@ -55,20 +57,6 @@ pub mod decorative {
                 .disk("public")
                 .limit(1),
             //#endregion tables/icon-column/image-column-4
-        ))
-    }
-}
-
-pub mod disk {
-    use crate::models::Product;
-    use halogen::table::{ImageColumn, Table};
-    pub fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((
-            //#region tables/icon-column/image-column-5
-            ImageColumn::new(Product::images)
-                .alt("Product photo")
-                .disk("public"),
-            //#endregion tables/icon-column/image-column-5
         ))
     }
 }
@@ -161,12 +149,13 @@ pub mod wrap {
     use halogen::table::*;
     pub fn table(table: Table<Product>) -> Table<Product> {
         table.columns((
+            TextColumn::new(Product::name),
             //#region tables/image-column/wrap
             ImageColumn::new(Product::images)
                 .alt("Product photo")
                 .disk("public")
                 .square()
-                .width("6rem")
+                .width("8rem")
                 .wrap(),
             //#endregion tables/image-column/wrap
         ))

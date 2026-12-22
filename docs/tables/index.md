@@ -36,7 +36,7 @@ Each column names the model column it reads. For example, the compiler checks th
 :::go
 Pass `ProductsTable` to the resource's `Table` method. Halogen calls it with a pointer to an empty product, called a probe. Pass your columns to `table.New` in the order you want them to appear.
 
-A pointer such as `&p.Price` tells Halogen which field to read on each product. When the panel registers, Halogen checks that the field holds a number before it accepts `Money`.
+A pointer such as `&p.Price` tells Halogen which field to read on each product. Halogen checks each field when the panel registers, so a mistake such as a date format on a name stops the panel from starting.
 :::
 
 A [text column](text-column.md) can show a price in dollars or a status as a badge. A [relationship column](relationship-columns.md) can show the category's name or count a customer's orders.
@@ -51,6 +51,10 @@ You may use :rust[`Table::new`]:go[`table.New`] to build a table that several pa
 
 ::include[../../go/examples/shop/docs/tables/index/admin/products.go#tables/index/stock]{meta='title="admin/products.go"'}
 
+:::rust
+A table that starts with `Table::new` can't hold relationship columns. Add those in the resource's `table` method.
+:::
+
 ## Finding records
 
 The server starts with the resource's query scope and checks access to the list and its columns. The table tells Halogen which searches, filters and sorts to accept. For example, the price column allows sorting, so Halogen can order products by the stored amount even though the cell includes a dollar sign.
@@ -61,7 +65,7 @@ You may add a [search box](searching.md) for a name or a [filter](filters.md) fo
 
 ## Where to go next
 
-- Give a queue your team checks every day its own [tab](tabs-and-saved-views.md). Each person can also save a view.
+- If your team checks the same queue every day, give it a [tab](tabs-and-saved-views.md). Each person can also save a view.
 - [Group orders by customer](grouping.md) and total their values.
 - [Arrange products as cards](layout.md) or let your team [reorder records](reordering.md) by hand.
 - [Build a table from an API](custom-data.md). If the whole collection is small, the browser can search and sort it locally.

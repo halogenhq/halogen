@@ -4,35 +4,41 @@ pub mod pagination;
 pub mod sort;
 
 pub mod make_column_searchable {
-    //#region tables/search/1
-    use halogen::form::{Form, TextInput};
+    use halogen::form::Form;
     use halogen::table::{Table, TextColumn};
 
-    use crate::models::{Customer, Order, OrderPolicy};
+    use crate::models::*;
 
-    #[halogen::resource(
-        model = Order,
-        policy = OrderPolicy,
-        record_title_attribute = Order::number
-    )]
+    #[halogen::resource(model = Order, policy = OrderPolicy)]
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required(),))
+            form
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table
-                .columns((
-                    TextColumn::new(Order::number).prefix("#").searchable(),
-                    TextColumn::relationship(Order::customer, Customer::name)
-                        .label("Customer")
-                        .searchable(),
-                    TextColumn::new(Order::total).money("USD"),
-                ))
-                .searchable((Order::id, Order::shipping_country))
+            //#region tables/search/1
+            table.columns((
+                TextColumn::new(Order::number).searchable(),
+                TextColumn::relationship(Order::customer, Customer::name)
+                    .label("Customer")
+                    .searchable(),
+                TextColumn::new(Order::total).money("USD"),
+            ))
+            //#endregion tables/search/1
         }
     }
-    //#endregion tables/search/1
+}
+
+pub mod extra_fields {
+    use crate::models::Order;
+    use halogen::table::{Table, TextColumn};
+    fn table(table: Table<Order>) -> Table<Order> {
+        //#region tables/searching/extra-fields
+        table
+            .columns((TextColumn::new(Order::number).searchable(),))
+            .searchable((Order::id, Order::shipping_country))
+        //#endregion tables/searching/extra-fields
+    }
 }
 
 pub mod search_whole_input {
@@ -48,31 +54,42 @@ pub mod search_whole_input {
 }
 
 pub mod word_box_pace_search {
-    use halogen::form::Form;
+    use crate::models::Order;
+    use halogen::table::{Table, TextColumn};
+    pub fn table(table: Table<Order>) -> Table<Order> {
+        //#region tables/search/3
+        table
+            .columns((
+                TextColumn::new(Order::number).searchable(),
+                TextColumn::new(Order::notes).searchable(),
+            ))
+            .search_placeholder("Search by order number or note")
+        //#endregion tables/search/3
+    }
+}
+
+pub mod search_delay {
+    use crate::models::Order;
     use halogen::table::{Table, TextColumn};
     use std::time::Duration;
+    fn table(table: Table<Order>) -> Table<Order> {
+        //#region tables/searching/debounce
+        table
+            .columns((TextColumn::new(Order::number).searchable(),))
+            .search_debounce(Duration::from_millis(250))
+        //#endregion tables/searching/debounce
+    }
+}
 
-    use crate::models::*;
-
-    #[halogen::resource(model = Order, policy = OrderPolicy)]
-    impl halogen::ResourceHooks for OrderResource {
-        fn form(form: Form<Order>) -> Form<Order> {
-            form
-        }
-
-        //#region tables/search/3
-        fn table(table: Table<Order>) -> Table<Order> {
-            table
-                .columns((
-                    TextColumn::new(Order::number).searchable(),
-                    TextColumn::relationship(Order::customer, Customer::name)
-                        .label("Customer")
-                        .searchable(),
-                ))
-                .search_placeholder("Search by order number or customer")
-                .search_debounce(Duration::from_millis(250))
-        }
-        //#endregion tables/search/3
+pub mod search_on_blur {
+    use crate::models::Order;
+    use halogen::table::{Table, TextColumn};
+    fn table(table: Table<Order>) -> Table<Order> {
+        //#region tables/searching/on-blur
+        table
+            .columns((TextColumn::new(Order::number).searchable(),))
+            .search_on_blur()
+        //#endregion tables/searching/on-blur
     }
 }
 
@@ -133,17 +150,15 @@ pub mod search_related_records_column {
 }
 
 pub mod trigram {
-    //#region tables/search/8
-    use halogen::table::{SearchMode, Table, TextColumn};
-
     use crate::models::Customer;
-
+    use halogen::table::{SearchMode, Table, TextColumn};
     fn table(table: Table<Customer>) -> Table<Customer> {
+        //#region tables/search/8
         table
             .columns((TextColumn::new(Customer::email).searchable(),))
             .search_mode(SearchMode::Trigram)
+        //#endregion tables/search/8
     }
-    //#endregion tables/search/8
 }
 
 pub mod trigram_2 {
@@ -266,34 +281,20 @@ pub mod stored_vector_migration {
 }
 
 pub mod search_through_a_closure {
-    //#region tables/search/13
-    use halogen::form::{Form, TextInput};
+    use crate::models::{Order, User};
     use halogen::table::{Table, TextColumn};
     use laravel::db::{Builder, any};
-
-    use crate::models::{Order, OrderPolicy, User};
-
-    #[halogen::resource(
-        model = Order,
-        policy = OrderPolicy,
-        record_title_attribute = Order::number
-    )]
-    impl halogen::ResourceHooks for OrderResource {
-        fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required(),))
-        }
-
-        fn table(table: Table<Order>) -> Table<Order> {
-            table
-                .columns((TextColumn::new(Order::number),))
-                // Order numbers are typed whole; notes are searched by any part.
-                .search_with(|query: Builder<Order>, _user: &User, search: &str| {
-                    query.filter(any([
-                        Order::number.eq(search),
-                        Order::notes.like(format!("%{search}%")),
-                    ]))
-                })
-        }
+    fn table(table: Table<Order>) -> Table<Order> {
+        //#region tables/search/13
+        table
+            .columns((TextColumn::new(Order::number),))
+            .search_placeholder("Search by order number or note")
+            .search_with(|query: Builder<Order>, _user: &User, search: &str| {
+                query.filter(any([
+                    Order::number.eq(search),
+                    Order::notes.like(format!("%{search}%")),
+                ]))
+            })
+        //#endregion tables/search/13
     }
-    //#endregion tables/search/13
 }

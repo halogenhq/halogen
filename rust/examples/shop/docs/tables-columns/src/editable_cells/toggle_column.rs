@@ -33,42 +33,30 @@ pub mod usage {
 
 pub mod icon {
     use crate::models::Product;
+    use halogen::Icon;
     use halogen::table::{Table, ToggleColumn};
-    use halogen::{Color, Icon};
     pub fn table(table: Table<Product>) -> Table<Product> {
         table.columns((
             //#region tables/editable-cells/toggle-column-4
             ToggleColumn::new(Product::featured)
                 .on_icon(Icon::Star)
-                .on_color(Color::Warning)
                 .off_icon(Icon::EyeOff),
             //#endregion tables/editable-cells/toggle-column-4
         ))
     }
 }
 
-pub mod without_optimistic {
+pub mod colors {
     use crate::models::Product;
+    use halogen::Color;
     use halogen::table::{Table, ToggleColumn};
     pub fn table(table: Table<Product>) -> Table<Product> {
         table.columns((
-            //#region tables/editable-cells/toggle-column-5
-            ToggleColumn::new(Product::featured).without_optimistic(),
-            //#endregion tables/editable-cells/toggle-column-5
-        ))
-    }
-}
-
-pub mod disabled {
-    use crate::models::{Product, ProductStatus};
-    use halogen::table::{Table, ToggleColumn};
-    pub fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((
-            //#region tables/editable-cells/toggle-column-6
-            ToggleColumn::new(Product::featured).disabled_with(|product: &Product| {
-                product.status == ProductStatus::Archived
-            }),
-            //#endregion tables/editable-cells/toggle-column-6
+            //#region tables/editable-cells/toggle-column-colors
+            ToggleColumn::new(Product::featured)
+                .on_color(Color::Success)
+                .off_color(Color::Danger),
+            //#endregion tables/editable-cells/toggle-column-colors
         ))
     }
 }

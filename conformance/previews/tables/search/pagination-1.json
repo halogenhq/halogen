@@ -6,20 +6,12 @@
         "pluralModelLabel": "orders",
         "navigationLabel": "Orders",
         "recordRouteKeyName": "number",
-        "recordTitleAttribute": "number",
         "form": {
             "columns": {
                 "default": 1,
                 "md": 2
             },
-            "components": [
-                {
-                    "component": "TextInput",
-                    "required": true,
-                    "name": "number",
-                    "label": "Number"
-                }
-            ]
+            "components": []
         },
         "table": {
             "columns": [
@@ -39,8 +31,8 @@
                     "sortable": false,
                     "searchable": false,
                     "toggleable": false,
-                    "alignment": "end",
                     "card": "meta",
+                    "alignment": "end",
                     "numeric": {
                         "currency": "USD"
                     }
@@ -87,7 +79,6 @@
             ],
             "defaultPaginationPageOption": 50,
             "maxSelectableRecords": 1000,
-            "extremePaginationLinks": true,
             "filtersLayout": "dropdown",
             "filtersFormColumns": {
                 "default": 1,
@@ -102,36 +93,18 @@
     "records": [
         {
             "id": 263,
-            "customer_id": 2,
             "customer__name": "Ethan Carter",
             "number": "10263",
             "status": "shipped",
             "total": "378.00",
             "shipping_country": "United States",
-            "notes": "Leave the parcel with the building's front desk; the side entrance is locked after 6 pm, so ring the concierge and ask for the parcel room.",
+            "notes": "Ring the concierge after 6 pm.",
             "placed_at": "2026-11-14T09:30:00Z",
             "shipped_at": "2026-11-15T16:05:00Z",
-            "shipping_method": "express",
-            "gift_wrap": true,
-            "deliver_after": "18:30:00",
-            "items": [
-                {
-                    "product_id": 1,
-                    "quantity": 1,
-                    "unit_price": "249.00"
-                },
-                {
-                    "product_id": 2,
-                    "quantity": 1,
-                    "unit_price": "129.00"
-                }
-            ],
-            "items_count": 2,
-            "items_sum_quantity": 2
+            "gift_wrap": true
         },
         {
             "id": 264,
-            "customer_id": 3,
             "customer__name": "Poppy Turner",
             "number": "10264",
             "status": "processing",
@@ -140,22 +113,10 @@
             "notes": null,
             "placed_at": "2026-11-20T14:12:00Z",
             "shipped_at": null,
-            "shipping_method": "standard",
-            "gift_wrap": false,
-            "deliver_after": null,
-            "items": [
-                {
-                    "product_id": 2,
-                    "quantity": 1,
-                    "unit_price": "129.00"
-                }
-            ],
-            "items_count": 1,
-            "items_sum_quantity": 1
+            "gift_wrap": false
         },
         {
             "id": 265,
-            "customer_id": 9,
             "customer__name": "Hugo Fontaine",
             "number": "10265",
             "status": "pending",
@@ -164,18 +125,14 @@
             "notes": null,
             "placed_at": "2026-11-21T08:47:00Z",
             "shipped_at": null,
-            "shipping_method": "pickup",
-            "gift_wrap": false,
-            "deliver_after": null,
-            "items": [
-                {
-                    "product_id": 3,
-                    "quantity": 3,
-                    "unit_price": "21.50"
-                }
-            ],
-            "items_count": 1,
-            "items_sum_quantity": 3
+            "gift_wrap": false
         }
-    ]
+    ],
+    "props": {
+        "query": {
+            "sort": [],
+            "filters": {},
+            "perPage": 50
+        }
+    }
 }

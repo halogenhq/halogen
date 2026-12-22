@@ -1,4 +1,4 @@
-// Package tests holds the test of the page "Add tabs to a list"
+// Package tests holds the test of the page "Tabs & Saved Views"
 // (docs/tables/tabs-and-saved-views.md).
 package tests
 

@@ -151,7 +151,10 @@ func CountryTable(c *models.Customer) *table.Table {
 
 // AlignedOrdersTable lines the counts up at the end of their cells.
 func AlignedOrdersTable(c *models.Customer) *table.Table {
-	return table.New(table.NewCountTextColumn(&c.Orders).Alignment(schema.AlignmentEnd))
+	return table.New(
+		table.NewTextColumn(&c.Name),
+		table.NewCountTextColumn(&c.Orders).Alignment(schema.AlignmentEnd),
+	)
 }
 
 //#endregion tables/column-basics/12

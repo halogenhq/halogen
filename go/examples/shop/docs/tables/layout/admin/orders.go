@@ -1,70 +1,14 @@
-// Package admin holds the samples of the page "Lay out a table on every
-// screen" (docs/tables/layout.md).
+// Package admin holds the samples of the page "Layout"
+// (docs/tables/layout.md).
 package admin
 
-//#region tables/layout/1
 import (
-	"halogenhq.dev/halogen"
-	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
-	"shop/policies"
 )
-
-// Orders shows each order on a phone as a card of its number, its customer,
-// its status and when and for how much it was placed.
-func Orders() *halogen.Resource[models.Order, models.User] {
-	return panels.NewResource[models.Order]().
-		Policy(halogen.Policy[models.Order, models.User]{
-			ViewAny: policies.ViewAnyOrders,
-			Create:  policies.CreateOrder,
-			Update:  policies.UpdateOrder,
-			Delete:  policies.DeleteOrder,
-		}).
-		RecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).
-		Form(func(o *models.Order) *form.Form {
-			return form.New(form.NewTextInput(&o.Number).Required())
-		}).
-		Table(func(o *models.Order) *table.Table {
-			return table.New(
-				table.NewTextColumn(&o.Number).Prefix("#").CardTitle(),
-				table.NewRelationshipTextColumn(&o.Customer, "name").
-					Label("Customer").
-					CardDescription(),
-				table.NewTextColumn(&o.Status).
-					Badge().
-					Labels(statusLabels()...).
-					Colors(statusColors()...).
-					CardBadge(),
-				table.NewTextColumn(&o.Total).Money("USD").CardMeta(),
-				table.NewTextColumn(&o.PlacedAt).Since().CardMeta(),
-				table.NewTextColumn(&o.ShippingCountry),
-			)
-		})
-}
-
-// statusLabels are the order statuses' labels, as the badge shows them.
-func statusLabels() []i18n.ValueLabel {
-	var labels []i18n.ValueLabel
-	for _, status := range models.OrderStatuses {
-		labels = append(labels, table.ValueLabel(status, status.Label()))
-	}
-	return labels
-}
-
-// statusColors are the order statuses' colors, as the badge shows them.
-func statusColors() []schema.ValueColor {
-	var colors []schema.ValueColor
-	for _, status := range models.OrderStatuses {
-		colors = append(colors, table.ValueColor(status, status.Color()))
-	}
-	return colors
-}
-
-//#endregion tables/layout/1
 
 //#region tables/layout/3
 
@@ -83,7 +27,7 @@ func FulfilmentTable(o *models.Order) *table.Table {
 //#region tables/layout/4
 
 // ArrangedTable lets the user show, hide, order and size the status and
-// total columns from a modal, over comfortable rows.
+// total columns from a modal.
 func ArrangedTable(o *models.Order) *table.Table {
 	return table.New(
 		table.NewTextColumn(&o.Number),
@@ -91,10 +35,64 @@ func ArrangedTable(o *models.Order) *table.Table {
 		table.NewTextColumn(&o.Total).Money("USD").Toggleable(),
 	).
 		ColumnManagerLayout(schema.ColumnManagerLayoutModal).
-		ColumnManagerColumns(2).
-		Density(schema.TableDensityComfortable)
+		ColumnManagerColumns(2)
 }
 
 //#endregion tables/layout/4
 
-var panels = halogen.For[models.User]()
+//#region tables/layout/column-group-alignment
+
+// DeliveryTable starts a long heading at its columns' start, over as many
+// lines as it needs.
+func DeliveryTable(o *models.Order) *table.Table {
+	return table.New().ColumnGroup(table.NewColumnGroup(
+		"Fulfilment and delivery",
+		table.NewTextColumn(&o.ShippingCountry).Label("Ships to"),
+		table.NewTextColumn(&o.ShippedAt).Date().Placeholder("Not yet"),
+	).
+		Alignment(schema.AlignmentStart).
+		WrapHeader())
+}
+
+//#endregion tables/layout/column-group-alignment
+
+//#region tables/layout/record-click
+
+// PreviewedTable opens each order's View page over the list.
+func PreviewedTable(o *models.Order) *table.Table {
+	return table.New(
+		table.NewTextColumn(&o.Number),
+		table.NewTextColumn(&o.Total).Money("USD"),
+	).
+		RecordClick(schema.RecordClickPreview)
+}
+
+//#endregion tables/layout/record-click
+
+//#region tables/layout/record-click-select
+
+// PickedTable selects each order that the user clicks.
+func PickedTable(o *models.Order) *table.Table {
+	return table.New(
+		table.NewTextColumn(&o.Number),
+		table.NewTextColumn(&o.Total).Money("USD"),
+	).
+		RecordClick(schema.RecordClickSelect)
+}
+
+//#endregion tables/layout/record-click-select
+
+//#region tables/layout/expand
+
+// NotedTable expands one order at a time to its delivery note.
+func NotedTable(o *models.Order) *table.Table {
+	return table.New(
+		table.NewTextColumn(&o.Number),
+		table.NewTextColumn(&o.Total).Money("USD"),
+	).
+		Expand(entries.New(entries.NewTextEntry(&o.Notes).Label("Delivery note"))).
+		ExpandSingle().
+		RecordClick(schema.RecordClickExpand)
+}
+
+//#endregion tables/layout/expand

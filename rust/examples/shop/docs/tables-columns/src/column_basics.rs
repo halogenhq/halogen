@@ -82,6 +82,7 @@ pub mod header_tooltip {
     use halogen::table::*;
     pub fn table(table: Table<Order>) -> Table<Order> {
         table.columns((
+            TextColumn::new(Order::number),
             //#region tables/column-basics/3
             TextColumn::new(Order::total)
                 .money("USD")
@@ -226,6 +227,7 @@ pub mod alignment {
 
         fn table(table: Table<Customer>) -> Table<Customer> {
             table.columns((
+                TextColumn::new(Customer::name),
                 //#region tables/column-basics/12
                 TextColumn::count(Customer::orders).alignment(Alignment::End),
                 //#endregion tables/column-basics/12

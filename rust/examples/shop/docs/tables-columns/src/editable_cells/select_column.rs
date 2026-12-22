@@ -78,16 +78,56 @@ pub mod selectcolumnrelationship {
     }
 }
 
-pub mod disabled {
-    use crate::models::Order;
+pub mod searchable_options {
+    use crate::models::Customer;
     use halogen::table::{SelectColumn, Table};
-    pub fn table(table: Table<Order>) -> Table<Order> {
+    pub fn table(table: Table<Customer>) -> Table<Customer> {
         table.columns((
-            //#region tables/editable-cells/select-column-9
-            SelectColumn::new(Order::status)
-                .enum_options()
-                .disabled_with(|order: &Order| order.shipped_at.is_some()),
-            //#endregion tables/editable-cells/select-column-9
+            //#region tables/editable-cells/select-column-search
+            SelectColumn::new(Customer::region)
+                .options([
+                    ("California", "California"),
+                    ("New York", "New York"),
+                    ("Texas", "Texas"),
+                ])
+                .searchable_options(),
+            //#endregion tables/editable-cells/select-column-search
+        ))
+    }
+}
+
+pub mod placeholder {
+    use crate::models::Customer;
+    use halogen::table::{SelectColumn, Table};
+    pub fn table(table: Table<Customer>) -> Table<Customer> {
+        table.columns((
+            //#region tables/editable-cells/select-column-placeholder
+            SelectColumn::new(Customer::region)
+                .options([
+                    ("California", "California"),
+                    ("New York", "New York"),
+                    ("Texas", "Texas"),
+                ])
+                .placeholder("No state"),
+            //#endregion tables/editable-cells/select-column-placeholder
+        ))
+    }
+}
+
+pub mod without_selectable_placeholder {
+    use crate::models::Customer;
+    use halogen::table::{SelectColumn, Table};
+    pub fn table(table: Table<Customer>) -> Table<Customer> {
+        table.columns((
+            //#region tables/editable-cells/select-column-required
+            SelectColumn::new(Customer::region)
+                .options([
+                    ("California", "California"),
+                    ("New York", "New York"),
+                    ("Texas", "Texas"),
+                ])
+                .without_selectable_placeholder(),
+            //#endregion tables/editable-cells/select-column-required
         ))
     }
 }

@@ -1,11 +1,11 @@
-// Package admin holds the product switches for "ToggleColumn".
+// Package admin holds samples of the page "Editable Columns"
+// (docs/tables/editable-columns.md).
 package admin
 
 //#region tables/editable-cells/toggle-column-1
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
@@ -37,37 +37,5 @@ func Products() *halogen.Resource[models.Product, models.User] {
 }
 
 //#endregion tables/editable-cells/toggle-column-1
-
-//#region tables/editable-cells/toggle-column-4
-
-// Featured marks products on the home page with a star.
-func Featured(p *models.Product) *table.ToggleColumn {
-	return table.NewToggleColumn(&p.Featured).
-		OnIcon(schema.IconStar).
-		OnColor(schema.ColorWarning).
-		OffIcon(schema.IconEyeOff)
-}
-
-//#endregion tables/editable-cells/toggle-column-4
-
-//#region tables/editable-cells/toggle-column-5
-
-// Confirmed waits for the save before moving the switch.
-func Confirmed(p *models.Product) *table.ToggleColumn {
-	return table.NewToggleColumn(&p.Featured).WithoutOptimistic()
-}
-
-//#endregion tables/editable-cells/toggle-column-5
-
-//#region tables/editable-cells/toggle-column-6
-
-// Current locks the switch on archived products.
-func Current(p *models.Product) *table.ToggleColumn {
-	return table.NewToggleColumn(&p.Featured).DisabledFunc(func(product *models.Product) bool {
-		return product.Status == models.ProductStatusArchived
-	})
-}
-
-//#endregion tables/editable-cells/toggle-column-6
 
 var panels = halogen.For[models.User]()

@@ -23,9 +23,9 @@ The options on this page work across several kinds of columns. Each column also 
 
 ## Explaining a heading
 
-If your team needs to know what a total includes, you may add a :rust[`header_tooltip`]:go[`HeaderTooltip`]. The explanation appears when the user hovers over the heading or focuses it:
+If your team needs to know what a total includes, you may add a :rust[`header_tooltip`]:go[`HeaderTooltip`]. A help icon appears beside the heading, and the explanation opens when the user hovers over the icon, focuses it or presses it:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/3]{meta='preview="A Total column of order totals in dollars, $378.00, $129.00 and $64.50, with a help icon beside its header."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/3]{meta='preview="Order numbers beside a Total column with $378.00, $129.00 and $64.50 and a help icon beside its heading."'}
 
 ::include[../../go/examples/shop/docs/tables/column-basics/admin/orders.go#tables/column-basics/3]{meta='title="admin/orders.go"'}
 
@@ -48,6 +48,8 @@ By default, records without a value come last in both directions. If you're pack
 ::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/16]{meta='preview="A Shipped at column sorted with an empty date above November 15, 2026."'}
 
 ::include[../../go/examples/shop/docs/tables/column-basics/admin/orders.go#tables/column-basics/16]{meta='title="admin/orders.go"'}
+
+If the table uses [cursor pagination](sorting-and-pagination.md), only make a column sortable if every record has a value for it.
 
 To include a column in the table's search, use the :rust[`searchable`]:go[`Searchable`] method:
 
@@ -103,9 +105,11 @@ To leave a column out for everyone, use the :rust[`hidden`]:go[`Hidden`] method:
 
 If a column is useful only when there's room, you may set a minimum size using :rust[`visible_from`]:go[`VisibleFrom`]. Halogen measures the table's container, so the same table can show fewer columns in a side panel:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/11]{meta='preview="A Name column with Country beside it when the container is at least medium."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/11]{meta='preview="A Name column with Country beside it."'}
 
 ::include[../../go/examples/shop/docs/tables/column-basics/admin/customers.go#tables/column-basics/11]{meta='title="admin/customers.go"'}
+
+When rows turn into [cards](#cards), a card may still show the column.
 
 You may pass a CSS width to the :rust[`width`]:go[`Width`] method. In this example, the order number takes up `8rem`:
 
@@ -123,7 +127,7 @@ To give a column the space the others leave, use :rust[`grow`]:go[`Grow`]. This 
 
 You may line up counts along the end of the column using :rust[`alignment`]:go[`Alignment`]. The heading follows the values:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/12]{meta='preview="An Orders count column with the counts 7 and 1 set at the end of their cells."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/12]{meta='preview="Customer names beside an Orders count column, with 7 and 1 at the end of their cells."'}
 
 ::include[../../go/examples/shop/docs/tables/column-basics/admin/customers.go#tables/column-basics/12]{meta='title="admin/customers.go"'}
 
@@ -139,11 +143,13 @@ When the table is too narrow for rows, Halogen shows a card for each record. By 
 
 You may choose the heading and the line below it using :rust[`card_title`]:go[`CardTitle`] and :rust[`card_description`]:go[`CardDescription`]. Use :rust[`card_badge`]:go[`CardBadge`] for the badge beside the heading and :rust[`card_meta`]:go[`CardMeta`] for each fact at the foot:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/17]{meta='preview="Order 10263 with its destination, status badge and total, arranged as a card in a narrow table."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/17]{meta='preview="Order 10263 with its destination, status badge and total. On a narrow screen, they form a card."'}
 
 ::include[../../go/examples/shop/docs/tables/column-basics/admin/orders.go#tables/column-basics/17]{meta='title="admin/orders.go"'}
 
-Once you assign a place to any column, the card shows only columns with a place. You may also [put a photo beside the title](image-column.md#card_image).
+If you narrow your browser window, the example turns into a card.
+
+Once you assign a place to any column, the card shows only the columns with a place and the one that links to the record. You may also [put a photo beside the title](image-column.md#card_image).
 
 ## Linking a cell [#url_with]
 
@@ -174,7 +180,7 @@ These are the options you may use on a column. Sorting, searching and links depe
 | Option | Rust | Go | Does |
 |---|---|---|---|
 | Heading | `label` | `Label` | Choose the text above the values. |
-| Help | `header_tooltip` | `HeaderTooltip` | Explain a heading on hover or focus. |
+| Help | `header_tooltip` | `HeaderTooltip` | Explain a heading with a help icon. |
 | Long headings | `wrap_header` | `WrapHeader` | Let a heading take several lines. |
 | Sorting | `sortable`, `sort_nulls` | `Sortable`, `SortNulls` | Allow sorting and place missing values first or last. |
 | Search | `searchable` | `Searchable` | Look for matches in this column. |

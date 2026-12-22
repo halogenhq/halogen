@@ -16,17 +16,17 @@ api:
 
 A color column shows a swatch beside a CSS color such as `#2563eb`. You may pass a field that holds one color or a list to :rust[`ColorColumn::new`]:go[`table.NewColorColumn`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/color_column.rs#tables/color-column/swatches]{meta='preview="A Colors column with three swatches in the first row and one in the second, each beside its hex code."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/color_column.rs#tables/color-column/swatches]{meta='preview="Two products with a Colors column: two swatches for the headphones and one for the earbuds, each beside its hex code."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/color-column/admin/products.go#tables/color-column/swatches]{meta='title="admin/products.go"'}
 
-The text helps your team tell similar shades apart. You may change the heading using the :rust[`label`]:go[`Label`] method, as you can on [other columns](columns.md).
+The text helps your team tell similar shades apart. If the field holds a single color, you may also let your team [search](searching.md) for its code using :rust[`searchable`]:go[`Searchable`]. You may change the heading using the :rust[`label`]:go[`Label`] method, as you can on [other columns](columns.md).
 
 ## Copying several colors
 
 If your team needs the colors for a product page, you may add a copy button using :rust[`copyable`]:go[`Copyable`]. It copies every color in the cell, separated by a comma and a space.
 
-By default, swatches stay on one line. Use :rust[`wrap`]:go[`Wrap`] to let a long list continue on another line:
+By default, swatches stay on one line. If the field holds a list, use :rust[`wrap`]:go[`Wrap`] to let it continue on another line:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/color_column.rs#tables/icon-column/color-column-1]{meta='preview="A Comes in column with three swatches and their codes in the first row, one in the second and a copy button on each row."'}
 

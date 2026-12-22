@@ -123,7 +123,7 @@ pub mod description_with {
 
 pub mod count {
     use halogen::form::Form;
-    use halogen::table::{ProgressColumn, Table};
+    use halogen::table::{ProgressColumn, Table, TextColumn};
 
     use crate::models::{Customer, CustomerPolicy};
 
@@ -135,6 +135,7 @@ pub mod count {
 
         fn table(table: Table<Customer>) -> Table<Customer> {
             table.columns((
+                TextColumn::new(Customer::name),
                 //#region tables/icon-column/progress-column-8
                 ProgressColumn::count(Customer::orders)
                     .label("Loyalty")
@@ -147,7 +148,7 @@ pub mod count {
 
 pub mod sum {
     use halogen::form::Form;
-    use halogen::table::{ProgressColumn, Table};
+    use halogen::table::{ProgressColumn, Table, TextColumn};
 
     use crate::models::{Customer, CustomerPolicy, Order};
 
@@ -159,6 +160,7 @@ pub mod sum {
 
         fn table(table: Table<Customer>) -> Table<Customer> {
             table.columns((
+                TextColumn::new(Customer::name),
                 //#region tables/icon-column/progress-column-9
                 ProgressColumn::sum(Customer::orders, Order::total)
                     .label("Spent")

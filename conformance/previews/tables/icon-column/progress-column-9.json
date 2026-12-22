@@ -16,6 +16,15 @@
         "table": {
             "columns": [
                 {
+                    "component": "TextColumn",
+                    "name": "name",
+                    "label": "Name",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "title"
+                },
+                {
                     "component": "ProgressColumn",
                     "name": "orders_sum_total",
                     "label": "Spent",
@@ -82,11 +91,13 @@
     "records": [
         {
             "id": 1,
-            "orders_sum_total": "1149.00"
+            "orders_sum_total": "1149.00",
+            "name": "Ethan Carter"
         },
         {
             "id": 2,
-            "orders_sum_total": "129.00"
+            "orders_sum_total": "129.00",
+            "name": "Poppy Turner"
         }
     ]
 }

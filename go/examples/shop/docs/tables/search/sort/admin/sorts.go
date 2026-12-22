@@ -1,26 +1,37 @@
-// Package admin holds the samples of the page "Sort a table"
-// (docs/tables/searching.md).
+// Package admin holds the sorting samples of the page "Sorting & Pagination"
+// (docs/tables/sorting-and-pagination.md).
 package admin
 
-//#region tables/search/sort-1
 import (
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
 )
 
-// OrdersTable sorts the orders by number, customer, total or placement time,
-// newest first until the user picks another order.
+//#region tables/search/sort-1
+
+// OrdersTable sorts the orders by customer or total.
 func OrdersTable(o *models.Order) *table.Table {
 	return table.New(
-		table.NewTextColumn(&o.Number).Prefix("#").Sortable(),
+		table.NewTextColumn(&o.Number),
 		table.NewRelationshipTextColumn(&o.Customer, "name").Label("Customer").Sortable(),
 		table.NewTextColumn(&o.Total).Money("USD").Sortable(),
+	)
+}
+
+//#endregion tables/search/sort-1
+
+//#region tables/sorting-and-pagination/default-sort
+
+// NewestFirst opens on the orders placed last.
+func NewestFirst(o *models.Order) *table.Table {
+	return table.New(
+		table.NewTextColumn(&o.Number),
 		table.NewTextColumn(&o.PlacedAt).DateTime().Sortable(),
 	).DefaultSort(&o.PlacedAt, table.SortDirectionDesc)
 }
 
-//#endregion tables/search/sort-1
+//#endregion tables/sorting-and-pagination/default-sort
 
 //#region tables/search/sort-2
 
@@ -42,6 +53,7 @@ func CustomersTable(c *models.Customer) *table.Table {
 // ShippedFirst lists the orders not yet shipped before the others.
 func ShippedFirst(o *models.Order) *table.Table {
 	return table.New(
+		table.NewTextColumn(&o.Number),
 		table.NewTextColumn(&o.ShippedAt).
 			DateTime().
 			Sortable().

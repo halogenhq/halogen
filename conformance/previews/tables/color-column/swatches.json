@@ -16,6 +16,15 @@
         "table": {
             "columns": [
                 {
+                    "component": "TextColumn",
+                    "name": "name",
+                    "label": "Name",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "title"
+                },
+                {
                     "component": "ColorColumn",
                     "name": "colors",
                     "label": "Colors",
@@ -84,16 +93,17 @@
             "slug": "aria-wireless-headphones",
             "colors": [
                 "#1f2937",
-                "#e5e7eb",
                 "#1d4ed8"
-            ]
+            ],
+            "name": "Aria Wireless Headphones"
         },
         {
             "id": 2,
             "slug": "pulse-sport-earbuds",
             "colors": [
                 "#111827"
-            ]
+            ],
+            "name": "Pulse Sport Earbuds"
         }
     ]
 }

@@ -12,6 +12,7 @@ import (
 // TotalTable says in its header what an order's total covers.
 func TotalTable(o *models.Order) *table.Table {
 	return table.New(
+		table.NewTextColumn(&o.Number),
 		table.NewTextColumn(&o.Total).
 			Money("USD").
 			HeaderTooltip("Shipping included"),

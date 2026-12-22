@@ -7,7 +7,10 @@ pub mod usage {
     use crate::models::Product;
 
     pub fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((TextColumn::new(Product::price).money("USD").numeric(0),))
+        table.columns((
+            TextColumn::new(Product::name),
+            TextColumn::new(Product::price).money("USD").numeric(0),
+        ))
     }
     //#endregion tables/text-column/text-formatting-1
 }
@@ -161,6 +164,7 @@ pub mod numeric {
     use halogen::table::*;
     pub fn table(table: Table<Product>) -> Table<Product> {
         table.columns((
+            TextColumn::new(Product::name),
             //#region tables/text-column/text-formatting-13
             TextColumn::new(Product::stock).numeric(0),
             //#endregion tables/text-column/text-formatting-13
@@ -173,6 +177,7 @@ pub mod money {
     use halogen::table::*;
     pub fn table(table: Table<Product>) -> Table<Product> {
         table.columns((
+            TextColumn::new(Product::name),
             //#region tables/text-column/text-formatting-14
             TextColumn::new(Product::price).money("USD"),
             //#endregion tables/text-column/text-formatting-14
@@ -185,6 +190,7 @@ pub mod divide {
     use halogen::table::*;
     pub fn table(table: Table<Product>) -> Table<Product> {
         table.columns((
+            TextColumn::new(Product::name),
             //#region tables/text-column/text-formatting-15
             TextColumn::new(Product::stock)
                 .numeric(1)
@@ -200,6 +206,7 @@ pub mod locale {
     use halogen::table::*;
     pub fn table(table: Table<Order>) -> Table<Order> {
         table.columns((
+            TextColumn::new(Order::number),
             //#region tables/text-column/text-formatting-16
             TextColumn::new(Order::total).money("EUR").locale("de-DE"),
             //#endregion tables/text-column/text-formatting-16
@@ -212,6 +219,7 @@ pub mod compact {
     use halogen::table::*;
     pub fn table(table: Table<Product>) -> Table<Product> {
         table.columns((
+            TextColumn::new(Product::name),
             //#region tables/text-column/text-formatting-17
             TextColumn::new(Product::stock).numeric(0).compact(),
             //#endregion tables/text-column/text-formatting-17

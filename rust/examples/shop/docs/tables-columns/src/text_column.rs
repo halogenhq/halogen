@@ -118,6 +118,7 @@ pub mod suffix {
     use halogen::table::*;
     pub fn table(table: Table<Product>) -> Table<Product> {
         table.columns((
+            TextColumn::new(Product::name),
             //#region tables/text-column/11
             TextColumn::new(Product::stock).numeric(0).suffix(" units"),
             //#endregion tables/text-column/11
@@ -367,13 +368,16 @@ pub mod color_2 {
     use crate::models::*;
 
     pub fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((TextColumn::new(Product::stock).numeric(0).color_with(
-            |product: &Product| match product.stock {
-                0 => Some(Color::Danger),
-                1..10 => Some(Color::Warning),
-                _ => None,
-            },
-        ),))
+        table.columns((
+            TextColumn::new(Product::name),
+            TextColumn::new(Product::stock)
+                .numeric(0)
+                .color_with(|product: &Product| match product.stock {
+                    0 => Some(Color::Danger),
+                    1..10 => Some(Color::Warning),
+                    _ => None,
+                }),
+        ))
     }
     //#endregion tables/text-column/30
 }

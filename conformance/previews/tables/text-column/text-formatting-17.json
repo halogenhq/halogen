@@ -17,12 +17,21 @@
             "columns": [
                 {
                     "component": "TextColumn",
+                    "name": "name",
+                    "label": "Name",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "title"
+                },
+                {
+                    "component": "TextColumn",
                     "name": "stock",
                     "label": "Stock",
                     "sortable": false,
                     "searchable": false,
                     "toggleable": false,
-                    "card": "title",
+                    "card": "meta",
                     "alignment": "end",
                     "numeric": {
                         "decimalPlaces": 0,
@@ -87,12 +96,14 @@
         {
             "id": 1,
             "slug": "aria-wireless-headphones",
-            "stock": 12000
+            "stock": 12000,
+            "name": "Aria Wireless Headphones"
         },
         {
             "id": 2,
             "slug": "pulse-sport-earbuds",
-            "stock": 25000
+            "stock": 25000,
+            "name": "Pulse Sport Earbuds"
         }
     ]
 }

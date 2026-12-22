@@ -101,16 +101,17 @@ pub mod suffix_icon {
     }
 }
 
-pub mod disabled {
-    use crate::models::{Product, ProductStatus};
+pub mod prefix_icon {
+    use crate::models::Customer;
     use halogen::table::{Table, TextInputColumn};
-    pub fn table(table: Table<Product>) -> Table<Product> {
+    use halogen::{Color, Icon};
+    pub fn table(table: Table<Customer>) -> Table<Customer> {
         table.columns((
-            //#region tables/editable-cells/text-input-column-9
-            TextInputColumn::new(Product::stock).disabled_with(|product: &Product| {
-                product.status == ProductStatus::Archived
-            }),
-            //#endregion tables/editable-cells/text-input-column-9
+            //#region tables/editable-cells/text-input-column-prefix-icon
+            TextInputColumn::new(Customer::phone)
+                .prefix_icon(Icon::Phone)
+                .prefix_icon_color(Color::Primary),
+            //#endregion tables/editable-cells/text-input-column-prefix-icon
         ))
     }
 }

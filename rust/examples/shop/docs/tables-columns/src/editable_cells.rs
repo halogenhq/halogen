@@ -49,7 +49,7 @@ pub mod add_editable_columns {
 pub mod user_sees {
     use crate::models::*;
     use halogen::table::*;
-    fn table(table: Table<Product>) -> Table<Product> {
+    pub fn table(table: Table<Product>) -> Table<Product> {
         table.columns((
             //#region tables/editable-cells/3
             SelectColumn::new(Product::status)
@@ -63,7 +63,7 @@ pub mod user_sees {
 pub mod where_cells_stay_read {
     use crate::models::*;
     use halogen::table::*;
-    fn table(table: Table<Order>) -> Table<Order> {
+    pub fn table(table: Table<Order>) -> Table<Order> {
         table.columns((
             //#region tables/editable-cells/4
             SelectColumn::new(Order::status)

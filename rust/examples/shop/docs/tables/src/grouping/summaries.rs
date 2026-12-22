@@ -1,27 +1,36 @@
-//! The samples of docs/tables/grouping.md.
+//! The samples of docs/tables/summaries.md.
 
 pub mod add_summary_column {
-    //#region tables/grouping/summaries-1
-    use halogen::table::{Average, Sum, Table, TextColumn};
-
-    use crate::models::{OrderItem, Product};
-
-    fn table(table: Table<OrderItem>) -> Table<OrderItem> {
+    use crate::models::*;
+    use halogen::table::{Sum, Table, TextColumn};
+    pub fn table(table: Table<Product>) -> Table<Product> {
+        //#region tables/grouping/summaries-1
         table.columns((
-            TextColumn::relationship(OrderItem::product, Product::name).label("Product"),
-            TextColumn::new(OrderItem::quantity).summarize((Sum::new(), Average::new())),
+            TextColumn::new(Product::name),
+            TextColumn::new(Product::stock).summarize(Sum::new()),
         ))
+        //#endregion tables/grouping/summaries-1
     }
-    //#endregion tables/grouping/summaries-1
+}
+
+pub mod several {
+    use crate::models::*;
+    use halogen::table::{Average, Sum, Table, TextColumn};
+    pub fn table(table: Table<Product>) -> Table<Product> {
+        //#region tables/summaries/average
+        table.columns((
+            TextColumn::new(Product::name),
+            TextColumn::new(Product::stock).summarize((Sum::new(), Average::new())),
+        ))
+        //#endregion tables/summaries/average
+    }
 }
 
 pub mod pick_summaries {
-    //#region tables/grouping/summaries-2
+    use crate::models::*;
     use halogen::table::{Count, Range, Table, TextColumn};
-
-    use crate::models::Order;
-
-    fn table(table: Table<Order>) -> Table<Order> {
+    pub fn table(table: Table<Order>) -> Table<Order> {
+        //#region tables/grouping/summaries-2
         table.columns((
             TextColumn::new(Order::number),
             TextColumn::new(Order::placed_at)
@@ -29,20 +38,18 @@ pub mod pick_summaries {
                 .summarize(Range::new()),
             TextColumn::new(Order::shipped_at)
                 .date()
-                .summarize(Count::new().label("Shipped")),
+                .summarize(Count::new()),
         ))
+        //#endregion tables/grouping/summaries-2
     }
-    //#endregion tables/grouping/summaries-2
 }
 
 pub mod count_icons {
-    //#region tables/grouping/summaries-count-icons
+    use crate::models::*;
     use halogen::Icon;
     use halogen::table::{Count, IconColumn, Table, TextColumn};
-
-    use crate::models::Order;
-
-    fn table(table: Table<Order>) -> Table<Order> {
+    pub fn table(table: Table<Order>) -> Table<Order> {
+        //#region tables/grouping/summaries-count-icons
         table.columns((
             TextColumn::new(Order::number),
             IconColumn::new(Order::gift_wrap)
@@ -50,19 +57,39 @@ pub mod count_icons {
                 .labels([(true, "Gift wrapped"), (false, "Plain")])
                 .summarize(Count::new().icons()),
         ))
+        //#endregion tables/grouping/summaries-count-icons
     }
-    //#endregion tables/grouping/summaries-count-icons
+}
+
+pub mod custom {
+    use crate::models::*;
+    use halogen::table::{CustomSummary, Table, TextColumn};
+    pub fn table(table: Table<Order>) -> Table<Order> {
+        //#region tables/summaries/custom
+        table.columns((
+            TextColumn::new(Order::number),
+            TextColumn::new(Order::shipping_country).summarize(
+                CustomSummary::<i64>::new(
+                    "countries",
+                    Order::shipping_country.count_distinct(),
+                )
+                .label("Countries"),
+            ),
+        ))
+        //#endregion tables/summaries/custom
+    }
 }
 
 pub mod label_summary_pin_locale {
-    //#region tables/grouping/summaries-4
-    use halogen::table::{Sum, TextColumn};
-
-    use crate::models::OrderItem;
-
-    fn main() {
-        let _ = TextColumn::new(OrderItem::quantity)
-            .summarize(Sum::new().label("Units").locale("en-US"));
+    use crate::models::*;
+    use halogen::table::{Sum, Table, TextColumn};
+    pub fn table(table: Table<Product>) -> Table<Product> {
+        //#region tables/grouping/summaries-4
+        table.columns((
+            TextColumn::new(Product::name),
+            TextColumn::new(Product::stock)
+                .summarize(Sum::new().label("Units").locale("de-DE")),
+        ))
+        //#endregion tables/grouping/summaries-4
     }
-    //#endregion tables/grouping/summaries-4
 }

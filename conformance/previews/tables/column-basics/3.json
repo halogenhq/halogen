@@ -17,6 +17,15 @@
             "columns": [
                 {
                     "component": "TextColumn",
+                    "name": "number",
+                    "label": "Number",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "title"
+                },
+                {
+                    "component": "TextColumn",
                     "name": "total",
                     "label": "Total",
                     "sortable": false,
@@ -24,7 +33,7 @@
                     "toggleable": false,
                     "alignment": "end",
                     "headerTooltip": "Shipping included",
-                    "card": "title",
+                    "card": "meta",
                     "numeric": {
                         "currency": "USD"
                     }
