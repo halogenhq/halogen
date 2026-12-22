@@ -1,7 +1,6 @@
 package halogen
 
 import (
-	"context"
 	"reflect"
 	"slices"
 
@@ -13,15 +12,15 @@ import (
 const emptyFilterChoice = "__empty"
 
 // filterSchemas are the JSON Schemas of the values that the list's filters take, by the filters' names, as the user sees
-// them in shown. A query builder's has none: its value is a tree that only its own editor writes well.
-func (e exposed) filterSchemas(ctx context.Context, list *bind.Table, shown []schema.Filter) (map[string]any, error) {
+// them in shown, whose fields access answers. A query builder's has none: its value is a tree that only its own editor writes well.
+func (e exposed) filterSchemas(list *bind.Table, shown []schema.Filter, access func([]bind.Input) (bind.Access, error)) (map[string]any, error) {
 	properties := map[string]any{}
 	for _, filter := range shown {
 		index := slices.IndexFunc(list.Filters, func(bound bind.Filter) bool { return bound.Name == filter.Name })
 		if index < 0 {
 			continue
 		}
-		described, err := e.filterSchema(ctx, list.Filters[index], filter)
+		described, err := e.filterSchema(list.Filters[index], filter, access)
 		if err != nil {
 			return nil, err
 		}
@@ -34,7 +33,7 @@ func (e exposed) filterSchemas(ctx context.Context, list *bind.Table, shown []sc
 	return map[string]any{"type": "object", "properties": properties, "additionalProperties": false}, nil
 }
 
-func (e exposed) filterSchema(ctx context.Context, bound bind.Filter, shown schema.Filter) (map[string]any, error) {
+func (e exposed) filterSchema(bound bind.Filter, shown schema.Filter, access func([]bind.Input) (bind.Access, error)) (map[string]any, error) {
 	if bound.Input != nil {
 		// A field that the value leaves out is the zero one of its type.
 		described := typeSchema(bound.Input)
@@ -71,8 +70,8 @@ func (e exposed) filterSchema(ctx context.Context, bound bind.Filter, shown sche
 		if err := remarshal(shown, &query); err != nil || query.Form == nil {
 			return map[string]any{"const": true}, err
 		}
-		access, err := bind.ResolveAccess(ctx, bound.Inputs)
-		write, _ := writeSchemaOf(bound.Inputs, fieldProps(query.Form.Components), access, nil, schema.OperationCreate)
+		seen, err := access(bound.Inputs)
+		write, _ := writeSchemaOf(bound.Inputs, fieldProps(query.Form.Components), seen, nil, schema.OperationCreate)
 		return write.document(), err
 	}
 
