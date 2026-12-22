@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/web"
 
@@ -112,6 +113,16 @@ func TestAWriterListsAndReadsTheirOwnPostsAlone(t *testing.T) {
 		}
 	}
 
+	if _, err := posts.Read(ctx, other.Key); web.StatusOf(err) != http.StatusNotFound {
+		t.Errorf("a read of another's post answers %v", err)
+	}
+	if _, err := posts.List(ctx, halogen.ListQuery{Sort: "fee"}); !refusedAt(err, "sort") {
+		t.Errorf("a sort by the fee answers %v", err)
+	}
+
+	if dialect := db.From(ctx).Dialect(); dialect == db.MySQL || dialect == db.MariaDB {
+		t.Skip("InnoDB's full-text index finds committed rows alone, and each test runs in a transaction that never commits")
+	}
 	query := halogen.ListQuery{Search: "Arenas", Sort: "title", PerPage: 10}
 	found, err := posts.List(ctx, query)
 	if err != nil {
@@ -119,12 +130,6 @@ func TestAWriterListsAndReadsTheirOwnPostsAlone(t *testing.T) {
 	}
 	if len(found.Records) != 2 || *found.Records[0].Title != "Arenas again" || found.Count == nil || *found.Count != 2 || found.Next != "" {
 		t.Fatalf("the writer's list holds %+v", found)
-	}
-	if _, err := posts.Read(ctx, other.Key); web.StatusOf(err) != http.StatusNotFound {
-		t.Errorf("a read of another's post answers %v", err)
-	}
-	if _, err := posts.List(ctx, halogen.ListQuery{Sort: "fee"}); !refusedAt(err, "sort") {
-		t.Errorf("a sort by the fee answers %v", err)
 	}
 }
 
