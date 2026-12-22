@@ -259,7 +259,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
 /**
  * The controls whose look identifies them, apart from a text label: fields, selects, checkboxes, radios and switches.
- * A disabled control is exempt from WCAG 1.4.11.
+ * A disabled control is exempt from WCAG 1.4.11, and a read-only one is text that the user reads.
  */
 const BOUNDED = [
     'input:not([type="hidden"])',
@@ -270,7 +270,10 @@ const BOUNDED = [
     '[role="switch"]',
     '[role="combobox"]',
 ]
-    .map((selector) => `${selector}:not(:disabled, [aria-disabled="true"], [data-disabled])`)
+    .map(
+        (selector) =>
+            `${selector}:not(:disabled, [readonly], [aria-disabled="true"], [aria-readonly="true"], [data-disabled])`,
+    )
     .join(', ');
 
 /**
