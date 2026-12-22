@@ -10,32 +10,39 @@ related:
   - getting-started/coding-agents
 ---
 
-Halogen builds admin panels for Laravel Rust and Laravel Go. [Install a panel](installation.md) in your application or [build Shop](tutorial.md) from scratch. For a shorter exercise, [add one resource](tutorial.md#quickstart) to an installed panel.
+Halogen is an admin panel framework for Laravel Rust and Laravel Go. You describe your forms, tables and actions in Rust or Go, next to the models they belong to, and Halogen turns them into a fast single-page panel for your team. There is no frontend code to write until you want some.
 
-A [resource](../resources/index.md) connects a model and its policy to the pages your team uses. Shop's customer list lets staff search by name, distinguish namesakes by email and sort by order count.
+Most panels start with a **resource**: one model, with a page to list its records and a page to create or edit them. This is what a customer list looks like:
 
 ::include[../../rust/examples/shop/docs/getting-started/src/index.rs#getting-started/index/1]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/getting-started/index/admin/customers.go#getting-started/index/1]{meta='title="admin/customers.go"'}
 
-The [panel](../panels/index.md) serves the pages and their browser assets. [How a panel works](how-it-works.md) follows a request from the browser to the policy and database. If you know Filament, start with the [concepts and names](coming-from-filament.md). For an editor assistant, [install the coding skill](coding-agents.md).
+From those few lines your team gets a table they can search and sort, a form with validation, and pages that respect your policies. Because the columns come from your model, a typo or a wrong type is caught :rust[when you compile]:go[by the compiler or when the application boots], not by the person using the panel.
 
-## Example apps
+## Where to start
+
+- **You have an application already.** [Install Halogen](installation.md), then [add your first resource](tutorial.md#quickstart).
+- **You want to learn by building.** The [tutorial](tutorial.md) builds the admin of a small store called Shop, from an empty application to a deployed panel.
+- **You know Filament.** Many names will be familiar. [Coming from Filament](coming-from-filament.md) shows what is the same and what isn't.
+- **You work with a coding agent.** [Install the skill](coding-agents.md) so that it writes Halogen the way these docs do.
+
+If you'd like to understand what happens behind a page before you build one, read [how a panel works](how-it-works.md).
+
+## Try the example store
 
 ![Shop’s orders list with customer names and shipping actions.](../../art/orders-light.webp)
 
-[Shop](tutorial.md) takes you from a product catalog through [customer orders](tutorial-orders.md), [shipping and the dashboard](tutorial-actions.md) and [tests and deployment](tutorial-ship.md). The finished example also includes customer imports, product costs visible only to admins, second factors and a Stock alerts plugin.
+Shop is the application that the tutorial builds, and most examples in these docs come from it. You can run the finished version to see how a real panel feels.
 
-:::warning
-Use a disposable database for each example. The reset drops every table on the configured connection.
-:::
+Start by cloning the repository:
 
 ```sh
 git clone https://github.com/halogenhq/halogen
 ```
 
 :::rust
-Create an empty PostgreSQL database named `halogen_shop`. Check the connection in `.env` and any exported `DATABASE_URL` before migrating.
+Shop needs an empty PostgreSQL database named `halogen_shop`. Copy the example environment file, check that its connection matches your database, then create the tables and start the server:
 
 ```sh
 cd halogen/rust/examples/shop
@@ -47,6 +54,8 @@ cargo run -- serve --port 8080
 :::
 
 :::go
+Shop runs on SQLite, so there is no database to set up. Create the tables with some sample data, then start the server:
+
 ```sh
 cd halogen/go/examples/shop
 export DATABASE_URL=sqlite:storage/database.sqlite
@@ -55,18 +64,26 @@ go run . serve --port=8080
 ```
 :::
 
-Open `http://localhost:8080/admin`. Use `admin@example.com` for Olivia or `staff@example.com` for Sam, both with `password`. Compare what each can change in **Products**, then open **Orders** as Sam and ship a pending order.
+:::warning
+`migrate:fresh` drops every table in the database it connects to. Use a database that holds nothing you need.
+:::
 
-The Forge is a software magazine. Use its :rust[[setup instructions](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/README.md#serving-the-app)]:go[[setup instructions](https://github.com/halogenhq/halogen/blob/main/go/examples/demo/README.md#serving-the-app)] to try the publishing workflow. The [coverage map](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/README.md#coverage-map) links each feature to its declarations and tests.
+Now open `http://localhost:8080/admin`. You can log in as Olivia, an admin, with `admin@example.com`, or as Sam, a member of the staff, with `staff@example.com`. The password is `password` for both. Open a product as each of them: Olivia sees what it costs the shop and Sam doesn't, because the policy says so.
 
-## New to Laravel
+For a larger example, look at The Forge, the admin of a software magazine. Its :rust[[README](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/README.md#serving-the-app)]:go[[README](https://github.com/halogenhq/halogen/blob/main/go/examples/demo/README.md#serving-the-app)] explains how to run it.
+
+## If you're new to Laravel
+
+Halogen builds on Laravel's own models, migrations and policies, so it helps to know those three first. The Laravel documentation covers each one:
 
 :::rust
-Start with [Laravel Rust installation](https://laravel.com/rust/docs/0.x/installation). [Migrations](https://laravel.com/rust/docs/0.x/migrations) define storage, [models](https://laravel.com/rust/docs/0.x/models) expose typed columns and [policies](https://laravel.com/rust/docs/0.x/authorization) decide who can act. Register the panel as a [provider](https://laravel.com/rust/docs/0.x/packages).
+- [Migrations](https://laravel.com/rust/docs/0.x/migrations) create your tables.
+- [Models](https://laravel.com/rust/docs/0.x/models) give you typed columns to build forms and tables from.
+- [Policies](https://laravel.com/rust/docs/0.x/authorization) decide who may see and change a record.
 :::
 
 :::go
-Start with [Laravel Go installation](https://laravel.com/go/docs/0.x/installation). [Migrations](https://laravel.com/go/docs/0.x/migrations) define storage, [models](https://laravel.com/go/docs/0.x/models) expose fields and [policies](https://laravel.com/go/docs/0.x/authorization) decide who can act. Register the panel as a [package](https://laravel.com/go/docs/0.x/packages).
+- [Migrations](https://laravel.com/go/docs/0.x/migrations) create your tables.
+- [Models](https://laravel.com/go/docs/0.x/models) give you the fields to build forms and tables from.
+- [Policies](https://laravel.com/go/docs/0.x/authorization) decide who may see and change a record.
 :::
-
-[Inertia](how-it-works.md#request-lifecycle) carries page data to the renderer. Use [queue workers](../test-and-deploy/workers.md) for background jobs and [application tests](../test-and-deploy/set-up-tests.md) to check requests as different users.
