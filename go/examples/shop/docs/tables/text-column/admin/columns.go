@@ -4,7 +4,6 @@ package admin
 import (
 	"context"
 
-	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -234,13 +233,7 @@ func Market(c *models.Customer) *table.Table {
 
 // Stages uses the status labels and colors.
 func Stages(o *models.Order) *table.Table {
-	var labels []i18n.ValueLabel
-	var colors []schema.ValueColor
-	for _, status := range models.OrderStatuses {
-		labels = append(labels, table.ValueLabel(status, status.Label()))
-		colors = append(colors, table.ValueColor(status, status.Color()))
-	}
-	return table.New(table.NewTextColumn(&o.Status).Badge().Labels(labels...).Colors(colors...))
+	return table.New(table.NewTextColumn(&o.Status).Badge().EnumLabels(models.OrderStatuses...).EnumColors(models.OrderStatuses...))
 }
 
 //#endregion tables/text-column/26

@@ -2,15 +2,21 @@ package admin
 
 import (
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 )
 
 //#region actions/built-in-actions/customize
 
-// DeleteOrder is Delete with the shop's own words on its button.
-func DeleteOrder() action.Item {
-	return action.NewDeleteAction().ModalSubmitActionLabel("Yes, delete it")
+// DiscardOrder is Delete in the shop's own words.
+func DiscardOrder() action.Item {
+	return action.NewDeleteAction().
+		Label("Discard").
+		Icon(schema.IconPackageX).
+		ModalHeading("Discard this order?").
+		ModalDescription("Its invoice stays with your accountant.").
+		ModalSubmitActionLabel("Yes, discard it")
 }
 
 //#endregion actions/built-in-actions/customize

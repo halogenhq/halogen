@@ -24,7 +24,8 @@ const ROLES = {
     pressed: 'data-pressed:border-(--tone) data-pressed:bg-(--tone) data-pressed:text-(--tone-foreground)',
     // A switch's track while it is on, and while it is off.
     checked: 'data-checked:bg-(--tone)',
-    unchecked: 'data-unchecked:bg-(--tone)',
+    // Dark too, where the registry gives an unchecked track a fill of its own.
+    unchecked: 'data-unchecked:bg-(--tone) dark:data-unchecked:bg-(--tone)',
 };
 
 type ColorRole = keyof typeof ROLES | 'chart';

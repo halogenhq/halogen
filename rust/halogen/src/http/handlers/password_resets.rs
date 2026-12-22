@@ -225,11 +225,11 @@ pub(crate) async fn reset_password<R: ResetPassword, I: PanelId>(
     Ok(Redirect::to(panel.login_url()))
 }
 
-fn request_form<Q: RequestPasswordReset>(panel: &AnyPanel<Q::User>) -> FormSpec {
+pub(crate) fn request_form<Q: RequestPasswordReset>(panel: &AnyPanel<Q::User>) -> FormSpec {
     Q::form(Form::new().columns(1), RequestPasswordResetFields::new(panel)).into()
 }
 
-fn reset_form<R: ResetPassword>(panel: &AnyPanel<R::User>) -> FormSpec {
+pub(crate) fn reset_form<R: ResetPassword>(panel: &AnyPanel<R::User>) -> FormSpec {
     R::form(Form::new().columns(1), ResetPasswordFields::new(panel)).into()
 }
 

@@ -170,7 +170,6 @@ pub fn panel() -> Panel<User> {
         .user_menu_items([MenuItem::action::<ClearMyDrafts>()])
         .user_name_with(|user: &User| format!("{} ({})", user.name, user.role.label()))
         .user_avatar_with(User::avatar_url)
-        .unsaved_changes_alerts()
         // Posts, meetups and issues are scheduled to the minute.
         .form_defaults(FormDefaults::new().without_seconds())
         // Writers attach photos straight from their cameras, which a save over the server's 16 MB refuses.

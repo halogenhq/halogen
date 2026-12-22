@@ -239,7 +239,7 @@ If a label isn't enough, you may show a line of text under each option using the
 
 ### Adding icons
 
-You may show an icon beside each option using the :rust[`icons`]:go[`Icons`] method:
+You may show an icon beside each option. The :rust[`icons`]:go[`EnumIcons`] method takes them from your enum:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/17]{meta='title="src/admin/resources/orders.rs" preview="An open Status select with an icon before each status."'}
 
@@ -310,7 +310,7 @@ This table lists every method on this page. A select also has the [methods that 
 | Request limit | `max_items_for_processing` | `MaxItemsForProcessing` | Change the 500-value processing limit. |
 | Repeater | `distinct_sibling_options` | `DistinctSiblingOptions` | Disable choices taken by siblings and reject duplicates. |
 | Search | `searchable`, `search_debounce` | `Searchable`, `SearchDebounce` | Filter labels or set the delay before a search. |
-| Details | `descriptions`, `icons` | `Descriptions`, `Icons` | Explain or illustrate choices. |
+| Details | `descriptions`, `icons` | `Descriptions`, `Icons`, `EnumIcons` | Explain or illustrate choices. |
 | Unavailable choices | `disabled_options_with` | `DisabledOptionsFunc`, `DisabledOptions` | Show options the user can't select or save. |
 | Empty message | `empty_message` | `EmptyMessage` | Set the text shown when there is nothing to choose. |
 | Clearing | `without_selectable_placeholder` | `WithoutSelectablePlaceholder` | Remove the empty choice and clear button. |

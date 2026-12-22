@@ -1,4 +1,5 @@
 import {
+    builtinName,
     listOf,
     listUrl,
     recordUrl,
@@ -19,7 +20,6 @@ import { chunks } from '@/components/actions/action-chunks';
 import { ActionGroupMenu, MenuItems } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
 import { ActionMenuItem, ActionTrigger } from '@/components/actions/action-trigger';
-import { builtinName } from '@/components/actions/builtin-actions';
 import { recordActionRun } from '@/components/actions/record-actions';
 import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
 import { DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
@@ -325,7 +325,7 @@ export function ResourceHeaderActions({
 }
 
 // Every matching record without `keys`.
-type ExportSelection = { keys?: string[]; except?: string[]; count?: number };
+type ExportSelection = { action: Action; keys?: string[]; except?: string[]; count?: number };
 
 export type ResourceActionRunner = {
     run: (action: Action, trigger: HTMLElement | null) => void;
@@ -342,18 +342,18 @@ export type ResourceActionRunner = {
 export function useResourceActions(resource: Resource, runner: ActionRunner, url?: string): ResourceActionRunner {
     const panel = usePanel();
     const base = url ?? `${panel.path}/${resource.slug}`;
-    // Whether the import's dialog is open, or `undefined` until it first opens.
-    const [importing, setImporting] = useState<boolean>();
+    // The import's action and whether its dialog is open, or `undefined` until it first opens.
+    const [importing, setImporting] = useState<{ action: Action; open: boolean }>();
     // The records of the export's open dialog, `null` once it closes, or `undefined` until it first opens.
     const [exporting, setExporting] = useState<ExportSelection | null>();
     const actionUrl = (action: Action) => `${base}/actions/${encodeURIComponent(action.name)}`;
     const run = (action: Action, trigger: HTMLElement | null) => {
         switch (builtinName(action)) {
             case 'export':
-                setExporting({});
+                setExporting({ action });
                 return;
             case 'import':
-                setImporting(true);
+                setImporting({ action, open: true });
                 return;
             default:
                 runner.run(action, actionUrl(action), trigger);
@@ -363,7 +363,7 @@ export function useResourceActions(resource: Resource, runner: ActionRunner, url
     const { importer, exporter } = resource.table;
     const dialog = (
         <>
-            {importer && importing !== undefined && (
+            {importer && importing && (
                 <Suspense>
                     <ImportDialog
                         importer={importer}
@@ -371,8 +371,9 @@ export function useResourceActions(resource: Resource, runner: ActionRunner, url
                         resourceUrl={base}
                         slug={resource.slug}
                         label={resource.pluralModelLabel}
-                        open={importing}
-                        onOpenChange={setImporting}
+                        action={importing.action}
+                        open={importing.open}
+                        onOpenChange={(open) => setImporting({ ...importing, open })}
                     />
                 </Suspense>
             )}
@@ -383,6 +384,7 @@ export function useResourceActions(resource: Resource, runner: ActionRunner, url
                         url={`${url ?? listUrl(panel.path, resource)}/exports`}
                         resourceUrl={base}
                         label={resource.pluralModelLabel}
+                        action={exporting.action}
                         keys={exporting.keys}
                         except={exporting.except}
                         count={exporting.count}

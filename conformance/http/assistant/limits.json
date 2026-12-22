@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A message holds from 1 to 10,000 characters of text, blank ones aside, and shares 10 things at most; a body over either limit, or without text, is a 422 and starts no run.",
+    "description": "A message holds from 1 to 10,000 characters of text, the spaces at its ends aside, and shares 10 things at most; a body over either limit, or without text, is a 422 and starts no run. A message that starts one is kept without those spaces.",
     "persona": "editor",
     "steps": [
         {
@@ -64,6 +64,36 @@
                 "headers": { "Accept": "application/json" }
             },
             "response": { "status": 200, "json": { "data": [] } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations",
+                "json": { "text": "  Approve the pending comments that aren't spam \n" }
+            },
+            "response": { "status": 200, "headers": { "content-type": "text/event-stream" } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/assistant/conversations",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": { "data": [{ "id": { "$capture": "conversation" }, "$etc": true }], "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/assistant/conversations/{conversation}",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "messages": { "$contains": [{ "role": "user", "parts": [{ "type": "text", "text": "Approve the pending comments that aren't spam", "$etc": true }], "$etc": true }] },
+                    "$etc": true
+                }
+            }
         }
     ]
 }

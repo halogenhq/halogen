@@ -245,7 +245,7 @@ func (r *resource) forceDelete(ctx context.Context, record any) error {
 	if err != nil {
 		return err
 	}
-	if err = r.model.Delete(ctx, record); err != nil {
+	if err = inUse(ctx, r.model.Delete(ctx, record)); err != nil {
 		return err
 	}
 	if err = files.deleteAfterCommit(ctx, deleted); err != nil {

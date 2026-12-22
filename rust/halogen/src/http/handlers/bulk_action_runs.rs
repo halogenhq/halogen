@@ -349,7 +349,7 @@ mod tests {
         let all = crate::schema::props::BulkActionRun {
             selection: BulkSelection::All {
                 all: true,
-                except: vec!["3".into()],
+                except: Some(vec!["3".into()]),
             },
             input: Map::new(),
         };

@@ -9,12 +9,12 @@ import (
 	"shop/policies"
 )
 
-// Panel returns the admin panel, which asks before the user leaves a form
-// with unsaved changes.
+// Panel returns the admin panel, which lets the user leave a form with
+// unsaved changes without asking.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
-		UnsavedChangesAlerts()
+		WithoutUnsavedChangesAlerts()
 }
 
 //#endregion forms/drafts-and-autosave/2

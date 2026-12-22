@@ -163,7 +163,6 @@ func Panel() *halogen.Panel[models.User] {
 		ContentLocale("en", "English").
 		ContentLocale("vi", "Vietnamese").
 		LocaleFunc(locale).
-		UnsavedChangesAlerts().
 		NavigationGroups(desks()...).
 		NavigationItems(sidebarItems(posts)...).
 		// A record's pages and the Website's sit in a row above the page,

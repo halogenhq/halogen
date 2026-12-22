@@ -75,12 +75,24 @@ func (e *IconEntry) Icons(icons ...schema.ValueIcon) *IconEntry {
 	return e
 }
 
+// EnumIcons shows the icon of each of values, such as each constant of an
+// enum type, from their Icon method.
+func (e *IconEntry) EnumIcons[E schema.Iconed](values ...E) *IconEntry {
+	return e.Icons(bind.EnumIcons(values)...)
+}
+
 // Colors sets the color of each value, as table.ValueColor gives it. A
 // later color of a value replaces the earlier one.
 func (e *IconEntry) Colors(colors ...schema.ValueColor) *IconEntry {
 	e.icon.Colors = bind.AddColors(e.icon.Colors, colors)
 
 	return e
+}
+
+// EnumColors colors the icon of each of values, such as each constant of an enum
+// type, by their Color method.
+func (e *IconEntry) EnumColors[E schema.Colored](values ...E) *IconEntry {
+	return e.Colors(bind.EnumColors(values)...)
 }
 
 // Labels sets the words of each value, as table.ValueLabel gives them,
@@ -90,6 +102,12 @@ func (e *IconEntry) Labels(labels ...i18n.ValueLabel) *IconEntry {
 	e.icon.Labels = bind.AddLabels(e.icon.Labels, &e.labelKeys, labels)
 
 	return e
+}
+
+// EnumLabels shows the label of each of values in place of it, such as each
+// constant of an enum type, from their Label method.
+func (e *IconEntry) EnumLabels[E i18n.Labeled[T], T i18n.Words](values ...E) *IconEntry {
+	return e.Labels(bind.EnumLabels(values)...)
 }
 
 // IconOnly shows each icon alone, with its value's label on hover and focus.

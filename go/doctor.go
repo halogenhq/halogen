@@ -23,6 +23,7 @@ import (
 	"halogenhq.dev/halogen/internal/doctor"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/inspection"
+	"halogenhq.dev/halogen/internal/maintenance"
 )
 
 // Each request inspects every resource's table and counts its rows.
@@ -59,7 +60,7 @@ func (p *panel) readinessRoute(route *routing.Router) {
 	if !p.readiness {
 		return
 	}
-	route.Get(p.basePath()+"/ready", p.ready).Name("halogen." + p.id + ".ready").Middleware(readinessThrottle)
+	route.Get(p.basePath()+"/ready", p.ready).Name("halogen."+p.id+".ready").Middleware(readinessThrottle, web.MiddlewareFunc(maintenance.Report))
 }
 
 func (p *panel) ready(r *web.Request) *web.Response {

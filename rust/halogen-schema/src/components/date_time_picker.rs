@@ -81,9 +81,7 @@ mod tests {
             "native",
             "firstDayOfWeek",
             "disabledDates",
-            "hoursStep",
             "minutesStep",
-            "secondsStep",
         ] {
             assert!(at.get(absent).is_none(), "{absent}");
         }

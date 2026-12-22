@@ -17,7 +17,7 @@ use crate::auth::{
     LOGIN_PATH, Login, LoginFields, REQUEST_PASSWORD_RESET_PATH, confirmation, login_key, multi_factor_authentication,
     validate,
 };
-use crate::events::{Lockout, LoggedIn, LoggedOut, LoginFailed, dispatch_reported, dispatch_security};
+use crate::events::{Lockout, LoggedIn, LoggedOut, LoginFailed, LoginFailure, dispatch_reported, dispatch_security};
 use crate::form::{Form, FormSpec};
 use crate::http::handlers::{dashboard, multi_factor_challenge, registrations, social_logins};
 use crate::http::precognition::Precognition;
@@ -115,10 +115,11 @@ impl Attempt<'_> {
         .await;
     }
 
-    pub(crate) async fn fail<U: PanelUser>(&self, user: Option<U>) {
+    pub(crate) async fn fail<U: PanelUser>(&self, user: Option<U>, reason: LoginFailure) {
         dispatch_security(LoginFailed {
             panel: self.panel.to_owned(),
             login: self.login.to_owned(),
+            reason,
             ip: self.ip.to_string(),
         })
         .await;
@@ -172,20 +173,21 @@ pub(crate) async fn login<P: Login, I: PanelId>(
                 }
             }
             attempt.begin(credentials.remember).await;
-            let (refusal, denied) = match P::authenticate(data, request).await {
-                Err(refusal) => (refusal, None),
+            let (refusal, denied, reason) = match P::authenticate(data, request).await {
+                Err(refusal) => (refusal, None, LoginFailure::LoginPage),
                 Ok(()) => match auth.validate(login, &credentials.password).await? {
                     Some(user) if panel.access.rule.check(&user).await?.allowed() => return Ok(Ok(user)),
                     denied => {
                         let refusal = InvalidInput::new().with(login_field, panel.trans("auth.login.failed", &[]));
-                        (refusal.into(), denied)
+                        let reason = LoginFailure::of(denied.as_ref());
+                        (refusal.into(), denied, reason)
                     }
                 },
             };
             for (key, limit) in &buckets {
                 rate_limit::hit(key, *limit).await?;
             }
-            attempt.fail(denied).await;
+            attempt.fail(denied, reason).await;
             Ok(Err(refusal))
         })
         .await?;
@@ -228,7 +230,7 @@ pub(crate) async fn logout<U: PanelUser, I: PanelId>(
     panel.redirect_to_own_page(panel.login_url(), StatusCode::FOUND)
 }
 
-fn form<P: Login>(panel: &AnyPanel<P::User>) -> FormSpec {
+pub(crate) fn form<P: Login>(panel: &AnyPanel<P::User>) -> FormSpec {
     P::form(Form::new().columns(1), LoginFields::new(panel)).into()
 }
 

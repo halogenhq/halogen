@@ -15,7 +15,8 @@ use crate::form::fields::rich_editor::{rewrite_images, sanitize_html};
 use crate::form::{self, FileStorage, FileVisibility, List, RelatedValue};
 use crate::i18n::{self, KeyLabels, Label};
 use crate::model_column::{
-    DateTime, HasRelation, LocaleMap, Marker, ModelColumn, Numeric, RelationValue, StandardCode, Text, TimeOfDay,
+    DateTime, HasRelation, LocaleMap, MappedValue, Marker, ModelColumn, Numeric, RelationValue, StandardCode, Text,
+    TimeOfDay,
 };
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{
@@ -346,12 +347,9 @@ impl<M, V, S> TextEntry<M, V, S> {
     ///
     /// When a value doesn't serialize to JSON, so that the panel fails to boot.
     #[track_caller]
-    pub fn colors<K: Into<V>>(mut self, colors: impl IntoIterator<Item = (K, Color)>) -> Self
-    where
-        V: Serialize,
-    {
+    pub fn colors<K: MappedValue<V, Kind>, Kind>(mut self, colors: impl IntoIterator<Item = (K, Color)>) -> Self {
         for (value, color) in colors {
-            let value = self.spec.json(value.into());
+            let value = self.spec.json(value.into_mapped());
             self.spec.builtin.colors.retain(|entry| entry.value != value);
             self.spec.builtin.colors.push(ValueColor { value, color });
         }
@@ -366,12 +364,12 @@ impl<M, V, S> TextEntry<M, V, S> {
     ///
     /// When a value doesn't serialize to JSON, so that the panel fails to boot.
     #[track_caller]
-    pub fn labels<K: Into<V>, L: Into<Label>>(mut self, labels: impl IntoIterator<Item = (K, L)>) -> Self
-    where
-        V: Serialize,
-    {
+    pub fn labels<K: MappedValue<V, Kind>, L: Into<Label>, Kind>(
+        mut self,
+        labels: impl IntoIterator<Item = (K, L)>,
+    ) -> Self {
         for (value, label) in labels {
-            let value = self.spec.json(value.into());
+            let value = self.spec.json(value.into_mapped());
             self.spec.builtin.labels.retain(|entry| entry.value != value);
             let label = self.spec.labels.add(value.clone(), label.into());
             self.spec.builtin.labels.push(ValueLabel { value, label });

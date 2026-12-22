@@ -34,7 +34,9 @@ type Action struct {
 	// KeyBindings is the keyboard shortcuts that run the action, in one string, each apart by a space,
 	// as UI SDK takes them: `mod+s`, or `p mod+shift+p`.
 	KeyBindings *string `json:"keyBindings,omitzero"`
-	// Label is the trigger's text, and the modal's heading unless `modalHeading` sets another.
+	// Label is the trigger's text, and the modal's heading unless `modalHeading` sets another. The
+	// default of a built-in action, such as `Delete`, or `New post` for a create, shows in the panel's
+	// own words.
 	Label string `json:"label"`
 	// LabeledFrom is the size of its container from which the trigger shows its label: below it, it is
 	// an icon button.
@@ -913,8 +915,8 @@ const (
 
 // Form is the create and edit form of a resource.
 type Form struct {
-	// Columns is the columns that the form lays its components out in. Each spans all of them unless
-	// it sets its `columnSpan`.
+	// Columns is the columns that the form lays its components out in, as many of two as its container
+	// fits unless it sets them. Each component spans all of them unless it sets its `columnSpan`.
 	Columns Responsive[int] `json:"columns"`
 	// Components is the form's fields, entries and layouts, in order.
 	Components []Component `json:"components"`
@@ -1739,6 +1741,8 @@ type Table struct {
 // TableGroup is a group that a table's records may be grouped by: its records follow each other, in
 // the group's order, under a row that names their group.
 type TableGroup struct {
+	// Collapsed is whether each collapsible group starts collapsed.
+	Collapsed *bool `json:"collapsed,omitzero"`
 	// Collapsible is whether each group's row collapses and expands its records.
 	Collapsible *bool `json:"collapsible,omitzero"`
 	// Date is whether the groups are days, whose titles are ISO 8601 dates that the renderer shows in

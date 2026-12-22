@@ -1,0 +1,25 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TagsInput",
+                "name": "tags",
+                "label": "Tags",
+                "required": false,
+                "default": [
+                    "wholesale"
+                ]
+            }
+        ]
+    },
+    "operation": "create",
+    "record": {},
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

@@ -1,4 +1,4 @@
-import type { RecordView } from '@halogenhq/core';
+import type { Action, RecordView } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { useEffect } from 'react';
 import { chunks } from '@/components/actions/action-chunks';
@@ -12,6 +12,8 @@ export type ViewModalProps = {
     // The URL of the record's resource, under which the record's `record-view` answers what the modal shows.
     resourceUrl: string;
     recordKey: string;
+    // Whose words, width and slide-over the modal takes. A row that previews its record has none.
+    action?: Action;
     open: boolean;
     onOpenChange: (open: boolean) => void;
     // Where the focus returns when the modal closes, or `null` for UI SDK's own return.

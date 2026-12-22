@@ -637,10 +637,10 @@ func (p *Panel[U]) SimplePageMaxContentWidth(width schema.Width) *Panel[U] {
 	return p
 }
 
-// UnsavedChangesAlerts asks the user before they leave a form with changes
-// they haven't saved.
-func (p *Panel[U]) UnsavedChangesAlerts() *Panel[U] {
-	p.engine.shell.brand.UnsavedChangesAlerts = new(true)
+// WithoutUnsavedChangesAlerts lets the user leave a form with changes they
+// haven't saved without asking first.
+func (p *Panel[U]) WithoutUnsavedChangesAlerts() *Panel[U] {
+	p.engine.shell.brand.WithoutUnsavedChangesAlerts = new(true)
 
 	return p
 }

@@ -171,6 +171,7 @@ Your renderer must draw every built-in component in each of its states. The [tes
 
 - **Follow the container, not the window.** A form may sit in a narrow modal on a wide screen.
 - **Respect how props arrive.** Some are [sent once, late or on request](page-props.md#when-the-props-arrive). Show a placeholder until they come.
+- **Keep the rest working.** If the content of a page throws an error, show a message in its place, with a button to try again. The menu around it stays. A component of the application gets a [notice](element-contract.md#failure-behavior) of its own.
 - **Show that something happens.** If another page takes longer than 300 milliseconds, show its outline. `watchSlowVisits` tells you when.
 - **Write the text in the user's language** from the first moment. Follow a change of language as well.
 - **Only show what the server sent.** If a column is missing from a record, the user may not see it.

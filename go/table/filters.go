@@ -418,11 +418,11 @@ func (f *SelectFilter) Label[T i18n.Words](label T) *SelectFilter {
 // labelled by their Label method, as form.Select's EnumOptions does:
 //
 //	table.NewSelectFilter(&p.Stage).EnumOptions(models.StageDraft, models.StagePublished)
-func (f *SelectFilter) EnumOptions[E form.Labeled[T], T i18n.Words](values ...E) *SelectFilter {
+func (f *SelectFilter) EnumOptions[E i18n.Labeled[T], T i18n.Words](values ...E) *SelectFilter {
 	return f.Options(enumOptions[E, T](values)...)
 }
 
-func enumOptions[E form.Labeled[T], T i18n.Words](values []E) []form.SelectOption {
+func enumOptions[E i18n.Labeled[T], T i18n.Words](values []E) []form.SelectOption {
 	options := make([]form.SelectOption, len(values))
 	for i, value := range values {
 		options[i] = form.Option(fmt.Sprint(value), value.Label())

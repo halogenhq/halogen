@@ -1,4 +1,5 @@
 import {
+    builtinName,
     recordKey,
     recordUrl,
     type Action,
@@ -15,7 +16,6 @@ import { router, usePage } from '@inertiajs/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
-import { builtinName } from '@/components/actions/builtin-actions';
 import { HeaderActionBar, useResourceActions } from '@/components/actions/header-actions';
 import { preload } from '@/components/form/form-chunks';
 import { DataTable } from '@/components/table/data-table';
@@ -107,7 +107,7 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
     const run = (action: Action, trigger: HTMLElement | null) => {
         const builtin = builtinName(action);
         if (builtin === 'create') return void setOpened({ action, optionLabels: table.optionLabels });
-        if (builtin === 'export') return void exchange.exportSelection({ count: total ?? undefined });
+        if (builtin === 'export') return void exchange.exportSelection({ action, count: total ?? undefined });
         exchange.run(action, trigger);
     };
     const actions = header.length > 0 && (

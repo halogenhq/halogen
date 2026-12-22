@@ -1,6 +1,7 @@
 import {
     colorClass,
     errorsUnder,
+    type Action,
     type Exporter,
     type ExportFormat,
     type FormStore,
@@ -12,6 +13,7 @@ import { router, usePage } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { chunks } from '@/components/actions/action-chunks';
+import { recordHeading } from '@/components/actions/builtin-actions';
 import { controlSurface } from '@/components/fields/control-state';
 import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
@@ -37,6 +39,8 @@ const FORMATS: Record<string, string> = {
 };
 
 type Props = {
+    // Its modal's words show in place of the dialog's own.
+    action: Action;
     exporter: Exporter;
     url: string;
     // Under which the options' fields find what they show.
@@ -55,7 +59,18 @@ type Props = {
 
 // A file that streams downloads at once, through the one-time link that the server answers with. A queued one sends a
 // notification once it is written, which the server's toast says.
-export function ExportDialog({ exporter, url, resourceUrl, label, keys, except, count, open, onOpenChange }: Props) {
+export function ExportDialog({
+    action,
+    exporter,
+    url,
+    resourceUrl,
+    label,
+    keys,
+    except,
+    count,
+    open,
+    onOpenChange,
+}: Props) {
     const t = useTranslator();
     const id = useId();
     const { url: pageUrl, props } = usePage<{
@@ -121,9 +136,12 @@ export function ExportDialog({ exporter, url, resourceUrl, label, keys, except, 
         <ResponsiveDialog open={open} onOpenChange={(next) => !processing && onOpenChange(next)}>
             <ResponsiveDialogContent className="sm:max-w-lg!">
                 <DialogHeader>
-                    <DialogTitle>{t('exports.dialog.heading', { label })}</DialogTitle>
+                    <DialogTitle>{recordHeading(action, t) ?? t('exports.dialog.heading', { label })}</DialogTitle>
                     <DialogDescription>
-                        {rows === null ? t('exports.dialog.description') : t('exports.dialog.rows', { count: rows })}
+                        {action.modalDescription ??
+                            (rows === null
+                                ? t('exports.dialog.description')
+                                : t('exports.dialog.rows', { count: rows }))}
                     </DialogDescription>
                 </DialogHeader>
                 <FieldGroup>
@@ -198,7 +216,7 @@ export function ExportDialog({ exporter, url, resourceUrl, label, keys, except, 
                         onClick={submit}
                     >
                         {processing && <LoaderCircleIcon className="animate-spin" />}
-                        {t('exports.dialog.submit')}
+                        {action.modalSubmitActionLabel ?? t('exports.dialog.submit')}
                     </Button>
                 </DialogFooter>
             </ResponsiveDialogContent>

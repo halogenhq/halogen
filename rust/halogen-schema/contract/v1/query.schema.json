@@ -390,7 +390,7 @@
                     "type": "string"
                 },
                 "page": {
-                    "description": "The page, `?page=..`.",
+                    "description": "The page that the query string asks for, `?page=..`, or `null` when it asks for none: the paginator holds the one shown.",
                     "minimum": 0,
                     "type": [
                         "integer",
@@ -399,7 +399,7 @@
                     "maximum": 9007199254740991
                 },
                 "perPage": {
-                    "description": "The page size, `?per_page=..`.",
+                    "description": "The page size that the query string asks for, `?per_page=..`, or the table's default for one that it doesn't offer; `null` when it asks for none, unless a table widget sets its own.",
                     "minimum": 0,
                     "type": [
                         "integer",

@@ -98,7 +98,7 @@ You may also give each value its own color using :rust[`colors`]:go[`Colors`]. I
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/26]{meta='title="admin/columns.go"'}
 
 :::go
-Use `table.ValueLabel` to pair a status with its label and `table.ValueColor` to pair it with its color.
+The `EnumLabels` and `EnumColors` methods read the `Label` and `Color` methods of each constant. For a single value, pass `table.ValueColor(models.OrderStatusPending, schema.ColorWarning)` to `Colors`.
 :::
 
 A value without a color uses the column's color. To choose a color from the whole record, use :rust[`color_with`]:go[`ColorFunc`]. In this example, zero appears in red and quantities from one to nine appear in amber:
@@ -490,8 +490,8 @@ A text column also has the [methods that columns share](columns.md). See [relati
 | Affixes | `prefix`, `suffix` | `Prefix`, `Suffix` | Put text before or after a value. |
 | Missing values | `placeholder`, `default` | `Placeholder`, `Default` | Show muted text or format a fallback. |
 | Badge | `badge` | `Badge` | Put a badge around the value. |
-| Labels | `labels` | `Labels`, `ValueLabel` | Name the stored values. |
-| Colors | `color`, `colors`, `color_with` | `Color`, `Colors`, `ValueColor`, `ColorFunc` | Use one color, a color per value or a function. |
+| Labels | `labels` | `Labels`, `EnumLabels`, `ValueLabel` | Name the stored values. |
+| Colors | `color`, `colors`, `color_with` | `Color`, `Colors`, `EnumColors`, `ValueColor`, `ColorFunc` | Use one color, a color per value or a function. |
 | Icon | `icon`, `icon_with` | `Icon`, `IconFunc` | Show an icon before the text. |
 | Numbers | `numeric`, `money` | `Numeric`, `Money` | Set decimal places or a currency. |
 | Scale | `divide_by`, `compact` | `DivideBy`, `Compact` | Change units or shorten large numbers. |

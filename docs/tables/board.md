@@ -58,7 +58,7 @@ The board shows the first 50 categories by name. The categories need a resource 
 
 ## Styling the headings
 
-To tell the columns apart, you may color their headings using the :rust[`colors`]:go[`Colors`] method. Each heading then starts with a dot:
+To tell the columns apart, you may color their headings using the :rust[`colors`]:go[`EnumColors`] method. Each heading then starts with a dot:
 
 ::include[../../rust/examples/shop/docs/tables/src/board.rs#tables/board/colors]{meta='title="src/admin/resources/orders.rs" preview="Five columns with a colored dot before each heading, from amber for Pending to red for Cancelled."'}
 
@@ -69,10 +69,10 @@ Here `OrderStatus::colors()` returns the color that each variant has in its `Has
 :::
 
 :::go
-Each `table.ValueColor` pairs a value with its color.
+`EnumColors` reads the color from the `Color` method of each status. To color some values only, pass pairs such as `table.ValueColor(models.OrderStatusPending, schema.ColorWarning)` to `Colors`.
 :::
 
-If you prefer icons, use the :rust[`icons`]:go[`Icons`] method:
+If you prefer icons, use the :rust[`icons`]:go[`EnumIcons`] method:
 
 ::include[../../rust/examples/shop/docs/tables/src/board.rs#tables/board/icons]{meta='title="src/admin/resources/orders.rs" preview="Five columns with a gray icon before each heading, such as a clock for Pending and a truck for Shipped."'}
 
@@ -124,6 +124,6 @@ Since each column loads its own cards, a board can't be combined with [cursor pa
 | Value | `Board::new` | `NewBoard` | Choose the value that a card's column stands for. |
 | Columns | `columns` | `Columns` | Choose the values that have a column, and their order. |
 | Related record | `Board::relationship` | `Relationship` | Give each related record a column. |
-| Colors | `colors` | `Colors`, `ValueColor` | Color the headings. |
-| Icons | `icons` | `Icons`, `ValueIcon` | Show an icon in the headings. |
+| Colors | `colors` | `Colors`, `EnumColors`, `ValueColor` | Color the headings. |
+| Icons | `icons` | `Icons`, `EnumIcons`, `ValueIcon` | Show an icon in the headings. |
 | Moves | `can_move_with` | `CanMoveFunc` | Allow or refuse a move. |

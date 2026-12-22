@@ -8,7 +8,7 @@ Halogen is the admin panel framework for Laravel, in every language that Laravel
 - Every backend and renderer must pass the cases in `conformance/`. The data is independent of the language and renderer.
 - Each backend embeds a renderer's prebuilt npm bundle so the host can serve the panel without Node. The panel selects and registers its renderer. React (`@halogenhq/react`) is the only one shipped. Put framework-independent code in `@halogenhq/core` (D57).
 
-Rust sets the schedule for 1.0. P70 brings Go to parity alongside the 1.0 gate, and Laravel PHP is next (P78). `roadmap/decisions.md` is the authority for decisions (D-numbers) and `roadmap/README.md` for phases (P-numbers).
+Rust and Go ship together, and Laravel PHP is next (P78). `roadmap/README.md` says what comes in which order, `roadmap/phases/README.md` lists the phases (P-numbers), and `roadmap/decisions.md` is the authority for decisions (D-numbers).
 
 ## Languages
 
@@ -171,7 +171,7 @@ Write common prose once. Use a block such as `:::rust` for a language's own proc
 
 - The Forge is a software magazine and its community. Every implementation shares the domain and seed (P43, D59). Put each feature where the magazine needs it. Never invent a model, field or resource to demonstrate a feature.
 - Maintain one [coverage map](rust/examples/demo/README.md#coverage-map) in the Rust Forge's README. Each row gives the feature's place and purpose and points to its declaration and tests in each implementation. Update the row in the same commit that places, moves or removes the feature. Use the "Not placed" list when a feature has no honest place.
-- If the magazine needs something Halogen can't do, never fake it. Record the need and where it belongs in the owning phase's spec as a task, under Backlog in `roadmap/README.md` or as an upstream ask.
+- If the magazine needs something Halogen can't do, never fake it. Record the need and where it belongs in the owning phase's spec as a task, in `roadmap/backlog.md` or as an upstream ask.
 - Identify each persona by the `Role` its policies read. Never use an email address. Keep the seed deterministic and cover every HTTP case and browser scenario.
 - The public demo resets when a visitor chooses "Reset the demo" from the user menu and when the daily deployment replaces it. Keep its login form free of text.
 

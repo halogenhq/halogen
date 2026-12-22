@@ -44,6 +44,17 @@ func SuggestedTagsForm(c *models.Customer) *form.Form {
 
 //#endregion forms/tags-input/suggestions
 
+//#region forms/tags-input/default
+
+// WholesaleTagsForm starts each customer as a wholesale one.
+func WholesaleTagsForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewTagsInput(&c.Tags).Default("wholesale"),
+	)
+}
+
+//#endregion forms/tags-input/default
+
 //#region forms/tags-input/4
 
 // SplitTagsForm adds a tag on a comma or a space.

@@ -1,0 +1,3 @@
+kind: Changed
+body: In Rust, the rows of a relation manager without `record_actions` have a menu of Edit and Delete, as the rows of a resource do.
+time: 2026-12-22T16:58:55.098896+07:00

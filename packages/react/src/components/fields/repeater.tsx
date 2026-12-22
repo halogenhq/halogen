@@ -213,7 +213,14 @@ function TableItem(props: RowProps) {
                 </TableCell>
             )}
             {cells.map((cell, column) => (
-                <TableCell key={column} className={cn('align-top', component.compact ? 'p-1' : 'px-2 py-2')}>
+                <TableCell
+                    key={column}
+                    className={cn(
+                        'align-top',
+                        component.compact ? 'p-1' : 'px-2 py-2',
+                        CELL_ALIGNMENTS[component.table?.[column]?.alignment ?? 'start'],
+                    )}
+                >
                     {context.renderItems(cell, columns, context)}
                 </TableCell>
             ))}
@@ -260,6 +267,13 @@ function RepeaterTable({
 }
 
 const ALIGNMENTS: Record<Alignment, string> = { start: 'text-start', center: 'text-center', end: 'text-end' };
+
+// A text is aligned within its input, and a toggle or a checkbox within the cell.
+const CELL_ALIGNMENTS: Record<Alignment, string> = {
+    start: '',
+    center: 'text-center [&_input]:text-center [&_[data-orientation=horizontal]]:justify-center [&_[data-slot=field-content]]:flex-none',
+    end: 'text-end [&_input]:text-end [&_[data-orientation=horizontal]]:justify-end [&_[data-slot=field-content]]:flex-none',
+};
 
 const CONTROL_ROW = 'flex h-control items-center';
 

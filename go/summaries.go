@@ -18,9 +18,11 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/numeric"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
@@ -356,8 +358,14 @@ func newTotals(dialect db.Dialect, summaries map[string][]bind.Summary) totals {
 					t.args = append(t.args, icon.Value)
 				}
 			case schema.SummaryKindSum:
-				t.add("sum("+value+")", alias, reflect.TypeFor[*string]())
+				t.add("sum("+value+")", alias, sumType(summary))
 			case schema.SummaryKindAverage:
+				// The exact sum by the count, as a stat averages a decimal.
+				if isDecimal(summary) {
+					t.add("sum("+value+")", alias, sumType(summary))
+					t.add("count("+value+")", alias+"_count", reflect.TypeFor[*int64]())
+					continue
+				}
 				operand := value
 				// MySQL and MariaDB round integer AVG to four decimal places by default.
 				if summary.Integer && (dialect == db.MySQL || dialect == db.MariaDB) {
@@ -375,6 +383,18 @@ func newTotals(dialect db.Dialect, summaries map[string][]bind.Summary) totals {
 	}
 
 	return t
+}
+
+func isDecimal(summary bind.Summary) bool {
+	return summary.Type == reflect.TypeFor[numeric.Decimal]()
+}
+
+func sumType(summary bind.Summary) reflect.Type {
+	if isDecimal(summary) {
+		return reflect.TypeFor[*numeric.Decimal]()
+	}
+
+	return reflect.TypeFor[*string]()
 }
 
 func (t *totals) add(sql, alias string, value reflect.Type) {
@@ -407,6 +427,15 @@ func (t totals) read(row reflect.Value) (schema.ColumnSummaries, error) {
 				}
 			case schema.SummaryKindSum:
 				// SQL's sum of no rows is null, where the list's is 0.
+				if isDecimal(summary) {
+					sum, _ := next().Interface().(*numeric.Decimal)
+					total, err := json.Marshal(optional.Value(sum))
+					if err != nil {
+						return nil, err
+					}
+					column.Sum = schema.NewNullable(jsontext.Value(total))
+					continue
+				}
 				sum, err := number(next(), summary.Integer)
 				if err != nil {
 					return nil, err
@@ -416,6 +445,16 @@ func (t totals) read(row reflect.Value) (schema.ColumnSummaries, error) {
 				}
 				column.Sum = schema.NewNullable(sum)
 			case schema.SummaryKindAverage:
+				if isDecimal(summary) {
+					sum, _ := next().Interface().(*numeric.Decimal)
+					count, _ := next().Interface().(*int64)
+					average, err := json.Marshal(rows.DecimalAverage(sum, optional.Value(count)))
+					if err != nil {
+						return nil, err
+					}
+					column.Average = schema.NewNullable(jsontext.Value(average))
+					continue
+				}
 				average, err := number(next(), false)
 				if err != nil {
 					return nil, err
@@ -504,16 +543,16 @@ func number(value reflect.Value, integer bool) (jsontext.Value, error) {
 	return json.Marshal(float)
 }
 
-// summarizeRecords sums up rows, the records of a source's page as the list
+// summarizeRecords sums up records, those of a source's page as the list
 // writes them, as the database sums up a query's: a count of the values that
 // aren't empty, an exact sum of whole numbers, 0 without any, an average, and
 // the smallest and the largest value, by value, time or text. The database
 // orders text by its collation, and this by its bytes.
-func summarizeRecords(summaries map[string][]bind.Summary, rows []schema.ResourceRecord) (schema.ColumnSummaries, error) {
+func summarizeRecords(summaries map[string][]bind.Summary, records []schema.ResourceRecord) (schema.ColumnSummaries, error) {
 	values := schema.ColumnSummaries{}
 	for name, kinds := range summaries {
 		var held []jsontext.Value
-		for _, row := range rows {
+		for _, row := range records {
 			if value, ok := row[name]; ok && value.Kind() != 'n' {
 				held = append(held, value)
 			}
@@ -535,14 +574,30 @@ func summarizeRecords(summaries map[string][]bind.Summary, rows []schema.Resourc
 				}
 			case schema.SummaryKindSum:
 				var sum jsontext.Value
-				if sum, err = sumOf(held, summary.Integer); err == nil {
+				if isDecimal(summary) {
+					var total numeric.Decimal
+					if total, err = decimalSum(held); err == nil {
+						sum, err = json.Marshal(total)
+					}
+				} else {
+					sum, err = sumOf(held, summary.Integer)
+				}
+				if err == nil {
 					column.Sum = schema.NewNullable(sum)
 				}
 			case schema.SummaryKindAverage:
 				column.Average = schema.Null[jsontext.Value]()
 				if len(held) > 0 {
 					var average jsontext.Value
-					if average, err = averageOf(held, summary.Integer); err == nil {
+					if isDecimal(summary) {
+						var total numeric.Decimal
+						if total, err = decimalSum(held); err == nil {
+							average, err = json.Marshal(rows.DecimalAverage(&total, int64(len(held))))
+						}
+					} else {
+						average, err = averageOf(held, summary.Integer)
+					}
+					if err == nil {
 						column.Average = schema.NewNullable(average)
 					}
 				}
@@ -587,6 +642,19 @@ func floatSum(values []jsontext.Value) (float64, error) {
 			return 0, err
 		}
 		total += number
+	}
+
+	return total, nil
+}
+
+func decimalSum(values []jsontext.Value) (numeric.Decimal, error) {
+	var total numeric.Decimal
+	for _, value := range values {
+		number, err := numeric.Parse(numberText(value))
+		if err != nil {
+			return total, fmt.Errorf("a record holds %s, which is no number: %w", value, err)
+		}
+		total = total.Add(number)
 	}
 
 	return total, nil
@@ -682,6 +750,8 @@ func compareHeld(a, b reflect.Value) int {
 		return strings.Compare(a.String(), b.String())
 	}
 	switch x := a.Interface().(type) {
+	case numeric.Decimal:
+		return x.Cmp(b.Interface().(numeric.Decimal))
 	case time.Time:
 		return x.Compare(b.Interface().(time.Time))
 	case date.Date:

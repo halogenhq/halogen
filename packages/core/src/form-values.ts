@@ -41,21 +41,19 @@ export function isLocked(field: FieldBase, operation: Operation) {
     return isDisabled(field, operation) || field.readOnly === true;
 }
 
-// The fields whose value is the one they would derive, as a blank create form's are, follow the field they derive it
-// from. Any other, such as a slug edited before, starts edited.
+// The fields whose value is the one they would derive follow the fields they derive it from. So does an empty one whose
+// sources are empty too, as a blank create form's are, though its template has text of its own. Any other, such as a
+// slug edited before, starts edited.
 export function followers(fields: FormField[], values: FormValues): Set<string> {
-    return new Set(
-        fields
-            .filter(
-                (field) =>
-                    field.deriveFrom &&
-                    sameJson(
-                        initialValue(field, derive(field.deriveFrom.using, values[field.deriveFrom.field], values)),
-                        values[field.name],
-                    ),
-            )
-            .map(({ name }) => name),
-    );
+    return new Set(fields.filter((field) => follows(field, values)).map(({ name }) => name));
+}
+
+function follows(field: FormField, values: FormValues): boolean {
+    if (!field.deriveFrom) return false;
+    const empty = (name: string) => values[name] == null || values[name] === '';
+    if ([field.name, ...derivedFrom(field.deriveFrom)].every(empty)) return true;
+    const derived = derive(field.deriveFrom.using, values[field.deriveFrom.field], values);
+    return sameJson(initialValue(field, derived), values[field.name]);
 }
 
 // `values` already hold the changed value of the field `name`.

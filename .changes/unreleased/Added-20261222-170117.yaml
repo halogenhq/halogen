@@ -1,0 +1,3 @@
+kind: Added
+body: 'Go: a `numeric.Decimal` column takes a sum, an average and a range, and a number constraint of a query builder.'
+time: 2026-12-22T17:01:17.848517+07:00

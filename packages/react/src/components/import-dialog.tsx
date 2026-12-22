@@ -1,4 +1,4 @@
-import { colorClass, errorsUnder, resourceCacheTag, type FormStore, type Importer } from '@halogenhq/core';
+import { colorClass, errorsUnder, resourceCacheTag, type Action, type FormStore, type Importer } from '@halogenhq/core';
 import { guessHeader, IMPORT_HEADER_BYTES, importHeaders, importMapping, isWorkbook } from '@halogenhq/core/import';
 import { router } from '@inertiajs/react';
 import { DownloadIcon, LoaderCircleIcon } from 'lucide-react';
@@ -23,6 +23,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
+import { recordHeading } from '@/components/actions/builtin-actions';
 import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 import { cn } from '@/lib/cn';
 
@@ -32,6 +33,8 @@ const TransferOptions = lazyExport(chunks.transferOptions, 'TransferOptions');
 const ACCEPT = '.csv,.txt,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 type Props = {
+    // Its modal's words show in place of the dialog's own.
+    action: Action;
     importer: Importer;
     // The import's example file is under it too.
     url: string;
@@ -47,7 +50,7 @@ type Props = {
 
 // The dialog reads a CSV file's header row, and the server a workbook's, by the same rules. The server reads the file
 // again and checks it before any row is written, then writes the rows over a queue batch.
-export function ImportDialog({ importer, url, resourceUrl, slug, label, open, onOpenChange }: Props) {
+export function ImportDialog({ action, importer, url, resourceUrl, slug, label, open, onOpenChange }: Props) {
     const t = useTranslator();
     const locale = useFormattingLocale();
     const id = useId();
@@ -111,11 +114,12 @@ export function ImportDialog({ importer, url, resourceUrl, slug, label, open, on
         <ResponsiveDialog open={open} onOpenChange={(next) => !processing && onOpenChange(next)}>
             <ResponsiveDialogContent className="sm:max-w-lg!">
                 <DialogHeader>
-                    <DialogTitle>{t('imports.dialog.heading', { label })}</DialogTitle>
+                    <DialogTitle>{recordHeading(action, t) ?? t('imports.dialog.heading', { label })}</DialogTitle>
                     <DialogDescription>
-                        {t('imports.dialog.description', {
-                            max: new Intl.NumberFormat(locale).format(importer.maxRows),
-                        })}
+                        {action.modalDescription ??
+                            t('imports.dialog.description', {
+                                max: new Intl.NumberFormat(locale).format(importer.maxRows),
+                            })}
                     </DialogDescription>
                 </DialogHeader>
                 <FieldGroup>
@@ -252,7 +256,7 @@ export function ImportDialog({ importer, url, resourceUrl, slug, label, open, on
                         onClick={submit}
                     >
                         {processing && <LoaderCircleIcon className="animate-spin" />}
-                        {t('imports.dialog.submit')}
+                        {action.modalSubmitActionLabel ?? t('imports.dialog.submit')}
                     </Button>
                 </DialogFooter>
             </ResponsiveDialogContent>

@@ -16,7 +16,7 @@ export function colorsOf(value: unknown): string[] {
 // The text names the color to everyone who can't tell the swatch apart.
 export function ColorSwatches({ colors, wrap }: { colors: string[]; wrap?: boolean }) {
     return (
-        <span className={cn('inline-flex items-center gap-x-2 gap-y-1', wrap && 'flex-wrap')}>
+        <span data-cell-values="" className={cn('inline-flex items-center gap-x-2 gap-y-1', wrap && 'flex-wrap')}>
             {colors.map((color, index) => (
                 // The text sets the baseline, which an empty swatch would set at its bottom edge.
                 <span key={index} className="inline-flex items-baseline gap-1.5">

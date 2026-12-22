@@ -49,14 +49,14 @@ Models, migrations, queues, mail and the framework's other topics belong to the 
 | Run an operation on records | [Actions](https://halogenhq.dev/llms.mdx/rust/docs/0.x/actions.md) |
 | Add a settings page, a custom page or a dashboard | [Pages](https://halogenhq.dev/llms.mdx/rust/docs/0.x/panels/custom-pages.md), [Widgets](https://halogenhq.dev/llms.mdx/rust/docs/0.x/widgets.md) |
 | Configure the panel | [Panels](https://halogenhq.dev/llms.mdx/rust/docs/0.x/panels.md) |
-| Decide who may do what, and how they log in | [Users and access](https://halogenhq.dev/llms.mdx/rust/docs/0.x/users-and-access.md) |
+| Decide who may do what, and how they log in | [Users and access](https://halogenhq.dev/llms.mdx/rust/docs/0.x/users.md) |
 | Keep each tenant's records apart | [Tenancy](https://halogenhq.dev/llms.mdx/rust/docs/0.x/users/tenancy.md) |
 | Notify users, or show changes live | [Notifications](https://halogenhq.dev/llms.mdx/rust/docs/0.x/panels/notifications.md), [Realtime](https://halogenhq.dev/llms.mdx/rust/docs/0.x/panels/realtime.md) |
-| Open the panel to an API or to AI clients | [APIs and AI](https://halogenhq.dev/llms.mdx/rust/docs/0.x/integrations.md) |
-| Write a component, a theme or a plugin | [Extend](https://halogenhq.dev/llms.mdx/rust/docs/0.x/extending.md), [Plugins](https://halogenhq.dev/llms.mdx/rust/docs/0.x/plugins.md), [Build a plugin](https://halogenhq.dev/llms.mdx/rust/docs/0.x/plugins/build-a-plugin.md) |
-| Test it | [Testing](https://halogenhq.dev/llms.mdx/rust/docs/0.x/test-and-deploy.md#testing) |
+| Open the panel to an API or to AI clients | [APIs and AI](https://halogenhq.dev/llms.mdx/rust/docs/0.x/ai-and-api.md) |
+| Write a component, a theme or a plugin | [Extend](https://halogenhq.dev/llms.mdx/rust/docs/0.x/customization.md), [Plugins](https://halogenhq.dev/llms.mdx/rust/docs/0.x/plugins.md), [Build a plugin](https://halogenhq.dev/llms.mdx/rust/docs/0.x/plugins/build-a-plugin.md) |
+| Test it | [Testing](https://halogenhq.dev/llms.mdx/rust/docs/0.x/testing.md) |
 | Read an error | [Compile errors](https://halogenhq.dev/llms.mdx/rust/docs/0.x/reference/error-messages.md#compile-errors), [Boot errors](https://halogenhq.dev/llms.mdx/rust/docs/0.x/reference/error-messages.md) |
-| Release, or upgrade | [Checklist](https://halogenhq.dev/llms.mdx/rust/docs/0.x/production/deployment.md#checklist), [Upgrade](https://halogenhq.dev/llms.mdx/rust/docs/0.x/upgrade.md) |
+| Release, or upgrade | [Checklist](https://halogenhq.dev/llms.mdx/rust/docs/0.x/production/deployment.md#checklist), [Upgrade](https://halogenhq.dev/llms.mdx/rust/docs/0.x/prologue/upgrade.md) |
 | Port Filament code | [Filament to Halogen](https://halogenhq.dev/llms.mdx/rust/docs/0.x/reference/filament-map.md) |
 
 ## Declare with types

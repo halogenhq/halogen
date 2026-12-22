@@ -18,7 +18,8 @@ use crate::{
 pub struct Action {
     /// The action's wire ID.
     pub name: String,
-    /// The trigger's text, and the modal's heading unless `modalHeading` sets another.
+    /// The trigger's text, and the modal's heading unless `modalHeading` sets another. The default
+    /// of a built-in action, such as `Delete`, or `New post` for a create, shows in the panel's own words.
     pub label: String,
     /// The trigger's icon.
     pub icon: Option<Icon>,

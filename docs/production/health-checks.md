@@ -24,19 +24,10 @@ It also checks your production settings, and it writes a small file to the panel
 
 Run the command after you migrate, with the settings of your production server. Add `--strict`, so that the release stops when it finds something:
 
-:::rust
-```sh
-./halogen-shop migrate --force
-./halogen-shop halogen:doctor --strict
-```
-:::
-
-:::go
 ```sh
 ./shop migrate --force
 ./shop halogen:doctor --strict
 ```
-:::
 
 These options change what the command does:
 
@@ -147,7 +138,7 @@ Laravel answers `/up` as soon as the application runs. If your load balancer sho
 | `503` | A table or a column that the panel reads is missing, or the disk can't be written to. |
 | `500` | The database can't be checked. |
 
-:rust[It also answers `503` during [maintenance](deployment.md#pausing-the-panel). ]Anything else the command finds is advice, such as a missing index. It doesn't change the status, so a slow list never takes your servers out of the load balancer.
+It also answers `503` during [maintenance](deployment.md#pausing-the-panel). Anything else the command finds is advice, such as a missing index. It doesn't change the status, so a slow list never takes your servers out of the load balancer.
 
 Nobody has to log in, and the answer doesn't say what is wrong. Run the command to see that. With `--strict`, the command fails on advice too.
 
@@ -179,7 +170,8 @@ The panel sends an [event](../reference/events.md) when something happens that y
 
 | Event | Sent when |
 |---|---|
-| `LoginFailed` | Somebody gives a wrong password, or may not enter the panel. |
+| `LoginFailed` | Somebody gives a wrong password, or may not enter the panel. The event holds the reason. |
+| `SecondFactorFailed` | Somebody knows a password but gives a wrong code or passkey. |
 | `Lockout` | Too many attempts stopped a login. |
 | `LoggedIn` | A user logs in. :rust[`remembered`]:go[`Remembered`] is true when a cookie from an earlier login let them in without a password. |
 | `LoggedOut` | A user logs out. |

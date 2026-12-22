@@ -22,6 +22,7 @@ describe('ImportDialog', () => {
     it("writes the row limit in the locale's digits and lines the mapping's selects up (UX-074)", async () => {
         render(
             <ImportDialog
+                action={{ name: 'import', label: 'Import', requiresConfirmation: false }}
                 importer={importer}
                 url="/admin/posts/imports"
                 resourceUrl="/admin/posts"
@@ -49,6 +50,7 @@ describe('ImportDialog', () => {
     it('lists the columns that the file holds until a file is chosen, under a drop zone named by its label', async () => {
         render(
             <ImportDialog
+                action={{ name: 'import', label: 'Import', requiresConfirmation: false }}
                 importer={importer}
                 url="/admin/posts/imports"
                 resourceUrl="/admin/posts"
@@ -79,6 +81,7 @@ describe('ImportDialog', () => {
         const options = [{ component: 'Toggle', name: 'send_confirmation', label: 'Send the email', required: false }];
         render(
             <ImportDialog
+                action={{ name: 'import', label: 'Import', requiresConfirmation: false }}
                 importer={{ ...importer, options: options as Component[] }}
                 url="/admin/posts/imports"
                 resourceUrl="/admin/posts"

@@ -402,6 +402,11 @@ func ResolveDefaults(ctx context.Context, inputs []Input) (map[string]jsontext.V
 		if err != nil {
 			return nil, err
 		}
+		if input.Choice {
+			if value, err = OptionValue(value); err != nil {
+				return nil, err
+			}
+		}
 		if defaults == nil {
 			defaults = map[string]jsontext.Value{}
 		}
@@ -409,6 +414,30 @@ func ResolveDefaults(ctx context.Context, inputs []Input) (map[string]jsontext.V
 	}
 
 	return defaults, nil
+}
+
+// OptionValue returns start, a choice's default, as its options hold it: a
+// number, and each number of a list, becomes text.
+func OptionValue(start jsontext.Value) (jsontext.Value, error) {
+	switch start.Kind() {
+	case '0':
+		return jsontext.AppendQuote(nil, start)
+	case '[':
+		var items []jsontext.Value
+		if err := json.Unmarshal(start, &items); err != nil {
+			return nil, err
+		}
+		for i, item := range items {
+			value, err := OptionValue(item)
+			if err != nil {
+				return nil, err
+			}
+			items[i] = value
+		}
+		return json.Marshal(items)
+	}
+
+	return start, nil
 }
 
 // Fill returns form with values, by column, as the defaults of its fields,

@@ -101,12 +101,7 @@ func (r *resource) placeActions(place actionPlace, items []action.Item) {
 
 func (r *resource) bootActions(probe *bind.Probe, form bind.Form) []error {
 	target := bind.ActionTarget{Probe: probe, Model: r.model.Type(), User: r.users.Type()}
-	defaults := defaultActions()
-	if r.pages.withoutEdit {
-		// The defaults open no edit page that the resource leaves out.
-		defaults[placeRecord] = []bind.ActionItem{{Action: bind.NewBuiltinAction(bind.BuiltinDelete, bind.ActionRecord)}}
-		defaults[placeEditHeader], defaults[placeViewHeader] = nil, nil
-	}
+	defaults := r.defaultActions()
 	what := [places]string{"record", "toolbar", "edit page's header", "View page's header", "list's header", "create page's header"}
 	var problems []error
 	for _, header := range []struct {
@@ -141,6 +136,9 @@ func (r *resource) bootActions(probe *bind.Probe, form bind.Form) []error {
 		for _, action := range bind.Actions(r.resolved.actions.bound[place]) {
 			if r.pages.withoutEdit && action.Builtin == bind.BuiltinEdit {
 				problems = append(problems, fmt.Errorf("its %s actions hold EditAction, which opens the edit page that WithoutEditPage leaves out: remove the action, or WithoutEditPage", what[place]))
+			}
+			if r.pages.withoutView && action.Builtin == bind.BuiltinView {
+				problems = append(problems, fmt.Errorf("its %s actions hold ViewAction, which opens the View page that WithoutViewPage leaves out: remove the action, or WithoutViewPage", what[place]))
 			}
 			if problem := placeProblem(place, action); problem != "" {
 				problems = append(problems, fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem))
@@ -381,19 +379,35 @@ func placeProblem(place actionPlace, action *bind.Action) string {
 	return ""
 }
 
-func defaultActions() [places][]bind.ActionItem {
-	return [places][]bind.ActionItem{
-		placeRecord: {{Group: &bind.ActionGroup{Items: []bind.ActionItem{
-			{Action: bind.NewBuiltinAction(bind.BuiltinEdit, bind.ActionRecord)},
-			{Action: bind.NewBuiltinAction(bind.BuiltinDelete, bind.ActionRecord)},
-		}}}},
-		placeToolbar: {{Action: bind.NewBuiltinAction(bind.BuiltinDelete, bind.ActionBulk)}},
-		placeEditHeader: {
-			{Action: bind.NewBuiltinAction(bind.BuiltinView, bind.ActionRecord)},
-			{Action: bind.NewBuiltinAction(bind.BuiltinDelete, bind.ActionRecord)},
-		},
-		placeViewHeader: {{Action: bind.NewBuiltinAction(bind.BuiltinEdit, bind.ActionRecord)}},
+// The defaults offer what the resource does: they open no page that it leaves out, and delete no record that its store
+// keeps.
+func (r *resource) defaultActions() [places][]bind.ActionItem {
+	item := func(builtin bind.Builtin, kind bind.ActionKind) bind.ActionItem {
+		return bind.ActionItem{Action: bind.NewBuiltinAction(builtin, kind)}
 	}
+	store := r.stored()
+	deletes := store == nil || store.delete != nil
+	var defaults [places][]bind.ActionItem
+	var row []bind.ActionItem
+	if !r.pages.withoutEdit {
+		row = append(row, item(bind.BuiltinEdit, bind.ActionRecord))
+		defaults[placeViewHeader] = []bind.ActionItem{item(bind.BuiltinEdit, bind.ActionRecord)}
+		if !r.pages.withoutView {
+			defaults[placeEditHeader] = []bind.ActionItem{item(bind.BuiltinView, bind.ActionRecord)}
+		}
+	}
+	if deletes {
+		row = append(row, item(bind.BuiltinDelete, bind.ActionRecord))
+		defaults[placeToolbar] = []bind.ActionItem{item(bind.BuiltinDelete, bind.ActionBulk)}
+		if !r.pages.withoutEdit {
+			defaults[placeEditHeader] = append(defaults[placeEditHeader], item(bind.BuiltinDelete, bind.ActionRecord))
+		}
+	}
+	if len(row) > 0 {
+		defaults[placeRecord] = []bind.ActionItem{{Group: &bind.ActionGroup{Items: row}}}
+	}
+
+	return defaults
 }
 
 func (r *resource) boundActions(place actionPlace) []bind.ActionItem {

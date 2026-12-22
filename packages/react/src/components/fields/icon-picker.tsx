@@ -31,7 +31,7 @@ const DEBOUNCE_MS = 200;
 
 type Props = FieldProps<IconPicker> & { optionsUrl: string; path: string };
 
-// The icons load as the picker opens.
+// The icons load as the picker opens. Its rows share the width that a narrow place, or a scrollbar, leaves them.
 export function IconPickerField({
     component,
     value,
@@ -80,13 +80,13 @@ export function IconPickerField({
                             </span>
                         ) : (
                             <span className={cn('flex min-w-0 items-center gap-2', clearable && 'pe-8')}>
-                                <Icon name={chosen} aria-hidden="true" className="size-4 shrink-0" />
+                                <Icon name={chosen} missing={null} aria-hidden="true" className="size-4 shrink-0" />
                                 <span className="truncate">{iconLabel(chosen)}</span>
                             </span>
                         )}
                         {!disabled && <ChevronDownIcon className="text-muted-foreground" />}
                     </PopoverTrigger>
-                    <PopoverContent align="start" className="w-auto gap-2 p-2">
+                    <PopoverContent align="start" className="w-auto max-w-(--available-width) gap-2 p-2">
                         <Picker
                             url={`${optionsUrl}/fields/${encodeURIComponent(path)}/options`}
                             label={component.label}
@@ -164,13 +164,19 @@ function Picker({
                     onSelect={onSelect}
                     onEnd={loadMore}
                     aria-label={label}
-                    className="relative h-60 overflow-y-auto overscroll-contain"
+                    className="relative h-60 max-w-full overflow-y-auto overscroll-contain"
                     style={{ width: COLUMNS * CELL_SIZE }}
                 >
                     {({ rows, size }) => (
                         <div role="presentation" style={{ height: size }}>
                             {rows.map(({ index, start }) => (
-                                <parts.Row key={index} id={String(index)} index={index} start={start} className="flex">
+                                <parts.Row
+                                    key={index}
+                                    id={String(index)}
+                                    index={index}
+                                    start={start}
+                                    className="flex w-full"
+                                >
                                     {found.icons.slice(index * COLUMNS, (index + 1) * COLUMNS).map((icon, col) => (
                                         <parts.Cell
                                             key={icon}
@@ -181,7 +187,7 @@ function Picker({
                                             selected={icon === chosen}
                                             aria-label={iconLabel(icon)}
                                             title={iconLabel(icon)}
-                                            style={{ width: CELL_SIZE, height: CELL_SIZE }}
+                                            style={{ width: `${100 / COLUMNS}%`, height: CELL_SIZE }}
                                             className="flex cursor-pointer items-center justify-center rounded-md outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-selected:bg-accent aria-selected:text-accent-foreground"
                                         >
                                             <Icon name={icon} aria-hidden="true" className="size-5" />
@@ -195,7 +201,7 @@ function Picker({
             ) : (
                 <p
                     role={failed ? 'alert' : undefined}
-                    className="flex h-60 items-center justify-center text-sm text-muted-foreground"
+                    className="flex h-60 max-w-full items-center justify-center text-sm text-muted-foreground"
                     style={{ width: COLUMNS * CELL_SIZE }}
                 >
                     {failed

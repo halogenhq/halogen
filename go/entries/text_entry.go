@@ -103,7 +103,7 @@ func NewRelatedTextEntry[V any](field *V) *TextEntry {
 // relation, a pointer to a relationship's field of the probe, relates to the
 // record, or of each record it relates, as a list. Its name is the
 // relationship's and the column's, joined by two underscores, and the View
-// page loads the relationship with the record. Its setters are checked
+// page loads the relationship with the record, so a form holds none. Its setters are checked
 // against the column's type, or a list of it for a relationship to several
 // records, so Bulleted needs one of those:
 //

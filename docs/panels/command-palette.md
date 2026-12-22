@@ -55,9 +55,7 @@ The palette waits until the user stops typing for half a second, then searches. 
 
 Each resource decides which columns to search with :rust[`globally_searchable_attributes`]:go[`GloballySearchableAttributes`], and how many records to show with :rust[`global_search_results_limit`]:go[`GlobalSearchResultsLimit`]. The [global search page](../resources/global-search.md) explains both.
 
-:::go
-If a user types two words, a record matches when it has both, in any order. To search for the exact phrase in every resource, use `WithoutSplitGlobalSearchTerms` on the panel.
-:::
+If a user types two words, a record matches when it has both, in any order. To search for the exact phrase in every resource, use :rust[`without_split_global_search_terms`]:go[`WithoutSplitGlobalSearchTerms`] on the panel.
 
 ### Searching somewhere else
 
@@ -144,7 +142,7 @@ Letters and digits follow their place on the keyboard, so they work the same on 
 | Keys | `global_search_key_bindings` | `GlobalSearchKeyBindings` | Choose what opens the palette. |
 | Delay | `global_search_debounce` | `GlobalSearchDebounce` | Wait before a search, half a second by default. |
 | Providers | `global_search_provider` | `GlobalSearchProviders` | Search somewhere else too. |
-| Phrases | Not available on the panel | `WithoutSplitGlobalSearchTerms` | Search for the exact phrase. |
+| Phrases | `without_split_global_search_terms` | `WithoutSplitGlobalSearchTerms` | Search for the exact phrase. |
 | No search | `without_global_search` | `WithoutGlobalSearch` | Keep only pages and actions. |
 | Action shortcuts | `key_bindings` | `KeyBindings` | Give an action one or more shortcuts. |
 | A shortcut | `KeyBinding::new`, `KeyBinding::primary`, `alt`, `shift` | `NewKeyBinding`, `Primary`, `Alt`, `Shift` | Choose a key and the ones held with it. |

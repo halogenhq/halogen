@@ -1,0 +1,63 @@
+{
+    "description": "The choices that start on an option of a column of numbers: the default is the option's value, which is text.",
+    "cases": [
+        {
+            "name": "a select, a radio and toggle buttons over numbers, on the create page",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "Select",
+                        "name": "author_id",
+                        "label": "Author",
+                        "required": false,
+                        "default": "2",
+                        "options": [
+                            {
+                                "value": "1",
+                                "label": "Ada"
+                            },
+                            {
+                                "value": "2",
+                                "label": "Grace"
+                            }
+                        ]
+                    },
+                    {
+                        "component": "Radio",
+                        "name": "reading_time",
+                        "label": "Reading time",
+                        "required": false,
+                        "nullable": true,
+                        "default": "5",
+                        "options": [
+                            {
+                                "value": "5",
+                                "label": "Five minutes"
+                            },
+                            {
+                                "value": "10",
+                                "label": "Ten minutes"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "combobox",
+                    "name": "Author"
+                },
+                {
+                    "role": "radio",
+                    "name": "Five minutes"
+                }
+            ]
+        }
+    ]
+}

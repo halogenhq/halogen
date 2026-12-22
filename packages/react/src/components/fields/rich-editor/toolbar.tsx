@@ -54,6 +54,7 @@ export function RichEditorToolbar({
     return (
         <Toolbar
             ref={toolbar}
+            data-editor-toolbar=""
             aria-label={label}
             className={cn(
                 // Opaque, since it sticks over the text it scrolls past, on the surface the field shows.
@@ -232,6 +233,12 @@ function floatingNode(editor: Editor, nodes: string[]): string | undefined {
     return undefined;
 }
 
+// A floating toolbar goes under its text where the space above it, down from the window's top, is the main toolbar's.
+function belowToolbar(box: HTMLElement | null) {
+    const toolbar = box?.querySelector('[data-editor-toolbar]');
+    return { boundary: [], padding: { top: Math.max(0, toolbar?.getBoundingClientRect().bottom ?? 0) } };
+}
+
 // The innermost one shows where two nodes nest, such as a paragraph in a table. They render into `container`, outside
 // the editor's clipped box.
 export function FloatingToolbars({
@@ -253,7 +260,7 @@ export function FloatingToolbars({
             pluginKey={`halogenFloatingToolbar-${node}`}
             appendTo={() => container.current ?? document.body}
             shouldShow={({ editor }) => editor.isEditable && floatingNode(editor, nodes) === node}
-            options={{ placement: 'top-start', offset: 8 }}
+            options={{ placement: 'top-start', offset: 8, flip: () => belowToolbar(container.current) }}
             className="z-20"
         >
             <Toolbar

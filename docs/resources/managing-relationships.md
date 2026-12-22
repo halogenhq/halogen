@@ -289,12 +289,10 @@ The create, edit, attach and associate dialogs open in the middle of the page. Y
 
 A manager has its own :rust[`export`]:go[`Export`] and :rust[`import`]:go[`Import`]. A file then holds only this owner's records. See [exporting](exporting.md) and [importing](importing.md) for their options.
 
-:::rust
-Halogen adds the two buttons to the header after your own.
-:::
+The default header includes the two buttons. If you set :rust[`header_actions`]:go[`HeaderActions`], add :rust[`add_export` and `add_import`]:go[`NewExportAction` and `NewImportAction`] to it.
 
 :::go
-The default header includes the two buttons. If you set `HeaderActions`, add `NewExportAction` and `NewImportAction` to it. Use `ImportWithExtra` if the import [fills fields](importing.md#asking-for-the-value) that the model doesn't have.
+Use `ImportWithExtra` if the import [fills fields](importing.md#asking-for-the-value) that the model doesn't have.
 :::
 
 ## Running code around a write

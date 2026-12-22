@@ -1,9 +1,9 @@
-//! The `make:halogen-user` that `halogen:install` writes, with the staff member's role, which The
-//! Forge's `User` requires and the installer can't fill.
+//! The `make:halogen-user` that `halogen:install` writes for The Forge's `User`.
 
 use halogen::HasOptions;
-use halogen::json::{Map, Value};
+use halogen::json::{Map, Value, from_value};
 use laravel::console::{Choice, Console, command};
+use laravel::db;
 use laravel::model::create;
 use laravel::validation::{DatabaseRules, Rule, Rules, ValidationError};
 
@@ -21,13 +21,16 @@ pub async fn make_halogen_user(
     /// The user's password. Without it, the command asks for it and hides what you type.
     #[arg(long)]
     password: Option<String>,
+    /// Mark the user's email address as verified.
+    #[arg(long)]
+    verified: bool,
     /// What the staff member does at the magazine: `admin`, `editor`, `author`, `contributor`,
     /// `moderator` or `viewer`.
     #[arg(long)]
     role: Option<String>,
-    /// Mark the user's email address as verified.
+    /// Create the user even when no panel lets them in.
     #[arg(long)]
-    verified: bool,
+    force: bool,
     console: &mut Console,
 ) -> laravel::Result<u8> {
     let name = match name {
@@ -63,27 +66,41 @@ pub async fn make_halogen_user(
         Err(ValidationError::Failed(error)) => return Err(error),
     }
     let role = match role {
-        Some(role) => match serde_json::from_value::<Role>(role.clone().into()) {
+        Some(value) => match from_value::<Role>(Value::from(value.as_str())) {
             Ok(role) => role,
             Err(_) => {
-                console.error(format!("There's no role `{role}`."));
+                console.error(format!("The user's role can't be `{value}`."));
                 return Ok(1);
             }
         },
         None => {
-            let roles = Role::options()
-                .into_iter()
-                .map(|(role, label)| Choice::new(role, label.text()));
-            console.choice("Role", roles).await?
+            let mut options = Role::options();
+            let labels = options
+                .iter()
+                .enumerate()
+                .map(|(at, (_, label))| Choice::new(at, label.text()));
+            let chosen = console.choice("Role", labels).await?;
+            options.swap_remove(chosen).0
         }
     };
 
-    create!(User {
-        name: &name,
-        email: &email,
-        password: &password,
-        email_verified_at: verified.then(laravel::now),
-        role,
+    // The panel's access rule may read the user from the database, so it answers before the commit.
+    db::transaction(async |_| {
+        let user = create!(User {
+            name: &name,
+            email: &email,
+            password: &password,
+            email_verified_at: verified.then(laravel::now),
+            role,
+        })
+        .await?;
+        if force || halogen::can_open_a_panel(&user).await? {
+            return Ok(());
+        }
+        Err(laravel::Error::msg(
+            "No panel lets this user in, so the user wasn't created. A panel's access rule decides, such as \
+             `AdminPolicy::view_panel`. Pass what the rule reads, or `--force` to create the user anyway.",
+        ))
     })
     .await?;
     console.success(format!("Created {email}."));

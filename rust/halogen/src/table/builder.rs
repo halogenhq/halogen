@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use laravel::broadcast::Broadcast;
 use laravel::time::ZonedDateTimeArithmetic;
@@ -372,13 +373,13 @@ impl<M: 'static> Table<M> {
     ///
     /// # Panics
     ///
-    /// When `interval` is shorter than a millisecond.
+    /// When `interval` is shorter than a second.
     #[track_caller]
     pub fn poll(mut self, interval: impl Into<ZonedDateTimeArithmetic>) -> Self {
         let interval = crate::time::exact(interval);
         assert!(
-            interval.as_millis() > 0,
-            "a table can't poll more often than every millisecond"
+            interval >= Duration::from_secs(1),
+            "a table can't poll more often than once a second"
         );
         self.spec.poll = Some(interval);
         self

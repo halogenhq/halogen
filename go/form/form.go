@@ -81,7 +81,7 @@ func (f *Form) MaxWidth(width schema.Width) *Form {
 	return f
 }
 
-// TableOfContents lists the headings of the form's sections beside it, as
+// TableOfContents lists the headings of the form's sections above them, as
 // links that jump to each one.
 func (f *Form) TableOfContents() *Form {
 	f.tableOfContents = true

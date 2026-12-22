@@ -51,9 +51,15 @@ You may offer the tags your team uses most with the :rust[`suggestions`]:go[`Sug
 
 The input still accepts any other tag.
 
-:::go
-You may also start the create page with some tags by passing each one to the `Default` method, as in `Default("wholesale", "vip")`. If you need to work them out, use [`DefaultFunc`](fields.md#setting-a-default).
-:::
+## Setting the default tags
+
+You may start the create page with some tags using the :rust[`default`]:go[`Default`] method:
+
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/default]{meta='title="src/admin/resources/customers.rs" preview="A Tags input that starts with wholesale."'}
+
+::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/default]{meta='title="admin/customers.go"'}
+
+If the tags depend on who is creating the record, pass a function to :rust[`default_with`]:go[[`DefaultFunc`](fields.md#setting-a-default)].
 
 ## Adding a tag with other keys
 
@@ -158,4 +164,4 @@ A tags input also has the [methods fields share](fields.md).
 | Request limit | `max_items_for_processing` | `MaxItemsForProcessing` | Change the limit of 500. |
 | Cleaning | `strip_characters`, `trim`, `without_trim` | `StripCharacters`, `Trim`, `WithoutTrim` | Remove characters or surrounding spaces. |
 | Order | `reorderable`, `reorderable_with_buttons` | `Reorderable`, `ReorderableWithButtons` | Move the tags. |
-| Initial value | None | `Default`, `DefaultFunc` | Prefill the create page. |
+| Initial value | `default`, `default_with` | `Default`, `DefaultFunc` | Prefill the create page. |

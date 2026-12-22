@@ -176,29 +176,11 @@ func PostComments() *halogen.RelationManager[models.Post, models.Comment, models
 			return table.New(
 				table.NewTextColumn(&c.AuthorName).Label("Author").Searchable(),
 				table.NewTextColumn(&c.Body).Searchable().Markdown().LineClamp(2).Grow(),
-				table.NewTextColumn(&c.Status).Badge().Labels(moderationLabels()...).Colors(moderationColors()...),
+				table.NewTextColumn(&c.Status).Badge().EnumLabels(moderation...).EnumColors(moderation...),
 				table.NewTextColumn(&c.CreatedAt).Label("Received").Since().Sortable(),
 			).Filters(table.NewSelectFilter(&c.Status).EnumOptions(moderation...))
 		}).
 		HeaderActions().RecordActions(action.NewRecordAction(Approve{}), action.NewRecordAction(MarkAsSpam{}), action.NewDeleteAction()).ToolbarActions()
-}
-
-func moderationLabels() []i18n.ValueLabel {
-	labels := make([]i18n.ValueLabel, len(moderation))
-	for i, status := range moderation {
-		labels[i] = table.ValueLabel(string(status), status.Label())
-	}
-
-	return labels
-}
-
-func moderationColors() []schema.ValueColor {
-	colors := make([]schema.ValueColor, len(moderation))
-	for i, status := range moderation {
-		colors[i] = table.ValueColor(string(status), status.Color())
-	}
-
-	return colors
 }
 
 type moderate struct{}

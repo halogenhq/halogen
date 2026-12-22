@@ -337,7 +337,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
             .exposed_schema(self.user, self.exposure())
             .await?;
         for action in &mut described.actions {
-            if let Some(key) = crate::action::builtin_label_key(&action.name) {
+            if let Some(key) = crate::action::builtin_label_key(&action.name, &action.label) {
                 action.label = self.panel.trans(key, &[]);
             }
         }

@@ -120,7 +120,9 @@ Use :rust[`without_create_page`]:go[`WithoutCreatePage`] and :rust[`without_edit
 
 ::include[../../go/examples/shop/docs/resources/record-stores/admin/photos.go#resources/record-stores/2]{meta='title="admin/photos.go"'}
 
-Leave out any actions that open those pages. :rust[These three options belong to record stores. For a model, you may turn off creation for [one registration](labels-and-urls.md#registering-the-same-resource-twice).]:go[You may also use these methods on a model resource. Leaving out View keeps the policy's `View` check for other pages that show the record.]
+A resource with its own model takes the same three options. Without an edit page, a row of the list opens the View page, and an [editable column](../tables/editable-columns.md) still saves. Without a View page, the policy's :rust[`view`]:go[`View`] still decides who sees a record's private files and its other pages.
+
+If you list actions yourself, leave out those that open a missing page. The panel doesn't start with one.
 
 ## Available methods
 
@@ -133,4 +135,4 @@ These methods define your first resource. See [resource methods](../reference/re
 | List | `table` | `Table` | Define the table. |
 | Fields | `form` | `Form` | Define the form for creating and editing records. |
 | Registration | `resource` | `Resources` | Add the resource to a panel. |
-| Pages | `without_create_page`, `without_edit_page`, `without_view_page` | `WithoutCreatePage`, `WithoutEditPage`, `WithoutViewPage` | Leave out pages the store doesn't offer. |
+| Pages | `without_create_page`, `without_edit_page`, `without_view_page` | `WithoutCreatePage`, `WithoutEditPage`, `WithoutViewPage` | Leave out a page. |

@@ -557,11 +557,19 @@ pub(crate) fn own_ability<A: ActionName + 'static>(takes_record: bool) -> Option
     PolicyAbility::authorize(A::OWNER, takes_record).filter(|_| !asks_the_policy(TypeId::of::<A>()))
 }
 
-// The renderer words a built-in by its name in the panel's catalog, so the server does too where it words one.
-pub(crate) fn builtin_label_key(name: &str) -> Option<&'static str> {
+// The renderer words a built-in with its default label by its name in the panel's catalog, so the server does too where
+// it words one.
+pub(crate) fn builtin_label_key(name: &str, label: &str) -> Option<&'static str> {
     let builtin = BuiltinActionName::ALL
         .into_iter()
         .find(|builtin| builtin.as_str() == name)?;
+    let is_default = match builtin {
+        BuiltinActionName::Create => label.starts_with("New "),
+        _ => label.eq_ignore_ascii_case(&name.replace('-', " ")),
+    };
+    if !is_default {
+        return None;
+    }
     Some(match builtin {
         BuiltinActionName::Edit => "actions.edit",
         BuiltinActionName::View => "actions.view",

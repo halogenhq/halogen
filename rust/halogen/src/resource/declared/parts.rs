@@ -220,25 +220,18 @@ pub struct ResourceFacts {
     pub has_pages: bool,
 }
 
-/// What a resource's record has beside its row in the list, which the abilities that a page shows follow. A model's
-/// has them all, and a store's may leave out a page or the delete that the store can't serve.
+/// What a resource's record has beside its row in the list, which the abilities that a page shows follow. A resource
+/// may leave out a page, and a store the write that it can't serve.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RecordPages {
     /// Its View page.
     pub view: bool,
     /// Its edit page.
     pub edit: bool,
+    /// Its update, which an editable column runs without the edit page.
+    pub update: bool,
     /// Its delete.
     pub delete: bool,
-}
-
-impl RecordPages {
-    /// Every page and the delete.
-    pub const ALL: Self = Self {
-        view: true,
-        edit: true,
-        delete: true,
-    };
 }
 
 /// Where the resource stands in the panel's navigation.

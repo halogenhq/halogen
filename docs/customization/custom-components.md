@@ -216,6 +216,12 @@ If you have plain CSS that needs no Tailwind, load it using the :rust[`styleshee
 
 The file is under `public/`. For a stylesheet on another site, also allow its address in the [content security policy](../production/security.md#csp).
 
+### When a component fails
+
+If a component throws an error or its file doesn't load, a short notice takes its place, with a **Try again** button. The rest of the page keeps working, and your users can still fill in and save the form.
+
+You don't need an error boundary of your own. React writes the error to the console of the browser, so look there first.
+
 ## Drawing a column or an entry
 
 A column shows a value in the table, and an entry shows it on the view page. This bar shows how full a shelf is. Both use the same data:

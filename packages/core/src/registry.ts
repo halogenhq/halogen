@@ -216,6 +216,25 @@ export function moduleLoading(name: string, modules: AssetModule[]): Promise<voi
     return module && loadModule(module);
 }
 
+// Whether loading again may bring the host's component `name`, which shows as missing.
+export function hasFailedModule(name: string, modules: AssetModule[]): boolean {
+    return defined.has(name) || modules.some((module) => failed.has(module.url));
+}
+
+// Loads what failed of the component `name` again: the asset modules, and the code of its custom element, which
+// `defineHalogenElement` then asks for anew. Resolves once the modules have loaded or failed again.
+export function retryHostPart(name: string, modules: AssetModule[]): Promise<void> {
+    const element = elements.get(name);
+    if (!element || !customElements.get(element.tag)) defined.delete(name);
+    const broken = modules.filter((module) => failed.has(module.url));
+    for (const { url } of broken) {
+        failed.delete(url);
+        settled.delete(url);
+        loaded.delete(url);
+    }
+    return loadAssetModules(broken);
+}
+
 // What the notice or the error page in the place of the host's component says. `isBroken` means that its own code
 // failed to load.
 export function describeMissing(t: Translator, name: string, modules: AssetModule[], isBroken = false): string {

@@ -137,11 +137,11 @@ You may run the installer again at any time to add another feature.
 ## Creating a user
 
 :::rust
-The installer writes the `make:halogen-user` command to match your `User`. If the model has other required columns, such as a role, it prints the code for you to finish instead. You may also create the user in a seeder.
+The installer writes the `make:halogen-user` command to match your `User`. It takes your enums as options, such as `--role`, and booleans such as `--is-admin`. If the model has another required column, the installer prints the code for you to finish instead.
 :::
 
 :::go
-The `make:halogen-user` command creates a user. Any other field of your `User`, such as a role, keeps its zero value. If your panel depends on one, create the user in a seeder instead.
+The `make:halogen-user` command creates a user. It takes your enums as options, such as `--role`, and booleans such as `--is-admin`. Any other field of your `User` keeps its zero value.
 :::
 
 Run your migrations and create the user you will sign in with. The command asks for a password:

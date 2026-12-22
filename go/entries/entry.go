@@ -351,6 +351,9 @@ func (e *entry[C]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, error)
 			return b, err
 		}
 		b.relation, b.entry.Relations = &relation, []bind.Relation{relation}
+		if !place.Infolist {
+			return b, fmt.Errorf("the %s entry shows related records, which the View page loads with its record: put it in the resource's Infolist", relation.Name)
+		}
 		// A repeatable entry repeats the related records themselves.
 		if e.column == "" {
 			b.entry.Name = relation.Name

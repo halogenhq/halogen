@@ -21,6 +21,10 @@ An icon column shows an icon in place of a value. For example, you may show a cl
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/orders.go#tables/icon-column/3]{meta='title="admin/orders.go"'}
 
+:::go
+If your enum has an `Icon` method, you don't need to list the icons again. Pass its constants to `EnumIcons`, as in `EnumIcons(models.OrderStatuses...)`. The `EnumColors` and `EnumLabels` methods do the same for the color and the label.
+:::
+
 If a status has no icon, its cell shows a dash. If you give the same status two icons, Halogen uses the last one.
 
 :::go
@@ -182,9 +186,9 @@ An icon column also has the [methods that columns share](columns.md).
 | Option | Rust | Go | Does |
 |---|---|---|---|
 | Value | `IconColumn::new` | `NewIconColumn` | Read a value from the record, or draw the icon it names. |
-| Icons | `icons` | `Icons`, `ValueIcon` | Choose an icon for each value. |
-| Colors | `colors` | `Colors`, `ValueColor` | Choose a color for each value. |
-| Names | `labels`, `icon_only` | `Labels`, `ValueLabel`, `IconOnly` | Name each icon and choose when to show the label. |
+| Icons | `icons` | `Icons`, `EnumIcons`, `ValueIcon` | Choose an icon for each value. |
+| Colors | `colors` | `Colors`, `EnumColors`, `ValueColor` | Choose a color for each value. |
+| Names | `labels`, `icon_only` | `Labels`, `EnumLabels`, `ValueLabel`, `IconOnly` | Name each icon and choose when to show the label. |
 | Size | `size` | `Size` | Change the size of the icons. |
 | Boolean | `boolean` | `Boolean` | Show a check or a cross. |
 | Boolean icons | `true_icon`, `false_icon` | `TrueIcon`, `FalseIcon` | Replace either symbol. |

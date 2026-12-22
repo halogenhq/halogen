@@ -54,7 +54,12 @@ func (r *resource) bootEntries(probe *bind.Probe, form []bind.Entry) []error {
 		_, inHeader := findActionOf(r.resolved.actions.bound[placeViewHeader], named)
 		return inRecord || inHeader
 	}
+	trends := map[string]bool{}
 	for _, entry := range infolist.Entries {
+		if entry.Trend != nil && trends[entry.Name] {
+			problems = append(problems, fmt.Errorf("its infolist has two sparklines of %s: keep one, or give the other a name and its numbers with NewLoadedSparklineEntry", entry.Name))
+		}
+		trends[entry.Name] = trends[entry.Name] || entry.Trend != nil
 		if entry.SuffixAction != nil && !offered(entry.SuffixAction) {
 			problems = append(problems, fmt.Errorf("its infolist's %s entry shows the %s action, which isn't one of its record actions: add it to RecordActions or ViewHeaderActions", entry.Name, entry.SuffixAction))
 		}

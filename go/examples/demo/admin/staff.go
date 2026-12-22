@@ -22,7 +22,6 @@ import (
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -135,7 +134,7 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 					DefaultURL("/avatars/default.svg"),
 				table.NewTextColumn(&u.Name).Sortable().Searchable(),
 				table.NewTextColumn(&u.Email).Sortable().Searchable().Toggleable(),
-				table.NewTextColumn(&u.Role).Badge().Labels(roleLabels()...),
+				table.NewTextColumn(&u.Role).Badge().EnumLabels(roles...),
 				table.NewCountTextColumn(&u.Posts).Label("Posts").Numeric(0).Sortable(),
 				table.NewSumTextColumn(&u.Posts, "fee").Label("Fees").Money("VND").
 					HeaderTooltip("What the magazine paid for their posts").
@@ -189,7 +188,7 @@ func topWriters() *halogen.Lens[models.User, models.User] {
 					ImageSize(32).
 					DefaultURL("/avatars/default.svg"),
 				table.NewTextColumn(&u.Name).Searchable(),
-				table.NewTextColumn(&u.Role).Badge().Labels(roleLabels()...),
+				table.NewTextColumn(&u.Role).Badge().EnumLabels(roles...),
 				table.NewCountTextColumn(&u.PostsThisQuarter).Label("Posts this quarter").Numeric(0),
 				table.NewSumTextColumn(&u.PostsThisQuarter, "fee").Label("Fees this quarter").Money("VND").
 					VisibleFor(policies.ViewFee),
@@ -209,15 +208,6 @@ func topWriters() *halogen.Lens[models.User, models.User] {
 }
 
 var roles = []models.Role{models.RoleAdmin, models.RoleEditor, models.RoleAuthor, models.RoleContributor, models.RoleModerator, models.RoleViewer}
-
-func roleLabels() []i18n.ValueLabel {
-	labels := make([]i18n.ValueLabel, len(roles))
-	for i, role := range roles {
-		labels[i] = table.ValueLabel(string(role), role.Label())
-	}
-
-	return labels
-}
 
 // DownloadFeeStatement downloads what the magazine owes a freelance writer:
 // a CSV file of their posts that carry a fee, newest first, which accounts
@@ -322,7 +312,7 @@ func StaffPosts(posts *Resource[models.Post]) *halogen.RelationManager[models.Us
 		Table(func(p *models.Post) *table.Table {
 			return table.New(
 				table.NewTextColumn(&p.Title).Sortable().Searchable(),
-				table.NewTextColumn(&p.Stage).Badge().Labels(stageLabels()...).Colors(stageValueColors()...),
+				table.NewTextColumn(&p.Stage).Badge().EnumLabels(workflow...).EnumColors(workflow...),
 				table.NewIconColumn(&p.Published).Boolean(),
 				table.NewTextColumn(&p.PublishedAt).Date().Sortable(),
 				table.NewTextColumn(&p.Fee).Money("VND").Default(0).VisibleFor(policies.ViewFee),
@@ -409,31 +399,4 @@ func Beats() *halogen.RelationManager[models.User, models.Category, models.User]
 		HeaderActions(action.NewAttachAction().Preload().PickFromTable()).
 		RecordActions(action.NewEditAction(), action.NewDetachAction()).
 		ToolbarActions(action.NewDetachBulkAction())
-}
-
-func stageLabels() []i18n.ValueLabel {
-	labels := make([]i18n.ValueLabel, len(workflow))
-	for i, stage := range workflow {
-		labels[i] = table.ValueLabel(string(stage), stage.Label())
-	}
-
-	return labels
-}
-
-func stageValueIcons() []schema.ValueIcon {
-	icons := make([]schema.ValueIcon, len(workflow))
-	for i, stage := range workflow {
-		icons[i] = table.ValueIcon(string(stage), stage.Icon())
-	}
-
-	return icons
-}
-
-func stageValueColors() []schema.ValueColor {
-	colors := make([]schema.ValueColor, len(workflow))
-	for i, stage := range workflow {
-		colors[i] = table.ValueColor(string(stage), stage.Color())
-	}
-
-	return colors
 }
