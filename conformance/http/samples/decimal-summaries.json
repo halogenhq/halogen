@@ -20,6 +20,7 @@
                 "inertia": true,
                 "from": "/admin/orders/create",
                 "json": {
+                    "number": "90001",
                     "customer_id": 1,
                     "total": "10.10",
                     "shipping_country": "Iceland",
@@ -33,7 +34,8 @@
                 }
             },
             "response": {
-                "status": 302
+                "status": 302,
+                "redirect": "/admin/orders/90001/edit"
             }
         },
         {
@@ -43,6 +45,7 @@
                 "inertia": true,
                 "from": "/admin/orders/create",
                 "json": {
+                    "number": "90002",
                     "customer_id": 1,
                     "total": "10.15",
                     "shipping_country": "Iceland",
@@ -56,7 +59,8 @@
                 }
             },
             "response": {
-                "status": 302
+                "status": 302,
+                "redirect": "/admin/orders/90002/edit"
             }
         },
         {
