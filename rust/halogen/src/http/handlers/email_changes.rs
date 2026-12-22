@@ -3,7 +3,7 @@ use laravel::mail::Address;
 use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 
-use crate::auth::email_change::{Link, REVERT_HOURS, VERIFICATION_MINUTES, block, is_blocked};
+use crate::auth::email_change::{Link, REVERT_HOURS, VERIFICATION_MINUTES, block, in_turn, is_blocked};
 use crate::auth::{HasEmailChangeVerification, user_param};
 use crate::events::{EmailChangeReverted, EmailChanged, dispatch_security};
 use crate::http::handlers::dashboard;
@@ -57,7 +57,7 @@ pub(crate) struct EmailChangeLink {
 // link hasn't blocked it.
 pub(crate) async fn verify<U, I: PanelId>(
     panel: Inject<Panel<U, I>>,
-    Authenticated(mut user): Authenticated<U>,
+    Authenticated(user): Authenticated<U>,
     Query(link): Query<EmailChangeLink>,
     request: Request,
 ) -> laravel::Result<Redirect>
@@ -69,11 +69,21 @@ where
     throttle_link(&panel, &request, &link.user).await?;
     laravel::abort_unless(link.user == id, 403)?;
     let home = laravel::url::route(dashboard::show::<U, I>, ())?;
-    if user.email_for_verification() != link.from || is_blocked(&panel.path, &id, &link.email).await? {
+    let is_changed = in_turn(&panel.path, &id, || async {
+        let Some(mut user) = U::find_for_email_change(user.auth_id()).await? else {
+            return Err(laravel::abort(404));
+        };
+        if user.email_for_verification() != link.from || is_blocked(&panel.path, &id, &link.email).await? {
+            return Ok(false);
+        }
+        user.change_email(&link.email).await?;
+        Ok(true)
+    })
+    .await?;
+    if !is_changed {
         expired(&panel)?;
         return Ok(Redirect::to(home));
     }
-    user.change_email(&link.email).await?;
     dispatch_security(EmailChanged {
         panel: panel.path.to_string(),
         actor: serde_json::to_value(user.auth_id())?,
@@ -98,19 +108,26 @@ where
 {
     throttle_link(&panel, &request, &link.user).await?;
     let id: U::Id = serde_json::from_str(&link.user).map_err(|_| laravel::abort(403))?;
-    let Some(mut user) = U::find_for_email_change(id).await? else {
-        return Err(laravel::abort(404));
-    };
     let to = panel.login_url();
-    let current = user.email_for_verification().to_owned();
-    if current != link.from && current != link.email {
+    let reverted = in_turn(&panel.path, &link.user, || async {
+        let Some(mut user) = U::find_for_email_change(id).await? else {
+            return Err(laravel::abort(404));
+        };
+        let current = user.email_for_verification().to_owned();
+        if current != link.from && current != link.email {
+            return Ok(None);
+        }
+        block(&panel.path, &link.user, &link.from).await?;
+        if current == link.from {
+            user.change_email(&link.email).await?;
+        }
+        Ok(Some(user))
+    })
+    .await?;
+    let Some(user) = reverted else {
         expired(&panel)?;
         return Ok(Redirect::to(to));
-    }
-    block(&panel.path, &link.user, &link.from).await?;
-    if current == link.from {
-        user.change_email(&link.email).await?;
-    }
+    };
     dispatch_security(EmailChangeReverted {
         panel: panel.path.to_string(),
         actor: serde_json::to_value(user.auth_id())?,
