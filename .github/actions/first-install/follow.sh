@@ -55,7 +55,7 @@ visit() {
 start() {
   # A process group of its own, which `stop` ends whole.
   set -m
-  laravel dev </dev/null >"$scratch/server.log" 2>&1 &
+  LARAVEL_BYPASS_ENV_CHECK=1 laravel dev </dev/null >"$scratch/server.log" 2>&1 &
   server=$!
   set +m
   for _ in {1..300}; do
@@ -170,8 +170,6 @@ follow() {
     case "$written" in
       'cargo add halogen@'*)
         if [ -n "$HALOGEN" ]; then
-          # Laravel's 0.x, which main builds on (D75), through the file that the application's .cargo/config.toml includes.
-          cp "$HALOGEN/.github/laravel-rust-0.x.toml" .cargo/config.local.toml
           command="cargo add halogen --path '$HALOGEN/rust/halogen' && cargo add halogen-react --path '$HALOGEN/rust/halogen-react'"
         fi
         ;;
