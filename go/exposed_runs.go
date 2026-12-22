@@ -505,7 +505,7 @@ func (e exposed) readyOnRecords(r *web.Request, pg *resourcePages, action *bind.
 	if err != nil {
 		return readyRun{}, err
 	}
-	asked.versions, asked.batch = versions, str.ULID()
+	asked.versions, asked.batch, asked.withoutTitles = versions, str.ULID(), !e.reads()
 
 	return readyRun{keys: keys, run: func() (ranAction, error) {
 		if isQueued(action) {
@@ -529,7 +529,7 @@ func (e exposed) readyOnRecords(r *web.Request, pg *resourcePages, action *bind.
 				return ranAction{}, err
 			}
 		}
-		if e.exposure().KeptOut != nil {
+		if e.exposure().KeptOut != nil || !e.reads() {
 			untitle(outcomes)
 		}
 		ran, err := ranWith(outcomes, result)

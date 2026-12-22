@@ -1,0 +1,103 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The search-engine script writes SEO titles on a token that reads no post. Its write answers with no body and no ETag, and the 412 of a write over another version holds no record, only the ETag to write over.",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "admin",
+                "json": {
+                    "recovery_code": "forgeadmin-singlecode"
+                }
+            },
+            "response": {
+                "status": 302
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "admin",
+                "json": {
+                    "name": "SEO writer",
+                    "scopes": ["write"],
+                    "resources": ["posts"],
+                    "expiresInDays": 30
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "plainText": {
+                        "$capture": "seo"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/posts/1",
+                "headers": {
+                    "authorization": "Bearer {seo}"
+                }
+            },
+            "response": {
+                "status": 403,
+                "headers": {
+                    "content-type": "application/problem+json"
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/api/posts/1",
+                "headers": {
+                    "authorization": "Bearer {seo}",
+                    "if-match": "\"0\""
+                },
+                "json": {
+                    "seo_title": "What changes this week"
+                }
+            },
+            "response": {
+                "status": 412,
+                "headers": {
+                    "content-type": "application/problem+json",
+                    "etag": {
+                        "$capture": "version"
+                    }
+                },
+                "json": {
+                    "title": "Precondition Failed",
+                    "status": 412,
+                    "detail": "$any",
+                    "record": "$absent"
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/api/posts/1",
+                "headers": {
+                    "authorization": "Bearer {seo}",
+                    "if-match": "{version}"
+                },
+                "json": {
+                    "seo_title": "What changes this week"
+                }
+            },
+            "response": {
+                "status": 204,
+                "headers": {
+                    "etag": null
+                }
+            }
+        }
+    ]
+}

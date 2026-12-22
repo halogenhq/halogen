@@ -207,12 +207,14 @@ func (pg *resourcePages) enqueue(r *web.Request, asked actionRun, kind queuedKin
 		Chunk:        chunkOf(action, len(keys)),
 		Queue:        action.Queue,
 		Timeout:      int64(action.Timeout),
+		// The program that asked may not read the records.
+		WithoutTitles: asked.withoutTitles,
 	}
 	if kind == queuedRecord {
 		run.Version = asked.version
 	}
 	if kind != queuedPage {
-		run.Origin, run.WithoutTitles = pg.resource.originAt(r, pg.panel), pg.resource.keptOut(r) != nil
+		run.Origin, run.WithoutTitles = pg.resource.originAt(r, pg.panel), run.WithoutTitles || pg.resource.keptOut(r) != nil
 		if parent, _, key, slug := pg.resource.parentRecord(); parent != nil {
 			run.Parent, run.ParentKey, run.Nested = parent.Labels().Slug, key, slug
 		}

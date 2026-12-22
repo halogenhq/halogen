@@ -442,7 +442,7 @@ func (b *toolbox) target(r *web.Request, slug string, parent *recordKey, kind bi
 		err = decidedOn(decided, slug)
 	}
 
-	return exposed{panel: b.panel, resource: res, at: bind.InterfaceAI}, err
+	return exposed{panel: b.panel, resource: res, at: bind.InterfaceAI, caller: b.caller}, err
 }
 
 // toolReach is what the caller reaches of a resource: the tools that apply to it, its actions and the relations whose
