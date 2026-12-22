@@ -35,10 +35,9 @@ struct State {
     credential: String,
     tool: String,
     digest: String,
-    // The call as the user was asked about it: on the records and at the version that the question named. None in a
-    // question of Halogen 0.5.0, which is asked again.
+    // Whether the cache holds what the question was about. Halogen 0.5.0's didn't, and is asked again.
     #[serde(default)]
-    frozen: Option<JsonObject>,
+    is_held: bool,
     elicitation: Mode,
     expires: i64,
 }
@@ -72,8 +71,11 @@ impl<U: PanelUser> Confirmation<'_, U> {
     }
 
     /// The arguments that the call runs with: `sent`, or those that the user was asked about.
-    pub(super) fn arguments(&self, sent: JsonObject) -> JsonObject {
-        self.state().and_then(|state| state.frozen).unwrap_or(sent)
+    pub(super) async fn arguments(&self, sent: JsonObject) -> laravel::Result<JsonObject> {
+        match self.state().filter(|state| state.is_held) {
+            Some(state) => Ok(state.asked().await?.unwrap_or(sent)),
+            None => Ok(sent),
+        }
     }
 
     async fn is_accepted(&self) -> Result<bool, Refusal> {
@@ -81,8 +83,11 @@ impl<U: PanelUser> Confirmation<'_, U> {
             return Ok(false);
         }
         let state = self.state().ok_or_else(invalid)?;
-        if state.frozen.is_none() {
+        if !state.is_held {
             return Ok(false);
+        }
+        if state.asked().await?.is_none() {
+            return Err(invalid());
         }
         let Some(answer) = self.round.input_responses.get(REQUEST) else {
             return Ok(false);
@@ -112,7 +117,7 @@ impl<U: PanelUser> Confirmation<'_, U> {
         }
     }
 
-    pub(super) fn ask(&self, proposal: Proposal) -> Result<InputRequiredResult, Refusal> {
+    pub(super) async fn ask(&self, proposal: Proposal) -> Result<InputRequiredResult, Refusal> {
         if !self.round.takes_input_requests() {
             return Err(refused(
                 "This call needs the user's confirmation, which a client asks for from MCP 2026-07-28 on: ask the user to \
@@ -168,10 +173,11 @@ impl<U: PanelUser> Confirmation<'_, U> {
             credential: self.caller.ai.credential_key(),
             tool: self.tool.name().to_owned(),
             digest: digest(&self.round.arguments),
-            frozen: Some(frozen),
+            is_held: true,
             elicitation: mode,
             expires: now() + LIFETIME_SECONDS,
         };
+        cache::put(&state.arguments_key(), frozen, LIFETIME_SECONDS.seconds()).await?;
         let sealed = laravel::crypt::encrypt(&state).map_err(Refusal::Internal)?;
         let requests = InputRequests::from([(
             REQUEST.to_owned(),
@@ -182,6 +188,16 @@ impl<U: PanelUser> Confirmation<'_, U> {
 }
 
 impl State {
+    fn arguments_key(&self) -> String {
+        format!("halogen.mcp.confirmation:{}:arguments", self.id)
+    }
+
+    // The call as the user was asked about it: on the records and at the version that the question named, which may be
+    // larger than what a client may send back.
+    async fn asked(&self) -> laravel::Result<Option<JsonObject>> {
+        cache::get(&self.arguments_key()).await
+    }
+
     fn binds<U: PanelUser>(&self, call: &Confirmation<'_, U>) -> bool {
         self.panel == call.panel.path
             && self.tenant == crate::tenancy::current_key()

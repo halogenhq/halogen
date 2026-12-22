@@ -272,6 +272,44 @@ async fn a_detach_names_nothing_that_the_client_can_t_read(app: Application) -> 
     Ok(())
 }
 
+// The client sends the state back, and a request has a limit.
+#[laravel::test]
+async fn a_question_s_state_is_small_whatever_it_is_about(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let post = draft(&editor, "Async traits, a year on").await?;
+    let mut keys = Vec::new();
+    for number in 0..200 {
+        let tag = create!(Tag {
+            publication: &forge,
+            name: format!("Topic {number}"),
+            handle: format!("topic-{number}")
+        })
+        .await?;
+        post.tags().attach(&tag).await?;
+        keys.push(tag.id.to_string());
+    }
+    let mcp = app
+        .halogen()
+        .tenant(&forge)
+        .mcp(&editor)
+        .scopes([Scope::Read, Scope::Write]);
+    let detach = json!({
+        "resource": "posts",
+        "relationship": "tags",
+        "record": post.id,
+        "action": "detach",
+        "keys": keys,
+    });
+
+    let asked = mcp.tool(Tool::RunAction, detach).await;
+    asked.assert_input_required();
+    assert!(asked.request_state().len() < 1024, "{}", asked.request_state());
+    mcp.accept(&asked).await.assert_ok();
+    assert!(tagged(&post).await?.is_empty());
+    Ok(())
+}
+
 #[laravel::test]
 async fn a_read_token_tags_nothing(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
