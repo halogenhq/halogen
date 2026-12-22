@@ -93,6 +93,8 @@ jobs:
               - 'docs/**'
               - '**/README.md'
               - 'CHANGELOG.md'
+              - '.changes/**'
+              - '.changie.yaml'
               - '.github/SECURITY.md'
               - '.github/CONTRIBUTING.md'
               - 'lychee.toml'
@@ -485,6 +487,8 @@ jobs:
       - uses: ./.github/actions/setup-node
       - run: npm ci --ignore-scripts
       - run: npm run test:docs
+      # An entry that Changie can't read, or a line written into CHANGELOG.md, which the next release would drop.
+      - run: npm run changelog:check
 
   e2e:
     needs: [frontend, images]

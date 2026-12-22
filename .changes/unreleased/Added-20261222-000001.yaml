@@ -1,0 +1,3 @@
+kind: Added
+body: 'A user deletes their own account from the profile, in Rust and Go: `account_deletion()` and `account_deletion_for(ability)` (`AccountDeletion` and `AccountDeletionFor` in Go) ask for a recent confirmation, hand the user''s records over in the deletion''s transaction through `HasAccountDeletion` (`OnAccountDeletion` in Go), dispatch `AccountDeleted`, log the user out and lead to the login page. A policy''s denial shows its reason in the section.'
+time: 2026-12-22T00:00:01Z

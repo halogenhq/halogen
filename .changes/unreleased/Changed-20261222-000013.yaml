@@ -1,0 +1,3 @@
+kind: Changed
+body: 'Rust: a resource may declare its `table` without a `form`, as in Go, and its Create and Edit pages have no fields.'
+time: 2026-12-22T00:00:13Z

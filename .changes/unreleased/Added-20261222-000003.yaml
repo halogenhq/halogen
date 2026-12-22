@@ -1,0 +1,3 @@
+kind: Added
+body: '`environment_indicator()` (`EnvironmentIndicator()`) shows the environment''s name, such as "Staging", in the top bar and on the guest pages, and nothing in production, and `environment_indicator_with` (`EnvironmentIndicatorFunc`) picks each environment''s label and color.'
+time: 2026-12-22T00:00:03Z

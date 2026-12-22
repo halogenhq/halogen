@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'Rust: `--generate` writes a text input and a column for a `Decimal`, as in Go.'
+time: 2026-12-22T00:00:20Z

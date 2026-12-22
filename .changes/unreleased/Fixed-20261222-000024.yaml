@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'A select, a radio or toggle buttons save no blank text, in Rust and Go. A text of spaces, which Laravel''s rules skip, is a `422`, and an empty text chooses nothing, which is `null`. In Go, such a field of a column that isn''t a pointer refuses a save with nothing chosen, as Rust does, where it wrote the column''s empty value: give "" an option of its own where the column takes it.'
+time: 2026-12-22T00:00:24Z
