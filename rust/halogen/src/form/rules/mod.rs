@@ -91,6 +91,8 @@ pub enum RuleKind {
     HexColor,
     /// A color picker's `format` other than hex.
     Color,
+    /// A phone input's check that the value is a number that it takes.
+    Phone,
     /// `confirmed`.
     Confirmed,
     /// `same`.

@@ -9,6 +9,8 @@
 //! Every corpus file is built here or listed for Rust in `conformance/parity/known-missing.json`, with the phase that
 //! will build it.
 
+#![cfg(feature = "phone")]
+
 #[path = "../ui/support/mod.rs"]
 mod support;
 

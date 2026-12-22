@@ -306,6 +306,7 @@ function isLinkable(column: Column) {
         !('copyable' in column && column.copyable === true) &&
         !('tooltip' in column && column.tooltip) &&
         !('html' in column && column.html === true) &&
+        !('phone' in column && column.phone) &&
         !('action' in column && column.action) &&
         !('openable' in column && column.openable === true) &&
         !withoutClick(column) &&

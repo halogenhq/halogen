@@ -2,6 +2,7 @@
 
 pub mod color_picker;
 pub mod icon_picker;
+pub mod phone_input;
 
 pub mod usage {
     use crate::models::Customer;

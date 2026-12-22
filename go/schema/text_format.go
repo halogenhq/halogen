@@ -44,6 +44,8 @@ type TextFormat struct {
 	NameOf CodeKind `json:"nameOf,omitzero"`
 	// Numeric shows a number in the viewer's locale, or an amount of money in a currency.
 	Numeric *NumberFormat `json:"numeric,omitzero"`
+	// Phone shows a phone number that the value holds in E.164 in this format, with a link that calls it.
+	Phone PhoneFormat `json:"phone,omitzero"`
 	// Prefix is text before the value, such as a currency sign.
 	Prefix *string `json:"prefix,omitzero"`
 	// Separator is the text that splits a text value into the items of a list, as in `","`.

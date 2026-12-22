@@ -88,7 +88,8 @@ pub use crate::resource::TableQuery;
 pub use crate::schema::props::CalendarView;
 pub use crate::schema::{
     Alignment, CardRole, ColumnManagerLayout, Columns, ContainerSize, DateStyle, FiltersLayout, FontFamily, FontWeight,
-    IconSize, RecordActionsPosition, RecordClick, Responsive, TableDensity, TextSize, VerticalAlignment, Width,
+    IconSize, PhoneFormat, RecordActionsPosition, RecordClick, Responsive, TableDensity, TextSize, VerticalAlignment,
+    Width,
 };
 
 /// The columns that a table's filters take unless it sets them: as many of four as keep 14rem each in

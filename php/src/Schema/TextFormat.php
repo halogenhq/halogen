@@ -30,6 +30,7 @@ final readonly class TextFormat extends WireObject
         public bool|Absent $list = Absent::Property,
         public CodeKind|Absent $nameOf = Absent::Property,
         public NumberFormat|Absent $numeric = Absent::Property,
+        public PhoneFormat|Absent $phone = Absent::Property,
         public string|Absent $prefix = Absent::Property,
         public string|Absent $separator = Absent::Property,
         public TextSize|Absent $size = Absent::Property,

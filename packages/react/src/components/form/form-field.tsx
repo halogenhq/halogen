@@ -98,6 +98,7 @@ const TagsInputField = lazyExport(chunks.TagsInput, 'TagsInputField');
 const KeyValueField = lazyExport(chunks.KeyValue, 'KeyValueField');
 const ColorPickerField = lazyExport(chunks.ColorPicker, 'ColorPickerField');
 const IconPickerField = lazyExport(chunks.IconPicker, 'IconPickerField');
+const PhoneInputField = lazyExport(chunks.PhoneInput, 'PhoneInputField');
 const OneTimeCodeInputField = lazyExport(chunks.OneTimeCodeInput, 'OneTimeCodeInputField');
 const SliderField = lazyExport(chunks.Slider, 'SliderField');
 const FileUploadField = lazyExport(chunks.FileUpload, 'FileUploadField');
@@ -256,6 +257,8 @@ function Control({ component, field, context }: BuiltinFieldProps) {
             return <ColorPickerField component={component} {...props} />;
         case 'IconPicker':
             return <IconPickerField component={component} {...props} optionsUrl={optionsUrl} path={path} />;
+        case 'PhoneInput':
+            return <PhoneInputField component={component} {...props} />;
         case 'OneTimeCodeInput':
             return <OneTimeCodeInputField component={component} {...props} />;
         case 'TimePicker':
@@ -472,6 +475,7 @@ function showsReadOnly(component: FieldComponent) {
         case 'DateTimePicker':
         case 'TimePicker':
         case 'ColorPicker':
+        case 'PhoneInput':
         case 'OneTimeCodeInput':
         case 'TagsInput':
         case 'KeyValue':

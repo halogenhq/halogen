@@ -108,7 +108,7 @@ Look up the Rust builders below or find the constructors in the [Go packages](ht
 | Choices | `Select`, `TreeSelect`, `MorphToSelect`, `Radio`, `CheckboxList`, `ToggleButtons` |
 | Flags | `Checkbox`, `Toggle` |
 | Dates and times | `DatePicker`, `DateTimePicker`, `DateRangePicker`, `TimePicker` |
-| Other values | `ColorPicker`, `IconPicker`, `Slider`, `Hidden`, `FileUpload` |
+| Other values | `PhoneInput`, `ColorPicker`, `IconPicker`, `Slider`, `Hidden`, `FileUpload` |
 | Collections | `TagsInput`, `KeyValue`, `Repeater`, `Builder` |
 
 | Columns | `halogen::table` |

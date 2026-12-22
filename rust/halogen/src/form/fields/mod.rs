@@ -12,6 +12,8 @@ pub(super) mod key_value;
 pub(super) mod markdown_editor;
 pub(super) mod morph_to_select;
 pub(super) mod one_time_code_input;
+#[cfg(feature = "phone")]
+pub(super) mod phone_input;
 pub(super) mod radio;
 pub(crate) mod relation;
 pub(super) mod repeater;

@@ -84,6 +84,7 @@ import (
 	slider "shop/docs/forms/slider/admin"
 	colorpicker "shop/docs/forms/slider/color-picker/admin"
 	iconpicker "shop/docs/forms/slider/icon-picker/admin"
+	phoneinput "shop/docs/forms/slider/phone-input/admin"
 	tagsinput "shop/docs/forms/tags-input/admin"
 	keyvalue "shop/docs/forms/tags-input/key-value/admin"
 	textinput "shop/docs/forms/text-input/admin"
@@ -305,6 +306,9 @@ var scenes = map[string]func() resource{
 	"forms/icon-picker/1":                                   category(iconpicker.ShelfIconForm),
 	"forms/icon-picker/only":                                category(iconpicker.GadgetIconForm),
 	"forms/icon-picker/default":                             category(iconpicker.PackageIconForm),
+	"forms/phone-input/1":                                   customer(phoneinput.PhoneForm),
+	"forms/phone-input/only":                                customer(phoneinput.DeliveryPhoneForm),
+	"forms/phone-input/national":                            customer(phoneinput.NationalPhoneForm),
 	"forms/slider/color-picker-1":                           category(colorpicker.AccentForm),
 	"forms/slider/color-picker-3":                           category(colorpicker.OklchAccentForm),
 	"forms/slider/color-picker-alpha":                       category(colorpicker.TranslucentAccentForm),
@@ -573,6 +577,7 @@ var scenes = map[string]func() resource{
 	"infolists/text-entry/22":                                   orderInfolist(textentry.WarehouseTimeInfolist),
 	"infolists/text-entry/24":                                   productInfolist(textentry.PriceInfolist),
 	"infolists/text-entry/25":                                   orderInfolist(textentry.TotalInfolist),
+	"infolists/text-entry/phone":                                customerInfolist(textentry.PhoneInfolist),
 	"infolists/text-entry/country-name":                         customerInfolist(textentry.CountryNameInfolist),
 	"infolists/text-entry/27":                                   customerInfolist(textentry.TagLinesInfolist),
 	"infolists/text-entry/28":                                   customerInfolist(textentry.TagBulletsInfolist),
@@ -754,6 +759,7 @@ var scenes = map[string]func() resource{
 	"panels/languages/time-zones-4":                   orderTable(func(o *models.Order) *table.Table { return table.New(placedcolumn.Placed(o)) }),
 	"panels/realtime/live-data-5":                     productTable(livedata.ProductsTable),
 	"tables/text-column/text-formatting-12":           orderTable(textformatting.ShippedInBerlinTable),
+	"tables/text-column/text-formatting-phone":        customerTable(textformatting.PhoneTable),
 	"tables/text-column/text-formatting-country-name": customerTable(textformatting.CountryNameTable),
 	"tables/text-column/text-formatting-14":           productTable(textformatting.DollarsTable),
 	"tables/text-column/text-formatting-15":           productTable(textformatting.DozensTable),

@@ -227,6 +227,18 @@ pub mod compact {
     }
 }
 
+pub mod phone {
+    use crate::models::*;
+    use halogen::table::*;
+    pub fn table(table: Table<Customer>) -> Table<Customer> {
+        table.columns((
+            //#region tables/text-column/text-formatting-phone
+            TextColumn::new(Customer::phone).phone(PhoneFormat::International),
+            //#endregion tables/text-column/text-formatting-phone
+        ))
+    }
+}
+
 pub mod country_name {
     use crate::models::*;
     use halogen::table::*;

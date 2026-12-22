@@ -179,9 +179,10 @@ type press struct {
 	Languages db.JSON[[]string]  `json:"languages"`
 	Spoken    *db.JSON[[]string] `json:"spoken"`
 	Channels  *db.JSON[[]string] `json:"channels"`
+	Phone     *string            `json:"phone"`
 }
 
-func TestAWriteSaysWhichCodesASelectTakes(t *testing.T) {
+func TestAWriteSaysWhichCodesAndNumbersItTakes(t *testing.T) {
 	probe, p := bind.NewProbe[press]()
 	bound, err := form.New(
 		form.NewCountrySelect(&p.Country).HelperText("Where it prints."),
@@ -189,6 +190,7 @@ func TestAWriteSaysWhichCodesASelectTakes(t *testing.T) {
 		form.NewLanguageSelect(&p.Languages).Multiple().Only("vi", "en"),
 		form.NewLanguageSelect(&p.Spoken).Multiple().Only("vi", "en"),
 		form.NewCheckboxList(&p.Channels).Options(form.Option("web", "Web")),
+		form.NewPhoneInput(&p.Phone).HelperText("The front desk."),
 	).BindForm(probe)
 	if err != nil {
 		t.Fatal(err)
@@ -199,6 +201,7 @@ func TestAWriteSaysWhichCodesASelectTakes(t *testing.T) {
 		"printed":   `{"description":"An ISO 3166-1 country code, such as VN.","enum":["VN","SG",null],"title":"Printed","type":["null","string"]}`,
 		"languages": `{"default":[],"description":"A BCP 47 language tag, such as vi.","items":{"enum":["vi","en"],"type":"string"},"title":"Languages","type":"array"}`,
 		"spoken":    `{"default":[],"description":"A BCP 47 language tag, such as vi.","items":{"enum":["vi","en"],"type":"string"},"title":"Spoken","type":["null","array"]}`,
+		"phone":     `{"description":"The front desk. A phone number in E.164, such as +842438260199.","title":"Phone","type":["null","string"]}`,
 		"channels":  `{"default":[],"items":{"oneOf":[{"const":"web","title":"Web"}]},"title":"Channels","type":["null","array"]}`,
 	} {
 		got, err := json.Marshal(write.properties[column], json.Deterministic(true))

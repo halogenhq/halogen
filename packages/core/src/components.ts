@@ -29,6 +29,7 @@ export const BUILTINS = [
     'KeyValue',
     'ColorPicker',
     'IconPicker',
+    'PhoneInput',
     'TimePicker',
     'CheckboxList',
     'Fieldset',

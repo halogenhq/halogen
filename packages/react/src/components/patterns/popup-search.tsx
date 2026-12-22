@@ -5,7 +5,8 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/in
 import { cn } from '@/lib/cn';
 
 // The search at the top of a combobox's popup, in a field's look. The wrapper keeps the registry's content from drawing
-// its input group on the popup's grey slab, which reads as a chosen value rather than a field to type in.
+// its input group on the popup's grey slab, which reads as a chosen value rather than a field to type in. A sheet moves
+// the input alone into its header, which `responsive-dialog` gives the same look.
 export function PopupSearch({
     label,
     placeholder,
@@ -16,7 +17,7 @@ export function PopupSearch({
     autoFocus?: boolean;
 }) {
     return (
-        <div className="p-1 pb-0">
+        <div className="p-1 pb-0 group-data-[presentation=sheet]/combobox-content:hidden">
             <InputGroup className={cn('h-control', controlState({}))}>
                 <InputGroupAddon>
                     <SearchIcon aria-hidden="true" />
