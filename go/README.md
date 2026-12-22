@@ -4,10 +4,10 @@ Typed groups of settings for a [Halogen](https://github.com/halogenhq/halogen) p
 
 ## Installation
 
-The module has no release yet, so add it from its repository:
+The module requires Halogen 0.6 on Laravel 0.5:
 
 ```shell
-go get github.com/halogenhq/halogen-settings/go@main
+go get github.com/halogenhq/halogen-settings/go
 ```
 
 List the plugin on the panel. It brings the `halogen_settings` table's migration, which `migrate` runs with yours:
@@ -31,7 +31,7 @@ func (PaymentSettings) Group() string { return "payments" }
 func (PaymentSettings) Defaults() PaymentSettings { return PaymentSettings{Provider: "stripe"} }
 ```
 
-The group is one row, whose values are the struct's JSON. A field that the row doesn't hold keeps its default, in a nested struct too, so a field that you add needs no migration. A value that the struct no longer declares stays in the row, for a release that you roll back.
+The group is one row, whose values are the struct's JSON. A field that the row doesn't hold keeps its default, in a nested struct too, so a field that you add needs no migration. A value that the struct doesn't declare stays in the row, for a release that you roll back.
 
 A `form.Secret` is stored encrypted with the application's key, in the table and in the cache, and decrypted with a key of `APP_PREVIOUS_KEYS` too. Your code reads it with `Expose`.
 
@@ -78,9 +78,10 @@ client := gateway.New(payments.Provider, payments.APIKey.Expose())
 
 ## Compatibility
 
-| github.com/halogenhq/halogen-settings/go | halogenhq.dev/halogen |
+| halogen | halogen-settings |
 |---|---|
-| unreleased | v0.0.0-20261217161603-64d887f04b23 |
+| 0.6 | 0.2 |
+| 0.5 | 0.1 |
 
 The `compatibility` workflow runs the [plugin directory](https://github.com/halogenhq/plugins)'s check on the version that `go.mod` requires.
 

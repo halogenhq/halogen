@@ -1,6 +1,7 @@
 use std::fmt::Display;
 
 use laravel::cache;
+use laravel::crypt::DecryptError;
 use laravel::db::{self, Builder, FromRow, col};
 use laravel::time::ToSpan;
 use serde::{Deserialize, Serialize};
@@ -87,9 +88,13 @@ pub(crate) async fn mount<S: Group>(scope: Scope) -> laravel::Result<S> {
 
 fn decode<S: Group>(row: &Row) -> laravel::Result<S> {
     let mut stored: Value = serde_json::from_str(&row.payload)?;
-    walk(&mut stored, S::json_schema().as_value(), &mut |secret| {
-        let text = secret.as_str().unwrap_or_default();
-        *secret = Value::String(laravel::crypt::decrypt_string(text)?);
+    walk_group::<S>(&mut stored, &mut |secret, may_be_plain| {
+        match laravel::crypt::decrypt_string(secret.as_str().unwrap_or_default()) {
+            Ok(text) => *secret = Value::String(text),
+            // Plain text is no payload, while what another key encrypted is one, and fails.
+            Err(error) if may_be_plain && error.downcast_ref() == Some(&DecryptError::InvalidPayload) => {}
+            Err(error) => return Err(error),
+        }
         Ok(())
     })?;
     let mut group = serde_json::to_value(S::default())?;
@@ -112,7 +117,7 @@ fn merge(defaults: &mut Value, stored: Value) {
 
 pub(crate) async fn save<S: Group>(scope: Scope, group: &S) -> laravel::Result<()> {
     let mut values = serde_json::to_value(group)?;
-    walk(&mut values, S::json_schema().as_value(), &mut |secret| {
+    walk_group::<S>(&mut values, &mut |secret, _| {
         let text = secret.as_str().unwrap_or_default();
         *secret = Value::String(laravel::crypt::encrypt_string(text)?);
         Ok(())
@@ -191,39 +196,117 @@ pub(crate) async fn version<S: Group>(scope: Scope) -> laravel::Result<Option<St
     Ok(Some(row.revision.to_string()))
 }
 
-/// Calls `secret` on each value of `value` that `schema` says no read returns, a `Secret`'s, through the
-/// objects, maps and lists around it.
+/// Calls `secret` on each value of `group`, the JSON of an `S`, that its schema says no read returns, a `Secret`'s,
+/// and with whether the row may hold it as plain text there, which still loads and which the next save encrypts.
+fn walk_group<S: Group>(
+    group: &mut Value,
+    secret: &mut impl FnMut(&mut Value, bool) -> laravel::Result<()>,
+) -> laravel::Result<()> {
+    let schema = S::json_schema();
+    walk(group, schema.as_value(), schema.as_value(), false, secret)
+}
+
+/// `root` is the schema around `schema` that a `$ref` in it starts from.
 fn walk(
     value: &mut Value,
     schema: &Value,
-    secret: &mut impl FnMut(&mut Value) -> laravel::Result<()>,
+    root: &Value,
+    may_be_plain: bool,
+    secret: &mut impl FnMut(&mut Value, bool) -> laravel::Result<()>,
 ) -> laravel::Result<()> {
     if value.is_null() {
         return Ok(());
     }
-    if schema.get("writeOnly") == Some(&Value::Bool(true)) {
-        return secret(value);
+    // An enum without tags may hold something else in its secret's place.
+    if value.is_string() && schema.get("writeOnly") == Some(&Value::Bool(true)) {
+        return secret(value, may_be_plain);
     }
-    if let Value::Object(values) = &mut *value {
-        let properties = schema.get("properties").and_then(Value::as_object);
-        let others = schema.get("additionalProperties").filter(|schema| schema.is_object());
-        for (name, value) in values {
-            if let Some(schema) = properties.and_then(|properties| properties.get(name)).or(others) {
-                walk(value, schema, secret)?;
+    let root = if schema.get("$defs").is_some() { schema } else { root };
+    // A type that holds itself.
+    if let Some(reference) = schema.get("$ref").and_then(Value::as_str) {
+        let target = reference
+            .strip_prefix('#')
+            .and_then(|pointer| root.pointer(pointer))
+            .ok_or_else(|| laravel::Error::msg(format!("the schema of a group of settings has no `{reference}`")))?;
+        walk(value, target, root, true, secret)?;
+    }
+    match &mut *value {
+        Value::Object(members) => {
+            for (name, member) in members {
+                if let Some((schema, is_loose)) = member_schema(schema, name) {
+                    walk(member, schema, root, may_be_plain || is_loose, secret)?;
+                }
             }
         }
-    }
-    if let (Value::Array(items), Some(schema)) = (&mut *value, schema.get("items")) {
-        for item in items {
-            walk(item, schema, secret)?;
+        Value::Array(items) => {
+            // A tuple's.
+            let own = schema.get("prefixItems").and_then(Value::as_array);
+            for (index, item) in items.iter_mut().enumerate() {
+                if let Some(schema) = own.and_then(|schemas| schemas.get(index)) {
+                    walk(item, schema, root, true, secret)?;
+                } else if let Some(schema) = schema.get("items") {
+                    walk(item, schema, root, may_be_plain, secret)?;
+                }
+            }
         }
+        _ => {}
     }
-    if let Some(Value::Array(schemas)) = schema.get("anyOf") {
-        for schema in schemas {
-            walk(value, schema, secret)?;
+    for schema in branches(schema, "anyOf") {
+        walk(value, schema, root, may_be_plain, secret)?;
+    }
+    for schema in branches(schema, "allOf") {
+        walk(value, schema, root, true, secret)?;
+    }
+    // An enum's variants.
+    for schema in branches(schema, "oneOf") {
+        if is_of(value, schema) {
+            walk(value, schema, root, true, secret)?;
         }
     }
     Ok(())
+}
+
+/// The schema of the member `name` of an object that `schema` describes, and whether a row may hold the member's
+/// secrets as plain text.
+fn member_schema<'a>(schema: &'a Value, name: &str) -> Option<(&'a Value, bool)> {
+    let object = |key: &str| schema.get(key).filter(|schema| schema.is_object());
+    if let Some(own) = object("properties").and_then(|properties| properties.get(name)) {
+        return Some((own, false));
+    }
+    if let Some(others) = object("additionalProperties") {
+        return Some((others, false));
+    }
+    // A map whose keys are numbers, which has one schema for all its values.
+    if let Some(numbered) = object("patternProperties").and_then(|patterns| patterns.as_object()?.values().next()) {
+        return Some((numbered, true));
+    }
+    // A map flattened beside an enum, whose own members it doesn't hold.
+    object("unevaluatedProperties")
+        .filter(|_| !describes(schema, name))
+        .map(|others| (others, true))
+}
+
+/// Whether a branch of `schema` has a member `name`.
+fn describes(schema: &Value, name: &str) -> bool {
+    ["allOf", "anyOf", "oneOf"]
+        .iter()
+        .flat_map(|key| branches(schema, key))
+        .any(|branch| branch.pointer("/properties").and_then(|own| own.get(name)).is_some() || describes(branch, name))
+}
+
+fn branches<'a>(schema: &'a Value, key: &str) -> impl Iterator<Item = &'a Value> + use<'a> {
+    schema.get(key).and_then(Value::as_array).into_iter().flatten()
+}
+
+/// Whether the variant `branch` may describe `value`: one with a tag names it.
+fn is_of(value: &Value, branch: &Value) -> bool {
+    let properties = branch.get("properties").and_then(Value::as_object);
+    properties.is_none_or(|properties| {
+        properties
+            .iter()
+            .filter_map(|(name, property)| Some((name, property.get("const")?)))
+            .all(|(name, constant)| value.get(name) == Some(constant))
+    })
 }
 
 fn object(value: Value) -> laravel::Result<Map<String, Value>> {

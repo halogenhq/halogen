@@ -14,6 +14,7 @@ use halogen_settings::{Group, Settings, Store, TenantStore};
 use laravel::Application;
 use laravel::auth::policy;
 use laravel::cache;
+use laravel::crypt::{Cipher, Encrypter};
 use laravel::db::{self, col, values};
 use laravel::model::model;
 use serde::{Deserialize, Serialize};
@@ -91,6 +92,75 @@ pub struct Provider {
     name: String,
     token: Secret,
 }
+
+/// A group that holds its secrets in enums, in a tuple, in a map by number and in a type that holds itself.
+#[derive(Debug, Clone, Default, PartialEq, Input, Serialize, Deserialize)]
+pub struct Gateways {
+    primary: Gateway,
+    fallback: Option<Alternative>,
+    pair: Option<(String, Secret)>,
+    regions: BTreeMap<i64, Secret>,
+    chain: Option<Link>,
+}
+
+impl Group for Gateways {
+    const NAME: &'static str = "gateways";
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+pub enum Gateway {
+    #[default]
+    Off,
+    Stripe {
+        key: Secret,
+    },
+    Token(Secret),
+}
+
+/// Two of its kinds name a member alike, and one keeps no secret there.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Alternative {
+    Adyen { key: Secret },
+    Braintree { key: Secret, merchant: String },
+    Manual { key: String },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct Link {
+    token: Secret,
+    next: Option<Box<Link>>,
+}
+
+fn gateways() -> Gateways {
+    Gateways {
+        primary: Gateway::Stripe {
+            key: Secret::new("sk_live_stripe"),
+        },
+        fallback: Some(Alternative::Braintree {
+            key: Secret::new("sk_live_braintree"),
+            merchant: "forge".to_owned(),
+        }),
+        pair: Some(("eu".to_owned(), Secret::new("sk_live_pair"))),
+        regions: BTreeMap::from([(49, Secret::new("sk_live_region"))]),
+        chain: Some(Link {
+            token: Secret::new("sk_live_first"),
+            next: Some(Box::new(Link {
+                token: Secret::new("sk_live_second"),
+                next: None,
+            })),
+        }),
+    }
+}
+
+const GATEWAY_SECRETS: [&str; 6] = [
+    "sk_live_stripe",
+    "sk_live_braintree",
+    "sk_live_pair",
+    "sk_live_region",
+    "sk_live_first",
+    "sk_live_second",
+];
 
 /// The tenant of the panel with teams.
 #[model(route_key = "slug")]
@@ -276,6 +346,81 @@ async fn a_secret_at_any_depth_of_the_group_is_encrypted_too(_app: Application) 
     ] {
         assert!(!row.contains(secret), "{secret} in the clear: {row}");
     }
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn a_secret_in_an_enum_a_tuple_a_numbered_map_or_a_recursive_type_is_encrypted_too(
+    _app: Application,
+) -> laravel::Result<()> {
+    gateways().save().await?;
+    assert_eq!(Gateways::load().await?, gateways());
+    let row = stored(Gateways::NAME, "").await?;
+    let cached: Value = cache::get("halogen-settings:gateways:")
+        .await?
+        .expect("the cached group");
+    for secret in GATEWAY_SECRETS {
+        assert!(!row.contains(secret), "{secret} in the clear: {row}");
+        assert!(!cached.to_string().contains(secret), "{secret} in the clear: {cached}");
+    }
+
+    let manual = Gateways {
+        primary: Gateway::Token(Secret::new("sk_live_token")),
+        fallback: Some(Alternative::Manual {
+            key: "by invoice".to_owned(),
+        }),
+        ..Gateways::default()
+    };
+    manual.save().await?;
+    assert_eq!(Gateways::load().await?, manual);
+    let row = stored(Gateways::NAME, "").await?;
+    assert!(row.contains("by invoice") && !row.contains("sk_live_token"), "{row}");
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn a_secret_stored_as_plain_text_reads_and_the_next_save_encrypts_it(_app: Application) -> laravel::Result<()> {
+    // Only the first token of the type that holds itself is encrypted.
+    let mut row = serde_json::to_value(gateways())?;
+    let first = &mut row["chain"]["token"];
+    *first = laravel::crypt::encrypt_string(first.as_str().unwrap_or_default())?.into();
+    insert(Gateways::NAME, &row.to_string()).await?;
+
+    let loaded = Gateways::load().await?;
+    assert_eq!(loaded, gateways());
+    loaded.save().await?;
+    let row = stored(Gateways::NAME, "").await?;
+    for secret in GATEWAY_SECRETS {
+        assert!(!row.contains(secret), "{secret} in the clear: {row}");
+    }
+    assert_eq!(Gateways::load().await?, gateways());
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn a_secret_that_another_key_encrypted_fails_the_read(_app: Application) -> laravel::Result<()> {
+    let foreign = Encrypter::new([7; 32], Cipher::Aes256Cbc)?.encrypt_string("sk_live_foreign")?;
+    insert(Gateways::NAME, &json!({ "primary": { "Token": foreign } }).to_string()).await?;
+    assert!(Gateways::load().await.is_err());
+
+    // A group's own field is always stored encrypted, so plain text there isn't a save's.
+    insert(Payments::NAME, &json!({ "api_key": KEY }).to_string()).await?;
+    assert!(Payments::load().await.is_err());
+    Ok(())
+}
+
+async fn insert(name: &str, payload: &str) -> laravel::Result<()> {
+    let now = laravel::now().timestamp();
+    db::table("halogen_settings")
+        .insert(values! {
+            name: name.to_owned(),
+            tenant: "",
+            payload: payload.to_owned(),
+            revision: 1,
+            created_at: now,
+            updated_at: now,
+        })
+        .await?;
     Ok(())
 }
 

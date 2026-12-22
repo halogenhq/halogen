@@ -1,6 +1,6 @@
 [package]
 name = "halogen-settings"
-version = "0.1.0"
+version = "0.2.0"
 description = "Typed settings in one table, with a cache and encrypted secrets, for a Halogen panel's settings page."
 readme = "README.md"
 edition = "2024"
@@ -20,26 +20,21 @@ include = ["/src", "/database", "/build.rs", "/README.md", "/LICENSE"]
 database-sqlite = ["laravel-rust/database-sqlite"]
 
 [dependencies]
-halogen = { version = "0.5.0-dev.0", default-features = false }
-laravel-rust = { version = "0.4.0", default-features = false }
+halogen = { version = "0.6.0", default-features = false }
+laravel-rust = { version = "0.5.0", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
 [dev-dependencies]
-halogen = { version = "0.5.0-dev.0", default-features = false, features = ["contract-checks"] }
-halogen-react = "0.5.0-dev.0"
+halogen = { version = "0.6.0", default-features = false, features = ["contract-checks"] }
+halogen-react = "0.6.0"
 # The JSON Schema of a plain serde struct in a group, which a test derives as an application does.
 schemars = { version = "1.2.3", default-features = false, features = ["derive", "std"] }
 # The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
-laravel-rust = { version = "0.4.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
+laravel-rust = { version = "0.5.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
 
 [package.metadata.docs.rs]
 features = ["database-sqlite"]
 
 [package.metadata.cargo-machete.renamed]
 laravel-rust = "laravel"
-
-# Halogen's main until 0.5.0, which every official plugin requires, at the commit that the tests ran on.
-[patch.crates-io]
-halogen = { git = "https://github.com/halogenhq/halogen", rev = "64d887f04b23edccc72978e1589dd59931498768" }
-halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "64d887f04b23edccc72978e1589dd59931498768" }

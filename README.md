@@ -7,19 +7,30 @@ Typed groups of settings for a [Halogen](https://github.com/halogenhq/halogen) p
 | [Laravel Rust](rust/README.md) | `halogen-settings` |
 | [Laravel Go](go/README.md) | `github.com/halogenhq/halogen-settings/go` |
 
-Neither package has a release yet. Each language's README has its installation from this repository, its use, its compatibility and its tests.
+## Installation
+
+The plugin requires Halogen 0.6 on Laravel 0.5.
+
+```shell
+cargo add halogen-settings
+go get github.com/halogenhq/halogen-settings/go
+```
+
+Each language's README has its use, its compatibility and its tests.
+
+## Features
 
 - **No lost save.** The page reads the group's row and checks each save against its revision, read with the row locked, so a save that another overtook merges in the form, field by field.
 - **A cache that stays right.** The cache serves the application's own reads. A save puts the group there once it commits, and a read fills a missing entry without ever replacing one, so a read that raced a save can't bring old values back.
 - **Secrets stay secret.** A field of Halogen's `Secret` type is never sent to the browser, a blank input keeps it, the activity log masks it, and the table and the cache hold it encrypted with the application's key.
-- **A new field needs no migration.** A field that the stored group lacks takes its default, in a nested struct too, and a stored value that the struct no longer declares stays for a release that is rolled back.
+- **A new field needs no migration.** A field that the stored group lacks takes its default, in a nested struct too, and a stored value that the struct doesn't declare stays for a release that is rolled back.
 - **A group for each tenant**, when the page's store is the tenant's. The application's group is every tenant's, so its page is for the application's own staff.
 
 The plugin adds a table and no component of its own, so it runs on every renderer.
 
 ## Releases
 
-A tag `vX.Y.Z` releases the crate and the Go module at that version, once `CHANGELOG.md` has a section of it, the manifest is at it and both build. The first one follows Halogen 0.5.0, which the crate requires.
+A tag `vX.Y.Z` releases the crate at that version and tags the Go module `go/vX.Y.Z`, once `CHANGELOG.md` has a section of it, the manifest is at it and both build.
 
 ## Reporting a vulnerability
 
