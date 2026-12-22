@@ -380,7 +380,7 @@ fn fixed_members<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<(String, Arc<Value>)>
     let icons = branding.icons();
     let locales = panel.localization.translator.offered();
     let fixed = schema::Panel {
-        path: panel.path.to_string(),
+        path: panel.url_prefix().to_owned(),
         brand_name: panel.brand().into(),
         brand_logo: branding.logo.as_deref().map(Into::into),
         dark_mode_brand_logo: branding.dark_mode_logo.as_deref().map(Into::into),
