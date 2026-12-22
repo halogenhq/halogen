@@ -258,6 +258,13 @@ func TestAReaderWhoLeavesTheListWhileTheExportRunsIsLeftOutOfIt(t *testing.T) {
 	if len(parts) != 1 || !strings.Contains(parts[0], "sponsor-0@guild.example") || strings.Contains(parts[0], "elsewhere") || strings.Contains(parts[0], "sponsor-1") {
 		t.Errorf("the range holds %q", parts)
 	}
+
+	notifications := notificationtest.New(client)
+	halogentest.RunBatchThen(t, ctx, batch)
+	client.Attempt(halogentest.QueuedExportFinish(t, fake, "subscribers")).AssertSucceeded()
+	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, tests.Staff(t, ctx, models.RoleAdmin), func(n schema.Notification) bool {
+		return n.Body != nil && strings.HasPrefix(*n.Body, "1 ")
+	})
 }
 
 func TestAnExportRefusesMoreReadersThanASelectionHolds(t *testing.T) {
