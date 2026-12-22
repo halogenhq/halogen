@@ -1644,8 +1644,9 @@ dependencies = [
 
 [[package]]
 name = "halogen"
-version = "0.6.0-dev.0"
-source = "git+https://github.com/halogenhq/halogen?rev=116443ddd29a8f9e68a499cc1476c68eadc43589#116443ddd29a8f9e68a499cc1476c68eadc43589"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8b79ff89285d0c55c720ded2a2c2db7cdbdbd4d774dea35975bb21f2e03b0423"
 dependencies = [
  "aide",
  "ammonia",
@@ -1692,8 +1693,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-macros"
-version = "0.6.0-dev.0"
-source = "git+https://github.com/halogenhq/halogen?rev=116443ddd29a8f9e68a499cc1476c68eadc43589#116443ddd29a8f9e68a499cc1476c68eadc43589"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "967cfb898fb4bffd56fa99acca932dc1818be9008701cff90f5c01ea8838b335"
 dependencies = [
  "darling",
  "halogen-schema",
@@ -1705,7 +1707,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-operations"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -1718,8 +1720,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-react"
-version = "0.6.0-dev.0"
-source = "git+https://github.com/halogenhq/halogen?rev=116443ddd29a8f9e68a499cc1476c68eadc43589#116443ddd29a8f9e68a499cc1476c68eadc43589"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8c2bd81e2d2ae939500a4396e2abc59236a0ecc3bef0e8adfccea8b5ce91f5e5"
 dependencies = [
  "halogen",
  "laravel-rust",
@@ -1727,8 +1730,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-schema"
-version = "0.6.0-dev.0"
-source = "git+https://github.com/halogenhq/halogen?rev=116443ddd29a8f9e68a499cc1476c68eadc43589#116443ddd29a8f9e68a499cc1476c68eadc43589"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "da170599311619111eeb317428f9535f9fa1d35eae965a791664269b6a14708a"
 dependencies = [
  "pluralizer",
  "serde",
@@ -4579,18 +4583,18 @@ dependencies = [
 
 [[package]]
 name = "spatie-laravel-package-tools"
-version = "0.1.9"
+version = "0.1.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b1139c5727e77cfca9958193f07263cde8f7a099cbda85f345ff2138bbbe3044"
+checksum = "877f33653bdccd70b2d278df93b9994a0e262b669a441114c1841c4e7774edcd"
 dependencies = [
  "laravel-rust",
 ]
 
 [[package]]
 name = "spatie-laravel-schedule-monitor"
-version = "0.1.7"
+version = "0.1.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b56d9983b19a777fda364a9880cec9c97d6fec9139b8382e4406efb2368cf33b"
+checksum = "ce12683e031df4d2239f950144c956da26d0c41924ede605884de84dc969694b"
 dependencies = [
  "cronexpr",
  "laravel-rust",
