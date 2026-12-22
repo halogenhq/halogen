@@ -59,6 +59,20 @@ describe('CommandPalette', () => {
         expect(screen.getByRole('option', { name: /Keyboard shortcuts/ })).toBeTruthy();
     });
 
+    it('offers the pages nested under another, which their parent names, and finds them by it', () => {
+        const categories = { label: 'Categories', url: '/admin/categories', activePattern: '/admin/categories*' };
+        const posts = { label: 'Posts', url: '/admin/posts', activePattern: '/admin/posts*', children: [categories] };
+        page({}, 1, { navigation: [{ items: [posts] }] });
+        palette();
+        expect(screen.getByRole('option', { name: /^Categories/ }).textContent).toBe('CategoriesPosts');
+    });
+
+    it('closes with a button on a phone', () => {
+        page();
+        palette();
+        expect(screen.getByRole('button', { name: 'Close', hidden: true }).className).toContain('sm:hidden');
+    });
+
     it('offers Create for each resource whose policy lets the user create, from any page', () => {
         const creatableResources = [
             { modelLabel: 'post', url: '/admin/posts/create' },
