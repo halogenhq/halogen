@@ -585,6 +585,17 @@ describe('PopupSearch', () => {
     });
 });
 
+describe('EmptyState', () => {
+    it('takes a compact size, a heading of its level and what follows its actions', () => {
+        render(
+            <EmptyState size="compact" titleAs="h3" title="No messages" actions={<a href="/new">Write one</a>} end="End" />,
+        );
+        const state = screen.getByRole('heading', { name: 'No messages', level: 3 }).closest('.empty-state')!;
+        expect(state.getAttribute('data-size')).toBe('compact');
+        expect(state.lastChild?.textContent).toBe('End');
+    });
+});
+
 describe('DescriptionList, EmptyState and StickyActionBar', () => {
     it('draw their parts', () => {
         render(
