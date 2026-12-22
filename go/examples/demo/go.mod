@@ -13,7 +13,7 @@ require (
 	github.com/halogenhq/halogen-tags/go v0.0.0-20261222142116-eb60abbebdf0
 	github.com/halogenhq/halogen-translatable/go v0.0.0-20261218030916-75a110872a16
 	github.com/pquerna/otp v1.5.0
-	github.com/reearth/ygo v1.60.0
+	github.com/reearth/ygo v1.62.1
 	github.com/spatie/laravel-backup-go v0.1.3
 	github.com/spatie/laravel-health-go v0.1.2
 	github.com/spatie/laravel-medialibrary-go v0.1.4
