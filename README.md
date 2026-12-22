@@ -7,7 +7,18 @@ A [Halogen](https://github.com/halogenhq/halogen) panel's translatable fields, c
 | [Laravel Rust](rust/README.md) | `halogen-translatable` |
 | [Laravel Go](go/README.md) | `github.com/halogenhq/halogen-translatable/go` |
 
-Neither package has a release yet. Each language's README has its installation from this repository, its settings, its compatibility and its tests.
+## Installation
+
+The plugin requires Halogen 0.6 on Laravel 0.5.
+
+```shell
+cargo add halogen-translatable
+go get github.com/halogenhq/halogen-translatable/go
+```
+
+Each language's README has its setup, its settings, its compatibility and its tests.
+
+## How it works
 
 Halogen draws the fields, the **Content language** switcher, the lists in a locale and the "no translation in" filter, so the plugin has no frontend of its own and runs on every renderer. It is the panel's translation driver: Halogen hands it each locale that a save changes, on a copy of the record, and asks it for a record's value in the shown locale. The panel names the content locales, since Spatie keeps no list of allowed locales.
 
@@ -15,7 +26,7 @@ Rust and Go differ where their frameworks do. A Go create sets the locales on th
 
 ## Releases
 
-A tag `vX.Y.Z` releases the crate and the Go module at that version, once `CHANGELOG.md` has a section of it, each manifest is at it and both build. The first one follows Halogen 0.5.0, which both require.
+A tag `vX.Y.Z` releases the crate at that version and tags the Go module `go/vX.Y.Z`, once `CHANGELOG.md` has a section of it, the manifest is at it and both build.
 
 ## Reporting a vulnerability
 
