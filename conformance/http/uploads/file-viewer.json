@@ -1,7 +1,7 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A viewer opens a meetup's deck over its page: the panel lists it by its checked type, under its speaker's name for it, and serves the PDF itself, without a session, to whoever holds its link. A link that the panel didn't write leads nowhere. A venue's photos open from its list.",
-    "persona": "viewer",
+    "description": "A moderator opens a meetup's deck over its page: the panel lists it by its checked type, under its speaker's name for it, and serves the PDF itself, without a session, to whoever holds its link. A link that the panel didn't write leads nowhere. A venue's photos open from its list.",
+    "persona": "moderator",
     "steps": [
         {
             "request": { "method": "GET", "path": "/admin/forge/meetups/1" },

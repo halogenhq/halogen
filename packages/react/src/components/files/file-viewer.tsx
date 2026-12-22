@@ -303,12 +303,15 @@ function ZoomedImage({ file, url, zoom, onZoom, onReady, onError }: MediaProps) 
     }, [zoom]);
     const scale = size && size.width / size.height;
     return (
-        // Left to right, as an image is, so that its scroll counts from the left.
+        // Left to right, as an image is, so that its scroll counts from the left. The buttons zoom for whoever can't click
+        // twice, and the focus is what lets the arrows scroll.
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
         <div
             ref={scroller}
             dir="ltr"
             role="group"
             aria-label={t('files.viewer.image', { zoom: zoom * 100 })}
+            // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
             tabIndex={zoom > 1 ? 0 : -1}
             className="flex size-full overflow-auto rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
             onDoubleClick={() => onZoom(zoom === 1 ? 2 : 1)}

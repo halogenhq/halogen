@@ -89,8 +89,13 @@ pub(crate) async fn file_details(
         ..FileDetails::default()
     };
     let disk = storage.disk()?;
-    let (size, viewed) = match disk.read_stream(path).await {
-        Ok(mut file) => (Some(file.metadata.size), viewed_as(&head_of(&mut file).await?)),
+    let read = async {
+        let mut file = disk.read_stream(path).await?;
+        let viewed = viewed_as(&head_of(&mut file).await?);
+        laravel::Result::Ok((file.metadata.size, viewed))
+    };
+    let (size, viewed) = match read.await {
+        Ok((size, viewed)) => (Some(size), viewed),
         Err(error) if error.is::<NotFound>() || error.is::<InvalidPath>() => return Ok(details),
         Err(error) => {
             laravel::report(error);

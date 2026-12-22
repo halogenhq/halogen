@@ -21,12 +21,12 @@ const PHOTO: &[u8] = include_bytes!("../../database/seeders/media/venues/hanoi-1
 
 async fn slides(app: &Application, meetup: &Meetup) -> laravel::Result<Value> {
     let forge = forge().await?;
-    let viewer = staff(Role::Viewer).await?;
+    let moderator = staff(Role::Moderator).await?;
     let view = app
         .halogen()
         .tenant(&forge)
         .show::<MeetupResource>(meetup.id)
-        .acting_as_past_challenge(&viewer)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen();
     Ok(view.prop("record").expect("the meetup")["slides"].clone())

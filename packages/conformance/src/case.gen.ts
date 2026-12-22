@@ -4,6 +4,7 @@ import type {
     BoardColumnRecords,
     ColumnSummaries,
     Dashboard,
+    FileDetailsByPath,
     FileUrls,
     FilterIndicator,
     Form,

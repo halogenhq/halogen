@@ -61,6 +61,6 @@ export function refreshDelay(expiresAt: number | undefined, refreshed: boolean):
 export const ZOOMS = [1, 1.5, 2, 3, 4] as const;
 
 export function zoomBy(zoom: number, step: 1 | -1): number {
-    const levels = step === 1 ? ZOOMS : ZOOMS.toReversed();
+    const levels = step === 1 ? ZOOMS : [...ZOOMS].reverse();
     return levels.find((level) => (level - zoom) * step > 0) ?? zoom;
 }

@@ -35,7 +35,7 @@ const reload = vi.spyOn(router, 'reload');
 function entry(files: FileDetails[], props: string[] | null = RECORD_FILES) {
     return (
         <FileProps value={props}>
-            <FileEntryContent component={{ component: 'FileEntry', name: 'files', label: 'Files' }} value={files} />
+            <FileEntryContent component={{ name: 'files', label: 'Files' }} value={files} />
         </FileProps>
     );
 }
@@ -82,6 +82,8 @@ describe('the file viewer', () => {
     });
 
     it('walks through the files with the arrows, whose place it says, and passes over one with no viewer', async () => {
+        // axe waits on the clock.
+        vi.useRealTimers();
         render(entry([photo, page, deck, talk]));
         const { dialog } = await open('doors.jpg');
         expect(within(dialog).getByRole('heading', { name: 'doors.jpg' })).toBeTruthy();
@@ -130,6 +132,7 @@ describe('the file viewer', () => {
             'noopener noreferrer',
         ]);
         fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+        await act(() => vi.advanceTimersByTimeAsync(1000));
         expect(document.activeElement).toBe(opener);
     });
 
