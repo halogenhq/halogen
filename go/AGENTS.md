@@ -76,4 +76,4 @@ A pull request runs The Forge on SQLite and PostgreSQL. The full round adds the 
 
 Load `writing-halogen-go-packages` for work in the module: the panel, its stack, accounts, resources, builders, renderer and test kit.
 
-`.agents/skills` copies the skills of `laravel/go`'s `0.x` at `595768d0fcb69bfdf842e04bc1d3ebd6c31f3297`: `writing-laravel-go-apps`, `testing-laravel-go-apps`, `upgrading-laravel-go`, `database-and-models`, `validation-and-input`, `auth-and-authorization`, `inertia-frontend` and `queues-and-workflows`.
+`.agents/skills` copies the skills of `laravel/go`'s `0.x` at `a6a3e56804f5d859f2eaf0624b358808994db7b8`: `writing-laravel-go-apps`, `testing-laravel-go-apps`, `upgrading-laravel-go`, `ai-sdk`, `database-and-models`, `validation-and-input`, `auth-and-authorization`, `inertia-frontend` and `queues-and-workflows`.

@@ -61,4 +61,4 @@ A pull request runs The Forge on PostgreSQL. The full round adds the other engin
 
 Load `writing-halogen-rust-packages` for work in `halogen` and `halogen-react`: provider, renderer, routes, middleware, Inertia, assets and accounts.
 
-`.agents/skills` copies the skills of `laravel/rust`'s `0.x` at `4b1b44a5a5912b26feeeeb3a190e9ad5b4896537`: `writing-laravel-rust-apps`, `testing-laravel-rust-apps`, `upgrading-laravel-rust`, `ai-sdk`, `database-and-models`, `validation-and-input`, `auth-and-authorization`, `inertia-frontend` and `queues-and-workflows`.
+`.agents/skills` copies the skills of `laravel/rust`'s `0.x` at `8b885b91778d23800fe3cc73508d0e48315ad3b5`: `writing-laravel-rust-apps`, `testing-laravel-rust-apps`, `upgrading-laravel-rust`, `ai-sdk`, `database-and-models`, `validation-and-input`, `auth-and-authorization`, `inertia-frontend` and `queues-and-workflows`.
