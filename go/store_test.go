@@ -101,7 +101,8 @@ func TestAStoreResourceRefusesPagesAndActionsThatItsStoreCantServe(t *testing.T)
 	message := boot(t, halogen.NewPanel("admin", everyone).Resources(halogen.NewStoreResource[clipping, user](listedClippings{}, func(c *clipping) *string { return &c.Name }).
 		Policy(halogen.Policy[clipping, user]{ViewAny: func() auth.Ability[user] { return everyone() }, Create: func() auth.Ability[user] { return everyone() }, Update: func(*clipping) auth.Ability[user] { return everyone() }, Delete: func(*clipping) auth.Ability[user] { return everyone() }}).
 		Form(func(c *clipping) *form.Form { return form.New(form.NewTextInput(&c.Note)) }).
-		Table(func(c *clipping) *table.Table { return table.New(table.NewTextColumn(&c.Note).Sortable()) })))
+		Table(func(c *clipping) *table.Table { return table.New(table.NewTextColumn(&c.Note).Sortable()) }).
+		RecordActions(action.NewDeleteAction())))
 	for _, want := range []string{
 		"it has a View page, which its store halogen_test.listedClippings can't serve: the store has no Find method, of StoreFinder. Implement it, or leave the page out with WithoutViewPage",
 		"it has a Create page, which its store halogen_test.listedClippings can't serve: the store has no Create method, of StoreCreator. Implement it, or leave the page out with WithoutCreatePage",
@@ -803,7 +804,7 @@ func TestAStoreResourcesPolicyNeedsTheAbilitiesOfItsPagesAndActionsAlone(t *test
 	if err := hooks(listing(halogen.Policy[clipping, staffer]{ViewAny: all, View: each}).RecordActions(action.NewViewAction())).Boot(); err != nil {
 		t.Errorf("a store resource without a create or an edit page refuses a policy without Create and Update: %v", err)
 	}
-	err := hooks(listing(halogen.Policy[clipping, staffer]{ViewAny: all})).Boot()
+	err := hooks(listing(halogen.Policy[clipping, staffer]{ViewAny: all}).RecordActions(action.NewDeleteAction())).Boot()
 	if want := "its policy leaves out Update and Delete"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("a View page without View and a Delete action without Delete boot: %v", err)
 	}
