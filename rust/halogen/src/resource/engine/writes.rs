@@ -21,13 +21,13 @@ use crate::events::{FieldChange, MASKED, RecordCreated, RecordUpdated};
 use crate::form::input::FormInput;
 use crate::form::spec::FormSpec;
 use crate::form::translatable::Translating;
-use crate::form::{FieldAccess, ItemKeys, Operation, StoredFiles};
+use crate::form::{FieldAccess, ItemKeys, Operation, StoredFiles, with_attribute, word};
 use crate::http::precognition::Precognition;
 use crate::macro_support::{boxed, dispatch_write, pinned};
 use crate::model_database::{is_null, transaction_on};
 use crate::resource::writes::{SaveTransactions, takes_files};
 use crate::resource::{BoxFuture, ErasedRecord, Preview, SavedRecord, Update, Write, WriteKind, version_token};
-use crate::table::option_text;
+use crate::table::{is_backwards, option_text};
 use crate::trace::Trace;
 use crate::{Notification, RecordAbility, schema};
 
@@ -743,6 +743,27 @@ async fn update_or_preview(
         {
             let from = edit.record.attribute(&record, column)?;
             board.access(&record, from, to, engine.viewer().user())?.authorize()?;
+        }
+        if let WriteKind::Cell(column) = &write.kind
+            && let Some((start, end)) = engine.table().calendar.and_then(|calendar| calendar.span_of(column))
+        {
+            // The form's own rules read the values of the request alone, and a resize sends no start.
+            let moment = |name: &str| match write.values.get(name) {
+                Some(value) => Ok(value.clone()),
+                None => edit.record.attribute(&record, name),
+            };
+            if let (Some(from), Some(until)) = (moment(start)?.as_str(), moment(end)?.as_str())
+                && is_backwards(from, until)
+            {
+                let label = |name: &str| {
+                    let field = edit.form.fields().find(|field| field.name() == name);
+                    field.map_or_else(|| name.to_owned(), |field| field.label().to_lowercase())
+                };
+                let message = with_attribute(&word("validation.after_or_equal").await, &label(end));
+                let mut errors = InvalidInput::new();
+                errors.add(end, message.replace(":date", &label(start)));
+                return Err(errors.into());
+            }
         }
         let stored = edit.stored_values(&record).await?;
         let validated = validate(

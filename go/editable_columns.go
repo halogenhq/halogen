@@ -118,7 +118,7 @@ func (pg *resourcePages) labelCells(r *web.Request, records schema.Records) erro
 }
 
 func hasEditableCells(table schema.Table) bool {
-	if table.Board != nil {
+	if table.Board != nil || table.Calendar != nil && table.Calendar.WithoutMoves == nil {
 		return true
 	}
 	for _, column := range table.Columns {

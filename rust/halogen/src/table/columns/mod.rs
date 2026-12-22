@@ -63,6 +63,22 @@ pub(crate) fn editable_problems(name: &str, table: &schema::Table, fields: &[&Fi
             )),
         }
     });
+    let calendar = table
+        .calendar
+        .iter()
+        .filter(|calendar| !calendar.without_moves)
+        .flat_map(|calendar| std::iter::once(&calendar.start).chain(&calendar.end))
+        .filter(|column| {
+            !fields
+                .iter()
+                .any(|field| field.name() == **column && field.is_writable_on(Operation::Edit))
+        })
+        .map(|column| {
+            format!(
+                "{name}'s calendar writes `{column}` through the form's field of its name, which the form must have \
+                 and its edit page write: add the field, or keep the records at their time with `without_moves()`"
+            )
+        });
     table
         .columns
         .iter()
@@ -88,6 +104,7 @@ pub(crate) fn editable_problems(name: &str, table: &schema::Table, fields: &[&Fi
             }
         })
         .chain(board)
+        .chain(calendar)
         .collect()
 }
 

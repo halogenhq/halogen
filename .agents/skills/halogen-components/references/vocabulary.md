@@ -62,6 +62,9 @@ Retire `edition`. A Rust reader takes it for the `edition` of `Cargo.toml`, and 
 | filter | A table control that narrows the matching records | scope, condition |
 | tab | A preset restriction of the table's records, with its badge | view, filter |
 | saved view | A list query and column layout a user keeps under a name | preset, tab |
+| layout | How a list draws its records: rows, cards, a board or a calendar | view, mode, display |
+| board | A layout with a column of cards for each value of an enum or each related record | kanban, pipeline |
+| calendar | A layout that places records on the days and hours they take | schedule, timeline |
 | lens | Another list at `{resource}/lenses/{lens}` with its own table and query | view, report, segment |
 | summary | A column's result over a page, a group or the whole list, also shown under cards and in a table widget's footer | footer row, subtotal |
 | icon counts | The number of records for each value an icon column draws, beside the total count | icon badges, icon totals |

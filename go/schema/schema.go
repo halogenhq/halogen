@@ -1554,6 +1554,28 @@ type BoardColumn struct {
 	Value string `json:"value"`
 }
 
+// Calendar is a layout that shows a table's records on a calendar, from the moment that a column of
+// theirs holds. A record that the user moves writes its columns through
+// `PATCH {panel}/{resource}/{key}/columns/{start}`, with its new end beside the `value`, and one that
+// they resize through `PATCH {panel}/{resource}/{key}/columns/{end}`.
+type Calendar struct {
+	// DefaultView is the view that opens when the query names none, the month unless set.
+	DefaultView CalendarView `json:"defaultView,omitzero"`
+	// End is the model's column that holds when a record ends, which may be null: the moment itself,
+	// or the last day for a column of dates.
+	End string `json:"end,omitzero"`
+	// Start is the model's column that holds when a record starts, whose value each record carries.
+	Start string `json:"start"`
+	// Title is the model's column that names a record, in place of the resource's record title.
+	Title string `json:"title,omitzero"`
+	// WithoutMoves is whether the records keep their place.
+	WithoutMoves *bool `json:"withoutMoves,omitzero"`
+	// WithoutTime is whether the columns hold dates, which take whole days.
+	WithoutTime *bool `json:"withoutTime,omitzero"`
+	// WithoutTimezone is whether the columns hold wall times, which no time zone shifts.
+	WithoutTimezone *bool `json:"withoutTimezone,omitzero"`
+}
+
 // Table is the list page of a resource.
 type Table struct {
 	// AllPaginationPageOption is whether the per-page selector offers "All", the page size of
@@ -1561,6 +1583,8 @@ type Table struct {
 	AllPaginationPageOption *bool `json:"allPaginationPageOption,omitzero"`
 	// Board is the board that the list offers beside its rows, which `?layout=board` shows.
 	Board *Board `json:"board,omitzero"`
+	// Calendar is the calendar that the list offers beside its rows, which `?layout=calendar` shows.
+	Calendar *Calendar `json:"calendar,omitzero"`
 	// ClientSide is whether the browser sorts and searches the records, which the list receives all at
 	// once, up to `maxSelectableRecords`, while its filters and tabs still ask the server. The browser
 	// sums up the records that its search leaves: all of them when the list holds every match, else

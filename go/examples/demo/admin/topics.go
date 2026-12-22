@@ -15,7 +15,7 @@ func topics() *tags.Tags[models.Meetup] {
 	return tags.OfType[models.Meetup]("topic").CreatesTagsFor(policies.CreateTopics)
 }
 
-// topicsPlugin is the Topics page at the Events desk, after the calendar,
+// topicsPlugin is the Topics page at the Events desk, after the venues,
 // over one set of topics that both titles share, as they share the meetups.
 // A deleted meetup's topics come off it.
 func topicsPlugin() *tags.Plugin[models.User] {

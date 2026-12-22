@@ -562,6 +562,8 @@ type Table struct {
 	Editable map[string]Editable
 	// Board, when set, lays the list out in columns by the value of one of its columns.
 	Board *Board
+	// Calendar, when set, lays the list out on the days of a calendar.
+	Calendar *Calendar
 	// Reorder, when set, is the column that keeps the order that the user
 	// puts the records in.
 	Reorder *Reorder
@@ -773,6 +775,7 @@ func (t *Table) ForClient(ctx context.Context, without *KeptOut) (*Table, []stri
 	if t.Board != nil && out(t.Board.Column) {
 		narrowed.Board = nil
 	}
+	narrowed.Calendar = t.Calendar.Without(out)
 	narrowed.Summaries = maps.Clone(t.Summaries)
 	for _, name := range withheld {
 		delete(narrowed.Editable, name)
@@ -869,6 +872,7 @@ func (w Withheld) Table(declared schema.Table) schema.Table {
 	if declared.Board != nil && !shown(declared.Board.Column) {
 		declared.Board = nil
 	}
+	declared.Calendar = ShownCalendar(declared.Calendar, func(name string) bool { return !shown(name) })
 	if w.Unsearchable {
 		declared.Searchable, declared.SearchLabels = nil, nil
 	}
@@ -991,6 +995,9 @@ type Editable struct {
 	Options        []string
 	Clears         bool
 	Disabled       func(record any) bool
+	// End is the column that a move on the calendar writes beside this one,
+	// "" for none.
+	End string
 	// Label is the column's header, or Message its catalog's label in a
 	// request's locale.
 	Label   string

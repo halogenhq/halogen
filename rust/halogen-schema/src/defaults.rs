@@ -173,6 +173,7 @@ fn checked() -> Vec<Checked> {
         Breadcrumb,
         Builder,
         BuilderBlock,
+        Calendar,
         Callout,
         CellState,
         Chart,

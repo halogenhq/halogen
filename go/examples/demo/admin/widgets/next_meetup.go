@@ -27,7 +27,7 @@ type NextMeetupData struct {
 	Venue *string `json:"venue"`
 	// Location is the venue's place on the map.
 	Location *models.Location `json:"location"`
-	// CalendarURL is the calendar of the meetup's month.
+	// CalendarURL is the meetups' calendar at its month.
 	CalendarURL *string `json:"calendarUrl"`
 	// Words are the card's words in the reader's language.
 	Words NextMeetupWords `json:"words"`
@@ -57,10 +57,10 @@ func wordsOf(ctx context.Context) NextMeetupWords {
 func (NextMeetupData) Component() string { return "NextMeetup" }
 
 // NextMeetup is the next meetup, with its venue's place on the map and a
-// link to the Calendar's month.
+// link to its month on the meetups' calendar.
 type NextMeetup struct {
-	// Calendar returns the URL of the Calendar page in the request's panel.
-	Calendar func(ctx context.Context) (string, error)
+	// Meetups returns the URL of the meetups' list in the request's panel.
+	Meetups func(ctx context.Context) (string, error)
 }
 
 // Heading titles the card, also while no meetup is planned.
@@ -82,11 +82,11 @@ func (w NextMeetup) Content(ctx context.Context, _ *widgets.Context[models.User,
 	if err != nil {
 		return nil, err
 	}
-	calendar, err := w.Calendar(ctx)
+	meetups, err := w.Meetups(ctx)
 	if err != nil {
 		return nil, err
 	}
-	month := calendar + "?month=" + meetup.StartsAt.In(i18n.Timezone(ctx)).Format("2006-01")
+	month := meetups + "?layout=calendar&date=" + meetup.StartsAt.In(i18n.Timezone(ctx)).Format(time.DateOnly)
 	starts := meetup.StartsAt.Format(time.RFC3339)
 	data := NextMeetupData{Title: &meetup.Title, StartsAt: &starts, CalendarURL: &month, Words: wordsOf(ctx)}
 	if meetup.Venue != nil {

@@ -22,7 +22,7 @@ use crate::resource::engine::query::ModelQuery;
 use crate::resource::engine::viewer::ErasedUser;
 use crate::resource::{ErasedRecord, RecordOptions, TableQuery};
 use crate::schema;
-use crate::schema::props::SortLevel;
+use crate::schema::props::{ListLayout, SortLevel};
 
 impl TableSpec {
     pub(crate) fn shown_columns(&self) -> impl Iterator<Item = &Arc<dyn ColumnSpec>> {
@@ -82,10 +82,14 @@ impl TableSpec {
         self.shown_columns().map(|column| column.column())
     }
 
-    /// Whether a column's cells write the record, as a `ToggleColumn`'s do, or a card's move does, so
-    /// that each row carries its version, which the write sends.
+    /// Whether a column's cells write the record, as a `ToggleColumn`'s do, or a move on its board or its
+    /// calendar does, so that each row carries its version, which the write sends.
     pub fn has_editable_columns(&self) -> bool {
-        self.shown_board().is_some() || self.iter_columns().any(Column::is_editable)
+        self.shown_board().is_some()
+            || self
+                .shown_calendar()
+                .is_some_and(|calendar| calendar.written().next().is_some())
+            || self.iter_columns().any(Column::is_editable)
     }
 
     /// Whether the table withholds the model column `name`: whether a column of it is hidden, or
@@ -931,6 +935,7 @@ impl TableQuery {
     /// - filtered by the filters' defaults when the query string sets none of the table's filters,
     ///   as when the list first opens. A list whose filters the user cleared sends an empty
     ///   `filter[]`, which sets none;
+    /// - on its calendar's default view and today, when the calendar's query names neither;
     /// - in the request's content locale, for a table with translatable columns.
     pub fn apply_defaults(mut self, table: &schema::Table, query_string: &str) -> Self {
         self.locale = table.locales.as_ref().and_then(|_| crate::form::translatable::shown());
@@ -991,6 +996,11 @@ impl TableQuery {
             self.group = None;
             self.page = None;
             self.cursor = None;
+        }
+        if self.layout == Some(ListLayout::Calendar)
+            && let Some(calendar) = &table.calendar
+        {
+            super::calendar::shown(&mut self, calendar);
         }
         self
     }

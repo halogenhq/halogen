@@ -50,6 +50,7 @@ fn only_choosing(table: &mut schema::Table) {
     without_actions(table);
     table.filters.retain(|filter| filter.component != "TrashedFilter");
     table.board = None;
+    table.calendar = None;
     table.groups.clear();
     table.default_group = None;
     table.expansion = None;

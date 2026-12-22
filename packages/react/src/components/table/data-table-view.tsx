@@ -1,7 +1,7 @@
 import { defaultLayout, type Column, type ListLayout, type SortLevel, type Table } from '@halogenhq/core';
 import { defersFilters } from '@halogenhq/core/filters';
 import { defaultLevels, levelParam, sortChoices } from '@halogenhq/core/table';
-import { KanbanIcon, Rows3Icon } from 'lucide-react';
+import { CalendarDaysIcon, KanbanIcon, Rows3Icon } from 'lucide-react';
 import { useId, type ComponentProps } from 'react';
 import { ColumnManager } from '@/components/table/column-manager';
 import { FiltersForm, type FiltersProps } from '@/components/filters/table-filters';
@@ -43,7 +43,7 @@ type Props = {
 export function DataTableView(props: Props) {
     const t = useTranslator();
     const { table } = props;
-    const sortable = props.columns.some((column) => column.sortable);
+    const sortable = props.layout !== 'calendar' && props.columns.some((column) => column.sortable);
     return (
         <div className="flex flex-col gap-4">
             <PopoverTitle className="text-section-title">{t('table.view')}</PopoverTitle>
@@ -119,6 +119,12 @@ function LayoutChoice({ table, layout, onLayout }: Props) {
                     <ToggleGroupItem value="board" className="flex-1">
                         <KanbanIcon aria-hidden="true" />
                         {t('table.list_layout.board')}
+                    </ToggleGroupItem>
+                )}
+                {table.calendar && (
+                    <ToggleGroupItem value="calendar" className="flex-1">
+                        <CalendarDaysIcon aria-hidden="true" />
+                        {t('table.list_layout.calendar')}
                     </ToggleGroupItem>
                 )}
             </ToggleGroup>

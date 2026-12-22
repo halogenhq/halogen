@@ -44,6 +44,12 @@ pub fn table_problems(
             "{owner} can't show a board: a resource's list and its lenses offer one. Remove `board(..)`"
         ));
     }
+    if is_manager && table.calendar.is_some() {
+        problems.push(format!(
+            "{owner} can't show a calendar: a resource's list, its lenses and a `CalendarWidget` offer one. Remove \
+             `calendar(..)`"
+        ));
+    }
     if !is_manager {
         for column in table.iter_columns().filter(|column| column.join_row_type().is_some()) {
             problems.push(format!(

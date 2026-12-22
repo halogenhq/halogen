@@ -3,6 +3,27 @@
     "title": "Halogen contract v1, query",
     "description": "A table's state in its query string, as the brackets read it, and its query as the page's props carry it, with the saved views that keep it.",
     "$defs": {
+        "CalendarView": {
+            "description": "What a calendar shows around its date.",
+            "oneOf": [
+                {
+                    "const": "month",
+                    "description": "The date's month, in whole weeks."
+                },
+                {
+                    "const": "week",
+                    "description": "The date's week."
+                },
+                {
+                    "const": "day",
+                    "description": "The date alone."
+                },
+                {
+                    "const": "agenda",
+                    "description": "The date's month as a list, by day."
+                }
+            ]
+        },
         "FilterParam": {
             "description": "A filter's value in the query string, in one of three forms: one value, `filter[name]=v`; a list, `filter[name][]=a&filter[name][]=b`; or fields by key, `filter[name][field]=v`, which a filter's form sends, nested at most sixteen deep. A filter takes at most 1000 values.",
             "anyOf": [
@@ -61,6 +82,10 @@
                 {
                     "const": "board",
                     "description": "The columns of the table's `board`."
+                },
+                {
+                    "const": "calendar",
+                    "description": "The table's `calendar`."
                 }
             ]
         },
@@ -313,12 +338,21 @@
             "additionalProperties": false,
             "description": "A table's search, sort, group, filters, tab and page, as its query string sets them.",
             "properties": {
+                "calendar": {
+                    "$ref": "#/$defs/CalendarView",
+                    "description": "What the calendar shows, `?calendar=week`, or else its default view. The other layouts have none."
+                },
                 "cursor": {
                     "description": "The page of a cursor-paginated table, `?cursor=..`.",
                     "type": [
                         "string",
                         "null"
                     ]
+                },
+                "date": {
+                    "description": "The date that the calendar shows, `?date=2026-12-24`, or else today in the panel's time zone. The other layouts have none.",
+                    "format": "date",
+                    "type": "string"
                 },
                 "filters": {
                     "additionalProperties": {
@@ -340,7 +374,7 @@
                 },
                 "layout": {
                     "$ref": "#/$defs/ListLayout",
-                    "description": "The layout in place of the rows, `?layout=board`, which the table must offer."
+                    "description": "The layout in place of the rows, `?layout=board` or `?layout=calendar`, which the table must offer."
                 },
                 "limits": {
                     "additionalProperties": {
@@ -474,6 +508,14 @@
                         "pattern": "^[0-9]+$"
                     },
                     "description": "How many records each column of the board shows, by its value, at most the table's `maxSelectableRecords`."
+                },
+                "calendar": {
+                    "$ref": "#/$defs/CalendarView"
+                },
+                "date": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "The date that the calendar shows. The list holds the records that the view around it may show: those of its month and a week on each side for `month`, of the six days before and after for `week`, of the day for `day` and of its month for `agenda`, at most the table's `maxSelectableRecords`."
                 },
                 "filter": {
                     "anyOf": [

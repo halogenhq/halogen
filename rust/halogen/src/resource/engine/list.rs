@@ -11,7 +11,7 @@ use super::finders::find;
 use super::model::ModelFacts;
 use super::options::{choosable, labelled};
 use super::order::{RelatedTrash, Sort};
-use super::pages::{Listing, NumberedPage};
+use super::pages::{Listing, NumberedPage, counts};
 use super::query::ModelQuery;
 use super::records::Records;
 use super::search::{filtered, trashed_scope, with_keys};
@@ -157,6 +157,10 @@ pub(super) async fn model_page(
             let (records, page, columns) = board::read(table, query, board, lanes, &listing).await?;
             (records, Page::Numbered(page), Some(columns))
         }
+        None if table.calendar_of(query).is_some() && narrowing.lays_out() => {
+            let (records, page) = calendar_page(table, &listing).await?;
+            (records, Page::Numbered(page), None)
+        }
         None => {
             let (records, page) = read_page(engine.slug(), table, query, narrowing, &listing).await?;
             (records, page, None)
@@ -240,6 +244,21 @@ pub(super) fn client_query(table: &TableSpec, query: TableQuery) -> TableQuery {
         search_columns: BTreeMap::new(),
         ..query
     }
+}
+
+// The records of the calendar's days, as many as a selection may hold, on one page of as many as there are.
+async fn calendar_page(table: &TableSpec, listing: &Listing<'_>) -> laravel::Result<(Records, Paginator<()>)> {
+    let most = table.selection_limit();
+    let records = listing.first(None, most).await?;
+    let read = records.len() as u64;
+    let total = if read < most {
+        read
+    } else {
+        let counted = counts(listing.model, vec![listing.matching.clone()], table.counts_up_to()).await?;
+        counted.into_iter().sum::<u64>().max(read)
+    };
+    let items = vec![(); records.len()];
+    Ok((records, Paginator::new(items, total, total.max(1), 1)))
 }
 
 async fn read_page(
@@ -354,6 +373,9 @@ fn row_attributes(
                 .iter_columns()
                 .any(|column| column.name() == name || (column.description() == Some(name) && !table.is_withheld(name)))
             || table.shown_board().is_some_and(|board| board.column() == name)
+            || table
+                .shown_calendar()
+                .is_some_and(|calendar| calendar.columns().any(|column| column == name))
     };
     names.iter().copied().filter(|name| is_shown(name)).collect()
 }

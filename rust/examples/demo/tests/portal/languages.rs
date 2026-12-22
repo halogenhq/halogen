@@ -82,11 +82,6 @@ async fn the_portals_labels_and_titles_follow_the_writers_language(app: Applicat
         .equals("resource.pluralModelLabel", "bài viết")
         .equals("resource.navigationLabel", "Bài của tôi");
     assert_eq!(items(&drafts), [json!("Bài của tôi"), json!("Gặp mặt")]);
-    app.get("/write/forge/calendar")
-        .acting_as(&writer)
-        .await
-        .assert_halogen()
-        .equals("title", "Lịch gặp mặt");
 
     User::query()
         .filter(User::id.eq(writer.id))
@@ -100,18 +95,5 @@ async fn the_portals_labels_and_titles_follow_the_writers_language(app: Applicat
         .equals("resource.pluralModelLabel", "posts")
         .equals("resource.navigationLabel", "My posts");
     assert_eq!(items(&drafts), [json!("My posts"), json!("Meetups")]);
-    app.get("/write/forge/calendar")
-        .acting_as(&writer)
-        .await
-        .assert_halogen()
-        .equals("title", "Meetup calendar");
-
-    // The staff's panel shows the page under its own title.
-    let editor = staff(Role::Editor).await?;
-    app.get("/admin/forge/calendar")
-        .acting_as_past_challenge(&editor)
-        .await
-        .assert_halogen()
-        .equals("title", "Calendar");
     Ok(())
 }

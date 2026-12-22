@@ -51,9 +51,9 @@ const Path = "/write"
 // back there. A writer works under each publication they write for and
 // starts on their drafts, as /write/forge/drafts, and a freelance writer
 // whom no editor added to one yet reads that they wait for an editor. The
-// portal's few pages fit in a row of the top bar, with the staff's Calendar
-// in the portal's words, whose meetups writers pitch around. A writer's AI
-// client reads their drafts through the portal's MCP server, with a token
+// portal's few pages fit in a row of the top bar, with the community's
+// meetups, which writers pitch around. A writer's AI
+// client reads their drafts and the meetups through the portal's MCP server, with a token
 // from their portal profile that the newsroom refuses.
 func Panel() *halogen.Panel[models.User] {
 	renderer := react.New()
@@ -93,19 +93,13 @@ func Panel() *halogen.Panel[models.User] {
 		AuthMiddleware(middleware.CacheHeaders{Private: true, NoStore: true}).
 		DatabaseTransactions().
 		// A writer who lets an AI client such as Claude Code read their
-		// drafts, and nothing else of the magazine, connects it to the
+		// drafts and the meetups, and nothing else of the magazine, connects it to the
 		// portal's MCP server with a token from their portal profile. The
 		// tokens share the newsroom's table, and each panel accepts its own
 		// alone: a staff writer keeps one for each.
 		AccessTokens(admin.AccessTokens).
 		MCP(mcp.New()).
-		Resources(drafts).
-		CustomPages(halogen.NewCustomPage(admin.CalendarPage{}).
-			Title(Words.Label(PortalMeetupCalendar)).
-			NavigationLabel(Words.Label(PortalMeetups)).
-			NavigationIcon(schema.IconCalendar).
-			NavigationBadgeFunc(admin.WeekBadge(Words.Label(PortalMeetupsThisWeek)))).
-		AssetModules(halogen.NewAssetModule(renderer, "/build/halogen-extensions/extensions.js").Pages("Calendar")).
+		Resources(drafts, Meetups()).
 		Theme("/build/halogen/theme.css").
 		ThemePreset(forge.Theme())
 }

@@ -1,8 +1,8 @@
 // How the renderer's bundle reaches the browser on the posts list and the post form: every script and the stylesheet
 // arrive compressed and `immutable`, the locale's messages included, each the same file in every encoding. Then the
-// Calendar, the demo's asset module's page: the entry and each shared module load once, at their content hashes, no
-// chunk imports them, and the module's registry is the panel's own. On React, the module's imports resolve to the
-// panel's own React and Inertia router. It changes nothing on the server.
+// venue form, whose map picker the demo's asset module registers: the entry and each shared module load once, at their
+// content hashes, no chunk imports them, and the module's registry is the panel's own. On React, the module's imports
+// resolve to the panel's own React and Inertia router. It changes nothing on the server.
 import type { Page, Response } from '@playwright/test';
 
 import { expect, openDashboard, staff, test } from './support';
@@ -35,13 +35,13 @@ async function expectCompressedAndImmutable(responses: Response[]): Promise<void
     }
 }
 
-// The Calendar opens once the dashboard's components have loaded, so that only its own document counts.
-async function calendarScripts(page: Page, renderer: string): Promise<URL[]> {
+// The form opens once the dashboard's components have loaded, so that only its own document counts.
+async function venueScripts(page: Page, renderer: string): Promise<URL[]> {
     await openDashboard(page);
     await page.waitForLoadState('networkidle');
     const responses = bundle(page, renderer);
-    await page.goto('/admin/forge/calendar');
-    await page.getByRole('table', { name: /^Posts and meetups in / }).waitFor();
+    await page.goto('/admin/forge/venues/create');
+    await page.locator('.leaflet-container').waitFor();
     await page.waitForLoadState('networkidle');
     return responses.map((response) => new URL(response.url())).filter((url) => url.pathname.endsWith('.js'));
 }
@@ -84,7 +84,7 @@ test("the bundle's delivery", async ({ page, renderer }) => {
 });
 
 test("the host's asset module shares the panel's modules and registry", async ({ page, renderer }) => {
-    const scripts = await calendarScripts(page, renderer);
+    const scripts = await venueScripts(page, renderer);
 
     // The entry and each module of the import map load once, at their content hashes, and no chunk imports one of
     // them, which would load a second instance of it at the URL without its hash.
@@ -108,19 +108,19 @@ test("the host's asset module shares the panel's modules and registry", async ({
         ).not.toMatch(/["'](?:\.{1,2}\/)+(?:app|runtime\/[\w-]+)\.js["']/);
     }
 
-    // `@halogenhq/core/registry` resolves to the registry where the asset module registered the Calendar.
+    // `@halogenhq/core/registry` resolves to the registry where the asset module registered the map picker.
     const registered = await page.evaluate(async () => {
         const specifier = '@halogenhq/core/registry';
         const registry = await import(specifier);
         try {
-            registry.registerHalogenPage('Calendar', () => Promise.resolve({ default: () => null }));
+            registry.registerHalogenComponent('MapPicker', () => Promise.resolve({ default: () => null }));
             return '';
         } catch (error) {
             return String(error);
         }
     });
     expect(registered, "the host's registry is the one where the asset module registered").toContain(
-        'Another module already registered Calendar',
+        'Another module already registered MapPicker',
     );
 });
 
@@ -140,16 +140,11 @@ test("the host's asset module shares the panel's React and router", { tag: '@rea
             },
         });
     });
-    const scripts = await calendarScripts(page, renderer);
+    const scripts = await venueScripts(page, renderer);
     expect(
         entries(scripts, renderer).map((url) => url.pathname),
-        "the Calendar's imports load the import map's modules",
-    ).toEqual(
-        expect.arrayContaining([
-            `/vendor/halogen-${renderer}/runtime/react.js`,
-            `/vendor/halogen-${renderer}/runtime/inertia-react.js`,
-        ]),
-    );
+        "the module's imports load the import map's modules",
+    ).toContain(`/vendor/halogen-${renderer}/runtime/react.js`);
 
     // `react` and `@inertiajs/react` resolve to the panel's own instances: the React that the panel's one React DOM
     // renders with, and the router of its visits.

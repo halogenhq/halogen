@@ -16,6 +16,7 @@ import {
     searchParams,
     withoutLimits,
     withoutNamespace,
+    withoutPlace,
     type ListParams,
 } from './table-query';
 import { sortLevels } from './table-sort';
@@ -218,7 +219,7 @@ export function createListSession(initial: ListSessionOptions): ListSession {
         sort: (sort) =>
             inBrowser() ? showQuery({ sort }, { sort: sortLevels(sort) }) : visit({ sort, page: undefined }),
         group: (group) => visit({ [GROUP]: groupParam(options.resource.table, group), page: undefined }),
-        showLayout: (layout) => visit({ layout, page: undefined, ...withoutLimits(options.query) }),
+        showLayout: (layout) => visit({ layout, page: undefined, ...withoutPlace(options.query) }),
         showTab: (tab) => visit({ tab, page: undefined }),
         showLocale: (locale) => visit({ locale, page: undefined }),
         filter,

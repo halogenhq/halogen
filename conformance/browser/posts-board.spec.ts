@@ -2,7 +2,7 @@
 // and a contributor hands their draft to review from the keyboard. A move that the board's rule refuses puts the card
 // back and says why. Each scenario puts its post back in the stage that the seed gave it.
 import type { Locator, Page } from '@playwright/test';
-import { fill, recordWords, words } from './backend';
+import { fill, recordWords, words } from './forge';
 import { audit, expect, staff, test, toast } from './support';
 
 const BOARD = '/admin/forge/posts?layout=board';
@@ -40,23 +40,23 @@ test.describe('the desk', () => {
 
         const pitches = stage(page, 'Pitch');
         const drafts = stage(page, 'Draft');
-        await expect(total(pitches)).toHaveText('7');
-        await expect(total(drafts)).toHaveText('8');
+        await expect(total(pitches)).toBeVisible();
+        const [pitched, drafted] = [Number(await total(pitches).innerText()), Number(await total(drafts).innerText())];
         const title = 'The case for TypeScript 6';
 
         let saved = written(page);
         await drag(page, card(pitches, title), drafts);
         await saved;
         await expect(card(drafts, title)).toBeVisible();
-        await expect(total(drafts)).toHaveText('9');
+        await expect(total(drafts)).toHaveText(String(drafted + 1));
         await page.reload();
         await expect(card(drafts, title)).toBeVisible();
-        await expect(total(pitches)).toHaveText('6');
+        await expect(total(pitches)).toHaveText(String(pitched - 1));
 
         saved = written(page);
         await drag(page, card(drafts, title), pitches);
         await saved;
-        await expect(total(pitches)).toHaveText('7');
+        await expect(total(pitches)).toHaveText(String(pitched));
         await audit(page, "the posts' board");
     });
 

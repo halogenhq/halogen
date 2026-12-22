@@ -34,6 +34,14 @@ func (r *resource) editableColumn(ctx context.Context, name string) (bind.Editab
 	if board := table.list.Board; !ok && board != nil && board.Column == name {
 		column, ok = board.Editable, true
 	}
+	if calendar := table.list.Calendar; calendar != nil {
+		if moved, moves := calendar.Editable[name]; moves && !ok {
+			column, ok = moved, true
+		}
+		if ok && name == calendar.Start {
+			column.End = calendar.End
+		}
+	}
 	column.InfiniteScroll = optional.Value(table.settings.InfiniteScroll)
 
 	return column, ok, nil
@@ -53,6 +61,15 @@ func (r *resource) editableProblems() []error {
 		return input.Field.Column == board.Column && input.Writes(schema.OperationEdit) && writesChoice(board.Editable, input)
 	}) {
 		problems = append(problems, fmt.Errorf("its table's Board writes %s through the form's field of the same column, which the form must have and its edit page write: add the field, or remove the Board", board.Column))
+	}
+	if calendar := r.resolved.list.Calendar; calendar != nil {
+		for _, name := range slices.Sorted(maps.Keys(calendar.Editable)) {
+			if !slices.ContainsFunc(r.resolved.inputs, func(input bind.Input) bool {
+				return input.Field.Column == name && input.Writes(schema.OperationEdit)
+			}) {
+				problems = append(problems, fmt.Errorf("its table's Calendar writes %s through the form's field of the same column, which the form must have and its edit page write: add the field, or keep the records at their time with WithoutMoves", name))
+			}
+		}
 	}
 
 	return problems
@@ -112,6 +129,13 @@ func (pg *resourcePages) updateColumn(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	sent := write{kind: writeCell, values: map[string]jsontext.Value{name: value}, version: version}
+	// A record that moves on the calendar takes its end along.
+	if end, ok := cell["end"]; ok && column.End != "" {
+		if access.IsLocked(column.End) {
+			return web.Abort(http.StatusForbidden)
+		}
+		sent.values[column.End] = end
+	}
 	// The record stays locked from the cell's check to its save, so that a
 	// save that came first and disabled the cell stops this one.
 	save := func(r *web.Request) error {
@@ -126,6 +150,9 @@ func (pg *resourcePages) updateColumn(r *web.Request) *web.Response {
 			if err := board.CanMove(r, current, value); err != nil {
 				return err
 			}
+		}
+		if err := pg.resource.checkSpan(r, current, sent.values); err != nil {
+			return err
 		}
 		return writes.update(r, current, sent)
 	}

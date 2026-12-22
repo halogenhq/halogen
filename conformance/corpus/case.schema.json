@@ -585,6 +585,12 @@
                         },
                         "limits": {
                             "$ref": "../../contract/v1/query.schema.json#/$defs/TableQuery/properties/limits"
+                        },
+                        "calendar": {
+                            "$ref": "../../contract/v1/query.schema.json#/$defs/TableQuery/properties/calendar"
+                        },
+                        "date": {
+                            "$ref": "../../contract/v1/query.schema.json#/$defs/TableQuery/properties/date"
                         }
                     },
                     "additionalProperties": false,

@@ -48,9 +48,14 @@ pub(crate) fn applied(mut query: TableQuery, table: &schema::Table) -> TableQuer
     });
     query.layout = query.layout.filter(|layout| match layout {
         ListLayout::Board => table.board.is_some(),
+        ListLayout::Calendar => table.calendar.is_some(),
     });
     if query.layout != Some(ListLayout::Board) {
         query.limits.clear();
+    }
+    if query.layout != Some(ListLayout::Calendar) {
+        query.calendar = None;
+        query.date = None;
     }
     if !table.searchable {
         query.search = None;

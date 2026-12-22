@@ -40,6 +40,9 @@ func queryOf(ctx context.Context, queryString string, list *bind.Table) schema.T
 	if len(list.Translatable) > 0 {
 		query.Locale = bind.ShownContentLocale(ctx)
 	}
+	if query.Layout == schema.ListLayoutCalendar {
+		list.Calendar.Shown(ctx, &query)
+	}
 	return query
 }
 

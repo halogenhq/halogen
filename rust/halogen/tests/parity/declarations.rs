@@ -37,11 +37,12 @@ use halogen::schema::{
     SelectPosition,
 };
 use halogen::table::{
-    Average, Board, CheckboxColumn, CollapsiblePanel, ColorColumn, ColumnGroup, ColumnManagerLayout, Count,
-    CustomSummary, DateFilter, DateStyle, FiltersGrid, FiltersSection, FontFamily, FontWeight, IconColumn, IconSize,
-    ImageColumn, ProgressColumn, QueryBuilder, QueryFilter, Range, RecordActionsPosition, RecordClick, RelationKey,
-    RelationValue, SelectColumn, SelectConstraint, SelectFilter, Split, Stack, Sum, Table, TableDensity, TernaryFilter,
-    TextColumn, TextConstraint, TextInputColumn, TextSize, ToggleColumn, TrashedFilter,
+    Average, Board, Calendar, CalendarView, CheckboxColumn, CollapsiblePanel, ColorColumn, ColumnGroup,
+    ColumnManagerLayout, Count, CustomSummary, DateFilter, DateStyle, FiltersGrid, FiltersSection, FontFamily,
+    FontWeight, IconColumn, IconSize, ImageColumn, ProgressColumn, QueryBuilder, QueryFilter, Range,
+    RecordActionsPosition, RecordClick, RelationKey, RelationValue, SelectColumn, SelectConstraint, SelectFilter,
+    Split, Stack, Sum, Table, TableDensity, TernaryFilter, TextColumn, TextConstraint, TextInputColumn, TextSize,
+    ToggleColumn, TrashedFilter,
 };
 use halogen::testing::dashboard_schema;
 use halogen::widgets::{
@@ -2622,6 +2623,26 @@ fn board() -> Vec<Built> {
     ]
 }
 
+fn calendar() -> Vec<Built> {
+    let table = || Table::<Post>::new().columns((TextColumn::new(Post::title),));
+    vec![
+        Built::table(
+            table()
+                .calendar(Calendar::new(Post::published_at).title(Post::title))
+                .to_schema(),
+        ),
+        Built::table(
+            table()
+                .calendar(
+                    Calendar::new(Post::embargo_on)
+                        .default_view(CalendarView::Agenda)
+                        .without_moves(),
+                )
+                .to_schema(),
+        ),
+    ]
+}
+
 fn custom_colors() -> Vec<Built> {
     const TEAL: Color = Color::custom("teal");
     vec![Built::table(
@@ -3465,6 +3486,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("optimistic-actions", optimistic_actions),
         ("reordering", reordering),
         ("board", board),
+        ("calendar", calendar),
         ("custom-colors", custom_colors),
         ("select-column-relationship", select_column_relationship),
         ("cell-links", cell_links),

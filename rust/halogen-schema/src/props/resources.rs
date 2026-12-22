@@ -668,7 +668,8 @@ pub struct TableQuery {
     /// The content locale that a table with translatable columns shows, the page's `?locale=..`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub locale: Option<String>,
-    /// The layout in place of the rows, `?layout=board`, which the table must offer.
+    /// The layout in place of the rows, `?layout=board` or `?layout=calendar`, which the table must
+    /// offer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layout: Option<ListLayout>,
     /// How many records each column of the board shows, by its value, `?limits[draft]=50`: one page
@@ -676,6 +677,14 @@ pub struct TableQuery {
     /// has the empty key.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub limits: BTreeMap<String, u64>,
+    /// What the calendar shows, `?calendar=week`, or else its default view. The other layouts have
+    /// none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calendar: Option<CalendarView>,
+    /// The date that the calendar shows, `?date=2026-12-24`, or else today in the panel's time zone.
+    /// The other layouts have none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub date: Option<String>,
 }
 
 /// The views of a list that a user may apply: their own, then those that others share with the
@@ -770,6 +779,23 @@ pub struct BoardColumnRecords {
 pub enum ListLayout {
     /// The columns of the table's [`Board`](crate::Board).
     Board,
+    /// The table's [`Calendar`](crate::Calendar).
+    Calendar,
+}
+
+/// What a calendar shows around its date.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CalendarView {
+    /// The date's month, in whole weeks.
+    #[default]
+    Month,
+    /// The date's week.
+    Week,
+    /// The date alone.
+    Day,
+    /// The date's month as a list, by day.
+    Agenda,
 }
 
 /// The records of one group on a page of a grouped list: they follow each other from `start`, and a

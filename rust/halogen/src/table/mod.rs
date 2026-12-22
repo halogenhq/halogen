@@ -2,6 +2,7 @@
 
 pub(crate) mod board;
 mod builder;
+pub(crate) mod calendar;
 pub(crate) mod callback;
 mod cards;
 mod column;
@@ -26,6 +27,8 @@ mod tests;
 mod to_schema;
 
 pub use board::Board;
+pub use calendar::Calendar;
+pub(crate) use calendar::is_backwards;
 pub use callback::{KeysCallback, QueryCallback, SortCallback};
 pub(crate) use column::column;
 pub use column::{Collation, Column, Nulls};
@@ -78,6 +81,7 @@ pub use tab::{Is, Tab};
 
 pub use crate::model_column::{RelationKey, RelationValue};
 pub use crate::resource::TableQuery;
+pub use crate::schema::props::CalendarView;
 pub use crate::schema::{
     Alignment, CardRole, ColumnManagerLayout, Columns, ContainerSize, DateStyle, FiltersLayout, FontFamily, FontWeight,
     IconSize, RecordActionsPosition, RecordClick, Responsive, TableDensity, TextSize, VerticalAlignment, Width,

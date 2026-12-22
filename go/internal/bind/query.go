@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 
+	"go.laravel.com/date"
+
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -24,7 +26,8 @@ const (
 // what it finds by relevance; filter[name], filter[name][] and
 // filter[name][field], its filters' values, or else their defaults while
 // the query string sets none of them, which an empty filter[] does; tab,
-// one of its tabs, or else its default tab or its first; page, or cursor
+// one of its tabs, or else its default tab or its first; layout, a layout
+// that it offers, with its limits[value], or its calendar and date; page, or cursor
 // for a table that pages by cursor; per_page, one of its page sizes; and
 // total, what the list counted before. It ignores empty values, and leaves
 // out what the table doesn't allow.
@@ -36,7 +39,8 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 	}
 	setsFilters, setsGroup := false, false
 	limits := map[string]int64{}
-	var tab, page, perPage, total string
+	var tab, page, perPage, total, day string
+	var calendar schema.CalendarView
 	for pair := range strings.SplitSeq(rawQuery, "&") {
 		escapedKey, escapedValue, _ := strings.Cut(pair, "=")
 		key, err := url.QueryUnescape(escapedKey)
@@ -75,9 +79,13 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 		case "tab":
 			tab = value
 		case "layout":
-			if layout := schema.ListLayout(value); layout == schema.ListLayoutBoard && table.Board != nil {
+			if layout := schema.ListLayout(value); layout == schema.ListLayoutBoard && table.Board != nil || layout == schema.ListLayoutCalendar && table.Calendar != nil {
 				query.Layout = layout
 			}
+		case "calendar":
+			calendar = schema.CalendarView(value)
+		case "date":
+			day = value
 		default:
 			if brackets, ok := strings.CutPrefix(key, "filter"); ok {
 				readFilterKey(query.Filters, brackets, value)
@@ -143,8 +151,17 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 	// A layout groups and pages the records its own way.
 	if query.Layout != "" {
 		query.Group, query.Page, query.Total, query.Cursor = nil, nil, nil, nil
-		if len(limits) > 0 {
-			query.Limits = limits
+	}
+	switch {
+	case query.Layout == schema.ListLayoutBoard && len(limits) > 0:
+		query.Limits = limits
+	case query.Layout == schema.ListLayoutCalendar:
+		query.Calendar = table.Calendar.View
+		if slices.Contains([]schema.CalendarView{schema.CalendarViewMonth, schema.CalendarViewWeek, schema.CalendarViewDay, schema.CalendarViewAgenda}, calendar) {
+			query.Calendar = calendar
+		}
+		if parsed, err := date.Parse(day); err == nil {
+			query.Date = parsed.String()
 		}
 	}
 

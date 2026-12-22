@@ -97,6 +97,7 @@ See the [page templates](SKILL.md#page-templates) and [Shop samples](shop.md).
 | `grouping` | Groups and summaries | how-to |
 | `layout` | Table layout | how-to |
 | `board` | Board | how-to |
+| `calendar` | Calendar | how-to |
 | `reordering` | Reordering | how-to |
 | `custom-data` | Custom data | how-to |
 | **Columns** | | |

@@ -101,6 +101,7 @@ impl TableSpec {
                     .collect(),
                 read_only: self.is_read_only(),
                 board: self.board_schema(),
+                calendar: self.calendar_schema(),
                 reorderable: self.is_reorderable() && !self.is_read_only(),
                 empty_state_actions: self.empty_state.actions.iter().map(|&name| name.to_owned()).collect(),
                 empty_state_component: self.empty_state.component.clone(),
@@ -143,6 +144,7 @@ impl TableSpec {
         problems.extend(self.search_problems(owner));
         problems.extend(self.reorder_problems(owner));
         problems.extend(self.board_problems(owner));
+        problems.extend(self.calendar_problems(owner));
         for column in self.columns.iter().map(|column| column.column()) {
             if column.searches_locale_map() {
                 problems.push(format!(

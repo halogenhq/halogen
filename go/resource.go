@@ -1270,7 +1270,14 @@ func indexColumns(routeKey, title string, table schema.Table) []string {
 	if table.Board != nil {
 		columns = append(columns, table.Board.Column)
 	}
-	if title != "" && title != routeKey {
+	if calendar := table.Calendar; calendar != nil {
+		for _, column := range []string{calendar.Start, calendar.End, calendar.Title} {
+			if column != "" && !slices.Contains(columns, column) {
+				columns = append(columns, column)
+			}
+		}
+	}
+	if title != "" && !slices.Contains(columns, title) {
 		columns = append(columns, title)
 	}
 	for _, column := range table.Columns {
@@ -1501,6 +1508,9 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 	list := seen.list
 	query = seen.sorted(query)
 	filtered := r.aggregateQueries(req, list.Aggregates)
+	if query.Layout == schema.ListLayoutCalendar {
+		scoped = list.Calendar.On(req, scoped, query)
+	}
 	listing, err := bind.List(req, scoped, list, rowQuery(req, list, query), r.resolved.keyColumn, filtered)
 	if err != nil {
 		return recordList{}, err
@@ -1527,6 +1537,12 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 		total := 0
 		for _, column := range boardColumns {
 			total += int(column.Total)
+		}
+		paginator = pagination.New(items, total, pagination.Page{Number: 1, Size: max(total, 1)}).Map(bind.BlankRow)
+	case query.Layout == schema.ListLayoutCalendar:
+		var total int
+		if items, total, err = r.calendarRecords(req, list, listing); err != nil {
+			return recordList{}, err
 		}
 		paginator = pagination.New(items, total, pagination.Page{Number: 1, Size: max(total, 1)}).Map(bind.BlankRow)
 	case limit > 0:

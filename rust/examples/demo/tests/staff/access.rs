@@ -55,18 +55,13 @@ async fn the_panel_lists_every_ability_that_the_forge_checks(_app: Application) 
             "staff lacks {ability:?}"
         );
     }
-    // A schema page lists the policy method that lets a user open it, and a custom page its own
-    // `authorize`, by its type.
+    // A schema page lists the policy method that lets a user open it.
     assert!(
         abilities
             .iter()
             .any(|listed| matches!(listed.subject(), AbilitySubject::Page(_))
                 && listed.ability() == PolicyAbility::new("AdminPolicy", "view_settings"))
     );
-    assert!(abilities.iter().any(
-        |listed| listed.subject() == &AbilitySubject::Page("calendar".to_owned())
-            && listed.ability() == PolicyAbility::new("CalendarPage", "authorize")
-    ));
     // Each is listed once.
     let mut unique = abilities.clone();
     unique.sort();

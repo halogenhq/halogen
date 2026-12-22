@@ -10,9 +10,12 @@
     "drafts.submit_for_review": "Send to the editors",
     "drafts.too_many": "You have :count unpublished posts. Finish or delete one before starting another.",
     "drafts.slug_taken": "Another post already has the address \":slug\". Choose another title.",
-    "calendar.title": "Meetup calendar",
-    "calendar.meetups": "Meetups",
-    "calendar.this_week": "Meetups this week",
+    "meetups.model": "meetup",
+    "meetups.plural": "meetups",
+    "meetups.navigation": "Meetups",
+    "meetups.this_week": "Meetups this week",
+    "meetups.venue": "Venue",
+    "meetups.online": "Online",
     "profile.title": "Profile",
     "profile.saved": "Profile saved."
 }

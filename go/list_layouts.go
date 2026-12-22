@@ -2,11 +2,18 @@ package halogen
 
 import (
 	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"strings"
 
 	"go.laravel.com/pagination"
+	"go.laravel.com/validation"
+	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/rows"
+	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -35,10 +42,13 @@ func (r *resource) lanes(ctx context.Context, board *bind.Board) ([]bind.Lane, e
 	return board.Lanes(found.Items()), nil
 }
 
-// onBoard keeps q to the records of the board that query lays the list out as, so that a selection of every match holds
-// none that the board leaves out.
-func (r *resource) onBoard(ctx context.Context, q rows.Rows, list *bind.Table, query schema.TableQuery) (rows.Rows, error) {
-	if query.Layout != schema.ListLayoutBoard || list.Board == nil {
+// onLayout keeps q to the records of the board or the calendar that query lays the list out as, so that a selection of
+// every match holds none that the layout leaves out.
+func (r *resource) onLayout(ctx context.Context, q rows.Rows, list *bind.Table, query schema.TableQuery) (rows.Rows, error) {
+	switch {
+	case query.Layout == schema.ListLayoutCalendar && list.Calendar != nil:
+		return list.Calendar.On(ctx, q, query), nil
+	case query.Layout != schema.ListLayoutBoard || list.Board == nil:
 		return q, nil
 	}
 	lanes, err := r.lanes(ctx, list.Board)
@@ -47,6 +57,58 @@ func (r *resource) onBoard(ctx context.Context, q rows.Rows, list *bind.Table, q
 	}
 
 	return list.Board.On(ctx, q, lanes), nil
+}
+
+// calendarRecords returns the records of the calendar's days, as many as a selection may hold, with how many there are.
+func (r *resource) calendarRecords(ctx context.Context, list *bind.Table, listing bind.Listing) ([]any, int, error) {
+	most := int(list.Schema.MaxSelectableRecords)
+	items, err := listing.Get(ctx, 0, most)
+	if err != nil || len(items) < most {
+		return items, len(items), err
+	}
+	total, err := listing.Count(ctx, list.CountLimit)
+
+	return items, max(total, most), err
+}
+
+// checkSpan fails when values would end current before it starts on the list's calendar. The form's own rules read the
+// values of the request alone, and a resize sends no start.
+func (r *resource) checkSpan(ctx context.Context, current any, values map[string]jsontext.Value) error {
+	calendar := r.resolved.list.Calendar
+	if calendar == nil || calendar.End == "" || values[calendar.Start] == nil && values[calendar.End] == nil {
+		return nil
+	}
+	stored, err := wire.Record(current)
+	if err != nil {
+		return err
+	}
+	moment := func(column string) string {
+		value, ok := values[column]
+		if !ok {
+			value = stored[column]
+		}
+		var text string
+		if json.Unmarshal(value, &text) != nil {
+			return ""
+		}
+		return text
+	}
+	if !calendar.IsBackwards(moment(calendar.Start), moment(calendar.End)) {
+		return nil
+	}
+	label := func(column string) string {
+		for _, input := range r.resolved.inputs {
+			if input.Field.Column == column {
+				return input.AttributeIn(ctx)
+			}
+		}
+		return column
+	}
+	message := messages.Attribute(messages.Message(ctx, "validation.after_or_equal"), label(calendar.End))
+	var invalid validation.Errors
+	invalid.Add(calendar.End, strings.ReplaceAll(message, ":date", label(calendar.Start)))
+
+	return &web.InputError{Fields: invalid}
 }
 
 // boardRecords returns the first records of each column of the list's board, one column after another, with how many

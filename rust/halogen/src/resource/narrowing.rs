@@ -77,11 +77,12 @@ impl Narrowing {
 
     /// Whether it reads the page of a list as the list lays it out, rather than some records for another use.
     pub(crate) fn is_of_page(&self) -> bool {
-        !self.of_widget
-            && self.limit.is_none()
-            && self.keys.is_none()
-            && self.choices.is_none()
-            && self.interface.is_none()
+        !self.of_widget && self.lays_out()
+    }
+
+    /// Whether it reads the page of a list or of a widget as its query lays it out.
+    pub(crate) fn lays_out(&self) -> bool {
+        self.limit.is_none() && self.keys.is_none() && self.choices.is_none() && self.interface.is_none()
     }
 
     pub(crate) fn of_list(lazy_states: LazyStates) -> Self {

@@ -57,6 +57,9 @@ pub(crate) async fn filtered(
     if let Some(board) = table.board_of(query) {
         records = on_board(model, records, board, &lanes(engine, board).await?);
     }
+    if let Some(calendar) = table.calendar_of(query) {
+        records = records.filter_some(calendar.constraint(query).and_then(|days| condition(model, days)));
+    }
     Ok((trashed_scope(model, records, trashed), capped))
 }
 

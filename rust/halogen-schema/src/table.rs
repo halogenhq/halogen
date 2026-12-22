@@ -203,6 +203,8 @@ pub struct Table {
     pub reorderable: bool,
     /// The board that the list offers beside its rows, which `?layout=board` shows.
     pub board: Option<Board>,
+    /// The calendar that the list offers beside its rows, which `?layout=calendar` shows.
+    pub calendar: Option<Calendar>,
     /// The names of the list page's header actions that the empty state offers.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub empty_state_actions: Vec<String>,
@@ -389,6 +391,34 @@ pub struct BoardColumn {
     pub color: Option<Color>,
     /// The value's icon.
     pub icon: Option<Icon>,
+}
+
+/// A layout that shows a table's records on a calendar, from the moment that a column of theirs holds.
+/// A record that the user moves writes its columns through
+/// `PATCH {panel}/{resource}/{key}/columns/{start}`, with its new end beside the `value`, and one that
+/// they resize through `PATCH {panel}/{resource}/{key}/columns/{end}`.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Calendar {
+    /// The model's column that holds when a record starts, whose value each record carries.
+    pub start: String,
+    /// The model's column that holds when a record ends, which may be null: the moment itself, or the
+    /// last day for a column of dates.
+    pub end: Option<String>,
+    /// The model's column that names a record, in place of the resource's record title.
+    pub title: Option<String>,
+    /// The view that opens when the query names none, the month unless set.
+    pub default_view: Option<crate::props::CalendarView>,
+    /// Whether the records keep their place.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub without_moves: bool,
+    /// Whether the columns hold dates, which take whole days.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub without_time: bool,
+    /// Whether the columns hold wall times, which no time zone shifts.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub without_timezone: bool,
 }
 
 /// How much room a table's rows take.

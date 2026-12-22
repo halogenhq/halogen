@@ -71,8 +71,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
             }
             await page.goto('/admin/forge/website/settings');
             await audit(page, 'the Settings page');
-            await page.goto('/admin/forge/calendar');
-            await audit(page, 'the Calendar');
+            for (const view of ['month', 'week', 'agenda']) {
+                await page.goto(`/admin/forge/meetups?layout=calendar&calendar=${view}`);
+                await page.locator('[data-date]').first().waitFor();
+                await audit(page, `the meetups' ${view}`);
+            }
             // The wizard's steps, each opened once the server finds the step before valid; the issue isn't created.
             await page.goto('/admin/forge/issues/create');
             await audit(page, "the Issue wizard's Compose step");

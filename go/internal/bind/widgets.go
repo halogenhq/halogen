@@ -121,4 +121,8 @@ type TableDefaults struct {
 	// Tab is the table's tab that the table opens, unless the query string
 	// names one, "" for its default tab.
 	Tab string
+	// Calendar shows the records on the table's calendar, on View unless the
+	// query string names one, or the calendar's own when "".
+	Calendar bool
+	View     schema.CalendarView
 }

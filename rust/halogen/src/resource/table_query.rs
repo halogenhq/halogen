@@ -1,9 +1,10 @@
 use std::collections::BTreeMap;
 
+use laravel::time::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::relation_manager::scoped_query;
-use crate::schema::props::{ListLayout, SortLevel};
+use crate::schema::props::{CalendarView, ListLayout, SortLevel};
 use crate::table::{FilterValue, MAX_FILTER_VALUES, read_filter_key};
 
 /// A table's search, sort, group, filters, tab and page, read from a query string such as
@@ -45,13 +46,19 @@ pub struct TableQuery {
     /// it for a table with translatable columns.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub locale: Option<String>,
-    /// The layout in place of the rows, `?layout=board`.
+    /// The layout in place of the rows, `?layout=board` or `?layout=calendar`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layout: Option<ListLayout>,
     /// How many records each column of a board shows, by its value, `?limits[draft]=50`, with the
     /// empty key for the records without a value.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub limits: BTreeMap<String, u64>,
+    /// What a calendar shows, `?calendar=week`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calendar: Option<CalendarView>,
+    /// The date that a calendar shows, `?date=2026-12-24`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub date: Option<String>,
 }
 
 impl TableQuery {
@@ -75,9 +82,20 @@ impl TableQuery {
                 "layout" => {
                     table.layout = match value {
                         "board" => Some(ListLayout::Board),
+                        "calendar" => Some(ListLayout::Calendar),
                         _ => None,
                     }
                 }
+                "calendar" => {
+                    table.calendar = match value {
+                        "month" => Some(CalendarView::Month),
+                        "week" => Some(CalendarView::Week),
+                        "day" => Some(CalendarView::Day),
+                        "agenda" => Some(CalendarView::Agenda),
+                        _ => None,
+                    }
+                }
+                "date" => table.date = value.parse::<Date>().ok().map(|date| date.to_string()),
                 key => {
                     if let Some(name) = key.strip_prefix("limits[").and_then(|name| name.strip_suffix(']')) {
                         if let Ok(limit) = value.parse()
@@ -160,6 +178,16 @@ mod tests {
             BTreeMap::from([("draft".into(), 50), (String::new(), 30)])
         );
         assert_eq!(TableQuery::parse("layout=wall").layout, None);
+    }
+
+    #[test]
+    fn a_calendar_reads_its_view_and_its_date() {
+        let query = TableQuery::parse("layout=calendar&calendar=week&date=2026-12-24");
+        assert_eq!(query.layout, Some(ListLayout::Calendar));
+        assert_eq!(query.calendar, Some(CalendarView::Week));
+        assert_eq!(query.date.as_deref(), Some("2026-12-24"));
+        let unknown = TableQuery::parse("calendar=year&date=someday");
+        assert_eq!((unknown.calendar, unknown.date), (None, None));
     }
 
     #[test]

@@ -151,11 +151,13 @@ export function ListToolbar({
     const polling = resource.table.pollingInterval ?? (live && !panel.broadcasting ? LIVE_POLLING : undefined);
     const bulkBar = !reorder?.reordering && (resource.table.toolbarActions.length > 0 || resource.table.selectable);
     // The View button holds the sort, the group, the columns and the saved views, and on a narrow list the filters.
-    const managesColumns = resource.table.columns.some((column) => column.toggleable);
-    const hasLayouts = !embedded && !!resource.table.board;
+    // A calendar has its own order, and shows no column.
+    const inCalendar = query.layout === 'calendar';
+    const managesColumns = !inCalendar && resource.table.columns.some((column) => column.toggleable);
+    const hasLayouts = !embedded && !!(resource.table.board ?? resource.table.calendar);
     const view =
         hasLayouts ||
-        shownColumns.some((column) => column.sortable) ||
+        (!inCalendar && shownColumns.some((column) => column.sortable)) ||
         !!resource.table.groups?.length ||
         managesColumns ||
         !!savedViews

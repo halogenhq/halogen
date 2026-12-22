@@ -53,6 +53,8 @@ const ClientDataTable = lazyExport(() => import('@/components/table/client-data-
 const FilterIndicators = lazyExport(() => import('@/components/filters/filter-indicators'), 'FilterIndicators');
 // A board's columns and the drag and drop of its cards.
 const DataTableBoard = lazyExport(() => import('@/components/table/data-table-board'), 'DataTableBoard');
+// The calendar with its library and stylesheet.
+const DataTableCalendar = lazyExport(chunks.tableCalendar, 'DataTableCalendar');
 // Only a list with translatable columns shows it.
 const ContentLocaleSwitcher = lazyExport(chunks.localeSwitcher, 'ContentLocaleSwitcher');
 
@@ -115,6 +117,7 @@ export function ListTable({
     const listBase = listUrl(panel.path, resource);
     const narrow = useIsBelow('sm');
     const board = !embedded && query.layout === 'board' && boardColumns ? resource.table.board : undefined;
+    const calendar = query.layout === 'calendar' ? resource.table.calendar : undefined;
     const cards = !!board || showsCards(resource, narrow);
     // A client-side table sorts and searches in the browser, and a list that scrolls infinitely joins its pages.
     const infinite = !!resource.table.infiniteScroll && !embedded;
@@ -156,7 +159,7 @@ export function ListTable({
     });
     // A reorderable table's rows move by their handles while the user reorders them, in the table's own order, which a
     // search, a filter or a sort ends.
-    const reorderable = !!resource.table.reorderable && !embedded && !cards;
+    const reorderable = !!resource.table.reorderable && !embedded && !cards && !calendar;
     const [reorderingOn, setReordering] = useState(false);
     const inTableOrder = listsTableOrder(query, resource.table);
     const reordering = reorderable && reorderingOn && inTableOrder;
@@ -307,10 +310,31 @@ export function ListTable({
             />
         </Suspense>
     );
+    // A period without records still shows its days.
+    const calendarBody = calendar && (
+        <Suspense fallback={<Skeleton aria-hidden="true" className="h-[70svh]" />}>
+            <DataTableCalendar
+                resource={resource}
+                base={base}
+                panelPath={panel.path}
+                calendar={calendar}
+                records={records}
+                can={can}
+                recordUrls={recordUrls}
+                list={carried}
+                query={query}
+                rows={shownRows.map(stateOf)}
+                loading={loading}
+                createUrl={canCreate && !embedded && !editInModal ? `${base}/create` : null}
+                onVisit={session.visit}
+                onPreview={(key) => setPreview({ key, open: true })}
+            />
+        </Suspense>
+    );
     const content = infinite ? (
         <DataTableScroll props={RECORD_PROPS}>{rowsBody}</DataTableScroll>
     ) : (
-        boardBody || rowsBody
+        calendarBody || boardBody || rowsBody
     );
 
     // An embedded table shows the content locale of the page that embeds it.
@@ -391,7 +415,7 @@ export function ListTable({
                 </p>
             )}
 
-            {!embedded?.withoutPagination && !infinite && !board && (
+            {!embedded?.withoutPagination && !infinite && !board && !calendar && (
                 <DataTablePagination
                     records={paged}
                     table={resource.table}

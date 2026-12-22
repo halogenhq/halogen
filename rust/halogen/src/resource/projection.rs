@@ -38,7 +38,13 @@ pub fn index_attributes(schema: &schema::Resource) -> Vec<String> {
         std::iter::once(column.name.clone()).chain(description.map(Into::into))
     });
     let board = schema.table.board.iter().map(|board| board.column.clone());
-    unique(record_keys(schema).chain(columns).chain(board))
+    let calendar = schema.table.calendar.iter().flat_map(|calendar| {
+        std::iter::once(&calendar.start)
+            .chain(&calendar.end)
+            .chain(&calendar.title)
+            .cloned()
+    });
+    unique(record_keys(schema).chain(columns).chain(board).chain(calendar))
 }
 
 /// The attributes that the edit and View pages receive of the record: its route key, its title, and

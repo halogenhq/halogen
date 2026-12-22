@@ -1,9 +1,6 @@
 import {
-    afterVisits,
     colorClass,
-    keepPageOnRefusal,
     recordTitle,
-    resourceCacheTag,
     withRecordOrder,
     type Board,
     type BoardColumnRecords,
@@ -23,8 +20,6 @@ import {
     type BoardMove,
 } from '@halogenhq/core/board';
 import { cappedCount, type ListParams } from '@halogenhq/core/table';
-import type { VisitOptions } from '@inertiajs/core';
-import { router } from '@inertiajs/react';
 import { createParts } from '@ui-sdk/react/primitive';
 import { GripVerticalIcon } from 'lucide-react';
 import { use, useCallback, useEffect, useEffectEvent, useId, useMemo, useRef, type ReactNode } from 'react';
@@ -32,9 +27,9 @@ import { Icon } from '@/components/icon';
 import { RecordCard, SelectCardsPage } from '@/components/table/data-table-cards';
 import { RowsContext, type RowState } from '@/components/table/data-table-cells';
 import { Button } from '@/components/ui/button';
+import { useRecordWrite } from '@/hooks/use-record-write';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import { toast } from '@/lib/toast';
 
 const parts = createParts(boardPrimitive, { root: 'div', column: 'ul', item: 'li', handle: 'button' });
 
@@ -77,6 +72,7 @@ export function DataTableBoard({
 }: Props) {
     const t = useTranslator();
     const rows = use(RowsContext)!;
+    const write = useRecordWrite(resource);
     const instructions = useId();
     const lanes = boardLanes(board, columns);
     const lists = useMemo(() => {
@@ -110,48 +106,28 @@ export function DataTableBoard({
     const move = (moved: BoardMove) => {
         const state = byKey.get(moved.key);
         if (!state) return;
-        const options: VisitOptions = {
-            preserveScroll: true,
-            preserveState: true,
-            invalidateCacheTags: resourceCacheTag(resource.slug),
-            onHttpException: keepPageOnRefusal(t, toast),
-        };
         const keyName = resource.recordRouteKeyName;
         if (moved.from === moved.to) {
             const keys = movedOrder(records.data, keyName, moved);
-            void afterVisits().then(() =>
-                router.post(
-                    `${base}/reorderings`,
-                    { keys },
-                    {
-                        ...options,
-                        optimistic: (props) => ({ records: withRecordOrder(props.records as Records, keyName, keys) }),
-                    },
-                ),
-            );
+            write({
+                method: 'post',
+                url: `${base}/reorderings`,
+                data: () => ({ keys }),
+                optimistic: (props) => ({ records: withRecordOrder(props.records as Records, keyName, keys) }),
+            });
             return;
         }
         const edit = editOf(state);
         if (!edit) return;
-        void afterVisits().then(() =>
-            router.patch(
-                edit.url,
-                { value: moved.to === '' ? null : moved.to, version: edit.version() ?? null },
-                {
-                    ...options,
-                    optimistic: (props) => {
-                        const { records, boardColumns } = withMovedCard(
-                            props as unknown as PageProps,
-                            board,
-                            keyName,
-                            moved,
-                        );
-                        return { records, boardColumns };
-                    },
-                    onError: (errors) => toast({ status: 'danger', title: Object.values(errors)[0] ?? '' }),
-                },
-            ),
-        );
+        write({
+            method: 'patch',
+            url: edit.url,
+            data: () => ({ value: moved.to === '' ? null : moved.to, version: edit.version() ?? null }),
+            optimistic: (props) => {
+                const { records, boardColumns } = withMovedCard(props as unknown as PageProps, board, keyName, moved);
+                return { records, boardColumns };
+            },
+        });
     };
 
     return (
