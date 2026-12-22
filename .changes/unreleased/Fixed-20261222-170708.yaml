@@ -1,0 +1,3 @@
+kind: Fixed
+body: In Go, a form action's `AuthorizationMessage` explains a denial that has no message.
+time: 2026-12-22T17:07:08.260549+07:00
