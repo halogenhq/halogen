@@ -4,10 +4,10 @@ Spatie's tags in a [Halogen](https://github.com/halogenhq/halogen) panel, over [
 
 ## Installation
 
-The crate has no release yet, so add it to your application from its repository:
+The crate requires Halogen 0.6 on Laravel 0.5:
 
 ```shell
-cargo add halogen-tags --git https://github.com/halogenhq/halogen-tags
+cargo add halogen-tags
 ```
 
 A model that carries tags has a morph alias and implements laravel-tags' `HasTags`, which the crate re-exports:
@@ -133,6 +133,7 @@ The plugin speaks English and Vietnamese. To add a language or change a wording,
 
 | halogen | halogen-tags |
 |---|---|
+| 0.6 | 0.2 |
 | 0.5 | 0.1 |
 
 ## Development
@@ -147,8 +148,6 @@ DATABASE_URL=postgres://127.0.0.1/tags cargo test
 ```
 
 `dist`, `lang` and `resources/js` are what `ui/` builds, so change them there.
-
-crates.io trusts the `release` workflow once it has the crate, so publish the first version by hand with an API token, before its tag. Then name the repository, `release.yml` and the `release` environment as the crate's trusted publisher.
 
 ## License
 

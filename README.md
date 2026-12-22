@@ -7,7 +7,16 @@ Spatie's tags in a [Halogen](https://github.com/halogenhq/halogen) panel, over [
 | [Laravel Rust](rust/README.md) | `halogen-tags` |
 | [Laravel Go](go/README.md) | `github.com/halogenhq/halogen-tags/go` |
 
-Neither package has a release yet. Each language's README has its installation from this repository, its settings and its tests.
+## Installation
+
+The plugin requires Halogen 0.6 on Laravel 0.5.
+
+```shell
+cargo add halogen-tags
+go get github.com/halogenhq/halogen-tags/go
+```
+
+Each package embeds the field's element, so an application installs nothing from npm. Each language's README has its setup, its settings and its tests.
 
 The field is a custom element that imports no framework, so it runs on every renderer, and the pages draw with Halogen's own list and actions. The plugin speaks English and Vietnamese, the same in Rust and Go.
 
@@ -51,7 +60,7 @@ npm run build
 
 ## Releases
 
-A tag `vX.Y.Z` releases the crate and the Go module at that version, once `CHANGELOG.md` has a section of it, the manifest is at it and both build.
+A tag `vX.Y.Z` releases the crate at that version and tags the Go module `go/vX.Y.Z`, once `CHANGELOG.md` has a section of it, the manifest is at it and both build.
 
 ## Reporting a vulnerability
 

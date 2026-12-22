@@ -4,10 +4,10 @@ Spatie's tags in a [Halogen](https://github.com/halogenhq/halogen) panel, over [
 
 ## Installation
 
-Add the module to your application:
+The module requires Halogen 0.6 on Laravel 0.5:
 
 ```shell
-go get github.com/halogenhq/halogen-tags/go@main
+go get github.com/halogenhq/halogen-tags/go
 ```
 
 Say who manages the tags on their pages:
@@ -95,6 +95,7 @@ The plugin speaks English and Vietnamese. To add a language or change a wording,
 
 | halogen | halogen-tags |
 |---|---|
+| 0.6 | 0.2 |
 | 0.5 | 0.1 |
 
 ## Development
