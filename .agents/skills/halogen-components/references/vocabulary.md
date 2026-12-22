@@ -320,6 +320,7 @@ An Eloquent model declares no columns, and PHP has no reference to a property. P
 
 | Concept | Rust | PHP and reason |
 |---|---|---|
+| Panel registration | `Panel::new` in the application's packages | A provider that extends `PanelProvider`, whose `panel()` returns `Panel::make('admin')`. A Laravel PHP host registers everything through providers |
 | Constructors | `TextInput::new`, `Select::relationship` | `TextInput::make`, as Laravel's `Validator::make`. A named constructor keeps its name |
 | Model column | `TextInput::new(Product::name)` | `TextInput::make($product->name)`. `form` and `table` take a `Columns` of the model, which reads no record |
 | Related column | `TextColumn::relationship(Order::customer, Customer::name)` | `TextColumn::relationship($order->customer->name)`. One path names both, so the relation and the column can't disagree |

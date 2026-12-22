@@ -1,6 +1,6 @@
 # P78: Halogen for Laravel PHP
 
-- **Status:** PH0 started: T78.2 and T78.3 are done, T78.1 in part. The rest is next, once 0.6.0 is out (D91). No Halogen release for Rust or Go waits for it.
+- **Status:** PH0 started: T78.2 to T78.4 are done, T78.1 in part. The rest is next, once 0.6.0 is out (D91). No Halogen release for Rust or Go waits for it.
 - **Effort:** about 178 lane-days (estimate): PH0 8, PH1 16, PH2 14, PH3 12, PH4 14, PH5 13, PH6 13, PH7 13, PH8 12, PH9 12, PH10 14, PH11 12, PH12 18, PH13 4, PH14 3. P70 estimates 203 for the same scope in Go. PHP saves where Laravel PHP has the facility (Precognition, session blocking, maintenance mode, Passport, Socialite, the AI SDK, MCP, Spatie's packages) and pays for its declarations' checks (T78.3) and its per-request boot (T78.27).
 - **Source:** D85, D86 and D62; `roadmap/research/php-2026-12-21.md`; P69's suites; P70's spec, whose notes record each place where a port departs from Rust; the spec of each Rust phase that a wave ports; Laravel PHP's docs (`https://laravel.com/php/docs/<page>/full.md`) and the source in `vendor/` at the versions that `php/composer.json` resolves.
 - **Milestone:** Halogen for Laravel PHP
@@ -110,8 +110,8 @@ Eloquent declares no columns: they live in the database and its migrations. PHP 
 ## The bundle and the panel's stack
 
 - **A route by default.** The panel serves `dist/` from the package at the path that Rust and Go use, hashed and immutable, as Livewire serves its script. A host needs no Node, no publish step and no Vite.
-- **Publishing for a web server or a CDN:** `vendor:publish --tag=laravel-assets` copies the bundle to `public/vendor/halogen`, and the skeleton's `post-update-cmd` republishes it on each `composer update`. `halogen:doctor` reports a published copy whose hash isn't the package's.
-- **The root view** is the package's Blade view. It writes the import map and the `modulepreload` links from the bundle's manifest, with the request's nonce, as Rust's and Go's root views do.
+- **Publishing for a web server or a CDN:** `vendor:publish --tag=laravel-assets` copies the bundle to `public/vendor/halogen-react`, the path that the route answers at, and the skeleton's `post-update-cmd` republishes it on each `composer update`. `halogen:doctor` reports a published copy whose hash isn't the package's.
+- **The root view** is the package's Blade view. It writes the `modulepreload` links from the bundle's manifest, with the request's nonce, as Rust's and Go's root views do, and the import map on a panel with asset modules (T78.23).
 - **The nonce** comes from Halogen's CSP middleware, which hands it to `Vite::useCspNonce()`, so a host's own tags on a custom page carry it.
 - **Halogen's own stack.** The panel's routes run its own middleware group: Laravel's cookie, session, error-sharing, request-forgery and binding middleware, then Halogen's. They never run the host's `web` group, whose `HandleInertiaRequests` would set another root view and asset version (LG1's 409).
 - **Inertia:** Halogen's middleware extends `Inertia\Middleware`, with its root view and a `version()` that hashes the bundle and the host's theme. Its props use inertia-laravel 3's `optional`, `defer`, `merge`, `once`, `scroll` and `live`.
@@ -250,7 +250,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.1 | **The layout, the tools and CI.** See the notes below. | `php/**` (created), `.github/workflows/php.yml` (created) and its callers, `scripts/copies.json`'s PHP entries, AGENTS.md, `php/AGENTS.md` (created), `.agents/skills/writing-halogen-php-packages/**` (created), `vocabulary.md` | in part, see the notes |
 | T78.2 | **The contract's suites in PHP.** See the notes below. | `php/src/Schema/**` (PH1's page props), `php/tests/Contract/**`, the vectors' runners, `php` in the lists of languages of `conformance/http/case.schema.json` and `conformance/dev-mcp/cases.schema.json` | done but for the select of codes, see the notes |
 | T78.3 | **The declarations' spike.** See the notes below. | `roadmap/spike/s7-php.md` (created), `php/extension.neon`, `php/src/PHPStan/**` | done |
-| T78.4 | **The bundle, the root view and the panel's stack.** See the notes below. | `php/src/Http/**`, `php/resources/views/**`, `php/react/src/**` | todo |
+| T78.4 | **The bundle, the root view and the panel's stack.** See the notes below. | `php/src/Http/**`, `php/resources/views/**`, `php/react/src/**` | done |
 | T78.5 | **The panel, its pages and the security defaults (G1's scope).** As T70.1, over Laravel PHP's routing, sessions, guards and policies. | `php/src/**` (the panel, the resource, the pages), `php/src/Testing/**` (the page and HTTP case assertions) | todo |
 | T78.6 | **Core fields, columns, filters and lists, and the first generators.** As T70.2: `halogen:install`, `make:halogen-resource` and `make:halogen-user`. | `php/src/{Form,Table,Console}/**`, `php/stubs/**`, the parity tests | todo |
 | T78.7 | **The Forge in PHP: its domain, its seed and its runner.** See the notes below. | `php/examples/demo/**` (created), `conformance/browser/forge.ts` (`php`, unused until T78.43) | todo |
@@ -341,6 +341,14 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The login page** of a scratch app draws from the package's `dist/` with no Node, under a strict CSP, from the route and from a published copy.
 - **The panel's routes** take Halogen's own middleware group, and a host's `HandleInertiaRequests` in `web` doesn't touch them: an HTTP case visits the panel with both installed and gets no 409.
 - **The renderer** is selected with `->renderer(React::class)`, as `.renderer::<React>()` and `.Renderer(react.New())` select it.
+
+- **Done.** A scratch Laravel 13.49 application drew the login page in Chromium from the route and from a published copy, with routes cached, no Node, no violation of the policy and no console error. The suites cover the rest: `php/tests/Http` on a small bundle of its own, and `php/react/tests` on the renderer's.
+- **A host registers a panel** with a provider that extends `Halogen\PanelProvider`, whose `panel()` returns the `Panel`. The provider registers the routes, the middleware group `halogen.{id}` and the published files.
+- **`ASSET_URL`'s origin** joins the policy's styles and fonts, since the page loads the bundle from there.
+- **The host's `inertia.ssr` and `inertia.pages` settings** are off for a panel's request: its server renders no page of the panel and has no file of one.
+- **The bundle's hash** reads five files on each request and its manifest on each document, about 9 ms for the whole login page on the maintainer's Mac. T78.27 measures it under load.
+- **For T78.5:** the login's `POST`, the guest check and the error page. Symfony adds a scope to `Cache-Control`, so a revalidated file goes out as `no-cache, public`, and the cases in `conformance/http/assets` that expect `no-cache` take a `php` entry.
+- **For the tasks that own them:** the host's sources in the policy and its reports (T78.26), the host's translations and the user's locale (T78.11), the import map (T78.23), the shell and the login form that the page paints before the bundle runs (T78.42), and `halogen:doctor`'s check of a published copy that is out of date (T78.27).
 
 **T78.7 notes**
 - **The domain, the seed and the personas** of the Rust Forge, by `Role`. The seed gives the same keys, so each HTTP case's records are the same.

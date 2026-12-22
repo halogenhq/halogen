@@ -6,13 +6,16 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 
 | Path | Contents |
 |---|---|
-| `src` | `Resource`, and `Declarations`, the boot check that lists every problem in one `InvalidDeclarations` |
+| `src` | `Panel`, the `PanelProvider` that a host extends to register one, `Renderer`, `Resource`, and `Declarations`, the boot check that lists every problem in one `InvalidDeclarations` |
 | `src/Eloquent` | How a declaration names a model's columns and relations: `Columns`, `Column`, `Relation` and `RelatedColumn` |
 | `src/Form`, `src/Table` | The builders, a form's conditions and a decimal column's average |
 | `src/Icons`, `src/Widgets` | An icon picker's search, an icon set's rules and a stat's ranges |
+| `src/Http`, `resources/views` | The panel's routes, its own middleware group, the pages' shared props, the bundle and the root view |
 | `src/Schema` | The wire's types, one for each definition of `contract/v1`. `Icon` is generated |
 | `src/Support` | Wire names, ability names and the names stored in Laravel's columns |
 | `src/PHPStan`, `extension.neon` | The extension that types `$post->title` for a host's analysis. `phpstan/extension-installer` loads it |
+| `react` | The React renderer, `Halogen\React`, and its tests. Nothing else under `php/` names a UI framework |
+| `react/dist`, `resources/lang` | CI's copies of the bundle and the catalogs. Pull requests leave them out |
 | `tests` | Pest, under Testbench. `Fixtures/Faults` holds the declarations that analysis and the boot check must refuse. `Contract` runs the corpus, the presence cases and samples of each definition against `contract/v1` and the types. `VectorsTest` runs `conformance/vectors` |
 
 ## Commands
@@ -24,6 +27,8 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 | Tests | `vendor/bin/pest`, or one file's path |
 | After a change to the contract's icons | `composer icons` |
 
+`tests/Http` and `react/tests` read CI's copies. Write them with `npm run copies` at the root, and run `npm run copies:restore` before a commit.
+
 Before a push, run Pint, PHPStan and the tests of what you changed.
 
 A pull request runs them on PHP 8.4 with the versions of `composer.lock`. The full round runs the tests on the oldest versions that `composer.json` allows, and on the latest with PHP 8.6.
@@ -33,6 +38,8 @@ A pull request runs them on PHP 8.4 with the versions of `composer.lock`. The fu
 - **Never use what `laravel/framework`, PHPStan or Larastan marks `@internal`,** and never reach private state through reflection or `Closure::bind`. All of Larastan is internal.
 - **Pin Laravel's floor in `composer.lock`.** Raise it and `composer.json` together. PHPStan, Larastan and Pint are exact in `composer.json`, since a release of each changes what it reports.
 - **Take a release once it's a week old,** unless the older ones have an advisory.
+- **Keep the panel's routes on Halogen's middleware group.** Never add the host's `web` group.
+- **Hold no request's state** in a singleton or a static property, since Octane keeps both for the next request.
 - **Declare a model's column through `Columns`.** A builder states the values that it takes in its `@param`, as `Column<Model, bool>`, and in `accepts()` for the boot check.
 - **Write a wire type by hand** as a `final readonly class` that extends `WireObject`, with the definition's name and the wire's property names. `tests/Contract` compares each with its definition.
   - A property that may be absent takes `Absent`. An object whose keys are data is a `Map`.
