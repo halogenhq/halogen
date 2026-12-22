@@ -516,7 +516,7 @@ test.describe('with reduced motion', () => {
                 slide: [
                     style.getPropertyValue('--tw-enter-translate-x'),
                     style.getPropertyValue('--tw-enter-translate-y'),
-                ],
+                ].map(Number.parseFloat),
                 zoom: style.getPropertyValue('--tw-enter-scale'),
                 transition: style.transitionProperty,
                 durations: element.getAnimations().map((animation) => animation.effect!.getComputedTiming().duration),
@@ -531,12 +531,12 @@ test.describe('with reduced motion', () => {
         const draft = posts.filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) }).first();
         await draft.getByRole('button', { name: 'Open actions' }).click();
         const menu = await motion(page.getByRole('menu'));
-        expect(menu.slide, 'the menu does not slide').toEqual(['0', '0']);
+        expect(menu.slide, 'the menu does not slide').toEqual([0, 0]);
         expect(menu.zoom, 'the menu does not zoom').toBe('1');
         expect(Math.max(0, ...menu.durations.map(Number)), 'the menu fades within 100 ms').toBeLessThanOrEqual(100);
         await page.getByRole('menuitem', { name: 'Delete' }).click();
         const dialog = await motion(page.getByRole('alertdialog'));
-        expect(dialog.slide, 'the dialog does not slide').toEqual(['0', '0']);
+        expect(dialog.slide, 'the dialog does not slide').toEqual([0, 0]);
         expect(dialog.zoom, 'the dialog does not zoom').toBe('1');
         await page.keyboard.press('Escape');
         await page.getByRole('alertdialog').waitFor({ state: 'detached' });
