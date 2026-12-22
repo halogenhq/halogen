@@ -6994,7 +6994,8 @@ export interface RecordOutcome {
 }
 /**
  * The URLs that a table's `record_url` gives its rows, by route key: none for a row that isn't a
- * link. A row the table gives no URL links to its record's page.
+ * link. A row the table gives no URL links to its record's page. A resource without
+ * an edit page gives a row that the user may update the View page's URL, or none without that page either.
  *
  * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
  * via the `definition` "RecordUrls".
@@ -13077,8 +13078,8 @@ export interface FilterRelationship {
  */
 export interface Form {
     /**
-     * The columns that the form lays its components out in. Each spans all of them unless it sets
-     * its `columnSpan`.
+     * The columns that the form lays its components out in, as many of two as its container fits
+     * unless it sets them. Each component spans all of them unless it sets its `columnSpan`.
      */
     columns: ResponsiveCount;
     /**

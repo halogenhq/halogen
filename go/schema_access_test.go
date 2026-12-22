@@ -71,6 +71,9 @@ func TestAListSendsEachUserOnlyTheEntriesAndFieldsThatTheyMaySee(t *testing.T) {
 		{staffer: 2, infolist: []string{"name"}, expansion: []string{"name"}, modal: []string{"source"}, content: []string{"name"}, readOnly: true},
 	} {
 		resource := client.ActingAs(&staffer{ID: tc.staffer}).Get("/admin/clippings").AssertOK().Prop[schema.Resource]("resource")
+		if md := resource.Form.Columns.At[schema.ContainerSizeMD]; md != 2 {
+			t.Errorf("a resource without a form lays its form out in %d columns from md, not 2", md)
+		}
 		annotating := resource.Table.RecordActions[0].Action
 		for part, got := range map[string][]schema.Component{
 			"infolist":  resource.Infolist.Components,

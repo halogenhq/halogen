@@ -751,6 +751,7 @@ func (m *relationManager) addJoinRow(inner *resource) error {
 	})
 	group, err := schema.ComponentOf(schema.BuiltinComponent{Group: &schema.Group{
 		Visibility:   schema.Visibility{HiddenOn: []schema.Operation{schema.OperationCreate}},
+		Columns:      m.joinFields.Schema.Columns,
 		Children:     m.joinFields.Schema.Components,
 		Relationship: &schema.LayoutRelationship{Name: joinRowField, Label: label},
 	}})

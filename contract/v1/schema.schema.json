@@ -5402,7 +5402,7 @@
             "properties": {
                 "columns": {
                     "$ref": "#/$defs/ResponsiveCount",
-                    "description": "The columns that the form lays its components out in. Each spans all of them unless it sets\nits `columnSpan`."
+                    "description": "The columns that the form lays its components out in, as many of two as its container fits\nunless it sets them. Each component spans all of them unless it sets its `columnSpan`."
                 },
                 "components": {
                     "description": "The form's fields, entries and layouts, in order.",
