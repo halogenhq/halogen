@@ -24,10 +24,7 @@ async function createPost(page: Page, name: string) {
 }
 
 const discard = (page: Page) =>
-    page
-        .getByRole('alertdialog', { name: 'Discard your changes?' })
-        .getByRole('button', { name: 'Discard' })
-        .click();
+    page.getByRole('alertdialog', { name: 'Discard your changes?' }).getByRole('button', { name: 'Discard' }).click();
 
 /** Deletes the post whose edit page is open, from the header's "More" menu, where destructive actions go apart. */
 async function deletePost(page: Page) {
@@ -93,11 +90,18 @@ test("the Staff form's draft never keeps the password", async ({ page, run }) =>
         `Draft Tester ${run}, renamed`,
     );
     await page.getByRole('tab', { name: 'Security' }).click();
-    await expect(page.getByRole('textbox', { name: 'Password', exact: true }), 'but never the password').toHaveValue('');
+    await expect(page.getByRole('textbox', { name: 'Password', exact: true }), 'but never the password').toHaveValue(
+        '',
+    );
     await expect(page.getByLabel('Confirm password', { exact: true }), 'nor its confirmation').toHaveValue('');
 });
 
-test('offline, the banner, a failed visit and a save that waits for the network', async ({ page, context, errors, run }) => {
+test('offline, the banner, a failed visit and a save that waits for the network', async ({
+    page,
+    context,
+    errors,
+    run,
+}) => {
     errors.allow(/ERR_INTERNET_DISCONNECTED/);
     const edit = await createPost(page, `Offline ${run}`);
     await page.goto(edit);
