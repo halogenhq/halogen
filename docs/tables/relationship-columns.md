@@ -53,7 +53,7 @@ The [text column](text-column.md) page shows the other ways to display a list.
 
 While your team packs an order, they may need the customer's phone number. The :rust[`peek`]:go[`Peek`] method shows more of the related record in a small card, so nobody has to leave the list:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/peek]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/peek]{meta='title="src/admin/resources/orders.rs" preview="The Orders list with a card open below Ethan Carter that shows the name, email, phone and country of the customer, and the date they joined."'}
 
 ::include[../../go/examples/shop/docs/tables/relationship-columns/admin/peeks.go#tables/relationship-columns/peek]{meta='title="admin/orders.go"'}
 
@@ -63,7 +63,7 @@ The card shows the [infolist](../infolists/index.md) of the customer's resource,
 
 To show only a few values, choose them with the :rust[`peek_with`]:go[`PeekFunc`] method. They appear in the order you name them:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/peek-with]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/peek-with]{meta='title="src/admin/resources/orders.rs" preview="The same card with the email, phone and country of the customer alone."'}
 
 ::include[../../go/examples/shop/docs/tables/relationship-columns/admin/peeks.go#tables/relationship-columns/peek-with]{meta='title="admin/orders.go"'}
 

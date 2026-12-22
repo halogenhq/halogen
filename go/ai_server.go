@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/ai"
+	"halogenhq.dev/halogen/internal/maintenance"
 	"halogenhq.dev/halogen/internal/oauth"
 )
 
@@ -77,12 +78,15 @@ func (p *panel) aiRoutes(route *routing.Router) {
 	limited := func(route *routing.Route, bucket string, perMinute int, body int64) *routing.Route {
 		return route.Middleware(middleware.ThrottlePerMinute(perMinute).WithBucket(bucket)).Limits(web.Limits{Body: body})
 	}
+	served := func(route *routing.Route, bucket string, perMinute int, body int64) *routing.Route {
+		return limited(route, bucket, perMinute, body).Middleware(web.MiddlewareFunc(maintenance.Report))
+	}
 	postOnly := func(path string) {
 		route.Match([]string{http.MethodGet, http.MethodPut, http.MethodPatch, http.MethodDelete}, path, refuseMethod)
 	}
 	if p.ai.mcp != nil {
 		limited(route.Get(protectedResourcePath+base+mcpPath, p.showProtectedResource).Name(name+"mcp.metadata"), "halogen.mcp-metadata", 60, oauthBody)
-		limited(route.Post(base+mcpPath, p.callMCP).Name(name+"mcp"), "halogen.mcp", 600, programBody)
+		served(route.Post(base+mcpPath, p.callMCP).Name(name+"mcp"), "halogen.mcp", 600, programBody)
 	}
 	if p.ai.mcp != nil && p.tenancy != nil {
 		postOnly(base + mcpPath)
@@ -92,18 +96,18 @@ func (p *panel) aiRoutes(route *routing.Router) {
 		}
 		// Each tenant's URL has its own metadata, since a client checks that it names the very URL that it called.
 		limited(tenants.Get(protectedResourcePath+path, p.showProtectedResource).Name(name+"tenant.mcp.metadata"), "halogen.mcp-metadata", 60, oauthBody)
-		limited(tenants.Post(path, p.callMCP).Name(name+"tenant.mcp"), "halogen.mcp", 600, programBody)
+		served(tenants.Post(path, p.callMCP).Name(name+"tenant.mcp"), "halogen.mcp", 600, programBody)
 	}
 	if p.ai.endpoints == nil {
 		return
 	}
 	limited(route.Get("/.well-known/oauth-authorization-server"+base, p.ai.endpoints.Metadata).Name(name+"oauth.metadata"), "halogen.oauth-metadata", 60, oauthBody)
-	limited(route.Post(base+"/oauth/token", p.ai.endpoints.Token).Name(name+"oauth.token"), "halogen.oauth-token", 60, oauthBody).Middleware(oauth.ReadForm)
-	limited(route.Post(base+"/oauth/revoke", p.ai.endpoints.Revoke).Name(name+"oauth.revoke"), "halogen.oauth-revoke", 60, oauthBody).Middleware(oauth.ReadForm)
+	served(route.Post(base+"/oauth/token", p.ai.endpoints.Token).Name(name+"oauth.token"), "halogen.oauth-token", 60, oauthBody).Middleware(oauth.ReadForm)
+	served(route.Post(base+"/oauth/revoke", p.ai.endpoints.Revoke).Name(name+"oauth.revoke"), "halogen.oauth-revoke", 60, oauthBody).Middleware(oauth.ReadForm)
 	postOnly(base + "/oauth/token")
 	postOnly(base + "/oauth/revoke")
 	if p.ai.oauth.Registration {
-		limited(route.Post(base+"/oauth/register", p.ai.endpoints.Register).Name(name+"oauth.register"), "halogen.oauth-register", 10, oauthBody).Middleware(oauth.ReadMetadata)
+		served(route.Post(base+"/oauth/register", p.ai.endpoints.Register).Name(name+"oauth.register"), "halogen.oauth-register", 10, oauthBody).Middleware(oauth.ReadMetadata)
 		postOnly(base + "/oauth/register")
 	}
 }
@@ -276,17 +280,9 @@ func (p *panel) actingAs(r *web.Request, caller *caller) (*web.Request, error) {
 	return r.WithContext(p.withTenant(ctx, current)), nil
 }
 
-// The stores build the events of package ai without the panel. It logs them as the panel's own, never with a secret.
+// The client grants build their events without the panel. It logs them as the panel's own, never with a secret.
 func (p *panel) dispatchAI(r *web.Request, e any) {
 	switch named := e.(type) {
-	case ai.AccessTokenCreated:
-		named.Panel = p.path
-		slog.InfoContext(r, "Panel access token created", "panel", named.Panel, "actor", named.Actor, "token", named.Token, "grant", named.Grant.String(), "expires_at", named.ExpiresAt)
-		e = named
-	case ai.AccessTokenRevoked:
-		named.Panel = p.path
-		slog.InfoContext(r, "Panel access token revoked", "panel", named.Panel, "actor", named.Actor, "user", named.User, "token", named.Token)
-		e = named
 	case ai.ClientAuthorized:
 		named.Panel = p.path
 		slog.InfoContext(r, "Panel AI client authorized", "panel", named.Panel, "actor", named.Actor, "client", named.Client, "grant", named.Grant.String(), "issuer", named.Issuer)

@@ -1,0 +1,3 @@
+kind: Fixed
+body: The assistant drops the spaces at a message's ends before it counts its characters, in Go as in Rust, and in Rust the model reads 40 earlier messages rather than 39.
+time: 2026-12-22T17:09:50.863046+07:00

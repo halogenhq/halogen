@@ -123,7 +123,9 @@ Halogen dispatches these events around logins, permissions and files, and writes
 
 | Event | Sent when | Holds |
 |---|---|---|
-| `LoginFailed` | Someone gives a wrong password, or may not enter the panel. | :rust[`login`, `ip`]:go[`Login`, `IP`] |
+| `LoginFailed` | A login is refused, for the [reason it holds](#reading-why-a-login-failed). | :rust[`login`, `reason`, `ip`]:go[`Login`, `Reason`, `IP`] |
+| `SecondFactorFailed` | Someone gives a wrong code, recovery code or passkey after their password. | :rust[`actor`, `factor`, `ip`]:go[`Actor`, `Factor`, `IP`] |
+| `SecondFactorChanged` | A user turns a [second factor](../users/multi-factor-authentication.md) on or off, or adds or removes a passkey. | :rust[`actor`, `factor`, `enabled`, `ip`]:go[`Actor`, `Factor`, `Enabled`, `IP`] |
 | `Lockout` | Too many attempts stopped a login. | :rust[`login`, `ip`]:go[`Login`, `IP`] |
 | `LoggedIn` | A user logs in, or the browser remembered them. | :rust[`actor`, `ip`, `remembered`]:go[`Actor`, `IP`, `Remembered`] |
 | `LoggedOut` | A user logs out. | :rust[`actor`]:go[`Actor`] |
@@ -134,11 +136,29 @@ Halogen dispatches these events around logins, permissions and files, and writes
 | `ImportStarted` | An import joins the queue. | :rust[`resource`, `actor`, `rows`]:go[`Resource`, `Actor`, `Rows`] |
 | `ImportEnded` | An import finishes, fails or is cancelled. | :rust[`resource`, `actor`, `end`, `written`, `refused`]:go[`Resource`, `Actor`, `End`, `Written`, `Refused`] |
 
-`LoginFailed`, `Lockout` and `AuthorizationDenied` are logged as warnings, and so is an import that failed. The others are logged as information. If one of your listeners fails, the user's request still succeeds.
+`LoginFailed`, `SecondFactorFailed`, `Lockout` and `AuthorizationDenied` are logged as warnings, and so is an import that failed. The others are logged as information. If one of your listeners fails, the user's request still succeeds.
 
 The path of a denied request leaves out its query. An export that is sent straight to the browser has no :rust[`file`]:go[`File`], because it was never stored.
 
 For an example of a listener, see [watching for security events](../production/health-checks.md#watching-for-security-events).
+
+### Reading why a login failed
+
+The login page gives everyone the same answer, so that a stranger can't find out who has an account. Your log and the event tell you the real reason:
+
+| Reason | In the log | What happened |
+|---|---|---|
+| :rust[`LoginFailure::Credentials`]:go[`halogen.LoginFailureCredentials`] | `credentials` | The password is wrong, or nobody has that login, social account or passkey. |
+| :rust[`LoginFailure::PanelAccess`]:go[`halogen.LoginFailurePanelAccess`] | `panel_access` | The user is who they say, but your [access rule](../users/index.md#panel-access) refuses them. |
+| :rust[`LoginFailure::LoginPage`]:go[`halogen.LoginFailureLoginPage`] | `login_page` | A check of your own [login page](../users/login.md) refused them. |
+
+If a colleague says that their password doesn't work, look for their address in the log. With `panel_access`, their password is fine, so give them the role your rule asks for.
+
+Someone who logs in with a passkey types no address. For them, the login is `passkey`.
+
+### Reading a second factor
+
+Both events name the factor: `app`, `email` or `passkey`. After a wrong recovery code, it is `recovery_code`. A [factor of your own](../users/multi-factor-authentication.md) has the ID you gave it when it fails. Its own actions turn it on, so dispatch `SecondFactorChanged` there yourself.
 
 ### Account events
 

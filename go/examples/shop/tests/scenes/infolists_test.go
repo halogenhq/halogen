@@ -32,7 +32,6 @@ func TestInfolistSamplesWithoutPreviewsBoot(t *testing.T) {
 		"infolists/entries/visible-on":       order(entrybasics.ShipmentForm),
 		"infolists/entry-basics/10":          productInfolist(entrybasics.CostInfolist),
 		"infolists/entry-basics/12":          orderInfolist(entrybasics.ShippedInfolist),
-		"infolists/icon-entry/11":            customerInfolist(iconentry.ContactChannelsInfolist),
 		"infolists/icon-entry/image-entry-6": productInfolist(iconentry.CheckedPhotosInfolist),
 		"infolists/image-entry/visibility":   productInfolist(iconentry.BucketPhotosInfolist),
 		"infolists/repeatable-entry/9":       orderInfolist(repeatableentry.ItemsInfolist),

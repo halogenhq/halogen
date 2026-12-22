@@ -27,31 +27,15 @@ QUEUE_CONNECTION=database
 
 Then keep a worker running with your process manager:
 
-:::rust
-```sh
-./halogen-shop queue:work
-```
-:::
-
-:::go
 ```sh
 ./shop queue:work
 ```
-:::
 
 A worker keeps running the version it started with, so restart it after each release. It finishes its current job first, and your process manager starts it again:
 
-:::rust
-```sh
-./halogen-shop queue:restart
-```
-:::
-
-:::go
 ```sh
 ./shop queue:restart
 ```
-:::
 
 A large Excel export is put together in the worker's temporary directory, which `TMPDIR` names. Make sure it has room. A CSV export doesn't use it.
 
@@ -97,8 +81,8 @@ You may also look for a run on the server and cancel it:
 
 :::rust
 ```sh
-./halogen-shop workflow:list --name=app::admin::resources::customers::CustomerResourceImport
-./halogen-shop workflow:cancel <id>
+./shop workflow:list --name=app::admin::resources::customers::CustomerResourceImport
+./shop workflow:cancel <id>
 ```
 
 The name is the path of your resource in the code, with `Import` at the end. To tell two runs apart, look at the `import`, `rows` and `list` attributes of each. They hold its ID, its number of rows and the list it writes to.
@@ -121,7 +105,7 @@ The scheduler deletes old files and picks up work that a stopped server left beh
 
 :::rust
 ```sh
-* * * * * cd /srv/shop && ./halogen-shop schedule:run
+* * * * * cd /srv/shop && ./shop schedule:run
 ```
 
 Then schedule three commands:

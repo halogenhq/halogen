@@ -6,6 +6,7 @@ use crate::auth::{HasAccountDeletion, confirmation};
 use crate::events::{AccountDeleted, SecurityEvent};
 use crate::macro_support::dispatch;
 use crate::model_database::transaction_on;
+use crate::resource::engine::deletes::in_use;
 use crate::{Notification, Panel, PanelId, Status};
 
 // The confirm page returns to the profile with it, which opens the dialog again.
@@ -40,7 +41,7 @@ pub(crate) async fn destroy<U: HasAccountDeletion, I: PanelId>(
     let deleted = event.clone();
     let delete = Box::pin(async move {
         dispatch(deleted).await?;
-        user.delete_account().await
+        in_use(user.delete_account().await).await
     });
     transaction_on(&laravel::db::default_connection()?, delete).await?;
     event.log();

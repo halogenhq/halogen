@@ -417,6 +417,15 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
                 )
             })
             .collect();
+        let missing = own.left_out_of(form, &self.parts.facts.required);
+        if !missing.is_empty() {
+            let names: Vec<String> = missing.iter().map(|name| format!("`{name}`")).collect();
+            problems.push(format!(
+                "it leaves out {}, whose column the model requires and the resource's own form fills on a create: add \
+                 the field",
+                names.join(", ")
+            ));
+        }
         if let Err(error) = form.check(&self.parts.facts.required) {
             problems.push(error.to_string());
         }

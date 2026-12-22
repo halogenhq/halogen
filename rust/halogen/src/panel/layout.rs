@@ -12,14 +12,14 @@ pub(crate) struct Layout {
     pub(crate) form_defaults: FormDefaults,
     pub(crate) max_content_width: Option<Width>,
     pub(crate) simple_page_max_content_width: Option<Width>,
-    pub(crate) unsaved_changes_alerts: bool,
+    pub(crate) without_unsaved_changes_alerts: bool,
 }
 
 impl<U: PanelUser, I: PanelId> Panel<U, I> {
-    /// Asks before leaving a form with unsaved changes, for a visit to another page as for closing
-    /// or reloading the tab.
-    pub fn unsaved_changes_alerts(mut self) -> Self {
-        self.layout.unsaved_changes_alerts = true;
+    /// Leaves a form with unsaved changes without asking first. Unless set, the panel asks before a visit to
+    /// another page, before the tab closes or reloads and before a modal closes.
+    pub fn without_unsaved_changes_alerts(mut self) -> Self {
+        self.layout.without_unsaved_changes_alerts = true;
         self
     }
 

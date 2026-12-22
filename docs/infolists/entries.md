@@ -262,7 +262,7 @@ Images, sparklines, repeatable entries, related records and loaded values need a
 :::
 
 :::go
-Images, sparklines, repeatable entries, summaries of related records and loaded values need an infolist. So does an entry with a suffix action, `VisibleFor` or `VisibleFunc`. If a form holds one of these, the panel fails to start.
+Images, sparklines, repeatable entries, related records and loaded values need an infolist. So does an entry with a suffix action, `VisibleFor` or `VisibleFunc`. If a form holds one of these, the panel fails to start.
 :::
 
 To hide an entry of a form from some users, call :rust[`visible_for`]:go[`VisibleFor`] on the section around it.

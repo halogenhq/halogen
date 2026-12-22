@@ -1,9 +1,4 @@
-use halogen::json::{Map, Value};
-use laravel::console::{Console, command};
-use laravel::model::create;
-use laravel::validation::{DatabaseRules, Rule, Rules, ValidationError};
-
-use crate::models::User;
+{{ uses }}
 
 /// Create a user who logs in to the admin panel.
 #[command("make:halogen-user")]
@@ -14,7 +9,10 @@ pub async fn make_halogen_user(
     /// The user's password. Without it, the command asks for it and hides what you type.
     #[arg(long)]
     password: Option<String>,
-{{ verified_argument }}    console: &mut Console,
+{{ verified_argument }}{{ column_arguments }}    /// Create the user even when no panel lets them in.
+    #[arg(long)]
+    force: bool,
+    console: &mut Console,
 ) -> laravel::Result<u8> {
 {{ name_prompt }}    let email = match email {
         Some(email) => email,
@@ -45,10 +43,22 @@ pub async fn make_halogen_user(
         Err(ValidationError::Failed(error)) => return Err(error),
     }
 
-    create!(User {
-{{ name_value }}        email: &email,
-        password: &password,
-{{ verified_value }}    })
+{{ column_prompts }}
+    // The panel's access rule may read the user from the database, so it answers before the commit.
+    db::transaction(async |_| {
+        let user = create!(User {
+{{ name_value }}            email: &email,
+            password: &password,
+{{ verified_value }}{{ column_values }}        })
+        .await?;
+        if force || halogen::can_open_a_panel(&user).await? {
+            return Ok(());
+        }
+        Err(laravel::Error::msg(
+            "No panel lets this user in, so the user wasn't created. A panel's access rule decides, such as \
+             `AdminPolicy::view_panel`. Pass what the rule reads, or `--force` to create the user anyway.",
+        ))
+    })
     .await?;
     console.success(format!("Created {email}."));
     Ok(0)

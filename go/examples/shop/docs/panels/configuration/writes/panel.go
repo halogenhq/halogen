@@ -11,15 +11,14 @@ import (
 	"shop/policies"
 )
 
-// Panel writes in transactions, returns to the list after each create and
-// save, and asks before a user leaves unsaved changes.
+// Panel writes in transactions and returns to the list after each create and
+// save.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		DatabaseTransactions().
 		ResourceCreatePageRedirect(halogen.RedirectPageIndex).
-		ResourceEditPageRedirect(halogen.RedirectPageIndex).
-		UnsavedChangesAlerts()
+		ResourceEditPageRedirect(halogen.RedirectPageIndex)
 }
 
 //#endregion panels/configuration/2

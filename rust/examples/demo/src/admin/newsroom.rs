@@ -667,6 +667,8 @@ pub enum Newsroom {
     AgendaPlural,
     #[key("agenda.confirmed_help")]
     AgendaConfirmedHelp,
+    #[key("agenda.export")]
+    AgendaExport,
     #[key("settings.title")]
     SettingsTitle,
     #[key("settings.publication_description")]

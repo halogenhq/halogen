@@ -8,7 +8,9 @@ use super::writer::Writer;
 use super::writes::{WriteFacts, changes};
 use crate::RecordAbility;
 use crate::events::{FieldChange, Origin, RecordDeleted, RecordUpdated};
+use crate::form::word;
 use crate::macro_support::dispatch_write;
+use crate::model_database::is_referenced;
 use crate::resource::{BoxFuture, ErasedRecord};
 use crate::trace::Trace;
 
@@ -134,6 +136,14 @@ pub(super) async fn delete_in(
     deleted(engine.slug(), reported, files, writer, hooks).await
 }
 
+/// A `409` that says so for a delete that a foreign key refused, and `deleted` as it is otherwise.
+pub(crate) async fn in_use(deleted: laravel::Result<()>) -> laravel::Result<()> {
+    match deleted {
+        Err(error) if is_referenced(&error) => Err(laravel::abort_with(409, word("resources.in_use").await)),
+        deleted => deleted,
+    }
+}
+
 async fn deleted(
     slug: &str,
     reported: impl FnOnce(&ErasedRecord<'_>) -> laravel::Result<(Vec<FieldChange>, Value)>,
@@ -150,7 +160,7 @@ async fn deleted(
             .ok_or_else(|| laravel::Error::msg(format!("no record of `{slug}` to delete")))?;
         reported(&record)?
     };
-    Trace::new(slug, "delete").write(hooks.delete()).await?;
+    in_use(Trace::new(slug, "delete").write(hooks.delete()).await).await?;
     if let Some(hook) = hooks.after_delete() {
         hook.await?;
     }
@@ -201,9 +211,12 @@ pub async fn force_delete(
     let files = writer.record_files(None, model, &record).await?;
     let changes = changes(model, writes, Some(&record), None)?;
     let key = model.record().key_of(&record)?;
-    Trace::new(slug, "force-delete")
-        .write((trash.force_delete)(record))
-        .await?;
+    in_use(
+        Trace::new(slug, "force-delete")
+            .write((trash.force_delete)(record))
+            .await,
+    )
+    .await?;
     let (panel, actor, origin) = writer.written_by()?;
     let event = RecordDeleted {
         panel,

@@ -193,6 +193,16 @@ impl GlobalSearchColumn {
     }
 }
 
+/// What a user searches the panel's records for.
+#[derive(Debug, Clone, Copy)]
+pub struct SearchText<'a> {
+    /// The text as typed.
+    pub text: &'a str,
+    /// Whether the panel searches for the whole phrase, as
+    /// [`without_split_global_search_terms`](crate::Panel::without_split_global_search_terms) sets it.
+    pub is_phrase: bool,
+}
+
 /// A resource's global search, which `#[halogen::resource]` builds from its arguments.
 #[derive(Debug)]
 pub struct GlobalSearch {
@@ -256,12 +266,12 @@ impl GlobalSearch {
     }
 
     /// The table that the search matches its terms as, from `table`, the table that the user sees:
-    /// its term splitting, unless the search sets its own, and its search mode.
-    pub fn table(&self, table: &TableSpec) -> TableSpec {
+    /// its term splitting, unless the search sets its own or the panel's `search` is one phrase, and its search mode.
+    pub fn table(&self, table: &TableSpec, search: SearchText<'_>) -> TableSpec {
         let mut table = table.clone();
-        if let Some(split) = self.split_terms {
-            table.split_search_terms = split;
-        }
+        table.split_search_terms = self
+            .split_terms
+            .unwrap_or(table.split_search_terms && !search.is_phrase);
         table
     }
 
@@ -394,14 +404,15 @@ pub(crate) async fn groups<U: PanelUser>(
     with_providers: bool,
 ) -> laravel::Result<Vec<GlobalSearchResultGroup>> {
     let deadline = Instant::now() + BUDGET;
+    let text = panel.search_text(search);
     let found = task::map(resources, CONCURRENCY, async |resource: &Arc<dyn Resource<U>>| {
         let Some(searchable) = resource.global_search() else {
             return Ok(None);
         };
         let found = match resource.identity().parent_model() {
-            None => searchable.search(user, search),
+            None => searchable.search(user, text),
             Some(_) => match panel.parent_of(&**resource) {
-                Some(parent) => searchable.search_nested(user, search, &**parent),
+                Some(parent) => searchable.search_nested(user, text, &**parent),
                 None => return Ok(None),
             },
         };
@@ -604,8 +615,24 @@ mod tests {
     #[test]
     fn the_search_splits_its_terms_as_the_table_unless_it_says_otherwise() {
         let table = || TableSpec::from(Table::<Post>::new().without_split_search_terms());
-        assert_eq!(search().table(&table()).search_terms("rust release"), ["rust release"]);
-        let split = search().split_search_terms().table(&table());
+        let typed = |is_phrase| SearchText {
+            text: "rust release",
+            is_phrase,
+        };
+        let words = TableSpec::from(Table::<Post>::new());
+        assert_eq!(
+            search().table(&table(), typed(false)).search_terms("rust release"),
+            ["rust release"]
+        );
+        assert_eq!(
+            search().table(&words, typed(false)).search_terms("rust release"),
+            ["rust", "release"]
+        );
+        assert_eq!(
+            search().table(&words, typed(true)).search_terms("rust release"),
+            ["rust release"]
+        );
+        let split = search().split_search_terms().table(&table(), typed(true));
         assert_eq!(split.search_terms("rust \"release notes\""), ["rust", "release notes"]);
         assert_eq!(search().limit(), RESULTS_LIMIT);
         assert_eq!(search().results_limit(3).sort(2).sort_order(), Some(2));

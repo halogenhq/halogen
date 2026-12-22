@@ -38,7 +38,7 @@ Pass the rule to :rust[`Panel::new`]:go[`halogen.NewPanel`] when you create the 
 
 Halogen checks the rule at login and again on every protected request. If you take a colleague off the team, they lose the panel on their next click, even with the page open.
 
-Someone your rule refuses gets the same message at login as someone with a wrong password. The form never tells a stranger which accounts exist.
+Someone your rule refuses gets the same message at login as someone with a wrong password. The form never tells a stranger which accounts exist. Your log has [the real reason](../reference/events.md#reading-why-a-login-failed).
 
 ### Explaining a refusal
 

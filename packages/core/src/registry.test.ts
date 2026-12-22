@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
     defineHalogenElement,
+    hasFailedModule,
     loadAssetModules,
     moduleLoading,
     modulesOf,
@@ -15,6 +16,7 @@ import {
     registeredElement,
     registeredIcon,
     registeredPage,
+    retryHostPart,
     type IconNode,
 } from './registry';
 
@@ -167,5 +169,35 @@ describe("a page's asset modules", () => {
         expect(moduleLoading('SpatieTagsInput', assetModules)).toBeUndefined();
         expect(moduleLoading('RedirectsNotice', assetModules)).toBe(moduleLoading('RedirectsNotice', assetModules));
         expect(document.head.querySelectorAll('link[href="/vendor/tags/tags.css?id=2"]')).toHaveLength(1);
+    });
+});
+
+describe('a part that failed to load', () => {
+    it("asks for a custom element's code again", async () => {
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const load = vi
+            .fn()
+            .mockRejectedValueOnce(new Error('offline'))
+            .mockImplementation(async () => customElements.define('forge-late', class extends HTMLElement {}));
+        registerHalogenElement('Late', 'forge-late', load);
+        expect(await defineHalogenElement('Late')).toBeUndefined();
+        expect(hasFailedModule('Late', [])).toBe(true);
+
+        await retryHostPart('Late', []);
+        expect(await defineHalogenElement('Late')).toBe('forge-late');
+        error.mockRestore();
+    });
+
+    it('imports an asset module again', async () => {
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const modules = [{ url: 'data:text/javascript,throw new Error("offline")', components: ['Chart'] }];
+        await loadAssetModules(modules);
+        expect(hasFailedModule('Chart', modules)).toBe(true);
+        expect(moduleLoading('Chart', modules)).toBeUndefined();
+
+        error.mockClear();
+        await retryHostPart('Chart', modules);
+        expect(error).toHaveBeenCalledOnce();
+        error.mockRestore();
     });
 });

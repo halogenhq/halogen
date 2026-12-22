@@ -101,7 +101,8 @@ func TestAStoreResourceRefusesPagesAndActionsThatItsStoreCantServe(t *testing.T)
 	message := boot(t, halogen.NewPanel("admin", everyone).Resources(halogen.NewStoreResource[clipping, user](listedClippings{}, func(c *clipping) *string { return &c.Name }).
 		Policy(halogen.Policy[clipping, user]{ViewAny: func() auth.Ability[user] { return everyone() }, Create: func() auth.Ability[user] { return everyone() }, Update: func(*clipping) auth.Ability[user] { return everyone() }, Delete: func(*clipping) auth.Ability[user] { return everyone() }}).
 		Form(func(c *clipping) *form.Form { return form.New(form.NewTextInput(&c.Note)) }).
-		Table(func(c *clipping) *table.Table { return table.New(table.NewTextColumn(&c.Note).Sortable()) })))
+		Table(func(c *clipping) *table.Table { return table.New(table.NewTextColumn(&c.Note).Sortable()) }).
+		RecordActions(action.NewDeleteAction())))
 	for _, want := range []string{
 		"it has a View page, which its store halogen_test.listedClippings can't serve: the store has no Find method, of StoreFinder. Implement it, or leave the page out with WithoutViewPage",
 		"it has a Create page, which its store halogen_test.listedClippings can't serve: the store has no Create method, of StoreCreator. Implement it, or leave the page out with WithoutCreatePage",
@@ -247,6 +248,41 @@ func TestAnUndoPutsAStoresRecordBackUnlessItChangedSince(t *testing.T) {
 	member.From(list).WithoutRedirects().PostJSON(undo, map[string]any{}).AssertFound()
 	if store.rows[0].Note != "Cover story" {
 		t.Errorf("the undo took back a later note: %q", store.rows[0].Note)
+	}
+}
+
+// promote is Undoable and offers demote to undo it.
+type promote struct{ feature }
+
+func (p promote) Handle(ctx context.Context, c *clipping, user *staffer, input struct{}) (*action.Result, error) {
+	result, err := p.feature.Handle(ctx, c, user, input)
+
+	return result.Undo[demote](), err
+}
+
+type demote struct{ store editableClippings }
+
+func (demote) Definition(d *action.Definition[clipping, struct{}]) *action.Definition[clipping, struct{}] {
+	return d
+}
+
+func (demote) Authorize(context.Context, *staffer, *clipping) error { return nil }
+
+func (demote) Handle(context.Context, *clipping, *staffer, struct{}) (*action.Result, error) {
+	return action.Success("Demoted."), nil
+}
+
+func TestARunsOwnUndoTakesThePlaceOfTheAutomaticOne(t *testing.T) {
+	store := editableClippings{clippings: clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}}}, versions: map[string]string{"hanoi.png": "7"}}
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
+		Renderer(halogentest.NewFixtureRenderer()).
+		Resources(clippingResource(store).WithoutCreatePage().WithoutViewPage().
+			RecordActions(action.NewRecordAction(promote{feature{store}}), action.NewRecordAction(demote{store})).EditHeaderActions())
+	member := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).ActingAs(&staffer{ID: 1}).Client
+	halogentest.CallAction(member.From("/admin/clippings").WithoutRedirects(), "/admin/clippings/hanoi.png", "promote", nil).AssertFound()
+	page := member.Get("/admin/clippings").AssertOK()
+	if undo := halogentest.ToastActionURL(t, page, "demote"); !strings.HasSuffix(undo, "/clippings/hanoi.png/actions/demote") {
+		t.Errorf("the toast undoes the run at %q", undo)
 	}
 }
 
@@ -712,6 +748,10 @@ func TestAStoreResourceWithoutAnEditPageShowsItsRecordsAlone(t *testing.T) {
 	if want := "its record actions hold EditAction, which opens the edit page that WithoutEditPage leaves out: remove the action, or WithoutEditPage"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("the boot error doesn't say %q:\n%v", want, err)
 	}
+	err = hooks(clippingResource(store).WithoutCreatePage().WithoutViewPage().RecordActions(action.NewViewAction())).Boot()
+	if want := "its record actions hold ViewAction, which opens the View page that WithoutViewPage leaves out: remove the action, or WithoutViewPage"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("the boot error doesn't say %q:\n%v", want, err)
+	}
 }
 
 func TestAGuestSeesTheFormReadOnlyOfAResourceWithoutAnInfolist(t *testing.T) {
@@ -764,7 +804,7 @@ func TestAStoreResourcesPolicyNeedsTheAbilitiesOfItsPagesAndActionsAlone(t *test
 	if err := hooks(listing(halogen.Policy[clipping, staffer]{ViewAny: all, View: each}).RecordActions(action.NewViewAction())).Boot(); err != nil {
 		t.Errorf("a store resource without a create or an edit page refuses a policy without Create and Update: %v", err)
 	}
-	err := hooks(listing(halogen.Policy[clipping, staffer]{ViewAny: all})).Boot()
+	err := hooks(listing(halogen.Policy[clipping, staffer]{ViewAny: all}).RecordActions(action.NewDeleteAction())).Boot()
 	if want := "its policy leaves out Update and Delete"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("a View page without View and a Delete action without Delete boot: %v", err)
 	}

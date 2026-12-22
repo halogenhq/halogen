@@ -31,7 +31,7 @@ async function deletePost(page: Page) {
 }
 
 test("a post's draft comes back through the history, and is discarded", async ({ page, run }) => {
-    // Leaving the dirty form asks first (`unsaved_changes_alerts`), and the writer leaves.
+    // Leaving the dirty form asks first, and the writer leaves.
     page.on('dialog', (dialog) => void dialog.accept());
     const edit = await createPost(page, `Draft ${run}`);
     await page.goto(edit);

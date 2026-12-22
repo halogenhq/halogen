@@ -39,7 +39,7 @@ pub(super) async fn call<U: PanelUser>(toolbox: &Toolbox<'_, U>, arguments: Argu
             resources.push(resource);
         }
     }
-    let found = search(toolbox.user, &resources, Interface::Ai, &query).await?;
+    let found = search(toolbox.panel, toolbox.user, &resources, Interface::Ai, &query).await?;
     let results: Vec<Hit> = found
         .into_iter()
         .flat_map(|found| {

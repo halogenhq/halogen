@@ -19,7 +19,7 @@ pub struct Section {
     /// its form's or infolist's.
     #[serde(default, skip_serializing_if = "Responsive::is_empty")]
     pub columns: Responsive<u8>,
-    /// Whether the heading and the description sit beside the components, from the `md`
+    /// Whether the heading and the description sit beside the components, from the `3xl`
     /// container size up, rather than above them.
     #[serde(default, skip_serializing_if = "is_false")]
     pub aside: bool,

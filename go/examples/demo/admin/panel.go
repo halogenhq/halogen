@@ -168,7 +168,6 @@ func Panel() *halogen.Panel[models.User] {
 		ContentLocale("en", models.Records.Label("meetups.languages.en")).
 		ContentLocale("vi", models.Records.Label("meetups.languages.vi")).
 		LocaleFunc(locale).
-		UnsavedChangesAlerts().
 		NavigationGroups(desks()...).
 		NavigationItems(sidebarItems(posts)...).
 		// A record's pages and the Website's sit in a row above the page,

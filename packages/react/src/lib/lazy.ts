@@ -1,4 +1,5 @@
-import { createElement, lazy, type ComponentType, type LazyExoticComponent } from 'react';
+import { createElement, lazy, type ComponentType } from 'react';
+import { onRetry, PartLoadError } from '@/lib/part-load-error';
 
 type Part = { name: string; load: () => Promise<unknown> };
 
@@ -12,7 +13,7 @@ const drawn = new Set<string>();
 export function lazyExport<M extends Record<K, ComponentType<any>>, K extends keyof M>(
     load: () => Promise<M>,
     name: K,
-): LazyExoticComponent<M[K]> {
+): M[K] {
     let loaded: M[K] | undefined;
     parts.add({ name: String(name), load: () => load().then((module) => (loaded = module[name])) });
     if (import.meta.env.SSR) {
@@ -23,11 +24,22 @@ export function lazyExport<M extends Record<K, ComponentType<any>>, K extends ke
             drawn.add(String(name));
             return createElement<object>(loaded, props);
         };
-        return Part as unknown as LazyExoticComponent<M[K]>;
+        return Part as unknown as M[K];
     }
-    return lazy(() =>
-        loaded ? atOnce<{ default: M[K] }>({ default: loaded }) : load().then((module) => ({ default: module[name] })),
-    );
+    const start = () =>
+        lazy(() =>
+            loaded
+                ? atOnce<{ default: M[K] }>({ default: loaded })
+                : load().then(
+                      (module) => ({ default: module[name] }),
+                      (cause: unknown) => {
+                          onRetry(() => (Lazy = start()));
+                          throw new PartLoadError(`${String(name)} failed to load`, { cause });
+                      },
+                  ),
+        );
+    let Lazy = start();
+    return ((props: object) => createElement<object>(Lazy as unknown as ComponentType, props)) as unknown as M[K];
 }
 
 // A promise suspends the component once even when its code has loaded, so React reads this thenable as it draws it.

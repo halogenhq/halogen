@@ -74,5 +74,8 @@ func AgendaItems(meetups *Resource[models.Meetup]) *Resource[models.AgendaItem] 
 		Export(func(*models.AgendaItem) *export.Exporter { return export.New() }).
 		// The editors clear the slots that fell through in one go; the
 		// policy keeps each confirmed one.
-		ToolbarActions(action.NewExportAction(), action.NewDeleteBulkAction())
+		ToolbarActions(
+			action.NewExportAction().Label(newsroom.Words.Label("agenda.export")).Icon(schema.IconPrinter),
+			action.NewDeleteBulkAction(),
+		)
 }

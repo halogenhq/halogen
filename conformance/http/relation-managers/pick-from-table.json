@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An admin picks a section editor's beats from the sections' own table: the attach's picker says that it opens, and its table endpoint answers The Forge's sections that the editor doesn't cover yet, in the order of the website's menu, with the option that each one attaches. Once Opinion is attached, the table leaves it out, and an action whose picker opens no table has none.",
+    "description": "An admin picks a section editor's beats from the sections' own table: the attach's picker says that it opens, and its table endpoint answers The Forge's sections that the editor doesn't cover yet, in the order of the website's menu, with the option that each one attaches. A beat's form lays its join row's fields out in the columns of that form. Once Opinion is attached, the table leaves it out, and an action whose picker opens no table has none.",
     "persona": "admin",
     "steps": [
         {
@@ -11,6 +11,10 @@
                 "props": {
                     "relationManager:categories": {
                         "resource": {
+                            "form": {
+                                "components": { "$contains": [{ "component": "Group", "relationship": { "name": "join_row", "$etc": true }, "columns": { "default": 1, "md": 2 }, "$etc": true }] },
+                                "$etc": true
+                            },
                             "table": {
                                 "headerActions": [
                                     {

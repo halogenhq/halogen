@@ -2,12 +2,14 @@ import {
     recordTitle,
     recordUrl,
     registerCatalog,
+    type ActionItem,
     type ActionsEndpoint,
     type ActionView,
     type BulkActionNames,
     type EntryAction,
     type HalogenLayoutDetail,
     type RecordAbilities,
+    type RecordActionState,
     type RecordActionStates,
     type ResourceRecord,
     type TableQuery,
@@ -99,7 +101,13 @@ export function scenePage(scene: Scene): ScenePage {
     }
     if (isScene(scene, 'dashboard')) {
         page.url = scene.dashboard.url;
-        Object.assign(page.props, { dashboard: scene.dashboard, filters: {}, filterErrors: {}, optionLabels: null });
+        Object.assign(page.props, {
+            dashboard: scene.dashboard,
+            actionStates: allowed(scene.dashboard.headerActions ?? []),
+            filters: {},
+            filterErrors: {},
+            optionLabels: null,
+        });
     }
     if (isScene(scene, 'widgets') || isScene(scene, 'dashboard')) {
         for (const [name, data] of Object.entries(scene.data)) page.props[`widget:${name}`] = data;
@@ -109,6 +117,11 @@ export function scenePage(scene: Scene): ScenePage {
     if (renderHooks) page.props.panel = { ...(page.props.panel as typeof panel), renderHooks };
     if (isScene(scene, 'customPage')) page.url = scene.page.url;
     return page;
+}
+
+// What each action is for a user who may run it.
+function allowed(items: ActionItem[]): Record<string, RecordActionState> {
+    return Object.fromEntries(actionsOf(items).map((action) => [action.name, {}]));
 }
 
 // Drawn as the View page draws an entry's or a section's action, with no server to run it on.
@@ -211,7 +224,11 @@ function FormPage({ scene }: { scene: FormScene }) {
             optionLabels={scene.props?.optionLabels}
             entryUrls={scene.props?.entryUrls}
             recordKey={operation === 'create' ? undefined : '1'}
-            files={{ target: { resource: 'posts', record: operation === 'create' ? undefined : '1' } }}
+            files={{
+                target: { resource: 'posts', record: operation === 'create' ? undefined : '1' },
+                urls: scene.props?.fileUrls,
+                downloadUrls: scene.props?.downloadUrls,
+            }}
             tableOfContents={form.tableOfContents}
         />
     );
@@ -239,17 +256,27 @@ function enabledButton(name: string) {
 // How long the page that embeds the frame has to give it the height that it asks for.
 const FRAME_WAIT = 400;
 
+// Its foot from the document's top, by its offsets, as its box grows while it enters. A menu inside another counts from it.
+function footOf(popup: HTMLElement) {
+    let foot = popup.offsetHeight;
+    for (let box: Element | null = popup; box instanceof HTMLElement; box = box.offsetParent) foot += box.offsetTop;
+    return foot;
+}
+
 // Opens the field's list as the keyboard does, or presses the named buttons in order, each once it has drawn. The box
-// reserves room under its content first, as a popup without room under its control opens above it. It then fits the
-// popup, which sits over the page rather than in its flow. The scene counts as loading until then.
+// reserves room under its content first, and again under a button inside a popup, as a popup without room under its
+// control opens above it. It then fits the popups, which sit over the page rather than in its flow. The scene counts as
+// loading until then.
 function Opened({ field, press = [], children }: { field?: string; press?: string[]; children: ReactNode }) {
     const box = useRef<HTMLDivElement>(null);
     const [height, setHeight] = useState(0);
+    const [reserved, setReserved] = useState(0);
     const [opened, setOpened] = useState(false);
     const start = useEffectEvent(() => {
         const names = [...press];
         let control: HTMLElement | undefined;
         let popup: HTMLElement | undefined;
+        const heightTo = (foot: number) => foot - box.current!.getBoundingClientRect().top;
         const resizes = new ResizeObserver(() => {
             if (!control || !popup) return;
             if (popup.offsetHeight >= innerHeight) {
@@ -257,12 +284,10 @@ function Opened({ field, press = [], children }: { field?: string; press?: strin
                 setOpened(true);
                 return;
             }
-            const top = box.current!.getBoundingClientRect().top;
-            // Its offsets, as its box grows while it enters.
-            const bottom = popup.offsetTop + popup.offsetHeight + POPUP_MARGIN;
+            const bottom = footOf(popup) + POPUP_MARGIN;
             const room = popup.ariaModal === 'true' ? bottom : control.getBoundingClientRect().bottom + POPUP_ROOM;
             // A shorter frame shortens a long popup, so the box never shrinks.
-            setHeight((height) => Math.max(height, Math.min(bottom, room) - top));
+            setHeight((height) => Math.max(height, heightTo(Math.min(bottom, room))));
             setOpened(true);
         });
         const look = () => {
@@ -277,14 +302,19 @@ function Opened({ field, press = [], children }: { field?: string; press?: strin
             if (button) {
                 const name = names.shift()!;
                 control = button;
-                button.click();
-                setTimeout(() => {
-                    // A table draws its rows again once it knows its width, which drops the button that was pressed.
-                    if (!button.isConnected && !popup) names.unshift(name);
-                    // A press that opens nothing, as one that adds an item.
-                    else if (!names.length) setOpened(true);
-                    look();
-                }, 500);
+                const inside = button.closest(POPUP) !== null;
+                if (inside) setReserved(heightTo(button.getBoundingClientRect().bottom + POPUP_ROOM));
+                setTimeout(() => button.click(), inside ? FRAME_WAIT : 0);
+                setTimeout(
+                    () => {
+                        // A table draws its rows again once it knows its width, which drops the button that was pressed.
+                        if (!button.isConnected && !popup) names.unshift(name);
+                        // A press that opens nothing, as one that adds an item.
+                        else if (!names.length) setOpened(true);
+                        look();
+                    },
+                    500 + (inside ? FRAME_WAIT : 0),
+                );
             }
             if (popup?.isConnected || names.length || !control) return;
             const last = [...document.querySelectorAll<HTMLElement>(POPUP)].at(-1);
@@ -313,7 +343,10 @@ function Opened({ field, press = [], children }: { field?: string; press?: strin
     });
     useEffect(() => start(), []);
     return (
-        <div ref={box} style={{ minHeight: height, paddingBottom: opened ? undefined : POPUP_ROOM }}>
+        <div
+            ref={box}
+            style={{ minHeight: opened ? height : reserved, paddingBottom: opened ? undefined : POPUP_ROOM }}
+        >
             {children}
             {!opened && <Loading />}
         </div>
@@ -326,9 +359,7 @@ function listProps({ resource, records, props }: ListScene) {
     const each = <T,>(value: (record: ResourceRecord) => T) =>
         Object.fromEntries(records.map((record) => [key(record), value(record)]));
     const can: RecordAbilities = each(() => ['view', 'update', 'delete']);
-    const recordActions: RecordActionStates = each(() =>
-        Object.fromEntries(actionsOf(resource.table.recordActions).map((action) => [action.name, {}])),
-    );
+    const recordActions: RecordActionStates = each(() => allowed(resource.table.recordActions));
     const bulkActions: BulkActionNames = each(() =>
         actionsOf(resource.table.toolbarActions)
             .filter((action) => !action.resourceAction)
@@ -396,6 +427,7 @@ function ListPage({ scene }: { scene: ListScene }) {
             query={query}
             groups={props?.groups}
             boardColumns={props?.boardColumns}
+            filterIndicators={props?.filterIndicators}
             summaries={props?.allSummaries && { page: props.pageSummaries, all: props.allSummaries }}
             tabCounts={props?.tabCounts}
             searchCapped={props?.searchCapped}
@@ -408,7 +440,7 @@ function ListPage({ scene }: { scene: ListScene }) {
 // The page takes its title from the element's `halogen-layout`.
 function CustomPage({ scene: { page: custom } }: { scene: CustomPageScene }) {
     const { title, maxContentWidth, headerActions, props } = custom.props;
-    const states = Object.fromEntries(actionsOf(headerActions).map((action) => [action.name, {}]));
+    const states = allowed(headerActions);
     const [layout, setLayout] = useState<LayoutProps>({
         title,
         maxContentWidth,
@@ -438,7 +470,7 @@ function ActionPage({ scene: { actions, open, resource, record } }: { scene: Act
         uploads: { resource: resource.slug },
     });
     const resourceActions = useResourceActions(resource, runner);
-    const states = Object.fromEntries(actionsOf(actions).map((action) => [action.name, {}]));
+    const states = allowed(actions);
     const recordRun =
         record &&
         recordActionRun(
@@ -491,13 +523,13 @@ const RESOURCE_PAGES = { index: Index, create: Create, edit: Edit, view: View } 
 // Every ability and every action is allowed, as on the list (see `listProps`).
 function resourcePageProps(scene: ResourcePageScene): Record<string, unknown> {
     const { resource, headerActions, props } = scene;
-    const actionStates = Object.fromEntries(actionsOf(headerActions).map((action) => [action.name, {}]));
+    const actionStates = allowed(headerActions);
     const formActions = props?.formActions ?? {};
     const shared = { resource, headerActions, actionStates, headerWidgets: [], footerWidgets: [], subNavigation: [] };
     const record = {
         optionLabels: props?.optionLabels ?? {},
-        fileUrls: {},
-        downloadUrls: {},
+        fileUrls: props?.fileUrls ?? {},
+        downloadUrls: props?.downloadUrls ?? {},
         entryUrls: props?.entryUrls ?? {},
     };
     switch (scene.resourcePage) {
@@ -514,6 +546,7 @@ function resourcePageProps(scene: ResourcePageScene): Record<string, unknown> {
                 boardColumns: props?.boardColumns,
                 pageSummaries: props?.pageSummaries ?? null,
                 allSummaries: props?.allSummaries ?? null,
+                filterIndicators: props?.filterIndicators,
                 lazyStates: props?.lazyStates,
                 tabCounts: props?.tabCounts,
                 savedViews: props?.savedViews ?? null,

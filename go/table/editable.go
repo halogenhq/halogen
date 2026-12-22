@@ -211,7 +211,7 @@ func (c *SelectColumn) Options(options ...form.SelectOption) *SelectColumn {
 // EnumOptions offers values, such as each constant of an enum type,
 // labelled by their Label method: words, or a catalog's label, which reads
 // in the request's locale.
-func (c *SelectColumn) EnumOptions[E form.Labeled[T], T i18n.Words](values ...E) *SelectColumn {
+func (c *SelectColumn) EnumOptions[E i18n.Labeled[T], T i18n.Words](values ...E) *SelectColumn {
 	return c.Options(enumOptions[E, T](values)...)
 }
 

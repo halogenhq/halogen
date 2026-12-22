@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { Component, Form, Resource, ResourceRecord } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RelationManagerForm } from '@/components/relation-managers/relation-manager-form';
 import { english } from '@/test/catalog';
@@ -44,6 +44,33 @@ describe('RelationManagerForm', () => {
         open();
         expect(screen.getByLabelText('Title')).toHaveProperty('disabled', false);
         expect(screen.getByRole('button', { name: 'Save changes' })).toBeDefined();
+    });
+
+    it('asks before it closes on a changed form, unless the panel turns the question off', async () => {
+        open();
+        const cancel = () => fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+        fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Borrowing' } });
+        cancel();
+        const question = await screen.findByRole('alertdialog', { name: 'Discard your changes?' });
+        fireEvent.click(within(question).getByRole('button', { name: 'Keep editing' }));
+        await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+        expect(screen.getByLabelText('Title')).toHaveProperty('value', 'Borrowing');
+
+        cancel();
+        fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Discard' }));
+        await waitFor(() => expect(screen.queryByLabelText('Title')).toBeNull());
+        cleanup();
+
+        const page = usePage();
+        vi.mocked(usePage).mockReturnValue({
+            ...page,
+            props: { ...page.props, panel: { ...page.props.panel, withoutUnsavedChangesAlerts: true } },
+        });
+        open();
+        fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Borrowing' } });
+        cancel();
+        await waitFor(() => expect(screen.queryByLabelText('Title')).toBeNull());
+        expect(screen.queryByRole('alertdialog')).toBeNull();
     });
 
     it("opens on the content locale that the page's address names", async () => {

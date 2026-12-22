@@ -751,6 +751,51 @@ impl<T: TextList> TextList for Option<T> {
     const NULLABLE: bool = true;
 }
 
+/// A value that `icons`, `colors` and `labels` map for a value of type `V`: one that converts into
+/// `V`, or into an item of the list that `V` holds, such as `"rust"` for a `Json<Vec<String>>`. The
+/// compiler picks `Kind`.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a value of the type `{V}`",
+    label = "this is neither the value's type nor an item of its list"
+)]
+pub trait MappedValue<V, Kind> {
+    /// What the value converts into.
+    type Value: Serialize;
+
+    /// Converts the value.
+    fn into_mapped(self) -> Self::Value;
+}
+
+/// A [`MappedValue`] of the value's own type.
+#[derive(Debug)]
+pub enum Whole {}
+
+/// A [`MappedValue`] of the type of the list's items.
+#[derive(Debug)]
+pub enum Item {}
+
+impl<K: Into<V>, V: Serialize> MappedValue<V, Whole> for K {
+    type Value = V;
+
+    fn into_mapped(self) -> V {
+        self.into()
+    }
+}
+
+macro_rules! map_items {
+    ($($list:ty),*) => {$(
+        impl<K: Into<T>, T: Serialize> MappedValue<$list, Item> for K {
+            type Value = T;
+
+            fn into_mapped(self) -> T {
+                self.into()
+            }
+        }
+    )*};
+}
+
+map_items!(Json<Vec<T>>, Vec<T>, Option<Json<Vec<T>>>, Option<Vec<T>>);
+
 /// A column type that holds codes of a standard, such as a country's, which `Select::time_zone`,
 /// `Select::country`, `Select::currency` and `Select::language` write, and a text column's
 /// `country_name` and its like name: text, or a list of it.

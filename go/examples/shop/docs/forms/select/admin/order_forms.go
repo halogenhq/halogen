@@ -72,19 +72,9 @@ func CustomerLookupForm(o *models.Order) *form.Form {
 
 //#region forms/select/17
 
-// statusIcons are the icons of the order's statuses, by their values.
-func statusIcons() map[string]schema.Icon {
-	icons := make(map[string]schema.Icon, len(models.OrderStatuses))
-	for _, status := range models.OrderStatuses {
-		icons[string(status)] = status.Icon()
-	}
-
-	return icons
-}
-
 // StatusIconsForm shows each status's icon before its label.
 func StatusIconsForm(o *models.Order) *form.Form {
-	return form.New(form.NewSelect(&o.Status).EnumOptions(models.OrderStatuses...).Icons(statusIcons()))
+	return form.New(form.NewSelect(&o.Status).EnumOptions(models.OrderStatuses...).EnumIcons(models.OrderStatuses...))
 }
 
 //#endregion forms/select/17

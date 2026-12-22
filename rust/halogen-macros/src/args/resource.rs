@@ -40,6 +40,9 @@ pub(crate) struct Args {
     pub parent_relationship: Option<Ident>,
     pub soft_deletes: Option<Ident>,
     pub simple: bool,
+    pub without_create_page: bool,
+    pub without_edit_page: bool,
+    pub without_view_page: bool,
     pub cluster: Option<Path>,
     pub configuration: Option<Path>,
     pub global_search: Option<GlobalSearchArgs>,
@@ -97,6 +100,9 @@ struct ResourceArgs {
     without_record_navigation: Flag,
     discussions: Flag,
     simple: Flag,
+    without_create_page: Flag,
+    without_edit_page: Flag,
+    without_view_page: Flag,
     #[darling(flatten)]
     labels: Labels<Navigation<Tenancy>>,
 }
@@ -137,6 +143,9 @@ impl Args {
             without_record_navigation,
             discussions,
             simple,
+            without_create_page,
+            without_edit_page,
+            without_view_page,
             labels,
         } = read(items)?;
         let Labels {
@@ -275,6 +284,9 @@ impl Args {
             parent_relationship,
             soft_deletes,
             simple: simple.is_present(),
+            without_create_page: without_create_page.is_present(),
+            without_edit_page: without_edit_page.is_present(),
+            without_view_page: without_view_page.is_present(),
             cluster,
             configuration,
             global_search,

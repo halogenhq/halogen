@@ -20,6 +20,13 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
+// The IDs of the factors that Halogen has.
+const (
+	appFactor     = "app"
+	emailFactor   = "email"
+	passkeyFactor = "passkey"
+)
+
 func (p *panel) profileFactors(r *web.Request, props *pages.PagesShow) error {
 	if !props.IsProfile || p.factors == nil {
 		return nil
@@ -104,7 +111,7 @@ func (p *panel) storeAuthenticator(r *web.Request) *web.Response {
 		inertia.Flash(r, "recoveryCodes", codes)
 	}
 
-	return p.factorChanged(r, "auth.multi_factor.app.enabled")
+	return p.factorChanged(r, appFactor, true, "auth.multi_factor.app.enabled")
 }
 
 func (p *panel) destroyAuthenticator(r *web.Request) *web.Response {
@@ -116,7 +123,7 @@ func (p *panel) destroyAuthenticator(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return p.factorChanged(r, "auth.multi_factor.app.disabled")
+	return p.factorChanged(r, appFactor, false, "auth.multi_factor.app.disabled")
 }
 
 func (p *panel) storeRecoveryCodes(r *web.Request) *web.Response {
@@ -130,10 +137,16 @@ func (p *panel) storeRecoveryCodes(r *web.Request) *web.Response {
 	}
 	inertia.Flash(r, "recoveryCodes", codes)
 
-	return p.factorChanged(r, "auth.multi_factor.recovery_codes.regenerated")
+	return p.factorToast(r, "auth.multi_factor.recovery_codes.regenerated")
 }
 
-func (p *panel) factorChanged(r *web.Request, key string) *web.Response {
+func (p *panel) factorChanged(r *web.Request, factor string, enabled bool, key string) *web.Response {
+	dispatch(r, SecondFactorChanged{Panel: p.path, Actor: auth.ID(r), Factor: factor, Enabled: enabled, IP: r.IP()})
+
+	return p.factorToast(r, key)
+}
+
+func (p *panel) factorToast(r *web.Request, key string) *web.Response {
 	NewNotification(p.trans(r, key, nil)).Status(schema.StatusSuccess).send(r)
 
 	return web.Back()
@@ -145,7 +158,7 @@ func (p *panel) sendEmailCode(r *web.Request) *web.Response {
 		return web.Back()
 	}
 
-	return p.sendCode(r, user, "email")
+	return p.sendCode(r, user, emailFactor)
 }
 
 func (p *panel) sendCode(r *web.Request, user auth.Authenticatable, provider string) *web.Response {
@@ -184,7 +197,7 @@ func (p *panel) storeEmail(r *web.Request) *web.Response {
 	}
 	accountflows.Pass(r, user)
 
-	return p.factorChanged(r, "auth.multi_factor.email.enabled")
+	return p.factorChanged(r, emailFactor, true, "auth.multi_factor.email.enabled")
 }
 
 func (p *panel) destroyEmail(r *web.Request) *web.Response {
@@ -196,7 +209,7 @@ func (p *panel) destroyEmail(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return p.factorChanged(r, "auth.multi_factor.email.disabled")
+	return p.factorChanged(r, emailFactor, false, "auth.multi_factor.email.disabled")
 }
 
 func (p *panel) createPasskey(r *web.Request) *web.Response {
@@ -231,7 +244,7 @@ func (p *panel) storePasskey(r *web.Request) *web.Response {
 	}
 	accountflows.Pass(r, user)
 
-	return p.factorChanged(r, "auth.multi_factor.passkey.registered")
+	return p.factorChanged(r, passkeyFactor, true, "auth.multi_factor.passkey.registered")
 }
 
 func (p *panel) destroyPasskey(r *web.Request) *web.Response {
@@ -243,5 +256,5 @@ func (p *panel) destroyPasskey(r *web.Request) *web.Response {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 	}
 
-	return p.factorChanged(r, "auth.multi_factor.passkey.removed")
+	return p.factorChanged(r, passkeyFactor, false, "auth.multi_factor.passkey.removed")
 }

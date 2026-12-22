@@ -12,7 +12,7 @@ use super::{
     SKILL_SOURCE, USER_COMMAND, USER_MODEL,
 };
 use crate::console::edit;
-use crate::console::model::Model;
+use crate::console::model::{Crate, Model};
 use crate::console::project::{Edit, Note, Project};
 use crate::renderer::PanelRenderer;
 
@@ -206,14 +206,15 @@ impl Project<'_> {
             )));
             return Ok(());
         };
-        let code = match user_command(self, &user) {
+        let krate = Crate::read(self.base);
+        let code = match user_command(self, &user, &krate) {
             Ok(code) => code,
             Err(reason) => {
                 notes.push(Note::Warn(format!("There's no `make:halogen-user` command: {reason}")));
                 return Ok(());
             }
         };
-        let unset: Vec<String> = unset_columns(&user)
+        let unset: Vec<String> = unset_columns(&user, &krate)
             .into_iter()
             .map(|column| format!("`{column}`"))
             .collect();

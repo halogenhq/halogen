@@ -94,7 +94,8 @@ export function ScreenActions({ saved, source }: { saved?: SavedScreen; source?:
                         <EllipsisIcon aria-hidden="true" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-auto min-w-48">
-                        {assistant?.canShareScreens && (
+                        {/* A user who may no longer share still stops sharing. */}
+                        {(assistant?.canShareScreens || saved.shared) && (
                             <DropdownMenuCheckboxItem
                                 checked={saved.shared === true}
                                 onCheckedChange={(shared) => void change({ shared })}

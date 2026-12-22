@@ -146,7 +146,6 @@ async fn the_user_menu_shows_the_items_the_member_may_see(app: Application) -> l
         .await
         .assert_halogen()
         .equals("panel.userMenu.groups", json!([[profile]]))
-        .equals("panel.unsavedChangesAlerts", true)
         .equals("auth.user.name", "Linh Tran (Admin)")
         .equals("auth.user.avatarUrl", "/storage/avatars/linh-tran.png");
 

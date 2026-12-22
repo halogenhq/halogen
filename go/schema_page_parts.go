@@ -287,15 +287,11 @@ func (pg *schemaPage) formActionStates(r *web.Request, operation schema.Operatio
 				return nil, err
 			}
 			if denial != nil {
-				message, ok := denialMessage(denial)
-				switch {
-				case ok && action.Denied == bind.DeniedTooltip:
-					state = schema.RecordActionState{Disabled: new(true), Tooltip: &message}
-				case ok && action.Denied == bind.DeniedNotification:
-					state = schema.RecordActionState{AuthorizationNotification: &message}
-				default:
+				denied := deniedState(denial, action.Denied, action.DeniedMessage(r))
+				if denied == nil {
 					continue
 				}
+				state = *denied
 			}
 		}
 		states[action.Schema.Name] = state

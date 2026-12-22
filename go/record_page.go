@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"reflect"
 	"slices"
 
 	"go.laravel.com/auth"
@@ -188,6 +189,35 @@ func recordOnPage(ctx context.Context) any {
 	return ctx.Value(bind.RecordOnPage{})
 }
 
+// URL returns the URL of the page on record in the panel of the request on
+// ctx, under its tenant.
+func (rp *RecordPage[D, M, U]) URL(ctx context.Context, record *M) (string, error) {
+	panel, ok := ctx.Value(panelKey{}).(*panel)
+	if !ok {
+		return "", errors.New("halogen: a URL of the panel is in the panel of the request it serves, and the context carries none")
+	}
+	for _, resource := range panel.resources {
+		if resource.modelType() == reflect.TypeFor[M]() && slices.ContainsFunc(resource.recordPages(), func(page *recordPage) bool { return page.slug == rp.engine.slug }) {
+			return resource.recordPageURL(ctx, record, rp.engine.slug)
+		}
+	}
+
+	return "", fmt.Errorf("halogen: the %s record page is on no resource of the panel: list it in a resource's RecordSubNavigation", rp.engine.slug)
+}
+
+func (r *resource) recordPageURL(ctx context.Context, record any, slug string) (string, error) {
+	key, err := r.bootedKey(record)
+	if err != nil {
+		return "", err
+	}
+	list, err := pageURL(ctx, r, "index", "")
+	if err != nil {
+		return "", err
+	}
+
+	return list + "/" + url.PathEscape(key) + "/" + slug, nil
+}
+
 func (rp *recordPage) allowsOn(ctx context.Context, record any) (bool, error) {
 	if rp.recordAccess == nil {
 		return true, nil
@@ -343,7 +373,7 @@ func (pg *resourcePages) recordPage(r *web.Request, record, slug string, update 
 	if !update {
 		pg = pg.reading()
 	}
-	if manager := pg.relationPage(slug); manager != nil && !update {
+	if manager := pg.relationPageAt(slug); manager != nil && !update {
 		return pg.relatedPage(r, manager, record)
 	}
 	page := pg.recordPageAt(slug)

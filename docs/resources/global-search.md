@@ -48,9 +48,7 @@ If the exact phrase matters, turn this off using :rust[`split_global_search_term
 
 ::include[../../go/examples/shop/docs/resources/global-search/limits/orders.go#resources/global-search/whole-phrase]{meta='title="admin/products.go"'}
 
-:::go
-You may call the same method on the panel to change the default for every resource. A resource can turn splitting back on using `SplitGlobalSearchTerms`.
-:::
+You may call :rust[`without_split_global_search_terms`]:go[`WithoutSplitGlobalSearchTerms`] on the panel to change the default for every resource. A resource can turn splitting back on using :rust[`split_global_search_terms = true`]:go[`SplitGlobalSearchTerms`].
 
 ## Changing the results
 

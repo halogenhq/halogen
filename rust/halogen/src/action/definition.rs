@@ -801,6 +801,21 @@ impl ActionSpec {
         );
     }
 
+    // The export and the import run from dialogs of their own, whose endpoints read none of these.
+    pub(super) fn assert_words_alone(&self, name: &str) {
+        assert!(
+            self.form.is_none()
+                && self.footers.is_empty()
+                && self.rate_limit.is_none()
+                && !self.requires_password_confirmation
+                && !self.queued
+                && !self.without_database_transactions,
+            "the built-in action `{name}` runs from a dialog of its own: remove its `schema`, `steps`, \
+             `extra_footer_action`, `rate_limit`, `requires_password_confirmation`, `queued` and \
+             `without_database_transactions`, which that dialog doesn't use",
+        );
+    }
+
     pub(super) fn is_optimistic(&self) -> bool {
         self.optimistic.is_some() || self.per_record.optimistic.is_some()
     }

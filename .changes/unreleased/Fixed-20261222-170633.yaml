@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'In Go, a limit of zero is a limit: `MaxItems(0)` takes no item, and `MaxItemsForProcessing(0)` refuses any. Zero removed the limit.'
+time: 2026-12-22T17:06:33.464138+07:00

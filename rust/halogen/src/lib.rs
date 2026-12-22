@@ -29,7 +29,7 @@
 //! | Check responses and side effects | [`testing`], [`schema`] |
 //!
 //! End public struct literals that implement [`Default`] with `..Default::default()`. The
-//! [support policy](https://halogenhq.dev/docs/0.x/prologue/support-policy) allows a patch to add
+//! [support policy](https://halogenhq.dev/rust/docs/0.x/prologue/support-policy) allows a patch to add
 //! optional fields to those structs. It keeps the fields of structs without `Default` fixed.
 
 #![warn(missing_docs, missing_debug_implementations)]
@@ -141,7 +141,8 @@ pub use page::{
 };
 pub use panel::{
     AbilitySubject, AnyPanel, AuthorizeWith, ByName, Colors, EnvironmentIndicator, Font, HalogenServiceProvider,
-    IntoAbility, NamedAbility, Panel, PanelAbility, PolicyAbility, ThemeColor, Unnamed, any_user, panel, user_name,
+    IntoAbility, NamedAbility, Panel, PanelAbility, PolicyAbility, ThemeColor, Unnamed, any_user, can_open_a_panel,
+    panel, user_name,
 };
 pub use panel_id::{Admin, PanelId, is_panel};
 pub use panel_user::PanelUser;

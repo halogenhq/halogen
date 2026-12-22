@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/eventtest"
+
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/halogentest"
 
@@ -58,13 +60,21 @@ func TestSomeoneWhoLeftKeepsNoToken(t *testing.T) {
 	client := client(t, admin.ForProducts(access.Panel()))
 	ctx := client.Context()
 	user := client.Find[models.User](1)
+	owner := models.User{ID: 99}
+	events := eventtest.New(client)
 	plain := halogentest.CreateAccessToken(t, client, "admin", &user, ai.TokenOptions{Grant: access.WarehouseGrant()})
-	if err := access.RevokeTokens(ctx, &user); err != nil {
+	if err := access.RevokeTokens(ctx, &owner, &user); err != nil {
 		t.Fatal(err)
 	}
 	if token, err := access.AccessTokens.Authenticate(ctx, "/admin", plain); err != nil || token != nil {
 		t.Errorf("the revoked token still names %v: %v", token, err)
 	}
+	halogentest.AssertSecurityEvent(t, events, func(e ai.AccessTokenCreated) bool {
+		return e.Panel == "/admin" && e.Actor == user.AuthIdentifier()
+	})
+	halogentest.AssertSecurityEvent(t, events, func(e ai.AccessTokenRevoked) bool {
+		return e.Panel == "/admin" && e.Actor == owner.AuthIdentifier() && e.User == user.AuthIdentifier()
+	})
 }
 
 func TestTheWarehouseWritesTheOrdersAlone(t *testing.T) {

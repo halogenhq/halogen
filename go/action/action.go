@@ -222,6 +222,9 @@ func (a *FormAction[M, U]) bindFormAction(probe *bind.Probe, run bind.StateRun[*
 		User:      reflect.TypeFor[U](),
 		RateLimit: bound.RateLimit,
 		Denied:    bound.Denied,
+		DeniedMessage: func(ctx context.Context) string {
+			return bound.Text(ctx, "deniedMessage", bound.DeniedMessage)
+		},
 		Words:     bound.Wording(),
 		Authorize: bound.Authorize,
 		Check:     bound.Check,

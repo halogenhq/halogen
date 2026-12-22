@@ -136,13 +136,13 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self
     }
 
-    /// Adds the action `A` to the panel, which no page and no menu shows, for the panel's API and MCP
-    /// server to run on no record: `.action::<RebuildIndex>().api(Api::new().action::<RebuildIndex>())`.
+    /// Adds the action `A` to the panel, which no page and no menu shows, for the panel's API, MCP
+    /// server and assistant to run on no record: `.action::<RebuildIndex>().api(Api::new().action::<RebuildIndex>())`.
     /// A panel [`without_ui`](Self::without_ui) has no other action than its resources'. One with pages
     /// opens a page's header action the same way, without adding it here.
     ///
-    /// The panel fails to boot when neither its API nor its MCP server opens `A`, and when it adds `A`
-    /// twice.
+    /// The panel fails to boot when none of its API, its MCP server and its assistant opens `A`, and when
+    /// it adds `A` twice.
     ///
     /// # Panics
     ///

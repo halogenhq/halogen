@@ -39,7 +39,7 @@ const RENAMED_LENGTH: usize = 255;
 const SHARED: usize = 10;
 /// The conversations of a page.
 const PAGE: u64 = 20;
-/// The messages that a step sends.
+/// The messages before the answer that a step sends.
 const WINDOW: u64 = 40;
 /// The messages that a conversation shows.
 const SHOWN: u64 = 1_000;
@@ -399,7 +399,7 @@ impl<U: PanelUser> Assisted<U> {
                 row.id
             }
         };
-        let rows = self.store.messages(&conversation, WINDOW).await?;
+        let rows = self.store.messages(&conversation, WINDOW + 1).await?;
         let Some((answer, before)) = rows.split_last().filter(|(last, _)| last.id == answer_id) else {
             return Err(laravel::abort(409));
         };
@@ -492,7 +492,7 @@ impl<U: PanelUser> Assisted<U> {
             return Err(unanswered());
         }
         let waiting = &waiting;
-        let rows = self.store.messages(&row.id, WINDOW).await?;
+        let rows = self.store.messages(&row.id, WINDOW + 1).await?;
         if !self.store.resume(&row.id, waiting).await? {
             return Err(laravel::abort(409));
         }

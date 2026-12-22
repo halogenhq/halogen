@@ -28,7 +28,7 @@ pub(crate) async fn destroy<U: PanelUser>(
     match call.records().delete(key, version.as_ref()).await {
         Ok(()) => Ok(NoContent.into_response()),
         // A save changed the record between the precondition's read and the delete's lock.
-        Err(ResourceError::Stale(_) | ResourceError::Refused(_)) => call.stale(key).await,
+        Err(ResourceError::Stale(_)) => call.stale(key).await,
         Err(error) => Err(error.into()),
     }
 }

@@ -313,7 +313,10 @@ test("each language has the pages of Rust, apart from the known missing", () => 
 test("the pages include their samples", () => {
   const problems = [];
   for (const { file, sequence, includes, loose } of written) {
-    for (const { line } of sequence.filter(({ lang }) => slugs.includes(lang?.split(/[ ,{]/)[0]))) {
+    // An upgrade guide shows the code before a change, which no Shop compiles.
+    const isTyped = ({ lang }) => slugs.includes(lang?.split(/[ ,{]/)[0]);
+    const samples = file.startsWith(join(docs, "prologue/upgrade")) ? [] : sequence.filter(isTyped);
+    for (const { line } of samples) {
       problems.push(
         `${at(file, line)}: include the sample from its Shop, \`::include[<file>#<region>]\`, rather than typing it`,
       );

@@ -33,7 +33,7 @@ func SectionComments() *halogen.RelationManager[models.Category, models.Comment,
 				table.NewTextColumn(&c.AuthorName).Label(newsroom.Words.Label("comments.author")).Searchable(),
 				table.NewRelationshipTextColumn(&c.Post, "title").Label(newsroom.Words.Label("comments.post")).Limit(40),
 				table.NewTextColumn(&c.Body).Searchable().Markdown().LineClamp(2).Grow(),
-				table.NewTextColumn(&c.Status).Badge().Labels(moderationLabels()...).Colors(moderationColors()...),
+				table.NewTextColumn(&c.Status).Badge().EnumLabels(moderation...).EnumColors(moderation...),
 				table.NewTextColumn(&c.CreatedAt).Label(newsroom.Words.Label("comments.received")).Since().Sortable(),
 			).Filters(table.NewSelectFilter(&c.Status).EnumOptions(moderation...)).
 				DefaultSort(&c.CreatedAt, table.SortDirectionDesc)

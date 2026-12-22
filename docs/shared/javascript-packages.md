@@ -428,6 +428,6 @@ useUnsavedChanges(isDirty);
 - `useFormattingLocale` and `useTimeZone` return text, such as `en` and `Europe/Paris`. Pass them to `formatNumber` and `formatDate`.
 - `useIsWriting` returns `true` while a save is on its way.
 - `useIsBelow` takes a breakpoint, such as `sm` or `lg`, and returns whether the window is narrower.
-- `useUnsavedChanges` takes whether there are unsaved changes, and returns nothing. It keeps the page when the session ends. If the panel has [the alert for unsaved changes](../forms/drafts-and-autosave.md), it also asks before the user leaves.
+- `useUnsavedChanges` takes whether there are unsaved changes, and returns nothing. It keeps the page when the session ends. It also asks before the user leaves, unless [the panel turns the question off](../forms/drafts-and-autosave.md#warning-before-leaving-a-form).
 
 `toast` shows a message. `AppLayout` is the frame of the panel. A custom page already has it.

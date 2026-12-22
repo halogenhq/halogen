@@ -81,7 +81,9 @@ impl halogen::ResourceHooks for AgendaItemResource {
 
     /// The editors clear the slots that fell through in one go; the policy keeps each confirmed one.
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
-        actions.add_export().add::<DeleteBulkAction>()
+        actions
+            .add_export_with(|export| export.label(Newsroom::AgendaExport).icon(Icon::Printer))
+            .add::<DeleteBulkAction>()
     }
 
     fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {

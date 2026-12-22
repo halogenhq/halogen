@@ -33,7 +33,7 @@ func createVenuesTable(ctx context.Context) error {
 func createMeetupsTable(ctx context.Context) error {
 	return schema.Create(ctx, "meetups", func(table *schema.Blueprint) {
 		table.ID()
-		table.ForeignID("venue_id").Nullable().References("venues").NullOnDelete()
+		table.ForeignID("venue_id").Nullable().References("venues").RestrictOnDelete()
 		table.String("title")
 		table.String("kind").Default("talk")
 		table.String("level").Default("open")

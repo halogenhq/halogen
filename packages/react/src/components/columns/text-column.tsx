@@ -156,7 +156,8 @@ export function TextColumnCell({
                         last={column.list || index === limited.length - 1}
                     />
                 ))}
-                {more}
+                {/* A row of boxes has its own gap. */}
+                {more && layout.startsWith('block') ? <> {more}</> : more}
             </>
         );
         content =

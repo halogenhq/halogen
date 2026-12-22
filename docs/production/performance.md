@@ -125,7 +125,7 @@ Browsers keep the panel's scripts and fonts for a year. This applies to a file w
 If a proxy stands in front of your application, let the `ETag` and `Vary` headers through. It should also leave the compression as it is.
 
 :::warning
-Never let a proxy or a CDN cache the panel's pages. They hold one user's data, and the next visitor would see it.
+Never let a proxy or a CDN cache the panel's pages. They hold one user's data, and the next visitor would see it. [Using a CDN](deployment.md#using-a-cdn) lists what it may keep.
 :::
 
 ## Rendering on the server [#server-rendering]
@@ -144,19 +144,10 @@ INERTIA_SSR=true
 
 With each release, write the script that Node runs, and restart Node:
 
-:::rust
-```sh
-./halogen-shop halogen:ssr
-node bootstrap/ssr/app.js
-```
-:::
-
-:::go
 ```sh
 ./shop halogen:ssr
 node bootstrap/ssr/app.js
 ```
-:::
 
 Keep Node running with your process manager. It listens on `127.0.0.1:13714`, and `GET /health` tells you whether it is up. :go[If it runs somewhere else, set its address in `INERTIA_SSR_URL`.]
 

@@ -8,6 +8,7 @@ use app::admin::resources::{
 use app::models::{AgendaItem, Category, Meetup, Post, Role, Subscriber, User, Venue};
 use halogen::ResourcePage;
 use halogen::testing::prelude::*;
+use laravel::foundation::Providers;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -290,5 +291,34 @@ async fn the_sixty_first_search_in_a_minute_is_throttled(app: Application) -> la
         .acting_as_past_challenge(&colleague)
         .await
         .assert_ok();
+    Ok(())
+}
+
+fn searching_for_phrases() -> Application {
+    app::testing::configure()
+        .with_providers(|providers| {
+            *providers = Providers::default();
+            providers.add(app::admin::panel().without_split_global_search_terms());
+            providers.add(app::write::panel());
+        })
+        .create()
+}
+
+#[laravel::test(app = searching_for_phrases)]
+async fn a_panel_may_search_for_the_whole_phrase(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    create!(Venue::factory() { name: "Release Loft", city: "Hanoi" }).await?;
+
+    for (typed, found) in [("release loft", 1), ("loft release", 0)] {
+        let search = app
+            .halogen::<User>()
+            .tenant(&forge)
+            .global_search(typed)
+            .acting_as_past_challenge(&editor)
+            .await
+            .assert_global_search();
+        assert_eq!(search.resources().len(), found, "{typed}");
+    }
     Ok(())
 }

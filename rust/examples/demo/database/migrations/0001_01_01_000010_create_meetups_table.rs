@@ -8,7 +8,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 .foreign_id("venue_id")
                 .nullable()
                 .references("venues")
-                .null_on_delete();
+                .restrict_on_delete();
             table.string("title");
             table.string("kind").default("talk");
             table.string("level").default("open");

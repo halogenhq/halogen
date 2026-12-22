@@ -18,7 +18,7 @@ import {
     sortParam,
 } from '@halogenhq/core/table';
 import { createColumnHelper, functionalUpdate, useTable, type SortingState } from '@tanstack/react-table';
-import { useDeferredValue, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
+import { useCallback, useDeferredValue, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import {
     ACTIONS,
     ActionsCell,
@@ -199,7 +199,7 @@ export function useListTable({
                 : records,
         [client, records, rows],
     );
-    const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+    const [toggled, setToggled] = useState<Record<string, boolean>>({});
     const runs = useMemo(
         () =>
             groupRows(
@@ -208,13 +208,17 @@ export function useListTable({
             ),
         [settled, rows, query.group, infinite, groups],
     );
-    const isCollapsed = (group: RecordGroup | null) => !!group && !!collapsed[groupId(group)];
+    const groupSpec = (resource.table.groups ?? []).find((group) => group.name === query.group?.name);
+    const startsCollapsed = !!groupSpec?.collapsed;
+    const isCollapsed = useCallback(
+        (group: RecordGroup | null) => !!group && (toggled[groupId(group)] ?? startsCollapsed),
+        [toggled, startsCollapsed],
+    );
     const shownRows = useMemo(
-        () => runs.flatMap((run) => (run.group && collapsed[groupId(run.group)] ? [] : run.rows)),
-        [runs, collapsed],
+        () => runs.flatMap((run) => (isCollapsed(run.group) ? [] : run.rows)),
+        [runs, isCollapsed],
     );
     const rowIndexes = useMemo(() => new Map(shownRows.map((row, index) => [row.id, index])), [shownRows]);
-    const groupSpec = (resource.table.groups ?? []).find((group) => group.name === query.group?.name);
     return {
         table,
         sorting,
@@ -228,7 +232,7 @@ export function useListTable({
             title: groupTitle(group, groupSpec, t, panel.formattingLocale),
             collapsible: !!groupSpec?.collapsible,
             collapsed: isCollapsed(group),
-            onToggle: () => setCollapsed((current) => ({ ...current, [groupId(group)]: !current[groupId(group)] })),
+            onToggle: () => setToggled((current) => ({ ...current, [groupId(group)]: !isCollapsed(group) })),
         }),
     };
 }

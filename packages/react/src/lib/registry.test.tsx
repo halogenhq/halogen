@@ -16,6 +16,7 @@ import { HostComponent } from '@/components/host-component';
 import { Icon } from '@/components/icon';
 import { useFormStore } from '@/hooks/use-form-store';
 import { opened } from '@/test/form';
+import { PanelProvider } from '@/lib/panel-context';
 import { loadHostComponent } from '@/lib/registry';
 
 afterEach(() => {
@@ -102,7 +103,11 @@ function renderForm(schema: Component[], record?: ResourceRecord) {
         useLayoutEffect(() => {
             latest.current = store;
         });
-        return <FormRenderer store={store} resourceUrl="/admin/meetups" />;
+        return (
+            <PanelProvider>
+                <FormRenderer store={store} resourceUrl="/admin/meetups" />
+            </PanelProvider>
+        );
     }
     render(<Form />);
     return opened(latest.current!);
@@ -177,15 +182,47 @@ describe('the host registry', () => {
         );
     });
 
-    it('shows a component whose code fails to load as unknown, and keeps the rest of the form', async () => {
+    it('shows a component whose code fails to load as unknown, and loads it again on request', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
-        registerHalogenComponent('BrokenPicker', () => Promise.reject(new Error('404')));
+        const load = vi.fn().mockRejectedValueOnce(new Error('404')).mockResolvedValue({ default: PointPicker });
+        registerHalogenComponent('BrokenPicker', load);
         renderForm([{ ...picker, name: 'venue', component: 'BrokenPicker' } as Component, picker]);
 
         expect((await screen.findByRole('alert')).textContent).toContain(
-            'The code of BrokenPicker failed to load. Reload the page to try again.',
+            'The code of BrokenPicker failed to load. Check your connection, then try again.',
         );
-        expect(screen.getByLabelText('Location')).toBeTruthy();
+        fireEvent.click(screen.getByLabelText('Location'));
+
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+        await waitFor(() => expect(screen.getAllByLabelText('Location')).toHaveLength(2));
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(screen.getAllByLabelText('Location').map((control) => control.textContent)).toEqual(['Pick', '21,105']);
+        expect(load).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps what a component throws in its place, and draws it again on request', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        let broken = true;
+        registerHalogenComponent('Gauge', () =>
+            Promise.resolve({
+                default: () => {
+                    if (broken) throw new Error('no reading');
+                    return <p>42 sales</p>;
+                },
+            }),
+        );
+        render(
+            <PanelProvider>
+                <HostComponent name="Gauge" props={{}} />
+                <p>Beside it</p>
+            </PanelProvider>,
+        );
+        expect((await screen.findByRole('alert')).textContent).toContain('Gauge stopped working.');
+        expect(screen.getByText('Beside it')).toBeTruthy();
+
+        broken = false;
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+        expect(await screen.findByText('42 sales')).toBeTruthy();
     });
 
     it('renders a component whose code has loaded in the first commit, with no fallback (UX-051)', async () => {

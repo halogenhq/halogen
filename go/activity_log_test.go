@@ -252,6 +252,13 @@ func TestARecordPagesSaveIsItsRecordsUpdateWhichEachReaderSeesAsItsPagesShowThem
 		Form(func(c *captionData) *form.Form { return form.New(form.NewTextInput(&c.Note).VisibleFor(editorsOnly)) }).
 		MountFunc(func(_ context.Context, _ *staffer, c *clipping) (*captionData, error) {
 			return &captionData{Note: c.Note}, nil
+		}).
+		HeadingFunc(func(ctx context.Context, _ *staffer, c *clipping, _ *captionData) string {
+			address, err := panels.NewRecordPage[captionData, clipping]("Review").URL(ctx, c)
+			if err != nil {
+				return err.Error()
+			}
+			return address
 		})
 	resource := clippingResource(store).WithoutCreatePage().RecordActions(action.NewEditAction()).EditHeaderActions().
 		RecordSubNavigation(panels.NewSubNavigation[clipping]().View().Edit().Page(caption).Page(review))
@@ -260,6 +267,7 @@ func TestARecordPagesSaveIsItsRecordsUpdateWhichEachReaderSeesAsItsPagesShowThem
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	editor, writer := client.ActingAs(&staffer{ID: 1}), client.ActingAs(&staffer{ID: 2})
 
+	editor.Get("/admin/clippings/hue.png/review").AssertOK().AssertProp("page.title", "http://example.com/admin/clippings/hue.png/review")
 	for name, note := range map[string]string{"hanoi.png": "Old Quarter at dusk", "hue.png": "Citadel at noon"} {
 		editor.From("/admin/clippings/"+name+"/caption").WithoutRedirects().
 			PatchJSON("/admin/clippings/"+name+"/caption", map[string]any{"note": note, "credit": "Lan"}).AssertFound()

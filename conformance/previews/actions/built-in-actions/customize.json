@@ -2,12 +2,14 @@
     "actions": [
         {
             "name": "delete",
-            "label": "Delete",
+            "label": "Discard",
             "requiresConfirmation": true,
-            "icon": "trash",
+            "icon": "package-x",
             "color": "danger",
             "modalWidth": "md",
-            "modalSubmitActionLabel": "Yes, delete it"
+            "modalHeading": "Discard this order?",
+            "modalDescription": "Its invoice stays with your accountant.",
+            "modalSubmitActionLabel": "Yes, discard it"
         }
     ],
     "open": "delete",

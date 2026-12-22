@@ -7,10 +7,12 @@ import (
 	"fmt"
 	"hash/crc32"
 	"net/http"
+	"strings"
 	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/db"
+	"go.laravel.com/event"
 	"go.laravel.com/str"
 	"go.laravel.com/web"
 )
@@ -168,7 +170,7 @@ func (t *AccessTokens) CountWithoutPanel(ctx context.Context) (int, error) {
 // Create stores token as one of the tokens of the user whose key is user, which
 // the panel at panel, its path after its domain, alone accepts. It refuses a
 // token without a scope, and one that would outlast the longest lifetime, with
-// a 422.
+// a 422. It dispatches [AccessTokenCreated].
 func (t *AccessTokens) Create(ctx context.Context, panel, user string, token TokenOptions) (CreatedAccessToken, error) {
 	if token.Grant.IsEmpty() {
 		return CreatedAccessToken{}, web.Errorf(http.StatusUnprocessableEntity, "An access token needs at least one scope.")
@@ -199,6 +201,9 @@ func (t *AccessTokens) Create(ctx context.Context, panel, user string, token Tok
 	if err != nil {
 		return CreatedAccessToken{}, err
 	}
+	dispatch(ctx, AccessTokenCreated{
+		Panel: panelPath(panel), Actor: user, Token: created.ID, Name: created.Name, Grant: created.Grant, ExpiresAt: created.ExpiresAt,
+	})
 
 	return CreatedAccessToken{AccessToken: created, plainText: plainText(t.prefix, created.ID, secret)}, nil
 }
@@ -256,13 +261,30 @@ func (t *AccessTokens) List(ctx context.Context, panel, user string) ([]AccessTo
 	return tokens, nil
 }
 
-// Revoke stops user's token id of the panel at panel at its next request, and
-// reports whether they had it: another user's token, another panel's, or one
-// revoked already, isn't theirs.
-func (t *AccessTokens) Revoke(ctx context.Context, panel, user, id string) (bool, error) {
+// Revoke stops user's token id of the panel at panel at its next request, on
+// behalf of the user whose key is actor, and reports whether user had it:
+// another user's token, another panel's, or one revoked already, isn't theirs.
+// It dispatches [AccessTokenRevoked] for one that they had.
+func (t *AccessTokens) Revoke(ctx context.Context, panel, actor, user, id string) (bool, error) {
 	revoked, err := t.mine(panel, user).WhereEq("id", id).Update(ctx, db.Values{"revoked_at": now(ctx)})
+	if err != nil || revoked == 0 {
+		return false, err
+	}
+	dispatch(ctx, AccessTokenRevoked{Panel: panelPath(panel), Actor: actor, User: user, Token: id})
 
-	return revoked > 0, err
+	return true, nil
+}
+
+// The events name a panel by its path alone, and the table by its domain too.
+func panelPath(panel string) string {
+	return panel[max(0, strings.Index(panel, "/")):]
+}
+
+func dispatch(ctx context.Context, e interface{ log(ctx context.Context) }) {
+	e.log(ctx)
+	if err := event.Dispatch(ctx, e); err != nil {
+		laravel.Report(ctx, err)
+	}
 }
 
 // Prune deletes the tokens that expired or were revoked more than a day ago,

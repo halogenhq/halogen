@@ -80,6 +80,30 @@ func (v Visibility) Label() i18n.Label {
 	return Records.Label("posts.visibilities." + string(v))
 }
 
+// Color returns the color of the visibility's icon.
+func (v Visibility) Color() schema.Color {
+	switch v {
+	case VisibilityPublic:
+		return schema.ColorSuccess
+	case VisibilityMembers:
+		return schema.ColorInfo
+	}
+
+	return schema.ColorGray
+}
+
+// Icon returns the visibility's icon.
+func (v Visibility) Icon() schema.Icon {
+	switch v {
+	case VisibilityPublic:
+		return schema.IconGlobe
+	case VisibilityMembers:
+		return schema.IconUsers
+	}
+
+	return schema.IconLock
+}
+
 // Description returns who reads a post of the visibility, under its label.
 func (v Visibility) Description() i18n.Label {
 	return Records.Label("posts.visibilities." + string(v) + "_description")

@@ -602,6 +602,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(forms_rich_fields::tags_input::suggestions::form(Form::new())),
         ),
         (
+            "forms/tags-input/default",
+            form_scene(forms_rich_fields::tags_input::default::form(Form::new())),
+        ),
+        (
             "forms/tags-input/5",
             form_scene(forms_rich_fields::tags_input::tag_prefix::form(Form::new())),
         ),
@@ -1034,6 +1038,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(forms_fields::relationship_select::usage::form(Form::new())),
         ),
         (
+            "forms/relationship-select/default",
+            form_scene(forms_fields::relationship_select::default::form(Form::new())),
+        ),
+        (
             "forms/relationship-select/4",
             form_scene(forms_fields::relationship_select::selectbelongs_many::form(
                 Form::new(),
@@ -1400,6 +1408,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         (
             "forms/validation/required-if-accepted",
             form_scene(forms::validation::require_if_accepted::form(Form::new())),
+        ),
+        (
+            "forms/validation/characters",
+            form_scene(forms::validation::characters::form(Form::new())),
         ),
         (
             "forms/validation/4",

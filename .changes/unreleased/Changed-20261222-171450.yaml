@@ -1,0 +1,3 @@
+kind: Changed
+body: In Go, a form refuses an entry that shows related records, as it does for their summaries. Put it in the infolist.
+time: 2026-12-22T17:14:50.940529+07:00

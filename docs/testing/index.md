@@ -161,8 +161,8 @@ Build your application, fill the database and start the server:
 ```sh
 cargo build
 export DATABASE_URL="${E2E_DATABASE_URL:?}"
-target/debug/halogen-shop migrate:fresh --seed --force
-target/debug/halogen-shop serve --port 8001
+target/debug/shop migrate:fresh --seed --force
+target/debug/shop serve --port 8001
 ```
 :::
 
@@ -185,7 +185,7 @@ You may start from Shop's [test of an order](https://github.com/halogenhq/haloge
 
 ### Starting the server from Playwright
 
-Playwright can start the server itself, as Shop's [configuration](https://github.com/halogenhq/halogen/blob/main/go/examples/shop/docs/test-and-deploy/set-up-tests/e2e/playwright.config.ts) does. Copy it, then build the application and fill the database as above, but don't start the server. :rust[In the copy, replace `./shop-e2e` with the path of your own binary, such as `target/debug/halogen-shop`.]
+Playwright can start the server itself, as Shop's [configuration](https://github.com/halogenhq/halogen/blob/main/go/examples/shop/docs/test-and-deploy/set-up-tests/e2e/playwright.config.ts) does. Copy it, then build the application and fill the database as above, but don't start the server. :rust[In the copy, replace `./shop-e2e` with the path of your own binary, such as `target/debug/shop`.]
 
 The configuration reads the port and the database from two variables:
 

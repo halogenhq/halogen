@@ -53,9 +53,7 @@ A number constraint sets the lowest or highest value to accept, or asks for an e
 
 ::include[../../go/examples/shop/docs/tables/filters/query-builder/admin/segments.go#tables/query-builder/number]{meta='title="admin/products.go"'}
 
-:::go
-Use an integer or a floating-point column. The panel won't start if the column holds a `numeric.Decimal`.
-:::
+It takes any number column, decimals included.
 
 ## Date constraint
 

@@ -47,8 +47,8 @@ pub trait Login: Send + Sync + 'static {
     type Data: Input;
 
     /// The login form, built on `form` from the panel's `fields`, the login, the password and
-    /// "Remember me", which it shows in that order unless it lays them out otherwise. A form without
-    /// them can't log anyone in.
+    /// "Remember me", which it shows in that order unless it lays them out otherwise. A panel whose
+    /// form leaves out the login or the password doesn't boot.
     fn form(form: Form<Self::Data>, fields: LoginFields<Self::Data>) -> Form<Self::Data> {
         form.components(fields)
     }

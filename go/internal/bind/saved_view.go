@@ -28,7 +28,7 @@ const (
 func ViewQuery(raw string, table *Table, locales []string) string {
 	query := ParseQuery(raw, table)
 	var sorts, tab, locale string
-	setsSort, setsGroup, setsPerPage, setsFilters := false, false, false, false
+	setsSort, setsGroup, setsFilters := false, false, false
 	for pair := range strings.SplitSeq(raw, "&") {
 		escapedKey, escapedValue, _ := strings.Cut(pair, "=")
 		key, err := url.QueryUnescape(escapedKey)
@@ -42,8 +42,6 @@ func ViewQuery(raw string, table *Table, locales []string) string {
 			sorts, setsSort = value, true
 		case key == "group":
 			setsGroup = true
-		case key == "per_page" && value != "":
-			setsPerPage = true
 		case key == "tab" && value != "":
 			tab = value
 		case key == "locale" && value != "":
@@ -75,7 +73,7 @@ func ViewQuery(raw string, table *Table, locales []string) string {
 	if query.Calendar != "" && query.Calendar != table.Calendar.View {
 		add("calendar", string(query.Calendar))
 	}
-	if setsPerPage {
+	if query.PerPage != nil {
 		add("per_page", strconv.FormatInt(*query.PerPage, 10))
 	}
 	if slices.ContainsFunc(table.Tabs, func(t Tab) bool { return t.Name == tab }) {

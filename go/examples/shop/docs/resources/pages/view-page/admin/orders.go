@@ -6,8 +6,6 @@ package admin
 import (
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/i18n"
-	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
@@ -30,8 +28,8 @@ func Orders() *Resource[models.Order] {
 				entries.NewRelationshipTextEntry(&o.Customer, "name").Label("Customer"),
 				entries.NewTextEntry(&o.Status).
 					Badge().
-					Labels(statusLabels()...).
-					Colors(statusColors()...),
+					EnumLabels(models.OrderStatuses...).
+					EnumColors(models.OrderStatuses...),
 				entries.NewTextEntry(&o.Total).Money("USD"),
 				entries.NewTextEntry(&o.PlacedAt).Label("Placed").DateTime(),
 				entries.NewTextEntry(&o.ShippingCountry).Label("Ships to"),
@@ -59,26 +57,6 @@ func Orders() *Resource[models.Order] {
 		Table(func(o *models.Order) *table.Table {
 			return table.New(table.NewTextColumn(&o.Number).Searchable())
 		})
-}
-
-// statusLabels are the words of the order's statuses.
-func statusLabels() []i18n.ValueLabel {
-	labels := make([]i18n.ValueLabel, 0, len(models.OrderStatuses))
-	for _, status := range models.OrderStatuses {
-		labels = append(labels, table.ValueLabel(status, status.Label()))
-	}
-
-	return labels
-}
-
-// statusColors are the colors of the order's statuses.
-func statusColors() []schema.ValueColor {
-	colors := make([]schema.ValueColor, 0, len(models.OrderStatuses))
-	for _, status := range models.OrderStatuses {
-		colors = append(colors, table.ValueColor(status, status.Color()))
-	}
-
-	return colors
 }
 
 //#endregion resources/pages/view-page-1
