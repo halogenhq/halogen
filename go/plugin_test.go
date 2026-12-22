@@ -181,6 +181,7 @@ var migrations = []db.Migration{
 			table.String("tenant").Nullable()
 			table.JSON("origin").Nullable()
 			table.JSON("changes")
+			table.ULID("restored_from").Nullable()
 			table.Timestamp("created_at")
 		})
 	}},
