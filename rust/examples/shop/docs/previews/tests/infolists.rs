@@ -188,6 +188,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             preview!(infolist: Product, ProductPolicy, infolists::icon_entry::size::infolist),
         ),
         (
+            "infolists/icon-entry/11",
+            preview!(infolist: Customer, CustomerPolicy, infolists::icon_entry::wrap::infolist),
+        ),
+        (
             "infolists/icon-entry/stored",
             preview!(infolist: Category, CategoryPolicy, infolists::icon_entry::stored::infolist),
         ),
