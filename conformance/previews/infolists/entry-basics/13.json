@@ -1,0 +1,170 @@
+{
+    "resourcePage": "view",
+    "resource": {
+        "v": 1,
+        "slug": "orders",
+        "modelLabel": "order",
+        "pluralModelLabel": "orders",
+        "navigationLabel": "Orders",
+        "recordRouteKeyName": "number",
+        "recordTitleAttribute": "number",
+        "form": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": [
+                {
+                    "component": "TextInput",
+                    "name": "number",
+                    "label": "Number",
+                    "required": true
+                }
+            ]
+        },
+        "infolist": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": [
+                {
+                    "component": "TextEntry",
+                    "badge": true,
+                    "labels": [
+                        {
+                            "value": "pending",
+                            "label": "Pending"
+                        },
+                        {
+                            "value": "processing",
+                            "label": "Processing"
+                        },
+                        {
+                            "value": "shipped",
+                            "label": "Shipped"
+                        },
+                        {
+                            "value": "delivered",
+                            "label": "Delivered"
+                        },
+                        {
+                            "value": "cancelled",
+                            "label": "Cancelled"
+                        }
+                    ],
+                    "colors": [
+                        {
+                            "value": "pending",
+                            "color": "warning"
+                        },
+                        {
+                            "value": "processing",
+                            "color": "info"
+                        },
+                        {
+                            "value": "shipped",
+                            "color": "primary"
+                        },
+                        {
+                            "value": "delivered",
+                            "color": "success"
+                        },
+                        {
+                            "value": "cancelled",
+                            "color": "danger"
+                        }
+                    ],
+                    "name": "status",
+                    "label": "Status",
+                    "suffixAction": {
+                        "action": {
+                            "name": "mark-as-shipped",
+                            "label": "Mark as shipped",
+                            "icon": "truck",
+                            "requiresConfirmation": false,
+                            "optimistic": {
+                                "status": "shipped"
+                            }
+                        },
+                        "state": {}
+                    }
+                }
+            ]
+        },
+        "table": {
+            "columns": [
+                {
+                    "component": "TextColumn",
+                    "name": "number",
+                    "label": "Number",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "title"
+                }
+            ],
+            "filters": [],
+            "recordActions": [
+                {
+                    "name": "mark-as-shipped",
+                    "label": "Mark as shipped",
+                    "icon": "truck",
+                    "requiresConfirmation": false,
+                    "optimistic": {
+                        "status": "shipped"
+                    }
+                }
+            ],
+            "toolbarActions": [
+                {
+                    "name": "delete",
+                    "label": "Delete",
+                    "icon": "trash",
+                    "color": "danger",
+                    "requiresConfirmation": true,
+                    "modalWidth": "md",
+                    "deselectRecordsAfterCompletion": true
+                }
+            ],
+            "headerActions": [],
+            "createAnother": true,
+            "paginationPageOptions": [
+                10,
+                25,
+                50,
+                100
+            ],
+            "defaultPaginationPageOption": 10,
+            "maxSelectableRecords": 1000,
+            "filtersLayout": "dropdown",
+            "filtersFormColumns": {
+                "default": 1,
+                "md": 2,
+                "2xl": 3,
+                "4xl": 4
+            },
+            "filtersFormWidth": "sm"
+        },
+        "formActionsAreSticky": true
+    },
+    "headerActions": [
+        {
+            "name": "edit",
+            "label": "Edit",
+            "icon": "pencil",
+            "requiresConfirmation": false
+        }
+    ],
+    "record": {
+        "id": 265,
+        "customer_id": 9,
+        "number": "10316",
+        "status": "pending",
+        "total": "64.50",
+        "shipping_country": "France",
+        "notes": null,
+        "placed_at": "2026-11-21T08:47:00Z",
+        "shipped_at": null
+    }
+}

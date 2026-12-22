@@ -1,54 +1,16 @@
 //! The samples of docs/infolists/repeatable-entry.md.
 
-pub mod usage {
-    use halogen::entries::{
-        Alignment, Infolist, RepeatableEntry, TableColumn, TextEntry,
-    };
-    use halogen::form::Form;
-    use halogen::table::Table;
-    use halogen::{HasColor, HasOptions};
-
-    use crate::models::{Customer, CustomerPolicy, Order, OrderStatus};
-
-    #[halogen::resource(model = Customer, policy = CustomerPolicy)]
-    impl halogen::ResourceHooks for CustomerResource {
-        fn form(form: Form<Customer>) -> Form<Customer> {
-            form
-        }
-
-        fn table(table: Table<Customer>) -> Table<Customer> {
-            table
-        }
-
-        //#region infolists/repeatable-entry/1
-        fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
-            infolist.components((
-                TextEntry::new(Customer::name).column_span_full(),
-                RepeatableEntry::relationship(Customer::orders)
-                    .label("Orders")
-                    .placeholder("No orders yet")
-                    .schema((
-                        TextEntry::new(Order::number).prefix("#"),
-                        TextEntry::new(Order::status)
-                            .badge()
-                            .labels(OrderStatus::options())
-                            .colors(OrderStatus::colors()),
-                        TextEntry::new(Order::total).money("USD"),
-                        TextEntry::new(Order::placed_at).date(),
-                    ))
-                    .table([
-                        TableColumn::new("Order"),
-                        TableColumn::new("Status"),
-                        TableColumn::new("Total")
-                            .alignment(Alignment::End)
-                            .width("8rem"),
-                        TableColumn::new("Placed"),
-                    ])
-                    .column_span_full(),
-            ))
-        }
-        //#endregion infolists/repeatable-entry/1
+pub mod addresses {
+    use crate::models::*;
+    use halogen::entries::*;
+    //#region infolists/repeatable-entry/addresses
+    pub fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
+        infolist.components((RepeatableEntry::new(Customer::addresses).schema((
+            TextEntry::new(Address::label),
+            TextEntry::new(Address::street),
+        )),))
     }
+    //#endregion infolists/repeatable-entry/addresses
 }
 
 pub mod repeatableentrynew {
@@ -79,7 +41,6 @@ pub mod repeatableentrynew_2 {
     pub fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
         infolist.components((RepeatableEntry::new(Customer::addresses)
             .label("Addresses")
-            .placeholder("No addresses")
             .grid(2)
             .columns(2)
             .schema((
@@ -93,8 +54,7 @@ pub mod repeatableentrynew_2 {
                 TextEntry::new(Address::street).column_span_full(),
                 TextEntry::new(Address::city),
                 TextEntry::new(Address::country),
-            ))
-            .column_span_full(),))
+            )),))
     }
     //#endregion infolists/repeatable-entry/4
 }
@@ -110,10 +70,79 @@ pub mod without_container {
                 TextEntry::new(Address::label),
                 TextEntry::new(Address::street),
             ))
-            .without_container()
-            .column_span_full(),))
+            .without_container(),))
     }
     //#endregion infolists/repeatable-entry/7
+}
+
+pub mod usage {
+    use halogen::entries::{
+        Alignment, Infolist, RepeatableEntry, TableColumn, TextEntry,
+    };
+    use halogen::form::Form;
+    use halogen::table::Table;
+    use halogen::{HasColor, HasOptions};
+
+    use crate::models::{Customer, CustomerPolicy, Order, OrderStatus};
+
+    #[halogen::resource(model = Customer, policy = CustomerPolicy)]
+    impl halogen::ResourceHooks for CustomerResource {
+        fn form(form: Form<Customer>) -> Form<Customer> {
+            form
+        }
+
+        fn table(table: Table<Customer>) -> Table<Customer> {
+            table
+        }
+
+        //#region infolists/repeatable-entry/1
+        fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
+            infolist.components((RepeatableEntry::relationship(Customer::orders)
+                .label("Orders")
+                .schema((
+                    TextEntry::new(Order::number).prefix("#"),
+                    TextEntry::new(Order::status)
+                        .badge()
+                        .labels(OrderStatus::options())
+                        .colors(OrderStatus::colors()),
+                    TextEntry::new(Order::total).money("USD"),
+                    TextEntry::new(Order::placed_at).date(),
+                ))
+                .table([
+                    TableColumn::new("Order"),
+                    TableColumn::new("Status"),
+                    TableColumn::new("Total")
+                        .alignment(Alignment::End)
+                        .width("8rem"),
+                    TableColumn::new("Placed"),
+                ]),))
+        }
+        //#endregion infolists/repeatable-entry/1
+    }
+}
+
+pub mod headings {
+    use crate::models::*;
+    use halogen::entries::*;
+    //#region infolists/repeatable-entry/headings
+    pub fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
+        infolist.components((RepeatableEntry::new(Customer::addresses)
+            .schema((
+                IconEntry::new(Address::primary).boolean().icon_only(),
+                TextEntry::new(Address::label),
+                TextEntry::new(Address::street),
+            ))
+            .table([
+                TableColumn::new("Primary")
+                    .hidden_header_label()
+                    .width("3rem"),
+                TableColumn::new("What the customer calls it")
+                    .wrap_header()
+                    .width("8rem"),
+                TableColumn::new("Street"),
+            ]),))
+    }
+    //#endregion infolists/repeatable-entry/headings
 }
 
 pub mod max_items_processing {

@@ -16,7 +16,6 @@ func AddressesInfolist(c *models.Customer) *entries.Infolist {
 	return entries.New(
 		entries.NewRepeatableEntry(&c.Addresses).
 			Label("Addresses").
-			Placeholder("No addresses").
 			Grid(2).
 			Columns(2).
 			Schema(func(a *models.Address) []form.Component {
@@ -30,8 +29,7 @@ func AddressesInfolist(c *models.Customer) *entries.Infolist {
 					entries.NewTextEntry(&a.City),
 					entries.NewTextEntry(&a.Country),
 				}
-			}).
-			ColumnSpanFull(),
+			}),
 	)
 }
 

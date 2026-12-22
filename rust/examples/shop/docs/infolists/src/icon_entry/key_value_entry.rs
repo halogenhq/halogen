@@ -1,18 +1,15 @@
-//! The samples of docs/infolists/icon-entry.md.
+//! The samples of docs/infolists/code-and-key-value-entries.md.
 
 pub mod usage {
-    //#region infolists/icon-entry/key-value-entry-1
-    use halogen::entries::{Infolist, KeyValueEntry};
-
-    use crate::models::Product;
-
+    use crate::models::*;
+    use halogen::entries::*;
     pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
-        infolist.components((KeyValueEntry::new(Product::specifications)
-            .key_label("Specification")
-            .placeholder("No specifications")
-            .column_span_full(),))
+        infolist.components((
+            //#region infolists/icon-entry/key-value-entry-1
+            KeyValueEntry::new(Product::specifications),
+            //#endregion infolists/icon-entry/key-value-entry-1
+        ))
     }
-    //#endregion infolists/icon-entry/key-value-entry-1
 }
 
 pub mod value_label {

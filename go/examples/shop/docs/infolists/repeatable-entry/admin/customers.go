@@ -1,5 +1,4 @@
-// Package admin holds the infolists of the page "RepeatableEntry"
-// (docs/infolists/repeatable-entry.md).
+// Package admin holds the samples of docs/infolists/repeatable-entry.md.
 package admin
 
 //#region infolists/repeatable-entry/1
@@ -12,14 +11,11 @@ import (
 	"shop/models"
 )
 
-// OrdersInfolist shows a customer's name over their orders, as the rows of
-// a table.
+// OrdersInfolist shows a customer's orders as the rows of a table.
 func OrdersInfolist(c *models.Customer) *entries.Infolist {
 	return entries.New(
-		entries.NewTextEntry(&c.Name).ColumnSpanFull(),
 		entries.NewRelationshipRepeatableEntry(&c.Orders).
 			Label("Orders").
-			Placeholder("No orders yet").
 			Schema(func(o *models.Order) []form.Component {
 				return []form.Component{
 					entries.NewTextEntry(&o.Number).Prefix("#"),
@@ -48,8 +44,7 @@ func OrdersInfolist(c *models.Customer) *entries.Infolist {
 				entries.NewTableColumn("Status"),
 				entries.NewTableColumn("Total").Alignment(schema.AlignmentEnd).Width("8rem"),
 				entries.NewTableColumn("Placed"),
-			).
-			ColumnSpanFull(),
+			),
 	)
 }
 

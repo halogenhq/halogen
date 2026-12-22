@@ -1,0 +1,34 @@
+{
+    "infolist": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextEntry",
+                "name": "number",
+                "label": "Number"
+            },
+            {
+                "component": "TextEntry",
+                "placeholder": "Not with the carrier",
+                "name": "delivery",
+                "label": "Delivery"
+            }
+        ]
+    },
+    "record": {
+        "id": 263,
+        "customer_id": 2,
+        "number": "10263",
+        "status": "shipped",
+        "total": "378.00",
+        "shipping_country": "United States",
+        "notes": "Leave the parcel with the building's front desk; the side entrance is locked after 6 pm, so ring the concierge and ask for the parcel room.",
+        "placed_at": "2026-11-14T09:30:00Z",
+        "shipped_at": "2026-11-15T16:05:00Z",
+        "deliver_after": "18:30:00",
+        "delivery": "Out for delivery"
+    }
+}

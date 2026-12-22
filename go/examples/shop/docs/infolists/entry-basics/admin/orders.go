@@ -8,17 +8,16 @@ import (
 	"shop/models"
 )
 
-// CreatedForm shows how long ago an order was taken, on every page but
-// Create's.
-func CreatedForm(o *models.Order) *form.Form {
+// ShipmentForm shows on Edit alone when the order shipped.
+func ShipmentForm(o *models.Order) *form.Form {
 	return form.New(
 		form.NewTextInput(&o.Number).Required(),
-		//#region infolists/entry-basics/8
-		entries.NewTextEntry(&o.CreatedAt).
-			Label("Created").
-			Since().
-			HiddenOn(schema.OperationCreate),
-		//#endregion infolists/entry-basics/8
+		//#region infolists/entries/visible-on
+		entries.NewTextEntry(&o.ShippedAt).
+			DateTime().
+			Placeholder("Not shipped yet").
+			VisibleOn(schema.OperationEdit),
+		//#endregion infolists/entries/visible-on
 	)
 }
 
@@ -30,5 +29,29 @@ func ShippedInfolist(o *models.Order) *entries.Infolist {
 			DateTime().
 			VisibleFunc(func(o *models.Order) bool { return o.ShippedAt != nil }),
 		//#endregion infolists/entry-basics/12
+	)
+}
+
+//#region infolists/entries/column-span-full
+
+// FullWidthNotesInfolist gives the notes a row below the number and the total.
+func FullWidthNotesInfolist(o *models.Order) *entries.Infolist {
+	return entries.New(
+		form.NewGrid().Schema(
+			entries.NewTextEntry(&o.Number),
+			entries.NewTextEntry(&o.Total).Money("USD"),
+			entries.NewTextEntry(&o.Notes).ColumnSpanFull(),
+		),
+	)
+}
+
+//#endregion infolists/entries/column-span-full
+
+// TotalAtTheEndInfolist places the total at the end of its row.
+func TotalAtTheEndInfolist(o *models.Order) *entries.Infolist {
+	return entries.New(
+		//#region infolists/entries/alignment
+		entries.NewTextEntry(&o.Total).Money("USD").Alignment(schema.AlignmentEnd),
+		//#endregion infolists/entries/alignment
 	)
 }

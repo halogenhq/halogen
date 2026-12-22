@@ -1,0 +1,31 @@
+{
+    "infolist": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextEntry",
+                "html": true,
+                "columnSpan": {
+                    "default": "full"
+                },
+                "name": "notes",
+                "label": "Notes"
+            }
+        ]
+    },
+    "record": {
+        "id": 263,
+        "customer_id": 2,
+        "number": "10263",
+        "status": "shipped",
+        "total": "378.00",
+        "shipping_country": "United States",
+        "notes": "<p>Leave the parcel at the <strong>front desk</strong>.</p><ul><li>Ring the concierge after 6 pm</li><li>Ask for the parcel room</li></ul>",
+        "placed_at": "2026-11-14T09:30:00Z",
+        "shipped_at": "2026-11-15T16:05:00Z",
+        "deliver_after": "18:30:00"
+    }
+}

@@ -1,6 +1,5 @@
 package admin
 
-//#region infolists/icon-entry/code-entry-1
 import (
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/schema"
@@ -8,17 +7,22 @@ import (
 	"shop/models"
 )
 
-// StructuredDataInfolist shows the JSON-LD that a product's store page adds
-// for search engines, highlighted, with a button that copies it.
+// StructuredDataInfolist shows the JSON that a store page adds for search engines.
 func StructuredDataInfolist(p *models.Product) *entries.Infolist {
 	return entries.New(
-		entries.NewCodeEntry(&p.StructuredData).
-			Label("Structured data").
-			Language(schema.LanguageJSON).
-			Copyable().
-			Placeholder("None").
-			ColumnSpanFull(),
+		//#region infolists/icon-entry/code-entry-1
+		entries.NewCodeEntry(&p.StructuredData).Language(schema.LanguageJSON),
+		//#endregion infolists/icon-entry/code-entry-1
 	)
 }
 
-//#endregion infolists/icon-entry/code-entry-1
+// CopyableStructuredDataInfolist adds a button that copies the JSON.
+func CopyableStructuredDataInfolist(p *models.Product) *entries.Infolist {
+	return entries.New(
+		//#region infolists/code-and-key-value-entries/copyable
+		entries.NewCodeEntry(&p.StructuredData).
+			Language(schema.LanguageJSON).
+			Copyable(),
+		//#endregion infolists/code-and-key-value-entries/copyable
+	)
+}

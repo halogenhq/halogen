@@ -1,34 +1,26 @@
 package admin
 
-//#region infolists/icon-entry/image-entry-1
 import (
 	"halogenhq.dev/halogen/entries"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 )
 
-// PhotosInfolist shows up to four of a product's photos from the public
-// disk, stacked and 96 pixels high.
-func PhotosInfolist(p *models.Product) *entries.Infolist {
+// StoredPhotosInfolist shows the photos that the public disk holds.
+func StoredPhotosInfolist(p *models.Product) *entries.Infolist {
 	return entries.New(
+		//#region infolists/icon-entry/image-entry-5
 		entries.NewImageEntry(&p.Images).
 			Alt("Photo of the product").
-			Disk("public").
-			Stacked().
-			Limit(4).
-			Size(96).
-			Placeholder("No photos").
-			ColumnSpanFull(),
+			Disk("public"),
+		//#endregion infolists/icon-entry/image-entry-5
 	)
 }
 
-//#endregion infolists/icon-entry/image-entry-1
-
-// CoverInfolist shows a product's first photo beside its name, which says
-// what it shows.
+// CoverInfolist shows the first photo, which screen readers skip.
 func CoverInfolist(p *models.Product) *entries.Infolist {
 	return entries.New(
-		entries.NewTextEntry(&p.Name),
 		//#region infolists/icon-entry/image-entry-4
 		entries.NewImageEntry(&p.Images).
 			Decorative().
@@ -38,15 +30,15 @@ func CoverInfolist(p *models.Product) *entries.Infolist {
 	)
 }
 
-// StoredPhotosInfolist reads a product's photos from the disk that its
-// upload field stores them on.
-func StoredPhotosInfolist(p *models.Product) *entries.Infolist {
+// BucketPhotosInfolist shows public photos from a bucket.
+func BucketPhotosInfolist(p *models.Product) *entries.Infolist {
 	return entries.New(
-		//#region infolists/icon-entry/image-entry-5
+		//#region infolists/image-entry/visibility
 		entries.NewImageEntry(&p.Images).
 			Alt("Photo of the product").
-			Disk("public"),
-		//#endregion infolists/icon-entry/image-entry-5
+			Disk("s3").
+			Visibility(schema.FileVisibilityPublic),
+		//#endregion infolists/image-entry/visibility
 	)
 }
 
@@ -62,6 +54,8 @@ func CheckedPhotosInfolist(p *models.Product) *entries.Infolist {
 	)
 }
 
+const noPhotoURL = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='168' height='128'><rect width='168' height='128' fill='silver'/><path d='M14 104 62 46 92 78 112 58 154 104Z' fill='gray'/></svg>"
+
 // FallbackPhotoInfolist shows a stand-in for a product without photos.
 func FallbackPhotoInfolist(p *models.Product) *entries.Infolist {
 	return entries.New(
@@ -69,13 +63,77 @@ func FallbackPhotoInfolist(p *models.Product) *entries.Infolist {
 		entries.NewImageEntry(&p.Images).
 			Alt("Photo of the product").
 			Disk("public").
-			DefaultURL("/images/no-photo.svg"),
+			DefaultURL(noPhotoURL),
 		//#endregion infolists/icon-entry/image-entry-7
 	)
 }
 
-// RingedPhotosInfolist stacks round photos, each set apart by a 3-pixel
-// ring.
+// SmallPhotosInfolist shows the photos 64 pixels tall.
+func SmallPhotosInfolist(p *models.Product) *entries.Infolist {
+	return entries.New(
+		//#region infolists/image-entry/size
+		entries.NewImageEntry(&p.Images).
+			Alt("Photo of the product").
+			Disk("public").
+			Size(64),
+		//#endregion infolists/image-entry/size
+	)
+}
+
+// WidePhotosInfolist crops each photo to 128 by 64 pixels.
+func WidePhotosInfolist(p *models.Product) *entries.Infolist {
+	return entries.New(
+		//#region infolists/image-entry/width
+		entries.NewImageEntry(&p.Images).
+			Alt("Photo of the product").
+			Disk("public").
+			Size(64).
+			ImageWidth(128),
+		//#endregion infolists/image-entry/width
+	)
+}
+
+// SquarePhotosInfolist crops each photo to a square.
+func SquarePhotosInfolist(p *models.Product) *entries.Infolist {
+	return entries.New(
+		//#region infolists/image-entry/square
+		entries.NewImageEntry(&p.Images).
+			Alt("Photo of the product").
+			Disk("public").
+			Size(96).
+			Square(),
+		//#endregion infolists/image-entry/square
+	)
+}
+
+// RoundPhotosInfolist crops each photo to a circle.
+func RoundPhotosInfolist(p *models.Product) *entries.Infolist {
+	return entries.New(
+		//#region infolists/image-entry/circular
+		entries.NewImageEntry(&p.Images).
+			Alt("Photo of the product").
+			Disk("public").
+			Size(96).
+			Circular(),
+		//#endregion infolists/image-entry/circular
+	)
+}
+
+// PhotosInfolist stacks two photos and counts the others.
+func PhotosInfolist(p *models.Product) *entries.Infolist {
+	return entries.New(
+		//#region infolists/icon-entry/image-entry-1
+		entries.NewImageEntry(&p.Images).
+			Alt("Photo of the product").
+			Disk("public").
+			Size(96).
+			Stacked().
+			Limit(2),
+		//#endregion infolists/icon-entry/image-entry-1
+	)
+}
+
+// RingedPhotosInfolist stacks round photos, each set apart by a 3-pixel ring.
 func RingedPhotosInfolist(p *models.Product) *entries.Infolist {
 	return entries.New(
 		//#region infolists/icon-entry/image-entry-8
@@ -87,5 +145,17 @@ func RingedPhotosInfolist(p *models.Product) *entries.Infolist {
 			Ring(3).
 			Overlap(12),
 		//#endregion infolists/icon-entry/image-entry-8
+	)
+}
+
+// WrappedPhotosInfolist lets the photos continue on another line.
+func WrappedPhotosInfolist(p *models.Product) *entries.Infolist {
+	return entries.New(
+		//#region infolists/image-entry/wrap
+		entries.NewImageEntry(&p.Images).
+			Alt("Photo of the product").
+			Disk("public").
+			Wrap(),
+		//#endregion infolists/image-entry/wrap
 	)
 }

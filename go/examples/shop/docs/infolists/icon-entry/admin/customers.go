@@ -1,37 +1,31 @@
 package admin
 
-//#region infolists/icon-entry/7
 import (
 	"halogenhq.dev/halogen/entries"
-	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/table"
 
 	"shop/models"
 )
 
-// AddressesInfolist marks the customer's primary address with a check and
-// the others with a gray cross.
-func AddressesInfolist(c *models.Customer) *entries.Infolist {
-	return entries.New(
-		entries.NewRepeatableEntry(&c.Addresses).
-			Label("Addresses").
-			Schema(func(a *models.Address) []form.Component {
-				return []form.Component{
-					entries.NewTextEntry(&a.Label),
-					entries.NewIconEntry(&a.Primary).FalseColor(schema.ColorGray),
-				}
-			}).
-			ColumnSpanFull(),
-	)
-}
-
-//#endregion infolists/icon-entry/7
-
 //#region infolists/icon-entry/11
 
-// ContactChannelsInfolist sets the layout for a list of icons.
+// ContactChannelsInfolist lets the channels' icons wrap.
 func ContactChannelsInfolist(c *models.Customer) *entries.Infolist {
-	return entries.New(entries.NewIconEntry(&c.ContactChannels).Wrap())
+	return entries.New(
+		entries.NewIconEntry(&c.ContactChannels).
+			Icons(
+				table.ValueIcon(models.ContactChannelEmail, schema.IconMail),
+				table.ValueIcon(models.ContactChannelSMS, schema.IconMessageSquare),
+				table.ValueIcon(models.ContactChannelPhone, schema.IconPhone),
+			).
+			Labels(
+				table.ValueLabel(models.ContactChannelEmail, "Email"),
+				table.ValueLabel(models.ContactChannelSMS, "SMS"),
+				table.ValueLabel(models.ContactChannelPhone, "Phone"),
+			).
+			Wrap(),
+	)
 }
 
 //#endregion infolists/icon-entry/11
