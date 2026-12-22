@@ -256,7 +256,11 @@ export function DataTableBulkBar({
         return (
             <>
                 {items.length > 0 && (
-                    <Toolbar items={items} label={t('table.actions.label')} className="flex-1 justify-end" />
+                    <Toolbar
+                        items={items}
+                        label={t('table.actions.label')}
+                        className="min-w-control flex-1 justify-end"
+                    />
                 )}
                 {resourceActions.dialog}
             </>
