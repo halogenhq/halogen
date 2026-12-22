@@ -12,7 +12,8 @@ use serde_json::{Map, Value};
 use yrs::updates::decoder::Decode;
 use yrs::{Any, Doc, Out, ReadTxn, Transact, Update, Xml, XmlFragment, XmlOut};
 
-use super::drafts::{Document, PanelDrafts};
+use super::drafts::{Document, Draft, PanelDrafts};
+use super::nesting;
 use crate::broadcast::{ChannelTenant, is_connected, key_text, panel_segment, segment};
 use crate::form::{Field, FieldAccess, FieldStates};
 use crate::panel::AnyPanel;
@@ -48,7 +49,7 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
         key: &key,
         field: &field,
     };
-    let Some(draft) = drafts.find(&document).await? else {
+    let Some(draft) = find(drafts, &document).await? else {
         return Ok(Json(CollaborationSync { update: None }));
     };
     let state_vector = form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
@@ -73,6 +74,9 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     let (drafts, resource, key) = join(&panel, &user, &slug, &record, &field).await?;
     let sent: CollaborationUpdate = serde_json::from_value(Value::Object(body)).map_err(|_| invalid())?;
     let update = decode(&sent.update)?;
+    if !nesting::is_bounded(&update) {
+        return Err(invalid());
+    }
     yrs::encode_state_vector_from_update_v1(&update).map_err(|_| invalid())?;
     let document = Document {
         panel: &panel.path,
@@ -91,13 +95,25 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     Ok(Json(CollaborationAccepted { accepted }))
 }
 
+// A draft that an earlier release stored may nest deeper than yrs can read.
+async fn find(drafts: &dyn PanelDrafts, document: &Document<'_>) -> laravel::Result<Option<Draft>> {
+    let draft = drafts.find(document).await?;
+    if draft.as_ref().is_some_and(|draft| !nesting::is_bounded(&draft.state)) {
+        return Err(invalid());
+    }
+    Ok(draft)
+}
+
 // Merges again over a draft that another update changed since it was read.
 async fn merge(drafts: &dyn PanelDrafts, document: &Document<'_>, update: &[u8]) -> laravel::Result<bool> {
     for _ in 0..MERGE_ATTEMPTS {
-        let Some(draft) = drafts.find(document).await? else {
+        let Some(draft) = find(drafts, document).await? else {
             return Ok(false);
         };
         let merged = yrs::merge_updates_v1([draft.state.as_slice(), update]).map_err(|_| invalid())?;
+        if !nesting::is_bounded(&merged) {
+            return Err(invalid());
+        }
         if drafts.replace(document, draft.version, merged).await? {
             return Ok(true);
         }
@@ -274,7 +290,7 @@ async fn settle(
     attachments: &BTreeMap<String, Attachment>,
 ) -> laravel::Result<Option<Vec<u8>>> {
     for _ in 0..MERGE_ATTEMPTS {
-        let Some(draft) = drafts.find(document).await? else {
+        let Some(draft) = find(drafts, document).await? else {
             return Ok(None);
         };
         let Some(update) = settled_images(&draft.state, attachments)? else {
