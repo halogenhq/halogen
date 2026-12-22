@@ -106,21 +106,25 @@ impl<M> TimePicker<M> {
         self
     }
 
-    /// Rejects times before `time`. The input offers none of them either. Each call adds a bound,
-    /// so the latest of them holds.
+    /// Rejects times before `time`. The input offers none of them either.
     pub fn min_time(mut self, time: civil::Time) -> Self {
-        self.spec.min_time = self.spec.min_time.max(Some(time));
+        self.spec.min_time = Some(time);
         let rule = TimeBound(Limit::Min(time));
-        self.spec.field.rules_mut().add(RuleKind::MinTime, Rule::custom(rule));
+        self.spec
+            .field
+            .rules_mut()
+            .replace(RuleKind::MinTime, Rule::custom(rule));
         self
     }
 
-    /// Rejects times after `time`, as [`min_time`](Self::min_time) rejects times before it. Each
-    /// call adds a bound, so the earliest of them holds.
+    /// Rejects times after `time`, as [`min_time`](Self::min_time) rejects times before it.
     pub fn max_time(mut self, time: civil::Time) -> Self {
-        self.spec.max_time = Some(self.spec.max_time.map_or(time, |max| max.min(time)));
+        self.spec.max_time = Some(time);
         let rule = TimeBound(Limit::Max(time));
-        self.spec.field.rules_mut().add(RuleKind::MaxTime, Rule::custom(rule));
+        self.spec
+            .field
+            .rules_mut()
+            .replace(RuleKind::MaxTime, Rule::custom(rule));
         self
     }
 
@@ -260,10 +264,11 @@ mod tests {
     }
 
     #[test]
-    fn the_bounds_hint_the_strictest_times_and_reject_the_others() {
+    fn the_last_bounds_hint_the_times_and_reject_the_others() {
         let picker = TimePicker::new(Post::STARTS_AT)
+            .min_time(civil::time(9, 0, 0, 0))
             .min_time(civil::time(8, 0, 0, 0))
-            .min_time(civil::time(7, 0, 0, 0))
+            .max_time(civil::time(17, 0, 0, 0))
             .max_time(civil::time(18, 0, 0, 0));
         let bounded = schema(&picker);
         assert_eq!(

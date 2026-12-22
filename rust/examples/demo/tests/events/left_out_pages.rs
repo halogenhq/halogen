@@ -4,6 +4,7 @@
 use app::models::{Meetup, MeetupPolicy, Role, User, Venue, VenuePolicy};
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn, TextInputColumn};
+use halogen::testing::assert_resource_smoke;
 use halogen::testing::prelude::*;
 use laravel::foundation::Providers;
 use laravel::testing::prelude::*;
@@ -54,6 +55,26 @@ impl halogen::ResourceHooks for RoomResource {
     }
 }
 
+#[halogen::resource(
+    model = Venue,
+    policy = VenuePolicy,
+    user = User,
+    slug = "addresses",
+    without_tenant_scope,
+    without_create_page,
+    without_view_page,
+    without_edit_page
+)]
+impl halogen::ResourceHooks for AddressResource {
+    fn form(form: Form<Venue>) -> Form<Venue> {
+        form.components((TextInput::new(Venue::name).required(),))
+    }
+
+    fn table(table: Table<Venue>) -> Table<Venue> {
+        table.columns((TextColumn::new(Venue::name),))
+    }
+}
+
 fn with_fewer_pages() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
@@ -61,7 +82,8 @@ fn with_fewer_pages() -> Application {
             providers.add(
                 app::admin::panel()
                     .resource::<ProgrammeResource>()
-                    .resource::<RoomResource>(),
+                    .resource::<RoomResource>()
+                    .resource::<AddressResource>(),
             );
             providers.add(app::write::panel());
         })
@@ -140,4 +162,15 @@ async fn a_resource_without_an_edit_page_leads_its_rows_to_the_view_page(app: Ap
         .await;
     assert_eq!(Venue::find_or_fail(hall.id).await?.city, "Huế");
     Ok(())
+}
+
+#[laravel::test(app = with_fewer_pages)]
+async fn the_smoke_test_skips_the_pages_that_a_resource_leaves_out(app: Application) -> laravel::Result<()> {
+    forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let author = staff(Role::Author).await?;
+    let venue = async || Venue::factory().create().await;
+    assert_resource_smoke::<ProgrammeResource>(&app, &editor, [&author], async || meetup("Rust Hanoi").await).await?;
+    assert_resource_smoke::<RoomResource>(&app, &editor, [&author], venue).await?;
+    assert_resource_smoke::<AddressResource>(&app, &editor, [&author], venue).await
 }

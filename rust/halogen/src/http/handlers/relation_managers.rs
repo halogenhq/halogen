@@ -28,7 +28,7 @@ use crate::resource::engine::managers::{BoundRelation, LINKED};
 use crate::resource::pages::{offer_related, summarizes};
 use crate::resource::{
     IndexRecords, Narrowing, PageReader, SavedRecord, Seen, TableQuery, Update, Write, WriteKind, default_labels,
-    option_labels,
+    key_segment, option_labels,
 };
 use crate::schema::props::{RecordGroup, TableSummaries};
 use crate::schema::{self, BuiltinActionName, Operation, RecordActionState, Status};
@@ -416,7 +416,15 @@ pub(crate) mod actions {
             return respond(&panel, ran, panel.trans(message, &[]), |_| Redirect::back());
         }
         match ran {
-            Ok(result) => {
+            Ok(mut result) => {
+                if let Some(name) = result.take_undo() {
+                    let page = format!("/{slug}/{}/relations/{relation}", key_segment(&key));
+                    return match undo::offer_own(&panel, &user, &*manager, (&page, &related_key), name).await? {
+                        Some(undo) => result.with_undo_action(undo, &*panel),
+                        None => result,
+                    }
+                    .respond(&*panel, request.header("referer"));
+                }
                 let undo = match undoes {
                     Some(related) => {
                         let slug = related.identity().slug();

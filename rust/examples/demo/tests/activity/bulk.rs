@@ -52,3 +52,31 @@ async fn a_bulk_approve_of_twenty_comments_records_twenty_entries_with_one_batch
     assert!(batches.iter().all(Option::is_some));
     Ok(())
 }
+
+#[laravel::test]
+async fn a_bulk_run_takes_its_records_in_the_order_of_the_selection(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let post = Post::factory().recycle(&forge).create().await?;
+    let first = pending_comment(&post).await?.id;
+    let second = pending_comment(&post).await?.id;
+    let third = pending_comment(&post).await?.id;
+    let selected = [third, first, second];
+
+    app.halogen()
+        .tenant(&forge)
+        .call_bulk_action::<CommentResource, ApproveSelected>(selected, ())
+        .acting_as_past_challenge(&moderator)
+        .from("/admin/forge/comments")
+        .await
+        .assert_redirect_back();
+
+    let entries = ActivityEntry::query()
+        .filter(ActivityEntry::event.eq("approve-selected"))
+        .order_by(ActivityEntry::id.asc())
+        .get()
+        .await?;
+    let keys: Vec<_> = entries.into_iter().filter_map(|entry| entry.record_key).collect();
+    assert_eq!(keys, selected.map(|id| id.to_string()));
+    Ok(())
+}

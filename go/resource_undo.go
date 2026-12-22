@@ -160,6 +160,10 @@ func (pg *resourcePages) offerReversal(r *web.Request, toast *Notification, key 
 		}
 		record, err := pg.resource.find(r, key)
 		if err != nil {
+			// The run took the record out of the user's reach, and has succeeded.
+			if web.StatusOf(err) == http.StatusNotFound {
+				return sendOriginal(r, toast)
+			}
 			return err
 		}
 		allowed, err := isAllowed(pg.offers(r, a, record))
