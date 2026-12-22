@@ -4,10 +4,10 @@ The application's backups on a page of a [Halogen](https://github.com/halogenhq/
 
 ## Installation
 
-Add the module to your application:
+The module requires Halogen 0.6 on Laravel 0.5:
 
 ```shell
-go get github.com/halogenhq/halogen-backup/go@main
+go get github.com/halogenhq/halogen-backup/go
 ```
 
 Install your database's dump tool too, such as `pg_dump`, on the machine that runs the queue.
@@ -81,7 +81,10 @@ With `--isolated` a scheduled backup and **Back up now** never run at once. `bac
 
 ## Compatibility
 
-The module has no release yet, since it requires a commit of Halogen, which has no Go release yet. Both follow once Halogen tags it.
+| halogen | halogen-backup |
+|---|---|
+| 0.6 | 0.2 |
+| 0.5 | 0.1 |
 
 ## Development
 

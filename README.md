@@ -7,7 +7,16 @@ The application's backups on a page of a [Halogen](https://github.com/halogenhq/
 | [Laravel Rust](rust/README.md) | `halogen-backup` |
 | [Laravel Go](go/README.md) | `github.com/halogenhq/halogen-backup/go` |
 
-Neither package has a release yet. Each language's README has its installation from this repository, its settings and its tests.
+## Installation
+
+The plugin requires Halogen 0.6 on Laravel 0.5. The crate takes your database driver's feature.
+
+```shell
+cargo add halogen-backup --features database-postgres
+go get github.com/halogenhq/halogen-backup/go
+```
+
+Each language's README has its settings and its tests.
 
 The plugin draws with Halogen's own list and widgets, so it has no frontend of its own and runs on every renderer. It speaks English and Vietnamese, the same in Rust and Go.
 
@@ -57,7 +66,7 @@ laravel-backup's Go port keeps two things to itself that the crate gives, so the
 
 ## Releases
 
-A tag `vX.Y.Z` releases the crate and the Go module at that version, once `CHANGELOG.md` has a section of it, the manifest is at it and both build.
+A tag `vX.Y.Z` releases the crate at that version and tags the Go module `go/vX.Y.Z`, once `CHANGELOG.md` has a section of it, the manifest is at it and both build.
 
 ## Reporting a vulnerability
 

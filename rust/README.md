@@ -4,10 +4,10 @@ The application's backups on a page of a [Halogen](https://github.com/halogenhq/
 
 ## Installation
 
-The crate has no release yet, so add it to your application from its repository:
+The crate requires Halogen 0.6 on Laravel 0.5:
 
 ```shell
-cargo add halogen-backup --git https://github.com/halogenhq/halogen-backup --features database-postgres
+cargo add halogen-backup --features database-postgres
 ```
 
 Enable the feature of your database's driver, and `s3` for a disk on S3. Install the driver's dump tool too, such as `pg_dump`, on the machine that runs the queue.
@@ -96,6 +96,7 @@ With `--isolated` a scheduled backup and **Back up now** never run at once. `bac
 
 | halogen | halogen-backup |
 |---|---|
+| 0.6 | 0.2 |
 | 0.5 | 0.1 |
 
 ## Development
@@ -110,8 +111,6 @@ DATABASE_URL=postgres://127.0.0.1/backup cargo test
 ```
 
 A download test serves a sparse archive of a tebibyte, and passes because the download streams it.
-
-crates.io trusts the `release` workflow once it has the crate, so publish the first version by hand with an API token, before its tag. Then name the repository, `release.yml` and the `release` environment as the crate's trusted publisher.
 
 ## License
 
