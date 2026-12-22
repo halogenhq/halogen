@@ -7,8 +7,8 @@ import {
     isOnOff,
     type FilterLabels,
 } from '@halogenhq/core/filters';
-import { PlusIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { AddFilterMenu } from '@/components/filters/add-filter-menu';
 import { QuickFilter } from '@/components/filters/quick-filter';
 import { FilterChips, type FilterChip } from '@/components/patterns/filter-button';
@@ -32,6 +32,15 @@ export function FilterIndicators({ filters, values, labels, indicators = {}, opt
     const t = useTranslator();
     // The chip whose filter is open, which stays while it is, though the filter keeps nothing yet, or no longer.
     const [open, setOpen] = useState<{ filter: string; chip: number; added: boolean } | null>(null);
+    // The filter whose first value is on its way to the list, whose chip waits for it.
+    const [sent, setSent] = useState<string | null>(null);
+    if (sent !== null && values[sent] !== undefined) setSent(null);
+    const addButton = useRef<HTMLButtonElement>(null);
+    // A chip that leaves as its filter closes gives the focus to the button that added it.
+    const close = (filter: string) => {
+        flushSync(() => setOpen(null));
+        if (values[filter] === undefined && sent !== filter) addButton.current?.focus();
+    };
 
     const clearing = (name: string, field?: string | null) => () => {
         if (!field) return onChange(name, undefined);
@@ -53,37 +62,39 @@ export function FilterIndicators({ filters, values, labels, indicators = {}, opt
     const chips = filters.flatMap((filter): FilterChip[] => {
         const shown = said(filter).map((chip, place) => ({ ...chip, place }));
         const opened = open?.filter === filter.name ? open : null;
-        if (opened && opened.chip >= shown.length) shown.push({ label: filter.label, place: opened.chip });
-        return shown.map(({ place, ...chip }) => {
-            return {
-                ...chip,
-                key: `${filter.name}-${place}`,
-                editor: isOnOff(filter) ? undefined : (
-                    <QuickFilter
-                        filter={filter}
-                        value={values[filter.name]}
-                        onChange={(value) => onChange(filter.name, value)}
-                        labels={labels[filter.name] ?? {}}
-                        optionsUrl={optionsUrl}
-                        label={chip.label}
-                        defaultOpen={opened?.added}
-                        onOpenChange={(opens) => opens && setOpen({ filter: filter.name, chip: place, added: false })}
-                        onOpenChangeComplete={(opened) => !opened && setOpen(null)}
-                        trigger={
-                            <Button
-                                variant="ghost"
-                                size="xs"
-                                className="relative -ms-1.5 hit-area min-w-0 px-1.5 font-normal"
-                            >
-                                <span data-filter-chip-label="" className="truncate">
-                                    {chip.label}
-                                </span>
-                            </Button>
-                        }
-                    />
-                ),
-            };
-        });
+        const held = opened?.chip ?? (sent === filter.name ? 0 : -1);
+        if (held >= shown.length) shown.push({ label: filter.label, place: held });
+        return shown.map(({ place, ...chip }) => ({
+            ...chip,
+            key: `${filter.name}-${place}`,
+            editor: isOnOff(filter) ? undefined : (
+                <QuickFilter
+                    filter={filter}
+                    value={values[filter.name]}
+                    onChange={(value) => {
+                        setSent(value !== undefined && values[filter.name] === undefined ? filter.name : null);
+                        onChange(filter.name, value);
+                    }}
+                    labels={labels[filter.name] ?? {}}
+                    optionsUrl={optionsUrl}
+                    label={chip.label}
+                    defaultOpen={opened?.added}
+                    onOpenChange={(opens) => opens && setOpen({ filter: filter.name, chip: place, added: false })}
+                    onOpenChangeComplete={(opens) => !opens && close(filter.name)}
+                    trigger={
+                        <Button
+                            variant="ghost"
+                            size="xs"
+                            className="relative -ms-1.5 hit-area min-w-0 px-1.5 font-normal"
+                        >
+                            <span data-filter-chip-label="" className="truncate">
+                                {chip.label}
+                            </span>
+                        </Button>
+                    }
+                />
+            ),
+        }));
     });
     if (!chips.length) return null;
 
@@ -91,6 +102,7 @@ export function FilterIndicators({ filters, values, labels, indicators = {}, opt
         (filter) =>
             values[filter.name] === undefined &&
             open?.filter !== filter.name &&
+            sent !== filter.name &&
             (isBuiltinFilter(filter) || isCustomFilter(filter)),
     );
     const add = (name: string) => {
@@ -104,10 +116,15 @@ export function FilterIndicators({ filters, values, labels, indicators = {}, opt
                     filters={addable}
                     onAdd={add}
                     movesFocus
-                    trigger={<Button variant="ghost" size="xs" className="relative hit-area text-muted-foreground" />}
-                >
-                    <PlusIcon aria-hidden="true" />
-                </AddFilterMenu>
+                    trigger={
+                        <Button
+                            variant="ghost"
+                            size="xs"
+                            className="relative hit-area text-muted-foreground"
+                            ref={addButton}
+                        />
+                    }
+                />
             )}
             <Button variant="link" size="sm" className="h-6 px-1 text-primary-text link-underline" onClick={onReset}>
                 {t('table.filters.reset')}

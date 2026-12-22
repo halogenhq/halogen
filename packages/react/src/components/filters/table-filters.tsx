@@ -180,7 +180,13 @@ export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferr
                 })}
             </div>
             {(addable.length > 0 || deferred) && (
-                <div className="flex flex-wrap items-center gap-2">
+                <div
+                    className={cn(
+                        'flex flex-wrap items-center gap-2',
+                        // A sidebar scrolls on its own, with Apply always in reach.
+                        deferred && 'in-[aside]:sticky in-[aside]:bottom-0 in-[aside]:bg-background in-[aside]:py-2',
+                    )}
+                >
                     {addable.length > 0 && (
                         <Suspense fallback={<Skeleton aria-hidden="true" className="h-control-sm w-28" />}>
                             <AddFilterMenu

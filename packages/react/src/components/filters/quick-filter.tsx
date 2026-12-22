@@ -1,4 +1,4 @@
-import type { Filter, FilterValue } from '@halogenhq/core';
+import { sameJson, type Filter, type FilterValue } from '@halogenhq/core';
 import { isListed, listedOptions } from '@halogenhq/core/filters';
 import { useRef, useState } from 'react';
 import { FilterSelect, type FilterPopup } from '@/components/filters/filter-select';
@@ -20,12 +20,22 @@ type Props = FilterPopup & {
 // control in a popover, or in a bottom sheet on a phone.
 export function QuickFilter({ filter, value, onChange, labels, optionsUrl, ...popup }: Props) {
     const t = useTranslator();
+    // What the list was last asked for, which its answer brings back.
+    const [draft, setDraft] = useState(value);
+    const [seen, setSeen] = useState(value);
+    if (!sameJson(value, seen)) {
+        setSeen(value);
+        setDraft(value);
+    }
     if (!isListed(filter, t)) return <FilterPopover {...{ filter, value, onChange, labels, optionsUrl }} {...popup} />;
     return (
         <FilterSelect
             filter={filter}
-            value={value}
-            onChange={onChange}
+            value={draft}
+            onChange={(next) => {
+                setDraft(next);
+                onChange(next);
+            }}
             labels={labels}
             options={listedOptions(filter, t)}
             popup={popup}

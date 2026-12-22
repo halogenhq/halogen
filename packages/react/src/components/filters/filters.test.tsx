@@ -51,12 +51,12 @@ describe('DateFilter', () => {
     it('names each end where it shows, and opens the calendar from either end (UX-018)', async () => {
         render(<Filtered filter={received} control={DateFilter} />);
         // A visible label names each end, as a form's From and To are, rather than a placeholder that typing hides.
-        for (const label of ['From', 'Until']) {
+        for (const label of ['From', 'To']) {
             const input = screen.getByRole<HTMLInputElement>('textbox', { name: label });
             expect(input.getAttribute('placeholder')).toBeNull();
             expect(input.labels?.[0]?.textContent).toBe(label);
         }
-        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for Until' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for To' }));
         expect(await screen.findByRole('grid')).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Choose a date for From' })).toBeTruthy();
     });
@@ -68,7 +68,7 @@ describe('DateFilter', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Choose a date for From' }));
         const today = await screen.findByRole('button', { name: 'Today' });
         expect(today.getAttribute('data-selected')).toBe('');
-        expect(today.className).toMatch(/(^|\s)data-\[selected\]:bg-inset(\s|$)/);
+        expect(today.querySelector('svg')?.classList).toContain('group-data-[selected]/preset:visible');
     });
 });
 

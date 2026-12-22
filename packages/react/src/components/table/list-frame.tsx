@@ -59,9 +59,15 @@ export function ListFrame({
             {sidebar && (
                 <aside
                     aria-label={t('table.filters.label')}
-                    className={cn('hidden w-aside shrink-0 @4xl/list:block', sidebar.side === 'end' && 'order-last')}
+                    className={cn(
+                        'sticky top-[calc(var(--sticky-offset)+--spacing(3))] hidden w-aside shrink-0 @4xl/list:block',
+                        sidebar.side === 'end' && 'order-last',
+                    )}
                 >
-                    {sidebar.content}
+                    {/* The padding holds the focus rings, which the scroll would cut. */}
+                    <div className="-m-1 max-h-[calc(100dvh-var(--sticky-offset)-var(--sticky-offset-bottom)-(--spacing(4)))] overflow-y-auto p-1">
+                        {sidebar.content}
+                    </div>
                 </aside>
             )}
             <div className="flex min-w-0 flex-1 flex-col gap-4">{children}</div>

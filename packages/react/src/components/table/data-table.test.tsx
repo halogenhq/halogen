@@ -829,7 +829,8 @@ describe('filters', () => {
         await add('Featured');
         fireEvent.click(await screen.findByRole('option', { name: 'Yes' }));
         expect(vi.mocked(router.get).mock.lastCall?.[1]).toMatchObject({ 'filter[featured]': '1' });
-        await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Featured' })).toBeNull());
+        // Its chip waits for the list's answer.
+        expect(screen.getByRole('combobox', { name: 'Featured' })).not.toBeNull();
         await add('Mine');
         expect(vi.mocked(router.get).mock.lastCall?.[1]).toMatchObject({ 'filter[mine]': '1' });
     });

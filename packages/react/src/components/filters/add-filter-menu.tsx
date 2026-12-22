@@ -1,5 +1,5 @@
 import type { Filter } from '@halogenhq/core';
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement } from 'react';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -13,19 +13,15 @@ type Props = {
     onAdd: (name: string) => void;
     // What the filter opens takes the focus, rather than the button.
     movesFocus?: boolean;
+    // The button, whose words the menu gives.
     trigger: ReactElement;
-    // An icon before the button's words.
-    children?: ReactNode;
 };
 
-export function AddFilterMenu({ filters, onAdd, movesFocus = false, trigger, children }: Props) {
+export function AddFilterMenu({ filters, onAdd, movesFocus = false, trigger }: Props) {
     const t = useTranslator();
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger render={trigger}>
-                {children}
-                {t('table.filters.add')}
-            </DropdownMenuTrigger>
+            <DropdownMenuTrigger render={trigger}>{t('table.filters.add')}</DropdownMenuTrigger>
             <DropdownMenuContent align="start" finalFocus={movesFocus ? 'none' : undefined}>
                 {filters.map((filter) => (
                     <DropdownMenuItem key={filter.name} onClick={() => onAdd(filter.name)}>
