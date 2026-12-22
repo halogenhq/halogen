@@ -24,7 +24,7 @@ import (
 //	halogentest.WithPasswordConfirmed(client.ActingAs(&admin), &admin).PostJSON(change, input)
 func WithPasswordConfirmed(client *laraveltest.Client, user auth.Authenticatable) *laraveltest.Client {
 	return client.WithSession(map[string]any{
-		accountsession.ConfirmedKey: accountsession.Confirmed{User: user.AuthIdentifier(), At: client.Now()},
+		accountsession.ConfirmedKey: accountsession.Confirm(user, client.Now()),
 	})
 }
 

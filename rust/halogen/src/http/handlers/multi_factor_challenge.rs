@@ -193,7 +193,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         })
         .await;
     }
-    mfa::pass(session, challenged.user())?;
+    mfa::pass(session, challenged.user()).await?;
     Ok(Redirect::intended(dashboard::show::<U, I>, ()).into_response())
 }
 
@@ -279,7 +279,7 @@ async fn challenged<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Result<Challenged<U>, Response>> {
     if let Some(user) = request.user::<U>().await? {
         panel_access(panel, &user).await?.authorize()?;
-        if !mfa.is_enabled(&user) || impersonation::has_passed_challenge(panel, session, &user)? {
+        if !mfa.is_enabled(&user) || impersonation::has_passed_challenge(panel, session, &user).await? {
             return Ok(Err(Redirect::intended(dashboard::show::<U, I>, ()).into_response()));
         }
         return Ok(Ok(Challenged::LoggedIn(user)));

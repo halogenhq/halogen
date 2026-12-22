@@ -90,7 +90,8 @@ func (a *Accounts) isRecent(r *web.Request) bool {
 // neither the impersonator's confirmation nor their login.
 func (a *Accounts) isWithinTimeout(r *web.Request, key string) bool {
 	last, ok := r.Session().Value[accountsession.Confirmed](key)
-	if !ok || last.User != auth.ID(r) {
+	user := a.users.Current(r)
+	if !ok || user == nil || !last.IsOf(r, user) {
 		return false
 	}
 	age := date.Now(r).Sub(last.At)
@@ -329,7 +330,7 @@ func (a *Accounts) confirm(r *web.Request) *web.Response {
 	if err := errors.Join(rate.Clear(r, own), rate.Clear(r, anywhere)); err != nil {
 		return web.Fail(err)
 	}
-	r.Session().Put(accountsession.ConfirmedKey, accountsession.Confirmed{User: auth.ID(r), At: date.Now(r)})
+	r.Session().Put(accountsession.ConfirmedKey, accountsession.Confirm(a.users.Current(r), date.Now(r)))
 	r.Session().Forget(preparedKey)
 	dispatch(r, accounts.PasswordConfirmed{Panel: panel, Actor: auth.ID(r), IP: r.IP()})
 

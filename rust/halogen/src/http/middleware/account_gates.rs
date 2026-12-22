@@ -92,7 +92,7 @@ impl<U: PanelUser, P: PanelId> AccountGates<U, P> {
         // elsewhere, such as the host's login page or a remember cookie.
         if let (Some(multi_factor_authentication), Some(user)) = (&panel.auth.multi_factor_authentication, &user) {
             let is_enabled = multi_factor_authentication.is_enabled(user);
-            if is_enabled && !impersonation::has_passed_challenge(panel, request.session()?, user)? {
+            if is_enabled && !impersonation::has_passed_challenge(panel, request.session()?, user).await? {
                 return refuse(panel, &request, "auth.multi_factor.challenge.required", CHALLENGE_PATH);
             }
             if self.requires_set_up && !is_enabled && multi_factor_authentication.is_required(user).await? {
@@ -126,7 +126,7 @@ async fn confirm<U: PanelUser, P: PanelId>(
     next: Next,
 ) -> laravel::Result<Response> {
     let session = request.session()?.clone();
-    let recent = confirmation::is_recent(panel, &session, user)?;
+    let recent = confirmation::is_recent(panel, &session, user).await?;
     confirmation::note_recent(recent);
     let visit = request.header("x-inertia").is_some() || !request.expects_json();
     let referer = request.header("referer").map(str::to_owned);

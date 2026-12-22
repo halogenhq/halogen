@@ -19,11 +19,9 @@ pub trait ConfirmsPasswords: Sized {
 impl ConfirmsPasswords for TestRequest {
     #[track_caller]
     fn with_password_confirmed<U: Authenticatable>(self, user: &U) -> Self {
-        let confirmed = Confirmed {
-            user: serde_json::to_value(user.auth_id()).expect("the user's ID serializes"),
-            at: laravel::now().timestamp().as_second(),
-        };
-        let confirmed = serde_json::to_value(confirmed).expect("the confirmation serializes");
+        let confirmed = Confirmed::now(user)
+            .and_then(|confirmed| Ok(serde_json::to_value(confirmed)?))
+            .expect("the confirmation serializes");
         self.with_session(Map::from_iter([(CONFIRMED.to_owned(), confirmed)]))
     }
 }

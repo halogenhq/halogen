@@ -23,6 +23,7 @@ pub(crate) mod current_password;
 mod email_authentication;
 pub(crate) mod email_change;
 pub(crate) mod impersonation;
+pub(crate) mod marks;
 mod mfa;
 pub(crate) mod multi_factor_authentication;
 mod pages;

@@ -15,7 +15,7 @@ use crate::PanelUser;
 use crate::action::AnyPanelAction;
 use crate::auth::{
     AppAuthentication, ChallengeInput, EmailAuthentication, HasAppAuthentication, HasEmailAuthentication,
-    MultiFactorAuthenticationProvider, ProviderActions,
+    MultiFactorAuthenticationProvider, ProviderActions, marks,
 };
 #[cfg(feature = "passkeys")]
 use crate::auth::{Challenge, HasPasskeys, PasskeyAuthentication};
@@ -514,9 +514,9 @@ pub(crate) fn forget(session: &Session) {
     session.forget(PREPARED);
 }
 
-pub(crate) fn pass<U: Authenticatable>(session: &Session, user: &U) -> laravel::Result<()> {
+pub(crate) async fn pass<U: Authenticatable>(session: &Session, user: &U) -> laravel::Result<()> {
     forget(session);
-    session.put(PASSED, serde_json::to_value(user.auth_id())?);
+    session.put(PASSED, marks::of(user).await?);
     Ok(())
 }
 
@@ -525,8 +525,11 @@ pub(crate) fn forget_passed(session: &Session) {
     session.forget(PASSED);
 }
 
-pub(crate) fn has_passed<U: Authenticatable>(session: &Session, user: &U) -> laravel::Result<bool> {
-    Ok(session.get::<Value>(PASSED) == Some(serde_json::to_value(user.auth_id())?))
+pub(crate) async fn has_passed<U: Authenticatable>(session: &Session, user: &U) -> laravel::Result<bool> {
+    match session.get::<Value>(PASSED) {
+        Some(mark) => marks::is_of(mark, user).await,
+        None => Ok(false),
+    }
 }
 
 pub(crate) fn prepared(session: &Session, id: &str) -> Option<bool> {

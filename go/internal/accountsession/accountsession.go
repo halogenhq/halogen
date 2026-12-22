@@ -22,6 +22,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
@@ -36,10 +37,56 @@ const ConfirmedKey = "halogen.password_confirmed"
 const LoggedInKey = "halogen.logged_in"
 
 // Confirmed is when the user whose ID is User last confirmed their
-// password, or a second factor in its place.
+// password, or a second factor in its place. Type is their type, since a
+// panel of another may share the session and have a user with the ID. One
+// that 0.5.0 kept has none.
 type Confirmed struct {
-	User string
-	At   time.Time
+	User, Type string
+	At         time.Time
+}
+
+// Confirm returns user's confirmation at now.
+func Confirm(user auth.Authenticatable, now time.Time) Confirmed {
+	return Confirmed{User: user.AuthIdentifier(), Type: userType(user), At: now}
+}
+
+// IsOf reports whether user gave the confirmation.
+func (c Confirmed) IsOf(ctx context.Context, user auth.Authenticatable) bool {
+	if c.Type == "" {
+		return c.User == user.AuthIdentifier() && isOnlyType(ctx, user)
+	}
+
+	return c.User == user.AuthIdentifier() && c.Type == userType(user)
+}
+
+// Mark returns what the session keeps of user who passed a check: their ID,
+// with their type where the application's panels have users of several.
+func Mark(ctx context.Context, user auth.Authenticatable) string {
+	if isOnlyType(ctx, user) {
+		return user.AuthIdentifier()
+	}
+
+	return userType(user) + ":" + user.AuthIdentifier()
+}
+
+func isOnlyType(ctx context.Context, user auth.Authenticatable) bool {
+	return registry.From(ctx).UserType(kindOf(user)) == ""
+}
+
+// The whole name, which no panel that is added later changes.
+func userType(user auth.Authenticatable) string {
+	_, whole := registry.TypeNames(kindOf(user))
+
+	return whole
+}
+
+func kindOf(user auth.Authenticatable) reflect.Type {
+	kind := reflect.TypeOf(user)
+	if kind.Kind() == reflect.Pointer {
+		kind = kind.Elem()
+	}
+
+	return kind
 }
 
 // ImpersonatorKey is the session key of an impersonation.

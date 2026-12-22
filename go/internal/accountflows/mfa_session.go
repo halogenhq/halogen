@@ -8,6 +8,8 @@ import (
 	"go.laravel.com/crypt"
 	"go.laravel.com/date"
 	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/internal/accountsession"
 )
 
 const (
@@ -28,18 +30,20 @@ type passedUser struct{}
 // WithChallengePassed records the second step on a context that acts as
 // the user, as auth.WithUser records the first.
 func WithChallengePassed(ctx context.Context, user auth.Authenticatable) context.Context {
-	return context.WithValue(ctx, passedUser{}, user.AuthIdentifier())
+	return context.WithValue(ctx, passedUser{}, accountsession.Confirm(user, time.Time{}))
 }
 
 // HasPassed reports whether this browser completed the user's second step
 // for the panel at the path panel, which an impersonation started there
 // stands for.
 func HasPassed(r *web.Request, panel string, user auth.Authenticatable) bool {
-	id := user.AuthIdentifier()
-	if id == "" {
+	if user.AuthIdentifier() == "" {
 		return false
 	}
-	if r.Session().Get(passedKey) == id || r.Context().Value(passedUser{}) == id {
+	if r.Session().Get(passedKey) == accountsession.Mark(r, user) {
+		return true
+	}
+	if acting, ok := r.Context().Value(passedUser{}).(accountsession.Confirmed); ok && acting.IsOf(r, user) {
 		return true
 	}
 	state, ok := impersonation(r)
@@ -50,7 +54,7 @@ func HasPassed(r *web.Request, panel string, user auth.Authenticatable) bool {
 // Pass records the challenge on the session that the login regenerated.
 func Pass(r *web.Request, user auth.Authenticatable) {
 	Forget(r)
-	r.Session().Put(passedKey, user.AuthIdentifier())
+	r.Session().Put(passedKey, accountsession.Mark(r, user))
 }
 
 // Forget clears the second step's state when a login starts or expires.
@@ -58,8 +62,8 @@ func Forget(r *web.Request) {
 	r.Session().Forget(pendingKey, preparedKey, setupKey, passedKey)
 }
 
-// The providers that got a challenge of the user ready in this session, by
-// their IDs, with whether each sent a code.
+// The providers that got a challenge of the user whose mark is User ready in
+// this session, by their IDs, with whether each sent a code.
 type preparedFactors struct {
 	User      string
 	CodesSent map[string]bool
@@ -67,7 +71,7 @@ type preparedFactors struct {
 
 func wasPrepared(r *web.Request, user auth.Authenticatable, id string) (codeSent, prepared bool) {
 	factors, _ := r.Session().Value[preparedFactors](preparedKey)
-	if factors.User != user.AuthIdentifier() {
+	if factors.User != accountsession.Mark(r, user) {
 		return false, false
 	}
 	codeSent, prepared = factors.CodesSent[id]
@@ -78,8 +82,8 @@ func wasPrepared(r *web.Request, user auth.Authenticatable, id string) (codeSent
 // A reload of the page then sends no other code.
 func markPrepared(r *web.Request, user auth.Authenticatable, id string, codeSent bool) {
 	factors, _ := r.Session().Value[preparedFactors](preparedKey)
-	if factors.User != user.AuthIdentifier() {
-		factors = preparedFactors{User: user.AuthIdentifier(), CodesSent: map[string]bool{}}
+	if mark := accountsession.Mark(r, user); factors.User != mark {
+		factors = preparedFactors{User: mark, CodesSent: map[string]bool{}}
 	}
 	factors.CodesSent[id] = codeSent
 	r.Session().Put(preparedKey, factors)

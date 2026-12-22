@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::PanelUser;
+use crate::auth::marks;
 use crate::http::precognition::Precognition;
 use crate::panel::AnyPanel;
 use crate::schema;
@@ -35,7 +36,20 @@ const RESUME: &str = "halogen.password_confirmation.resume";
 #[derive(Serialize, Deserialize)]
 pub(crate) struct Confirmed {
     pub(crate) user: Value,
+    // None for one that 0.5.0 kept.
+    #[serde(default)]
+    pub(crate) user_type: Option<String>,
     pub(crate) at: i64,
+}
+
+impl Confirmed {
+    pub(crate) fn now<U: Authenticatable>(user: &U) -> laravel::Result<Self> {
+        Ok(Self {
+            user: serde_json::to_value(user.auth_id())?,
+            user_type: Some(marks::declared::<U>()),
+            at: laravel::now().timestamp().as_second(),
+        })
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -46,11 +60,11 @@ struct Resume {
 }
 
 // A user with neither a password nor a second factor has only their login to show.
-pub(crate) fn is_recent<U: PanelUser>(panel: &AnyPanel<U>, session: &Session, user: &U) -> laravel::Result<bool> {
-    Ok(is_within_timeout(panel, session, CONFIRMED, user)?
+pub(crate) async fn is_recent<U: PanelUser>(panel: &AnyPanel<U>, session: &Session, user: &U) -> laravel::Result<bool> {
+    Ok(is_within_timeout(panel, session, CONFIRMED, user).await?
         || (user.auth_password().is_none()
             && !has_second_factor(panel, user)
-            && is_within_timeout(panel, session, LOGGED_IN, user)?))
+            && is_within_timeout(panel, session, LOGGED_IN, user).await?))
 }
 
 // The login stands for the confirmation where the panel forces the set-up on it. Anywhere else, a stolen session could
@@ -63,7 +77,9 @@ pub(crate) async fn can_set_up_required_factor<U: PanelUser>(
     let Some(mfa) = &panel.auth.multi_factor_authentication else {
         return Ok(false);
     };
-    Ok(!mfa.is_enabled(user) && is_within_timeout(panel, session, LOGGED_IN, user)? && mfa.is_required(user).await?)
+    Ok(!mfa.is_enabled(user)
+        && is_within_timeout(panel, session, LOGGED_IN, user).await?
+        && mfa.is_required(user).await?)
 }
 
 pub(crate) fn confirm<U: Authenticatable>(session: &Session, user: &U) -> laravel::Result<()> {
@@ -87,25 +103,22 @@ pub fn record_login<U: Authenticatable>(session: &Session, user: &U) -> laravel:
 }
 
 fn note<U: Authenticatable>(session: &Session, key: &str, user: &U) -> laravel::Result<()> {
-    let confirmed = Confirmed {
-        user: serde_json::to_value(user.auth_id())?,
-        at: laravel::now().timestamp().as_second(),
-    };
-    session.put(key, confirmed);
+    session.put(key, Confirmed::now(user)?);
     Ok(())
 }
 
-fn is_within_timeout<U: PanelUser>(
+async fn is_within_timeout<U: PanelUser>(
     panel: &AnyPanel<U>,
     session: &Session,
     key: &str,
     user: &U,
 ) -> laravel::Result<bool> {
-    let user = serde_json::to_value(user.auth_id())?;
-    let timeout = panel.auth.password_confirmation_timeout;
-    Ok(session.get::<Confirmed>(key).is_some_and(|confirmed| {
-        confirmed.user == user && laravel::now().timestamp().as_second() - confirmed.at < timeout
-    }))
+    let Some(confirmed) = session.get::<Confirmed>(key) else {
+        return Ok(false);
+    };
+    let age = laravel::now().timestamp().as_second() - confirmed.at;
+    Ok(age < panel.auth.password_confirmation_timeout
+        && marks::is_user(&confirmed.user, confirmed.user_type.as_deref(), user).await?)
 }
 
 fn has_second_factor<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> bool {

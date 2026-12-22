@@ -47,5 +47,5 @@ func RequirePasswordConfirmation(ctx context.Context) error {
 // factor, and for a user who has neither a password nor a second factor to
 // confirm with.
 func RecordLogin(r *web.Request, user auth.Authenticatable) {
-	r.Session().Put(accountsession.LoggedInKey, accountsession.Confirmed{User: user.AuthIdentifier(), At: date.Now(r)})
+	r.Session().Put(accountsession.LoggedInKey, accountsession.Confirm(user, date.Now(r)))
 }

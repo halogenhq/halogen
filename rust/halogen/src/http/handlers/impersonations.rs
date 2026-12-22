@@ -83,7 +83,7 @@ pub(crate) async fn store<U: HasImpersonation, I: PanelId>(
     access.authorize()?;
 
     auth.login(&user).await?;
-    impersonation::begin(&panel, &session, &impersonator, &user)?;
+    impersonation::begin(&panel, &session, &impersonator, &user).await?;
     dispatch_security(ImpersonationStarted {
         panel: panel.path.to_string(),
         actor,
@@ -108,7 +108,7 @@ pub(crate) async fn destroy<U: HasImpersonation, I: PanelId>(
         return Err(laravel::abort(404));
     };
     auth.login(&impersonator).await?;
-    impersonation::end(&session, &impersonation, &impersonator)?;
+    impersonation::end(&session, &impersonation, &impersonator).await?;
     dispatch_security(ImpersonationStopped {
         panel: panel.path.to_string(),
         actor: serde_json::to_value(impersonator.auth_id())?,

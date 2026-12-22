@@ -79,7 +79,7 @@ pub(crate) fn is_impersonating(session: &Session) -> bool {
     session.has(IMPERSONATOR)
 }
 
-pub(crate) fn begin<U: PanelUser>(
+pub(crate) async fn begin<U: PanelUser>(
     panel: &AnyPanel<U>,
     session: &Session,
     impersonator: &U,
@@ -89,7 +89,7 @@ pub(crate) fn begin<U: PanelUser>(
         panel: Some(panel.channel_path()),
         impersonated: Some(serde_json::to_value(impersonated.auth_id())?),
         password: password_hash(impersonator)?,
-        has_passed: mfa::has_passed(session, impersonator)?,
+        has_passed: mfa::has_passed(session, impersonator).await?,
     };
     mfa::forget_passed(session);
     session.put(IMPERSONATOR, impersonator.auth_id());
@@ -97,7 +97,7 @@ pub(crate) fn begin<U: PanelUser>(
     Ok(())
 }
 
-pub(crate) fn end<U: PanelUser>(
+pub(crate) async fn end<U: PanelUser>(
     session: &Session,
     impersonation: &Impersonation,
     impersonator: &U,
@@ -105,19 +105,19 @@ pub(crate) fn end<U: PanelUser>(
     session.forget(IMPERSONATOR);
     session.forget(IMPERSONATION);
     if impersonation.has_passed {
-        return mfa::pass(session, impersonator);
+        return mfa::pass(session, impersonator).await;
     }
     mfa::forget_passed(session);
     Ok(())
 }
 
 // The panel that an impersonation started in let the impersonator in, whose check covers the user's there alone.
-pub(crate) fn has_passed_challenge<U: PanelUser>(
+pub(crate) async fn has_passed_challenge<U: PanelUser>(
     panel: &AnyPanel<U>,
     session: &Session,
     user: &U,
 ) -> laravel::Result<bool> {
-    if mfa::has_passed(session, user)? {
+    if mfa::has_passed(session, user).await? {
         return Ok(true);
     }
     match Impersonation::of(session) {

@@ -45,7 +45,7 @@ async fn passes_second_factor<U: PanelUser>(panel: &AnyPanel<U>, request: &Reque
         return Ok(true);
     };
     if multi_factor_authentication.is_enabled(user) {
-        return impersonation::has_passed_challenge(panel, request.session()?, user);
+        return impersonation::has_passed_challenge(panel, request.session()?, user).await;
     }
     Ok(!multi_factor_authentication.is_required(user).await?)
 }
