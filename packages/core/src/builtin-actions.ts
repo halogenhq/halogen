@@ -18,6 +18,9 @@ const DEFAULTS: Record<BuiltinActionName, { key: MessageKey; label: string; icon
     'force-delete': { key: 'actions.force_delete', label: 'Force delete', icon: 'trash' },
 };
 
+// Its name isn't kept from the host's own actions, so it's no `BuiltinActionName`.
+const REPLICATE = { name: 'replicate', key: 'actions.replicate', label: 'Replicate' } as const;
+
 // `undefined` for one of the host's.
 export function builtinName(action: Action): BuiltinActionName | undefined {
     return Object.hasOwn(DEFAULTS, action.name) ? (action.name as BuiltinActionName) : undefined;
@@ -25,6 +28,10 @@ export function builtinName(action: Action): BuiltinActionName | undefined {
 
 // The panel's own words for the action, a create's with `modelLabel`, or none once the host words it.
 export function builtinLabel(action: Action, t: Translator, modelLabel?: string): string | undefined {
+    if (action.name === REPLICATE.name) {
+        const words = t(REPLICATE.key);
+        return action.label === REPLICATE.label || action.label === words ? words : undefined;
+    }
     const builtin = builtinName(action);
     if (!builtin || (builtin === 'create' && modelLabel === undefined)) return undefined;
     const { key, label } = DEFAULTS[builtin];

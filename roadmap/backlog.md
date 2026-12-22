@@ -6,7 +6,6 @@ Bugs and features that no release has yet. Take a bug before a feature, and the 
 
 | Bug | Who meets it | Size | Phase |
 |---|---|---|---|
-| **Replicate** reads in English in every language | Every reader of a translated panel | S | P35 |
 | A shared draft whose images can't be settled refuses later saves, in Rust | Editors of one text, very rarely | M | P61 |
 | A table source drops its tabs, groups and reordering without a word, in Rust | A developer. Go refuses them at boot | S | P49 |
 | A select filter without options shows an empty menu, in Rust | A developer. Go refuses it at boot | S | P25 |

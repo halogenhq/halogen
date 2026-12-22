@@ -423,6 +423,7 @@
     "actions.detach": "Gỡ",
     "actions.associate": "Liên kết",
     "actions.dissociate": "Bỏ liên kết",
+    "actions.replicate": "Nhân bản",
     "actions.restore": "Khôi phục",
     "actions.force_delete": "Xóa vĩnh viễn",
     "actions.save": "Lưu",
