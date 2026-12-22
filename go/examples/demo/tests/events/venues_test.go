@@ -213,6 +213,7 @@ func TestTheVenueFormWritesItsLogisticsAndItsPhotos(t *testing.T) {
 
 	for field, value := range map[string]any{
 		"postal_code":  "1000",
+		"phone":        "+1 415 555 2671",
 		"country_code": "US",
 		"website":      "hall.theforge.example",
 		"amenities":    []string{"sauna"},
