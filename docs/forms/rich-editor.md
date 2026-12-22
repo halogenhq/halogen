@@ -17,7 +17,7 @@ api:
 
 A rich editor lets your team format text as they would in a word processor. :rust[Bind it to a text column:]:go[Bind it to a string field:]
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/1]{meta='title="src/admin/resources/products.rs" preview="A Description editor holding a sentence with bold words and a list, under a toolbar of formatting buttons."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/1]{meta='title="src/admin/resources/products.rs" preview="A Description editor holding a sentence with bold words and a list, under a toolbar of formatting buttons."'}
 
 ::include[../../go/examples/shop/docs/forms/rich-editor/admin/description.go#forms/rich-editor/1]{meta='title="admin/products.go"'}
 
@@ -31,7 +31,7 @@ If your team prefers to write Markdown, use a [Markdown editor](markdown-editor.
 
 You may choose the buttons using the :rust[`toolbar_buttons`]:go[`ToolbarButtons`] method. Each list is a group, and a line separates it from the next:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/3]{meta='title="src/admin/resources/products.rs" preview="An editor with five buttons, for bold, italic, links and two kinds of list."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/3]{meta='title="src/admin/resources/products.rs" preview="An editor with five buttons, for bold, italic, links and two kinds of list."'}
 
 ::include[../../go/examples/shop/docs/forms/rich-editor/admin/description.go#forms/rich-editor/3]{meta='title="admin/products.go"'}
 
@@ -62,7 +62,7 @@ More buttons change a table or a grid that is already there. Their names start w
 
 To keep the default toolbar without a few buttons, use :rust[`without_toolbar_buttons`]:go[`WithoutToolbarButtons`]:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/5]{meta='title="src/admin/resources/products.rs" preview="The default toolbar without the subscript and superscript buttons."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/5]{meta='title="src/admin/resources/products.rs" preview="The default toolbar without the subscript and superscript buttons."'}
 
 ::include[../../go/examples/shop/docs/forms/rich-editor/admin/description.go#forms/rich-editor/5]{meta='title="admin/products.go"'}
 
@@ -72,7 +72,7 @@ This also removes the buttons from any menu that holds them.
 
 You may put several buttons under one menu using :rust[`ToolbarButtonGroup::new`. Convert each item with `into`, so buttons and menus can share a list:]:go[`form.NewToolbarButtonGroup`. Pass the groups to `ToolbarItems`, and wrap each plain button in `form.Tool`:]
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/4]{meta='title="src/admin/resources/products.rs" preview="An editor with an open Heading menu that lists Heading 2 and Heading 3, beside an alignment menu."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/4]{meta='title="src/admin/resources/products.rs" preview="An editor with an open Heading menu that lists Heading 2 and Heading 3, beside an alignment menu."'}
 
 ::include[../../go/examples/shop/docs/forms/rich-editor/admin/description.go#forms/rich-editor/4]{meta='title="admin/products.go"'}
 
@@ -84,7 +84,7 @@ The menu's own icon follows the button that is active in the text. You may choos
 
 A floating toolbar appears next to the text when the cursor is in a certain place, such as a table. Add one using :rust[`floating_toolbars`]:go[`FloatingToolbar`]. In this example, your team inserts a table from the main toolbar, then changes its rows from the floating one:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/6]{meta='title="src/admin/resources/products.rs" preview="A table of product features, with a floating toolbar of three buttons above the cell that holds the cursor."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/6]{meta='title="src/admin/resources/products.rs" preview="A table of product features, with a floating toolbar of three buttons above the cell that holds the cursor."'}
 
 ::include[../../go/examples/shop/docs/forms/rich-editor/admin/description.go#forms/rich-editor/6]{meta='title="admin/products.go"'}
 
@@ -94,7 +94,7 @@ A floating toolbar appears next to the text when the cursor is in a certain plac
 
 By default, the toolbar stays in view while your team scrolls through a long text. You may turn this off using :rust[`without_sticky_toolbar`]:go[`WithoutStickyToolbar`]:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/without-sticky-toolbar]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/without-sticky-toolbar]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/rich-editor/admin/description.go#forms/rich-editor/without-sticky-toolbar]{meta='title="admin/products.go"'}
 
@@ -102,7 +102,7 @@ By default, the toolbar stays in view while your team scrolls through a long tex
 
 The editor starts 10rem tall and grows with its text. You may change where it starts and where it stops using :rust[`min_height` and `max_height`]:go[`MinHeight` and `MaxHeight`]:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/8]{meta='title="src/admin/resources/products.rs" preview="An editor with room for more text under a short description."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/8]{meta='title="src/admin/resources/products.rs" preview="An editor with room for more text under a short description."'}
 
 ::include[../../go/examples/shop/docs/forms/rich-editor/admin/description.go#forms/rich-editor/8]{meta='title="admin/products.go"'}
 
@@ -112,7 +112,7 @@ Text beyond the maximum scrolls inside the editor. Both methods take a CSS lengt
 
 The `TextColor` button offers eight colors by default. You may offer your own using the :rust[`text_colors`]:go[`TextColors`] method. Add the button to the toolbar too:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/7]{meta='title="src/admin/resources/products.rs" preview="An open color menu offering the default color, Brand and Sale, over a description with colored words."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/7]{meta='title="src/admin/resources/products.rs" preview="An open color menu offering the default color, Brand and Sale, over a description with colored words."'}
 
 ::include[../../go/examples/shop/docs/forms/rich-editor/admin/description.go#forms/rich-editor/7]{meta='title="admin/products.go"'}
 
@@ -126,7 +126,7 @@ To add to the default colors rather than replace them, start from :rust[`TextCol
 
 A link may start with `http`, `https`, `mailto` or `tel`. You may allow others using the :rust[`link_protocols`]:go[`LinkProtocols`] method:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/link-protocols]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/link-protocols]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/rich-editor/admin/description.go#forms/rich-editor/link-protocols]{meta='title="admin/products.go"'}
 
@@ -138,7 +138,7 @@ Your team may add images with the `AttachFiles` button. By default, the editor t
 
 You may choose the types using :rust[`file_attachments_accepted_file_types`]:go[`FileAttachmentsAcceptedFileTypes`] and the largest size using :rust[`file_attachments_max_size`]:go[`FileAttachmentsMaxSize`]. The size is a number of kilobytes, each of 1,024 bytes:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/attachment-limits]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/attachment-limits]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/rich-editor/admin/description.go#forms/rich-editor/attachment-limits]{meta='title="admin/products.go"'}
 
@@ -154,7 +154,7 @@ The upload also has to fit your server's own limit on the size of a request.
 
 By default, images go to the root of your application's default disk. You may choose another disk using :rust[`file_attachments_disk`]:go[`FileAttachmentsDisk`] and a folder using :rust[`file_attachments_directory`]:go[`FileAttachmentsDirectory`]. The :rust[`file_attachments_visibility`]:go[`FileAttachmentsVisibility`] method chooses between public and signed URLs:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/9]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/9]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/rich-editor/admin/description.go#forms/rich-editor/9]{meta='title="admin/products.go"'}
 
@@ -166,7 +166,7 @@ The text keeps the path of a private image, not its URL. Use Halogen to [render 
 
 You may let your team drag an image to another size using the :rust[`resizable_images`]:go[`ResizableImages`] method:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/resizable-images]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/resizable-images]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/rich-editor/admin/description.go#forms/rich-editor/resizable-images]{meta='title="admin/products.go"'}
 
@@ -176,7 +176,7 @@ The image keeps its proportions, and the text stores its width and height.
 
 When someone removes an image from the text and saves, Halogen deletes its file. It also deletes the files when the record is permanently deleted. If your site still needs them then, use :rust[`without_deleting_files_with_record`]:go[`WithoutDeletingFilesWithRecord`]:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/without-deleting-files]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/without-deleting-files]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/rich-editor/admin/description.go#forms/rich-editor/without-deleting-files]{meta='title="admin/products.go"'}
 
@@ -192,7 +192,7 @@ Implement `CustomBlock` on a struct that holds the values. Derive `halogen::Inpu
 Pass an ID, a label and the form to `form.NewCustomBlock`, then pass the function that returns the HTML to `RenderFunc`:
 :::
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/10]{meta='title="src/admin/blocks/product_card.rs"'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/10]{meta='title="src/admin/blocks/product_card.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/rich-editor/admin/product_card.go#forms/rich-editor/10]{meta='title="admin/product_card.go"'}
 
@@ -206,7 +206,7 @@ Halogen shows the block's HTML as you return it. Render it with a view, which es
 
 Then add the block to the editor using :rust[`custom_block`]:go[`CustomBlock`], and add the `CustomBlocks` button to the toolbar:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/11]{meta='title="src/admin/resources/products.rs" preview="An open Insert a block menu that offers Product card."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/11]{meta='title="src/admin/resources/products.rs" preview="An open Insert a block menu that offers Product card."'}
 
 ::include[../../go/examples/shop/docs/forms/rich-editor/admin/cards.go#forms/rich-editor/11]{meta='title="admin/products.go"'}
 
@@ -216,7 +216,7 @@ The text stores the block's ID and its values. If you remove a block from the ed
 
 In the editor, a block looks as it does on your site. You may show something shorter using :rust[`preview`]:go[`PreviewFunc`]:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/block-preview]{meta='title="src/admin/blocks/product_card.rs"'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/block-preview]{meta='title="src/admin/blocks/product_card.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/rich-editor/blocks/description.go#forms/rich-editor/block-preview]{meta='title="admin/product_card.go"'}
 
@@ -224,7 +224,7 @@ In the editor, a block looks as it does on your site. You may show something sho
 
 If the resource has an [infolist](../infolists/index.md), name the block on the [text entry](../infolists/text-entry.md) that shows the HTML using :rust[`custom_block`]:go[`CustomBlock`]:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/block-entry]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/block-entry]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/rich-editor/admin/cards.go#forms/rich-editor/block-entry]{meta='title="admin/products.go"'}
 
@@ -234,7 +234,7 @@ The page shows the HTML that the block returns, as your site does. It leaves out
 
 You may let your team mention a record by typing `@` and a few letters of its name. :rust[Pass the column to show to `Mentions::new`. The editor searches that column, unless you list the columns to search with `searchable_columns`:]:go[Pass the column to show to the `Mentions` method. The editor searches that column, unless you list the columns to search after it:]
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/12]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/12]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/rich-editor/admin/description.go#forms/rich-editor/12]{meta='title="admin/orders.go"'}
 
@@ -246,13 +246,13 @@ The text stores the record's key and the name it had at that moment. If the reco
 You may offer only some of the records using `query_with`. Your function receives the query and the user:
 :::
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/mentions-query]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/mentions-query]{meta='title="src/admin/resources/orders.rs"'}
 
 ## Inserting merge tags
 
 A merge tag stands for a value that you fill in later, such as the first name of a customer in an email. Pass the names and labels to :rust[`merge_tags`]:go[`MergeTags`]:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/13]{meta='title="src/admin/actions/email_customer.rs" preview="An open Insert a merge tag menu that offers First name and Order number."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/13]{meta='title="src/admin/actions/email_customer.rs" preview="An open Insert a merge tag menu that offers First name and Order number."'}
 
 ::include[../../go/examples/shop/docs/forms/rich-editor/admin/order_email.go#forms/rich-editor/13]{meta='title="admin/email_customer.go"'}
 
@@ -262,7 +262,7 @@ Your team inserts a tag by typing `{{`, or with the `MergeTags` button if you ad
 
 Several people may write in the same editor at once using the :rust[`collaborative`]:go[`Collaborative`] method:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/15]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/15]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/rich-editor/admin/description.go#forms/rich-editor/15]{meta='title="admin/products.go"'}
 
@@ -274,7 +274,7 @@ The panel keeps the drafts in a table that you add using :rust[`collaboration_dr
 
 You may add features to the editor with a [TipTap](https://tiptap.dev) extension. Declare the HTML and the nodes that it writes, so the server keeps them when the form is saved:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/14]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/14]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/rich-editor/admin/callouts.go#forms/rich-editor/14]{meta='title="admin/products.go"'}
 
@@ -296,7 +296,7 @@ To show the text on your site or in an email, :rust[pass it to `rich_content::re
 
 If the text has merge tags, fill them in using :rust[`merge_tags_with`]:go[`MergeTagsFunc`]. Your function receives :rust[each tag as a variant of your enum and returns its text]:go[the name of each tag and returns its text, or `false` if it has none]:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/16]{meta='title="src/mail/order_email.rs"'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/16]{meta='title="src/mail/order_email.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/rich-editor/emails/order_email.go#forms/rich-editor/16]{meta='title="emails/order_email.go"'}
 
@@ -304,7 +304,7 @@ Halogen checks the HTML again before it returns it, and escapes the values. A ta
 
 Repeat the options of the editor that wrote the text, such as its blocks, colors and disk. Anything that the renderer doesn't know is left out:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/render-options]{meta='title="src/storefront/description.rs"'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/render-options]{meta='title="src/storefront/description.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/rich-editor/storefront/description.go#forms/rich-editor/render-options]{meta='title="storefront/description.go"'}
 

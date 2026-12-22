@@ -13,7 +13,7 @@ related:
 
 Your team counts the stock and wants to type the numbers straight into the list. An editable column puts a control in each row, so nobody has to open the edit page:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/editable_cells.rs#tables/editable-cells/1]{meta='title="src/admin/resources/products.rs" preview="Products with a stock input, a status select and a Featured toggle in each row."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/editable_cells/mod.rs#tables/editable-cells/1]{meta='title="src/admin/resources/products.rs" preview="Products with a stock input, a status select and a Featured toggle in each row."'}
 
 ::include[../../go/examples/shop/docs/tables/editable-cells/admin/products.go#tables/editable-cells/1]{meta='title="admin/products.go"'}
 
@@ -34,7 +34,7 @@ If someone else changed the record after the list loaded, Halogen keeps their ch
 
 By default, a cell shows the change at once. If the value breaks a rule, the old value returns with the error below it. To show the change only after it's saved, use :rust[`without_optimistic`]:go[`WithoutOptimistic`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/editable_cells.rs#tables/editable-cells/3]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/tables-columns/src/editable_cells/mod.rs#tables/editable-cells/3]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/editable-cells/admin/products.go#tables/editable-cells/3]{meta='title="admin/products.go"'}
 
@@ -42,7 +42,7 @@ By default, a cell shows the change at once. If the value breaks a rule, the old
 
 You may turn off the control for some of the records using :rust[`disabled_with`]:go[`DisabledFunc`]. Here, the status of an order can't change once the order has shipped:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/editable_cells.rs#tables/editable-cells/4]{meta='title="src/admin/resources/orders.rs" preview="A shipped order with its status as plain text, above two orders with status selects."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/editable_cells/mod.rs#tables/editable-cells/4]{meta='title="src/admin/resources/orders.rs" preview="A shipped order with its status as plain text, above two orders with status selects."'}
 
 ::include[../../go/examples/shop/docs/tables/editable-cells/admin/products.go#tables/editable-cells/4]{meta='title="admin/orders.go"'}
 

@@ -9,11 +9,11 @@ use serde_json::{Map, Value};
 
 use crate::accounts::timebox::Timebox;
 use crate::accounts::{
-    EMAIL, REQUEST_PASSWORD_RESET_PATH, RESET_PASSWORD_PATH, RequestPasswordReset, RequestPasswordResetFields,
-    ResetPassword, ResetPasswordFields, login_key, validate,
+    EMAIL, REQUEST_PASSWORD_RESET_PATH, RESET_PASSWORD_PATH, RequestPasswordReset, ResetPassword, login_key,
+    request_password_reset_form, reset_password_form, validate,
 };
 use crate::events::{PasswordReset, PasswordResetRequested, dispatch_security};
-use crate::form::{Form, FormSpec, Wording};
+use crate::form::Wording;
 use crate::http::handlers::auth::throttled;
 use crate::http::precognition::Precognition;
 use crate::icon_nodes;
@@ -66,7 +66,7 @@ impl NewPassword {
 pub(crate) async fn show_forgot_password<Q: RequestPasswordReset, I: PanelId>(
     panel: Inject<Panel<Q::User, I>>,
 ) -> Page {
-    let form = request_form::<Q>(&panel).to_schema();
+    let form = request_password_reset_form::<Q>(&panel).to_schema();
     inertia::render(
         PageComponent::AuthRequestPasswordReset,
         props! {
@@ -116,7 +116,7 @@ where
     request.load_input().await?;
     let input: Map<String, Value> = request.parse()?;
     let (data, values) = validate(
-        &request_form::<Q>(panel),
+        &request_password_reset_form::<Q>(panel),
         Write::sent(WriteKind::Form, input, Precognition::current()),
     )
     .await?;
@@ -162,7 +162,7 @@ pub(crate) async fn show_reset_password<R: ResetPassword, I: PanelId>(
         Some(user) => panel.access.rule.check(&user).await?.allowed(),
         None => false,
     };
-    let form = reset_form::<R>(&panel).to_schema();
+    let form = reset_password_form::<R>(&panel).to_schema();
     Ok(inertia::render(
         PageComponent::AuthResetPassword,
         props! {
@@ -204,7 +204,7 @@ pub(crate) async fn reset_password<R: ResetPassword, I: PanelId>(
     };
     // The email is read-only, so the form keeps none: it is the link's, as the token was made for it.
     let write = Write::sent(WriteKind::Form, input.clone(), Precognition::current());
-    let (data, _) = validate(&reset_form::<R>(&panel), write).await?;
+    let (data, _) = validate(&reset_password_form::<R>(&panel), write).await?;
     let email = validated_email(&input).await?;
     R::authenticate(data, &request).await?;
 
@@ -228,14 +228,6 @@ pub(crate) async fn reset_password<R: ResetPassword, I: PanelId>(
         .status(Status::Success)
         .send()?;
     Ok(Redirect::to(panel.login_url()))
-}
-
-pub(crate) fn request_form<Q: RequestPasswordReset>(panel: &AnyPanel<Q::User>) -> FormSpec {
-    Q::form(Form::new().columns(1), RequestPasswordResetFields::new(panel)).into()
-}
-
-pub(crate) fn reset_form<R: ResetPassword>(panel: &AnyPanel<R::User>) -> FormSpec {
-    R::form(Form::new().columns(1), ResetPasswordFields::new(panel)).into()
 }
 
 fn request_url<U: PanelUser>(panel: &AnyPanel<U>) -> String {

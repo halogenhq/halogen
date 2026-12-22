@@ -10,11 +10,9 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::action_runs::{ModalQuery, sent_version};
-use super::bulk_action_runs::{
-    BulkActionRun, bulk_response, bulk_undo, queued_response, refuses_all, selected_up_to, succeeded,
-};
+use super::bulk_action_runs::{BulkActionRun, bulk_response, queued_response, refuses_all, selected_up_to};
 use super::field_options::options;
-use super::resources::{default_labels, option_labels, respond, respond_with};
+use super::resources::{respond, respond_with};
 use crate::action::run::RunInput;
 use crate::action::{MAX_QUEUED_RECORDS, QueuedRun, undo};
 use crate::broadcast::gathered;
@@ -28,7 +26,10 @@ use crate::relation_manager::{
 use crate::resource::decisions::ReadRecord;
 use crate::resource::engine::managers::{BoundRelation, LINKED};
 use crate::resource::pages::{offer_related, summarizes};
-use crate::resource::{IndexRecords, Narrowing, PageReader, SavedRecord, Seen, TableQuery, Update, Write, WriteKind};
+use crate::resource::{
+    IndexRecords, Narrowing, PageReader, SavedRecord, Seen, TableQuery, Update, Write, WriteKind, default_labels,
+    key_segment, option_labels,
+};
 use crate::schema::props::{RecordGroup, TableSummaries};
 use crate::schema::{self, BuiltinActionName, Operation, RecordActionState, Status};
 use crate::table::option_text;
@@ -415,7 +416,15 @@ pub(crate) mod actions {
             return respond(&panel, ran, panel.trans(message, &[]), |_| Redirect::back());
         }
         match ran {
-            Ok(result) => {
+            Ok(mut result) => {
+                if let Some(name) = result.take_undo() {
+                    let page = format!("/{slug}/{}/relations/{relation}", key_segment(&key));
+                    return match undo::offer_own(&panel, &user, &*manager, (&page, &related_key), name).await? {
+                        Some(undo) => result.with_undo_action(undo, &*panel),
+                        None => result,
+                    }
+                    .respond(&*panel, request.header("referer"));
+                }
                 let undo = match undoes {
                     Some(related) => {
                         let slug = related.identity().slug();
@@ -515,7 +524,7 @@ pub(crate) mod bulk_actions {
         let outcome =
             gathered(actions.run_bulk_action(&user, &action, &keys, versions, RunInput::new(run.input))).await?;
         let undo = match undoing(&panel, &*manager) {
-            Some(related) => bulk_undo(&panel, &user, related, &action, &succeeded(&outcome)).await?,
+            Some(related) => undo::offer_bulk(&panel, &user, related, &action, &outcome.succeeded_keys()).await?,
             None => None,
         };
         bulk_response(

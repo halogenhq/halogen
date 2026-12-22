@@ -42,13 +42,13 @@ If you want the slug to follow the name as someone types, use a [derived value](
 
 To show the same action at the end of a text input, give it an icon using :rust[`icon`]:go[`Icon`] and pass it to :rust[`suffix_client_action`]:go[`SuffixAction`]:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/23]{meta='title="src/admin/resources/products.rs" preview="A Name input holding Aria Wireless Headphones and a wand button at the end of the Slug input."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/text_input/mod.rs#forms/text-input/23]{meta='title="src/admin/resources/products.rs" preview="A Name input holding Aria Wireless Headphones and a wand button at the end of the Slug input."'}
 
 ::include[../../go/examples/shop/docs/forms/text-input/admin/generate_slug.go#forms/text-input/23]{meta='title="admin/products.go"'}
 
 To put a copy button before the product code, use :rust[`prefix_client_action`]:go[`PrefixAction`]:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/30]{meta='title="src/admin/resources/products.rs" preview="A Copy SKU button before the product code AUD-1001."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/30]{meta='title="src/admin/resources/products.rs" preview="A Copy SKU button before the product code AUD-1001."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/products.go#forms/field-basics/30]{meta='title="admin/products.go"'}
 
@@ -78,7 +78,7 @@ Add a [customer picker](relationship-select.md) to the order form first. :rust[P
 
 If you prefer the button beside the field's label, use :rust[`hint_action`]:go[`HintAction`] instead:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/29]{meta='title="src/admin/resources/orders.rs" preview="Ethan Carter in the Customer select and a map pin button beside the Shipping country label."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/29]{meta='title="src/admin/resources/orders.rs" preview="Ethan Carter in the Customer select and a map pin button beside the Shipping country label."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/orders.go#forms/field-basics/29]{meta='title="admin/orders.go"'}
 
@@ -90,7 +90,7 @@ Use :rust[`requires_confirmation`]:go[`RequiresConfirmation`] if you'd like your
 
 For example, the shop asks for confirmation before converting a product code to uppercase. Use :rust[`button`]:go[`Button`] to show the action as a button and :rust[`tooltip`]:go[`Tooltip`] to explain it. The :rust[`prefix_action`]:go[`PrefixAction`] method places the button before the code:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/22]{meta='title="src/admin/actions/normalize_sku.rs" preview="A confirmation asking Capitalize the SKU? above the product code aud-1001."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/text_input/mod.rs#forms/text-input/22]{meta='title="src/admin/actions/normalize_sku.rs" preview="A confirmation asking Capitalize the SKU? above the product code aud-1001."'}
 
 ::include[../../go/examples/shop/docs/forms/text-input/admin/normalize_sku.go#forms/text-input/22]{meta='title="admin/normalize_sku.go"'}
 

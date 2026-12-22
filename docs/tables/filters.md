@@ -14,7 +14,7 @@ filament: Filter
 
 Filters let your team narrow a [table](index.md) without typing a search. You may pass them to the :rust[`filters`]:go[`Filters`] method, and they appear in the order you list them:
 
-::include[../../rust/examples/shop/docs/tables-filters/src/filters.rs#tables/filters/1]{meta='title="src/admin/resources/orders.rs" preview="The open Filters panel over a list of orders, with a Status select on All, empty From and Until dates under Placed, and an Apply button."'}
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/mod.rs#tables/filters/1]{meta='title="src/admin/resources/orders.rs" preview="The open Filters panel over a list of orders, with a Status select on All, empty From and Until dates under Placed, and an Apply button."'}
 
 ::include[../../go/examples/shop/docs/tables/filters/admin/orders.go#tables/filters/1]{meta='title="admin/orders.go"'}
 
@@ -252,7 +252,7 @@ Defaults apply while the URL sets none of the table's filters. Your team may sti
 
 Two filters on the same column need different names in the URL. You may set one using the :rust[`name`]:go[`Name`] method:
 
-::include[../../rust/examples/shop/docs/tables-filters/src/filters.rs#tables/filters/name]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/mod.rs#tables/filters/name]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/filters/admin/orders.go#tables/filters/name]{meta='title="admin/orders.go"'}
 
@@ -260,7 +260,7 @@ Two filters on the same column need different names in the URL. You may set one 
 
 If your table has many filters, use :rust[`always_visible`]:go[`AlwaysVisible`] on the ones your team needs most. The others wait under **Add filter** until someone adds them or a link turns them on:
 
-::include[../../rust/examples/shop/docs/tables-filters/src/filters.rs#tables/filters/always-visible]{meta='title="src/admin/resources/orders.rs" preview="The Filters panel with only a Status select and an Add filter button."'}
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/mod.rs#tables/filters/always-visible]{meta='title="src/admin/resources/orders.rs" preview="The Filters panel with only a Status select and an Add filter button."'}
 
 ::include[../../go/examples/shop/docs/tables/filters/admin/orders.go#tables/filters/always-visible]{meta='title="admin/orders.go"'}
 

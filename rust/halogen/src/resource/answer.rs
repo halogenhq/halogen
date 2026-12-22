@@ -13,7 +13,7 @@ use crate::hash::content_hash;
 use crate::panel::AnyPanel;
 use crate::schema;
 use crate::table::{TableAccess, TableSpec};
-use crate::{PanelUser, Resource, i18n, tenancy};
+use crate::{PanelUser, Resource, i18n, icon_nodes, tenancy};
 
 /// Tells a form or a table apart from every other that the process builds, for what a request keeps of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -262,6 +262,13 @@ impl PageAnswer {
     // The list's table, without its actions and the records that its filters offer.
     pub(crate) fn table<U>(&self, resource: &dyn Resource<U>) -> schema::Table {
         table_schema_for(resource, &self.resource.table, self.form.is_none())
+    }
+
+    // The drawings follow from the schema, so its key leaves them out.
+    pub(crate) fn drawn_schema<U>(&self, resource: &dyn Resource<U>) -> schema::Resource {
+        let mut schema = self.schema(resource);
+        schema.icon_nodes = icon_nodes::of(&schema);
+        schema
     }
 
     pub(crate) fn schema<U>(&self, resource: &dyn Resource<U>) -> schema::Resource {

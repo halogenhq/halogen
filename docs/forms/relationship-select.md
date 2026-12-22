@@ -17,7 +17,7 @@ api:
 
 A relationship select lets your team choose a record of another model, such as the customer of an order. :rust[Pass the foreign key and the column to show as the label to `Select::relationship`:]:go[Create a select on the foreign key, then pass the relationship and the column to show as the label to the `Relationship` method:]
 
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/1]{meta='title="src/admin/resources/orders.rs" preview="An open Customer select offering Ethan Carter, who is chosen, Hugo Fontaine and Poppy Turner."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/mod.rs#forms/relationship-select/1]{meta='title="src/admin/resources/orders.rs" preview="An open Customer select offering Ethan Carter, who is chosen, Hugo Fontaine and Poppy Turner."'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/1]{meta='title="admin/orders.go"'}
 
@@ -37,7 +37,7 @@ The select offers the records that this resource lets the user list. It follows 
 
 You may choose a record in advance on the create page by passing its key to the :rust[`default`]:go[`Default`] method:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/default]{meta='title="src/admin/resources/products.rs" preview="A Category select on a create page, with Audio chosen in advance."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/mod.rs#forms/relationship-select/default]{meta='title="src/admin/resources/products.rs" preview="A Category select on a create page, with Audio chosen in advance."'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/admin/product_forms.go#forms/relationship-select/default]{meta='title="admin/products.go"'}
 
@@ -49,7 +49,7 @@ If the default depends on who is creating the record, pass a function that retur
 
 To choose several records through a join table, use :rust[`Select::belongs_to_many`]:go[`form.NewBelongsToManySelect`]. In this example, a product has many tags:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/4]{meta='title="src/admin/resources/products.rs" preview="A Tags select holding Wireless, Noise cancelling, Bestseller and Travel, open on the list of six tags."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/mod.rs#forms/relationship-select/4]{meta='title="src/admin/resources/products.rs" preview="A Tags select holding Wireless, Noise cancelling, Bestseller and Travel, open on the list of six tags."'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/admin/product_forms.go#forms/relationship-select/4]{meta='title="admin/products.go"'}
 
@@ -61,7 +61,7 @@ If you have a short list of records, you may show them all as a [checkbox list](
 
 You may set how many records your team must select, and how many they may select, using the :rust[`min_items`]:go[`MinItems`] and :rust[`max_items`]:go[`MaxItems`] methods:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/max-items]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/mod.rs#forms/relationship-select/max-items]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/admin/product_forms.go#forms/relationship-select/max-items]{meta='title="admin/products.go"'}
 
@@ -83,7 +83,7 @@ Halogen writes these values to the rows that it adds and to the rows that it kee
 
 You may offer only some of the records using the :rust[`query_with`]:go[`QueryFunc`] method. Your function receives the query and the user. In this example, staff who take phone orders can only choose customers in Canada:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/6]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/mod.rs#forms/relationship-select/6]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/6]{meta='title="admin/orders.go"'}
 
@@ -95,7 +95,7 @@ If your query orders the records, the list follows that order. Records that are 
 
 Some models relate to themselves, such as a category with a parent category. A record shouldn't be its own parent, so you may leave it out using the :rust[`ignore_record`]:go[`IgnoreRecord`] method:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/11]{meta='title="src/admin/resources/categories.rs"'}
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/mod.rs#forms/relationship-select/11]{meta='title="src/admin/resources/categories.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/admin/product_forms.go#forms/relationship-select/11]{meta='title="admin/categories.go"'}
 
@@ -105,7 +105,7 @@ This example shows the categories as a [tree](#tree-selects). In a tree, the met
 
 By default, the search looks in the column that you show as the label. You may search other columns using the :rust[`searchable_columns`]:go[`SearchableColumns`] method:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/7]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/mod.rs#forms/relationship-select/7]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/7]{meta='title="admin/orders.go"'}
 
@@ -117,7 +117,7 @@ These columns replace the label's column, so add it to the list if your team sho
 
 One column may not be enough to tell two records apart. You may build the label yourself using the :rust[`option_label_with`]:go[`OptionLabelFunc`] method:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/8]{meta='title="src/admin/resources/orders.rs" preview="An open Customer select with each customer’s email in brackets after the name."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/mod.rs#forms/relationship-select/8]{meta='title="src/admin/resources/orders.rs" preview="An open Customer select with each customer’s email in brackets after the name."'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/8]{meta='title="admin/orders.go"'}
 
@@ -127,7 +127,7 @@ This only changes the label. The search and the order still use the column that 
 
 You may show a line of text under each label using the :rust[`option_description_with`]:go[`OptionDescriptionFunc`] method:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/9]{meta='title="src/admin/resources/orders.rs" preview="An open Customer select with each customer’s email under the name."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/mod.rs#forms/relationship-select/9]{meta='title="src/admin/resources/orders.rs" preview="An open Customer select with each customer’s email under the name."'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/9]{meta='title="admin/orders.go"'}
 
@@ -137,7 +137,7 @@ You may show a line of text under each label using the :rust[`option_description
 
 You may show an image before each label using the :rust[`option_image_with`]:go[`OptionImageFunc`] method. Your function returns the URL of the image:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/10]{meta='title="src/admin/resources/products.rs" preview="An open Category select with a small round picture before each category."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/mod.rs#forms/relationship-select/10]{meta='title="src/admin/resources/products.rs" preview="An open Category select with a small round picture before each category."'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/admin/product_forms.go#forms/relationship-select/10]{meta='title="admin/products.go"'}
 
@@ -147,7 +147,7 @@ You may show an image before each label using the :rust[`option_image_with`]:go[
 
 By default, the options load when someone opens the list. You may load them with the page instead using the :rust[`preload`]:go[`Preload`] method:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/preload]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/mod.rs#forms/relationship-select/preload]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/preload]{meta='title="admin/orders.go"'}
 
@@ -155,7 +155,7 @@ The list then opens without a wait, but the page makes one more request each tim
 
 The list holds 50 records at a time. You may change this number using the :rust[`options_limit`]:go[`OptionsLimit`] method:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/options-limit]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/mod.rs#forms/relationship-select/options-limit]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/options-limit]{meta='title="admin/orders.go"'}
 
@@ -163,7 +163,7 @@ The list holds 50 records at a time. You may change this number using the :rust[
 
 Your team may need a record that doesn't exist yet. You may let them create it without leaving the form using the :rust[`create_option_form`]:go[`CreateOptionForm`] method:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/12]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/mod.rs#forms/relationship-select/12]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/admin/product_forms.go#forms/relationship-select/12]{meta='title="admin/products.go"'}
 
@@ -175,7 +175,7 @@ The record is created as it would be on the related resource's own page, with th
 
 The full form may be more than your team needs at that moment. You may ask for fewer fields using the :rust[`create_option_form_with`]:go[`CreateOptionFormWith`] method:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/13]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/mod.rs#forms/relationship-select/13]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/13]{meta='title="admin/orders.go"'}
 
@@ -187,7 +187,7 @@ Include every field that a record can't be created without. :rust[Halogen doesn'
 
 You may also let your team correct the chosen record using the :rust[`edit_option_form`]:go[`EditOptionForm`] method. This adds a button with a pencil inside the field:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/14]{meta='title="src/admin/resources/orders.rs" preview="An order’s Edit page with a pencil button inside the Customer select, where Ethan Carter is chosen."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/mod.rs#forms/relationship-select/14]{meta='title="src/admin/resources/orders.rs" preview="An order’s Edit page with a pencil button inside the Customer select, where Ethan Carter is chosen."'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/14]{meta='title="admin/orders.go"'}
 
@@ -205,7 +205,7 @@ These methods only work in the form of a resource. The panel doesn't start if yo
 
 A name isn't always enough to find the right record. You may let your team choose from the table of the related resource using the :rust[`table_select`]:go[`TableSelect`] method:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/15]{meta='title="src/admin/resources/orders.rs" preview="An order’s Edit page with a table button inside the Customer select, where Ethan Carter is chosen."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/mod.rs#forms/relationship-select/15]{meta='title="src/admin/resources/orders.rs" preview="An order’s Edit page with a table button inside the Customer select, where Ethan Carter is chosen."'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/15]{meta='title="admin/orders.go"'}
 
@@ -217,7 +217,7 @@ Your team may still search in the select itself. Unlike the forms above, the tab
 
 If your records form a tree, such as categories within categories, you may show them that way. :rust[Pass the foreign key, the label's column and the column that holds the parent's key to `Select::tree`:]:go[Pass the foreign key, the relationship, the label's column and the column that holds the parent's key to `form.NewTreeSelect`:]
 
-::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/5]{meta='title="src/admin/resources/products.rs" preview="An open Category tree with Headphones chosen under Audio, and Kitchen closed."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/mod.rs#forms/relationship-select/5]{meta='title="src/admin/resources/products.rs" preview="An open Category tree with Headphones chosen under Audio, and Kitchen closed."'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/admin/product_forms.go#forms/relationship-select/5]{meta='title="admin/products.go"'}
 

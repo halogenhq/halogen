@@ -49,6 +49,10 @@ const smokeDates = "1970-01-01..2999-12-31"
 //     field filled in and no upload, which must save it and open a page under the list, or go back
 //     to a simple resource's list with its create modal open.
 //
+// A resource that leaves out its create or its edit page skips the steps that need it, and no user
+// needs to be allowed its ability. Without an edit page, the test opens the record's View page if
+// there is one, and it creates no record, since the edit page's form gives the values.
+//
 // Each denied user must be denied one ability at least, by the resource's policy or the panel's,
 // and is refused each that it is denied on a record that create creates: the list for ViewAny, the
 // create page and a create for Create, the edit page and an update for Update, and the delete for
@@ -123,27 +127,42 @@ func (s *smoke[M, U]) run(browser *webtest.Client, user *U, create func(ctx cont
 	}
 	key := s.routeKey(record)
 	s.lists(browser)
-	s.visit(browser, s.urls.create(), s.component(pageCreate), "the create page")
-	edit := s.visit(browser, s.urls.edit(key), s.component(pageEdit), "the edit page")
-	form := s.form(edit)
+	pages := s.hook.Pages()
+	if pages.Create {
+		s.visit(browser, s.urls.create(), s.component(pageCreate), "the create page")
+	}
+	form := s.editForm(browser, key)
+	if !pages.Edit && pages.View {
+		s.visit(browser, s.urls.show(key), s.component(pageView), "the View page")
+	}
 	index, creating, editing, shown := s.urls.index(), s.urls.create(), s.urls.edit(key), s.urls.show(key)
 
-	updated := browser.From(index).WithoutRedirects().PatchJSON(s.urls.route("update", "record", key), form.input(false))
-	s.saved(updated, "an update with the edit page's input", func(to string) bool {
-		return to == editing || to == shown || to == index
-	})
+	from := index
+	if pages.Edit {
+		updated := browser.From(index).WithoutRedirects().PatchJSON(s.urls.route("update", "record", key), form.input(false))
+		s.saved(updated, "an update with the edit page's input", func(to string) bool {
+			return to == editing || to == shown || to == index
+		})
+		from = editing
+	}
 
-	deleted := browser.From(editing).WithoutRedirects().PostJSON(s.urls.route("actions", "record", key, "action", "delete"), map[string]any{})
+	deleted := browser.From(from).WithoutRedirects().PostJSON(s.urls.route("actions", "record", key, "action", "delete"), map[string]any{})
 	s.saved(deleted, "a delete", func(to string) bool { return to == index })
-	s.expect(browser.Get(editing), "the deleted record's edit page", http.StatusNotFound)
+	if pages.Edit {
+		s.expect(browser.Get(editing), "the deleted record's edit page", http.StatusNotFound)
+	} else {
+		ReadList(t, LoadTable(t, browser.Get(index))).AssertCanNotSeeTableRecords(key)
+	}
 
-	stored := browser.From(creating).WithoutRedirects().PostJSON(s.urls.route("store"), form.input(true))
-	s.saved(stored, "a create of the deleted record's values", func(to string) bool {
-		if s.hook.IsSimple() {
-			return to == creating
-		}
-		return (to == index || strings.HasPrefix(to, index+"/")) && to != creating
-	})
+	if pages.Create && pages.Edit {
+		stored := browser.From(creating).WithoutRedirects().PostJSON(s.urls.route("store"), form.input(true))
+		s.saved(stored, "a create of the deleted record's values", func(to string) bool {
+			if s.hook.IsSimple() {
+				return to == creating
+			}
+			return (to == index || strings.HasPrefix(to, index+"/")) && to != creating
+		})
+	}
 
 	for _, other := range denied {
 		s.refuses(browser, other, s.create(create))
@@ -154,6 +173,7 @@ const (
 	pageIndex  = "Halogen/Resources/Index"
 	pageCreate = "Halogen/Resources/Create"
 	pageEdit   = "Halogen/Resources/Edit"
+	pageView   = "Halogen/Resources/View"
 )
 
 type smoke[M any, U auth.Authenticatable] struct {
@@ -194,16 +214,23 @@ func (s *smoke[M, U]) component(name string) string {
 func (s *smoke[M, U]) denied(user *U, record *M) []string {
 	s.t.Helper()
 	ctx := auth.WithUser(s.client.Context(), user)
-	var denied []string
-	for _, check := range []struct {
+	type check struct {
 		ability string
 		err     error
-	}{
+	}
+	checks := []check{
 		{"ViewAny", s.hook.AuthorizeViewAny(ctx)},
-		{"Create", s.hook.AuthorizeCreate(ctx)},
-		{"Update", s.hook.Authorize(ctx, schema.RecordAbilityUpdate, record)},
 		{"Delete", s.hook.Authorize(ctx, schema.RecordAbilityDelete, record)},
-	} {
+	}
+	pages := s.hook.Pages()
+	if pages.Create {
+		checks = append(checks, check{"Create", s.hook.AuthorizeCreate(ctx)})
+	}
+	if pages.Edit {
+		checks = append(checks, check{"Update", s.hook.Authorize(ctx, schema.RecordAbilityUpdate, record)})
+	}
+	var denied []string
+	for _, check := range checks {
 		if _, ok := errors.AsType[*auth.Denial](check.err); ok {
 			denied = append(denied, check.ability)
 		} else if check.err != nil {
@@ -324,19 +351,19 @@ func (s *smoke[M, U]) refuses(browser *webtest.Client, other *U, record *M) {
 		s.t.Fatalf("the %s smoke test's denied user may do everything that the resource does", s.slug)
 	}
 	isDenied := func(ability string) bool { return all || slices.Contains(abilities, ability) }
-	form := s.form(s.visit(browser, s.urls.edit(key), s.component(pageEdit), "the edit page"))
+	pages, form := s.hook.Pages(), s.editForm(browser, key)
 	refused := func(status int) bool { return status == http.StatusForbidden || status == http.StatusNotFound }
 	index, creating := s.urls.index(), s.urls.create()
 
 	if isDenied("ViewAny") {
 		s.expect(list, "the list, to a denied user", http.StatusForbidden)
 	}
-	if isDenied("Create") {
+	if pages.Create && isDenied("Create") {
 		s.expectFunc(denied.Get(creating), "the create page, to a denied user", refused)
 		created := denied.From(creating).WithoutRedirects().PostJSON(s.urls.route("store"), form.input(true))
 		s.refusedWrite(denied, created, "a create by a denied user", creating)
 	}
-	if isDenied("Update") {
+	if pages.Edit && isDenied("Update") {
 		s.expectFunc(denied.Get(s.urls.edit(key)), "the edit page, to a denied user", refused)
 		updated := denied.From(index).WithoutRedirects().PatchJSON(s.urls.route("update", "record", key), form.input(false))
 		s.refusedWrite(denied, updated, "an update by a denied user", index)
@@ -344,7 +371,15 @@ func (s *smoke[M, U]) refuses(browser *webtest.Client, other *U, record *M) {
 	if isDenied("Delete") {
 		deleted := denied.From(index).WithoutRedirects().PostJSON(s.urls.route("actions", "record", key, "action", "delete"), map[string]any{})
 		s.expectFunc(deleted, "a delete by a denied user", refused)
-		s.expect(browser.Get(s.urls.edit(key)), "the edit page of a record that a denied user deleted", http.StatusOK)
+		step := "a record that a denied user deleted"
+		switch {
+		case pages.Edit:
+			s.visit(browser, s.urls.edit(key), s.component(pageEdit), step)
+		case pages.View:
+			s.visit(browser, s.urls.show(key), s.component(pageView), step)
+		default:
+			ReadList(s.t, LoadTable(s.t, browser.Get(index))).AssertCanSeeTableRecords(key)
+		}
 	}
 }
 
@@ -441,6 +476,16 @@ type smokeField struct {
 	Children  []jsontext.Value `json:"children"`
 	// The related record that the layout edits.
 	Relationship *schema.LayoutRelationship `json:"relationship"`
+}
+
+// Empty without an edit page.
+func (s *smoke[M, U]) editForm(browser *webtest.Client, key string) smokeForm {
+	s.t.Helper()
+	if !s.hook.Pages().Edit {
+		return smokeForm{}
+	}
+
+	return s.form(s.visit(browser, s.urls.edit(key), s.component(pageEdit), "the edit page"))
 }
 
 func (s *smoke[M, U]) form(p *contract.Page) smokeForm {

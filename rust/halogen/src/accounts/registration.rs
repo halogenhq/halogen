@@ -6,7 +6,7 @@ use laravel::http::Request;
 use super::pages::{login_input, password_input};
 use crate::PanelUser;
 use crate::action::{Input, InputField};
-use crate::form::{Autocomplete, Form, FormComponent, FormComponentSpec, IntoComponents, Masked, TextInput};
+use crate::form::{Autocomplete, Form, FormComponent, FormComponentSpec, FormSpec, IntoComponents, Masked, TextInput};
 use crate::panel::AnyPanel;
 
 /// The panel's registration page, `{panel}/register`, which
@@ -44,7 +44,8 @@ pub trait Registration: Send + Sync + 'static {
     type Data: Input;
 
     /// The sign-up form, built on `form` from the panel's `fields`: the name, the login, the password
-    /// and its confirmation, which it shows in that order unless it lays them out otherwise.
+    /// and its confirmation, which it shows in that order unless it lays them out otherwise. A panel
+    /// whose form leaves out any of them but the name doesn't boot.
     fn form(form: Form<Self::Data>, fields: RegistrationFields<Self::Data>) -> Form<Self::Data> {
         form.components(fields)
     }
@@ -124,3 +125,7 @@ impl<D: 'static> IntoComponents<dyn FormComponent<D>> for RegistrationFields<D> 
 }
 
 pub(crate) const NAME: &str = "name";
+
+pub(crate) fn registration_form<P: Registration>(panel: &AnyPanel<P::User>) -> FormSpec {
+    P::form(Form::new().columns(1), RegistrationFields::new(panel)).into()
+}

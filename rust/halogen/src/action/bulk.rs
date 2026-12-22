@@ -25,16 +25,18 @@ use crate::form::FormSpec;
 use crate::http::precognition::Precognition;
 use crate::i18n::Label;
 use crate::macro_support::hooked;
-use crate::panel::{AbilityList, Decider};
+use crate::panel::{AbilityList, AnyPanel, Decider};
 use crate::panel_id::PanelKey;
 use crate::resource::{BoxFuture, ErasedRecord, ModelResource, RecordFn, TableQuery};
-use crate::schema::{self, BuiltinActionName};
-use crate::{PanelId, PanelUser, PolicyAbility, Resource};
+use crate::schema::{self, BuiltinActionName, Status};
+use crate::{Notification, PanelId, PanelUser, PolicyAbility, Resource};
 
 /// How many selected records a bulk action loads at once.
 pub(crate) const BULK_CHUNK: usize = 100;
 
 const NAMED_REASONS: usize = 3;
+
+const NAMED_RECORDS: usize = 3;
 
 /// The records that a run of a bulk action selects: the rows that the user ticked, by route key,
 /// or every record that the list's search, filters and tab match, but the rows that the user
@@ -204,8 +206,9 @@ pub struct Skip(pub String);
 /// Fails one record of a bulk action's run, for its `reason`, as [`Skip`] skips one: its writes roll
 /// back, and its outcome is [`RecordOutcome::Failed`] with the reason, as in "1 failed: the mail
 /// server refused it (Weekly digest)". Any other error of `handle` fails its record too, with the
-/// message of a client error, such as `abort_with(409, "..")`, and without a reason otherwise. In an [`atomic`](ActionDefinition::atomic) run, a failure rolls every record back, and
-/// the others' outcome is [`RecordOutcome::NotAttempted`].
+/// message of a client error, such as `abort_with(409, "..")`, and without a reason otherwise. In an
+/// [`atomic`](ActionDefinition::atomic) run, a failure rolls every record back, and the others'
+/// outcome is [`RecordOutcome::NotAttempted`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Fail(pub String);
 
@@ -344,6 +347,27 @@ pub struct BulkReason {
     pub titles: Vec<String>,
 }
 
+impl BulkReason {
+    fn named<U: PanelUser>(&self, panel: &AnyPanel<U>) -> String {
+        if self.titles.len() as u64 != self.count {
+            return self.count.to_string();
+        }
+        let named = self
+            .titles
+            .iter()
+            .take(NAMED_RECORDS)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join(", ");
+        match self.titles.len().checked_sub(NAMED_RECORDS) {
+            Some(more) if more > 0 => {
+                panel.trans("bulk_actions.records_and_more", &[("records", &named), ("more", &more)])
+            }
+            _ => named,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Titles {
     pub(crate) success: Option<Label>,
@@ -412,6 +436,14 @@ impl BulkOutcome {
     /// How many records the run didn't write: those it rejected, failed on or didn't attempt.
     pub fn unprocessed(&self) -> u64 {
         self.total() - self.succeeded()
+    }
+
+    pub(crate) fn succeeded_keys(&self) -> Vec<String> {
+        self.records
+            .iter()
+            .filter(|record| record.outcome == RecordOutcome::Succeeded)
+            .map(|record| record.key.clone())
+            .collect()
     }
 
     fn count(&self, outcome: schema::Outcome) -> u64 {
@@ -519,6 +551,57 @@ impl BulkOutcome {
     /// Each record's outcome as the HTTP API answers with it.
     pub fn to_schema(&self) -> Vec<schema::RecordOutcome> {
         self.records.iter().map(BulkRecord::to_schema).collect()
+    }
+
+    pub(crate) fn summary<U: PanelUser>(&self, panel: &AnyPanel<U>, action: &str, label: &str) -> Notification {
+        let (succeeded, unprocessed) = (self.succeeded(), self.unprocessed());
+        let title = match unprocessed {
+            0 => self.titles.success.as_ref(),
+            _ => self.titles.failure.as_ref(),
+        };
+        let message = match (action == BuiltinActionName::Delete.as_str(), unprocessed) {
+            _ if title.is_some() => title.map(Label::text).unwrap_or_default(),
+            (true, 0) => panel.trans("bulk_actions.deleted", &[("deleted", &succeeded)]),
+            (true, _) => panel.trans(
+                "bulk_actions.deleted_and_skipped",
+                &[("deleted", &succeeded), ("skipped", &unprocessed)],
+            ),
+            (false, 0) => panel.trans("bulk_actions.ran", &[("label", &label), ("count", &succeeded)]),
+            (false, _) => panel.trans(
+                "bulk_actions.ran_and_skipped",
+                &[("label", &label), ("count", &succeeded), ("skipped", &unprocessed)],
+            ),
+        };
+        let status = match (succeeded, unprocessed) {
+            (_, 0) => Status::Success,
+            (0, _) => Status::Danger,
+            _ => Status::Warning,
+        };
+        let reasons: Vec<String> = self
+            .reasons()
+            .iter()
+            .map(|group| {
+                let records = group.named(panel);
+                let key = match (group.outcome, group.reason.is_some()) {
+                    (schema::Outcome::Failed, false) => "bulk_actions.failed",
+                    (schema::Outcome::Failed, true) => "bulk_actions.failed_because",
+                    (schema::Outcome::NotAttempted, false) => "bulk_actions.not_attempted",
+                    (schema::Outcome::NotAttempted, true) => "bulk_actions.not_attempted_because",
+                    (_, false) => "bulk_actions.skipped",
+                    (_, true) => "bulk_actions.skipped_because",
+                };
+                // The message ends the sentence that a policy's denial is.
+                let reason = group.reason.as_deref().unwrap_or_default();
+                let reason = reason.strip_suffix('.').unwrap_or(reason);
+                panel.trans(key, &[("records", &records), ("reason", &reason)])
+            })
+            .collect();
+        let notification = Notification::new(message).status(status);
+        if reasons.is_empty() {
+            notification
+        } else {
+            notification.body(reasons.join(" "))
+        }
     }
 }
 

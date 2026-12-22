@@ -8,10 +8,10 @@ use laravel::validation::{InvalidInput, Rule, Rules, ValidationError};
 use serde_json::{Map, Value};
 
 use crate::accounts::{
-    NewAccount, REGISTRATION_PATH, Registration, RegistrationFields, confirmation, login_key, validate,
+    NewAccount, REGISTRATION_PATH, Registration, confirmation, login_key, registration_form, validate,
 };
 use crate::events::{Registered, dispatch_reported, dispatch_security};
-use crate::form::{Form, FormSpec, Wording};
+use crate::form::Wording;
 use crate::http::handlers::auth::throttled;
 use crate::http::handlers::{dashboard, verification};
 use crate::http::precognition::Precognition;
@@ -52,7 +52,7 @@ impl NewPassword {
 }
 
 pub(crate) async fn create<P: Registration, I: PanelId>(panel: Inject<Panel<P::User, I>>) -> Page {
-    let form = form::<P>(&panel).to_schema();
+    let form = registration_form::<P>(&panel).to_schema();
     inertia::render(
         PageComponent::AuthRegister,
         props! {
@@ -92,7 +92,7 @@ pub(crate) async fn store<P: Registration, I: PanelId>(
     // Validated first, so that the passwords stay out of the input flashed back with the errors.
     let password = request.validate::<NewPassword>().await;
     let form = validate(
-        &form::<P>(&panel),
+        &registration_form::<P>(&panel),
         Write::sent(WriteKind::Form, input, Precognition::current()),
     )
     .await;
@@ -148,10 +148,6 @@ fn every_error(form: Option<laravel::Error>, password: Option<ValidationError>) 
         }
     }
     errors.into()
-}
-
-fn form<P: Registration>(panel: &AnyPanel<P::User>) -> FormSpec {
-    P::form(Form::new().columns(1), RegistrationFields::new(panel)).into()
 }
 
 pub(crate) fn url<U: PanelUser>(panel: &AnyPanel<U>) -> String {

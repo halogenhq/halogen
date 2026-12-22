@@ -14,7 +14,7 @@ related:
 
 A field gives your team a way to edit one value. For example, the shop uses a [text input](text-input.md) for the code on a product's shelf label:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/1]{meta='title="src/admin/resources/products.rs" preview="A required SKU input holding AUD-1001."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/1]{meta='title="src/admin/resources/products.rs" preview="A required SKU input holding AUD-1001."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/products.go#forms/field-basics/1]{meta='title="admin/products.go"'}
 
@@ -24,13 +24,13 @@ You may use the same methods to label a [select](select.md), require a [date](da
 
 By default, Halogen makes a label from the column name. For example, `shipping_country` becomes "Shipping country". You may give the field another label using :rust[`label`]:go[`Label`]:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/2]{meta='title="src/admin/resources/orders.rs" preview="An input labelled Order number holding 10263."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/2]{meta='title="src/admin/resources/orders.rs" preview="An input labelled Order number holding 10263."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/orders.go#forms/field-basics/2]{meta='title="admin/orders.go"'}
 
 If a section heading already tells your team what to enter, use :rust[`hidden_label`]:go[`HiddenLabel`]. Keep a meaningful label so a screen reader can still announce it:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/3]{meta='title="src/admin/resources/products.rs" preview="A Product name section with Aria Wireless Headphones in the input and no repeated label."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/3]{meta='title="src/admin/resources/products.rs" preview="A Product name section with Aria Wireless Headphones in the input and no repeated label."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/products.go#forms/field-basics/3]{meta='title="admin/products.go"'}
 
@@ -38,7 +38,7 @@ If a section heading already tells your team what to enter, use :rust[`hidden_la
 
 By default, the label appears above the input. Use :rust[`inline_label`]:go[`InlineLabel`] to put it beside the input when the container is at least `sm` wide:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/4]{meta='title="src/admin/resources/customers.rs" preview="A Phone label beside an input holding +1 415 555 0142."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/4]{meta='title="src/admin/resources/customers.rs" preview="A Phone label beside an input holding +1 415 555 0142."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/customers.go#forms/field-basics/4]{meta='title="admin/customers.go"'}
 
@@ -46,13 +46,13 @@ By default, the label appears above the input. Use :rust[`inline_label`]:go[`Inl
 
 You may show an example in an empty field using :rust[`placeholder`]:go[`Placeholder`]:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/5]{meta='title="src/admin/resources/customers.rs" preview="An empty Phone input suggesting +1 555 0100."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/5]{meta='title="src/admin/resources/customers.rs" preview="An empty Phone input suggesting +1 555 0100."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/customers.go#forms/field-basics/5]{meta='title="admin/customers.go"'}
 
 The placeholder disappears as soon as someone types. If the instructions should stay in view, put them below the input using :rust[`helper_text`]:go[`HelperText`]:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/6]{meta='title="src/admin/resources/products.rs" preview="A Stock input showing 25 with Reordered below 10 units underneath."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/6]{meta='title="src/admin/resources/products.rs" preview="A Stock input showing 25 with Reordered below 10 units underneath."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/products.go#forms/field-basics/6]{meta='title="admin/products.go"'}
 
@@ -60,25 +60,25 @@ The placeholder disappears as soon as someone types. If the instructions should 
 
 To show a short note opposite the label, use :rust[`hint`]:go[`Hint`]:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/7]{meta='title="src/admin/resources/orders.rs" preview="A Shipping country input with the hint Where the parcel goes."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/7]{meta='title="src/admin/resources/orders.rs" preview="A Shipping country input with the hint Where the parcel goes."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/orders.go#forms/field-basics/7]{meta='title="admin/orders.go"'}
 
 You may add an icon to the hint using :rust[`hint_icon`]:go[`HintIcon`]:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/8]{meta='title="src/admin/resources/orders.rs" preview="A lock beside the hint Set by the store above order number 10263."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/8]{meta='title="src/admin/resources/orders.rs" preview="A lock beside the hint Set by the store above order number 10263."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/orders.go#forms/field-basics/8]{meta='title="admin/orders.go"'}
 
 To draw attention to the hint, choose a color using :rust[`hint_color`]:go[`HintColor`]:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/9]{meta='title="src/admin/resources/products.rs" preview="A Price input with the amber hint Includes tax."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/9]{meta='title="src/admin/resources/products.rs" preview="A Price input with the amber hint Includes tax."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/products.go#forms/field-basics/9]{meta='title="admin/products.go"'}
 
 If you only need the icon, you may explain it in a tooltip using :rust[`hint_icon_tooltip`]:go[`HintIconTooltip`]:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/10]{meta='title="src/admin/resources/orders.rs" preview="A lock opposite the Number label. Hover over it to read how the store numbers orders."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/10]{meta='title="src/admin/resources/orders.rs" preview="A lock opposite the Number label. Hover over it to read how the store numbers orders."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/orders.go#forms/field-basics/10]{meta='title="admin/orders.go"'}
 
@@ -90,13 +90,13 @@ You may pass Markdown to :rust[`helper_text`]:go[`HelperText`] or :rust[`hint`]:
 
 You may also put an icon directly after the label using :rust[`after_label`]:go[`AfterLabel`] with :rust[`Slot::icon`]:go[`form.NewIconSlot`]:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/fields/guidance]{meta='title="src/admin/resources/products.rs" preview="A store icon after SKU, a Warehouse hint and a reminder with shelf label in bold."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/fields/guidance]{meta='title="src/admin/resources/products.rs" preview="A store icon after SKU, a Warehouse hint and a reminder with shelf label in bold."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/products.go#forms/fields/guidance]{meta='title="admin/products.go"'}
 
 For text in the same place, use :rust[`Slot::text`]:go[`form.NewTextSlot`]. You may add an icon before it with :rust[`prefix_icon`]:go[`PrefixIcon`] and color both using :rust[`color`]:go[`Color`]:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/11]{meta='title="src/admin/resources/products.rs" preview="A gray globe and Public after the Name label."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/11]{meta='title="src/admin/resources/products.rs" preview="A gray globe and Public after the Name label."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/products.go#forms/field-basics/11]{meta='title="admin/products.go"'}
 
@@ -104,7 +104,7 @@ For text in the same place, use :rust[`Slot::text`]:go[`form.NewTextSlot`]. You 
 
 Use :rust[`below_content`]:go[`BelowContent`] with :rust[`Slot::character_count`]:go[`form.NewCharacterCountSlot`] to show how many characters someone has typed. If you set a maximum length, the count shows the limit too:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/12]{meta='title="src/admin/resources/products.rs" preview="A product code of AUD-1001 with 8 / 32 below it."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/12]{meta='title="src/admin/resources/products.rs" preview="A product code of AUD-1001 with 8 / 32 below it."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/products.go#forms/field-basics/12]{meta='title="admin/products.go"'}
 
@@ -114,19 +114,19 @@ You may also place text or an icon under the input. A character count belongs be
 
 Use :rust[`required`]:go[`Required`] to show an asterisk beside the label and require a value on the server:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/13]{meta='title="src/admin/resources/customers.rs" preview="An asterisk beside Name above Ethan Carter."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/13]{meta='title="src/admin/resources/customers.rs" preview="An asterisk beside Name above Ethan Carter."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/customers.go#forms/field-basics/13]{meta='title="admin/customers.go"'}
 
 If you only need the value on one page, use :rust[`required_on`]:go[`RequiredOn`]. Here your team enters the order number when creating the order. The :rust[`disabled_on`]:go[`DisabledOn`] method keeps it from being changed on the edit page:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/14]{meta='title="src/admin/resources/orders.rs" preview="A disabled Number input holding 10263 without a required mark on the edit page."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/14]{meta='title="src/admin/resources/orders.rs" preview="A disabled Number input holding 10263 without a required mark on the edit page."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/orders.go#forms/field-basics/14]{meta='title="admin/orders.go"'}
 
 To keep the rule and leave out the asterisk, use :rust[`without_required_mark`]:go[`WithoutRequiredMark`]:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/15]{meta='title="src/admin/resources/categories.rs" preview="A required Name field holding Headphones with no asterisk."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/15]{meta='title="src/admin/resources/categories.rs" preview="A required Name field holding Headphones with no asterisk."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/categories.go#forms/field-basics/15]{meta='title="admin/categories.go"'}
 
@@ -136,7 +136,7 @@ By default, the server validates the field when your team submits the form. The 
 
 For example, you may check whether an email address is taken right away. Use :rust[`without_live_validation`]:go[`WithoutLiveValidation`] to wait for submission even if the panel checks other fields early:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/fields/live-validation]{meta='title="src/admin/resources/customers.rs" preview="An error below Email says the address is taken, with Phone still empty."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/fields/live-validation]{meta='title="src/admin/resources/customers.rs" preview="An error below Email says the address is taken, with Phone still empty."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/customers.go#forms/fields/live-validation]{meta='title="admin/customers.go"'}
 
@@ -146,13 +146,13 @@ See [validation](validation.md) for the rules you may apply and how to word an e
 
 You may give a field a starting value on the create page using :rust[`default`]:go[`Default`]. For example, the shop starts each product as a draft:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/17]{meta='title="src/admin/resources/products.rs" preview="An open Status select with Draft chosen and Active and Archived available."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/17]{meta='title="src/admin/resources/products.rs" preview="An open Status select with Draft chosen and Active and Archived available."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/products.go#forms/field-basics/17]{meta='title="admin/products.go"'}
 
 If the value depends on when the form opens or who opens it, use :rust[`default_with`]:go[`DefaultFunc`]. Here the order starts with the current date and time:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/18]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/18]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/orders.go#forms/field-basics/18]{meta='title="admin/orders.go"'}
 
@@ -162,13 +162,13 @@ When creating a record, Halogen also uses the default if the request omits a fie
 
 You may hide a field on a particular page using :rust[`hidden_on`]:go[`HiddenOn`]. For example, the shop doesn't ask when an order shipped while someone is taking it:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/19]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/19]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/orders.go#forms/field-basics/19]{meta='title="admin/orders.go"'}
 
 If it's shorter to list the pages where the field belongs, use :rust[`visible_on`]:go[`VisibleOn`]. :rust[Call it once for each page you want to include.]:go[Pass the operations together.] For example, you may show the order number when creating or viewing an order:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/20]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/20]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/orders.go#forms/field-basics/20]{meta='title="admin/orders.go"'}
 
@@ -178,13 +178,13 @@ Halogen skips validation and saving for a field hidden on that page. To carry a 
 
 You may hide a field using :rust[`hidden_when`]:go[`HiddenWhen`] and require it using :rust[`required_when`]:go[`RequiredWhen`]. Each method takes a [condition](conditional-fields.md). Here your team only sees the required gift message when they choose gift wrapping:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/fields/gifts]{meta='title="src/admin/resources/orders.rs" preview="Gift wrap is on and the required Gift message reads Happy birthday, Maya!"'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/fields/gifts]{meta='title="src/admin/resources/orders.rs" preview="Gift wrap is on and the required Gift message reads Happy birthday, Maya!"'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/orders.go#forms/fields/gifts]{meta='title="admin/orders.go"'}
 
 To show a field only while a condition holds, use :rust[`visible_when`]:go[`VisibleWhen`]. By default, the form leaves the field out when the condition hides it. If you still want to validate and save the value, use :rust[`dehydrated_when_hidden`]:go[`DehydratedWhenHidden`]:
 
-::include[../../rust/examples/shop/docs/forms/src/expressions.rs#forms/expressions/6]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/forms/src/expressions/mod.rs#forms/expressions/6]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/expressions/admin/products.go#forms/expressions/6]{meta='title="admin/products.go"'}
 
@@ -194,25 +194,25 @@ This saves a change to Featured even if someone then switches the product back t
 
 Use :rust[`disabled`]:go[`Disabled`] if your team needs to see a value but can't change it:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/21]{meta='title="src/admin/resources/products.rs" preview="A disabled product code holding AUD-1001."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/21]{meta='title="src/admin/resources/products.rs" preview="A disabled product code holding AUD-1001."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/products.go#forms/field-basics/21]{meta='title="admin/products.go"'}
 
 You may also disable a field on just one page using :rust[`disabled_on`]:go[`DisabledOn`]. This lets your team choose the customer when taking the order and keeps that choice on the edit page:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/22]{meta='title="src/admin/resources/orders.rs" preview="A disabled Customer select showing Ethan Carter."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/22]{meta='title="src/admin/resources/orders.rs" preview="A disabled Customer select showing Ethan Carter."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/orders.go#forms/field-basics/22]{meta='title="admin/orders.go"'}
 
 If the decision depends on the form's values, use :rust[`disabled_when`]:go[`DisabledWhen`]. Here the shipping method is disabled once the order has shipped or been delivered:
 
-::include[../../rust/examples/shop/docs/forms/src/expressions.rs#forms/expressions/disabled-when]{meta='title="src/admin/resources/orders.rs" preview="A Shipped status above a disabled Shipping method holding Express."'}
+::include[../../rust/examples/shop/docs/forms/src/expressions/mod.rs#forms/expressions/disabled-when]{meta='title="src/admin/resources/orders.rs" preview="A Shipped status above a disabled Shipping method holding Express."'}
 
 ::include[../../go/examples/shop/docs/forms/expressions/admin/orders.go#forms/expressions/disabled-when]{meta='title="admin/orders.go"'}
 
 For a value such as a total that your application calculates, you may use :rust[`read_only`]:go[`ReadOnly`]:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/23]{meta='title="src/admin/resources/orders.rs" preview="A read-only Total input with a dollar sign before 378.00."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/23]{meta='title="src/admin/resources/orders.rs" preview="A read-only Total input with a dollar sign before 378.00."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/orders.go#forms/field-basics/23]{meta='title="admin/orders.go"'}
 
@@ -224,7 +224,7 @@ When creating a record, a required column still needs a value. Set it in the :ru
 
 The :rust[`visible_for`]:go[`VisibleFor`] method takes an ability that decides who may see the field and its value. Use :rust[`editable_for`]:go[`EditableFor`] when other users may see the value but may only read it:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/fields/access]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/fields/access]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/prices.go#forms/fields/access]{meta='title="admin/products.go"'}
 
@@ -234,7 +234,7 @@ In this example, only admins see the cost. Staff may see the price but can't cha
 
 You may place the cursor in a field when the page opens using :rust[`autofocus`]:go[`Autofocus`]. If several fields ask for focus, the first one gets it:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/24]{meta='title="src/admin/resources/products.rs" preview="An empty required Name input ready for typing."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/24]{meta='title="src/admin/resources/products.rs" preview="An empty required Name input ready for typing."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/products.go#forms/field-basics/24]{meta='title="admin/products.go"'}
 
@@ -242,13 +242,13 @@ You may place the cursor in a field when the page opens using :rust[`autofocus`]
 
 By default, a field takes the full row of the form, or one column inside a [grid](layout.md). Use :rust[`column_span`]:go[`ColumnSpan`] to choose how many columns it takes. Here the order number and total each take one column and the notes take two:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/25]{meta='title="src/admin/resources/orders.rs" preview="Number and Total share a row above Notes spanning two columns."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/25]{meta='title="src/admin/resources/orders.rs" preview="Number and Total share a row above Notes spanning two columns."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/orders.go#forms/field-basics/25]{meta='title="admin/orders.go"'}
 
 Use :rust[`column_span_full`]:go[`ColumnSpanFull`] to fill a row whatever the number of columns:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/26]{meta='title="src/admin/resources/orders.rs" preview="Number and Shipping country share a row above a full-width Notes textarea."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/26]{meta='title="src/admin/resources/orders.rs" preview="Number and Shipping country share a row above a full-width Notes textarea."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/orders.go#forms/field-basics/26]{meta='title="admin/orders.go"'}
 
@@ -262,13 +262,13 @@ To change the width as the container grows, pass a responsive value to :rust[`co
 
 The :rust[`column_start`]:go[`ColumnStart`] method counts columns from one. If the form has room for two columns, this example leaves the first one empty beside the total:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/27]{meta='title="src/admin/resources/orders.rs" preview="Number across a full row above Total in the second column, with the first column empty."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/27]{meta='title="src/admin/resources/orders.rs" preview="Number across a full row above Total in the second column, with the first column empty."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/orders.go#forms/field-basics/27]{meta='title="admin/orders.go"'}
 
 Use :rust[`column_order`]:go[`ColumnOrder`] to change the order on screen. Negative numbers come before fields without an order and positive numbers come after them:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/28]{meta='title="src/admin/resources/orders.rs" preview="Total appears before Number, followed by Shipping country on the next row."'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/28]{meta='title="src/admin/resources/orders.rs" preview="Total appears before Number, followed by Shipping country on the next row."'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/orders.go#forms/field-basics/28]{meta='title="admin/orders.go"'}
 
@@ -280,7 +280,7 @@ To set defaults for the whole panel, pass :rust[`FormDefaults::new`]:go[`halogen
 
 Use :rust[`without_trim`]:go[`WithoutTrim`] to keep the whitespace, :rust[`without_seconds`]:go[`WithoutSeconds`] to omit seconds and :rust[`live_validation`]:go[`LiveValidation`] to check fields as your team leaves them:
 
-::include[../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/31]{meta='title="src/admin/mod.rs"'}
+::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/31]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/admin/panel.go#forms/field-basics/31]{meta='title="admin/panel.go"'}
 

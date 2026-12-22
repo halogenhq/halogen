@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'Go: `RecordPage.URL` finds its own resource when two resources of a model have a record page at the same address'
+time: 2026-12-22T21:58:07.856309+07:00

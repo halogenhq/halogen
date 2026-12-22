@@ -286,6 +286,32 @@ func TestARunsOwnUndoTakesThePlaceOfTheAutomaticOne(t *testing.T) {
 	}
 }
 
+// relabelClipping takes the clipping from the key that its run was called with.
+type relabelClipping struct{ store editableClippings }
+
+func (relabelClipping) Definition(d *action.Definition[clipping, struct{}]) *action.Definition[clipping, struct{}] {
+	return d
+}
+
+func (relabelClipping) Authorize(context.Context, *staffer, *clipping) error { return nil }
+
+func (r relabelClipping) Handle(context.Context, *clipping, *staffer, struct{}) (*action.Result, error) {
+	r.store.rows[0].Name = "saigon.png"
+
+	return action.Success("Renamed.").Undo[demote](), nil
+}
+
+func TestARunWhoseRecordIsGoneSucceedsWithoutItsUndo(t *testing.T) {
+	store := editableClippings{clippings: clippings{rows: []clipping{{Name: "hanoi.png"}}}, versions: map[string]string{"hanoi.png": "7", "saigon.png": "1"}}
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
+		Renderer(halogentest.NewFixtureRenderer()).
+		Resources(clippingResource(store).WithoutCreatePage().WithoutViewPage().
+			RecordActions(action.NewRecordAction(relabelClipping{store}), action.NewRecordAction(demote{store})).EditHeaderActions())
+	member := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).ActingAs(&staffer{ID: 1}).Client
+	halogentest.CallAction(member.From("/admin/clippings").WithoutRedirects(), "/admin/clippings/hanoi.png", "relabel-clipping", nil).AssertFound()
+	halogentest.AssertNotified(t, member.Get("/admin/clippings").AssertOK(), schema.StatusSuccess, "Renamed.")
+}
+
 type renote struct{ store editableClippings }
 
 func (renote) Definition(d *action.Definition[clipping, struct{}]) *action.Definition[clipping, struct{}] {

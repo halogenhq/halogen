@@ -12,7 +12,7 @@ related:
 
 Grouping puts records with the same value together under a heading. You may offer your team one or more ways to group a [table](index.md) using the :rust[`groups`]:go[`Groups`] method. Pass the column to :rust[`Group::new`]:go[`table.NewGroup`]:
 
-::include[../../rust/examples/shop/docs/tables/src/grouping.rs#tables/grouping/1]{meta='title="src/admin/resources/orders.rs" preview="Orders under the headings France, United Kingdom and United States, one order in each."'}
+::include[../../rust/examples/shop/docs/tables/src/grouping/mod.rs#tables/grouping/1]{meta='title="src/admin/resources/orders.rs" preview="Orders under the headings France, United Kingdom and United States, one order in each."'}
 
 ::include[../../go/examples/shop/docs/tables/grouping/admin/orders.go#tables/grouping/1]{meta='title="admin/orders.go"'}
 
@@ -24,7 +24,7 @@ The groups come in order, and your [sorting](sorting-and-pagination.md) then app
 
 To open the table with a group already chosen, use the :rust[`default_group`]:go[`DefaultGroup`] method. Here the **View** panel shows the choice:
 
-::include[../../rust/examples/shop/docs/tables/src/grouping.rs#tables/grouping/default]{meta='title="src/admin/resources/orders.rs" preview="Orders grouped by country, with the View panel open and Group by set to Shipping country, ascending."'}
+::include[../../rust/examples/shop/docs/tables/src/grouping/mod.rs#tables/grouping/default]{meta='title="src/admin/resources/orders.rs" preview="Orders grouped by country, with the View panel open and Group by set to Shipping country, ascending."'}
 
 ::include[../../go/examples/shop/docs/tables/grouping/admin/orders.go#tables/grouping/default]{meta='title="admin/orders.go"'}
 
@@ -34,7 +34,7 @@ You don't need to list this group again. It comes first in the select, before th
 
 Halogen names a group after its column or its relationship. You may choose another name for the select using the :rust[`label`]:go[`Label`] method:
 
-::include[../../rust/examples/shop/docs/tables/src/grouping.rs#tables/grouping/label]{meta='title="src/admin/resources/orders.rs" preview="Orders grouped by country, with the View panel open and Group by set to Destination."'}
+::include[../../rust/examples/shop/docs/tables/src/grouping/mod.rs#tables/grouping/label]{meta='title="src/admin/resources/orders.rs" preview="Orders grouped by country, with the View panel open and Group by set to Destination."'}
 
 ::include[../../go/examples/shop/docs/tables/grouping/admin/orders.go#tables/grouping/label]{meta='title="admin/orders.go"'}
 
@@ -42,7 +42,7 @@ Halogen names a group after its column or its relationship. You may choose anoth
 
 By default, each heading shows the value from the database. You may write your own headings using the :rust[`labels`]:go[`Labels`] method:
 
-::include[../../rust/examples/shop/docs/tables/src/grouping.rs#tables/grouping/labels]{meta='title="src/admin/resources/orders.rs" preview="Orders under the headings Being packed, Waiting for payment and With the carrier."'}
+::include[../../rust/examples/shop/docs/tables/src/grouping/mod.rs#tables/grouping/labels]{meta='title="src/admin/resources/orders.rs" preview="Orders under the headings Being packed, Waiting for payment and With the carrier."'}
 
 ::include[../../go/examples/shop/docs/tables/grouping/admin/orders.go#tables/grouping/labels]{meta='title="admin/orders.go"'}
 
@@ -56,7 +56,7 @@ The groups follow the order of your list. Any value that isn't on the list comes
 
 If you group by a date and time, almost every record gets its own group. To put a whole day together, use :rust[`Group::date`]:go[`table.NewDateGroup`]:
 
-::include[../../rust/examples/shop/docs/tables/src/grouping.rs#tables/grouping/3]{meta='title="src/admin/resources/orders.rs" preview="Orders under the headings Saturday, November 21, Friday, November 20 and Saturday, November 14, 2026."'}
+::include[../../rust/examples/shop/docs/tables/src/grouping/mod.rs#tables/grouping/3]{meta='title="src/admin/resources/orders.rs" preview="Orders under the headings Saturday, November 21, Friday, November 20 and Saturday, November 14, 2026."'}
 
 ::include[../../go/examples/shop/docs/tables/grouping/admin/orders.go#tables/grouping/3]{meta='title="admin/orders.go"'}
 
@@ -66,7 +66,7 @@ Days start and end in the user's time zone. The :rust[`descending`]:go[`Descendi
 
 You may group products by their category. Pass the belongs-to relationship and the field to use as the heading to :rust[`Group::relationship`]:go[`table.NewRelationshipGroup`]:
 
-::include[../../rust/examples/shop/docs/tables/src/grouping.rs#tables/grouping/2]{meta='title="src/admin/resources/products.rs" preview="Products under the headings Headphones, Kitchen and Lighting."'}
+::include[../../rust/examples/shop/docs/tables/src/grouping/mod.rs#tables/grouping/2]{meta='title="src/admin/resources/products.rs" preview="Products under the headings Headphones, Kitchen and Lighting."'}
 
 ::include[../../go/examples/shop/docs/tables/grouping/admin/products.go#tables/grouping/2]{meta='title="admin/products.go"'}
 
@@ -76,13 +76,13 @@ Two categories with the same name stay apart, because Halogen groups by the reco
 
 To let your team close the groups they don't need, use the :rust[`collapsible`]:go[`Collapsible`] method. Clicking a heading then hides its records:
 
-::include[../../rust/examples/shop/docs/tables/src/grouping.rs#tables/grouping/collapsible]{meta='title="src/admin/resources/orders.rs" preview="Orders grouped by country, with the United Kingdom group closed."'}
+::include[../../rust/examples/shop/docs/tables/src/grouping/mod.rs#tables/grouping/collapsible]{meta='title="src/admin/resources/orders.rs" preview="Orders grouped by country, with the United Kingdom group closed."'}
 
 ::include[../../go/examples/shop/docs/tables/grouping/admin/orders.go#tables/grouping/collapsible]{meta='title="admin/orders.go"'}
 
 A long list may be easier to read with every group closed. The :rust[`collapsed`]:go[`Collapsed`] method opens the list on its headings alone, and your team opens the groups they need:
 
-::include[../../rust/examples/shop/docs/tables/src/grouping.rs#tables/grouping/collapsed]{meta='title="src/admin/resources/orders.rs" preview="Orders grouped by country, with every group closed but the United Kingdom."'}
+::include[../../rust/examples/shop/docs/tables/src/grouping/mod.rs#tables/grouping/collapsed]{meta='title="src/admin/resources/orders.rs" preview="Orders grouped by country, with every group closed but the United Kingdom."'}
 
 ::include[../../go/examples/shop/docs/tables/grouping/admin/orders.go#tables/grouping/collapsed]{meta='title="admin/orders.go"'}
 

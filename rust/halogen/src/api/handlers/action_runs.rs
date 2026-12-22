@@ -84,10 +84,10 @@ pub(crate) async fn store<U: PanelUser>(
     let ran = match records.run_action(&action, run, keys.clone(), input).await {
         Ok(ran) => ran,
         // Another run changed a record between the check and its lock.
-        Err(error @ (ResourceError::Stale(_) | ResourceError::Refused(_))) => {
+        Err(ResourceError::Stale(stale)) => {
             return match stale_key {
                 Some(key) => call.stale(&key).await,
-                None => Err(laravel::abort_with(412, error.to_string())),
+                None => Err(laravel::abort_with(412, stale.to_string())),
             };
         }
         Err(error) => return Err(problem::under("input", error.into())),

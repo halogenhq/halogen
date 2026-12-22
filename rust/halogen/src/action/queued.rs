@@ -791,7 +791,7 @@ pub async fn finish_run<U: PanelUser>(user: &U, run: &QueuedRun, batch: &Batch) 
         (QueuedKind::Bulk, _) => {
             outcome.titles.success = run.success_title.clone().map(Label::from);
             outcome.titles.failure = run.failure_title.clone().map(Label::from);
-            crate::http::bulk_summary(&panel, &run.action, &run.label, &outcome)
+            outcome.summary(&panel, &run.action, &run.label)
         }
     };
     run.release().await?;

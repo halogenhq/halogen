@@ -5,13 +5,13 @@ use laravel::prelude::*;
 use laravel::str::Str;
 use serde_json::{Map, Value};
 
-use super::resources::{option_labels, respond_with};
+use super::resources::respond_with;
 use crate::form::options::{FieldOptions, OptionsQuery, icon_options};
 use crate::form::{Field, FormSpec, SelectModals, download_urls, file_urls, located, search_results, value_labels};
 use crate::http::precognition::Precognition;
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
-use crate::resource::{PageForm, RecordOptions, SavedRecord, Update, Write, WriteKind};
+use crate::resource::{PageForm, RecordOptions, SavedRecord, Update, Write, WriteKind, option_labels};
 use crate::schema::{Operation, OptionForm, SelectOption};
 use crate::tenancy::Segments;
 use crate::{Panel, Resource};

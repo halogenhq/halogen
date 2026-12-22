@@ -23,7 +23,7 @@ Your resource's `Form` callback receives a model called a probe. Halogen uses po
 Pass each input a pointer to the field it edits. Give `form.New` the inputs in the order you want them to appear. The `panels` variable comes from your `panel.go`:
 :::
 
-::include[../../rust/examples/shop/docs/forms/src/index.rs#forms/index/2]{meta='title="src/admin/resources/customers.rs" preview="A customer form showing Ethan Carter’s details, with an asterisk beside Name, Email and Country."'}
+::include[../../rust/examples/shop/docs/forms/src/index/mod.rs#forms/index/2]{meta='title="src/admin/resources/customers.rs" preview="A customer form showing Ethan Carter’s details, with an asterisk beside Name, Email and Country."'}
 
 ::include[../../go/examples/shop/docs/forms/index/admin/customers.go#forms/index/2]{meta='title="admin/customers.go"'}
 
@@ -53,7 +53,7 @@ If the answer depends on a database query, use a [live field](conditional-fields
 
 Once an order is delivered or cancelled, you may want to keep it as it is. Pass a [condition](conditional-fields.md) to the form's :rust[`disabled_when`]:go[`DisabledWhen`] method:
 
-::include[../../rust/examples/shop/docs/forms/src/expressions.rs#forms/expressions/9]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/forms/src/expressions/mod.rs#forms/expressions/9]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/expressions/admin/orders.go#forms/expressions/9]{meta='title="admin/orders.go"'}
 
