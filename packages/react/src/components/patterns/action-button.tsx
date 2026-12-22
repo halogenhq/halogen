@@ -52,7 +52,7 @@ function drawn(
             if (hint)
                 return {
                     variant: 'link',
-                    className: cn(color && colorClass(color, 'text'), shared),
+                    className: cn(colorClass(color ?? 'primary', 'text'), shared),
                     'data-halogen-button': 'link',
                     ...hooks,
                 };
