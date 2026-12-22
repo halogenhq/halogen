@@ -3,6 +3,7 @@
 package richtext
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	"fmt"
 	"regexp"
@@ -19,10 +20,12 @@ var refusedSchemes = []string{"javascript", "vbscript", "data", "blob", "file"}
 
 var schemePattern = regexp.MustCompile(`^[a-z][a-z0-9+.-]*$`)
 
-// Block is what the sanitizer asks of a custom block, a richcontent.Block.
+// Block is what the sanitizer and ReplaceNodes ask of a custom block, a
+// richcontent.Block.
 type Block interface {
 	BlockID() string
 	Config(config jsontext.Value) (jsontext.Value, bool)
+	Render(ctx context.Context, config jsontext.Value) (string, error)
 }
 
 // Extension is what the sanitizer keeps of a richcontent.Extension.

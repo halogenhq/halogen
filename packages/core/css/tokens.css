@@ -405,10 +405,11 @@
 
 /*
  * Reduced motion keeps the fades, at most 100 ms long, and drops every slide, zoom and spin of tw-animate-css's enter and
- * exit animations. A component's own transitions take `motion-reduce:` variants.
+ * exit animations. A skeleton stands still. A component's own transitions take `motion-reduce:` variants.
  */
 @media (prefers-reduced-motion: reduce) {
     :root {
+        --animate-pulse: none;
         --duration-base: var(--duration-fast);
         --duration-slow: var(--duration-fast);
     }

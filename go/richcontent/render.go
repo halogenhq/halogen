@@ -2,15 +2,12 @@ package richcontent
 
 import (
 	"context"
-	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 
 	"golang.org/x/net/html"
-	"golang.org/x/net/html/atom"
 
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/richtext"
@@ -123,7 +120,7 @@ func (r *Renderer) rulesOf() *richtext.Rules {
 
 // HTML renders content, stored HTML.
 func (r *Renderer) HTML(ctx context.Context, content string) (string, error) {
-	rendered, err := r.replaceNodes(ctx, richtext.SanitizeHTML(content, r.rulesOf()))
+	rendered, err := richtext.ReplaceNodes(ctx, richtext.SanitizeHTML(content, r.rulesOf()), r.rulesOf(), r.mergeTag)
 	if err != nil {
 		return "", err
 	}
@@ -138,59 +135,6 @@ func (r *Renderer) Document(ctx context.Context, document map[string]any) (strin
 	writeNode(document, r.colors, &written)
 
 	return r.HTML(ctx, written.String())
-}
-
-func (r *Renderer) replaceNodes(ctx context.Context, content string) (string, error) {
-	var rendered strings.Builder
-	tokens := html.NewTokenizer(strings.NewReader(content))
-	var skipping atom.Atom
-	depth := 0
-	for {
-		kind := tokens.Next()
-		if kind == html.ErrorToken {
-			return rendered.String(), nil
-		}
-		raw := string(tokens.Raw())
-		token := tokens.Token()
-		if depth > 0 {
-			switch {
-			case kind == html.EndTagToken && token.DataAtom == skipping:
-				depth--
-			case kind == html.StartTagToken && token.DataAtom == skipping:
-				depth++
-			}
-			continue
-		}
-		if kind != html.StartTagToken {
-			rendered.WriteString(raw)
-			continue
-		}
-		switch richtext.Attribute(token, "data-type") {
-		case "customBlock":
-			id := richtext.Attribute(token, "data-id")
-			if i := slices.IndexFunc(r.blocks, func(block Block) bool { return block.BlockID() == id }); i >= 0 {
-				html, err := r.blocks[i].Render(ctx, jsontext.Value(richtext.Attribute(token, "data-config")))
-				if err != nil {
-					return "", fmt.Errorf("the %s block: %w", id, err)
-				}
-				rendered.WriteString(html)
-			}
-			skipping, depth = atom.Div, 1
-		case "mergeTag":
-			name := richtext.Attribute(token, "data-id")
-			value, ok := "", false
-			if r.mergeTag != nil {
-				value, ok = r.mergeTag(name)
-			}
-			if !ok {
-				value = "{{ " + name + " }}"
-			}
-			rendered.WriteString(richtext.EscapeText(value))
-			skipping, depth = atom.Span, 1
-		default:
-			rendered.WriteString(raw)
-		}
-	}
 }
 
 // As the editor's getHTML writes it; a node that the editor doesn't write keeps only its content.

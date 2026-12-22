@@ -160,6 +160,35 @@ func TestTheWebsitesPreviewShowsAPostsPrivateImagesBySignedURLs(t *testing.T) {
 	guest.Get(html.UnescapeString(source)).AssertOK()
 }
 
+func TestTheViewPageShowsTheCardAsTheWebsiteDoes(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	meetup := models.Meetup{Title: "Rust Hanoi", StartsAt: time.Now().Add(7 * 24 * time.Hour)}
+	if err := model.Create(ctx, &meetup); err != nil {
+		t.Fatal(err)
+	}
+	post := client.Find[models.Post](5)
+	card := fmt.Sprintf(`<div data-type="customBlock" data-id="meetup-card" data-config="{&quot;meetup_id&quot;:%d}"></div>`, meetup.ID)
+	if err := model.Update(ctx, &post, map[string]any{"content": "<p>Join us.</p>" + card + "<p>Bring a laptop.</p>"}); err != nil {
+		t.Fatal(err)
+	}
+	shown := func() string {
+		return tests.As(t, client, models.RoleEditor).Get("/admin/forge/posts/5").AssertOK().Prop[string]("record.content")
+	}
+
+	article := shown()
+	if !strings.HasPrefix(article, `<p>Join us.</p><aside class="meetup-card">`) || !strings.Contains(article, "<h3>Rust Hanoi</h3>") || !strings.Contains(article, "<p>Bring a laptop.</p>") {
+		t.Errorf("the article shows as %s", article)
+	}
+
+	if err := model.Delete(ctx, &meetup); err != nil {
+		t.Fatal(err)
+	}
+	if article := shown(); article != "<p>Join us.</p><p>Bring a laptop.</p>" {
+		t.Errorf("the article without its meetup shows as %s", article)
+	}
+}
+
 func TestAMentionFindsTheStaffThatTheWriterMaySee(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()

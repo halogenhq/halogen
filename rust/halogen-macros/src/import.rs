@@ -60,7 +60,7 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
             // retention.
             async fn failed(self, error: &::laravel::Error) -> ::laravel::Result<()> {
                 let _ = error;
-                let notification = self.import.fail::<#user>().await?;
+                let notification = self.import.fail(&self.user).await?;
                 (&Notifies(&self.user)).send(notification).await
             }
         }

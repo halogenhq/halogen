@@ -44,6 +44,7 @@ func postInfolist(p *models.Post) *entries.Infolist {
 		// signed URLs.
 		entries.NewTextEntry(&p.Content).
 			HTML().
+			CustomBlock(meetupCard).
 			FileAttachmentsDisk("local").
 			Label("Article").
 			Placeholder("Not written yet").

@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"html"
 	"net/http"
 	"strings"
 	"testing"
@@ -139,6 +140,12 @@ func TestAnEntryRefusesAColumnThatDoesntHoldWhatItShows(t *testing.T) {
 				return entries.New(entries.NewTextEntry(&p.Content).Markdown().FileAttachmentsDisk("public"))
 			},
 			"the content entry's FileAttachmentsDisk and FileAttachmentsVisibility read the images of HTML, which it doesn't render: add HTML",
+		},
+		"a custom block of Markdown": {
+			func(p *post) *entries.Infolist {
+				return entries.New(entries.NewTextEntry(&p.Content).Markdown().CustomBlock(quote))
+			},
+			"the content entry's CustomBlock shows a block of HTML, which it doesn't render: add HTML",
 		},
 		"Markdown of a related number": {
 			func(p *post) *entries.Infolist {
@@ -410,8 +417,33 @@ func TestMarkdownAndHTMLRenderSanitizedOnTheServer(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if html := value.(string); strings.Contains(html, "script") || strings.Contains(html, "onclick") {
-			t.Errorf("the %s entry shows %s", entry.Name, html)
+		if shown := value.(string); strings.Contains(shown, "script") || strings.Contains(shown, "onclick") {
+			t.Errorf("the %s entry shows %s", entry.Name, shown)
+		}
+	}
+}
+
+type quoteConfig struct {
+	Source string `json:"source"`
+}
+
+var quote = form.NewCustomBlock("quote", "Quote", func(context.Context, *quoteConfig) ([]form.Component, error) {
+	return nil, nil
+}).RenderFunc(func(_ context.Context, c *quoteConfig) (string, error) {
+	return "<aside>" + html.EscapeString(c.Source) + "</aside>", nil
+})
+
+func TestHTMLShowsTheCustomBlocksThatTheEntryDeclares(t *testing.T) {
+	shown := bound(t, func(p *post) *entries.Infolist {
+		return entries.New(entries.NewTextEntry(&p.Content).HTML().CustomBlock(quote), entries.NewTextEntry(&p.Title).HTML())
+	})
+
+	content := []byte(`"<p>Hi</p><div data-type=\"customBlock\" data-id=\"quote\" data-config=\"{&quot;source&quot;:&quot;<Ada>&quot;}\"></div>"`)
+	attributes := schema.ResourceRecord{"content": content, "title": content}
+	for i, want := range []string{"<p>Hi</p><aside>&lt;Ada&gt;</aside>", "<p>Hi</p>"} {
+		value, err := shown.Entries[i].State(context.Background(), &post{}, attributes)
+		if err != nil || value != want {
+			t.Errorf("the %s entry shows %v (%v), want %s", shown.Entries[i].Name, value, err, want)
 		}
 	}
 }

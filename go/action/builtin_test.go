@@ -40,6 +40,9 @@ func TestAnActionSaysWhetherItDestroys(t *testing.T) {
 			}
 		}
 	}
+	if key := bind.NewBuiltinAction(bind.BuiltinReplicate, bind.ActionRecord).LabelKey; key != "actions.replicate" {
+		t.Errorf("Replicate's label is the catalog's %q", key)
+	}
 	if bind.NewBuiltinAction(bind.BuiltinReplicate, bind.ActionRecord).Destructive {
 		t.Error("the built-in replicate destroys what it copies")
 	}
