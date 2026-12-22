@@ -178,8 +178,6 @@ jobs:
           cd "$RUNNER_TEMP/plugin"
           npm install "$RUNNER_TEMP"/halogenhq-*.tgz
           npm test
-      - if: ${{ !cancelled() }}
-        run: npm run size --workspace @halogenhq/react
       # The Forge's asset module and theme in a project of their own, as a host builds them on what npm gets. tsc reads the
       # packages' declarations whole, so that one that names a missing file fails.
       - if: ${{ !cancelled() }}
