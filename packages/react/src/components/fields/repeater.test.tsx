@@ -116,7 +116,7 @@ describe('RepeaterField', () => {
 
     it('moves, clones and deletes items with its buttons', async () => {
         const store = await renderForm({ members: [ada, grace] }, {}, { ...repeater, reorderableWithButtons: true });
-        expect(screen.getByRole('button', { name: 'Move Ada up' }).hasAttribute('disabled')).toBe(true);
+        expect(screen.getByRole('button', { name: 'Move Ada up' }).getAttribute('aria-disabled')).toBe('true');
         fireEvent.click(screen.getByRole('button', { name: 'Move Grace up' }));
         expect(store.current.values.members).toEqual([grace, ada]);
         expect((document.getElementById('members.0.name') as HTMLInputElement).value).toBe('Grace');
@@ -130,21 +130,25 @@ describe('RepeaterField', () => {
     it('focuses an added item, then what is left after a delete, and puts the item back', async () => {
         const store = await renderForm({ members: [ada, grace] });
         fireEvent.click(screen.getByRole('button', { name: 'Add to Members' }));
-        expect(document.activeElement?.id).toBe('members.2.name');
+        await waitFor(() => expect(document.activeElement?.id).toBe('members.2.name'));
 
         fireEvent.click(screen.getByRole('button', { name: 'Delete Ada' }));
-        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Reorder Grace' }));
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Reorder Grace' })));
+        const instructions = document.activeElement?.getAttribute('aria-describedby');
+        expect(document.getElementById(instructions!)?.textContent, 'the handle keeps its instructions').toBeTruthy();
         const { title, button } = vi.mocked(toast).mock.lastCall![0];
         expect([title, button?.label]).toEqual(['Deleted Ada.', 'Undo']);
         act(() => button!.onClick());
         expect(store.current.values.members).toMatchObject([ada, grace, { name: 'New member' }]);
-        expect(document.activeElement?.id).toBe('members.0.name');
+        await waitFor(() => expect(document.activeElement?.id).toBe('members.0.name'));
 
         fireEvent.click(screen.getByRole('button', { name: 'Delete New member' }));
-        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Reorder Grace' }));
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Reorder Grace' })));
         fireEvent.click(screen.getByRole('button', { name: 'Delete Grace' }));
         fireEvent.click(screen.getByRole('button', { name: 'Delete Ada' }));
-        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add to Members' }));
+        await waitFor(() =>
+            expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add to Members' })),
+        );
     });
 
     it('shows an error under the field of the item it names, and expands that item', async () => {

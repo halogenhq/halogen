@@ -1,8 +1,10 @@
 import { createPopoverController, type PopoverController } from '@ui-sdk/react/popover';
 import { renderElement } from '@ui-sdk/react/primitive';
+import { useShortcutHint } from '@ui-sdk/react/shortcuts';
 import { createTooltipController, type TooltipController } from '@ui-sdk/react/tooltip';
 import { createContext, use, useId, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
+import { Kbd } from '@/components/ui/kbd';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
@@ -78,6 +80,50 @@ export function Tip({ text, type, render, container, ...trigger }: TipProps) {
                 {text}
             </span>
         </>
+    );
+}
+
+type NameTipProps = Omit<ComponentProps<typeof TooltipTrigger>, 'render' | 'controller' | 'payload'> & {
+    name: string;
+    // The shortcut that does the same, in UI SDK's syntax.
+    keys?: string;
+    render: ReactElement;
+};
+
+// Shows the name of a control that is an icon alone, with its shortcut.
+export function NameTip({ name, keys, render, ...trigger }: NameTipProps) {
+    const shared = use(SharedTipsContext);
+    const hint = useShortcutHint(keys ?? '');
+    const content = (
+        <>
+            {name}
+            {keys && <Kbd>{hint.text}</Kbd>}
+        </>
+    );
+    const named = (
+        <TooltipTrigger
+            controller={shared?.tip}
+            payload={shared ? content : undefined}
+            aria-label={name}
+            aria-keyshortcuts={keys ? hint.ariaKeyshortcuts : undefined}
+            // The name is the control's own, so the tooltip doesn't say it again.
+            render={(props, state) =>
+                renderElement(
+                    'button',
+                    { ...props, 'aria-describedby': undefined, 'aria-labelledby': undefined },
+                    render,
+                    state,
+                )
+            }
+            {...trigger}
+        />
+    );
+    if (shared) return named;
+    return (
+        <Tooltip type="label">
+            {named}
+            <TooltipContent>{content}</TooltipContent>
+        </Tooltip>
     );
 }
 

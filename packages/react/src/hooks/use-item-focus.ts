@@ -20,11 +20,14 @@ export function useItemFocus(keys: string[]) {
             ...list.querySelectorAll<HTMLElement>(':scope > [data-item-add]'),
             list,
         ];
-        for (const place of places) {
-            if (place !== list && place.tabIndex < 0) continue;
-            place.focus();
-            if (document.activeElement === place) return;
-        }
+        // After the commit, since a tooltip that the focus opens renders its text at once.
+        queueMicrotask(() => {
+            for (const place of places) {
+                if (place !== list && place.tabIndex < 0) continue;
+                place.focus();
+                if (document.activeElement === place) return;
+            }
+        });
     });
 
     return {

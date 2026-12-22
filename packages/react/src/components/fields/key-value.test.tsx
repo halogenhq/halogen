@@ -33,7 +33,7 @@ describe('KeyValueField', () => {
         expect(screen.queryByLabelText('Key 1')).toBeNull();
     });
 
-    it("keeps a row's inputs as a row before it goes (U14), focuses the row, and puts the other back", () => {
+    it("keeps a row's inputs as a row before it goes (U14), focuses the row, and puts the other back", async () => {
         const { onChange } = controlled({ venue: 'Hall A', floor: '2' }, (props) => (
             <KeyValueField component={base} {...props} />
         ));
@@ -41,14 +41,14 @@ describe('KeyValueField', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Delete row 1' }));
         expect(screen.getByLabelText('Value 1')).toBe(floor);
         expect(floor.value).toBe('2');
-        expect(document.activeElement).toBe(screen.getByLabelText('Key 1'));
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Key 1')));
         const { title, button } = vi.mocked(toast).mock.lastCall![0];
         expect(title).toBe('Deleted venue.');
         act(() => button!.onClick());
         expect(onChange).toHaveBeenLastCalledWith({ venue: 'Hall A', floor: '2' });
-        expect(document.activeElement).toBe(screen.getByLabelText('Key 1'));
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Key 1')));
         fireEvent.click(screen.getByRole('button', { name: 'Add row' }));
-        expect(document.activeElement).toBe(screen.getByLabelText('Key 3'));
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Key 3')));
     });
 
     it("keeps the pairs of a list in their order, which a row's handle moves from the keyboard (T32.5)", async () => {
@@ -94,7 +94,7 @@ describe('KeyValueField', () => {
         ));
         fireEvent.click(screen.getByRole('button', { name: 'Add row' }));
         expect(screen.getByRole('button', { name: 'Reorder Row 2' })).toBeTruthy();
-        expect(screen.getByRole('button', { name: 'Move door up' }).hasAttribute('disabled')).toBe(true);
+        expect(screen.getByRole('button', { name: 'Move door up' }).getAttribute('aria-disabled')).toBe('true');
         fireEvent.change(screen.getByLabelText('Key 2'), { target: { value: 'wifi' } });
         fireEvent.click(screen.getByRole('button', { name: 'Move wifi up' }));
         expect(onChange).toHaveBeenLastCalledWith([

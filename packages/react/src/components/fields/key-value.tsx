@@ -12,12 +12,13 @@ import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { controlState, controlSurface } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
-import { useOfferBack } from '@/components/fields/item-list';
+import { ItemButton } from '@/components/fields/item-button';
 import { SortableHandle, SortableInstructions, SortableItem, SortableList } from '@/components/fields/sortable';
 import { Button } from '@/components/ui/button';
 import { FieldError, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useItemFocus } from '@/hooks/use-item-focus';
+import { useOfferBack } from '@/hooks/use-offer-back';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -114,33 +115,31 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                 >
                     {buttons && (
                         <>
-                            <MoveButton
+                            <ItemButton
                                 label={t('forms.fields.key_value.move_up', { label: nameOf(row, index) })}
                                 disabled={index === 0}
                                 onClick={() => move(index, index - 1)}
                             >
                                 <ArrowUpIcon aria-hidden="true" />
-                            </MoveButton>
-                            <MoveButton
+                            </ItemButton>
+                            <ItemButton
                                 label={t('forms.fields.key_value.move_down', { label: nameOf(row, index) })}
                                 disabled={index === rows.length - 1}
                                 onClick={() => move(index, index + 1)}
                             >
                                 <ArrowDownIcon aria-hidden="true" />
-                            </MoveButton>
+                            </ItemButton>
                         </>
                     )}
                     {!locked && !withoutDeleting && (
-                        <Button
-                            type="button"
-                            variant="ghost"
+                        <ItemButton
+                            label={`${t('forms.fields.key_value.remove')} ${index + 1}`}
                             size="icon"
                             className="size-control"
-                            aria-label={`${t('forms.fields.key_value.remove')} ${index + 1}`}
                             onClick={() => remove(index)}
                         >
                             <Trash2Icon aria-hidden="true" />
-                        </Button>
+                        </ItemButton>
                     )}
                 </div>
             </>
@@ -223,24 +222,6 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
             <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>
         </FieldSet>
-    );
-}
-
-function MoveButton({
-    label,
-    disabled,
-    onClick,
-    children,
-}: {
-    label: string;
-    disabled: boolean;
-    onClick: () => void;
-    children: ReactNode;
-}) {
-    return (
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={label} disabled={disabled} onClick={onClick}>
-            {children}
-        </Button>
     );
 }
 

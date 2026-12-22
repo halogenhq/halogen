@@ -1,8 +1,8 @@
 import { ArrowLeftIcon, ArrowRightIcon } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
+import { ItemButton } from '@/components/fields/item-button';
 import { SortableHandle, SortableInstructions, SortableItem, SortableList } from '@/components/fields/sortable';
 import { ChipRemove } from '@/components/patterns/chip-remove';
-import { Button } from '@/components/ui/button';
 import { ComboboxChip, ComboboxValue } from '@/components/ui/combobox';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -49,20 +49,22 @@ export function ValueChips({
                 {contentOf(key)}
                 {onReorder && buttons && (
                     <>
-                        <MoveButton
+                        <ItemButton
+                            size="icon-xs"
                             label={t('forms.fields.chips.move_back', { label: name })}
-                            end={index === 0}
-                            onMove={() => move(index - 1)}
+                            disabled={index === 0}
+                            onClick={() => move(index - 1)}
                         >
                             <ArrowLeftIcon aria-hidden="true" className="rtl:rotate-180" />
-                        </MoveButton>
-                        <MoveButton
+                        </ItemButton>
+                        <ItemButton
+                            size="icon-xs"
                             label={t('forms.fields.chips.move_forward', { label: name })}
-                            end={index === chosen.length - 1}
-                            onMove={() => move(index + 1)}
+                            disabled={index === chosen.length - 1}
+                            onClick={() => move(index + 1)}
                         >
                             <ArrowRightIcon aria-hidden="true" className="rtl:rotate-180" />
-                        </MoveButton>
+                        </ItemButton>
                     </>
                 )}
                 {removeLabel && <ChipRemove label={removeLabel(name)} />}
@@ -85,32 +87,5 @@ export function ValueChips({
             </ComboboxValue>
             {onReorder && <SortableInstructions id={instructions} />}
         </>
-    );
-}
-
-// Keeps the focus at the end of the list, which a disabled button would drop.
-function MoveButton({
-    label,
-    end,
-    onMove,
-    children,
-}: {
-    label: string;
-    end: boolean;
-    onMove: () => void;
-    children: ReactNode;
-}) {
-    return (
-        <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-disabled={end}
-            className="aria-disabled:cursor-default aria-disabled:opacity-50"
-            aria-label={label}
-            onClick={() => !end && onMove()}
-        >
-            {children}
-        </Button>
     );
 }

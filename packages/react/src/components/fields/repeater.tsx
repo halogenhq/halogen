@@ -33,6 +33,7 @@ import {
     useListEdits,
 } from '@/components/fields/item-list';
 import { SortableHandle, SortableInstructions } from '@/components/fields/sortable';
+import { SharedTips } from '@/components/patterns/tip';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { FieldError, FieldSet } from '@/components/ui/field';
@@ -115,7 +116,7 @@ export function RepeaterField({ component, context, id, error, disabled }: ListF
                 aria-labelledby={`${id}-legend`}
                 className="grid grid-cols-1 gap-3 outline-none"
             >
-                {count > 0 && body}
+                {count > 0 && <SharedTips>{body}</SharedTips>}
                 {can.add && (
                     <AddButton id={count === 0 ? id : undefined} onClick={() => add(count)}>
                         {addActionLabel ?? t('forms.fields.repeater.add', { label })}

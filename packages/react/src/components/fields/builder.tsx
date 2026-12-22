@@ -12,10 +12,10 @@ import { PencilIcon, PlusIcon } from 'lucide-react';
 import { cloneElement, useId, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
+import { ItemButton } from '@/components/fields/item-button';
 import {
     AddButton,
     ItemActions,
-    ItemButton,
     ItemList,
     itemsOf,
     type ListAbilities,
@@ -31,6 +31,7 @@ import { RepeaterItem } from '@/components/fields/repeater';
 import { SortableHandle, SortableInstructions } from '@/components/fields/sortable';
 import type { FormContext } from '@/components/form/form-field';
 import { Icon } from '@/components/icon';
+import { NameTip, SharedTips } from '@/components/patterns/tip';
 import { Button } from '@/components/ui/button';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import {
@@ -129,12 +130,9 @@ export function BuilderField({ component, context, id, error, disabled }: ListFi
                             <div className="flex justify-center pt-3">
                                 {adder(
                                     index + 1,
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon-sm"
-                                        aria-label={betweenLabel}
-                                        title={betweenLabel}
+                                    <NameTip
+                                        name={betweenLabel}
+                                        render={<Button type="button" variant="ghost" size="icon-sm" />}
                                     />,
                                     <PlusIcon aria-hidden="true" />,
                                 )}
@@ -156,7 +154,7 @@ export function BuilderField({ component, context, id, error, disabled }: ListFi
                 aria-labelledby={`${id}-legend`}
                 className="grid grid-cols-1 gap-3 outline-none"
             >
-                {count > 0 && body}
+                {count > 0 && <SharedTips>{body}</SharedTips>}
                 {can.add &&
                     (blocks.length === 1 ? (
                         <AddButton id={count === 0 ? id : undefined} onClick={() => add(count)(blocks[0])}>

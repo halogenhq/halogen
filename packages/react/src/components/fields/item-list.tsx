@@ -3,19 +3,11 @@ import { inOrder } from '@halogenhq/core/sortable';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { renderElement, type PartProps } from '@ui-sdk/react/primitive';
 import { ArrowDownIcon, ArrowUpIcon, CopyIcon, PlusIcon, Trash2Icon } from 'lucide-react';
-import {
-    useEffect,
-    useId,
-    useLayoutEffect,
-    useRef,
-    useState,
-    type CSSProperties,
-    type ReactElement,
-    type ReactNode,
-} from 'react';
+import { useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { FormActionTrigger } from '@/components/fields/form-action-trigger';
 import { useShownActions } from '@/components/fields/form-actions';
+import { ItemButton } from '@/components/fields/item-button';
 import { SortableItem, SortableList } from '@/components/fields/sortable';
 import type { FormContext, ListComponent } from '@/components/form/form-field';
 import {
@@ -31,9 +23,9 @@ import {
 import { Button } from '@/components/ui/button';
 import { useFormSelector } from '@/hooks/use-form-store';
 import { useItemFocus } from '@/hooks/use-item-focus';
+import { useOfferBack } from '@/hooks/use-offer-back';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import { dismissToast, toast } from '@/lib/toast';
 
 export type ListFieldProps<Name extends ListComponent['component']> = {
     component: Extract<ListComponent, { component: Name }>;
@@ -137,31 +129,6 @@ export function useListEdits<T extends FormDataConvertible>(
         },
     };
     return [edit, root] as const;
-}
-
-// Offers what a list lost in a toast, for as long as the list shows.
-export function useOfferBack<T>(restore: (index: number, item: T) => void) {
-    const t = useTranslator();
-    const id = useId();
-    const latest = useRef(restore);
-    const toasts = useRef<string[]>([]);
-    useLayoutEffect(() => {
-        latest.current = restore;
-    });
-    useEffect(() => {
-        const shown = toasts.current;
-        return () => shown.forEach((toast) => void dismissToast(toast));
-    }, []);
-    return (index: number, item: T, label: string) => {
-        const key = `${id}-${toasts.current.length}`;
-        toasts.current.push(key);
-        void toast({
-            id: key,
-            status: 'info',
-            title: t('forms.fields.repeater.deleted', { label }),
-            button: { label: t('actions.undo.label'), onClick: () => latest.current(index, item) },
-        });
-    };
 }
 
 export function itemsOf({ values }: FormSnapshot, name: string): unknown[] {
@@ -366,32 +333,6 @@ export function AddBetween({ label, onClick }: { label: string; onClick: () => v
                 <PlusIcon />
             </ItemButton>
         </div>
-    );
-}
-
-export function ItemButton({
-    label,
-    disabled,
-    onClick,
-    children,
-}: {
-    label: string;
-    disabled?: boolean;
-    onClick: () => void;
-    children: ReactNode;
-}) {
-    return (
-        <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={label}
-            title={label}
-            disabled={disabled}
-            onClick={onClick}
-        >
-            {children}
-        </Button>
     );
 }
 
