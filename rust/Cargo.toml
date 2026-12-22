@@ -1,6 +1,6 @@
 [package]
 name = "halogen-media-library"
-version = "0.1.0"
+version = "0.2.0"
 description = "Spatie's media library in a Halogen panel: a media field, thumbnails and a Media page."
 readme = "README.md"
 edition = "2024"
@@ -22,7 +22,7 @@ database-sqlite = ["laravel-rust/database-sqlite"]
 s3 = ["laravel-rust/s3", "spatie-laravel-medialibrary/s3"]
 
 [dependencies]
-halogen = { version = "0.6.0-dev.0", default-features = false }
+halogen = { version = "0.6.0", default-features = false }
 laravel-rust = { version = "0.5.0", default-features = false }
 schemars = "1"
 serde = { version = "1", features = ["derive"] }
@@ -34,8 +34,8 @@ tracing = "0.1"
 uuid = "1"
 
 [dev-dependencies]
-halogen = { version = "0.6.0-dev.0", default-features = false, features = ["contract-checks"] }
-halogen-react = "0.6.0-dev.0"
+halogen = { version = "0.6.0", default-features = false, features = ["contract-checks"] }
+halogen-react = "0.6.0"
 # The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
 laravel-rust = { version = "0.5.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
 spatie-laravel-package-tools = "0.1.9"
@@ -48,9 +48,3 @@ spatie-laravel-package-tools = "spatie_package_tools"
 
 [package.metadata.docs.rs]
 features = ["database-sqlite"]
-
-# Halogen 0.6.0-dev.0 is a commit between two releases, which crates.io doesn't have: the crate builds it from
-# its repository until it requires a release.
-[patch.crates-io]
-halogen = { git = "https://github.com/halogenhq/halogen", rev = "116443ddd29a8f9e68a499cc1476c68eadc43589" }
-halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "116443ddd29a8f9e68a499cc1476c68eadc43589" }
