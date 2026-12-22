@@ -48,13 +48,13 @@ Check signatures against the installed module, for example with `go doc halogenh
 | Run an operation on records | [Actions](https://halogenhq.dev/llms.mdx/go/docs/0.x/actions.md) |
 | Add a settings page, a custom page or a dashboard | [Pages](https://halogenhq.dev/llms.mdx/go/docs/0.x/panels/custom-pages.md), [Widgets](https://halogenhq.dev/llms.mdx/go/docs/0.x/widgets.md) |
 | Configure the panel | [Panels](https://halogenhq.dev/llms.mdx/go/docs/0.x/panels.md) |
-| Decide who may do what, and how they log in | [Users and access](https://halogenhq.dev/llms.mdx/go/docs/0.x/users-and-access.md) |
+| Decide who may do what, and how they log in | [Users and access](https://halogenhq.dev/llms.mdx/go/docs/0.x/users.md) |
 | Keep each tenant's records apart | [Tenancy](https://halogenhq.dev/llms.mdx/go/docs/0.x/users/tenancy.md) |
 | Notify users, or show changes live | [Notifications](https://halogenhq.dev/llms.mdx/go/docs/0.x/panels/notifications.md), [Realtime](https://halogenhq.dev/llms.mdx/go/docs/0.x/panels/realtime.md) |
-| Write a component, a theme or a plugin | [Extend](https://halogenhq.dev/llms.mdx/go/docs/0.x/extending.md), [Plugins](https://halogenhq.dev/llms.mdx/go/docs/0.x/plugins.md), [Build a plugin](https://halogenhq.dev/llms.mdx/go/docs/0.x/plugins/build-a-plugin.md) |
-| Test it | [Testing](https://halogenhq.dev/llms.mdx/go/docs/0.x/test-and-deploy.md#testing) |
+| Write a component, a theme or a plugin | [Extend](https://halogenhq.dev/llms.mdx/go/docs/0.x/customization.md), [Plugins](https://halogenhq.dev/llms.mdx/go/docs/0.x/plugins.md), [Build a plugin](https://halogenhq.dev/llms.mdx/go/docs/0.x/plugins/build-a-plugin.md) |
+| Test it | [Testing](https://halogenhq.dev/llms.mdx/go/docs/0.x/testing.md) |
 | Read an error | [Compile errors](https://halogenhq.dev/llms.mdx/go/docs/0.x/reference/error-messages.md#compile-errors), [Boot errors](https://halogenhq.dev/llms.mdx/go/docs/0.x/reference/error-messages.md) |
-| Release, or upgrade | [Checklist](https://halogenhq.dev/llms.mdx/go/docs/0.x/production/deployment.md#checklist), [Upgrade](https://halogenhq.dev/llms.mdx/go/docs/0.x/upgrade.md) |
+| Release, or upgrade | [Checklist](https://halogenhq.dev/llms.mdx/go/docs/0.x/production/deployment.md#checklist), [Upgrade](https://halogenhq.dev/llms.mdx/go/docs/0.x/prologue/upgrade.md) |
 | Port Filament code | [Coming from Filament](https://halogenhq.dev/llms.mdx/go/docs/0.x/getting-started/coming-from-filament.md) |
 
 ## Declare over a model's fields
