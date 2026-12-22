@@ -649,15 +649,15 @@ mod tests {
 
     struct UnconfirmedPassword;
 
-    impl crate::auth::Registration for UnconfirmedPassword {
+    impl crate::accounts::Registration for UnconfirmedPassword {
         type User = User;
         type Data = ();
 
-        fn form(form: crate::form::Form<()>, fields: crate::auth::RegistrationFields<()>) -> crate::form::Form<()> {
+        fn form(form: crate::form::Form<()>, fields: crate::accounts::RegistrationFields<()>) -> crate::form::Form<()> {
             form.components((fields.login, fields.password))
         }
 
-        async fn register(_: crate::auth::NewAccount<()>, _: &laravel::http::Request) -> laravel::Result<User> {
+        async fn register(_: crate::accounts::NewAccount<()>, _: &laravel::http::Request) -> laravel::Result<User> {
             Err(laravel::abort(403))
         }
     }
