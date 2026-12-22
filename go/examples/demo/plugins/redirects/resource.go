@@ -51,7 +51,7 @@ func redirectResource[U User](policy policy[U]) *halogen.Resource[Redirect, U] {
 					MaxLength(512).
 					StartsWith("/"),
 				form.NewSelect(&r.Status).
-					Label("Status").
+					Label("Redirect status").
 					EnumOptions(statuses...).
 					Required().
 					Default(StatusMovedPermanently).
@@ -68,7 +68,7 @@ func redirectResource[U User](policy policy[U]) *halogen.Resource[Redirect, U] {
 					SortCollation(table.CollationBinary).
 					Copyable(),
 				table.NewTextColumn(&r.ToPath).Label("Leads to").Searchable().WithoutSearchFolding(),
-				table.NewTextColumn(&r.Status).Label("Status").Badge().Labels(labels...).Colors(table.ValueColor(StatusFound, schema.ColorWarning)),
+				table.NewTextColumn(&r.Status).Label("Redirect status").Badge().Labels(labels...).Colors(table.ValueColor(StatusFound, schema.ColorWarning)),
 				table.NewTextColumn(&r.CreatedAt).Label("Kept").Since().Sortable(),
 			).DefaultSort(&r.CreatedAt, table.SortDirectionDesc)
 		})

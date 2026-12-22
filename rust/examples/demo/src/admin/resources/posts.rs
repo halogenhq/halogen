@@ -575,7 +575,7 @@ impl halogen::ResourceHooks for PostResource {
                         .since()
                         .date_time_tooltip()
                         .placeholder("Not published"),
-                    TextEntry::new(Post::expires_on).date().placeholder("Never"),
+                    TextEntry::new(Post::expires_on).date().placeholder("No expiry"),
                     TextEntry::new(Post::reading_time)
                         .numeric(0)
                         .suffix(" min")

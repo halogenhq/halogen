@@ -199,7 +199,7 @@ impl halogen::ResourceHooks for IssueResource {
                         .collapsed(),)),
             )
             .step(
-                Step::new("Schedule")
+                Step::new("Sending time")
                     .description("When the issue goes out.")
                     .icon(Icon::CalendarClock)
                     .schema((

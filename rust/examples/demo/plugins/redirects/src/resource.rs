@@ -42,7 +42,7 @@ impl<U: RedirectsUser> halogen::ResourceHooks for RedirectResource<U> {
                 .max_length(512)
                 .starts_with(["/"]),
             Select::new(Redirect::status)
-                .label("Status")
+                .label("Redirect status")
                 .enum_options()
                 .required()
                 .default(RedirectStatus::MovedPermanently)
@@ -68,7 +68,7 @@ impl<U: RedirectsUser> halogen::ResourceHooks for RedirectResource<U> {
                     .searchable()
                     .without_search_folding(),
                 TextColumn::new(Redirect::status)
-                    .label("Status")
+                    .label("Redirect status")
                     .badge()
                     .labels(RedirectStatus::options())
                     .colors([(RedirectStatus::Found, Color::Warning)]),

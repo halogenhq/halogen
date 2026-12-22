@@ -53,7 +53,7 @@ impl Action<VenueResource> for ScheduleMeetup {
                         .after(ScheduleMeetupInput::starts_at),
                 )),
             ])
-            .modal_submit_action_label("Schedule")
+            .modal_submit_action_label("Schedule meetup")
     }
 
     async fn authorize(user: &User, _venue: &Venue) -> laravel::Result<Access> {

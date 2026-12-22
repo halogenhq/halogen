@@ -32,7 +32,7 @@ impl Action<PostResource> for SchedulePost {
                 .after_date(Date::Now)
                 .helper_text("The post waits in the editorial calendar until then."),))
             .modal_heading("Schedule the post")
-            .modal_submit_action_label("Schedule")
+            .modal_submit_action_label("Schedule post")
             .modal_icon(Icon::CalendarClock)
     }
 

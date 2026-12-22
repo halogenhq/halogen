@@ -50,7 +50,7 @@ func (ScheduleMeetup) Definition(d *action.Definition[models.Venue, ScheduleMeet
 				)),
 			}
 		}).
-		ModalSubmitActionLabel("Schedule")
+		ModalSubmitActionLabel("Schedule meetup")
 }
 
 // Authorize admits the staff who organise meetups.

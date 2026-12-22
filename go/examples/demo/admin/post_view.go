@@ -75,7 +75,7 @@ func postInfolist(p *models.Post) *entries.Infolist {
 				Since().
 				DateTimeTooltip().
 				Placeholder("Not published"),
-			entries.NewTextEntry(&p.ExpiresOn).Date().Placeholder("Never"),
+			entries.NewTextEntry(&p.ExpiresOn).Date().Placeholder("No expiry"),
 			entries.NewTextEntry(&p.ReadingTime).Numeric(0).Suffix(" min").Placeholder("Not timed"),
 		),
 		// Named apart from the activity log's card, which the View page

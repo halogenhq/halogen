@@ -139,7 +139,7 @@ func Subscribers() *Resource[models.Subscriber] {
 					}
 					return s.FirstName + " " + *s.LastName
 				}).
-					Label("Name").
+					Label("Full name").
 					SortableBy(&s.FirstName, &s.Email).
 					SearchableBy(&s.FirstName, &s.LastName).
 					SearchableIndividually(),

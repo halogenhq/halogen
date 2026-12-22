@@ -691,7 +691,7 @@ func (SchedulePost) Definition(d *action.Definition[models.Post, SchedulePostInp
 			}
 		}).
 		ModalHeading("Schedule the post").
-		ModalSubmitActionLabel("Schedule").
+		ModalSubmitActionLabel("Schedule post").
 		ModalIcon(schema.IconCalendarClock)
 }
 

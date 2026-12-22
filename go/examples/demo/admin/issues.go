@@ -115,7 +115,7 @@ func Issues() *Resource[models.Issue] {
 					Description("The headings, stories and sponsors, in order.").
 					Icon(schema.IconLayoutList).
 					Schema(sections(i))).
-				Step(form.NewStep("Schedule").
+				Step(form.NewStep("Sending time").
 					Description("When the issue goes out.").
 					Icon(schema.IconCalendarClock).
 					Schema(

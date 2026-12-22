@@ -211,7 +211,7 @@ impl halogen::ResourceHooks for SubscriberResource {
                     Some(last_name) => format!("{} {last_name}", subscriber.first_name),
                     None => subscriber.first_name.clone(),
                 })
-                .label("Name")
+                .label("Full name")
                 .sortable_by([Subscriber::first_name, Subscriber::email])
                 .searchable_by([Subscriber::first_name])
                 .searchable_by([Subscriber::last_name])
