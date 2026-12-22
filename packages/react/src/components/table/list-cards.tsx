@@ -110,7 +110,7 @@ export function CardsLoading({ label }: { label: string }) {
         <div role="status" className="flex flex-col gap-3">
             <span className="sr-only">{label}</span>
             {Array.from({ length: SKELETON_ROWS }, (_, index) => (
-                <Skeleton key={index} className="h-24 rounded-lg motion-reduce:animate-none" />
+                <Skeleton key={index} className="h-24 rounded-lg" />
             ))}
         </div>
     );

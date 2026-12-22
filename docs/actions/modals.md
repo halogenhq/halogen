@@ -52,7 +52,7 @@ If your team should check the record before they decide, show it in the modal wi
 
 ::include[../../go/examples/shop/docs/actions/modals/confirmation/details.go#actions/modals/confirmation-2]{meta='title="admin/details.go"'}
 
-The entries may only read the record's own columns. Relationships and sections that load later don't work here, and the action must run on one record.
+The entries may only read the record's own columns. Relationships, counts and sums of related records and sections that load later don't work here. The action must run on one record.
 
 ### Marking an action as destructive
 

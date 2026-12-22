@@ -19,6 +19,7 @@ pub use issues::IssueResource;
 pub(super) use issues::meetup_time;
 pub use media::MediaResource;
 pub use meetups::{MeetupResource, week_badge};
+pub(crate) use posts::unique_slug;
 pub use posts::{PostResource, Shelf};
 pub use staff::{StaffInput, StaffResource};
 pub use subscribers::{

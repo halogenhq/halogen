@@ -871,12 +871,12 @@ impl QueuedImport {
         Ok(notification.body(body))
     }
 
-    /// The notification that tells the user who asked for the import that it stopped. The rows
+    /// The notification that tells `user`, who asked for the import, that it stopped. The rows
     /// written before it stopped stay written, and the import's files and the record of its rows
     /// stay until `halogen:prune` deletes them, so that "Try again" resumes it while they are kept.
-    pub async fn fail<U: PanelUser>(&self) -> laravel::Result<Notification> {
+    pub async fn fail<U: PanelUser>(&self, user: &U) -> laravel::Result<Notification> {
         self.tell_end::<U>(ImportEnd::Failed).await;
-        self.workplace.enter();
+        self.tell_progress(user).await?;
         let panel = crate::panel::current::<U>().await?;
         let notification = Notification::new(panel.trans("imports.failed.title", &[]))
             .body(panel.trans("imports.failed.body", &[]))

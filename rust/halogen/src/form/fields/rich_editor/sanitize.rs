@@ -14,7 +14,7 @@ pub(super) fn sanitize(format: ContentFormat, rules: &Rules, nullable: bool, val
     match (format, value) {
         (_, Value::Null) => Value::Null,
         (ContentFormat::Html, Value::String(html)) => {
-            let html = settle_nodes(&html_builder(rules).clean(&html).to_string(), rules);
+            let html = sanitize_html_with(&html, rules);
             if !is_blank_html(&html) {
                 Value::String(html)
             } else if nullable {
@@ -124,7 +124,11 @@ pub(crate) fn sanitize_html(html: &str) -> String {
     settle_nodes(&HTML.clean(html).to_string(), &DEFAULT_RULES)
 }
 
-pub(crate) fn html_builder(rules: &Rules) -> Builder<'_> {
+pub(crate) fn sanitize_html_with(html: &str, rules: &Rules) -> String {
+    settle_nodes(&html_builder(rules).clean(html).to_string(), rules)
+}
+
+fn html_builder(rules: &Rules) -> Builder<'_> {
     static GRID_COLUMNS: LazyLock<Vec<String>> =
         LazyLock::new(|| (1..=MAX_GRID_COLUMNS).map(|columns| columns.to_string()).collect());
     let styled = || HashSet::from(["style"]);
@@ -280,7 +284,7 @@ pub(crate) fn node_type(tag: &str) -> Option<&str> {
 
 // A block whose type isn't declared, or whose config doesn't decode into it, is dropped with whatever it holds. A
 // `<div>` with a config but no type is one whose type ammonia didn't keep.
-pub(crate) fn settle_nodes(html: &str, rules: &Rules) -> String {
+fn settle_nodes(html: &str, rules: &Rules) -> String {
     let mut settled = String::with_capacity(html.len());
     // How deep the reader is in a dropped block.
     let mut dropped = 0_usize;

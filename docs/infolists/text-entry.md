@@ -344,6 +344,10 @@ By default, images on the `public` disk have public URLs. On other disks, Haloge
 
 If you set the visibility without naming a disk, Halogen uses the default disk. Both methods need :rust[`html`]:go[`HTML`], and the panel fails to start without it.
 
+### Showing custom blocks
+
+If the rich editor has [custom blocks](../forms/rich-editor.md#showing-blocks-on-the-view-page), name each one on the entry using :rust[`custom_block`]:go[`CustomBlock`]. The entry shows the block's HTML and leaves out any block that you don't name. This method needs :rust[`html`]:go[`HTML`] too.
+
 ## Showing translated text
 
 Use :rust[`translatable`]:go[`Translatable`] to show a [translated field](../forms/translatable-fields.md) in the content language your team selects on the page:
@@ -478,6 +482,7 @@ A text entry also has the [methods that entries share](entries.md).
 | Long lists | `limit_list`, `expandable_limited_list` | `LimitList`, `ExpandableLimitedList` | Count the other items or let users reveal them. |
 | Formatted text | `markdown`, `html` | `Markdown`, `HTML` | Show Markdown or HTML. |
 | Images in HTML | `file_attachments_disk`, `file_attachments_visibility` | `FileAttachmentsDisk`, `FileAttachmentsVisibility` | Choose the disk and public or signed URLs. |
+| Blocks in HTML | `custom_block` | `CustomBlock` | Show a rich editor's custom blocks. |
 | Translation | `translatable` | `Translatable` | Follow the content language. |
 | Related field | `TextEntry::relationship` | `NewRelationshipTextEntry` | Read a field from related records. |
 | Related card | `peek`, `peek_with` | `Peek`, `PeekFunc` | Show more of the related record in a card. |

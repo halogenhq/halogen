@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { Component, EntryComponent, PresentedField, TextEntry } from '@halogenhq/core';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { http } from '@inertiajs/core';
 import { usePage } from '@inertiajs/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EntryView } from '@/components/entries/entry';
@@ -422,6 +423,37 @@ describe('a field on a View page without an infolist', () => {
         );
         expect((await screen.findByText('Bold')).tagName).toBe('STRONG');
         expect(document.querySelector('script')).toBeNull();
+    });
+
+    it('shows a rich editor’s custom block as the server previews it', async () => {
+        const request = vi.fn(async () => ({
+            status: 200,
+            data: '{"config":{"meetup_id":12},"preview":"<h3>Rust night</h3>"}',
+            headers: {},
+        }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        render(
+            <FieldValue
+                component={{
+                    component: 'RichEditor',
+                    name: 'content',
+                    label: 'Content',
+                    required: false,
+                    toolbarButtons: [],
+                    fileAttachmentsAcceptedFileTypes: [],
+                    customBlocks: [{ id: 'meetup-card', label: 'Meetup card' }],
+                }}
+                resourceUrl="/admin/posts"
+                value={
+                    '<p>Hi</p><div data-type="customBlock" data-id="meetup-card" data-config="{&quot;meetup_id&quot;:12}"></div>'
+                }
+            />,
+        );
+        expect(await screen.findByRole('heading', { name: 'Rust night' })).toBeTruthy();
+        expect(screen.getByText('Hi')).toBeTruthy();
+        expect(request).toHaveBeenCalledWith(
+            expect.objectContaining({ url: '/admin/posts/fields/content/blocks/meetup-card/preview' }),
+        );
     });
 });
 

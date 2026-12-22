@@ -23,7 +23,9 @@ fn table() -> Table<Post> {
         .filters((
             TernaryFilter::new(Post::PUBLISHED_AT).name("scheduled"),
             TernaryFilter::new(Post::PUBLISHED),
-            SelectFilter::new(Post::TITLE).label("Exact title"),
+            SelectFilter::new(Post::TITLE)
+                .label("Exact title")
+                .options([("Hello", "Hello")]),
         ))
 }
 

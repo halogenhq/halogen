@@ -618,6 +618,12 @@ impl FilterSpec for SelectFilterSpec {
                  `search_results_with`"
             ));
         }
+        let is_column = !self.filter.is_query() && self.relationship.is_none();
+        if is_column && self.options.is_empty() && self.loader.is_none() && self.search.is_none() {
+            problems.push(format!(
+                "{owner}'s `{name}` filter offers no option: give it its `options`, or load them with `options_with`"
+            ));
+        }
         problems
     }
 
@@ -1062,6 +1068,19 @@ mod tests {
               `search_results_with`"
             ]
         );
+    }
+
+    #[test]
+    fn a_columns_filter_offers_some_option_or_loads_them() {
+        assert_eq!(
+            SelectFilter::<Post>::new(Post::TITLE).spec.problems("Posts"),
+            ["Posts's `title` filter offers no option: give it its `options`, or load them with `options_with`"]
+        );
+        let loaded =
+            SelectFilter::<Post>::new(Post::TITLE).options_with(|(): ()| async { Ok(Vec::<(String, String)>::new()) });
+        assert!(loaded.spec.problems("Posts").is_empty());
+        let related = SelectFilter::<Post>::relationship(Post::user, User::NAME);
+        assert!(related.spec.problems("Posts").is_empty());
     }
 
     #[test]
