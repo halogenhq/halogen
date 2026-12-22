@@ -225,7 +225,7 @@ jobs:
           tool: cargo-deny@0.22.3,cargo-machete@0.10.1
           fallback: none
       - run: cargo fmt --all --check
-      - run: cp ../packages/core/lang/{en,vi}.json halogen/resources/lang/
+      - run: node ../scripts/copies.mjs copy packages/core/lang
       # Two units at a time: Shop's docs crates and the previews' targets expand up to about 20 resources each, and four
       # of them at once could outgrow a hosted runner's memory.
       - run: cargo clippy --workspace --all-targets --locked --jobs 2 -- -D warnings
@@ -344,9 +344,8 @@ jobs:
       - run: test -z "$(gofmt -l go)"
       # The icon constants, written again from the contract, match the committed ones.
       - run: (cd go && go generate ./schema) && test -z "$(git status --porcelain -- go)"
-      - run: cp packages/core/lang/{en,vi}.json go/internal/lang/
-      # The Forge's catalogs, which the Go Forge embeds, as the copies that the test jobs download write them.
-      - run: rm -rf go/examples/demo/resources/lang && cp -R rust/examples/demo/resources/lang go/examples/demo/resources/lang
+      # The catalogs that the module and the Go Forge embed, as the copies that the test jobs download write them.
+      - run: node scripts/copies.mjs copy packages/core/lang rust/examples/demo/resources/lang
       - run: for module in $MODULES; do (cd "$module" && go mod tidy -diff) || exit 1; done
       # go-test lints Shop.
       - if: ${{ !cancelled() }}

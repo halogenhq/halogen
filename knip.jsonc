@@ -12,8 +12,8 @@
         "rust/examples/demo/**/*.schema.d.ts": ["types"]
     },
     "workspaces": {
-        // The root's one script writes the docs' copies. `copies` copies `lucide-static`'s drawings into both backends
-        // too, and the conformance package's contract test checks the icons' names against them.
+        // `scripts/copies.json` copies `lucide-static`'s drawings into every backend, and the conformance package's
+        // contract test checks the icons' names against them.
         // `json-schema-to-typescript` generates the props types of The Forge, its plugin and Shop (`props:types`).
         ".": { "entry": ["scripts/docs.mjs"], "project": ["scripts/*.mjs"], "ignoreDependencies": ["lucide-static"] },
         // Core is published, so each export of its entries is one that the renderer, the conformance suites or a host

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import { test as base, expect, type BrowserContext, type Locator, type Page, type Route } from '@playwright/test';
 
-import { newsroom, words } from './backend';
+import { newsroom, words } from './forge';
 
 export { expect };
 

@@ -1,0 +1,88 @@
+[
+    {
+        "source": "packages/react/dist/panel",
+        "targets": { "rust": "rust/halogen-react/dist", "go": "go/react/dist" },
+        "writer": "ci"
+    },
+    {
+        "source": "packages/react/stubs",
+        "targets": { "rust": "rust/halogen-react/stubs", "go": "go/react/stubs" },
+        "writer": "ci"
+    },
+    {
+        "source": "packages/core/lang/en.json",
+        "targets": { "rust": "rust/halogen/resources/lang/en.json", "go": "go/internal/lang/en.json" },
+        "writer": "ci"
+    },
+    {
+        "source": "packages/core/lang/vi.json",
+        "targets": { "rust": "rust/halogen/resources/lang/vi.json", "go": "go/internal/lang/vi.json" },
+        "writer": "ci"
+    },
+    {
+        "source": "node_modules/lucide-static/icon-nodes.json",
+        "targets": { "rust": "rust/halogen/resources/icon-nodes.json", "go": "go/internal/icons/icon-nodes.json" },
+        "writer": "ci"
+    },
+    {
+        "source": "rust/examples/demo/resources/lang",
+        "targets": { "go": "go/examples/demo/resources/lang" },
+        "writer": "ci"
+    },
+    {
+        "source": "docs",
+        "targets": {
+            "rust": "rust/halogen/resources/dev-mcp/docs.json",
+            "go": "go/internal/devmcp/resources/docs.json"
+        },
+        "writer": "ci",
+        "build": "node scripts/docs.mjs"
+    },
+    {
+        "source": "rust/examples/demo/resources",
+        "targets": { "rust": "rust/examples/demo/public/build" },
+        "writer": "ci",
+        "build": "npm run build --workspace halogen-demo"
+    },
+    {
+        "source": "contract/v1",
+        "targets": { "rust": "rust/halogen-schema/contract/v1", "go": "go/schema/contract/v1" },
+        "writer": "author"
+    },
+    {
+        "source": "conformance/vectors/codes.json",
+        "targets": { "rust": "rust/halogen/resources/codes.json", "go": "go/internal/codes/codes.json" },
+        "writer": "author"
+    },
+    {
+        "source": "conformance/dev-mcp/server.json",
+        "targets": {
+            "rust": "rust/halogen/resources/dev-mcp/server.json",
+            "go": "go/internal/devmcp/resources/server.json"
+        },
+        "writer": "author"
+    },
+    {
+        "source": "conformance/assistant/script.json",
+        "targets": { "go": "go/examples/demo/admin/script.json" },
+        "writer": "author"
+    },
+    {
+        "source": "rust/halogen/src/console/stubs/plugin",
+        "targets": { "go": "go/console/stubs/plugin" },
+        "writer": "author"
+    },
+    {
+        "source": "packages/core/css/contrast.json",
+        "targets": { "rust": "rust/halogen/resources/contrast.json", "go": "go/internal/themecheck/contrast.json" },
+        "writer": "author"
+    },
+    {
+        "source": "packages/core/css/theme-contract.json",
+        "targets": {
+            "rust": "rust/halogen/resources/theme-contract.json",
+            "go": "go/internal/themecheck/theme-contract.json"
+        },
+        "writer": "author"
+    }
+]

@@ -4,7 +4,7 @@
 // run, and gives the seeded moderator their role back as it ends. The moderator works in Vietnamese.
 import type { Browser, Page } from '@playwright/test';
 
-import { catalog } from './backend';
+import { catalog } from './forge';
 import { expect, records, signIn, test, toast } from './support';
 
 const rows = (page: Page) => records(page.getByRole('table', { name: 'Bình luận' }));

@@ -7,7 +7,7 @@
 // named for the run, and publishes a draft that it writes for the run.
 import type { Browser, Page } from '@playwright/test';
 
-import { newsroom } from './backend';
+import { newsroom } from './forge';
 import { expect, openDashboard, records, type Role, sessionFile, test, toast } from './support';
 
 const rows = (page: Page) => records(page.getByRole('table', { name: 'Comments' }));

@@ -11,7 +11,7 @@ import {
     type ElicitRequest,
 } from '@modelcontextprotocol/client';
 
-import { catalog } from './backend';
+import { catalog } from './forge';
 import { enterRecoveryCode, expect, logInThroughForm, test, toast } from './support';
 
 type Question = ElicitRequest['params'];

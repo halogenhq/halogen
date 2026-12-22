@@ -151,7 +151,7 @@ The pull request runs on PostgreSQL 19. The nightly workflow in `.github/workflo
 
 ## Running the browser scenarios
 
-[Playwright](https://playwright.dev) drives the app from `conformance/browser`. Each `*.spec.ts` describes its scenarios. Select the Go Forge with `HALOGEN_BACKEND=go`. Set up `.env` with an application key, start Docker and use a database the suite can empty.
+[Playwright](https://playwright.dev) drives the app from `conformance/browser`. Each `*.spec.ts` describes its scenarios. Select the Go Forge with `HALOGEN_LANGUAGE=go`. Set up `.env` with an application key, start Docker and use a database the suite can empty.
 
 ```sh
 npm ci

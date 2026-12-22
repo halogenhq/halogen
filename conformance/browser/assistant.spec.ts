@@ -11,7 +11,7 @@
 // Chi read the panel in Vietnamese, whose missing messages are Halogen's English.
 import type { Locator, Page } from '@playwright/test';
 
-import { fill, newsroom, words } from './backend';
+import { fill, newsroom, words } from './forge';
 import {
     answers,
     ask,

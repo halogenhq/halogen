@@ -57,14 +57,7 @@ jobs:
       - run: npm run copies
       - run: npm run copies:check
       - run: |
-          copies=(rust/halogen-react/dist rust/halogen-react/stubs
-            rust/halogen/resources/lang/en.json rust/halogen/resources/lang/vi.json
-            rust/halogen/resources/icon-nodes.json rust/halogen/resources/dev-mcp/docs.json
-            rust/examples/demo/public/build go/react/dist go/react/stubs
-            go/internal/lang/en.json go/internal/lang/vi.json
-            go/internal/icons/icon-nodes.json go/internal/devmcp/resources/docs.json
-            go/examples/demo/resources/lang)
-          git add --all -- "${copies[@]}"
+          node scripts/copies.mjs list | git add --all --pathspec-from-file=-
           if git diff --cached --quiet; then
             echo "The copies already match main's sources."
             exit 0

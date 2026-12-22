@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// The Forge that the suite runs against, chosen by HALOGEN_BACKEND (`rust` by default). Both serve the same domain
-// from the same deterministic seed, so the scenarios are the same.
-const backends = {
+// The Forge of each language, from which HALOGEN_LANGUAGE picks the one that the suite runs against, `rust` by default.
+// Each serves the same domain from the same deterministic seed, so the scenarios are the same.
+const forges = {
     rust: {
         // The console runs in the app's directory, where it reads its .env.
         app: fileURLToPath(new URL('../../rust/examples/demo', import.meta.url)),
@@ -25,30 +25,32 @@ const backends = {
     },
 };
 
-const name = (process.env.HALOGEN_BACKEND ?? 'rust') as keyof typeof backends;
-if (!(name in backends)) {
-    throw new Error(`HALOGEN_BACKEND is ${name}, which has no Forge: use one of ${Object.keys(backends).join(', ')}.`);
+const language = (process.env.HALOGEN_LANGUAGE ?? 'rust') as keyof typeof forges;
+if (!(language in forges)) {
+    throw new Error(
+        `HALOGEN_LANGUAGE is ${language}, which has no Forge: use one of ${Object.keys(forges).join(', ')}.`,
+    );
 }
 
-export const backend = { name, ...backends[name] };
+export const forge = { language, ...forges[language] };
 
 const core = fileURLToPath(new URL('../../packages/core/lang', import.meta.url));
 
-// The panel's interface messages in the requested language, with The Forge's own wording.
+// The panel's interface messages in `locale`, with The Forge's own wording.
 export function catalog(locale: string): Record<string, string> {
     const messages = JSON.parse(readFileSync(join(core, `${locale}.json`), 'utf8'));
-    const overrides = JSON.parse(readFileSync(join(backend.catalogs, 'overrides', `${locale}.json`), 'utf8'));
+    const overrides = JSON.parse(readFileSync(join(forge.catalogs, 'overrides', `${locale}.json`), 'utf8'));
     return { ...messages, ...overrides };
 }
 
 // The Forge's own words in `locale`, its newsroom catalog, as its staff panel shows them.
 export function newsroom(locale: string): Record<string, string> {
-    return JSON.parse(readFileSync(join(backend.catalogs, 'newsroom', `${locale}.json`), 'utf8'));
+    return JSON.parse(readFileSync(join(forge.catalogs, 'newsroom', `${locale}.json`), 'utf8'));
 }
 
 // The Forge's records catalog in `locale`: the names that its records' values show, such as a staff member's role.
 export function recordWords(locale: string): Record<string, string> {
-    return JSON.parse(readFileSync(join(backend.catalogs, 'records', `${locale}.json`), 'utf8'));
+    return JSON.parse(readFileSync(join(forge.catalogs, 'records', `${locale}.json`), 'utf8'));
 }
 
 // The panel falls back to English for any missing keys, including plural forms.

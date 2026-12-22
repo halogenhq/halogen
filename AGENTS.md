@@ -25,7 +25,7 @@ Each toolchain has its own root. All three read the neutral files in place. A pa
 | `conformance/dev-mcp` | The development server's tools with what each takes and answers (`server.json`), the calls that both Forges answer the same (`cases.json`) and the docs search's rule with its cases (`search.json`) |
 | `conformance/previews` | The scenes of the docs' live previews, frozen. Both Shops build each and compare; nothing writes them |
 | `conformance/assistant` | The assistant's neutral data: `streams/`, what a run streams and the message that core builds of it; `providers/<wire>/`, what each provider sends and reads on its wire; and `script.json`, The Forge's scripted provider, which `script.schema.json` describes |
-| `conformance/browser` | The browser suite: Playwright scenarios and accessibility, against the Forge that `HALOGEN_BACKEND` names |
+| `conformance/browser` | The browser suite: Playwright scenarios and accessibility, against the Forge that `HALOGEN_LANGUAGE` names |
 | `rust` | The Cargo workspace |
 | `rust/halogen` | Panel, resources, builders, HTTP layer, console commands, the assistant and its screens (`assistant`, `screens`), the development server (`dev_mcp`, behind the `dev-mcp` feature) and the test kit (`halogen::testing`) |
 | `rust/halogen-schema` | The wire's serde types |
@@ -70,7 +70,7 @@ Run Cargo in `rust/`, Go in the relevant module and npm at the repository root. 
 
 ### Copies
 
-Published packages contain only their own directories. Each backend therefore keeps a copy of every file it embeds from elsewhere in the repository.
+Published packages contain only their own directories. Each backend therefore keeps a copy of every file it embeds from elsewhere in the repository. `scripts/copies.json` lists each copy's source, its target in each language and its writer, `ci` or `author`. `scripts/copies.mjs`, the workflows and `scripts/docs.mjs` read that list. Add a copy there, in the table and in `.gitattributes`.
 
 | Source | Copies | Who writes them |
 |---|---|---|
@@ -88,7 +88,7 @@ Published packages contain only their own directories. Each backend therefore ke
 | `rust/examples/demo/resources/lang`, The Forge's catalogs: its Vietnamese messages of Halogen's and its own words | `go/examples/demo/resources/lang` | CI |
 | The Forge's theme and asset module | `rust/examples/demo/public/build`, which the Go Forge links | CI |
 
-Run `npm run copies` to build the frontend and the docs and write CI's copies for local testing. Use `npm run copies:check` to compare them with their sources. Run `npm run copies:restore` before committing to restore the committed files. Keep build output and all CI-managed copies out of pull requests. When a change to their sources merges, `build.yml` commits the copies to `main` as Halogen Bot.
+Run `npm run copies` to build the frontend and the docs and write CI's copies for local testing. Use `npm run copies:check` to compare every copied file with its source. After you edit a source whose copies are yours, `node scripts/copies.mjs copy <source>` writes them. Run `npm run copies:restore` before committing to restore the committed files. Keep build output and all CI-managed copies out of pull requests. When a change to their sources merges, `build.yml` commits the copies to `main` as Halogen Bot.
 
 ### Before a push
 
