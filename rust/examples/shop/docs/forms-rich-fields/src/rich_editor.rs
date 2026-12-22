@@ -3,60 +3,22 @@
 pub mod code_editor;
 pub mod markdown_editor;
 
-pub mod usage {
-    //#region forms/rich-editor/1
-    use halogen::form::{Form, Money, RichEditor, RichEditorTool, Select, TextInput};
-    use halogen::table::{Table, TextColumn};
-
-    use crate::models::{Category, Product, ProductPolicy};
-
-    #[halogen::resource(
-        model = Product,
-        policy = ProductPolicy,
-        record_title_attribute = Product::name
-    )]
-    impl halogen::ResourceHooks for ProductResource {
-        fn form(form: Form<Product>) -> Form<Product> {
-            use RichEditorTool::*;
-
-            form.components((
-                TextInput::new(Product::name).required().max_length(255),
-                TextInput::new(Product::slug).required().unique(),
-                TextInput::new(Product::sku)
-                    .required()
-                    .max_length(32)
-                    .unique(),
-                TextInput::new(Product::price).required().mask(Money {
-                    thousands: ',',
-                    decimal: '.',
-                    precision: 2,
-                }),
-                Select::relationship(Product::category_id, Category::name).required(),
-                RichEditor::new(Product::description)
-                    .toolbar_buttons(&[
-                        &[Bold, Italic, Link],
-                        &[H2, H3, BulletList, OrderedList],
-                        &[Undo, Redo],
-                    ])
-                    .column_span_full(),
-            ))
-        }
-
-        fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name).searchable(),))
-        }
-    }
-    //#endregion forms/rich-editor/1
-
-    pub fn form(form: halogen::form::Form<Product>) -> halogen::form::Form<Product> {
-        <ProductResource as halogen::ResourceHooks>::form(form)
-    }
-}
-
-pub mod toolbar_buttons {
-    use crate::models::Product;
+/// The options of a product's description.
+pub mod options {
+    use halogen::Icon;
     use halogen::form::*;
-    fn form(form: Form<Product>) -> Form<Product> {
+
+    use crate::models::Product;
+
+    pub fn usage(form: Form<Product>) -> Form<Product> {
+        form.components((
+            //#region forms/rich-editor/1
+            RichEditor::new(Product::description),
+            //#endregion forms/rich-editor/1
+        ))
+    }
+
+    pub fn toolbar_buttons(form: Form<Product>) -> Form<Product> {
         form.components((
             //#region forms/rich-editor/3
             RichEditor::new(Product::description).toolbar_buttons(&[
@@ -70,32 +32,36 @@ pub mod toolbar_buttons {
             //#endregion forms/rich-editor/3
         ))
     }
-}
 
-pub mod toolbarbuttongroup {
-    use crate::models::Product;
-    use halogen::form::*;
-    pub fn form(form: Form<Product>) -> Form<Product> {
+    pub fn toolbar_button_groups(form: Form<Product>) -> Form<Product> {
         form.components((
             //#region forms/rich-editor/4
             RichEditor::new(Product::description).toolbar_buttons::<ToolbarItem>(&[
                 &[RichEditorTool::Bold.into(), RichEditorTool::Italic.into()],
-                &[ToolbarButtonGroup::new(
-                    "Heading",
-                    [RichEditorTool::H2, RichEditorTool::H3],
-                )
-                .textual_buttons()
-                .into()],
+                &[
+                    ToolbarButtonGroup::new(
+                        "Heading",
+                        [RichEditorTool::H2, RichEditorTool::H3],
+                    )
+                    .icon(Icon::Type)
+                    .textual_buttons()
+                    .into(),
+                    ToolbarButtonGroup::new(
+                        "Alignment",
+                        [
+                            RichEditorTool::AlignStart,
+                            RichEditorTool::AlignCenter,
+                            RichEditorTool::AlignEnd,
+                        ],
+                    )
+                    .into(),
+                ],
             ]),
             //#endregion forms/rich-editor/4
         ))
     }
-}
 
-pub mod without_toolbar_buttons {
-    use crate::models::Product;
-    use halogen::form::*;
-    pub fn form(form: Form<Product>) -> Form<Product> {
+    pub fn without_toolbar_buttons(form: Form<Product>) -> Form<Product> {
         form.components((
             //#region forms/rich-editor/5
             RichEditor::new(Product::description).without_toolbar_buttons(&[
@@ -105,31 +71,36 @@ pub mod without_toolbar_buttons {
             //#endregion forms/rich-editor/5
         ))
     }
-}
 
-pub mod floating_toolbars {
-    use crate::models::Product;
-    use halogen::form::*;
-    fn form(form: Form<Product>) -> Form<Product> {
+    pub fn without_sticky_toolbar(form: Form<Product>) -> Form<Product> {
+        form.components((
+            //#region forms/rich-editor/without-sticky-toolbar
+            RichEditor::new(Product::description).without_sticky_toolbar(),
+            //#endregion forms/rich-editor/without-sticky-toolbar
+        ))
+    }
+
+    pub fn floating_toolbars(form: Form<Product>) -> Form<Product> {
         form.components((
             //#region forms/rich-editor/6
-            RichEditor::new(Product::description).floating_toolbars([(
-                RichEditorNode::Table,
-                &[
-                    RichEditorTool::TableAddRowAfter,
-                    RichEditorTool::TableDeleteRow,
-                    RichEditorTool::TableToggleHeaderRow,
-                ][..],
-            )]),
+            RichEditor::new(Product::description)
+                .toolbar_buttons(&[
+                    &[RichEditorTool::Bold, RichEditorTool::Italic],
+                    &[RichEditorTool::Table],
+                ])
+                .floating_toolbars([(
+                    RichEditorNode::Table,
+                    &[
+                        RichEditorTool::TableAddRowAfter,
+                        RichEditorTool::TableDeleteRow,
+                        RichEditorTool::TableToggleHeaderRow,
+                    ][..],
+                )]),
             //#endregion forms/rich-editor/6
         ))
     }
-}
 
-pub mod text_colors {
-    use crate::models::Product;
-    use halogen::form::*;
-    fn form(form: Form<Product>) -> Form<Product> {
+    pub fn text_colors(form: Form<Product>) -> Form<Product> {
         form.components((
             //#region forms/rich-editor/7
             RichEditor::new(Product::description)
@@ -141,12 +112,8 @@ pub mod text_colors {
             //#endregion forms/rich-editor/7
         ))
     }
-}
 
-pub mod max_height {
-    use crate::models::Product;
-    use halogen::form::*;
-    pub fn form(form: Form<Product>) -> Form<Product> {
+    pub fn max_height(form: Form<Product>) -> Form<Product> {
         form.components((
             //#region forms/rich-editor/8
             RichEditor::new(Product::description)
@@ -155,26 +122,57 @@ pub mod max_height {
             //#endregion forms/rich-editor/8
         ))
     }
-}
 
-pub mod images {
-    use crate::models::Product;
-    use halogen::form::*;
-    fn form(form: Form<Product>) -> Form<Product> {
+    pub fn link_protocols(form: Form<Product>) -> Form<Product> {
+        form.components((
+            //#region forms/rich-editor/link-protocols
+            RichEditor::new(Product::description).link_protocols(["sms"]),
+            //#endregion forms/rich-editor/link-protocols
+        ))
+    }
+
+    pub fn attachments(form: Form<Product>) -> Form<Product> {
         form.components((
             //#region forms/rich-editor/9
             RichEditor::new(Product::description)
-                .file_attachments_disk("public")
+                .file_attachments_disk("s3")
                 .file_attachments_directory("products/descriptions")
-                .file_attachments_visibility(FileVisibility::Public)
-                .file_attachments_accepted_file_types([
-                    "image/jpeg",
-                    "image/png",
-                    "image/webp",
-                ])
-                .file_attachments_max_size(4_096)
-                .resizable_images(),
+                .file_attachments_visibility(FileVisibility::Public),
             //#endregion forms/rich-editor/9
+        ))
+    }
+
+    pub fn attachment_limits(form: Form<Product>) -> Form<Product> {
+        form.components((
+            //#region forms/rich-editor/attachment-limits
+            RichEditor::new(Product::description)
+                .file_attachments_accepted_file_types(["image/jpeg", "image/png"])
+                .file_attachments_max_size(4_096),
+            //#endregion forms/rich-editor/attachment-limits
+        ))
+    }
+
+    pub fn resizable_images(form: Form<Product>) -> Form<Product> {
+        form.components((
+            //#region forms/rich-editor/resizable-images
+            RichEditor::new(Product::description).resizable_images(),
+            //#endregion forms/rich-editor/resizable-images
+        ))
+    }
+
+    pub fn kept_attachments(form: Form<Product>) -> Form<Product> {
+        form.components((
+            //#region forms/rich-editor/without-deleting-files
+            RichEditor::new(Product::description).without_deleting_files_with_record(),
+            //#endregion forms/rich-editor/without-deleting-files
+        ))
+    }
+
+    pub fn collaborative(form: Form<Product>) -> Form<Product> {
+        form.components((
+            //#region forms/rich-editor/15
+            RichEditor::new(Product::description).collaborative(),
+            //#endregion forms/rich-editor/15
         ))
     }
 }
@@ -235,29 +233,12 @@ pub mod custom_block {
     //#endregion forms/rich-editor/10
 }
 
-pub mod custom_block_2 {
-    use crate::models::Product;
+pub mod custom_block_toolbar {
     use halogen::form::*;
-    use halogen::i18n::Label;
-    use halogen::rich_content::CustomBlock;
-    #[derive(halogen::Input, serde::Serialize, serde::Deserialize)]
-    pub struct ProductCard {
-        pub product_id: i64,
-    }
-    impl CustomBlock for ProductCard {
-        const ID: &'static str = "product-card";
 
-        fn label() -> Label {
-            "Product card".into()
-        }
+    use super::custom_block::ProductCard;
+    use crate::models::Product;
 
-        async fn form(form: Form<Self>) -> laravel::Result<Form<Self>> {
-            Ok(form)
-        }
-        async fn render(&self) -> laravel::Result<laravel::view::Html> {
-            Ok(Default::default())
-        }
-    }
     pub fn form(form: Form<Product>) -> Form<Product> {
         form.components((
             //#region forms/rich-editor/11
@@ -276,26 +257,74 @@ pub mod custom_block_2 {
     }
 }
 
+pub mod custom_block_preview {
+    use crate::models::Product;
+    use halogen::form::*;
+    use halogen::i18n::Label;
+    use halogen::rich_content::CustomBlock;
+    use laravel::view::{Html, data, view};
+    #[derive(halogen::Input, serde::Serialize, serde::Deserialize)]
+    pub struct ProductCard {
+        pub product_id: i64,
+    }
+    impl CustomBlock for ProductCard {
+        const ID: &'static str = "product-card";
+
+        fn label() -> Label {
+            "Product card".into()
+        }
+
+        async fn form(form: Form<Self>) -> laravel::Result<Form<Self>> {
+            Ok(form)
+        }
+        async fn render(&self) -> laravel::Result<Html> {
+            Ok(Default::default())
+        }
+
+        //#region forms/rich-editor/block-preview
+        async fn preview(&self) -> laravel::Result<Html> {
+            let product = Product::find(self.product_id).await?;
+            let name = product.map(|product| product.name).unwrap_or_default();
+            view("blocks.product-card-preview", data! { name => name }).render()
+        }
+        //#endregion forms/rich-editor/block-preview
+    }
+}
+
 pub mod mentions {
-    //#region forms/rich-editor/12
     use halogen::form::*;
     use halogen::rich_content::Mentions;
 
-    use crate::models::{Order, Product};
+    use crate::models::{Order, Product, ProductStatus, User};
 
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((RichEditor::new(Order::notes).mentions(
-            Mentions::new(Product::name)
-                .searchable_columns([Product::name, Product::sku]),
-        ),))
+    pub fn searched(form: Form<Order>) -> Form<Order> {
+        form.components((
+            //#region forms/rich-editor/12
+            RichEditor::new(Order::notes).mentions(
+                Mentions::new(Product::name)
+                    .searchable_columns([Product::name, Product::sku]),
+            ),
+            //#endregion forms/rich-editor/12
+        ))
     }
-    //#endregion forms/rich-editor/12
+
+    pub fn narrowed(form: Form<Order>) -> Form<Order> {
+        form.components((
+            //#region forms/rich-editor/mentions-query
+            RichEditor::new(Order::notes).mentions(
+                Mentions::new(Product::name).query_with(|products, _user: &User| {
+                    products.filter(Product::status.eq(ProductStatus::Active))
+                }),
+            ),
+            //#endregion forms/rich-editor/mentions-query
+        ))
+    }
 }
 
 pub mod merge_tags {
     //#region forms/rich-editor/13
     use halogen::HasOptions;
-    use halogen::form::{Form, RichEditor, RichEditorTool, TextInput};
+    use halogen::form::{Form, RichEditor, RichEditorTool};
     use serde::{Deserialize, Serialize};
 
     /// What the shop fills in for each customer an email goes to.
@@ -311,26 +340,20 @@ pub mod merge_tags {
     /// An email to the customer of an order, written in the panel.
     #[derive(halogen::Input, Serialize, Deserialize)]
     pub struct OrderEmail {
-        pub subject: String,
         pub message: String,
     }
 
     pub fn form(form: Form<OrderEmail>) -> Form<OrderEmail> {
-        form.components((
-            TextInput::new(OrderEmail::subject)
-                .required()
-                .max_length(150),
-            RichEditor::new(OrderEmail::message)
-                .toolbar_buttons(&[
-                    &[
-                        RichEditorTool::Bold,
-                        RichEditorTool::Italic,
-                        RichEditorTool::Link,
-                    ],
-                    &[RichEditorTool::MergeTags],
-                ])
-                .merge_tags(CustomerTag::options()),
-        ))
+        form.components((RichEditor::new(OrderEmail::message)
+            .toolbar_buttons(&[
+                &[
+                    RichEditorTool::Bold,
+                    RichEditorTool::Italic,
+                    RichEditorTool::Link,
+                ],
+                &[RichEditorTool::MergeTags],
+            ])
+            .merge_tags(CustomerTag::options()),))
     }
     //#endregion forms/rich-editor/13
 }
@@ -351,22 +374,11 @@ pub mod extension {
         const NODES: &'static [(&'static str, &'static [&'static str])] =
             &[("callout", &["tone"])];
     }
-    fn form(form: Form<Product>) -> Form<Product> {
+
+    pub fn form(form: Form<Product>) -> Form<Product> {
         form.components((RichEditor::new(Product::description).extension::<Callouts>(),))
     }
     //#endregion forms/rich-editor/14
-}
-
-pub mod collaborative {
-    use crate::models::Product;
-    use halogen::form::*;
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
-            //#region forms/rich-editor/15
-            RichEditor::new(Product::description).collaborative(),
-            //#endregion forms/rich-editor/15
-        ))
-    }
 }
 
 pub mod rich_contentrender {
@@ -405,4 +417,29 @@ pub mod rich_contentrender {
             .await
     }
     //#endregion forms/rich-editor/16
+}
+
+pub mod render_options {
+    use halogen::form::{FileVisibility, TextColor};
+    use halogen::rich_content;
+    use laravel::view::Html;
+
+    use super::custom_block::ProductCard;
+    use super::extension::Callouts;
+    use crate::models::Product;
+
+    //#region forms/rich-editor/render-options
+    /// The description's HTML, for the product's page on the store.
+    pub async fn description(product: &Product) -> laravel::Result<Html> {
+        rich_content::render(&product.description)
+            .custom_block::<ProductCard>()
+            .text_colors([TextColor::new("brand", "Brand", "#3654d5").dark("#9aaef5")])
+            .link_protocols(["sms"])
+            .extension::<Callouts>()
+            .file_attachments_disk("s3")
+            .file_attachments_visibility(FileVisibility::Public)
+            .to_html()
+            .await
+    }
+    //#endregion forms/rich-editor/render-options
 }

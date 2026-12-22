@@ -1,0 +1,74 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "Repeater",
+                "name": "products",
+                "label": "Products",
+                "required": false,
+                "default": [],
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "withoutReordering": true,
+                "children": [
+                    {
+                        "component": "Select",
+                        "name": "id",
+                        "label": "Product",
+                        "required": true,
+                        "relationship": {
+                            "titleAttribute": "name"
+                        }
+                    },
+                    {
+                        "component": "Toggle",
+                        "name": "preferred",
+                        "label": "Preferred",
+                        "required": false,
+                        "default": false
+                    },
+                    {
+                        "component": "TextInput",
+                        "name": "lead_time_days",
+                        "label": "Lead time days",
+                        "required": false,
+                        "type": "number",
+                        "inputMode": "numeric",
+                        "minValue": 1,
+                        "suffix": "days",
+                        "nullable": true
+                    }
+                ]
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 1,
+        "name": "Northwind Audio",
+        "products": [
+            {
+                "id": 1,
+                "preferred": true,
+                "lead_time_days": 5
+            }
+        ]
+    },
+    "props": {
+        "optionLabels": {
+            "products.id": [
+                {
+                    "value": "1",
+                    "label": "Aria Wireless Headphones"
+                }
+            ]
+        }
+    },
+    "options": {}
+}

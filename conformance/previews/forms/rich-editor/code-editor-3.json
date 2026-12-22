@@ -1,0 +1,25 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "CodeEditor",
+                "name": "structured_data",
+                "label": "Structured data",
+                "required": false,
+                "nullable": true,
+                "language": "json",
+                "default": "{ \"@context\": \"https://schema.org\" }"
+            }
+        ]
+    },
+    "operation": "create",
+    "record": {},
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

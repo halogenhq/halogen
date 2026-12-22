@@ -28,7 +28,7 @@ func CustomerOrdersForm(c *models.Customer) *form.Form {
 
 func orderItemFields(i *models.OrderItem) []form.Component {
 	return []form.Component{
-		form.NewSelect(&i.ProductID).Relationship(&i.Product, "name").Required(),
+		form.NewSelect(&i.ProductID).Relationship(&i.Product, "name").Label("Product").Required(),
 		form.NewTextInput(&i.Quantity).Required().MinValue(1),
 		form.NewTextInput(&i.UnitPrice).Prefix("$").Required().MinValue(0),
 	}

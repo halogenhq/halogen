@@ -1,0 +1,57 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "Repeater",
+                "name": "products",
+                "label": "Manuals",
+                "required": false,
+                "default": [],
+                "columns": {
+                    "default": 1
+                },
+                "withoutReordering": true,
+                "withoutAdding": true,
+                "withoutDeleting": true,
+                "children": [
+                    {
+                        "component": "TextInput",
+                        "name": "name",
+                        "label": "Name",
+                        "required": true,
+                        "maxLength": 255
+                    },
+                    {
+                        "component": "FileUpload",
+                        "name": "manual",
+                        "label": "Manual",
+                        "required": false,
+                        "acceptedFileTypes": [
+                            "application/pdf"
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 5,
+        "name": "Headphones",
+        "products": [
+            {
+                "id": 1,
+                "name": "Aria Wireless Headphones",
+                "manual": "manuals/aria-manual.pdf"
+            }
+        ]
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

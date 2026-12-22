@@ -7,36 +7,6 @@
         "components": [
             {
                 "component": "Repeater",
-                "children": [
-                    {
-                        "component": "Select",
-                        "relationship": {
-                            "titleAttribute": "name"
-                        },
-                        "name": "product_id",
-                        "label": "Product id",
-                        "required": true,
-                        "searchable": true
-                    },
-                    {
-                        "component": "TextInput",
-                        "minValue": 1,
-                        "name": "quantity",
-                        "label": "Quantity",
-                        "required": true,
-                        "type": "number",
-                        "inputMode": "numeric"
-                    },
-                    {
-                        "component": "TextInput",
-                        "prefix": "$",
-                        "name": "unit_price",
-                        "label": "Unit price",
-                        "required": true,
-                        "inputMode": "decimal",
-                        "minValue": 0.0
-                    }
-                ],
                 "name": "items",
                 "label": "Items",
                 "required": false,
@@ -44,8 +14,38 @@
                 "columns": {
                     "default": 1
                 },
-                "addActionLabel": "Add item",
                 "withoutReordering": true,
+                "addActionLabel": "Add item",
+                "children": [
+                    {
+                        "component": "Select",
+                        "name": "product_id",
+                        "label": "Product id",
+                        "required": true,
+                        "relationship": {
+                            "titleAttribute": "name"
+                        },
+                        "searchable": true
+                    },
+                    {
+                        "component": "TextInput",
+                        "name": "quantity",
+                        "label": "Quantity",
+                        "required": true,
+                        "type": "number",
+                        "inputMode": "numeric",
+                        "minValue": 1
+                    },
+                    {
+                        "component": "TextInput",
+                        "name": "unit_price",
+                        "label": "Unit price",
+                        "required": true,
+                        "prefix": "$",
+                        "inputMode": "decimal",
+                        "minValue": 0.0
+                    }
+                ],
                 "table": [
                     {
                         "label": "Product",
@@ -68,36 +68,24 @@
     "operation": "edit",
     "record": {
         "id": 263,
-        "customer_id": 2,
-        "customer__name": "Ethan Carter",
         "number": "10263",
-        "status": "shipped",
-        "total": "378.00",
-        "shipping_country": "United States",
-        "notes": "Leave the parcel with the building's front desk; the side entrance is locked after 6 pm, so ring the concierge and ask for the parcel room.",
-        "placed_at": "2026-11-14T09:30:00Z",
-        "shipped_at": "2026-11-15T16:05:00Z",
-        "shipping_method": "express",
-        "gift_wrap": true,
-        "deliver_after": "18:30:00",
         "items": [
             {
+                "id": 611,
                 "product_id": 1,
                 "quantity": 1,
                 "unit_price": "249.00"
             },
             {
+                "id": 612,
                 "product_id": 2,
                 "quantity": 1,
                 "unit_price": "129.00"
             }
-        ],
-        "items_count": 2,
-        "items_sum_quantity": 2
+        ]
     },
     "props": {
         "optionLabels": {
-            "customer_id": "Ethan Carter",
             "items.product_id": [
                 {
                     "value": "1",
@@ -110,20 +98,5 @@
             ]
         }
     },
-    "options": {
-        "customer_id": [
-            {
-                "value": "2",
-                "label": "Ethan Carter"
-            },
-            {
-                "value": "3",
-                "label": "Poppy Turner"
-            },
-            {
-                "value": "9",
-                "label": "Hugo Fontaine"
-            }
-        ]
-    }
+    "options": {}
 }
