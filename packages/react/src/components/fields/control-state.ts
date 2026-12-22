@@ -26,11 +26,12 @@ export const outlineDisclosureToggle =
 export const chipsBox = 'min-h-control py-0.5';
 
 // An editable control keeps the foreground for its value where the registry's invalid field colours it. A field that
-// the user can't change, read-only or disabled, has one look: its value in the foreground behind a dashed edge, at
-// full opacity where the registry fades the control. It wins over the registry's states as important utilities.
+// the user can't change, read-only or disabled, has one look: its value in the foreground inside a hairline without a
+// fill, at full opacity where the registry fades the control. A dashed edge means a drop target alone. The fill and the
+// opacity win over the registry's states as important utilities, and the focus wins over the hairline.
 export function controlState({ readOnly, disabled }: { readOnly?: boolean | null; disabled?: boolean }) {
     return readOnly || disabled
-        ? 'border-dashed bg-transparent! text-foreground opacity-100!'
+        ? 'border-border bg-transparent! text-foreground opacity-100! dark:border-border dark:focus-visible:border-ring dark:has-focus-visible:border-ring'
         : `text-foreground ${fieldSurface}`;
 }
 

@@ -93,7 +93,7 @@ describe('DateRangePickerField', () => {
     });
 
     // P72: the ends kept the registry's page grey beside a row of fields on the card.
-    it("draws each end's date as a field draws its control: on the card, dashed when read-only, muted when disabled", () => {
+    it("draws each end's date as a field draws its control: on the card, in a hairline when read-only, muted when disabled", () => {
         const look = (readOnly: boolean, disabled: boolean) => {
             const props = (component: typeof starts | typeof ends, id: string) => ({
                 component: { ...component, readOnly },
@@ -120,10 +120,10 @@ describe('DateRangePickerField', () => {
             expect(end).not.toContain('bg-transparent');
         }
         for (const end of look(true, false))
-            expect(end).toEqual(expect.arrayContaining(['border-dashed', 'bg-transparent!']));
+            expect(end).toEqual(expect.arrayContaining(['border-border', 'bg-transparent!']));
         for (const end of look(false, true)) {
             expect(end).toEqual(
-                expect.arrayContaining(['border-dashed', 'bg-transparent!', 'text-foreground', 'opacity-100!']),
+                expect.arrayContaining(['border-border', 'bg-transparent!', 'text-foreground', 'opacity-100!']),
             );
         }
     });
