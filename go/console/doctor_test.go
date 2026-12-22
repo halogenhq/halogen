@@ -47,7 +47,7 @@ func TestTheDoctorPrintsThePanelsPluginsThemesAndIconSets(t *testing.T) {
 		AssertOutputContains(`"renderer": null`).
 		AssertOutputContains(`"settings": "none"`).
 		AssertOutputContains(`"id": "soft-theme",`).
-		AssertOutputContains(`"contract": 2`).
+		AssertOutputContains(`"contract": 3`).
 		AssertOutputContains(`"iconSets": [`).
 		AssertOutputContains(`"id": "doctor-icons"`)
 }
