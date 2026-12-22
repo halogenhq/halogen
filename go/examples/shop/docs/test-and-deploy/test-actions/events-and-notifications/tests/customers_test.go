@@ -36,7 +36,7 @@ func TestAMoveAndAShipmentLeaveTheirEvents(t *testing.T) {
 	halogentest.CallAction(browser.From("/admin/orders"), "/admin/orders/"+order.Number, "mark-as-shipped", nil).
 		AssertRedirect("/admin/orders")
 	halogentest.AssertActionEvent(t, events, func(e halogen.ActionRan) bool {
-		return e.Resource == "orders" && slices.ContainsFunc(e.Changes, func(change halogen.FieldChange) bool {
+		return e.Actor == fmt.Sprint(staff.ID) && e.Resource == "orders" && slices.ContainsFunc(e.Changes, func(change halogen.FieldChange) bool {
 			return change.Field == "status" && string(change.New) == `"shipped"`
 		})
 	})

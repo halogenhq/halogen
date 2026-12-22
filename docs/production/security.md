@@ -1,91 +1,201 @@
 ---
 title: Security
-description: Decide who can enter the panel, which records and fields can leave it and which origins the browser can load.
+description: Learn what the panel protects for you, what you decide yourself and how to set the content security policy.
 type: explanation
 related:
-  - users-and-access/authorization
-  - users-and-access/tenancy
-  - integrations/access
-  - test-and-deploy/test-resources
-  - test-and-deploy/deployment
+  - users/authorization
+  - users/policies
+  - users/tenancy
+  - ai-and-api/resource-access
+  - production/deployment
 ---
 
-Shop lets staff read products while only admins see their cost or change the catalog. Those decisions happen at different points. Admission grants access to the panel. A query determines which products a user can reach. A policy decides what the user can do with one. Field rules decide which values cross the boundary.
+## Introduction
 
-## Admission and authorization
+Halogen checks every request on the server, whatever the browser shows. A hidden button or a disabled field is never the only protection.
 
-Replace the installer's local access rule with your [panel policy](../users-and-access/index.md#panel-access) before deployment. Decide whether to require verified email and [multi-factor authentication](../users-and-access/mfa.md). A signed-in user can still fail admission.
+Your part is to say who may do what. In Shop, the staff may read the products, but only admins see what they cost. That takes three decisions:
 
-On a [tenant panel](../users-and-access/tenancy.md), Halogen checks membership and scopes owned resources before :rust[`query`]:go[`QueryFunc`] runs. It sets the owner on create. A record outside the scope returns `404`. Review every use of :rust[`without_tenant_scope`]:go[`WithoutTenantScope`] and apply the same restrictions to custom queries, dashboard totals and search results.
+1. Your panel's rule decides who may enter.
+2. The resource's query decides which records they can reach.
+3. The policy decides what they may do with each record, and field rules decide which values they see.
 
-As in [Filament](https://github.com/filamentphp/filament/blob/6.x/packages/panels/src/Resources/Resource/Concerns/HasAuthorization.php), the application supplies the business rules. Halogen sends a description of the page to the browser. That description can outlive a membership or a change in the order's status. The server checks access again on submission. [Test the refusal](test-resources.md#authorization) and read the stored record afterward.
+## Deciding who may enter
 
-## Data a page can disclose
+The installer writes a rule for local work. Before you deploy, replace it with [a rule of your own](../users/index.md), such as "staff and admins". A user of your store who isn't on your team can then log in to the store but not to the panel.
 
-Inspect the response as each role. A value in page props is available to the recipient even if the renderer hides its column. Use [field authorization](../users-and-access/authorization.md) to exclude costs from staff responses. Check exports, option labels and custom component props separately.
+You may also ask for a verified email address or a [second factor](../users/multi-factor-authentication.md).
 
-Keep record projection enabled. :rust[`without_projection`]:go[`WithoutProjection`] can send attributes the page doesn't display. Serve the panel over HTTPS and keep history encryption enabled. :rust[`without_history_encryption`]:go[`WithoutHistoryEncryption`] removes that protection for stored browser history.
+## Limiting records and actions
 
-Keep [pending uploads and generated files](workers.md#keep-the-files-disk-private) on private storage. An object available at a public URL can be read outside the panel. Use public storage only for files intended for publication.
+A [policy](../users/policies.md) belongs to each resource. The panel sends the browser a description of the page, and that description can be old by the time somebody submits it. Halogen therefore checks the policy again when the request arrives.
 
-## Access tokens and tenants
+A record outside the resource's query answers `404`, as if it didn't exist. If you write your own queries, for a widget or a search, limit them in the same way.
 
-A [personal access token](../integrations/access.md) belongs to a panel. Panels sharing a user table still check the panel ID. A credential from another panel returns `401`. A token with an empty `panel` also fails. [Assign it to the correct panel or replace it](../upgrade/0-5.md#token-panel).
+On a panel with [tenants](../users/tenancy.md), Halogen limits each resource to the current tenant and sets the owner of new records. If you turn this off with :rust[`without_tenant_scope`]:go[`WithoutTenantScope`], your own query must do it.
 
-A token can cover tenants the owner joins later. Restrict the grant with :rust[`Grant::only_tenants`]:go[`ai.Grant.OnlyTenants`] for a single store. The grant identifies a tenant by model and key. Reusing a slug doesn't transfer access.
+It's worth [testing what each role is refused](../testing/resources.md#testing-permissions), and that a refused request changed nothing.
 
-Use the tenant's MCP address, such as `/admin/north/mcp`. An authenticated request to `/admin/mcp` without a required tenant returns `403`. A tenant outside the grant or the user's membership returns `404`.
+## Hiding values
 
-## The assistant and its provider
+Everything a page receives can be read in the browser, even if no column shows it. To hide a cost from the staff, use [field authorization](../users/authorization.md), which leaves the value out of the response. Hiding the column isn't enough.
 
-Choose the provider with :rust[`provider` or `provider_with`]:go[`Provider` or `ProviderFunc`]. Review what it receives from prompts, shared page context and tool results. Restrict [resource access](../integrations/resource-access.md) with :rust[`without_fields`]:go[`WithoutFields`] for sensitive values such as order notes.
+Check the other places where a value can appear: an [export](../resources/exporting.md), the label of a select option and the data you give a [custom component](../customization/custom-components.md).
 
-A proposal fixes the operation, arguments, targets and applicable record versions. Approval permits one execution. Halogen checks permissions and versions again. If two requests resume the same round, one receives `409`. [Script the provider](test-extensions.md#assistant) to check both the outgoing data and a declined write.
+### Sending whole records
 
-## Submitted values
+By default, a page receives the values of the columns, fields and entries it shows. It also receives the record's key and the attribute you use as its title, even if no column shows them.
 
-Keep the panel's session and request forgery middleware in place. Validate hidden inputs, selected keys and related records on the server. Assign ownership and other trusted values there. Apply the same checks inside custom handlers.
+You may send every column of the record instead :rust[with an option of the resource's attribute, as in `#[halogen::resource(model = Order, without_projection)]`]:go[by calling `WithoutProjection` on the resource]. Do this only if the user may read all of them.
 
-A bulk selection defaults to a maximum of 1,000 records. Change the limit with :rust[`Table::max_selectable_records`]:go[`Table.MaxSelectableRecords`]. Use [record versions](../resources/lifecycle-hooks.md) to detect stale edits and database constraints for rules that must hold across simultaneous transactions.
+This setting covers the panel's pages. The [HTTP API](../ai-and-api/http-api.md) and the [MCP server](../ai-and-api/mcp-server.md) send whole records, except the fields that you [keep from them](../ai-and-api/resource-access.md).
+
+### Protecting the browser's history
+
+The browser keeps the pages you visited so that the back button works. Halogen encrypts them, so nobody can read them on a shared computer after you log out. This needs HTTPS.
+
+You may turn it off using :rust[`without_history_encryption`]:go[`WithoutHistoryEncryption`]. The [health checks](health-checks.md) then remind you of it.
+
+### Keeping files private
+
+Exports, failed imports and uploads that wait for a save belong on [a private disk](queues-and-files.md#files). Anyone who has the address of a public file can open it without logging in.
+
+## Trusting submitted values
+
+Somebody can change a hidden field, a selected key or a price before they send a form. Halogen checks each value against the field's rules and the options the user may choose. In your own actions and hooks, do the same, and set the owner of a record yourself.
+
+A bulk action reads [1,000 selected records](../tables/sorting-and-pagination.md#limiting-bulk-selection) at most, unless you change the limit.
+
+If two people edit one record, the second save [shows what changed](../resources/editing-records.md#stale-saves) instead of overwriting it. You lose this protection if you turn it off with :rust[`without_version_check`]:go[`WithoutVersionCheck`]. For a rule that must always hold, such as a unique number, add a constraint to the database as well.
+
+## Limiting access tokens
+
+An [access token](../ai-and-api/access-tokens.md) works in the panel that created it. Any other panel answers `401`, even if both have the same users.
+
+A token reaches every tenant its owner belongs to, including those they join later. To limit it to some, use :rust[`only_tenants`]:go[`OnlyTenants`] when you create the token. Another tenant then answers `404`.
+
+The token remembers the tenant itself, not its address. If another store takes over the address of a deleted one, the token doesn't work there. On the MCP server, the address without a tenant answers `403`.
+
+If you upgrade from 0.4, [give your old tokens a panel](../prologue/upgrade/0-5.md#token-panel) first. A token without a panel doesn't work.
+
+## Limiting the assistant
+
+The [assistant](../ai-and-api/assistant.md) sends your team's questions, the page they share and the records it reads to an AI provider. It reads only what the user may read.
+
+By default, everyone uses the provider in your environment. To choose one in code, use :rust[`provider`]:go[`Provider`] for the whole panel. If each tenant has a key of its own, use :rust[`provider_with`]:go[`ProviderFunc`], which [chooses for each user](../ai-and-api/assistant.md#choosing-a-provider-for-each-user).
+
+To keep a field from every AI client, such as private notes on an order, use :rust[`without_fields`]:go[`WithoutFields`] in the [resource's access](../ai-and-api/resource-access.md).
+
+The assistant asks before it changes anything. An approval counts for one change, with the values the user saw. Halogen checks the permission and the record again before it writes. If the same approval arrives twice, one of them gets a `409`.
 
 ## Content security policy [#csp]
 
-Each document gets a nonce. The default policy uses `'strict-dynamic'` for scripts. Style elements need the nonce. Inline style attributes allow the renderer to position controls. Images can come from the same origin, `data:` and `blob:`. The policy blocks objects and base URLs and restricts form submissions and framing to the same origin.
+A content security policy tells the browser which scripts, styles and images a page may load. If somebody manages to add a script to a page, the browser refuses to run it.
 
-Add an image origin with :rust[`content_security_policy`]:go[`ContentSecurityPolicy`]. Choose the directive for the resource the browser needs.
+The panel sends a strict policy with every page. By default, it allows:
+
+- Scripts that carry the page's nonce, and the scripts that those load. A nonce is a random value that changes with each page.
+- Stylesheets from your own domain, and `<style>` elements with the nonce. An inline `style` attribute is allowed too.
+- Images from your own domain, and `data:` and `blob:` images, which previews use.
+- Fonts from your own domain.
+- Requests to your own domain and to [Reverb](../panels/realtime.md), if you use it.
+- Forms that submit to your own domain, and frames that show your panel on it.
+
+It refuses `<object>`, `<embed>` and `<base>` elements.
+
+### Allowing another address
+
+If your images come from a CDN, the browser refuses them until you allow its address. Use the :rust[`content_security_policy`]:go[`ContentSecurityPolicy`] method:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/src/security.rs#test-and-deploy/security/csp-1]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/security/admin/panel.go#test-and-deploy/security/csp-1]{meta='title="admin/panel.go"'}
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Scripts | `ScriptSrc` | `DirectiveScriptSrc` | Adds script sources. Browsers supporting [strict dynamic](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/script-src) rely on the nonce and trusted loaders. |
-| Styles | `StyleSrc` | `DirectiveStyleSrc` | Extends `style-src` and `style-src-elem`. |
-| Images | `ImgSrc` | `DirectiveImgSrc` | Allows images from another origin. |
-| Fonts | `FontSrc` | `DirectiveFontSrc` | Allows font downloads. |
-| Connections | `ConnectSrc` | `DirectiveConnectSrc` | Allows requests and sockets. Broadcasting adds its Reverb origin. |
-| Media | `MediaSrc` | `DirectiveMediaSrc` | Allows audio and video. |
-| Embedded pages | `FrameSrc` | `DirectiveFrameSrc` | Allows the panel to embed another page. |
-| Workers | `WorkerSrc` | `DirectiveWorkerSrc` | Allows web workers. |
-| Embedding sites | `FrameAncestors` | `DirectiveFrameAncestors` | Allows another site to embed the panel. |
+Each call adds to the ones before it. You may allow addresses for these kinds of content:
 
-Halogen refuses `'unsafe-eval'`, `'unsafe-inline'`, `'unsafe-hashes'` and `*` for scripts and `'unsafe-inline'` for style elements. Read the nonce in panel middleware with :rust[`laravel::view::csp_nonce()`]:go[`vite.CSPNonce(ctx)`]. For a style created in the browser, copy the `nonce` property of `meta[property="csp-nonce"]` before inserting it.
+| To allow | Rust | Go |
+|---|---|---|
+| Images | `Directive::ImgSrc` | `DirectiveImgSrc` |
+| Fonts | `Directive::FontSrc` | `DirectiveFontSrc` |
+| Stylesheets | `Directive::StyleSrc` | `DirectiveStyleSrc` |
+| Scripts | `Directive::ScriptSrc` | `DirectiveScriptSrc` |
+| Requests from your components | `Directive::ConnectSrc` | `DirectiveConnectSrc` |
+| Audio and video | `Directive::MediaSrc` | `DirectiveMediaSrc` |
+| Pages inside a frame, such as a video player | `Directive::FrameSrc` | `DirectiveFrameSrc` |
+| Web workers | `Directive::WorkerSrc` | `DirectiveWorkerSrc` |
+| Other sites that may show your panel in a frame | `Directive::FrameAncestors` | `DirectiveFrameAncestors` |
 
-### Collect violation reports
+Most browsers ignore the address of a script. They run the scripts the panel loads, and those that these scripts load in turn. You don't need an entry for your own [components](../customization/custom-components.md).
 
-Use :rust[`content_security_policy_report_to_panel`]:go[`ContentSecurityPolicyReportToPanel`] for `POST /admin/csp-reports`. The endpoint accepts reports without a session. Treat reports as untrusted input. It limits bodies to 64 KiB and accepts 60 requests per minute per network. It logs at most 20 violations from each request.
+The panel won't start if you weaken the two strictest rules. For scripts, it refuses `*`, `'unsafe-inline'`, `'unsafe-eval'` and `'unsafe-hashes'`. For stylesheets, it refuses `'unsafe-inline'`.
+
+### Adding a script or style of your own
+
+The browser runs an inline script or style only if it carries the page's nonce. In your middleware, read it with :rust[`laravel::view::csp_nonce()`]:go[`vite.CSPNonce(ctx)`].
+
+In the browser, copy it from the page before you add a style:
+
+```js
+const style = document.createElement("style");
+style.nonce = document.querySelector('meta[property="csp-nonce"]').nonce;
+```
+
+### Seeing what was refused
+
+The browser can report each refusal to you. Use :rust[`content_security_policy_report_to_panel`]:go[`ContentSecurityPolicyReportToPanel`] to write the reports to your application's log:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/src/security.rs#test-and-deploy/security/csp-4]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/security/reports/panel.go#test-and-deploy/security/csp-4]{meta='title="admin/panel.go"'}
 
-For an external collector, use :rust[`content_security_policy_report_to`]:go[`ContentSecurityPolicyReportTo`] with its URL. The last destination wins. The browser receives both `report-uri` and `report-to`. Keep the destination under the host application’s control.
+Each line names the page, the address that was refused and where it was used. It leaves out the page's query.
 
-Use :rust[`content_security_policy_report_only`]:go[`ContentSecurityPolicyReportOnly`] to [observe violations without enforcing the policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy-Report-Only).
+The browser sends the reports to `POST /admin/csp-reports`, in the older `report-uri` format or the newer `report-to` one. Nobody has to log in for this, so the panel limits what it takes. One network may send 60 requests a minute, of 64 KB each, and the panel logs at most 20 refusals from each request.
+
+If you use a reporting service, send the reports to its address with :rust[`content_security_policy_report_to`]:go[`ContentSecurityPolicyReportTo`]:
+
+::include[../../rust/examples/shop/docs/test-and-deploy/src/security.rs#production/security/report-to]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/test-and-deploy/security/collector/panel.go#production/security/report-to]{meta='title="admin/panel.go"'}
+
+Reports go to one place, so the last of the two calls wins.
+
+### Trying a policy first
+
+If you aren't sure what your pages load, you may collect reports without refusing anything. Use :rust[`content_security_policy_report_only`]:go[`ContentSecurityPolicyReportOnly`]:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/src/security.rs#test-and-deploy/security/csp-5]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/security/rollout/panel.go#test-and-deploy/security/csp-5]{meta='title="admin/panel.go"'}
 
-Exercise custom controls and uploads. Fix missing nonces and allow only the required origins. Remove report-only mode, leave reporting on and check again under enforcement. Check any additional policy sent by your proxy too.
+Open the pages your team uses, and try your own components and uploads. Then go through the log:
+
+- Allow an address only if you recognize it and your panel needs it. Anyone can send a report, so the log may name addresses that your pages never use.
+- If your own inline script or style was refused, give it [the nonce](#adding-a-script-or-style-of-your-own).
+
+When the log stays quiet, remove the call, since the policy protects nobody until you do. You may keep the reports on to hear of later refusals.
+
+If your proxy sends a policy as well, the browser follows both. Allow the address in each of them.
+
+## Available methods
+
+These methods go on the panel, and the provider on its assistant:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Address | `content_security_policy` | `ContentSecurityPolicy` | Allow content from another address. |
+| Reports in your log | `content_security_policy_report_to_panel` | `ContentSecurityPolicyReportToPanel` | Log what the browser refused. |
+| Reports elsewhere | `content_security_policy_report_to` | `ContentSecurityPolicyReportTo` | Send the reports to a service. |
+| Trial | `content_security_policy_report_only` | `ContentSecurityPolicyReportOnly` | Report without refusing. |
+| Provider | `provider`, `provider_with` | `Provider`, `ProviderFunc` | Choose the assistant's AI provider for everyone or for each user. |
+| History | `without_history_encryption` | `WithoutHistoryEncryption` | Keep the browser's history unencrypted. |
+
+These go on a resource, a token's grant and a resource's AI access:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Whole records | `without_projection` | `WithoutProjection` | Send every column of a record. |
+| Overwriting | `without_version_check` | `WithoutVersionCheck` | Let the last save win. |
+| All tenants | `without_tenant_scope` | `WithoutTenantScope` | Don't limit a resource to the current tenant. |
+| Tenants of a token | `only_tenants` | `OnlyTenants` | Limit a token to some tenants. |
+| Fields kept from AI | `without_fields` | `WithoutFields` | Hide fields from every AI client. |

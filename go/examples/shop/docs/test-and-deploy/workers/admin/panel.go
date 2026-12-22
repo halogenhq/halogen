@@ -2,8 +2,6 @@ package admin
 
 //#region test-and-deploy/workers/files-3
 import (
-	"time"
-
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
 
@@ -28,14 +26,5 @@ func LimitUploads(panel *halogen.Panel[models.User]) {
 }
 
 //#endregion test-and-deploy/workers/files-5
-
-//#region test-and-deploy/workers/files-6
-
-// KeepReports keeps exports and failed import rows for thirty days.
-func KeepReports(panel *halogen.Panel[models.User]) {
-	panel.ExportsRetention(30 * 24 * time.Hour)
-}
-
-//#endregion test-and-deploy/workers/files-6
 
 var panels = halogen.For[models.User]()

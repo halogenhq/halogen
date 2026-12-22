@@ -48,7 +48,8 @@ mod assert_write_event {
             .await
             .assert_redirect();
         assert_write_event::<ActionRan>(&events, |event| {
-            event.resource == "orders"
+            event.actor == json!(staff.id)
+                && event.resource == "orders"
                 && event
                     .change("status")
                     .is_some_and(|change| change.new == "shipped")

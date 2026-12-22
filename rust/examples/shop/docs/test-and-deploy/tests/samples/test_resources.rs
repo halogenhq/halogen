@@ -4,6 +4,7 @@ mod authorization;
 mod exports_and_imports;
 mod forms;
 mod pages_and_widgets;
+mod relation_managers;
 mod tables;
 
 mod open_page {
@@ -95,12 +96,14 @@ mod create_save_delete_record {
             .acting_as(&admin)
             .await
             .assert_redirect_to(panel.edit_url::<CustomerResource>(mai.id));
+        assert_eq!(Customer::find_or_fail(mai.id).await?.name, "Mai Pham Thi");
 
         panel
             .call_action::<CustomerResource, DeleteAction>(mai.id, ())
             .acting_as(&admin)
             .await
             .assert_redirect_to(panel.index_url::<CustomerResource>());
+        assert!(Customer::find(mai.id).await?.is_none());
         Ok(())
     }
     //#endregion test-and-deploy/test-resources/3

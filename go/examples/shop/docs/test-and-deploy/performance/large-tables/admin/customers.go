@@ -8,24 +8,16 @@ import (
 	"shop/models"
 )
 
-//#region test-and-deploy/performance/large-tables-2
-
 // CappedCustomers counts 10,000 customers at most.
 func CappedCustomers(c *models.Customer) *table.Table {
 	return table.New(table.NewTextColumn(&c.Name)).CountLimit(10_000)
 }
-
-//#endregion test-and-deploy/performance/large-tables-2
-
-//#region test-and-deploy/performance/large-tables-4
 
 // CustomersByEmail finds any part of an email through a trigram index.
 func CustomersByEmail(c *models.Customer) *table.Table {
 	return table.New(table.NewTextColumn(&c.Email).Searchable()).
 		SearchMode(schema.SearchModeTrigram)
 }
-
-//#endregion test-and-deploy/performance/large-tables-4
 
 //#region test-and-deploy/performance/large-tables-5
 

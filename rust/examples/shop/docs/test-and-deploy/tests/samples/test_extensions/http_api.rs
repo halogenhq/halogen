@@ -76,12 +76,11 @@ async fn only_a_valid_write_with_the_current_tag_changes_the_order(
         .await;
     stale.assert_precondition_failed();
     assert_eq!(stale.json()["record"]["notes"], "Leave at the door");
-    //#endregion test-and-deploy/test-extensions/http-api-2
 
-    assert_eq!(
-        Order::find_or_fail(order.id).await?.notes.as_deref(),
-        Some("Leave at the door")
-    );
+    let stored = Order::find_or_fail(order.id).await?;
+    assert_eq!(stored.notes.as_deref(), Some("Leave at the door"));
+    assert_eq!(stored.shipping_country, order.shipping_country);
+    //#endregion test-and-deploy/test-extensions/http-api-2
     Ok(())
 }
 

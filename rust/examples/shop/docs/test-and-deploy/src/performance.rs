@@ -2,27 +2,19 @@
 
 pub mod count_large_lists_limit {
     //#region test-and-deploy/performance/1
-    use halogen::form::{Form, TextInput};
     use halogen::table::{SearchMode, SortDirection, Table, TextColumn};
 
-    use crate::models::{Order, OrderPolicy};
+    use crate::models::Order;
 
-    #[halogen::resource(model = Order, policy = OrderPolicy)]
-    impl halogen::ResourceHooks for OrderResource {
-        fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required(),))
-        }
-
-        fn table(table: Table<Order>) -> Table<Order> {
-            table
-                .columns((
-                    TextColumn::new(Order::number).searchable(),
-                    TextColumn::new(Order::placed_at).date_time().sortable(),
-                ))
-                .default_sort(Order::placed_at, SortDirection::Desc)
-                .count_limit(10_000)
-                .search_mode(SearchMode::Trigram)
-        }
+    fn table(table: Table<Order>) -> Table<Order> {
+        table
+            .columns((
+                TextColumn::new(Order::number).searchable(),
+                TextColumn::new(Order::placed_at).date_time().sortable(),
+            ))
+            .default_sort(Order::placed_at, SortDirection::Desc)
+            .count_limit(10_000)
+            .search_mode(SearchMode::Trigram)
     }
     //#endregion test-and-deploy/performance/1
 }
@@ -58,42 +50,6 @@ pub mod load_widgets_page_cache {
     //#endregion test-and-deploy/performance/2
 }
 
-pub mod counts_pagination {
-    //#region test-and-deploy/performance/performance-1
-    use halogen::form::{Form, TextInput};
-    use halogen::table::{Table, TextColumn};
-
-    use crate::models::{Customer, CustomerPolicy};
-
-    #[halogen::resource(
-        model = Customer,
-        policy = CustomerPolicy,
-        record_title_attribute = Customer::name
-    )]
-    impl halogen::ResourceHooks for CustomerResource {
-        fn form(form: Form<Customer>) -> Form<Customer> {
-            form.components((TextInput::new(Customer::name).required().max_length(255),))
-        }
-
-        fn table(table: Table<Customer>) -> Table<Customer> {
-            table
-                .columns((TextColumn::new(Customer::name).searchable().sortable(),))
-                .count_limit(10_000)
-        }
-    }
-    //#endregion test-and-deploy/performance/performance-1
-}
-
-pub mod stop_count_early {
-    use crate::models::*;
-    use halogen::table::*;
-    fn table(table: Table<Customer>) -> Table<Customer> {
-        //#region test-and-deploy/performance/large-tables-2
-        table.count_limit(10_000)
-        //#endregion test-and-deploy/performance/large-tables-2
-    }
-}
-
 pub mod page_keyset {
     use crate::models::*;
     use halogen::table::*;
@@ -106,29 +62,31 @@ pub mod page_keyset {
     }
 }
 
-pub mod search_through_index {
-    use crate::models::*;
-    use halogen::table::*;
-    fn table(table: Table<Customer>) -> Table<Customer> {
-        //#region test-and-deploy/performance/large-tables-4
-        table
-            .columns((TextColumn::new(Customer::email).searchable(),))
-            .search_mode(SearchMode::Trigram)
-        //#endregion test-and-deploy/performance/large-tables-4
-    }
-}
-
 pub mod show_list_records {
-    use crate::models::*;
-    use halogen::table::*;
-    fn table(table: Table<Customer>) -> Table<Customer> {
-        //#region test-and-deploy/performance/large-tables-5
-        table
-            .columns((TextColumn::new(Customer::email).searchable(),))
-            .count_limit(10_000)
-            .lazy_loaded()
-        //#endregion test-and-deploy/performance/large-tables-5
+    //#region test-and-deploy/performance/large-tables-5
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Customer, CustomerPolicy};
+
+    #[halogen::resource(model = Customer, policy = CustomerPolicy)]
+    impl halogen::ResourceHooks for CustomerResource {
+        fn form(form: Form<Customer>) -> Form<Customer> {
+            form.components((
+                TextInput::new(Customer::name).required().max_length(255),
+                TextInput::new(Customer::email).email().required().unique(),
+                TextInput::new(Customer::country).required().max_length(100),
+            ))
+        }
+
+        fn table(table: Table<Customer>) -> Table<Customer> {
+            table
+                .columns((TextColumn::new(Customer::email).searchable(),))
+                .count_limit(10_000)
+                .lazy_loaded()
+        }
     }
+    //#endregion test-and-deploy/performance/large-tables-5
 }
 
 pub mod panel_on_the_server {

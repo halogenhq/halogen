@@ -1,113 +1,200 @@
 ---
 title: Performance
-description: Find slow queries, bound list work and decide whether rendering the first document on the server helps your users.
+description: Find what makes a page slow, keep large tables fast and show the first page sooner.
 type: how-to
 related:
-  - test-and-deploy/doctor
-  - tables/search
+  - production/health-checks
+  - tables/sorting-and-pagination
+  - tables/searching
   - tables/relationship-columns
-  - widgets
-  - resources/exports
+  - widgets/index
 ---
 
-Time the first visit and a change of filter separately. Compare the request trace, SQL plans, response bytes and time until someone can type. Use the same role, tenant and data size for both runs.
+## Introduction
 
-Shop lists recent orders first. Separate the cost of sorting them from counting matches and searching order numbers.
+A panel is fast by default for thousands of records. As your tables grow, a few parts of a list become slow, most often the count, the search and the order.
+
+This list of orders covers all three. It stops counting at 10,000, and the latest orders come first. On PostgreSQL, it also searches through an index:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/src/performance.rs#test-and-deploy/performance/1]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/performance/admin/orders.go#test-and-deploy/performance/1]{meta='title="admin/orders.go"'}
 
-## Where the time goes
+The sections below explain each part, and the indexes your database needs for them.
 
-Use [request spans](doctor.md#observability) to separate policy checks, validation, queries and writes. If query counts grow with the page size, look for a relationship or an authorization check that reads once per record. Check :rust[`navigation_with`, `view_any`]:go[`NavigationFunc`, `ViewAny`] and badges even when the list query is fast.
+## Finding what is slow [#where-the-time-goes]
 
-Limit a broad customer count. Time the count and the first page independently. Include [tab badges](../tables/saved-views.md#tabs) and summaries over all matches.
+Measure before you change anything. Use a copy of your real data, and log in as somebody who sees most of it. Look at the first visit to a page and at a change of filter separately, since they do different work.
 
-::include[../../rust/examples/shop/docs/test-and-deploy/src/performance.rs#test-and-deploy/performance/performance-1]{meta='title="src/admin/resources/customers.rs"'}
+To see where a request spends its time, turn on [tracing](health-checks.md#observability). It shows the permission checks, the queries and the writes apart from each other. If a page runs more queries when it shows more rows, look for:
 
-::include[../../go/examples/shop/docs/test-and-deploy/performance/performance/admin/customers.go#test-and-deploy/performance/performance-1]{meta='title="admin/customers.go"'}
+- A policy that reads the database for each record.
+- A column or a value of your own that loads a related record for each row.
+- A [navigation badge](../panels/navigation.md) that counts records on every page.
 
-Keep record projection enabled. Use partial reloads for changing data. Avoid preloading a large relationship select. Compare response sizes with and without the field's choices.
+Also look at the size of the response in your browser. A select that loads all its options with the page makes every visit heavier.
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Choice list | `preload`, `options_limit` | `Preload`, `OptionsLimit` | Loads options up front or limits results. |
-| Single column | `lazy` | `Lazy` | Defers an expensive [column](../tables/relationship-columns.md#lazy). |
-| Widget | `eager`, `cache` | `Eager`, `Cache` | Includes data immediately or reuses a result. |
-| Selection | `max_selectable_records` | `MaxSelectableRecords` | Bounds a selection. |
-| Export | `max_rows`, `queued` | `MaxRows`, `Queued` | Limits the export or hands work to [workers](workers.md). |
+You may compare your numbers with [the benchmark of our demo application](https://github.com/halogenhq/halogen/actions/workflows/bench.yml), which runs every week.
 
-Load a headline figure eagerly if it's cheap. For weekly revenue, serve cached data for ten minutes, then refresh in the background until the hour ends.
+## Speeding up large tables [#large-tables]
 
-::include[../../rust/examples/shop/docs/test-and-deploy/src/performance.rs#test-and-deploy/performance/2]{meta='title="src/admin/dashboard.rs"'}
+### Adding indexes
 
-::include[../../go/examples/shop/docs/test-and-deploy/performance/admin/dashboard.go#test-and-deploy/performance/2]{meta='title="admin/dashboard.go"'}
-
-Hashed chunks and fonts can stay cached for a year. Fixed filenames need the matching version query for immutable caching. At the proxy, preserve `ETag` and `Vary: Accept-Encoding` for assets. Check `Content-Encoding` in the browser. Keep authenticated documents and Inertia responses out of shared caches.
-
-Compare your measurements with [The Forge's benchmark reports](https://github.com/halogenhq/halogen/actions/workflows/bench.yml). Check the plan with your own distribution of statuses and dates.
-
-## Large tables
-
-Compare the plans for all orders and a single status tab. Shop indexes `placed_at` for the first and puts `status` before `placed_at` for the second. Include the tenant or parent first when every query constrains it.
+An index lets the database find rows without reading the whole table. Add one for the order of your list, and one for each filter your team uses with that order. Shop does this for its orders:
 
 ::include[../../rust/examples/shop/database/migrations/0001_01_01_000006_create_orders_table.rs#test-and-deploy/performance/large-tables-1]{meta='title="database/migrations/0001_01_01_000006_create_orders_table.rs"'}
 
 ::include[../../go/examples/shop/database/migrations/migrations.go#test-and-deploy/performance/large-tables-1]{meta='title="database/migrations/migrations.go"'}
 
-### Bound the count
+The index on `placed_at` serves the whole list. The one on `status` and then `placed_at` serves a tab such as **Pending**.
 
-On numbered pages, :rust[`count_limit`]:go[`CountLimit`] stops after one match beyond the limit. At 10,001 matches the footer reports a lower bound and drops the last-page link. The cap also applies to tab badges.
+Halogen always sorts by the record's key last, so that records with equal values keep one order. For a large table, end the index of your default order with the key as well, such as `(placed_at, id)`. If the list belongs to one tenant or one parent record, put that column first, as in `(store_id, placed_at, id)`.
 
-::include[../../rust/examples/shop/docs/test-and-deploy/src/performance.rs#test-and-deploy/performance/large-tables-2]
+The [health checks](health-checks.md) tell you when a column your list sorts by has no index.
 
-::include[../../go/examples/shop/docs/test-and-deploy/performance/large-tables/admin/customers.go#test-and-deploy/performance/large-tables-2]{meta='title="admin/customers.go"'}
+### Counting less
 
-Use :rust[`simple_paginate`]:go[`SimplePaginate`] and omit the badges to skip counting. Deep offsets still skip earlier rows. For long histories, resume from a cursor. Index the sort columns and tie-breaker. Choose [non-null sort and group values](../tables/search.md#keep-a-cursor-stable).
+To show the last page, the database counts every record that matches. If your team doesn't need an exact total, stop the count early with :rust[`count_limit`]:go[`CountLimit`], as in the first example. A longer list then shows `10,000+` and has no last page, while a shorter one keeps its exact total. The counts on your tabs stop there too.
 
-::include[../../rust/examples/shop/docs/test-and-deploy/src/performance.rs#test-and-deploy/performance/large-tables-3]
+You may also [leave out the count](../tables/sorting-and-pagination.md#skipping-the-count) with :rust[`simple_paginate`]:go[`SimplePaginate`]. The list then has no total at all. You can't combine it with a count limit.
+
+### Reading far into a list
+
+With page numbers, the database reads past every earlier record to reach a page. If your team goes hundreds of pages deep, continue from the last record instead:
+
+::include[../../rust/examples/shop/docs/test-and-deploy/src/performance.rs#test-and-deploy/performance/large-tables-3]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/performance/large-tables/admin/orders.go#test-and-deploy/performance/large-tables-3]{meta='title="admin/orders.go"'}
 
-### Match the search index to the query
+The list has no total or page numbers then. This works only with [columns that can't be empty](../tables/sorting-and-pagination.md#keep-a-cursor-stable).
 
-Use :rust[`search_mode`]:go[`SearchMode`] with a PostgreSQL [trigram index](../tables/search.md#trigram) for part of an email address. Index the expression the query compares.
+### Searching through an index
 
-::include[../../rust/examples/shop/docs/test-and-deploy/src/performance.rs#test-and-deploy/performance/large-tables-4]
+By default, a search reads every row. The :rust[`search_mode`]:go[`SearchMode`] method chooses a search that can use an index:
 
-::include[../../go/examples/shop/docs/test-and-deploy/performance/large-tables/admin/customers.go#test-and-deploy/performance/large-tables-4]{meta='title="admin/customers.go"'}
+- [Trigram](../tables/searching.md#trigram) finds part of a number or an email address. It needs PostgreSQL with the `pg_trgm` and `unaccent` extensions, and an index on each column. On other databases, it searches like the default mode.
+- [Full text](../tables/searching.md#fulltext) finds words, on every database. It needs one index over the columns you search. On SQLite, this is an FTS5 table.
 
-For words, use [full-text search](../tables/search.md#fulltext). A stored PostgreSQL vector avoids parsing descriptions again for ranking. For an external index, use [engine search](../tables/search.md#engine).
+Create the index in a migration, as the page on searching shows. Without it, the mode alone makes nothing faster. A user who may not see a searched column also gets the default mode in a full-text search.
 
-### Show the list before its records
+If you run a search engine, [your table may use it](../tables/searching.md#engine) instead.
 
-Use :rust[`lazy_loaded`]:go[`LazyLoaded`] to show filters while a partial reload fetches rows. Infinite lists and relation managers reject this option.
+### Showing the page before its records
 
-::include[../../rust/examples/shop/docs/test-and-deploy/src/performance.rs#test-and-deploy/performance/large-tables-5]
+If a query stays slow, you may show the page first and load the records after it. This doesn't make the query faster, but your team sees the filters and the title at once:
+
+::include[../../rust/examples/shop/docs/test-and-deploy/src/performance.rs#test-and-deploy/performance/large-tables-5]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/performance/large-tables/admin/customers.go#test-and-deploy/performance/large-tables-5]{meta='title="admin/customers.go"'}
 
-Check that the first response omits `records` to prove deferral. The load helper alone also accepts a table whose rows arrived immediately.
+You can't combine this with infinite scroll, or use it in a relation manager, which already loads its records when its tab opens.
+
+A test may check both steps. Check first that the page has no records, because :rust[`load_table`]:go[`LoadTable`] also accepts a page that already has them:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/performance.rs#test-and-deploy/performance/large-tables-8]{meta='title="tests/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/performance/large-tables/tests/customers_test.go#test-and-deploy/performance/large-tables-8]{meta='title="tests/customers_test.go"'}
 
-## Server rendering
+## Loading less with each page
 
-Server rendering is off by default. It can show rows sooner on a full page load. The browser still needs the bundle for interaction. Visits inside the panel still use JSON. Measure the extra document size and Node process memory alongside first paint.
+These settings also make a page lighter. Each link leads to the page that explains one:
+
+- An expensive column may [load after the rest](../tables/relationship-columns.md#lazy) using :rust[`lazy`]:go[`Lazy`].
+- A relationship select loads 50 options at a time, [as your team searches](../forms/relationship-select.md#loading-the-options). Change this number with :rust[`options_limit`]:go[`OptionsLimit`]. If you call :rust[`preload`]:go[`Preload`], they come with the page.
+- A bulk action runs on 1,000 records at most. You may [lower this](../tables/sorting-and-pagination.md#limiting-bulk-selection) with :rust[`max_selectable_records`]:go[`MaxSelectableRecords`].
+- An [export](../resources/exporting.md#exporting-in-the-background) above 50,000 rows runs on the queue, if the panel has database notifications. Without them, your team has to narrow the list. Change the limit with :rust[`max_rows`]:go[`MaxRows`], or queue every export with :rust[`queued`]:go[`Queued`].
+
+A page receives only the values it shows, the record's key and its title. If you turn this off with :rust[the `without_projection` option of `#[halogen::resource]`]:go[`WithoutProjection`], each page [sends whole records](security.md#sending-whole-records).
+
+## Keeping the results of a widget
+
+A dashboard adds up its numbers each time somebody opens it. You may keep a [widget's](../widgets/index.md) result in the cache for a while:
+
+::include[../../rust/examples/shop/docs/test-and-deploy/src/performance.rs#test-and-deploy/performance/2]{meta='title="src/admin/dashboard.rs"'}
+
+::include[../../go/examples/shop/docs/test-and-deploy/performance/admin/dashboard.go#test-and-deploy/performance/2]{meta='title="admin/dashboard.go"'}
+
+The revenue stays as it is for ten minutes. For the rest of the hour, the old result still shows at once while a fresh one is prepared. Each user has a result of their own.
+
+Widgets load after the page by default. The overview is quick to read, so :rust[`eager`]:go[`Eager`] sends it with the page.
+
+## Caching the panel's files
+
+Browsers keep the panel's scripts and fonts for a year. This applies to a file whose address changes with its content, through its name or an `id` at the end. For any other file, the browser asks each time whether it has changed.
+
+If a proxy stands in front of your application, let the `ETag` and `Vary` headers through. It should also leave the compression as it is.
+
+:::warning
+Never let a proxy or a CDN cache the panel's pages. They hold one user's data, and the next visitor would see it.
+:::
+
+## Rendering on the server [#server-rendering]
+
+By default, the browser draws the panel after its scripts arrive. You may draw the first page on the server instead, so that your team sees it sooner:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/src/performance.rs#test-and-deploy/performance/server-rendering-panel]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/performance/server-rendering/admin/panel.go#test-and-deploy/performance/server-rendering-panel]{meta='title="admin/panel.go"'}
 
-Choose a renderer with `ssr.js` and set `INERTIA_SSR=true`. After building your frontend, run the release binary's `halogen:ssr` command before starting the application. Supervise the generated entry on each host with Node 26 or later.
+This needs Node 26 or later beside your application. First, turn it on in the environment:
 
-```sh
-node bootstrap/ssr/app.js
+```ini
+INERTIA_SSR=true
 ```
 
-Keep the process private. It receives each user's props. Check `GET /health` on `127.0.0.1:13714`. :go[Set `INERTIA_SSR_URL` for a separate private endpoint.]
+With each release, write the script that Node runs, and restart Node:
 
-If your application supplies `app.js`, keep that output name and route `Halogen/` components to `halogen.render(page)` from the adjacent `halogen.js`. Use Vite’s `output.entryFileNames` to keep `app.js`. The command preserves your entry. Account pages, errors and custom pages still render in the browser. Restart Node after each build so `halogen.json` matches the assets and catalogs. If rendering fails, the browser draws the page. Check the process log and [doctor](doctor.md).
+:::rust
+```sh
+./halogen-shop halogen:ssr
+node bootstrap/ssr/app.js
+```
+:::
+
+:::go
+```sh
+./shop halogen:ssr
+node bootstrap/ssr/app.js
+```
+:::
+
+Keep Node running with your process manager. It listens on `127.0.0.1:13714`, and `GET /health` tells you whether it is up. :go[If it runs somewhere else, set its address in `INERTIA_SSR_URL`.]
+
+:::warning
+Never open this port to the internet. Node receives everything your users see.
+:::
+
+Only the first page of a visit is drawn this way. The dashboard, your [pages with a form](../panels/custom-pages.md), the pages of a resource and the activity log all support it. The browser still draws the login, the error pages, the pages you wrote as components and every custom component. If Node doesn't answer, the browser draws the whole page.
+
+If your application already renders pages of its own, the command keeps your `app.js`. In it, pass each page whose name starts with `Halogen/` to `halogen.render(page)` from the `halogen.js` beside it. In Vite, use `output.entryFileNames` to keep the name `app.js`.
+
+All panels that use this must share one renderer. The one for React supports it. If you wrote your own, its files must include `ssr.js`, or the panel won't start.
+
+## Available methods
+
+These methods go on a table:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Count | `count_limit`, `simple_paginate` | `CountLimit`, `SimplePaginate` | Stop counting at a limit, or don't count. |
+| Deep pages | `cursor_paginate` | `CursorPaginate` | Continue from the last record shown. |
+| Search | `search_mode` | `SearchMode` | Choose a search that uses an index. |
+| Loading | `lazy_loaded` | `LazyLoaded` | Show the page before its records. |
+| Selection | `max_selectable_records` | `MaxSelectableRecords` | Limit how many records a bulk action runs on. |
+
+This one goes on a column, and the next two on a widget:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Column | `lazy` | `Lazy` | Load an expensive column after the rest. |
+| Cache | `cache` | `Cache` | Keep a widget's result for a while. |
+| First page | `eager` | `Eager` | Send a widget with the page. |
+
+These go on a select, an export, a resource and the panel:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Options | `options_limit`, `preload` | `OptionsLimit`, `Preload` | Choose how many options load, or send them with the page. |
+| Export | `max_rows`, `queued` | `MaxRows`, `Queued` | Choose when an export runs on the queue. |
+| Whole records | `without_projection` | `WithoutProjection` | Send every column of a record. |
+| Server rendering | `ssr` | `SSR` | Draw the first page on the server. |

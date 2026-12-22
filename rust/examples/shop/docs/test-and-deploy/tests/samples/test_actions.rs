@@ -2,6 +2,7 @@
 
 mod accounts;
 mod events_and_notifications;
+mod product_actions;
 mod tenancy;
 
 mod run_record_action {
@@ -115,6 +116,10 @@ mod run_bulk_action {
         assert_eq!(
             Order::find_or_fail(pending.id).await?.status,
             OrderStatus::Shipped
+        );
+        assert_eq!(
+            Order::find_or_fail(delivered.id).await?.status,
+            OrderStatus::Delivered
         );
         Ok(())
     }
