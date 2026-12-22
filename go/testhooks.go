@@ -29,7 +29,10 @@ func init() {
 			Attributes: func(ctx context.Context, record any) (schema.ResourceRecord, error) {
 				return resource.attributes(ctx, pageReader, record)
 			},
-			IsSimple:           resource.isSimple,
+			IsSimple: resource.isSimple,
+			Pages: func() testhook.Pages {
+				return testhook.Pages{Create: !resource.pages.withoutCreate, View: !resource.pages.withoutView, Edit: resource.hasEditPage()}
+			},
 			Parent:             func() (string, bool) { labels, ok := resource.parentLabels(); return labels.Slug, ok },
 			RouteKey:           resource.routeKeyOf,
 			RecordKey:          resource.recordKeyOf,

@@ -112,6 +112,10 @@ impl<U: PanelUser> ResourceAuthorization<U> for DeclaredResource<'_, U> {
         Box::pin(async move { Ok(self.parts.facts.creates && self.policy()?.create(user).await?.allowed()) })
     }
 
+    fn creates_records(&self) -> bool {
+        self.parts.facts.creates
+    }
+
     fn has_create_page(&self) -> bool {
         self.parts.facts.has_create_page
     }

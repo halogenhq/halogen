@@ -1078,6 +1078,12 @@ pub trait ResourceAuthorization<U>: Send + Sync + Sealed {
     /// Whether the policy's `create` lets `user` create a record.
     fn can_create<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
 
+    /// Whether the resource creates records, on a page or in its list's modal. One that leaves that out
+    /// with `without_create_page` answers a create with a `404`.
+    fn creates_records(&self) -> bool {
+        true
+    }
+
     /// Whether the resource has a create page, whose URL is a `404` without one. Every resource has
     /// one but a simple resource, which creates in its list's modal, a registration whose
     /// [`ResourceConfiguration`](crate::ResourceConfiguration) creates no records, and one that leaves
@@ -1087,7 +1093,8 @@ pub trait ResourceAuthorization<U>: Send + Sync + Sealed {
     }
 
     /// Whether the resource has a View page, whose URL is a `404` without one. Every resource has one
-    /// but one that leaves it out with `without_view_page`. The HTTP API and the MCP server read a record without it, as the policy lets them.
+    /// but one that leaves it out with `without_view_page`. The HTTP API and the MCP server read a record
+    /// without it, as the policy lets them.
     fn has_view_page(&self) -> bool {
         true
     }
