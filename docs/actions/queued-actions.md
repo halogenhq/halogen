@@ -90,6 +90,8 @@ This counts runs that are waiting as well as running. Each panel and each [tenan
 
 Some time may pass between the click and the job. Halogen checks access and the input before it queues anything, then checks again inside the job. If the user has left the team or an order has moved out of their reach, that work doesn't happen.
 
+The input waits in your queue as plain text, and stays there if the job fails. Don't ask for a password or another secret in a queued action.
+
 A job on a selection checks each record. If the user may no longer use the panel or the tenant at all, the job stops. The same happens in two other cases:
 
 - The action is on a page, and the user may no longer open that page.
