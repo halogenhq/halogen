@@ -1092,6 +1092,45 @@ describe('pages and selection', () => {
         expect(within(bar).getByText('39 of 40 posts selected')).not.toBeNull();
     });
 
+    it('asks to type the count before a permanent delete of every matching record, and of no fewer', async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        const destroy = {
+            type: 'action',
+            name: 'delete',
+            label: 'Delete',
+            isBuiltin: true,
+            requiresConfirmation: true,
+            color: 'danger',
+        };
+        const table = renderTable(
+            undefined,
+            { maxSelectableRecords: 5000, toolbarActions: [destroy] } as unknown as Partial<Resource['table']>,
+            { records: { ...records, total: 1204, last_page: 121 } as unknown as Records },
+        );
+        const confirm = async () => {
+            fireEvent.click(await screen.findByRole('button', { name: t('table.selection.delete') }));
+            return within(await screen.findByRole('alertdialog'));
+        };
+        fireEvent.click(within(table).getAllByRole('checkbox')[0]);
+        const few = await confirm();
+        expect(few.queryByRole('textbox')).toBeNull();
+        expect(few.getByRole('button', { name: 'Delete 2 posts' })).toHaveProperty('disabled', false);
+        fireEvent.click(few.getByRole('button', { name: 'Cancel' }));
+        await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+
+        fireEvent.click(await screen.findByRole('button', { name: 'Select all 1204 posts' }));
+        const all = await confirm();
+        const input = all.getByRole('textbox', { name: 'Type 1,204 to confirm' });
+        const submit = all.getByRole('button', { name: 'Delete 1204 posts' });
+        expect(submit).toHaveProperty('disabled', true);
+        fireEvent.submit(input);
+        expect(post).not.toHaveBeenCalled();
+        fireEvent.change(input, { target: { value: '1,204' } });
+        expect(submit).toHaveProperty('disabled', false);
+        fireEvent.submit(input);
+        expect(post).toHaveBeenCalledOnce();
+    });
+
     it('lets the viewer pause the polling, which the browser keeps', async () => {
         renderTable(undefined, { pollingInterval: 30_000, pollingToggle: true });
         const pause = await screen.findByRole('button', { name: t('table.polling.pause') });

@@ -1,5 +1,6 @@
 import { colorClass } from '@halogenhq/core';
 import { postRun } from '@halogenhq/core/action-run';
+import { isTypedCount } from '@halogenhq/core/table';
 import { useId, useRef, useState } from 'react';
 import { succeeded, type ModalProps } from '@/components/actions/action-modal';
 import {
@@ -21,7 +22,10 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { Field, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/cn';
+import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { modalWidth } from '@/lib/modal-width';
 import { toast } from '@/lib/toast';
@@ -31,13 +35,18 @@ import { toast } from '@/lib/toast';
 export function ConfirmationModal(props: ModalProps) {
     const { action, url, slug, options, loaded, open, onOpenChange, finalFocus, onClosed } = props;
     const t = useTranslator();
+    const locale = useFormattingLocale();
     const [processing, setProcessing] = useState(false);
     const heading = useRef<HTMLHeadingElement>(null);
     const headingId = useId();
+    const typedId = useId();
     const submit = useRef<HTMLButtonElement>(null);
     const text = modalText(action, options, t, loaded.modal);
     const alignment = alignmentOf(action);
     const danger = action.color === 'danger';
+    const { countToType } = options;
+    const [typed, setTyped] = useState('');
+    const isCounted = countToType === undefined || isTypedCount(typed, countToType, locale);
     const run = () =>
         options.optimistic
             ? optimistically(props, t)
@@ -51,7 +60,11 @@ export function ConfirmationModal(props: ModalProps) {
         <AlertDialog
             open={open}
             onOpenChange={(next) => !processing && onOpenChange(next)}
-            onOpenChangeComplete={(next) => !next && onClosed()}
+            onOpenChangeComplete={(next) => {
+                if (next) return;
+                setTyped('');
+                onClosed();
+            }}
         >
             <AlertDialogContent
                 data-halogen-modal=""
@@ -71,6 +84,30 @@ export function ConfirmationModal(props: ModalProps) {
                         loaded.loading && <DescriptionSkeleton />
                     )}
                 </AlertDialogHeader>
+                {countToType !== undefined && (
+                    <form
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            if (isCounted && !processing) run();
+                        }}
+                    >
+                        <Field>
+                            <FieldLabel htmlFor={typedId}>
+                                {t('table.bulk_delete.type_count', {
+                                    number: new Intl.NumberFormat(locale).format(countToType),
+                                })}
+                            </FieldLabel>
+                            <Input
+                                id={typedId}
+                                className="h-control"
+                                inputMode="numeric"
+                                autoComplete="off"
+                                value={typed}
+                                onChange={(event) => setTyped(event.target.value)}
+                            />
+                        </Field>
+                    </form>
+                )}
                 <AlertDialogFooter className={alignment.footer}>
                     <AlertDialogCancel disabled={processing} className={cn('h-control', controlSurface)}>
                         {t('actions.cancel')}
@@ -78,7 +115,7 @@ export function ConfirmationModal(props: ModalProps) {
                     <AlertDialogAction
                         ref={submit}
                         className={cn('relative h-control', colorClass(action.color ?? 'primary', 'solid'))}
-                        disabled={processing || loaded.loading}
+                        disabled={processing || loaded.loading || !isCounted}
                         aria-busy={processing || loaded.loading || undefined}
                         onClick={run}
                     >

@@ -1094,6 +1094,7 @@
     "table.live.refresh": "Refresh",
     "table.bulk_delete.heading": "Delete :records?",
     "table.bulk_delete.description": "The selected :label will be permanently deleted. Any you aren't allowed to delete are skipped.",
+    "table.bulk_delete.type_count": "Type :number to confirm",
     "table.bulk_delete.submit": "Delete :records",
 
     "bulk_actions.too_many": "Select at most :max records at once.",

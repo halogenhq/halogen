@@ -21,6 +21,9 @@ export type RunOptions = {
     heading?: string;
     description?: string;
     submit?: string;
+    // The records that the confirmation asks the user to count before it runs, as a permanent delete of every matching
+    // record does.
+    countToType?: number;
     // The title of the record the action runs on, which a modal without a heading of its own names.
     record?: string;
     // The record's version as the page showed it, which the run of an action that requires one sends back.
