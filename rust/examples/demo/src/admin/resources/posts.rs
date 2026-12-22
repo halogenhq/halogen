@@ -11,7 +11,7 @@ use halogen::export::{ExportAction, ExportColumn};
 use halogen::form::{
     AspectRatio, Checkbox, DatePicker, DateTimePicker, Derive, FileUpload, Flex, Form, FormActions, FormData, Grid,
     Group, Hidden, ImageDimensions, Operation, Radio, RichEditor, RichEditorNode, RichEditorTool, Section, Select,
-    Slot, Text, TextInput, Textarea, Toggle, ToggleButtons, ToolbarButtonGroup, ToolbarItem, field,
+    Slot, Text, TextInput, Textarea, ToggleButtons, ToolbarButtonGroup, ToolbarItem, field,
 };
 use halogen::i18n::Label;
 use halogen::import::{ImportAction, ImportColumn};
@@ -443,11 +443,7 @@ impl halogen::ResourceHooks for PostResource {
                         .collapsible()
                         .header_actions(FormActions::new().add::<PublishNow>())
                         .schema((
-                            Toggle::new(Post::published)
-                                .on_icon(Icon::Eye)
-                                .off_icon(Icon::EyeOff)
-                                .on_color(Color::Success)
-                                .editable_for(ability!(PostPolicy::publish_posts)),
+                            Checkbox::new(Post::published).editable_for(ability!(PostPolicy::publish_posts)),
                             DateTimePicker::new(Post::published_at)
                                 .min_date(Self::FOUNDED_ON)
                                 .visible_when(field(Post::published).is_true())
@@ -458,10 +454,7 @@ impl halogen::ResourceHooks for PostResource {
                                 .descriptions(Visibility::descriptions())
                                 .default(Visibility::Public)
                                 .inline(),
-                            Radio::new(Post::comments_enabled)
-                                .boolean()
-                                .default(true)
-                                .label("Comments"),
+                            Checkbox::new(Post::comments_enabled).default(true).label("Comments"),
                             Checkbox::new(Post::featured)
                                 .helper_text("Pin the post to the top of the home page.")
                                 .visible_for(ability!(PostPolicy::feature)),

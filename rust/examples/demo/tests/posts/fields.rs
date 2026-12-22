@@ -278,22 +278,16 @@ async fn the_stage_is_one_of_the_workflows(app: Application) -> laravel::Result<
 }
 
 #[laravel::test]
-async fn the_published_toggle_writes_booleans_and_refuses_anything_else(app: Application) -> laravel::Result<()> {
+async fn the_published_checkbox_writes_booleans_and_refuses_anything_else(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
 
     let page = create_page(&app, &editor).await;
     let published = page.form_field(Post::published);
-    assert_eq!(published["component"], "Toggle");
+    assert_eq!(published["component"], "Checkbox");
     assert_eq!(published["label"], "Published");
     assert_eq!(published["required"], false);
     assert_eq!(published["default"], false);
-    assert_eq!(
-        (&published["onIcon"], &published["offIcon"]),
-        (&json!("eye"), &json!("eye-off"))
-    );
-    assert_eq!(published["onColor"], "success");
-    assert!(published.get("inline").is_none());
 
     app.halogen()
         .tenant(&forge)
@@ -665,20 +659,15 @@ async fn the_visibility_is_one_of_three_described_choices(app: Application) -> l
 }
 
 #[laravel::test]
-async fn comments_are_switched_on_or_off_with_a_boolean_radio(app: Application) -> laravel::Result<()> {
+async fn comments_are_open_or_closed_with_a_checkbox(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let author = staff(Role::Author).await?;
 
     let page = create_page(&app, &author).await;
     let comments = page.form_field(Post::comments_enabled);
-    assert_eq!(comments["component"], "Radio");
+    assert_eq!(comments["component"], "Checkbox");
     assert_eq!(comments["label"], "Comments");
-    assert_eq!(comments["boolean"], true);
     assert_eq!(comments["default"], true);
-    assert!(
-        comments.get("options").is_none(),
-        "the renderer labels `true` and `false` in the page's locale"
-    );
 
     app.halogen()
         .tenant(&forge)

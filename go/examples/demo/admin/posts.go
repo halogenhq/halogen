@@ -234,10 +234,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 							Collapsible().
 							HeaderActions(action.NewFormAction(PublishNow{})).
 							Schema(
-								form.NewToggle(&p.Published).
-									OnIcon(schema.IconEye).
-									OffIcon(schema.IconEyeOff).
-									OnColor(schema.ColorSuccess).
+								form.NewCheckbox(&p.Published).
 									EditableFor(policies.PublishPosts),
 								form.NewDateTimePicker(&p.PublishedAt).
 									MinDate(date.Date{Year: 2019, Month: time.April, Day: 1}).
@@ -249,7 +246,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 									Descriptions(visibilityDescriptions()).
 									Default(models.VisibilityPublic).
 									Inline(),
-								form.NewRadio(&p.CommentsEnabled).Boolean().Default(true).Label("Comments"),
+								form.NewCheckbox(&p.CommentsEnabled).Default(true).Label("Comments"),
 								form.NewCheckbox(&p.Featured).
 									HelperText("Pin the post to the top of the home page.").
 									VisibleFor(policies.FeaturePosts),
