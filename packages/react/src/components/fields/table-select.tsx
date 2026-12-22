@@ -1,6 +1,6 @@
 import { colorClass, recordKey, type SelectOption, type SelectTable } from '@halogenhq/core';
 import type { ListParams } from '@halogenhq/core/table';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import type { Related } from '@/components/fields/select-relationship';
 import { DIALOG_BODY, ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
@@ -44,6 +44,7 @@ export function TableSelectDialog({
     onClosed,
 }: Props) {
     const t = useTranslator();
+    const heading = useRef<HTMLHeadingElement>(null);
     const [open, setOpen] = useState(true);
     const [choices, setChoices] = useState(chosen);
     const { table, loading, failed, visit } = useSelectTable(url, params);
@@ -69,9 +70,11 @@ export function TableSelectDialog({
             onOpenChange={setOpen}
             onOpenChangeComplete={(next: boolean) => !next && onClosed()}
         >
-            <ResponsiveDialogContent className={modalWidth(null, '5xl')}>
+            <ResponsiveDialogContent className={modalWidth(null, '5xl')} initialFocus={() => heading.current}>
                 <DialogHeader className="pe-8">
-                    <DialogTitle>{title}</DialogTitle>
+                    <DialogTitle ref={heading} tabIndex={-1} className="outline-none">
+                        {title}
+                    </DialogTitle>
                 </DialogHeader>
                 <div className={DIALOG_BODY}>
                     {table && (
