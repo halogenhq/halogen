@@ -25,7 +25,7 @@ import (
 // title's lists read indexes after the title's column, a migration that
 // drops the index of the posts' writer or the table of notifications is
 // caught, for a person and as JSON, and the tokens that the 0.5 upgrade left
-// without a panel are counted.
+// without a panel are counted. The route holds traffic for a missing table alone.
 
 func TestTheForgesTablesMatchItsResources(t *testing.T) {
 	client := tests.New(t)
@@ -77,7 +77,7 @@ func TestAWritersPostsWithoutAnIndexAreFlagged(t *testing.T) {
 	flagged := "`posts.user_id` is a relation's key with no index"
 	client.Command("halogen:doctor").AssertSuccessful().AssertErrorOutputContains(flagged)
 	client.Command("halogen:doctor --strict").AssertExitCode(1).AssertErrorOutputContains(flagged)
-	client.Get("/admin/ready").AssertStatus(http.StatusServiceUnavailable)
+	client.Get("/admin/ready").AssertNoContent()
 }
 
 func TestTokensWithoutAPanelAreCounted(t *testing.T) {
@@ -103,7 +103,7 @@ func TestTokensWithoutAPanelAreCounted(t *testing.T) {
 	client.Command("halogen:doctor --strict").
 		AssertExitCode(1).
 		AssertErrorOutputContains("2 personal access tokens have no panel, so every panel refuses them: give each token that should keep working to the path of the panel that issued it, as https://halogenhq.dev/go/docs/0.x/prologue/upgrade/0-5#token-panel shows")
-	client.Get("/admin/ready").AssertStatus(http.StatusServiceUnavailable)
+	client.Get("/admin/ready").AssertNoContent()
 }
 
 func TestAMissingTableOfNotificationsIsFlagged(t *testing.T) {
@@ -116,6 +116,7 @@ func TestAMissingTableOfNotificationsIsFlagged(t *testing.T) {
 	client.Command("halogen:doctor").
 		AssertSuccessful().
 		AssertErrorOutputContains("The database has no table of notifications")
+	client.Get("/admin/ready").AssertStatus(http.StatusServiceUnavailable)
 }
 
 func TestTheImportsTablesAreFlaggedWhenTheDatabaseLacksThem(t *testing.T) {

@@ -683,14 +683,14 @@ async fn the_selected_readers_are_emailed_once_as_blind_copies(app: Application)
             && queued.subject() == "Your issue was delayed"
     });
 
-    // A writer may write to no reader, so their selection emails nobody.
+    // A writer may not list the readers, so their selection emails nobody.
     let writer = staff(Role::Author).await?;
     app.halogen()
         .tenant(&forge)
         .call_bulk_collection_action::<SubscriberResource, EmailSelectedSubscribers>([chi.id], input())
         .acting_as_past_challenge(&writer)
         .await
-        .assert_redirect();
+        .assert_forbidden();
     mail.assert_queued_times::<Message>(1);
     Ok(())
 }

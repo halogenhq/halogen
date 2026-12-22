@@ -197,11 +197,10 @@ func TestAPostOutsideThePostResourcesScopeIsInvisible(t *testing.T) {
 		t.Fatalf("the Reviews tab lists %v", keys)
 	}
 	read.AssertRecordActionVisible(own.ID, "view").AssertRecordActionHidden(own.ID, "edit")
-	// The Reviews tab lists no Edit, so it edits nothing; its Dissociate
-	// reaches only the posts in scope, and finds no other.
+	// The Reviews tab lists no Edit, so it edits nothing, and the posts' form
+	// locks the reviewer for an author, so its Dissociate releases none.
 	reviews.Edit(browser, own.ID).AssertForbidden()
-	reviews.CallAction(browser.WithoutRedirects(), foreign.ID, "dissociate", nil).AssertFound()
-	halogentest.AssertNotified(t, reviews.Page(browser), schema.StatusDanger, "The record no longer exists, so nothing was saved.")
+	reviews.CallAction(browser.WithoutRedirects(), foreign.ID, "dissociate", nil).AssertForbidden()
 	if reviewer := client.Find[models.Post](foreign.ID).ReviewerID; reviewer == nil || *reviewer != author.ID {
 		t.Fatalf("the dissociate released a post out of scope to %v", reviewer)
 	}
@@ -217,7 +216,7 @@ func TestAPostOutsideThePostResourcesScopeIsInvisible(t *testing.T) {
 		t.Fatalf("Associate offers %v", labels)
 	}
 	unrelated := draft(t, ctx, contributor, nil, "Bao's other draft")
-	reviews.Link(browser, "associate", unrelated.ID).AssertUnprocessable()
+	reviews.Link(browser, "associate", unrelated.ID).AssertForbidden()
 	if reviewer := client.Find[models.Post](unrelated.ID).ReviewerID; reviewer != nil {
 		t.Fatalf("the associate linked a post out of scope to %d", *reviewer)
 	}
@@ -226,8 +225,8 @@ func TestAPostOutsideThePostResourcesScopeIsInvisible(t *testing.T) {
 func TestOnlyAnEditorAssignsAndReleasesReviews(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	// An author edits their own staff record and their own posts, but an
-	// editor chooses reviewers.
+	// An author edits their own staff record and their own posts, but the
+	// posts' form locks the reviewer for them.
 	author := tests.Staff(t, client.Context(), models.RoleAuthor)
 	own := draft(t, ctx, author, author, "Own draft")
 	unreviewed := draft(t, ctx, author, nil, "Unreviewed")
@@ -235,10 +234,8 @@ func TestOnlyAnEditorAssignsAndReleasesReviews(t *testing.T) {
 	reviews := halogentest.NewRelationManager(staffURL(author), "reviewed_posts")
 	events := eventtest.New(client)
 
-	reviews.Link(writer.WithoutRedirects(), "associate", unreviewed.ID).AssertFound()
-	halogentest.AssertActionHalted(t, reviews.Page(writer))
-	reviews.CallAction(writer.WithoutRedirects(), own.ID, "dissociate", nil).AssertFound()
-	halogentest.AssertNotified(t, reviews.Page(writer), schema.StatusDanger, "An editor chooses the reviewer.")
+	reviews.Link(writer.WithoutRedirects(), "associate", unreviewed.ID).AssertForbidden()
+	reviews.CallAction(writer.WithoutRedirects(), own.ID, "dissociate", nil).AssertForbidden()
 	if client.Find[models.Post](unreviewed.ID).ReviewerID != nil || client.Find[models.Post](own.ID).ReviewerID == nil {
 		t.Fatal("an author changed a post's reviewer")
 	}
