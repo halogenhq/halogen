@@ -36,17 +36,6 @@ exceptions = [
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
-# The Forge's official plugins, each from a repository of its own.
-allow-git = [
-    "https://github.com/halogenhq/halogen-backup",
-    "https://github.com/halogenhq/halogen-health",
-    "https://github.com/halogenhq/halogen-media-library",
-    "https://github.com/halogenhq/halogen-operations",
-    "https://github.com/halogenhq/halogen-permissions",
-    "https://github.com/halogenhq/halogen-settings",
-    "https://github.com/halogenhq/halogen-tags",
-    "https://github.com/halogenhq/halogen-translatable",
-]
 
 [bans]
 multiple-versions = "warn"
