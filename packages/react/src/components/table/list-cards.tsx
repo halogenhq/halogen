@@ -13,7 +13,6 @@ import type { ListFeatures } from '@/lib/table-features';
 
 // A list's cards, on a phone or for a columns layout, load as they first show.
 const DataTableCards = lazyExport(() => import('@/components/table/data-table-cards'), 'DataTableCards');
-const SelectCardsPage = lazyExport(() => import('@/components/table/data-table-cards'), 'SelectCardsPage');
 const DataTableGroupHeading = lazyExport(
     () => import('@/components/table/data-table-group-row'),
     'DataTableGroupHeading',
@@ -83,7 +82,6 @@ export function ListCards({
         ) : null;
     return (
         <Suspense fallback={placeholder}>
-            {selectable && <SelectCardsPage />}
             {runs.map((run, index) => (
                 <Fragment key={run.group ? groupId(run.group) : `rows-${index}`}>
                     {run.group && (

@@ -8,7 +8,7 @@ import { useActionRunner } from '@/components/actions/action-runner';
 import { ViewModal } from '@/components/actions/view-modal';
 import { RecordsContext } from '@/components/columns/text-column';
 import { SharedTips } from '@/components/patterns/tip';
-import { RowsContext } from '@/components/table/data-table-cells';
+import { RowsContext, SelectPageCheckbox } from '@/components/table/data-table-cells';
 import { DataTableLoading, showsCards } from '@/components/table/data-table-loading';
 import { DataTablePagination } from '@/components/table/data-table-pagination';
 import {
@@ -373,6 +373,13 @@ export function ListTable({
                     toolbarStates={toolbarStates}
                     bulkActions={bulkActions}
                     onDeselected={() => elements.tableElement.current?.caption?.focus()}
+                    selectPage={
+                        cards && rows.length > 0 && selectable && embedded?.choosing?.multiple !== false ? (
+                            <RowsContext value={rowsContext}>
+                                <SelectPageCheckbox />
+                            </RowsContext>
+                        ) : undefined
+                    }
                     reorder={reorderable ? { reordering, onToggle: setReordering, inTableOrder } : undefined}
                     filters={listed.props}
                     beside={beside}

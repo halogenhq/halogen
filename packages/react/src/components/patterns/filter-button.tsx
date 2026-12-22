@@ -12,7 +12,8 @@ export function FilterButton({ count, className, ...props }: ComponentProps<type
     return (
         <Button variant="outline" className={cn('h-control', controlSurface, className)} {...props}>
             <AliasedIcon alias="tablesFiltersTriggerButton" fallback={FilterIcon} aria-hidden="true" />
-            {t('table.filters.label')}
+            {/* A phone's toolbar keeps the funnel and the count, whose room its search takes. */}
+            <span className="@max-sm/list:sr-only">{t('table.filters.label')}</span>
             {/* Named "Filters 2", its label and its count as they show (WCAG 2.5.3); the flex layout drops the space. */}
             {count > 0 && (
                 <>

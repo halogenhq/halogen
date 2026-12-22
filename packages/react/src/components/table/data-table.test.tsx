@@ -468,7 +468,7 @@ describe('cards', () => {
     });
 
     // A table selects its page from its header's checkbox, which cards have no header to hold.
-    it('selects every card of the page from a labelled checkbox above them', async () => {
+    it('selects every card of the page from the toolbar’s checkbox', async () => {
         onPhone();
         renderTable();
         const page = await screen.findByRole('checkbox', { name: t('table.selection.select_page') });
@@ -476,7 +476,7 @@ describe('cards', () => {
             Node.DOCUMENT_POSITION_FOLLOWING,
         );
         await act(async () => {
-            fireEvent.click(screen.getByText(t('table.selection.select_page')));
+            fireEvent.click(page);
         });
         for (const row of screen.getAllByRole('checkbox', { name: t('table.selection.select_row') }))
             expect(row.getAttribute('aria-checked')).toBe('true');
@@ -502,7 +502,6 @@ describe('cards', () => {
         expect(card.querySelector('[data-column="status"]')!.className).not.toContain('ms-auto');
     });
 
-    // U1: a phone’s toolbar is the search and one button, which opens the rest in a bottom sheet.
     it('titles a card with its only column once, though the column is its badge', async () => {
         onPhone();
         renderTable(undefined, { columns: [{ ...column('title', 'Title'), card: 'badge' }] } as Partial<
@@ -512,28 +511,30 @@ describe('cards', () => {
         expect(within(cards[0]).getAllByText('Rust in production')).toHaveLength(1);
     });
 
-    it('keeps a phone’s toolbar to the search and a View button that opens the sort and the filters', async () => {
+    it('keeps a phone’s Filters button and its count beside the search, and opens the sort from an icon', async () => {
         onPhone();
-        renderTable(undefined, {
-            searchable: true,
-            columns: [{ ...column('title', 'Title'), sortable: true }, column('status', 'Status')],
-            filters: [{ component: 'TernaryFilter', name: 'featured', label: 'Featured' }],
-        } as Partial<Resource['table']>);
-        const search = screen.getByRole('textbox', { name: t('table.search') });
-        const [, narrow] = screen.getAllByRole('button', { name: t('table.view') });
-        expect(narrow.parentElement?.parentElement).toBe(search.parentElement?.parentElement);
-        expect(narrow.className).toContain('@md/list:hidden');
+        renderTable(
+            undefined,
+            {
+                searchable: true,
+                columns: [{ ...column('title', 'Title'), sortable: true }, column('status', 'Status')],
+                filters: [{ component: 'TernaryFilter', name: 'featured', label: 'Featured' }],
+            } as Partial<Resource['table']>,
+            { query: { ...query, filters: { featured: '1' } } },
+        );
+        expect(await screen.findByRole('button', { name: 'Filters 1' })).not.toBeNull();
+        const view = screen.getByRole('button', { name: t('table.view') });
+        expect(within(view).getByText(t('table.view')).className).toBe('@max-md/list:sr-only');
         // jsdom has no Web Animations, with which the sheet dims the page behind it as it rises.
         const animation = { finished: Promise.resolve(), currentTime: 0 };
         for (const method of ['cancel', 'pause', 'play', 'finish', 'addEventListener', 'removeEventListener'])
             Object.assign(animation, { [method]: () => {} });
         Element.prototype.animate = () => animation as unknown as Animation;
         try {
-            fireEvent.click(narrow);
+            fireEvent.click(view);
             const sheet = await screen.findByRole('dialog', { name: t('table.view') });
             expect(sheet.dataset.presentation).toBe('sheet');
             expect(await within(sheet).findByRole('combobox', { name: t('table.sort.label') })).not.toBeNull();
-            expect(within(sheet).getByRole('heading', { name: t('table.filters.label') })).not.toBeNull();
         } finally {
             delete (Element.prototype as Partial<Element>).animate;
         }
@@ -988,6 +989,22 @@ describe('the table’s query', () => {
             if (vi.isFakeTimers()) vi.runOnlyPendingTimers();
             vi.useRealTimers();
         }
+    });
+
+    it('focuses the search with "/", and clears it with Escape or its button', () => {
+        renderTable(undefined, { searchable: true }, { query: { ...query, search: 'rust' } });
+        const search = screen.getByRole<HTMLInputElement>('textbox', { name: t('table.search') });
+        act(() => void fireEvent.keyDown(document.body, { key: '/', code: 'Slash' }));
+        expect(document.activeElement).toBe(search);
+        fireEvent.keyDown(search, { key: 'Escape' });
+        expect(search.value).toBe('');
+        expect(vi.mocked(router.get).mock.lastCall?.[1]).not.toHaveProperty('search');
+        expect(screen.queryByRole('button', { name: t('table.clear_search') })).toBeNull();
+
+        fireEvent.input(search, { target: { value: 'go' } });
+        fireEvent.click(screen.getByRole('button', { name: t('table.clear_search') }));
+        expect(search.value).toBe('');
+        expect(document.activeElement).toBe(search);
     });
 
     it('searches as the input loses the focus, for a table that waits for it', () => {

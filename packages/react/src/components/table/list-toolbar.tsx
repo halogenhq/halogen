@@ -19,16 +19,15 @@ import {
     searchPlaceholder,
     type Selection,
 } from '@halogenhq/core/table';
-import { SearchIcon } from 'lucide-react';
-import { useEffect, useEffectEvent, useState, type ComponentProps, type KeyboardEvent } from 'react';
+import { useEffect, useEffectEvent, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
 import { fieldSurface } from '@/components/fields/control-state';
 import { FiltersTrigger } from '@/components/filters/filters-button';
 import type { FiltersProps } from '@/components/filters/table-filters';
-import { AliasedIcon } from '@/components/icon';
 import { RenderHook } from '@/components/render-hook';
 import { Suspense } from '@/components/suspense';
 import type { ActionRunner } from '@/components/actions/action-runner';
 import type { EmbeddedTable } from '@/components/table/data-table-props';
+import { ListSearch } from '@/components/table/list-search';
 import { ReorderToggle } from '@/components/table/reorder-controls';
 import { ViewPopover } from '@/components/table/view-popover';
 import { Input } from '@/components/ui/input';
@@ -63,6 +62,8 @@ type Props = {
     toolbarStates: Record<string, RecordActionState>;
     bulkActions: BulkActionNames;
     onDeselected: () => void;
+    // Cards have no header to hold the page's checkbox.
+    selectPage?: ReactNode;
     reorder?: ComponentProps<typeof ReorderToggle>;
     filters?: FiltersProps;
     // The list's region width from which the filters sit beside it rather than behind their button.
@@ -100,6 +101,7 @@ export function ListToolbar({
     toolbarStates,
     bulkActions,
     onDeselected,
+    selectPage,
     reorder,
     filters,
     beside,
@@ -144,13 +146,19 @@ export function ListToolbar({
             ? (event: KeyboardEvent<HTMLInputElement>) => event.key === 'Enter' && onSearch(drafts)
             : undefined,
     });
+    // At once, since nothing more is coming.
+    const clearSearch = () => {
+        const next = { ...drafts, [LIST_SEARCH]: '' };
+        setDrafts(next);
+        onSearch(next);
+    };
 
     // A list that polls reloads its records alone, so its query, and with it the selection, stays. A list of a panel
     // that broadcasts refreshes as its records change, or polls when no Reverb server reaches it.
     const live = !embedded ? resource.table.live : undefined;
     const polling = resource.table.pollingInterval ?? (live && !panel.broadcasting ? LIVE_POLLING : undefined);
     const bulkBar = !reorder?.reordering && (resource.table.toolbarActions.length > 0 || resource.table.selectable);
-    // The View button holds the sort, the group, the columns and the saved views, and on a narrow list the filters.
+    // The View button holds the sort, the group, the columns and the saved views.
     // A calendar has its own order, and shows no column.
     const inCalendar = query.layout === 'calendar';
     const managesColumns = !inCalendar && resource.table.columns.some((column) => column.toggleable);
@@ -186,6 +194,7 @@ export function ListToolbar({
         !!reorder ||
         !!filters ||
         !!view ||
+        !!selectPage ||
         !!panel.renderHooks?.some((item) => item.hook === 'tableToolbarStart' || item.hook === 'tableToolbarEnd');
 
     return (
@@ -208,22 +217,15 @@ export function ListToolbar({
                                     'sticky top-(--sticky-offset) z-sticky -my-2 bg-background py-2',
                             )}
                         >
+                            {!reorder?.reordering && selectPage}
                             {!selecting && <RenderHook hook="tableToolbarStart" />}
                             {!selecting && resource.table.searchable && (
-                                <div className="relative min-w-0 flex-1 basis-40 @md/list:max-w-sm">
-                                    <AliasedIcon
-                                        alias="tablesSearchField"
-                                        fallback={SearchIcon}
-                                        className="absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                                    />
-                                    <Input
-                                        {...input(LIST_SEARCH)}
-                                        placeholder={searchPlaceholder(resource.table, t, panel.locale)}
-                                        aria-label={t('table.search')}
-                                        maxLength={1000}
-                                        className={cn('h-control ps-8 text-ellipsis', fieldSurface)}
-                                    />
-                                </div>
+                                <ListSearch
+                                    {...input(LIST_SEARCH)}
+                                    placeholder={searchPlaceholder(resource.table, t, panel.locale)}
+                                    onClear={clearSearch}
+                                    hasShortcut={!embedded}
+                                />
                             )}
                             {/* Rendered on every page, since a selection made on another page outlives this one's rows. */}
                             {bulkBar && (
@@ -279,7 +281,6 @@ export function ListToolbar({
                                     <div
                                         className={cn(
                                             'flex',
-                                            view && 'hidden @md/list:flex',
                                             beside === '3xl' && '@3xl/list:hidden',
                                             beside === '4xl' && '@4xl/list:hidden',
                                         )}
@@ -287,22 +288,7 @@ export function ListToolbar({
                                         <FiltersTrigger {...filters} sheet={narrow} />
                                     </div>
                                 )}
-                                {view && (
-                                    <ViewPopover
-                                        {...view}
-                                        sheet={narrow}
-                                        className={filters ? 'hidden @md/list:flex' : undefined}
-                                    />
-                                )}
-                                {view && filters && (
-                                    <ViewPopover
-                                        {...view}
-                                        sheet={narrow}
-                                        className="@md/list:hidden"
-                                        filters={filters}
-                                        activeFilters={Object.keys(filters.values).length}
-                                    />
-                                )}
+                                {view && <ViewPopover {...view} sheet={narrow} />}
                                 <RenderHook hook="tableToolbarEnd" />
                             </div>
                         </div>
