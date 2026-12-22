@@ -31,11 +31,20 @@ func WithChallengePassed(ctx context.Context, user auth.Authenticatable) context
 	return context.WithValue(ctx, passedUser{}, user.AuthIdentifier())
 }
 
-// HasPassed reports whether this browser completed the user's second step.
-func HasPassed(r *web.Request, user auth.Authenticatable) bool {
+// HasPassed reports whether this browser completed the user's second step
+// for the panel at the path panel, which an impersonation started there
+// stands for.
+func HasPassed(r *web.Request, panel string, user auth.Authenticatable) bool {
 	id := user.AuthIdentifier()
+	if id == "" {
+		return false
+	}
+	if r.Session().Get(passedKey) == id || r.Context().Value(passedUser{}) == id {
+		return true
+	}
+	state, ok := impersonation(r)
 
-	return id != "" && (r.Session().Get(passedKey) == id || r.Context().Value(passedUser{}) == id)
+	return ok && state.Panel == panel
 }
 
 // Pass records the challenge on the session that the login regenerated.

@@ -1,6 +1,7 @@
 package halogentest
 
 import (
+	"fmt"
 	"net/url"
 	"testing"
 
@@ -28,11 +29,19 @@ func WithPasswordConfirmed(client *laraveltest.Client, user auth.Authenticatable
 
 // ImpersonatedBy starts a session in which impersonator acts as user, from
 // the panel at panel, such as /admin, as the panel's Impersonation starts
-// one, so that its pages show the banner that stops it. The session is a new
+// one, so that its pages show the banner that stops it. Both users are in the
+// database, since the panel reads the impersonator on each request. The session is a new
 // one, for a client that acts as user with ActingAs.
 func ImpersonatedBy(client *laraveltest.Client, panel string, impersonator, user auth.Authenticatable) *laraveltest.Client {
+	fingerprint, err := accountsession.Fingerprint(client.Context(), impersonator)
+	if err != nil {
+		panic(fmt.Sprintf("halogentest: %v", err))
+	}
+
 	return client.WithSession(map[string]any{
-		accountsession.ImpersonatorKey: accountsession.Impersonation{Panel: panel, Actor: impersonator.AuthIdentifier(), Target: user.AuthIdentifier()},
+		accountsession.ImpersonatorKey: accountsession.Impersonation{
+			Panel: panel, Actor: impersonator.AuthIdentifier(), Target: user.AuthIdentifier(), Fingerprint: fingerprint,
+		},
 	})
 }
 

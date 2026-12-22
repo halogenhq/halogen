@@ -7,12 +7,17 @@ package accountsession
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json/jsontext"
 	"reflect"
+	"slices"
 	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/auth/social"
+	"go.laravel.com/crypt"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/i18n"
@@ -42,7 +47,44 @@ const ImpersonatorKey = "halogen.impersonator"
 
 // Impersonation is the user whose ID is Actor acting as the one whose ID is
 // Target, from the panel at the path Panel.
-type Impersonation struct{ Panel, Actor, Target string }
+type Impersonation struct {
+	Panel, Actor, Target string
+	// Fingerprint signs the actor's password hash, and is empty for an
+	// impersonation that Halogen 0.5.0 started.
+	Fingerprint string
+	// Passed is whether the actor had passed their own second factor.
+	Passed bool
+}
+
+// Fingerprint signs user's password hash with the application's key.
+func Fingerprint(ctx context.Context, user auth.Authenticatable) (string, error) {
+	keys, err := crypt.From(ctx)
+	if err != nil {
+		return "", err
+	}
+
+	return sign(keys.Keys()[0], user), nil
+}
+
+// IsStillBy reports whether the actor's password is the one that they
+// started the impersonation with.
+func (i Impersonation) IsStillBy(ctx context.Context, actor auth.Authenticatable) (bool, error) {
+	keys, err := crypt.From(ctx)
+	if err != nil {
+		return false, err
+	}
+
+	return slices.ContainsFunc(keys.Keys(), func(key []byte) bool {
+		return hmac.Equal([]byte(sign(key, actor)), []byte(i.Fingerprint))
+	}), nil
+}
+
+func sign(key []byte, user auth.Authenticatable) string {
+	signed := hmac.New(sha256.New, key)
+	signed.Write([]byte("halogen.impersonation:" + user.AuthPassword()))
+
+	return hex.EncodeToString(signed.Sum(nil))
+}
 
 // VerificationPromptKey is the session key of the panel page that a
 // sign-up's verified email returns to.

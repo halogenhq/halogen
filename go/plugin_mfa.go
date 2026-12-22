@@ -182,7 +182,7 @@ func (p *panel) factorGate(r *web.Request, user auth.Authenticatable) (string, e
 		return "", nil
 	}
 	if p.factors.IsEnabled(user) {
-		if !accountflows.HasPassed(r, user) {
+		if !accountflows.HasPassed(r, p.path, user) {
 			return challengePath, nil
 		}
 		return "", nil
