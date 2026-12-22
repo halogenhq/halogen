@@ -264,7 +264,7 @@ describe('sticky layers', () => {
         );
     });
 
-    it("draws the action bar's hairline and tone only while it sticks, from side to side of its frame", async () => {
+    it("draws the action bar's hairline and colour only while it sticks, from side to side of its frame", async () => {
         const built = await stylesheet(['sticky-action-bar', 'sticky-action-bar-frame']);
         const bar = declarations(built, '.sticky-action-bar');
         expect(bar.get('position')).toBe('sticky');
@@ -272,7 +272,7 @@ describe('sticky layers', () => {
         expect(bar.has('border-top-color')).toBe(false);
         const stuck = declarations(built, '.sticky-action-bar[data-stuck]::before');
         expect(stuck.get('border-top-color')).toBe('var(--border)');
-        expect(stuck.get('background-color')).toBe('var(--sticky-action-bar-tone)');
+        expect(stuck.get('background-color')).toBe('var(--background)');
         expect(stuck.get('inset-inline')).toBe(
             'calc(var(--sticky-action-bar-bleed-start, var(--page-padding)) * -1) calc(var(--sticky-action-bar-bleed-end, var(--page-padding)) * -1)',
         );
@@ -283,11 +283,6 @@ describe('sticky layers', () => {
         expect(
             declarations(built, besideColumn, '@media (width >= 64rem)').get('--sticky-action-bar-bleed-start'),
         ).toBe('var(--region-gap)');
-    });
-
-    it("mixes the action bar's tone in Oklab, where every engine keeps the page colour's hue (UX-082)", async () => {
-        const bar = declarations(await stylesheet(['sticky-action-bar']), '.sticky-action-bar');
-        expect(bar.get('--sticky-action-bar-tone')).toBe('color-mix(in oklab, var(--background) 92%, transparent)');
     });
 
     it("keeps a banner's actions on its text's row while the row holds them, whatever its container (UX-084)", async () => {
