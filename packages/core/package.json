@@ -128,6 +128,16 @@
             "types": "./dist/side-panel.d.ts",
             "import": "./dist/side-panel.js"
         },
+        "./board": {
+            "@halogenhq/source": "./src/board.ts",
+            "types": "./dist/board.d.ts",
+            "import": "./dist/board.js"
+        },
+        "./calendar": {
+            "@halogenhq/source": "./src/calendar.ts",
+            "types": "./dist/calendar.d.ts",
+            "import": "./dist/calendar.js"
+        },
         "./sortable": {
             "@halogenhq/source": "./src/sortable.ts",
             "types": "./dist/sortable.d.ts",

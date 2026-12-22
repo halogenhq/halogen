@@ -20,7 +20,7 @@ pub fn topics() -> Tags<Meetup> {
     Tags::of_type("topic").creates_tags_for(MeetupPolicy::create_topics)
 }
 
-/// The Topics page at the Events desk, after the calendar, over one set of topics that both titles share, as they
+/// The Topics page at the Events desk, after the venues, over one set of topics that both titles share, as they
 /// share the meetups. A deleted meetup's topics come off it.
 pub fn plugin() -> TagsPlugin {
     TagsPlugin::default()

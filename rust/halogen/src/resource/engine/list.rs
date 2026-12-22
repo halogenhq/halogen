@@ -5,12 +5,13 @@ use laravel::pagination::{Paginator, SimplePaginator};
 use serde_json::{Map, Value};
 
 use super::ResourceEngine;
+use super::board::{self, lanes};
 use super::cursor::CursorPage;
 use super::finders::find;
 use super::model::ModelFacts;
 use super::options::{choosable, labelled};
 use super::order::{RelatedTrash, Sort};
-use super::pages::{Listing, NumberedPage};
+use super::pages::{Listing, NumberedPage, counts};
 use super::query::ModelQuery;
 use super::records::Records;
 use super::search::{filtered, trashed_scope, with_keys};
@@ -18,7 +19,7 @@ use super::source::ModelSource;
 use crate::form::translatable;
 use crate::macro_support::validate_filters;
 use crate::resource::{Abilities, BoxFuture, ErasedRecord, IndexRecords, Narrowing, TableQuery};
-use crate::schema::props::{ColumnSummaries, RecordGroup};
+use crate::schema::props::{BoardColumnRecords, ColumnSummaries, RecordGroup};
 use crate::schema::{self, CELL_STATES, SelectOption};
 use crate::table::columns::image_column::resolve_image_urls;
 use crate::table::source::source_page;
@@ -80,6 +81,7 @@ async fn paginate(
         bulk_actions: rows.bulk_actions,
         record_versions: rows.record_versions,
         groups: listed.groups,
+        board_columns: listed.board_columns,
         page_summaries: listed.page_summaries,
         all_summaries: listed.all_summaries,
         lazy_states: (narrowing.lazy_states() == LazyStates::Loaded && table.has_lazy_columns())
@@ -99,6 +101,7 @@ pub struct Listed {
     // Whether the search engine found more records than the list reads of it.
     pub(crate) search_capped: bool,
     pub(crate) groups: Option<Vec<RecordGroup>>,
+    pub(crate) board_columns: Option<Vec<BoardColumnRecords>>,
     pub(crate) page_summaries: Option<ColumnSummaries>,
     // A table widget's summaries of all its records, which a list's page reads after the page instead.
     pub(crate) all_summaries: Option<ColumnSummaries>,
@@ -148,7 +151,21 @@ pub(super) async fn model_page(
         reachable: model.with_relations(source.scoped(), &loaded, &trash),
         sort: Sort::of(model, table, query, trash)?,
     };
-    let (records, page) = read_page(engine.slug(), table, query, narrowing, &listing).await?;
+    let (records, page, board_columns) = match table.board_of(query).filter(|_| narrowing.is_of_page()) {
+        Some(board) => {
+            let lanes = lanes(engine, board).await?;
+            let (records, page, columns) = board::read(table, query, board, lanes, &listing).await?;
+            (records, Page::Numbered(page), Some(columns))
+        }
+        None if table.calendar_of(query).is_some() && narrowing.lays_out() => {
+            let (records, page) = calendar_page(table, &listing).await?;
+            (records, Page::Numbered(page), None)
+        }
+        None => {
+            let (records, page) = read_page(engine.slug(), table, query, narrowing, &listing).await?;
+            (records, page, None)
+        }
+    };
     let matching = listing.matching;
     let (mut groups, sampled) = record_groups(engine.slug(), model, table, query, &records)?;
     let (mut page_summaries, mut all_summaries) = (None, None);
@@ -176,6 +193,7 @@ pub(super) async fn model_page(
         page,
         search_capped,
         groups,
+        board_columns,
         page_summaries,
         all_summaries,
         options,
@@ -239,6 +257,21 @@ pub(super) fn client_query(table: &TableSpec, query: TableQuery) -> TableQuery {
         search_columns: BTreeMap::new(),
         ..query
     }
+}
+
+// The records of the calendar's days, as many as a selection may hold, on one page of as many as there are.
+async fn calendar_page(table: &TableSpec, listing: &Listing<'_>) -> laravel::Result<(Records, Paginator<()>)> {
+    let most = table.selection_limit();
+    let records = listing.first(None, most).await?;
+    let read = records.len() as u64;
+    let total = if read < most {
+        read
+    } else {
+        let counted = counts(listing.model, vec![listing.matching.clone()], table.counts_up_to()).await?;
+        counted.into_iter().sum::<u64>().max(read)
+    };
+    let items = vec![(); records.len()];
+    Ok((records, Paginator::new(items, total, total.max(1), 1)))
 }
 
 async fn read_page(
@@ -352,6 +385,10 @@ fn row_attributes(
             || table
                 .iter_columns()
                 .any(|column| column.name() == name || (column.description() == Some(name) && !table.is_withheld(name)))
+            || table.shown_board().is_some_and(|board| board.column() == name)
+            || table
+                .shown_calendar()
+                .is_some_and(|calendar| calendar.columns().any(|column| column == name))
     };
     names.iter().copied().filter(|name| is_shown(name)).collect()
 }

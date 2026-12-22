@@ -1,6 +1,6 @@
 import { mergeDataIntoQueryString, router, type RequestPayload } from '@inertiajs/core';
 import { announce } from '@ui-sdk/core';
-import type { FilterValue, Records, Resource, SortLevel, Table, TableQuery } from './contract.gen';
+import type { FilterValue, ListLayout, Records, Resource, SortLevel, Table, TableQuery } from './contract.gen';
 import type { Translator } from './i18n';
 import { RECORD_PROPS } from './record-props';
 import { arrivalQuery, rememberedQuery, rememberQuery } from './remembered-query';
@@ -14,7 +14,9 @@ import {
     querySearches,
     sameSearches,
     searchParams,
+    withoutLimits,
     withoutNamespace,
+    withoutPlace,
     type ListParams,
 } from './table-query';
 import { sortLevels } from './table-sort';
@@ -68,6 +70,8 @@ export type ListSession = {
     // Such as `-published_at,title`, or none for the default order.
     sort: (sort: string | undefined) => void;
     group: (group: SortLevel | null) => void;
+    // None for the rows.
+    showLayout: (layout: ListLayout | undefined) => void;
     showTab: (tab: string) => void;
     // The content locale that the translatable columns show, which the server reads their values in.
     showLocale: (locale: string) => void;
@@ -102,13 +106,14 @@ export function createListSession(initial: ListSessionOptions): ListSession {
 
     // The schema and `canCreate` don't change with the query; the abilities, URLs and actions belong to the records.
     // An embedded table is one prop of its page, which holds all of them.
-    const visitOptions = () => {
+    const visitOptions = (layout: unknown) => {
         const { resource, queryProps, embedded } = options;
+        const props = layout === 'board' ? RECORD_PROPS : RECORD_PROPS.filter((prop) => prop !== 'boardColumns');
         return {
             preserveState: true,
             preserveScroll: true,
             replace: true,
-            only: embedded ? [embedded.prop] : [...RECORD_PROPS, 'query', ...queryProps],
+            only: embedded ? [embedded.prop] : [...props, 'query', ...queryProps],
             // A visit of its own starts the pages of a list that scrolls infinitely again, rather than joining them.
             reset: resource.table.infiniteScroll && !embedded ? RECORD_PROPS : undefined,
             onStart: () => show({ loading: true }),
@@ -133,10 +138,12 @@ export function createListSession(initial: ListSessionOptions): ListSession {
             router.get(
                 withoutNamespace(window.location.href, embedded.namespace),
                 namespaced(embedded.namespace, next),
-                visitOptions(),
+                visitOptions(next.layout),
             );
-        else router.get(base, next, visitOptions());
+        else router.get(base, next, visitOptions(next.layout));
     };
+
+    const open = (url: string) => router.visit(url, visitOptions(new URLSearchParams(url.split('?')[1]).get('layout')));
 
     const inBrowser = () => options.resource.table.clientSide === true && !options.embedded;
 
@@ -174,7 +181,7 @@ export function createListSession(initial: ListSessionOptions): ListSession {
             : arrivalQuery(current, rememberedQuery('list', owner, base), { loaded: isDocumentLoad(), hasDefaultView });
         arrived = true;
         rememberQuery('list', owner, base, hasDefaultView ? '' : (next ?? current));
-        if (next) router.visit(`${base}?${next}`, visitOptions());
+        if (next) open(`${base}?${next}`);
         // The server leaves a partial reload of the bare list as it is.
         else if (next === '') router.visit(base, { replace: true });
     };
@@ -211,10 +218,11 @@ export function createListSession(initial: ListSessionOptions): ListSession {
             };
         },
         visit: (changes) => visit(changes),
-        open: (url) => router.visit(url, visitOptions()),
+        open,
         sort: (sort) =>
             inBrowser() ? showQuery({ sort }, { sort: sortLevels(sort) }) : visit({ sort, page: undefined }),
         group: (group) => visit({ [GROUP]: groupParam(options.resource.table, group), page: undefined }),
+        showLayout: (layout) => visit({ layout, page: undefined, ...withoutPlace(options.query) }),
         showTab: (tab) => visit({ tab, page: undefined }),
         showLocale: (locale) => visit({ locale, page: undefined }),
         filter,
@@ -263,7 +271,7 @@ function isDocumentLoad() {
 export function carriedList(resource: Resource, query: TableQuery): string | undefined {
     if (resource.withoutRecordNavigation) return undefined;
     const { table, lens } = resource;
-    const changes = { page: undefined, per_page: undefined, lens };
+    const changes = { page: undefined, per_page: undefined, ...withoutLimits(query), lens };
     const params = listParams(table, query, shownTab(table, query), query.filters, changes);
     const [url] = mergeDataIntoQueryString('get', '/', params as RequestPayload);
     return url.slice('/?'.length);

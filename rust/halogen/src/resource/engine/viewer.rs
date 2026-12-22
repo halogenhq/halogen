@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 use crate::PanelUser;
 use crate::entries::PeekSpec;
 use crate::macro_support::{table_for, untrashed_condition};
-use crate::resource::{BoxFuture, ErasedRecord, UserTable};
+use crate::resource::{BoxFuture, ErasedRecord, RecordOptions, UserTable};
 use crate::schema;
 use crate::table::TableSpec;
 use crate::table::columns::select_column::label_related_cells;
@@ -65,6 +65,10 @@ pub trait Viewer: Send + Sync {
     /// Labels the cells of `table`'s relationship selects in a page of `records`.
     fn label_related_cells<'a>(&'a self, table: &'a TableSpec, records: &'a mut Value) -> BoxFuture<'a, ()>;
 
+    /// The first related records that `options` finds, through the related model's resource in the panel: none
+    /// for a guest, and for a user whom it doesn't allow to `view_any`.
+    fn related_options<'a>(&'a self, options: &'a RecordOptions) -> BoxFuture<'a, Vec<schema::SelectOption>>;
+
     /// For each of `keys`, JSON values of the key of the model `model`, the URL of the page of its
     /// record that they may open, through the model's resource in the panel. None for a guest.
     fn record_links<'a>(&'a self, model: TypeId, keys: &'a [Value]) -> BoxFuture<'a, Vec<Option<String>>>;
@@ -111,6 +115,22 @@ impl<U: PanelUser> Viewer for Option<&U> {
 
     fn label_related_cells<'a>(&'a self, table: &'a TableSpec, records: &'a mut Value) -> BoxFuture<'a, ()> {
         Box::pin(label_related_cells(table, *self, records))
+    }
+
+    fn related_options<'a>(&'a self, options: &'a RecordOptions) -> BoxFuture<'a, Vec<schema::SelectOption>> {
+        Box::pin(async move {
+            let Some(user) = *self else {
+                return Ok(Vec::new());
+            };
+            let panel = crate::panel::current::<U>().await?;
+            let Some(related) = options.model().and_then(|model| panel.resource_of(model)) else {
+                return Ok(Vec::new());
+            };
+            if !related.authorization().can_view_any(Some(user)).await? {
+                return Ok(Vec::new());
+            }
+            Ok(related.reads().record_options(user, options).await?.into_items())
+        })
     }
 
     fn record_links<'a>(&'a self, model: TypeId, keys: &'a [Value]) -> BoxFuture<'a, Vec<Option<String>>> {

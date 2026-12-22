@@ -593,6 +593,12 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
         &[]
     }
 
+    /// The column that the table's board groups its records by, as the select column whose write a move of a
+    /// card is. None for a table without a board.
+    fn board_column(&self) -> Option<schema::SelectColumn> {
+        None
+    }
+
     /// The host's broadcast events that refresh the list beside the panel's own writes (see
     /// [`Table::live_on_channel`](crate::table::Table::live_on_channel)). None by default.
     fn live_events(&self) -> &[LiveEvent] {

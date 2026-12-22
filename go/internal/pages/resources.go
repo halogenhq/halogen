@@ -62,6 +62,7 @@ type ResourcesIndex struct {
 	ActionBadges        *inertia.Prop                       `json:"actionBadges,omitzero"`
 	ActionStates        map[string]schema.RecordActionState `json:"actionStates"`
 	AllSummaries        *inertia.Prop                       `json:"allSummaries,omitzero"`
+	BoardColumns        *inertia.Prop                       `json:"boardColumns,omitzero"`
 	BulkActions         *inertia.Prop                       `json:"bulkActions,omitzero"`
 	Can                 *inertia.Prop                       `json:"can,omitzero"`
 	CanCreate           *inertia.Prop                       `json:"canCreate,omitzero"`

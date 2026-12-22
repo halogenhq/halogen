@@ -97,6 +97,15 @@ impl Moments {
         }
     }
 
+    pub(crate) fn without_time(self) -> bool {
+        self.without_time
+    }
+
+    /// Whether the column holds wall times: a date has no time for a zone to shift.
+    pub(crate) fn without_timezone(self) -> bool {
+        self.without_timezone && !self.without_time
+    }
+
     pub(crate) fn first(self, end: End) -> Option<Value> {
         self.at(end.first())
     }

@@ -6,6 +6,8 @@ use schemars::Schema;
 use serde::Serialize;
 use serde_json::Value;
 
+use super::board::BoardSpec;
+use super::calendar::CalendarSpec;
 use super::callback::QueryClosure;
 use super::filters::custom::FilterInput;
 use super::pagination::Pagination;
@@ -214,6 +216,8 @@ pub struct TableSpec {
     pub(super) default_sort: Vec<DefaultLevel>,
     pub(super) reorder: Option<&'static str>,
     pub(super) reorder_direction: Option<SortDirection>,
+    pub(crate) board: Option<Arc<BoardSpec>>,
+    pub(crate) calendar: Option<CalendarSpec>,
     pub(super) groups: Vec<GroupSpec>,
     pub(super) default_group: Option<&'static str>,
     pub(super) record_url: RowLink,
@@ -283,6 +287,8 @@ impl Default for TableSpec {
             default_sort: Vec::new(),
             reorder: None,
             reorder_direction: None,
+            board: None,
+            calendar: None,
             groups: Vec::new(),
             default_group: None,
             record_url: RowLink::Page,
@@ -355,6 +361,8 @@ impl Clone for TableSpec {
             default_sort: self.default_sort.clone(),
             reorder: self.reorder,
             reorder_direction: self.reorder_direction,
+            board: self.board.clone(),
+            calendar: self.calendar,
             groups: self.groups.clone(),
             default_group: self.default_group,
             record_url: self.record_url.clone(),

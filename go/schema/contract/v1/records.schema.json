@@ -3,6 +3,34 @@
     "title": "Halogen contract v1, records",
     "description": "A record's values as the pages carry them, the keys and versions of records, what each record of a page allows, and what a bulk action's run did with a record.",
     "$defs": {
+        "BoardColumnRecords": {
+            "additionalProperties": false,
+            "description": "A column of a board as the list's query fills it.",
+            "properties": {
+                "label": {
+                    "description": "The title of the related record that a board by a relation has as the column.",
+                    "type": "string"
+                },
+                "total": {
+                    "description": "How many of the matching records the column holds, of which the page has the first ones.",
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                },
+                "value": {
+                    "description": "The column's value as text, or none for the records without a value.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "value",
+                "total"
+            ],
+            "type": "object"
+        },
         "BulkActionNames": {
             "additionalProperties": {
                 "items": {

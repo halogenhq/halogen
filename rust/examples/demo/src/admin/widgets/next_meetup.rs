@@ -1,4 +1,4 @@
-use halogen::custom::CustomPage;
+use halogen::ResourcePage;
 use halogen::i18n::Catalog;
 use halogen::i18n::timezone;
 use halogen::widgets::{Context, CustomWidget, Widget};
@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use crate::admin::dashboard::DashboardFilters;
 use crate::admin::newsroom::Newsroom;
-use crate::admin::pages::CalendarPage;
+use crate::admin::resources::MeetupResource;
 use crate::models::{Location, Meetup, User, Venue};
 
 /// What the `NextMeetup` component receives, which
@@ -23,7 +23,7 @@ pub struct NextMeetupData {
     pub venue: Option<String>,
     /// The venue's place on the map.
     pub location: Option<Location>,
-    /// The calendar of the meetup's month.
+    /// The meetups' calendar in the meetup's month.
     pub calendar_url: Option<String>,
     /// The card's words in the reader's language.
     pub words: NextMeetupWords,
@@ -101,9 +101,12 @@ impl Widget for NextMeetup {
             Some(id) => Venue::find(id).await?,
             None => None,
         };
-        let month = meetup.starts_at.to_zoned_datetime(timezone()).date().strftime("%Y-%m");
+        let day = meetup.starts_at.to_zoned_datetime(timezone()).date();
         Ok(NextMeetupData {
-            calendar_url: Some(format!("{}?month={month}", CalendarPage::url()?)),
+            calendar_url: Some(format!(
+                "{}?layout=calendar&date={day}",
+                MeetupResource::url(ResourcePage::Index)?
+            )),
             title: Some(meetup.title),
             starts_at: Some(meetup.starts_at.to_string()),
             location: venue.as_ref().and_then(|venue| venue.location),

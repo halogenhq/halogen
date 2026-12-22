@@ -4396,6 +4396,10 @@ export type ResourcesIndexProps = SharedProps & {
      */
     allSummaries?: ColumnSummaries | null;
     /**
+     * The columns of the table's board, in order, when the query lays the list out as one, whose `records` hold the first ones of each column.
+     */
+    boardColumns?: BoardColumnRecords[] | null;
+    /**
      * The bulk actions that each record of the page allows.
      */
     bulkActions?: BulkActionNames | null;
@@ -6323,6 +6327,13 @@ export interface SelectOptionPaginator {
     total: number;
 }
 /**
+ * What a calendar shows around its date.
+ *
+ * This interface was referenced by `HalogenContractV1Query`'s JSON-Schema
+ * via the `definition` "CalendarView".
+ */
+export type CalendarView = 'month' | 'week' | 'day' | 'agenda';
+/**
  * A filter's value in the query string, in one of three forms: one value, `filter[name]=v`; a list, `filter[name][]=a&filter[name][]=b`; or fields by key, `filter[name][field]=v`, which a filter's form sends, nested at most sixteen deep. A filter takes at most 1000 values.
  *
  * This interface was referenced by `HalogenContractV1Query`'s JSON-Schema
@@ -6355,6 +6366,13 @@ export type FilterValue =
  * via the `definition` "GroupParam".
  */
 export type GroupParam = string;
+/**
+ * A layout of a list's records in place of its rows.
+ *
+ * This interface was referenced by `HalogenContractV1Query`'s JSON-Schema
+ * via the `definition` "ListLayout".
+ */
+export type ListLayout = 'board' | 'calendar';
 /**
  * A rule of a query builder, `filter[builder][i]`: a constraint's operator over its value, where an operator's name that ends in `.inverse` keeps the records the operator doesn't; or an "or" block, whose groups are rules of their own, joined by "and". A builder takes at most 100 rules, nested at most five deep.
  *
@@ -6560,9 +6578,17 @@ export interface SortLevel {
  */
 export interface TableQuery {
     /**
+     * What the calendar shows, `?calendar=week`, or else its default view. The other layouts have none.
+     */
+    calendar?: CalendarView;
+    /**
      * The page of a cursor-paginated table, `?cursor=..`.
      */
     cursor: string | null;
+    /**
+     * The date that the calendar shows, `?date=2026-12-24`, or else today in the panel's time zone. The other layouts have none.
+     */
+    date?: string;
     /**
      * The filters' values, by filter name.
      */
@@ -6574,6 +6600,18 @@ export interface TableQuery {
      * or `?group=-stage` for the groups from the highest value down.
      */
     group: SortLevel | null;
+    /**
+     * The layout in place of the rows, `?layout=board` or `?layout=calendar`, which the table must offer.
+     */
+    layout?: ListLayout;
+    /**
+     * How many records each column of the board shows, by its value, `?limits[draft]=50`: one page of the
+     * table's page size for a column without one. The column of the records without a value has the empty
+     * key.
+     */
+    limits?: {
+        [k: string]: number;
+    };
     /**
      * The content locale that the table's translatable columns show, `?locale=..`: one of the
      * table's `locales`, or else their `active`. A table without translatable columns has none.
@@ -6652,6 +6690,18 @@ export interface TableQueryString {
      * The content locale that the table's translatable columns show.
      */
     locale?: string;
+    layout?: ListLayout;
+    /**
+     * How many records each column of the board shows, by its value, at most the table's `maxSelectableRecords`.
+     */
+    limits?: {
+        [k: string]: string;
+    };
+    calendar?: CalendarView;
+    /**
+     * The date that the calendar shows. The list holds the records that the view around it may show: those of its month and a week on each side for `month`, of the six days before and after for `week`, of the day for `day` and of its month for `agenda`, at most the table's `maxSelectableRecords`.
+     */
+    date?: string;
     /**
      * The filters' values, by filter name, and a query builder's rules under its name, `builder` unless it sets another.
      */
@@ -6667,6 +6717,8 @@ export interface TableQueryString {
         | {
               [k: string]: string;
           }
+        | ListLayout
+        | CalendarView
         | {
               builder?: QueryBuilderRule[];
               [k: string]: FilterParam | QueryBuilderRule[] | undefined;
@@ -6749,6 +6801,26 @@ export type RecordVersion = number | string;
  */
 export interface HalogenContractV1Records {
     [k: string]: unknown;
+}
+/**
+ * A column of a board as the list's query fills it.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "BoardColumnRecords".
+ */
+export interface BoardColumnRecords {
+    /**
+     * The title of the related record that a board by a relation has as the column.
+     */
+    label?: string;
+    /**
+     * How many of the matching records the column holds, of which the page has the first ones.
+     */
+    total: number;
+    /**
+     * The column's value as text, or none for the records without a value.
+     */
+    value: string | null;
 }
 /**
  * The names of the bulk actions that each record of the list's page allows, by route key. A
@@ -12802,6 +12874,46 @@ export interface OptionLabels {
     [k: string]: OptionLabel;
 }
 /**
+ * A layout that groups a table's records into the columns of a board, by the value of a column. A move of a card writes the column through `PATCH {panel}/{resource}/{key}/columns/{column}`, as a select column's cell does, and the page's `boardColumns` counts the records of each column.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Board".
+ */
+export interface Board {
+    /**
+     * The model's column that a move writes, whose value each record carries.
+     */
+    column: string;
+    /**
+     * The columns of a board by an enum, in order. A board by a relation has none: its columns are related records, which the page's `boardColumns` labels.
+     */
+    columns?: BoardColumn[];
+}
+/**
+ * A column of a board: a value of the board's column.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "BoardColumn".
+ */
+export interface BoardColumn {
+    /**
+     * The value's color.
+     */
+    color?: Color;
+    /**
+     * The value's icon.
+     */
+    icon?: Icon;
+    /**
+     * The value's label.
+     */
+    label: string;
+    /**
+     * The value, as text.
+     */
+    value: string;
+}
+/**
  * A link of a page's breadcrumbs: the page above it that it names, such as a record's list.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -13052,6 +13164,42 @@ export interface QueryConstraint {
      * The choices of a select constraint, in order.
      */
     options?: SelectOption[];
+}
+/**
+ * A layout that shows a table's records on a calendar, from the moment that a column of theirs holds. A record that the user moves writes its columns through `PATCH {panel}/{resource}/{key}/columns/{start}`, with its new end beside the `value`, and one that they resize through `PATCH {panel}/{resource}/{key}/columns/{end}`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Calendar".
+ */
+export interface Calendar {
+    /**
+     * The view that opens when the query names none, the month unless set.
+     */
+    defaultView?: CalendarView;
+    /**
+     * The model's column that holds when a record ends, which may be null: the moment itself, or the last day for a column of dates.
+     */
+    end?: string;
+    /**
+     * The model's column that holds when a record starts, whose value each record carries.
+     */
+    start: string;
+    /**
+     * The model's column that names a record, in place of the resource's record title.
+     */
+    title?: string;
+    /**
+     * Whether the records keep their place.
+     */
+    withoutMoves?: boolean;
+    /**
+     * Whether the columns hold dates, which take whole days.
+     */
+    withoutTime?: boolean;
+    /**
+     * Whether the columns hold wall times, which no time zone shifts.
+     */
+    withoutTimezone?: boolean;
 }
 /**
  * What a column's closures, such as `tooltip_with` or an editable column's `disabled_with`, give one
@@ -13506,8 +13654,8 @@ export interface Widget {
      */
     columnSpan?: ResponsiveColumnSpan;
     /**
-     * The component that renders it: `StatsOverviewWidget`, `ChartWidget`, `TableWidget`, or the
-     * name that the host's asset module registers a custom widget under.
+     * The component that renders it: `StatsOverviewWidget`, `ChartWidget`, `TableWidget`,
+     * `CalendarWidget`, or the name that the host's asset module registers a custom widget under.
      */
     component: string;
     /**
@@ -14198,6 +14346,14 @@ export interface Table {
      */
     allPaginationPageOption?: boolean;
     /**
+     * The board that the list offers beside its rows, which `?layout=board` shows.
+     */
+    board?: Board;
+    /**
+     * The calendar that the list offers beside its rows, which `?layout=calendar` shows.
+     */
+    calendar?: Calendar;
+    /**
      * Whether the browser sorts and searches the records, which the list receives all at once, up
      * to `maxSelectableRecords`, while its filters and tabs still ask the server. The browser sums up
      * the records that its search leaves: all of them when the list holds every match, else its own.
@@ -14770,7 +14926,8 @@ export interface StatsOverview {
     stats: Stat[];
 }
 /**
- * The data of a `TableWidget`: its resource's schema and a page of its records, as a relation
+ * The data of a `TableWidget`, and of a `CalendarWidget`, whose `query` lays the records out on the
+ * table's calendar: its resource's schema and a page of its records, as a relation
  * manager's tab receives them, with the record actions that the widget offers, whether the table
  * has a pager, and its columns' summaries.
  *

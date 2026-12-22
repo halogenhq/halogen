@@ -55,6 +55,8 @@
     "refusals.already_in_review": "The post is already in review.",
     "refusals.pitch_commissioned": "An editor commissions a pitch before it's written.",
     "refusals.already_reviewed": "The post is already reviewed.",
+    "refusals.editors_review": "The editors review a post before it's ready.",
+    "refusals.ready_needs_excerpt": "A ready post needs an excerpt.",
     "refusals.community_organises_meetups": "The community team organises meetups.",
     "refusals.editors_change_settings": "Only editors change the settings.",
     "refusals.confirmed_slot": "A confirmed slot can't be removed, only rescheduled.",

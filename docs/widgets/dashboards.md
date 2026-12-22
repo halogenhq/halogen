@@ -174,6 +174,8 @@ The table keeps the registered resource's scope and requires :rust[`view_any`]:g
 | Limit | `limit` | `Limit` | Caps rows without a pager. Summaries still cover all matches. |
 | Row actions | `record_actions` | `RecordActions` | Enables authorized record actions. Inline editing stays off. |
 
+For records with dates, use a [calendar widget](../tables/calendar.md#put-a-calendar-on-a-dashboard).
+
 ### Narrow the queue
 
 Choose columns or restrict the query to orders worth at least 500.

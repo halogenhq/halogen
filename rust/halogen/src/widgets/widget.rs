@@ -76,8 +76,8 @@ pub trait Widget: WidgetName + Send + Sync + 'static {
     type Filters: Input + Sync;
 
     /// What it shows: a [`StatsOverviewWidget`](super::StatsOverviewWidget), a
-    /// [`ChartWidget`](super::ChartWidget), a [`TableWidget`](super::TableWidget), or the props of a
-    /// [`CustomWidget`](super::CustomWidget).
+    /// [`ChartWidget`](super::ChartWidget), a [`TableWidget`](super::TableWidget), a
+    /// [`CalendarWidget`](super::CalendarWidget), or the props of a [`CustomWidget`](super::CustomWidget).
     type Content: WidgetContent;
 
     /// The heading above it.

@@ -24,9 +24,12 @@ const (
 	PortalSubmitForReview Portal = "drafts.submit_for_review"
 	PortalTooManyDrafts   Portal = "drafts.too_many"
 	PortalSlugTaken       Portal = "drafts.slug_taken"
-	PortalMeetupCalendar  Portal = "calendar.title"
-	PortalMeetups         Portal = "calendar.meetups"
-	PortalMeetupsThisWeek Portal = "calendar.this_week"
+	PortalMeetup          Portal = "meetups.model"
+	PortalMeetups         Portal = "meetups.plural"
+	PortalMeetupsItem     Portal = "meetups.navigation"
+	PortalMeetupsThisWeek Portal = "meetups.this_week"
+	PortalVenue           Portal = "meetups.venue"
+	PortalOnline          Portal = "meetups.online"
 	PortalProfile         Portal = "profile.title"
 	PortalProfileSaved    Portal = "profile.saved"
 )
@@ -37,6 +40,6 @@ var Words = i18n.NewCatalog("portal",
 	PortalSignUpHeading, PortalSignUpNotice, PortalSignUpByline,
 	PortalPost, PortalPosts, PortalMyPosts, PortalExcerpt, PortalUpdated,
 	PortalSubmitForReview, PortalTooManyDrafts, PortalSlugTaken,
-	PortalMeetupCalendar, PortalMeetups, PortalMeetupsThisWeek,
+	PortalMeetup, PortalMeetups, PortalMeetupsItem, PortalMeetupsThisWeek, PortalVenue, PortalOnline,
 	PortalProfile, PortalProfileSaved,
 ).Messages("en", resources.PortalEn).Messages("vi", resources.PortalVi)

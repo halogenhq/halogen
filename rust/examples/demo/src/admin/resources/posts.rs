@@ -19,15 +19,17 @@ use halogen::relation_manager::RelationManagers;
 use halogen::rich_content::Mentions;
 use halogen::schema::PageHeading;
 use halogen::table::{
-    Alignment, CheckboxColumn, ColumnGroup, ColumnManagerLayout, ContainerSize, DateFilter, FiltersGrid, FiltersLayout,
-    FontFamily, FontWeight, IconColumn, ImageColumn, Indicator, Is, QueryFilter, Responsive, SearchMode, SelectColumn,
-    SelectFilter, Sort, Sum, Tab, Table, TernaryFilter, TextColumn, TextInputColumn, TextSize, ToggleColumn,
+    Alignment, Board, CheckboxColumn, ColumnGroup, ColumnManagerLayout, ContainerSize, DateFilter, FiltersGrid,
+    FiltersLayout, FontFamily, FontWeight, IconColumn, ImageColumn, Indicator, Is, QueryFilter, Responsive, SearchMode,
+    SelectColumn, SelectFilter, Sort, Sum, Tab, Table, TernaryFilter, TextColumn, TextInputColumn, TextSize,
+    ToggleColumn,
 };
 use halogen::widgets::{ListUrl, WidgetPage, Widgets};
 use halogen::{
     Color, HasColor, HasDescription, HasIcon, HasOptions, Icon, Notification, NotificationAction, RecordLessPage,
     ResourceConfiguration, ResourcePage, Status, SubNavigation, Width, ability,
 };
+use laravel::auth::Access;
 use laravel::db::Builder;
 use laravel::event::{Event, listener};
 use laravel::time::{Dates, Timestamp, ToSpan, civil};
@@ -780,6 +782,14 @@ impl halogen::ResourceHooks for PostResource {
                     .label(Newsroom::PostSection)
                     .collapsible(),
             ))
+            // The desk's planning meeting moves the posts from an idea to ready, and a writer hands their
+            // own draft to it.
+            .board(
+                Board::new(Post::stage)
+                    .colors(Stage::colors())
+                    .icons(Stage::icons())
+                    .can_move_with(|post: &Post, _from, to, user: &User| may_move(user, post, to)),
+            )
             .default_sort_by([Sort::asc(Post::stage), Sort::desc(Post::published_at)])
             .search_placeholder(Newsroom::PostsSearch)
             // Editors combine several of the nine filters at once, in a modal wide enough for them that
@@ -1040,6 +1050,23 @@ pub async fn subcategories(category: i64) -> laravel::Result<impl IntoIterator<I
         .get()
         .await?;
     Ok(children.into_iter().map(|child| (child.id, child.name)))
+}
+
+/// Whether `user` may move `post` to another stage on the board: an editor to any, once a ready post
+/// has the excerpt that the form asks for, and a writer their draft to review.
+fn may_move(user: &User, post: &Post, to: Stage) -> Access {
+    let ready = to == Stage::Ready;
+    if user.role.is_writer() {
+        return if ready {
+            Access::deny(Records::EditorsReview.message())
+        } else {
+            SubmitForReview::access(user, post)
+        };
+    }
+    if ready && post.excerpt.as_deref().is_none_or(|excerpt| excerpt.trim().is_empty()) {
+        return Access::deny(Records::ReadyNeedsExcerpt.message());
+    }
+    Access::allow()
 }
 
 async fn unique_slug(post: &Post) -> laravel::Result<()> {

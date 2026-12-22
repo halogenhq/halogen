@@ -101,9 +101,9 @@ func TestTheThemeAndTheAssetModuleArriveCompressedAndStayInTheBrowser(t *testing
 	}
 
 	// The module's chunks are named by their content, and what the panel doesn't name stays the framework's to serve.
-	chunks, err := filepath.Glob(filepath.Join("..", "..", "public", "build", "halogen-extensions", "calendar-*.js"))
+	chunks, err := filepath.Glob(filepath.Join("..", "..", "public", "build", "halogen-extensions", "map-picker-*.js"))
 	if err != nil || len(chunks) != 1 {
-		t.Fatalf("the Calendar's chunks are %v: %v", chunks, err)
+		t.Fatalf("the map picker's chunks are %v: %v", chunks, err)
 	}
 	client.Get("/build/halogen-extensions/"+filepath.Base(chunks[0])).AssertOK().
 		AssertHeader("Cache-Control", "public, max-age=31536000, immutable")

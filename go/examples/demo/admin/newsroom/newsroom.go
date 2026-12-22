@@ -2,7 +2,7 @@
 // staff read them beside Halogen's messages: the desks of the sidebar, the
 // names of the newsroom's records, the words of each dashboard, list, form,
 // page, action, toast and notification of the newsroom, the global search's
-// details, the Calendar's and the scripted assistant's words.
+// details and the scripted assistant's words.
 package newsroom
 
 import (
@@ -41,7 +41,6 @@ var Words = i18n.NewCatalog[Key]("newsroom",
 	"deliveries.model", "deliveries.plural", "deliveries.navigation",
 	"staff.model", "staff.plural", "staff.navigation",
 	"dashboard.section", "dashboard.every_section",
-	"calendar.title",
 	"settings.rebuild_search_index",
 	"subscribers.remind_pending_readers",
 	"dashboard.from", "dashboard.to", "dashboard.remove_bounced", "dashboard.remove_bounced_description",
@@ -165,14 +164,12 @@ var Words = i18n.NewCatalog[Key]("newsroom",
 	"posts.saved", "posts.saved_live", "posts.saved_view", "posts.licence_ends", "posts.slug_taken",
 	"posts.too_many_drafts", "posts.already_writes", "posts.sync_feed_description", "posts.feed_unreachable",
 	"posts.feed_synced", "posts.notifications.review_now", "posts.meetup", "posts.meetup_card",
-	"calendar.this_week", "calendar.moved", "calendar.months", "calendar.events_in", "calendar.empty",
-	"calendar.empty_description", "calendar.stays", "calendar.post", "calendar.meetup",
 	"topics.model", "topics.plural",
 	"meetups.discovery", "meetups.speakers_added", "meetups.speakers_not_added", "meetups.lineup_full",
 	"meetups.cancel", "meetups.cancel_description", "meetups.cancel_reason_help", "meetups.cancelled",
 	"meetups.slides_uploaded", "meetups.test_stream", "meetups.stream_address_first", "meetups.stream_answers",
 	"meetups.stream_silent", "meetups.schedule", "meetups.schedule_event", "meetups.schedule_time",
-	"meetups.schedule_submit", "meetups.scheduled",
+	"meetups.schedule_submit", "meetups.scheduled", "meetups.this_week",
 	"subscribers.confirmation_link", "subscribers.remind_description", "subscribers.reminded",
 	"subscribers.unsubscribe", "subscribers.email_selected", "subscribers.send", "subscribers.emailed",
 	"issues.send_test", "issues.test_sent", "issues.test_subject", "issues.send", "issues.send_description",

@@ -480,7 +480,6 @@ async fn the_widest_pages_take_the_whole_width_and_the_others_keep_the_panels(ap
     for (url, width) in [
         ("/admin/forge/posts", "resource.maxContentWidth"),
         ("/admin/forge/meetups/create", "resource.maxContentWidth"),
-        ("/admin/forge/calendar", "maxContentWidth"),
     ] {
         let page = app
             .get(url)

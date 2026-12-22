@@ -48,9 +48,7 @@ func dashboards(comments *Resource[models.Comment], meetups *Resource[models.Mee
 			halogenwidgets.New(widgets.NewSubscribers{}).VisibleFor(policies.ManageSubscribers).Cache(10*time.Minute, time.Hour),
 			halogenwidgets.New(widgets.PostsByCategory{}),
 			halogenwidgets.New(widgets.PendingComments{}).Poll(30*time.Second).PlaceholderHeight(320),
-			halogenwidgets.New(widgets.NextMeetup{Calendar: func(ctx context.Context) (string, error) {
-				return halogen.PageURL(ctx, CalendarPage{})
-			}}),
+			halogenwidgets.New(widgets.NextMeetup{Meetups: meetups.IndexURL}),
 		).
 		// The home page is the editor-in-chief's morning. The sidebar's
 		// Health item tells the admins what fails.

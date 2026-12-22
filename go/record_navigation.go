@@ -53,7 +53,11 @@ func (pg *resourcePages) neighbours(r *web.Request, record any, queryString stri
 		return nil, err
 	}
 	query := seen.sorted(pg.panel.accounts.GuestQuery(r, queryOf(r, queryString, resource.listIn(r)), seen.settings))
-	listing, err := bind.List(r, resource.listScope(r, query), seen.list, query, resource.resolved.keyColumn, resource.aggregateQueries(r, seen.list.Aggregates))
+	scoped, err := resource.onLayout(r, resource.listScope(r, query), seen.list, query)
+	if err != nil {
+		return nil, err
+	}
+	listing, err := bind.List(r, scoped, seen.list, query, resource.resolved.keyColumn, resource.aggregateQueries(r, seen.list.Aggregates))
 	if err != nil {
 		return nil, err
 	}

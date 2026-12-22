@@ -235,6 +235,12 @@ fn table_problems(owner: &str, what: &str, owning: &[&str], table: &TableSpec) -
             ));
         }
     }
+    if let Some(board) = table.board.as_deref().filter(|board| owning.contains(&board.column())) {
+        problems.push(format!(
+            "{owner}'s board moves records by `{}`, {what}, which holds the record's tenant: group it by another column",
+            board.column(),
+        ));
+    }
     for filter in table.to_schema().filters {
         let relation = filter
             .props

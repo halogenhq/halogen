@@ -25,6 +25,8 @@ func init() {
 		"v1/table-options.json":  tableOptions,
 		"v1/saved-views.json":    savedViews,
 		"v1/reordering.json":     reordering,
+		"v1/board.json":          board,
+		"v1/calendar.json":       calendar,
 		"v1/table-query.json":    tableQuery,
 		"v1/summaries.json":      summaries,
 		"v1/icon-counts.json":    iconCounts,
@@ -201,6 +203,32 @@ func reordering(t testing.TB) []conformance.Parts {
 	return []conformance.Parts{
 		{Resource: new(listOf(t, build))},
 		{Resource: new(listOf(t, build))},
+	}
+}
+
+func board(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
+		{Resource: new(listOf(t, func(p *post) *table.Table {
+			return table.New(table.NewTextColumn(&p.Title)).Board(table.NewBoard(&p.Stage).
+				Columns(stageDraft, stageReady).
+				Colors(table.ValueColor(stageDraft, schema.ColorGray), table.ValueColor(stageReady, schema.ColorSuccess)).
+				Icons(table.ValueIcon(stageDraft, schema.IconPencilLine), table.ValueIcon(stageReady, schema.IconCircleCheck)))
+		}))},
+		{Resource: new(listOf(t, func(p *post) *table.Table {
+			return table.New(table.NewTextColumn(&p.Title)).Board(table.NewBoard(&p.AuthorID).Relationship(&p.Author, "name"))
+		}))},
+	}
+}
+
+func calendar(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
+		{Resource: new(listOf(t, func(p *post) *table.Table {
+			return table.New(table.NewTextColumn(&p.Title)).Calendar(table.NewCalendar(&p.PublishedAt).Title(&p.Title))
+		}))},
+		{Resource: new(listOf(t, func(p *post) *table.Table {
+			return table.New(table.NewTextColumn(&p.Title)).
+				Calendar(table.NewCalendar(&p.EmbargoOn).DefaultView(schema.CalendarViewAgenda).WithoutMoves())
+		}))},
 	}
 }
 

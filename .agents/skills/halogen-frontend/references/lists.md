@@ -17,6 +17,7 @@ In `packages/react/src/components/table/`:
 | `use-row-expansion.tsx` | The expanded rows |
 | `data-table-grid.tsx`, `data-table-row.tsx`, `data-table-cells.tsx` | The table and how it scrolls, its rows and its cells |
 | `data-table-cards.tsx`, `list-cards.tsx` | The same records as cards |
+| `data-table-board.tsx`, `data-table-calendar.tsx` | The same records in a board's columns and on a calendar's days, each in a chunk of its own |
 | `list-toolbar.tsx`, `view-popover.tsx`, `list-frame.tsx` | The searches and the bar, the View menu, what stands around the list |
 | `data-table-bulk-bar.tsx` | The selection's bar, with the bulk actions, which loads with the first selection |
 | `reorder-controls.tsx`, `data-table-reorder.tsx` | Reorder's button and column head, and the rows that move, which load once the user reorders |
@@ -26,6 +27,7 @@ Beside them:
 | File | Responsibility |
 |---|---|
 | `hooks/use-list-session.ts` | The list's `createListSession` |
+| `hooks/use-record-write.ts` | A drop's write through the column updates' route, with the record's version |
 | `hooks/use-selection.ts`, `hooks/use-snapshot.ts` | The list's `createSelection`, and how a component follows one of core's sessions |
 | `hooks/use-table-scrolling.ts` | The pinned columns' offsets, the header that stays in view and the shadows over the scrolled edges |
 | `components/patterns/tip.tsx` | The tooltip and the popover of reasons that the rows share |
@@ -96,7 +98,7 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 ## The query
 
 - **`createListSession`** (`list-session.ts` in core) makes every visit of the list, announces its result and remembers the query. It sorts and searches a client-side table in the address alone.
-- `listParams` writes the query string: `search`, `search_columns`, `sort`, `group`, `tab`, `page` or `cursor`, `per_page` and `filter[..]`. An empty `filter[]` or `group=` means that the user cleared a default.
+- `listParams` writes the query string: `search`, `search_columns`, `sort`, `group`, `tab`, `layout`, `limits[..]`, `calendar`, `date`, `page` or `cursor`, `per_page` and `filter[..]`. An empty `filter[]` or `group=` means that the user cleared a default.
 - A visit keeps the state and the scroll, replaces the history entry and asks for `RECORD_PROPS` with the props that read the query. A reload under the same query, as after a poll, asks for `LIST_PROPS`.
 - `tabCounts`, `actionBadges` and `allSummaries` load after the page. `useActionBadge` gives a trigger its count, keeps the last one through the list's visits, and the trigger holds its room until the first comes. Core's `createAllSummaries` asks for the summaries again after the rows of another search, filter or tab, and the footer holds their room with skeletons until they come.
 - **A table on another page** (`EmbeddedTable`) keeps its query under its namespace in the page's address, and reloads its own prop.
@@ -116,6 +118,7 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 - **An editable cell** writes by itself, with the record's version (`components/columns/cell-write.tsx`). A lazy column shows a skeleton until `lazyStates` come.
 - **A long page** draws its first twenty rows (`EAGER_ROWS`), then the rest in a deferred render. React renders again after any initial value of `useDeferredValue`, so a shorter page gives none.
 - **Cards** stand in for the table on a phone, unless the table opts out, and at every width with a `columnsLayout`. They share the rows' links, actions and selection.
+- **A board and a calendar** are layouts that the user picks under **View**, as `layout=board` or `layout=calendar` in the address. The server bounds what each reads. A move from the keyboard is announced and saved once it's dropped.
 - **Reordering** moves the rows by their handles with `./sortable`, in the table's own order. Its code loads as the pointer or the focus reaches **Reorder**, and the rows stay as they are until it has.
 
 ## Selection, groups, pages

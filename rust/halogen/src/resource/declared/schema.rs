@@ -25,6 +25,7 @@ use crate::resource::{
     ResourceAuthorization, SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, index_attributes,
 };
 use crate::schema::{self, BuiltinActionName};
+use crate::table::board::BoardSpec;
 use crate::table::spec::TableSpec;
 use crate::widgets::WidgetConfiguration;
 use crate::{PanelUser, Resource};
@@ -522,6 +523,10 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
             Some(_) => &[],
             None => &self.parts.footer_widgets,
         }
+    }
+
+    fn board_column(&self) -> Option<schema::SelectColumn> {
+        self.table().board.as_deref().map(BoardSpec::select_schema)
     }
 
     fn live_events(&self) -> &[LiveEvent] {

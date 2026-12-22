@@ -500,7 +500,7 @@ async fn the_next_meetup_shows_with_its_venues_place(app: Application) -> larave
                 "online": "Online",
                 "when": "When",
                 "where": "Where",
-                "calendar": "See the month on the Calendar",
+                "calendar": "See the month on the calendar",
                 "openMap": "Open the map at :place",
             },
         }),
@@ -521,14 +521,14 @@ async fn the_next_meetup_shows_with_its_venues_place(app: Application) -> larave
             "widget:next-meetup.location",
             json!({ "lat": 21.0285, "lng": 105.8542 }),
         );
-    // Its month on the Calendar, through the page's typed URL.
+    // Its month on the meetups' calendar, through the resource's typed URL.
     let calendar = page
         .prop("widget:next-meetup.calendarUrl")
         .and_then(Value::as_str)
-        .expect("the link to the Calendar")
+        .expect("the link to the calendar")
         .to_owned();
     assert!(
-        calendar.starts_with("http://localhost/admin/forge/calendar?month="),
+        calendar.starts_with("http://localhost/admin/forge/meetups?layout=calendar&date="),
         "{calendar}"
     );
     Ok(())

@@ -1,6 +1,6 @@
 // The contributors' portal at `/write`, in Vietnamese: a writer asks for the portal, logs in on the magazine's login
 // page, `/login`, and lands on their drafts under The Forge, the title they write for, where their posts list their
-// own pitches and drafts alone, and the staff's Calendar shows the month's meetups in the portal's top bar; a new
+// own pitches and drafts alone, and the meetups that they pitch around show on their calendar; a new
 // freelance writer signs up from the login page, verifies their address with the link that the portal mails, and
 // reads that they wait for an editor until one adds them to a title; and a returning writer follows the sign-up's
 // link back to the magazine's login. The verification link comes from the emails that the `log` mailer writes to
@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 
 import type { Page } from '@playwright/test';
 
+import { words } from './forge';
 import { expect, records, test } from './support';
 
 const serverLog = process.env.SERVER_LOG!;
@@ -58,12 +59,14 @@ test('a writer logs in at /login and finds their own pitches and drafts alone', 
     await expect(records(table).filter({ hasText: `The colleague's pitch ${run}` })).toHaveCount(0);
 });
 
-test("a writer finds the month's meetups on the portal's Calendar", async ({ page }) => {
+test("a writer finds the month's meetups on the portal's calendar", async ({ page }) => {
     await logInToThePortal(page, 'contributor@example.com');
 
     await page.getByRole('link', { name: 'Gặp mặt' }).first().click();
-    await page.waitForURL('/write/forge/calendar');
-    await expect(page.getByRole('navigation', { name: 'Các tháng' })).toBeVisible();
+    await page.waitForURL('/write/forge/meetups');
+    await page.getByRole('button', { name: words('vi')['table.view'], exact: true }).click();
+    await page.getByRole('button', { name: words('vi')['table.list_layout.calendar'], exact: true }).click();
+    await expect(page.getByRole('main').locator('[data-event]').first()).toBeVisible();
 });
 
 test('a new freelance writer signs up, verifies their address and waits for an editor', async ({

@@ -17,6 +17,7 @@ const types = await compile(schema, 'case.schema', {
     bannerComment: `import type {
     ActionItem,
     AiAccessState,
+    BoardColumnRecords,
     ColumnSummaries,
     Dashboard,
     Form,

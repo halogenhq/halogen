@@ -10,7 +10,7 @@ use crate::entries::InfolistAccess;
 use crate::events::FieldChange;
 use crate::form::FieldAccess;
 use crate::schema;
-use crate::schema::props::{ColumnSummaries, RecordGroup};
+use crate::schema::props::{BoardColumnRecords, ColumnSummaries, RecordGroup};
 
 /// A page of the list, which [`ResourceReads::index`](super::ResourceReads::index) returns.
 #[derive(Debug, Clone, PartialEq)]
@@ -36,6 +36,9 @@ pub struct IndexRecords {
     /// The groups of the page's records, in order, when the query groups them, with their
     /// summaries when the table's columns have any.
     pub groups: Option<Vec<RecordGroup>>,
+    /// The columns of the table's board, in order, when the query lays the list out as one, whose first
+    /// records `records` holds.
+    pub board_columns: Option<Vec<BoardColumnRecords>>,
     /// The summaries of the table's columns over the page's records, when they have any and the page is one of
     /// several.
     pub page_summaries: Option<ColumnSummaries>,

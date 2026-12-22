@@ -20,7 +20,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     Json(mut update): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let resource = &panel.list_at(&user, &slug).await?;
-    let (schema, infinite) = editable_column(&**resource, &user, &column).await?;
+    let written = editable_column(&**resource, &user, &column).await?;
     if resource.schema().is_table_read_only(&user).await? {
         return Err(laravel::abort(403));
     }
@@ -28,7 +28,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     if access.is_locked(&column) {
         return Err(laravel::abort(403));
     }
-    if let BuiltinColumn::SelectColumn(select) = &schema
+    if let Some(BuiltinColumn::SelectColumn(select)) = &written.cell
         && !is_option(select, update.get("value").unwrap_or(&Value::Null))
     {
         let label = select.column.label.to_lowercase();
@@ -40,7 +40,14 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
         return Err(errors.into());
     }
     let value = update.remove("value").unwrap_or_default();
-    let values = Map::from_iter([(column.clone(), value)]);
+    let mut values = Map::from_iter([(column.clone(), value)]);
+    // A record that moves on the calendar takes its end along.
+    if let (Some(end), Some(value)) = (written.end, update.remove("end")) {
+        if access.is_locked(&end) {
+            return Err(laravel::abort(403));
+        }
+        values.insert(end, value);
+    }
     let write = Write::new(WriteKind::Cell(column), values, update.remove("version"));
     let related = panel.related_resources(&**resource);
     let updated = resource
@@ -66,7 +73,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
         Err(error) => return Err(error),
     };
     toast.send()?;
-    Ok(if infinite {
+    Ok(if written.infinite {
         Redirect::back().with_query([(ROW, key)])
     } else {
         Redirect::back()
@@ -85,8 +92,8 @@ pub(crate) async fn options<U: PanelUser, I: PanelId>(
     if !resource.authorization().can_view_any(Some(&user)).await? {
         return Err(laravel::abort(403));
     }
-    let (schema, _) = editable_column(&**resource, &user, &column).await?;
-    let BuiltinColumn::SelectColumn(select) = &schema else {
+    let written = editable_column(&**resource, &user, &column).await?;
+    let Some(BuiltinColumn::SelectColumn(select)) = &written.cell else {
         return Err(laravel::abort(404));
     };
     let mut options = match select.relationship {
@@ -124,13 +131,21 @@ pub(crate) async fn options<U: PanelUser, I: PanelId>(
     )))
 }
 
+struct EditableColumn {
+    // None for a column that only a move on the calendar writes.
+    cell: Option<BuiltinColumn>,
+    // The column that a move on the calendar writes beside this one.
+    end: Option<String>,
+    infinite: bool,
+}
+
 async fn editable_column<U: PanelUser>(
     resource: &dyn Resource<U>,
     user: &U,
     name: &str,
-) -> laravel::Result<(BuiltinColumn, bool)> {
+) -> laravel::Result<EditableColumn> {
     let table = table_schema(resource, Some(user)).await?;
-    let column = table
+    let cell = table
         .columns
         .iter()
         .filter(|column| column.name == name)
@@ -144,8 +159,29 @@ async fn editable_column<U: PanelUser>(
                 _ => None,
             }
         })
-        .ok_or_else(|| laravel::abort(404))?;
-    Ok((column, table.infinite_scroll))
+        // A board's column, which a card's move writes whether or not a cell shows it.
+        .or_else(|| {
+            let declared = resource.schema().board_column()?;
+            table
+                .board
+                .as_ref()
+                .filter(|board| board.column == name)
+                .map(|_| BuiltinColumn::SelectColumn(declared))
+        });
+    let calendar = table.calendar.filter(|calendar| !calendar.without_moves);
+    let moves = calendar
+        .as_ref()
+        .is_some_and(|calendar| calendar.start == name || calendar.end.as_deref() == Some(name));
+    if cell.is_none() && !moves {
+        return Err(laravel::abort(404));
+    }
+    Ok(EditableColumn {
+        cell,
+        end: calendar
+            .filter(|calendar| calendar.start == name)
+            .and_then(|calendar| calendar.end),
+        infinite: table.infinite_scroll,
+    })
 }
 
 // A relationship column's key passes, since the form's relationship select that writes it checks the record it chooses.

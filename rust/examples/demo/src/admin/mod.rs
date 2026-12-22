@@ -25,7 +25,7 @@ use halogen::assistant::Assistant;
 use halogen::auth::social::Provider;
 use halogen::auth::{AppAuthentication, EmailAuthentication, MultiFactorAuthentication, PasskeyAuthentication};
 use halogen::csp::Directive;
-use halogen::custom::{CustomColumn, CustomEntry, CustomField, CustomPage};
+use halogen::custom::{CustomColumn, CustomEntry, CustomField};
 use halogen::form::FormDefaults;
 use halogen::widgets::CustomWidget;
 use halogen::{
@@ -45,7 +45,7 @@ use self::actions::{ClearMyDrafts, ResetDemo};
 use self::auth::StaffLogin;
 use self::components::{LocationColumn, LocationEntry, MapPicker};
 use self::navigation::{Desk, WebsiteCluster};
-use self::pages::{CalendarPage, EditPublicationProfilePage, PurgeCache, RegisterPublicationPage};
+use self::pages::{EditPublicationProfilePage, PurgeCache, RegisterPublicationPage};
 use self::resources::{PostResource, Shelf};
 use self::widgets::{NextMeetupData, PostsPerWeek, WriterFees};
 use crate::models::{
@@ -282,7 +282,6 @@ pub fn panel() -> Panel<User> {
         .resource::<resources::DeliveryResource>()
         .resource::<resources::StaffResource>()
         .page::<pages::SettingsPage>()
-        .custom_page::<pages::CalendarPage>()
         .profile::<profile::ProfilePage>()
         // The profile's section says why staff don't delete their own accounts.
         .account_deletion_for(ability!(AdminPolicy::delete_own_account))
@@ -291,14 +290,12 @@ pub fn panel() -> Panel<User> {
         // the repository keeps both built. The module lists what `resources/js/halogen-extensions.ts` registers, and the
         // boot fails on a component that it leaves out.
         .asset_module(
-            AssetModule::new(React, "/build/halogen-extensions/extensions.js")
-                .components([
-                    MapPicker::COMPONENT,
-                    LocationColumn::COMPONENT,
-                    LocationEntry::COMPONENT,
-                    NextMeetupData::COMPONENT,
-                ])
-                .pages([CalendarPage::COMPONENT]),
+            AssetModule::new(React, "/build/halogen-extensions/extensions.js").components([
+                MapPicker::COMPONENT,
+                LocationColumn::COMPONENT,
+                LocationEntry::COMPONENT,
+                NextMeetupData::COMPONENT,
+            ]),
         )
         .theme("/build/halogen/theme.css")
         .theme_preset::<Forge>()

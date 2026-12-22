@@ -73,4 +73,11 @@ func (pg *resourcePages) listProps(query schema.TableQuery, read func() (indexRo
 		}
 		return pg.resource.recordGroups(ctx, query, rows.listing.Rows)
 	})
+	page.BoardColumns = loadedAfterPage(lazyLoaded, func(context.Context) (schema.Nullable[[]schema.BoardColumnRecords], error) {
+		rows, err := read()
+		if err != nil || rows.listing.BoardColumns == nil {
+			return schema.Nullable[[]schema.BoardColumnRecords]{}, err
+		}
+		return schema.NewNullable(rows.listing.BoardColumns), nil
+	})
 }

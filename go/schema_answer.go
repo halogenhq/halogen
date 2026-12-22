@@ -72,6 +72,12 @@ var userTables = laravel.OnceFor(func(ctx context.Context, view tableView) (*use
 // Sorted returns query without the levels of the columns that the viewer doesn't see.
 func (t *userTable) sorted(query schema.TableQuery) schema.TableQuery {
 	query.Sort = slices.DeleteFunc(slices.Clone(query.Sort), func(level schema.SortLevel) bool { return slices.Contains(t.hidden, level.Name) })
+	if t.list.Board == nil && query.Layout == schema.ListLayoutBoard {
+		query.Layout, query.Limits = "", nil
+	}
+	if t.list.Calendar == nil && query.Layout == schema.ListLayoutCalendar {
+		query.Layout, query.Calendar, query.Date = "", "", ""
+	}
 
 	return query
 }
