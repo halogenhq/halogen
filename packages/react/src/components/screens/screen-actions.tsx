@@ -135,8 +135,7 @@ export function ScreenActions({ saved, source }: { saved?: SavedScreen; source?:
                                 {t('actions.cancel')}
                             </AlertDialogCancel>
                             <AlertDialogAction
-                                variant="destructive"
-                                className="h-control"
+                                className={cn('h-control', colorClass('danger', 'solid'))}
                                 disabled={busy}
                                 onClick={() => router.delete(saved.url, writing)}
                             >
