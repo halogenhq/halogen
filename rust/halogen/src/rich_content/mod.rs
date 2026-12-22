@@ -438,7 +438,7 @@ impl<'a> RichContentRenderer<'a> {
             Some(Source::Json(document)) => html::document(document, &self.colors),
         };
         let html = sanitize_html_with(&html, &self.rules);
-        let html = replace_nodes(&html, &self.rules, self.merge_tag.as_deref()).await?;
+        let html = replace_nodes(&html, &self.rules, self.merge_tag.as_ref()).await?;
         self.attach_images(html).await.map(Html::raw)
     }
 
@@ -479,7 +479,7 @@ impl<'a> RichContentRenderer<'a> {
 pub(crate) async fn replace_nodes(
     html: &str,
     rules: &Rules,
-    merge_tag: Option<&(dyn Fn(&str) -> Option<String> + Send + Sync)>,
+    merge_tag: Option<&MergeTagFn<'_>>,
 ) -> laravel::Result<String> {
     let mut rendered = String::with_capacity(html.len());
     // The element that is being skipped, as a block's or a merge tag's own content, and how deep.
