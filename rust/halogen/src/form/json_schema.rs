@@ -304,7 +304,7 @@ mod tests {
                 "type": "string",
                 "minLength": 3,
                 "maxLength": 80,
-                "pattern": "^(?:[\\p{L}\\p{M}\\p{N}_\\-]+)$",
+                "pattern": "^(?:^[\\p{L}\\p{M}\\p{N}_\\-]+$)$",
                 "title": "Headline",
                 "description": "Shown in lists",
                 "default": "hello-world",

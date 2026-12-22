@@ -491,6 +491,7 @@ var scenes = map[string]func() resource{
 	"forms/validation/2":                                        order(validation.ShippedAtForm),
 	"forms/validation/required-with":                            product(validation.SaleForm),
 	"forms/validation/required-if-accepted":                     order(validation.GiftForm),
+	"forms/validation/characters":                               product(validation.PlainSKUForm),
 	"forms/validation/4":                                        category(validation.TopLevelNameForm),
 	"forms/validation/7":                                        order(validation.ShipDateForm),
 	"infolists/index/2":                                         func() resource { return infolistsindex.Products() },

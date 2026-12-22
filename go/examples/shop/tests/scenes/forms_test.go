@@ -150,7 +150,6 @@ func TestFormSamplesWithoutPreviewsBoot(t *testing.T) {
 		"forms/validation/prohibits":                           category(validation.CoverForm),
 		"forms/validation/different":                           product(validation.KeywordsForm),
 		"forms/validation/lengths":                             customer(validation.LengthsForm),
-		"forms/validation/characters":                          product(validation.PlainSKUForm),
 		"forms/validation/pattern":                             product(validation.PatternSKUForm),
 		"forms/validation/slug":                                product(validation.SlugForm),
 		"forms/validation/affixes":                             product(validation.DepartmentSKUForm),

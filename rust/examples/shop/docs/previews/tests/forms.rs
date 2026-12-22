@@ -1406,6 +1406,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(forms::validation::require_if_accepted::form(Form::new())),
         ),
         (
+            "forms/validation/characters",
+            form_scene(forms::validation::characters::form(Form::new())),
+        ),
+        (
             "forms/validation/4",
             form_scene(forms::validation::keep_value_unique::form(Form::new())),
         ),

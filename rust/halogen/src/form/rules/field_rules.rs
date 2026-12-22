@@ -43,11 +43,11 @@ enum Choices {
 }
 
 // Each matches the whole value, as the `regex` rule's check does.
-const ALPHA: &str = r"[\p{L}\p{M}]+";
-const ALPHA_NUM: &str = r"[\p{L}\p{M}\p{N}]+";
-const ALPHA_DASH: &str = r"[\p{L}\p{M}\p{N}_\-]+";
-pub(super) const UUID: &str = r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
-const HEX_COLOR: &str = r"#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})";
+const ALPHA: &str = r"^[\p{L}\p{M}]+$";
+const ALPHA_NUM: &str = r"^[\p{L}\p{M}\p{N}]+$";
+const ALPHA_DASH: &str = r"^[\p{L}\p{M}\p{N}_\-]+$";
+pub(super) const UUID: &str = r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$";
+const HEX_COLOR: &str = r"^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$";
 
 impl FieldRules {
     pub(crate) fn require_on(&mut self, operation: Operation) {

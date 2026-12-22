@@ -7961,7 +7961,8 @@ export type TextInput = FieldBase & {
      */
     nullable?: boolean;
     /**
-     * A regex that the whole value must match, as the input's `pattern` checks it.
+     * A regex that the whole value must match, as the input's `pattern` checks it. A built-in rule's is anchored at
+     * both ends, such as `^[\p{L}\p{M}\p{N}_\-]+$` for letters, digits, dashes and underscores.
      */
     pattern?: string;
     /**
