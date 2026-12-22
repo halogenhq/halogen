@@ -1,0 +1,139 @@
+---
+title: Radio
+description: Let your team choose one option from a short list that is always in view.
+type: reference
+related:
+  - forms/toggle-buttons
+  - forms/select
+  - forms/checkbox-list
+  - forms/fields
+filament: Radio
+api:
+  rust: halogen::form::Radio
+  go: halogenhq.dev/halogen/form.Radio
+---
+
+## Introduction
+
+A radio lets your team choose one option, with every option in view. You may pass the options to the :rust[`options`]:go[`Options`] method:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/radio.rs#forms/checkbox-list/radio-3]{meta='title="src/admin/resources/orders.rs" preview="A Shipping method radio offering Standard, free over $50, and Express, $12, which is chosen."'}
+
+::include[../../go/examples/shop/docs/forms/checkbox-list/radio/admin/orders.go#forms/checkbox-list/radio-3]{meta='title="admin/orders.go"'}
+
+Each option has a value and a label. Your team sees the label, and only the value is saved. When the form is submitted, Halogen checks that the value is one of the options.
+
+A radio works best with a few options. If you have many, a [select](select.md) takes less space. If your column holds a list, use a [checkbox list](checkbox-list.md) instead.
+
+Once someone has chosen an option, they can change it to another one but can't clear it. If your team should be able to clear the field, use a select or [toggle buttons](toggle-buttons.md).
+
+Like every field, a radio also has methods such as :rust[`label`]:go[`Label`] and :rust[`required`]:go[`Required`]. You may read about them on the [fields page](fields.md).
+
+## Defining options
+
+### Using an enum
+
+If your column is an enum, you don't need to write the labels again. :rust[The `enum_options` method offers every variant with its label:]:go[Pass the constants to the `EnumOptions` method, which reads the label of each one:]
+
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/radio.rs#forms/checkbox-list/radio-4]{meta='title="src/admin/resources/orders.rs" preview="A Shipping method radio offering Standard, Express, which is chosen, and Pickup."'}
+
+::include[../../go/examples/shop/docs/forms/checkbox-list/radio/admin/orders.go#forms/checkbox-list/radio-4]{meta='title="admin/orders.go"'}
+
+:::rust
+The enum must derive `HasOptions`, which lists its variants, and `HasLabel`, which gives each one a label. The options appear in the order you declare the variants.
+:::
+
+:::go
+The options appear in the order you pass the constants, and each label comes from the enum's `Label` method.
+:::
+
+### Boolean options
+
+For a boolean column, the :rust[`boolean`]:go[`Boolean`] method offers "Yes" and "No":
+
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/radio.rs#forms/checkbox-list/radio-5]{meta='title="src/admin/resources/orders.rs" preview="A Gift wrap radio with Yes, which is chosen, and No in one row."'}
+
+::include[../../go/examples/shop/docs/forms/checkbox-list/radio/admin/orders.go#forms/checkbox-list/radio-5]{meta='title="admin/orders.go"'}
+
+:::rust
+If you would like other words, such as "Open" and "Closed", pass `true` and `false` to the `options` method with your own labels.
+:::
+
+## Setting a default option
+
+You may choose an option in advance on the create page using the :rust[`default`]:go[`Default`] method:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/radio.rs#forms/checkbox-list/radio-default]{meta='title="src/admin/resources/orders.rs" preview="A Shipping method radio with Standard chosen, above Express and Pickup."'}
+
+::include[../../go/examples/shop/docs/forms/checkbox-list/radio/admin/orders.go#forms/checkbox-list/radio-default]{meta='title="admin/orders.go"'}
+
+If the default depends on who is creating the record, pass a function to :rust[`default_with`]:go[`DefaultFunc`]. In this example, Pickup is the default for staff and Standard is the default for admins:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/radio.rs#forms/checkbox-list/radio-6]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/forms/checkbox-list/radio/admin/orders.go#forms/checkbox-list/radio-6]{meta='title="admin/orders.go"'}
+
+A default is only used when creating a record. It never changes a record that already exists.
+
+## Adding descriptions
+
+If a label isn't enough, you may show a line of text under each option using the :rust[`descriptions`]:go[`Descriptions`] method:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/radio.rs#forms/checkbox-list/radio-7]{meta='title="src/admin/resources/orders.rs" preview="A Shipping method radio with a description under each option, and Express chosen."'}
+
+::include[../../go/examples/shop/docs/forms/checkbox-list/radio/admin/orders.go#forms/checkbox-list/radio-7]{meta='title="admin/orders.go"'}
+
+You don't have to describe every option. Leave out the ones that explain themselves.
+
+## Disabling options
+
+Sometimes you want to show an option without letting anyone choose it. You may do this using the :rust[`disabled_options_with`]:go[`DisabledOptionsFunc`] method. In this example, nobody can collect an order while the counter is closed:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/radio.rs#forms/checkbox-list/radio-8]{meta='title="src/admin/resources/orders.rs" preview="A Shipping method radio with Express chosen and Pickup faded, since it is disabled."'}
+
+::include[../../go/examples/shop/docs/forms/checkbox-list/radio/admin/orders.go#forms/checkbox-list/radio-8]{meta='title="admin/orders.go"'}
+
+Your function receives each value as text. It doesn't receive the user or the request, so it should always give the same answer for the same value.
+
+## Arranging the options
+
+### Showing the options in a row
+
+By default, the options are stacked. You may put them beside each other using the :rust[`inline`]:go[`Inline`] method:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/radio.rs#forms/checkbox-list/radio-9]{meta='title="src/admin/resources/orders.rs" preview="Standard, Express and Pickup beside each other, with Express chosen."'}
+
+::include[../../go/examples/shop/docs/forms/checkbox-list/radio/admin/orders.go#forms/checkbox-list/radio-9]{meta='title="admin/orders.go"'}
+
+### Showing the options in columns
+
+For a longer list, you may split the options into columns using the :rust[`columns`]:go[`Columns`] method:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/radio.rs#forms/checkbox-list/radio-10]{meta='title="src/admin/resources/orders.rs" preview="Five statuses in two columns that fill row by row, with Shipped chosen."'}
+
+::include[../../go/examples/shop/docs/forms/checkbox-list/radio/admin/orders.go#forms/checkbox-list/radio-10]{meta='title="admin/orders.go"'}
+
+Halogen shows fewer columns when the form is too narrow for them. :rust[To choose the number for each width yourself, pass a `Responsive` value, as you may for a [checkbox list](checkbox-list.md#responsive-columns).]:go[To choose the number for each width yourself, use the `ResponsiveColumns` method, as you may for a [checkbox list](checkbox-list.md#responsive-columns).] An inline radio ignores its columns.
+
+### Filling the columns from top to bottom
+
+By default, the options fill each row from the start. You may fill the first column before the second using the :rust[`grid_direction`]:go[`GridDirection`] method:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/radio.rs#forms/checkbox-list/radio-11]{meta='title="src/admin/resources/orders.rs" preview="Five statuses in two columns that fill from top to bottom, with Shipped chosen."'}
+
+::include[../../go/examples/shop/docs/forms/checkbox-list/radio/admin/orders.go#forms/checkbox-list/radio-11]{meta='title="admin/orders.go"'}
+
+## Available methods
+
+This table lists every method on this page. A radio also has the [methods that all fields share](fields.md).
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Choices | `options`, `enum_options` | `Options`, `EnumOptions` | Supply value and label pairs or enum choices. |
+| Yes and no | `boolean` | `Boolean` | Offer both states of a boolean. |
+| Starting option | `default`, `default_with` | `Default`, `DefaultFunc` | Choose an option in advance on the create page. |
+| Details | `descriptions` | `Descriptions` | Explain each option under its label. |
+| Unavailable choices | `disabled_options_with` | `DisabledOptionsFunc` | Show options that nobody can choose or save. |
+| Row | `inline` | `Inline` | Put the options beside each other. |
+| Columns | `columns` | `Columns`, `ResponsiveColumns` | Split the options into columns. |
+| Fill direction | `grid_direction` | `GridDirection` | Fill the columns across or down. |

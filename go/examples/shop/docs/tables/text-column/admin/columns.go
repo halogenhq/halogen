@@ -1,7 +1,6 @@
 // Package admin holds the TextColumn examples for the Go guide.
 package admin
 
-//#region tables/text-column/1
 import (
 	"context"
 
@@ -12,33 +11,14 @@ import (
 	"shop/models"
 )
 
-// OrdersTable shows the destination, status and total of each order.
+// OrdersTable lists the order numbers.
 func OrdersTable(o *models.Order) *table.Table {
-	var labels []i18n.ValueLabel
-	var colors []schema.ValueColor
-	for _, status := range models.OrderStatuses {
-		labels = append(labels, table.ValueLabel(status, status.Label()))
-		colors = append(colors, table.ValueColor(status, status.Color()))
-	}
 	return table.New(
-		table.NewTextColumn(&o.Number).
-			Label("Order").
-			Prefix("#").
-			Weight(schema.FontWeightSemibold).
-			Description(&o.ShippingCountry).
-			Searchable(),
-		table.NewTextColumn(&o.Status).
-			Badge().
-			Labels(labels...).
-			Colors(colors...).
-			IconFunc(func(order *models.Order) schema.Icon { return order.Status.Icon() }),
-		table.NewTextColumn(&o.Total).Money("USD").Sortable(),
-		table.NewTextColumn(&o.PlacedAt).Label("Placed").DateTime().SinceTooltip().Sortable(),
-		table.NewTextColumn(&o.Notes).Limit(60).Placeholder("No notes"),
+		//#region tables/text-column/1
+		table.NewTextColumn(&o.Number),
+	//#endregion tables/text-column/1
 	)
 }
-
-//#endregion tables/text-column/1
 
 //#region tables/text-column/2
 
@@ -116,7 +96,10 @@ func OrderNumber(o *models.Order) *table.Table {
 
 // Units counts the products on hand.
 func Units(p *models.Product) *table.Table {
-	return table.New(table.NewTextColumn(&p.Stock).Numeric(0).Suffix(" units"))
+	return table.New(
+		table.NewTextColumn(&p.Name),
+		table.NewTextColumn(&p.Stock).Numeric(0).Suffix(" units"),
+	)
 }
 
 //#endregion tables/text-column/11
@@ -306,16 +289,19 @@ func DeliveryNote(o *models.Order) *table.Table {
 
 // LowStock distinguishes an empty shelf from a low one.
 func LowStock(p *models.Product) *table.Table {
-	return table.New(table.NewTextColumn(&p.Stock).Numeric(0).ColorFunc(func(product *models.Product) schema.Color {
-		switch {
-		case product.Stock == 0:
-			return schema.ColorDanger
-		case product.Stock < 10:
-			return schema.ColorWarning
-		default:
-			return ""
-		}
-	}))
+	return table.New(
+		table.NewTextColumn(&p.Name),
+		table.NewTextColumn(&p.Stock).Numeric(0).ColorFunc(func(product *models.Product) schema.Color {
+			switch {
+			case product.Stock == 0:
+				return schema.ColorDanger
+			case product.Stock > 0 && product.Stock < 10:
+				return schema.ColorWarning
+			default:
+				return ""
+			}
+		}),
+	)
 }
 
 //#endregion tables/text-column/30
@@ -348,3 +334,12 @@ func SelectableCode(p *models.Product) *table.Table {
 }
 
 //#endregion tables/text-column/33
+
+// TranslatedSummary shows the summary in the selected language.
+func TranslatedSummary(p *models.Product) *table.Table {
+	return table.New(
+		//#region tables/text-column/translated
+		table.NewTextColumn(&p.Summary).Translatable(),
+	//#endregion tables/text-column/translated
+	)
+}

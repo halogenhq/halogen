@@ -1,3 +1,5 @@
+// Package admin holds the samples of the page "Conditional Fields"
+// (docs/forms/conditional-fields.md) that change a value on its way.
 package admin
 
 import (
@@ -8,46 +10,39 @@ import (
 	"shop/models"
 )
 
-//#region forms/expressions/transforming-values-3
-
-// Phone keeps the digits of a phone number typed with punctuation.
-func Phone(c *models.Customer) *form.TextInput {
-	return form.NewTextInput(&c.Phone).
-		Tel().
-		StripCharacters("(", ")", "-", " ").
-		MaxLength(32)
-}
-
-//#endregion forms/expressions/transforming-values-3
-
 //#region forms/expressions/transforming-values-4
 
-// Email lowercases an address before its unique check sees it.
-func Email(c *models.Customer) *form.TextInput {
-	return form.NewTextInput(&c.Email).
-		Email().
-		Required().
-		Unique().
-		DehydrateStateFunc(func(email any) any {
-			if text, ok := email.(string); ok {
-				return strings.ToLower(text)
-			}
-			return email
-		})
+// EmailForm lowercases an address before the unique rule checks it.
+func EmailForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewTextInput(&c.Email).
+			Email().
+			Required().
+			Unique().
+			DehydrateStateFunc(func(email any) any {
+				if text, ok := email.(string); ok {
+					return strings.ToLower(text)
+				}
+
+				return email
+			}),
+	)
 }
 
 //#endregion forms/expressions/transforming-values-4
 
 //#region forms/expressions/transforming-values-5
 
-// Name writes a customer's name with single spaces between its words.
-func Name(c *models.Customer) *form.TextInput {
-	return form.NewTextInput(&c.Name).
-		Required().
-		MaxLength(255).
-		MutateDehydratedStateFunc(func(name string) string {
-			return strings.Join(strings.Fields(name), " ")
-		})
+// NameForm writes a name with single spaces between its words.
+func NameForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewTextInput(&c.Name).
+			Required().
+			MaxLength(255).
+			MutateDehydratedStateFunc(func(name string) string {
+				return strings.Join(strings.Fields(name), " ")
+			}),
+	)
 }
 
 //#endregion forms/expressions/transforming-values-5

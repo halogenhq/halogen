@@ -1,0 +1,128 @@
+{
+    "resource": {
+        "v": 1,
+        "slug": "products",
+        "modelLabel": "product",
+        "pluralModelLabel": "products",
+        "navigationLabel": "Products",
+        "recordRouteKeyName": "slug",
+        "form": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": []
+        },
+        "table": {
+            "columns": [
+                {
+                    "component": "TextColumn",
+                    "name": "name",
+                    "label": "Name",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "title"
+                }
+            ],
+            "filters": [
+                {
+                    "component": "TernaryFilter",
+                    "name": "featured",
+                    "label": "Featured"
+                }
+            ],
+            "recordActions": [
+                {
+                    "group": [
+                        {
+                            "name": "edit",
+                            "label": "Edit",
+                            "icon": "pencil",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "delete",
+                            "label": "Delete",
+                            "icon": "trash",
+                            "color": "danger",
+                            "requiresConfirmation": true,
+                            "modalWidth": "md"
+                        }
+                    ]
+                }
+            ],
+            "toolbarActions": [
+                {
+                    "name": "delete",
+                    "label": "Delete",
+                    "icon": "trash",
+                    "color": "danger",
+                    "requiresConfirmation": true,
+                    "modalWidth": "md",
+                    "deselectRecordsAfterCompletion": true
+                }
+            ],
+            "headerActions": [],
+            "createAnother": true,
+            "paginationPageOptions": [
+                10,
+                25,
+                50,
+                100
+            ],
+            "defaultPaginationPageOption": 10,
+            "maxSelectableRecords": 1000,
+            "filtersLayout": "dropdown",
+            "filtersFormColumns": {
+                "default": 1,
+                "md": 2,
+                "2xl": 3,
+                "4xl": 4
+            },
+            "filtersFormWidth": "sm"
+        },
+        "formActionsAreSticky": true
+    },
+    "records": [
+        {
+            "id": 1,
+            "slug": "studio-headphones",
+            "name": "Studio Headphones",
+            "price": "249.00",
+            "status": "active",
+            "stock": 42,
+            "featured": true,
+            "category_id": 5,
+            "category__name": "Headphones"
+        },
+        {
+            "id": 2,
+            "slug": "brass-desk-lamp",
+            "name": "Brass Desk Lamp",
+            "price": "129.00",
+            "status": "active",
+            "stock": 6,
+            "featured": false,
+            "category_id": 6,
+            "category__name": "Lighting"
+        },
+        {
+            "id": 3,
+            "slug": "stoneware-mug",
+            "name": "Stoneware Mug",
+            "price": "21.50",
+            "status": "draft",
+            "stock": 120,
+            "featured": false,
+            "category_id": 7,
+            "category__name": "Kitchen"
+        }
+    ],
+    "props": {
+        "press": [
+            "Filters",
+            "All"
+        ]
+    }
+}

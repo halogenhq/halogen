@@ -1,4 +1,4 @@
-// Package ownership holds the tests for docs/users-and-access/tenancy.md.
+// Package ownership holds the tests for docs/users/tenancy.md.
 package ownership
 
 import (
@@ -20,15 +20,18 @@ import (
 	coupons "shop/docs/users-and-access/tenancy/ownership/coupons"
 	"shop/docs/users-and-access/tenancy/ownership/migrations"
 	"shop/docs/users-and-access/tenancy/ownership/models"
+	redemptions "shop/docs/users-and-access/tenancy/ownership/redemptions"
 	suppliers "shop/docs/users-and-access/tenancy/ownership/suppliers"
 	tenants "shop/docs/users-and-access/tenancy/set-up/admin"
 	"shop/tests"
 )
 
 func TestEachStoreKeepsItsOwnCouponsAndSuppliers(t *testing.T) {
+	registered := coupons.Coupons()
+	panel := tenants.Panel().Resources(registered, redemptions.Redemptions(), suppliers.Suppliers(), categories.Categories())
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
 		o.Migrations = append(o.Migrations, migrations.All...)
-		o.Packages = append(o.Packages, tenants.Panel().Resources(coupons.Coupons(), suppliers.Suppliers(), categories.Categories()))
+		o.Packages = append(o.Packages, panel)
 	}))
 	ctx := client.Context()
 	audio, books := models.Store{Name: "Audio", Slug: "audio"}, models.Store{Name: "Books", Slug: "books"}
@@ -51,6 +54,24 @@ func TestEachStoreKeepsItsOwnCouponsAndSuppliers(t *testing.T) {
 	client.AssertDatabaseHas("store_supplier", db.Values{"store_id": books.ID})
 	client.ActingAs(&admin).Get("/shops/audio/suppliers").AssertOK().AssertProp("records.total", 0.0)
 	client.ActingAs(&admin).Get("/shops/audio/categories").AssertOK()
+
+	coupon, err := model.Query[models.Coupon]().WhereEq("store_id", audio.ID).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Create(ctx, &models.Redemption{CouponID: coupon.ID, CustomerEmail: "hugo@example.com"}); err != nil {
+		t.Fatal(err)
+	}
+	client.ActingAs(&admin).Get("/shops/audio/redemptions").AssertOK().AssertProp("records.total", 1.0)
+	client.ActingAs(&admin).Get("/shops/books/redemptions").AssertOK().AssertProp("records.total", 0.0)
+
+	counts, err := coupons.CouponCounts(ctx, panel, registered)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if counts["audio"] != 1 || counts["books"] != 1 {
+		t.Errorf("the counts are %v", counts)
+	}
 }
 
 func TestTheBootRefusesAResourceWithoutOwnershipAndAFieldOverTheKey(t *testing.T) {

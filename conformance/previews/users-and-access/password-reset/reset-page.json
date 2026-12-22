@@ -1,0 +1,46 @@
+{
+    "form": {
+        "columns": {
+            "default": 1
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "type": "email",
+                "autocomplete": "username",
+                "required": false,
+                "readOnly": true,
+                "name": "email",
+                "label": "Email address"
+            },
+            {
+                "component": "TextInput",
+                "type": "password",
+                "autocomplete": "new-password",
+                "required": true,
+                "autofocus": true,
+                "helperText": "Choose a strong password.",
+                "revealable": true,
+                "name": "password",
+                "label": "New password"
+            },
+            {
+                "component": "TextInput",
+                "type": "password",
+                "autocomplete": "new-password",
+                "required": true,
+                "revealable": true,
+                "name": "password_confirmation",
+                "label": "Confirm password"
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "email": "admin@example.com"
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

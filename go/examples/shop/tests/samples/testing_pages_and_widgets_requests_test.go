@@ -198,8 +198,8 @@ func TestARecordPageLoadsOptionsAndKeepsItsUpload(t *testing.T) {
 
 func TestADashboardReadsItsFiltersFromTheQuery(t *testing.T) {
 	client := client(t, shop.Panel().Dashboards(reports.ReportsDashboard()))
-	staff := client.Create(factories.User.State(factories.Staff))
-	browser := client.ActingAs(&staff).Client
+	admin := client.Create(factories.User)
+	browser := client.ActingAs(&admin).Client
 	category, err := model.Query[models.Category]().OrderBy("id").First(client.Context())
 	if err != nil {
 		t.Fatal(err)

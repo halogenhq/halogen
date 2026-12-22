@@ -1,0 +1,22 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "StatsOverviewWidget"
+        }
+    ],
+    "data": {
+        "preview": {
+            "stats": [
+                {
+                    "label": "Last order",
+                    "value": "2026-12-19T08:45:00Z",
+                    "valueFormat": {
+                        "type": "moment",
+                        "format": "since"
+                    }
+                }
+            ]
+        }
+    }
+}

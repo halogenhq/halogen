@@ -1,0 +1,165 @@
+{
+    "resource": {
+        "v": 1,
+        "slug": "orders",
+        "modelLabel": "order",
+        "pluralModelLabel": "orders",
+        "navigationLabel": "Orders",
+        "recordRouteKeyName": "number",
+        "form": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": []
+        },
+        "table": {
+            "columns": [
+                {
+                    "component": "TextColumn",
+                    "name": "number",
+                    "label": "Number",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "title"
+                }
+            ],
+            "filters": [],
+            "recordActions": [
+                {
+                    "group": [
+                        {
+                            "name": "edit",
+                            "label": "Edit",
+                            "icon": "pencil",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "delete",
+                            "label": "Delete",
+                            "icon": "trash",
+                            "color": "danger",
+                            "requiresConfirmation": true,
+                            "modalWidth": "md"
+                        }
+                    ]
+                }
+            ],
+            "toolbarActions": [
+                {
+                    "name": "delete",
+                    "label": "Delete",
+                    "icon": "trash",
+                    "color": "danger",
+                    "requiresConfirmation": true,
+                    "modalWidth": "md",
+                    "deselectRecordsAfterCompletion": true
+                }
+            ],
+            "headerActions": [],
+            "createAnother": true,
+            "paginationPageOptions": [
+                10,
+                25,
+                50,
+                100
+            ],
+            "defaultPaginationPageOption": 10,
+            "maxSelectableRecords": 1000,
+            "filtersLayout": "dropdown",
+            "filtersFormColumns": {
+                "default": 1,
+                "md": 2,
+                "2xl": 3,
+                "4xl": 4
+            },
+            "filtersFormWidth": "sm",
+            "board": {
+                "column": "status",
+                "columns": [
+                    {
+                        "value": "pending",
+                        "label": "Pending"
+                    },
+                    {
+                        "value": "processing",
+                        "label": "Processing"
+                    },
+                    {
+                        "value": "shipped",
+                        "label": "Shipped"
+                    }
+                ]
+            }
+        },
+        "formActionsAreSticky": true,
+        "recordTitleAttribute": "number"
+    },
+    "records": [
+        {
+            "id": 268,
+            "number": "10268",
+            "shipping_country": "United States",
+            "status": "pending",
+            "total": "89.00",
+            "placed_at": "2026-11-23T09:20:00Z",
+            "shipped_at": null
+        },
+        {
+            "id": 265,
+            "number": "10265",
+            "shipping_country": "France",
+            "status": "pending",
+            "total": "64.50",
+            "placed_at": "2026-11-21T08:47:00Z",
+            "shipped_at": null
+        },
+        {
+            "id": 267,
+            "number": "10267",
+            "shipping_country": "Japan",
+            "status": "processing",
+            "total": "232.00",
+            "placed_at": "2026-11-22T15:05:00Z",
+            "shipped_at": null
+        },
+        {
+            "id": 264,
+            "number": "10264",
+            "shipping_country": "United Kingdom",
+            "status": "processing",
+            "total": "129.00",
+            "placed_at": "2026-11-20T14:12:00Z",
+            "shipped_at": null
+        },
+        {
+            "id": 263,
+            "number": "10263",
+            "shipping_country": "United States",
+            "status": "shipped",
+            "total": "378.00",
+            "placed_at": "2026-11-14T09:30:00Z",
+            "shipped_at": "2026-11-15T16:05:00Z"
+        }
+    ],
+    "props": {
+        "query": {
+            "layout": "board"
+        },
+        "boardColumns": [
+            {
+                "value": "pending",
+                "total": 2
+            },
+            {
+                "value": "processing",
+                "total": 2
+            },
+            {
+                "value": "shipped",
+                "total": 1
+            }
+        ]
+    }
+}

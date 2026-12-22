@@ -1,92 +1,202 @@
 ---
-title: Relationship and aggregate columns
-description: Show related values, aggregate records or load a page of computed values together.
+title: Relationship Columns
+description: Show values from related records, count or total them, and add values you compute yourself.
 type: reference
 related:
   - tables/text-column
   - tables/icon-column
-  - tables/column-basics
-  - tables/grouping
+  - tables/progress-column
+  - tables/columns
 ---
 
-Use a relationship column to show a customer’s name on each order without copying it onto the order.
+## Introduction
+
+An order stores the ID of its customer, but your team wants to see a name. A relationship column reads it from the related record. It may also count the order's lines or add up their quantities:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/1]{meta='title="src/admin/resources/orders.rs" preview="A list of orders: each number beside its customer’s name, its count of lines and its sum of units."'}
 
 ::include[../../go/examples/shop/docs/tables/relationship-columns/admin/orders.go#tables/relationship-columns/1]{meta='title="admin/orders.go"'}
 
-## Options
+Halogen reads the related records of a whole page together, so a long page doesn't mean a query for each row.
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Related values | `TextColumn::relationship` | `NewRelationshipTextColumn` | Read one field, or a list of values for a relationship to many records. |
-| Count | `TextColumn::count` | `NewCountTextColumn` | Count the related records. |
-| Existence | `TextColumn::exists`, `IconColumn::exists` | `NewExistsTextColumn`, `NewExistsIconColumn` | Show whether any related record exists. |
-| Total and mean | `TextColumn::sum`, `TextColumn::avg` | `NewSumTextColumn`, `NewAvgTextColumn` | Aggregate a related numeric field. |
-| Join row | `TextColumn::join_row`, `IconColumn::join_row` | `NewJoinRowTextColumn`, `NewJoinRowIconColumn` | Read the linking row in a many-to-many relation manager. |
-| Computed value | `TextColumn::computed` | `NewComputedTextColumn` | Calculate a value per record. |
-| Query fields | `sortable_by`, `searchable_by` | `SortableBy`, `SearchableBy` | Name the stored fields behind a computed value. |
-| Delayed work | `lazy` | `Lazy` | Compute after the list appears. |
-| Batch load | `TextColumn::loaded`, `TextColumn::related` | `NewLoadedTextColumn`, `NewRelatedTextColumn` | Load values for a page by key or through a related value. |
+These are [text columns](text-column.md), so you may also format their values, color them or show them as badges.
 
-## Show a field or a total
+## Showing a related value
 
 :::rust
-Pass the relationship and the related model’s typed column.
+Pass the relationship to `TextColumn::relationship`, followed by the related column you want to show:
 :::
 
 :::go
-Pass a pointer to the relationship and the related field’s column name.
+Pass a pointer to the relationship to `table.NewRelationshipTextColumn`, followed by the name of the related column you want to show:
 :::
 
-::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/2]{meta='preview="A Customer column with each order’s customer: Ethan Carter, Poppy Turner and Hugo Fontaine."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/2]{meta='title="src/admin/resources/orders.rs" preview="A Customer column with each order’s customer: Ethan Carter, Poppy Turner and Hugo Fontaine."'}
 
 ::include[../../go/examples/shop/docs/tables/relationship-columns/admin/orders.go#tables/relationship-columns/2]{meta='title="admin/orders.go"'}
 
-::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/3]{meta='preview="A sortable Orders column with the two customers’ order counts, 7 and 1."'}
+If a record has no related record, the cell is empty. You may [link the name to the customer's page](columns.md#url_to_related).
+
+You may make the column :rust[`searchable`]:go[`Searchable`], as in the first example. It may be :rust[`sortable`]:go[`Sortable`] if each record belongs to one related record, as an order belongs to a customer. With [cursor pagination](sorting-and-pagination.md#keep-a-cursor-stable), neither the foreign key nor the related column may be empty.
+
+### Showing several related values
+
+If a record has many related records, the column shows a value from each. You may shorten the list using :rust[`limit_list`]:go[`LimitList`]:
+
+::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/list]{meta='title="src/admin/resources/customers.rs" preview="Two order numbers and the words and 2 more beside Ethan Carter, and one order number beside Poppy Turner."'}
+
+::include[../../go/examples/shop/docs/tables/relationship-columns/admin/customers.go#tables/relationship-columns/list]{meta='title="admin/customers.go"'}
+
+The [text column](text-column.md) page shows the other ways to display a list.
+
+### Peeking at the related record
+
+While your team packs an order, they may need the customer's phone number. The :rust[`peek`]:go[`Peek`] method shows more of the related record in a small card, so nobody has to leave the list:
+
+::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/peek]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/tables/relationship-columns/admin/peeks.go#tables/relationship-columns/peek]{meta='title="admin/orders.go"'}
+
+The name has a dotted line below it. The card opens when the user rests the pointer on the name, focuses it or presses it. If the name is also a link, a button beside it opens the card.
+
+The card shows the [infolist](../infolists/index.md) of the customer's resource, so that resource needs one. It leaves out the sections that [load later](../infolists/entries.md#loading-a-section-later). The user only gets a card if they may view the customer.
+
+To show only a few values, choose them with the :rust[`peek_with`]:go[`PeekFunc`] method. They appear in the order you name them:
+
+::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/peek-with]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/tables/relationship-columns/admin/peeks.go#tables/relationship-columns/peek-with]{meta='title="admin/orders.go"'}
+
+Each value must be an entry of the infolist, and the card uses the label and the format it has there. For an entry that isn't a field of the customer, use :rust[`relationship` or `named`]:go[`Relationship` or `Named`]:
+
+- :rust[`relationship`]:go[`Relationship`] takes a relationship and a related column.
+- :rust[`named`]:go[`Named`] takes the name of a computed entry or a count, such as `orders_count`.
+
+A peek needs a relationship that leads to one record. You may also use it on an [entry](../infolists/text-entry.md).
+
+## Counting related records
+
+To count related records, use :rust[`TextColumn::count`]:go[`table.NewCountTextColumn`]. A record without any shows 0:
+
+::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/3]{meta='title="src/admin/resources/customers.rs" preview="A sortable Orders column with the two customers’ order counts, 7 and 1."'}
 
 ::include[../../go/examples/shop/docs/tables/relationship-columns/admin/customers.go#tables/relationship-columns/3]{meta='title="admin/customers.go"'}
 
-::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/4]{meta='preview="An Ever sold column reading Yes for both the headphones and the earbuds."'}
+You may sort by a count, unless the table uses [cursor pagination](sorting-and-pagination.md).
+
+:::go
+Your model needs a field for the count. The other columns in this section and the next also need one. Each has a type, a JSON name and a `model` tag:
+
+| Column | Field | JSON name | Tag |
+|---|---|---|---|
+| Count | `OrdersCount *int64` | `orders_count,omitzero` | `model:"count"` |
+| Exists | `OrderItemsExists *bool` | `order_items_exists,omitzero` | `model:"exists=order_items"` |
+| Sum | `OrdersSumTotal *float64` | `orders_sum_total,omitzero` | `model:"sum=orders.total"` |
+| Average | `OrdersAvgTotal *float64` | `orders_avg_total,omitzero` | `model:"avg=orders.total"` |
+:::
+
+### Checking for related records
+
+If the number doesn't matter, you may show whether there are any related records at all. Use :rust[`TextColumn::exists`]:go[`table.NewExistsTextColumn`] to show "Yes" or "No":
+
+::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/4]{meta='title="src/admin/resources/products.rs" preview="An Ever sold column reading Yes for one product and No for the other."'}
 
 ::include[../../go/examples/shop/docs/tables/relationship-columns/admin/products.go#tables/relationship-columns/4]{meta='title="admin/products.go"'}
 
-::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/5]{meta='preview="A Spent column with the two customers’ order totals in dollars, $1,149.00 and $129.00."'}
+For a check or a cross instead, use :rust[`IconColumn::exists`]:go[`table.NewExistsIconColumn`] from the [icon column](icon-column.md).
+
+## Adding up related values
+
+To see how much each customer has spent, add up their orders using :rust[`TextColumn::sum`]:go[`table.NewSumTextColumn`]. A customer without orders shows 0:
+
+::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/5]{meta='title="src/admin/resources/customers.rs" preview="A Spent column with the two customers’ order totals in dollars, $1,149.00 and $129.00."'}
 
 ::include[../../go/examples/shop/docs/tables/relationship-columns/admin/customers.go#tables/relationship-columns/5]{meta='title="admin/customers.go"'}
 
-::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/6]{meta='preview="An Average order column with $164.14 for the first customer and $129.00 for the second."'}
+For an average, use :rust[`TextColumn::avg`]:go[`table.NewAvgTextColumn`]. The cell stays empty if there is nothing to average:
+
+::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/6]{meta='title="src/admin/resources/customers.rs" preview="An Average order column with $164.14 for the first customer and $129.00 for the second."'}
 
 ::include[../../go/examples/shop/docs/tables/relationship-columns/admin/customers.go#tables/relationship-columns/6]{meta='title="admin/customers.go"'}
 
-### Choose a sortable value
+Your team can't sort or search by an existence check, a sum or an average.
 
-A related field supports sorting through a belongs-to relationship. A count supports sorting unless the table pages by cursor. An empty relationship gives a count and sum of zero. An average stays empty if no related record has a value.
+To compare a total with a goal, you may show it as a [bar](progress-column.md).
 
-:::go
-Declare the aggregate field on the model. For example, the sum of order totals uses the tag `model:"sum=orders.total"` and the name `orders_sum_total`.
-:::
+## Showing a value from the link
 
-## Calculate a value [#textcolumncomputed]
+A product may have many tags, and a tag may belong to many products. The row that links the two can hold details of its own, such as whether your team chose the tag. You may show them in a [relation manager](../resources/managing-relationships.md) using :rust[`TextColumn::join_row`]:go[`table.NewJoinRowTextColumn`]:
 
-Give the result a name distinct from other columns and model attributes. The database sorts and searches the source fields. It can’t run your display callback.
+::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/join-row]{meta='title="src/admin/resources/products/tags.rs"'}
 
-::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/7]
+::include[../../go/examples/shop/docs/tables/relationship-columns/admin/products.go#tables/relationship-columns/join-row]{meta='title="admin/product_tags.go"'}
+
+This only works in the relation manager of a relationship like this one. Your team can't sort or search by the value. For an icon, use :rust[`IconColumn::join_row`]:go[`table.NewJoinRowIconColumn`].
+
+## Computing a value [#textcolumncomputed]
+
+You may work out a value from the rest of the record. Pass a name and a function to :rust[`TextColumn::computed`]:go[`table.NewComputedTextColumn`]. This column shows a customer's phone number, or their email address if they left no number:
+
+::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/7]{meta='title="src/admin/resources/customers.rs" preview="A Contact column with a phone number for one customer and an email address for the other."'}
 
 ::include[../../go/examples/shop/docs/tables/relationship-columns/admin/customers.go#tables/relationship-columns/7]{meta='title="admin/customers.go"'}
 
-### Defer a slow calculation [#lazy]
+Halogen also makes the column's label from this name. It must differ from the names of your other columns and of the model's fields.
 
-The cell shows a placeholder until its value arrives.
+The database can't run your function, so you choose the columns that it sorts by with :rust[`sortable_by`]:go[`SortableBy`]. Use :rust[`searchable_by`]:go[`SearchableBy`] to choose where a search looks.
 
-::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/8]{meta='title="src/admin/resources/orders.rs"'}
+:::rust
+The columns you pass in one call must have the same type. Call the method again for a column of another type, as this example does.
+:::
+
+### Loading a slow value later [#lazy]
+
+If the value takes long to work out, the whole list waits for it. The :rust[`lazy`]:go[`Lazy`] method shows the rows first and fills in the value afterwards:
+
+::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/8]{meta='title="src/admin/resources/orders.rs" preview="A Fraud risk column reading Low, Medium and Review."'}
 
 ::include[../../go/examples/shop/docs/tables/relationship-columns/admin/fraud_risk.go#tables/relationship-columns/8]{meta='title="admin/orders.go"'}
 
-### Fetch a page in one call [#textcolumnloaded]
+The cell shows a placeholder while it waits. In a relation manager or a [table widget](../widgets/index.md), the value still arrives with the rows.
 
-For delivery updates, collect the page’s keys and ask the carrier once. Loaded columns already defer their work.
+### Loading a page of values together [#textcolumnloaded]
 
-::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/10]{meta='title="src/admin/resources/orders.rs"'}
+A value may live in another service. For example, a carrier may provide the delivery status of each order. Asking once for each row would be slow. Use :rust[`TextColumn::loaded`]:go[`table.NewLoadedTextColumn`] to ask once for the whole page:
 
-::include[../../go/examples/shop/docs/tables/relationship-columns/admin/deliveries.go#tables/relationship-columns/10]{meta='title="admin/deliveries.go"'}
+::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/10]{meta='title="src/admin/resources/orders.rs" preview="A Delivery column reading Out for delivery for one order and Not with the carrier for two others."'}
+
+::include[../../go/examples/shop/docs/tables/relationship-columns/admin/deliveries.go#tables/relationship-columns/10]{meta='title="admin/orders.go"'}
+
+The first function returns the key of a record, which is the order's number here. The second function receives every key on the page. It returns a map from each key to its value.
+
+A record missing from the map shows the placeholder. The column loads after the rows, so you don't need :rust[`lazy`]:go[`Lazy`]. It can't be sorted or searched, and it stays empty in relation managers and table widgets.
+
+### Reusing a loader
+
+A form field or a plugin may already [load a value](../customization/custom-components.md) from a table of its own. Its :rust[`load`]:go[`Load`] method receives the records of a page and returns one value for each, in the same order. Pass it to :rust[`TextColumn::related`]:go[`table.NewRelatedTextColumn`] to show the value in a column:
+
+::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/related]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/tables/relationship-columns/admin/reorder_points.go#tables/relationship-columns/related]{meta='title="admin/products.go"'}
+
+This column also loads after the rows.
+
+## Available methods
+
+The methods you may use on a [text column](text-column.md) and on [every column](columns.md) work here too.
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Related value | `TextColumn::relationship` | `NewRelationshipTextColumn` | Show a column of the related records. |
+| Card | `peek`, `peek_with` | `Peek`, `PeekFunc` | Show more of the related record in a card. |
+| Count | `TextColumn::count` | `NewCountTextColumn` | Count the related records. |
+| Existence | `TextColumn::exists`, `IconColumn::exists` | `NewExistsTextColumn`, `NewExistsIconColumn` | Show whether there are any related records. |
+| Sum | `TextColumn::sum` | `NewSumTextColumn` | Add up a related column. |
+| Average | `TextColumn::avg` | `NewAvgTextColumn` | Average a related column. |
+| Link | `TextColumn::join_row`, `IconColumn::join_row` | `NewJoinRowTextColumn`, `NewJoinRowIconColumn` | Show a column of the row that links two records. |
+| Computed | `TextColumn::computed` | `NewComputedTextColumn` | Show the result of your function. |
+| Sorting | `sortable_by` | `SortableBy` | Choose the columns behind a sort. |
+| Search | `searchable_by` | `SearchableBy` | Choose the columns behind a search. |
+| Later | `lazy` | `Lazy` | Show the rows before the value. |
+| Together | `TextColumn::loaded` | `NewLoadedTextColumn` | Load the values of a page in one call. |
+| Your own value | `TextColumn::related` | `NewRelatedTextColumn` | Load a related value you wrote. |

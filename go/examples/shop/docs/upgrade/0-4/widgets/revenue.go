@@ -1,4 +1,4 @@
-// Package widgets holds the widget of "Upgrade to 0.4" (docs/upgrade/0-4.md).
+// Package widgets holds the widget of "Upgrade to 0.4" (docs/prologue/upgrade/0-4.md).
 package widgets
 
 //#region upgrade/0-4/widget-aggregates

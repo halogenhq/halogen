@@ -1,5 +1,5 @@
-// Package models holds the product of the page "Build your first resource"
-// (docs/getting-started/tutorial.md), beside Shop's user.
+// Package models holds the product of the page "Quickstart"
+// (docs/getting-started/quickstart.md), beside Shop's user.
 package models
 
 //#region getting-started/tutorial/quickstart-4

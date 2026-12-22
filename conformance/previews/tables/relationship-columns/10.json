@@ -1,0 +1,119 @@
+{
+    "resource": {
+        "v": 1,
+        "slug": "orders",
+        "modelLabel": "order",
+        "pluralModelLabel": "orders",
+        "navigationLabel": "Orders",
+        "recordRouteKeyName": "number",
+        "form": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": []
+        },
+        "table": {
+            "columns": [
+                {
+                    "component": "TextColumn",
+                    "name": "number",
+                    "label": "Number",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "title"
+                },
+                {
+                    "component": "TextColumn",
+                    "name": "delivery",
+                    "label": "Delivery",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "meta",
+                    "lazy": true,
+                    "placeholder": "Not with the carrier"
+                }
+            ],
+            "filters": [],
+            "recordActions": [
+                {
+                    "group": [
+                        {
+                            "name": "edit",
+                            "label": "Edit",
+                            "icon": "pencil",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "delete",
+                            "label": "Delete",
+                            "icon": "trash",
+                            "color": "danger",
+                            "requiresConfirmation": true,
+                            "modalWidth": "md"
+                        }
+                    ]
+                }
+            ],
+            "toolbarActions": [
+                {
+                    "name": "delete",
+                    "label": "Delete",
+                    "icon": "trash",
+                    "color": "danger",
+                    "requiresConfirmation": true,
+                    "modalWidth": "md",
+                    "deselectRecordsAfterCompletion": true
+                }
+            ],
+            "headerActions": [],
+            "createAnother": true,
+            "paginationPageOptions": [
+                10,
+                25,
+                50,
+                100
+            ],
+            "defaultPaginationPageOption": 10,
+            "maxSelectableRecords": 1000,
+            "filtersLayout": "dropdown",
+            "filtersFormColumns": {
+                "default": 1,
+                "md": 2,
+                "2xl": 3,
+                "4xl": 4
+            },
+            "filtersFormWidth": "sm"
+        },
+        "formActionsAreSticky": true
+    },
+    "records": [
+        {
+            "id": 263,
+            "number": "10263"
+        },
+        {
+            "id": 264,
+            "number": "10264"
+        },
+        {
+            "id": 265,
+            "number": "10265"
+        }
+    ],
+    "props": {
+        "lazyStates": {
+            "10263": {
+                "delivery": "Out for delivery"
+            },
+            "10264": {
+                "delivery": null
+            },
+            "10265": {
+                "delivery": null
+            }
+        }
+    }
+}

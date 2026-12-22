@@ -1,0 +1,28 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "StatsOverviewWidget"
+        }
+    ],
+    "data": {
+        "preview": {
+            "stats": [
+                {
+                    "label": "Average order",
+                    "value": "222",
+                    "numeric": {
+                        "currency": "USD"
+                    }
+                },
+                {
+                    "label": "Largest order",
+                    "value": "882",
+                    "numeric": {
+                        "currency": "USD"
+                    }
+                }
+            ]
+        }
+    }
+}

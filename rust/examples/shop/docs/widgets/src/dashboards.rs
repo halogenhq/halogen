@@ -1,15 +1,59 @@
 //! The samples of docs/widgets/dashboards.md.
 
 pub mod arrange_grid {
-    use halogen::widgets::{Columns, ContainerSize, Responsive};
-    struct ShopDashboard;
-    impl ShopDashboard {
-        //#region widgets/dashboards/2
-        fn columns() -> Columns {
-            Responsive::new(1).from(ContainerSize::Xl3, 3).into()
-        }
-        //#endregion widgets/dashboards/2
+    //#region widgets/dashboards/2
+    use halogen::widgets::{Columns, ContainerSize, Responsive, Widgets};
+    use halogen::{Dashboard, PanelPage};
+
+    use crate::admin::widgets::{OrdersByStatus, RevenuePerWeek};
+    use crate::models::User;
+
+    pub struct ShopDashboard;
+
+    impl PanelPage for ShopDashboard {
+        type User = User;
+        const SLUG: &'static str = "";
     }
+
+    impl Dashboard for ShopDashboard {
+        type Filters = ();
+
+        fn columns() -> Columns {
+            Responsive::new(1).from(ContainerSize::Lg, 3).into()
+        }
+
+        fn widgets(widgets: Widgets<User>) -> Widgets<User> {
+            widgets
+                .add_with::<RevenuePerWeek>(|widget| widget.column_span(2))
+                .add::<OrdersByStatus>()
+        }
+    }
+    //#endregion widgets/dashboards/2
+}
+
+pub mod size_widgets {
+    use halogen::schema::ColumnSpan;
+    use halogen::widgets::{Columns, ContainerSize, Responsive, Widgets};
+
+    use crate::admin::widgets::{OrdersByStatus, RevenuePerWeek};
+    use crate::models::User;
+
+    //#region widgets/dashboards/responsive-spans
+    fn columns() -> Columns {
+        4.into()
+    }
+
+    fn widgets(widgets: Widgets<User>) -> Widgets<User> {
+        widgets
+            .add_with::<RevenuePerWeek>(|widget| {
+                widget.column_span(
+                    Responsive::new(ColumnSpan::Full)
+                        .from(ContainerSize::Xl4, ColumnSpan::Columns(3)),
+                )
+            })
+            .add_with::<OrdersByStatus>(|widget| widget.visible_from(ContainerSize::Md))
+    }
+    //#endregion widgets/dashboards/responsive-spans
 }
 
 pub mod add_authorized_reports_page {
@@ -36,6 +80,10 @@ pub mod add_authorized_reports_page {
             "Reports".into()
         }
 
+        fn navigation_label() -> Label {
+            "Sales reports".into()
+        }
+
         fn navigation_group() -> Option<Label> {
             Some(Department::Sales.into())
         }
@@ -57,6 +105,23 @@ pub mod add_authorized_reports_page {
         }
     }
     //#endregion widgets/dashboards/3
+}
+
+pub mod register_dashboards {
+    use halogen::Panel;
+
+    use crate::admin::dashboard::ShopDashboard;
+    use crate::models::User;
+
+    use super::add_authorized_reports_page::ReportsDashboard;
+
+    //#region widgets/dashboards/register
+    pub fn dashboards(panel: Panel<User>) -> Panel<User> {
+        panel
+            .dashboard::<ShopDashboard>()
+            .dashboard::<ReportsDashboard>()
+    }
+    //#endregion widgets/dashboards/register
 }
 
 pub mod report_filters {
@@ -90,10 +155,9 @@ pub mod report_filters {
     //#endregion widgets/dashboards/4
 }
 
-pub mod filtered_reports {
-    use super::daily_revenue::DailyRevenue;
+pub mod stock_levels {
     use super::report_filters::ReportFilters;
-    use crate::models::Product;
+    use crate::models::{Product, User};
     use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget};
 
     #[derive(Widget)]
@@ -107,10 +171,12 @@ pub mod filtered_reports {
         async fn content(
             context: &Context<'_, Self>,
         ) -> laravel::Result<StatsOverviewWidget> {
+            //#region widgets/dashboards/filtered-stock
             let mut products = context.scope::<Product>(Product::query());
             if let Some(id) = context.filters().category_id {
                 products = products.filter(Product::category_id.eq(id));
             }
+            //#endregion widgets/dashboards/filtered-stock
             Ok(StatsOverviewWidget::new([
                 Stat::of(products.clone())
                     .label("Units in stock")
@@ -123,12 +189,19 @@ pub mod filtered_reports {
             ]))
         }
     }
+}
+
+pub mod filtered_reports {
+    use super::daily_revenue::DailyRevenue;
+    use super::report_filters::ReportFilters;
+    use super::stock_levels::StockLevels;
 
     //#region widgets/dashboards/5
     use halogen::form::{DateRangePicker, Form, Select};
     use halogen::i18n::Label;
     use halogen::widgets::Widgets;
     use halogen::{Dashboard, PanelPage};
+    use laravel::auth::Access;
 
     use crate::models::{Category, User};
 
@@ -145,6 +218,10 @@ pub mod filtered_reports {
 
     impl Dashboard for ReportsDashboard {
         type Filters = ReportFilters;
+
+        async fn authorize(user: &User) -> laravel::Result<Access> {
+            Ok(user.is_admin().into())
+        }
 
         fn filters(form: Form<ReportFilters>) -> Form<ReportFilters> {
             form.columns(2).components((
@@ -163,6 +240,51 @@ pub mod filtered_reports {
         }
     }
     //#endregion widgets/dashboards/5
+}
+
+pub mod filter_options {
+    use super::report_filters::ReportFilters;
+    use halogen::form::Form;
+    use halogen::i18n::Label;
+    use halogen::widgets::Widgets;
+    use halogen::{Dashboard, PanelPage};
+    use laravel::auth::Access;
+
+    use crate::models::User;
+
+    pub struct ReportsDashboard;
+
+    impl PanelPage for ReportsDashboard {
+        type User = User;
+        const SLUG: &'static str = "reports";
+
+        fn title() -> Label {
+            "Reports".into()
+        }
+    }
+
+    impl Dashboard for ReportsDashboard {
+        type Filters = ReportFilters;
+
+        //#region widgets/dashboards/filters-in-modal
+        const HAS_FILTERS_IN_MODAL: bool = true;
+        const SHOULD_PERSIST_FILTERS: bool = true;
+        //#endregion widgets/dashboards/filters-in-modal
+
+        async fn authorize(user: &User) -> laravel::Result<Access> {
+            super::filtered_reports::ReportsDashboard::authorize(user).await
+        }
+
+        fn filters(form: Form<ReportFilters>) -> Form<ReportFilters> {
+            super::filtered_reports::ReportsDashboard::filters(form)
+        }
+
+        fn widgets(
+            widgets: Widgets<User, ReportFilters>,
+        ) -> Widgets<User, ReportFilters> {
+            super::filtered_reports::ReportsDashboard::widgets(widgets)
+        }
+    }
 }
 
 pub mod daily_revenue {
@@ -200,25 +322,30 @@ pub mod daily_revenue {
 }
 
 pub mod add_header_actions {
-    //#region widgets/dashboards/7
-    use halogen::action::{PageAction, PageActions};
+    use halogen::action::PageActions;
     use halogen::i18n::Label;
     use halogen::widgets::Widgets;
-    use halogen::{Action, ActionDefinition, ActionResult, Dashboard, Icon, PanelPage};
+    use halogen::{Dashboard, PanelPage};
+
+    pub struct ReportsDashboard;
+
+    impl PanelPage for ReportsDashboard {
+        type User = User;
+        const SLUG: &'static str = "reports";
+
+        fn title() -> Label {
+            "Reports".into()
+        }
+    }
+
+    //#region widgets/dashboards/7
+    use halogen::action::PageAction;
+    use halogen::{Action, ActionDefinition, ActionResult, Icon};
     use laravel::auth::Access;
     use laravel::model::update;
     use laravel::time::ToSpan;
 
     use crate::models::{Order, OrderStatus, User};
-
-    pub struct ReportsDashboard;
-    impl PanelPage for ReportsDashboard {
-        type User = User;
-        const SLUG: &'static str = "reports";
-        fn title() -> Label {
-            "Reports".into()
-        }
-    }
 
     /// Cancels the orders still pending a week after they were placed.
     #[derive(Action)]
@@ -255,12 +382,22 @@ pub mod add_header_actions {
     }
     //#endregion widgets/dashboards/7
 
+    use crate::admin::widgets::RevenuePerWeek;
+
     impl Dashboard for ReportsDashboard {
         type Filters = ();
 
         fn widgets(widgets: Widgets<User>) -> Widgets<User> {
-            widgets
+            widgets.add::<RevenuePerWeek>()
         }
+
+        //#region widgets/dashboards/owner
+        const OWNER: &'static str = "ReportsDashboard";
+
+        async fn authorize(user: &User) -> laravel::Result<Access> {
+            Ok(user.is_admin().into())
+        }
+        //#endregion widgets/dashboards/owner
 
         //#region widgets/dashboards/8
         fn header_actions(actions: PageActions<Self>) -> PageActions<Self> {
@@ -268,6 +405,34 @@ pub mod add_header_actions {
         }
         //#endregion widgets/dashboards/8
     }
+}
+
+pub mod panel_widgets {
+    use halogen::Panel;
+    use halogen::widgets::Widgets;
+
+    use crate::admin::widgets::ShopOverview;
+    use crate::models::User;
+    use crate::policies::ReportPolicy;
+
+    use super::orders_to_pack::OrdersToPack;
+    use super::register_list_summary::StockLevels;
+
+    //#region widgets/dashboards/panel-widget
+    pub fn stock(panel: Panel<User>) -> Panel<User> {
+        panel
+            .widget::<OrdersToPack>()
+            .widget_with::<StockLevels>(|widget| {
+                widget.visible_for(ReportPolicy::view_revenue)
+            })
+    }
+    //#endregion widgets/dashboards/panel-widget
+
+    //#region widgets/dashboards/without-panel-widget
+    fn widgets(widgets: Widgets<User>) -> Widgets<User> {
+        widgets.add::<ShopOverview>().without::<StockLevels>()
+    }
+    //#endregion widgets/dashboards/without-panel-widget
 }
 
 pub mod choose_another_home_destination {
@@ -416,6 +581,39 @@ pub mod compute_record_specific_figures {
     //#endregion widgets/dashboards/widgets-2
 }
 
+pub mod follow_the_list {
+    //#region widgets/dashboards/table-query
+    use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget};
+
+    use crate::models::{Order, OrderStatus, User};
+
+    /// The value of the orders in the open tab.
+    #[derive(Widget)]
+    pub struct OrderValue;
+
+    impl Widget for OrderValue {
+        type User = User;
+        type Filters = ();
+        type Content = StatsOverviewWidget;
+
+        async fn content(
+            context: &Context<'_, Self>,
+        ) -> laravel::Result<StatsOverviewWidget> {
+            let mut orders = context.scope::<Order>(Order::query());
+            let tab = context.table_query().and_then(|query| query.tab.as_deref());
+            if tab == Some("pending") {
+                orders = orders.filter(Order::status.eq(OrderStatus::Pending));
+            }
+            Ok(StatsOverviewWidget::new([Stat::of(orders)
+                .label("Order value")
+                .sum(Order::total)
+                .await?
+                .money("USD")]))
+        }
+    }
+    //#endregion widgets/dashboards/table-query
+}
+
 pub mod set_audience_refreshes {
     use super::register_list_summary::StockLevels;
     use crate::models::{ProductPolicy, User};
@@ -470,7 +668,7 @@ pub mod columns {
     use crate::admin::resources::OrderResource;
     use crate::models::Order;
     use halogen::widgets::TableWidget;
-    fn table() -> TableWidget<OrderResource> {
+    pub fn table() -> TableWidget<OrderResource> {
         //#region widgets/dashboards/table-widgets-2
         TableWidget::<OrderResource>::new().columns((
             Order::number,
@@ -533,11 +731,31 @@ pub mod record_limits {
     use crate::models::Order;
     use halogen::table::SortDirection;
     use halogen::widgets::TableWidget;
-    fn table() -> TableWidget<OrderResource> {
+    pub fn table() -> TableWidget<OrderResource> {
         //#region widgets/dashboards/table-widgets-7
         TableWidget::<OrderResource>::new()
             .default_sort(Order::placed_at, SortDirection::Desc)
             .limit(5)
         //#endregion widgets/dashboards/table-widgets-7
+    }
+}
+
+pub mod filter_defaults {
+    use crate::admin::resources::ProductResource;
+    use halogen::widgets::TableWidget;
+    fn table() -> TableWidget<ProductResource> {
+        //#region widgets/dashboards/table-filter
+        TableWidget::<ProductResource>::new().filter("status", "archived")
+        //#endregion widgets/dashboards/table-filter
+    }
+}
+
+pub mod first_page {
+    use crate::admin::resources::OrderResource;
+    use halogen::widgets::TableWidget;
+    fn table() -> TableWidget<OrderResource> {
+        //#region widgets/dashboards/without-pagination
+        TableWidget::<OrderResource>::new().without_pagination()
+        //#endregion widgets/dashboards/without-pagination
     }
 }

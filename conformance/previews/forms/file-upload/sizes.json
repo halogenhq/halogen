@@ -1,0 +1,27 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "FileUpload",
+                "name": "manual",
+                "label": "Manual",
+                "required": false,
+                "minSize": 10,
+                "maxSize": 20480
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 1,
+        "manual": null
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

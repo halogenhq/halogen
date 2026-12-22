@@ -13,7 +13,7 @@
 //!    and check allowed and denied requests.
 //!
 //! See [installation](https://halogenhq.dev/rust/docs/0.x/getting-started/installation) for the provider
-//! setup and [the product quickstart](https://halogenhq.dev/rust/docs/0.x/getting-started/tutorial#quickstart)
+//! setup and [the product quickstart](https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart)
 //! for a complete resource and its tests.
 //!
 //! # Module map
@@ -29,7 +29,7 @@
 //! | Check responses and side effects | [`testing`], [`schema`] |
 //!
 //! End public struct literals that implement [`Default`] with `..Default::default()`. The
-//! [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy) allows a patch to add
+//! [support policy](https://halogenhq.dev/docs/0.x/prologue/support-policy) allows a patch to add
 //! optional fields to those structs. It keeps the fields of structs without `Default` fixed.
 
 #![warn(missing_docs, missing_debug_implementations)]

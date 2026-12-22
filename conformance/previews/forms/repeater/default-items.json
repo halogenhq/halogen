@@ -1,0 +1,54 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "Repeater",
+                "name": "addresses",
+                "label": "Addresses",
+                "required": false,
+                "default": [],
+                "columns": {
+                    "default": 1
+                },
+                "children": [
+                    {
+                        "component": "TextInput",
+                        "name": "label",
+                        "label": "Label",
+                        "required": true
+                    },
+                    {
+                        "component": "TextInput",
+                        "name": "street",
+                        "label": "Street",
+                        "required": true
+                    },
+                    {
+                        "component": "TextInput",
+                        "name": "city",
+                        "label": "City",
+                        "required": true
+                    },
+                    {
+                        "component": "TextInput",
+                        "name": "country",
+                        "label": "Country",
+                        "required": true
+                    }
+                ],
+                "itemLabel": "label",
+                "defaultItems": 2
+            }
+        ]
+    },
+    "operation": "create",
+    "record": {},
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

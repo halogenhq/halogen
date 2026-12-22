@@ -1,0 +1,130 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "Repeater",
+                "name": "orders",
+                "label": "Orders",
+                "required": false,
+                "default": [],
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "withoutReordering": true,
+                "children": [
+                    {
+                        "component": "TextInput",
+                        "name": "number",
+                        "label": "Number",
+                        "required": true,
+                        "maxLength": 20
+                    },
+                    {
+                        "component": "TextInput",
+                        "name": "total",
+                        "label": "Total",
+                        "required": true,
+                        "prefix": "$",
+                        "inputMode": "decimal",
+                        "minValue": 0.0
+                    },
+                    {
+                        "component": "TextInput",
+                        "name": "shipping_country",
+                        "label": "Shipping country",
+                        "required": true,
+                        "maxLength": 100
+                    },
+                    {
+                        "component": "DateTimePicker",
+                        "name": "placed_at",
+                        "label": "Placed at",
+                        "required": true,
+                        "inputWidth": "10rem"
+                    },
+                    {
+                        "component": "Repeater",
+                        "name": "items",
+                        "label": "Items",
+                        "required": false,
+                        "default": [],
+                        "columns": {
+                            "default": 1
+                        },
+                        "withoutReordering": true,
+                        "columnSpan": {
+                            "default": "full"
+                        },
+                        "children": [
+                            {
+                                "component": "Select",
+                                "name": "product_id",
+                                "label": "Product",
+                                "required": true,
+                                "relationship": {
+                                    "titleAttribute": "name"
+                                }
+                            },
+                            {
+                                "component": "TextInput",
+                                "name": "quantity",
+                                "label": "Quantity",
+                                "required": true,
+                                "type": "number",
+                                "inputMode": "numeric",
+                                "minValue": 1
+                            },
+                            {
+                                "component": "TextInput",
+                                "name": "unit_price",
+                                "label": "Unit price",
+                                "required": true,
+                                "prefix": "$",
+                                "inputMode": "decimal",
+                                "minValue": 0.0
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 2,
+        "name": "Ethan Carter",
+        "orders": [
+            {
+                "id": 263,
+                "number": "10263",
+                "total": "249.00",
+                "shipping_country": "United States",
+                "placed_at": "2026-11-14T09:30:00Z",
+                "items": [
+                    {
+                        "id": 611,
+                        "product_id": 1,
+                        "quantity": 1,
+                        "unit_price": "249.00"
+                    }
+                ]
+            }
+        ]
+    },
+    "props": {
+        "optionLabels": {
+            "orders.items.product_id": [
+                {
+                    "value": "1",
+                    "label": "Aria Wireless Headphones"
+                }
+            ]
+        }
+    },
+    "options": {}
+}

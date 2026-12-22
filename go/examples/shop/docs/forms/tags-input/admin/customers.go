@@ -1,45 +1,155 @@
-// Package admin holds the samples of the page "TagsInput"
-// (docs/forms/tags-input.md) that a panel's package holds.
+// Package admin holds the samples of docs/forms/tags-input.md.
 package admin
 
-//#region forms/tags-input/1
 import (
 	"go.laravel.com/validation/rule"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/table"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
-	"shop/policies"
 )
 
-// Customers is the people who buy from the shop, whom the team labels with
-// a few tags, such as "wholesale".
-func Customers() *halogen.Resource[models.Customer, models.User] {
-	return panels.NewResource[models.Customer]().
-		Policy(halogen.Policy[models.Customer, models.User]{
-			ViewAny: policies.ViewAnyCustomers,
-			Create:  policies.CreateCustomer,
-			Update:  policies.UpdateCustomer,
-			Delete:  policies.DeleteCustomer,
-		}).
-		Form(func(c *models.Customer) *form.Form {
-			return form.New(
-				form.NewTextInput(&c.Name).Required().MaxLength(255),
-				form.NewTextInput(&c.Email).Email().Required().Unique(),
-				form.NewTextInput(&c.Country).Required().MaxLength(100),
-				form.NewTagsInput(&c.Tags).
-					Suggestions("wholesale", "vip", "press").
-					TagRules(rule.AlphaDash, rule.Max(20)).
-					MaxItems(5),
-			)
-		}).
-		Table(func(c *models.Customer) *table.Table {
-			return table.New(table.NewTextColumn(&c.Name).Searchable())
-		})
+//#region forms/tags-input/1
+
+// TagsForm labels the customer.
+func TagsForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewTagsInput(&c.Tags),
+	)
 }
 
 //#endregion forms/tags-input/1
 
-var panels = halogen.For[models.User]()
+//#region forms/tags-input/3
+
+// KeywordsForm joins the search words with commas.
+func KeywordsForm(p *models.Product) *form.Form {
+	return form.New(
+		form.NewSeparatedTagsInput(&p.Keywords, ",").
+			HelperText("Words shoppers search for, such as \"earbuds\"."),
+	)
+}
+
+//#endregion forms/tags-input/3
+
+//#region forms/tags-input/suggestions
+
+// SuggestedTagsForm offers the tags the team uses most.
+func SuggestedTagsForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewTagsInput(&c.Tags).Suggestions("wholesale", "vip", "press"),
+	)
+}
+
+//#endregion forms/tags-input/suggestions
+
+//#region forms/tags-input/4
+
+// SplitTagsForm adds a tag on a comma or a space.
+func SplitTagsForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewTagsInput(&c.Tags).SplitKeys(schema.SplitKeyComma, schema.SplitKeySpace),
+	)
+}
+
+//#endregion forms/tags-input/4
+
+//#region forms/tags-input/5
+
+// HashTagsForm shows a hash before each tag.
+func HashTagsForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewTagsInput(&c.Tags).TagPrefix("#"),
+	)
+}
+
+//#endregion forms/tags-input/5
+
+//#region forms/tags-input/6
+
+// CustomerTagsForm shows a word after each tag.
+func CustomerTagsForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewTagsInput(&c.Tags).TagSuffix(" customer"),
+	)
+}
+
+//#endregion forms/tags-input/6
+
+//#region forms/tags-input/7
+
+// ColoredTagsForm draws the tags in the info color.
+func ColoredTagsForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewTagsInput(&c.Tags).Color(schema.ColorInfo),
+	)
+}
+
+//#endregion forms/tags-input/7
+
+//#region forms/tags-input/limits
+
+// LimitedTagsForm keeps up to five tags.
+func LimitedTagsForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewTagsInput(&c.Tags).MinItems(1).MaxItems(5),
+	)
+}
+
+//#endregion forms/tags-input/limits
+
+//#region forms/tags-input/8
+
+// OneWordTagsForm takes short tags of one word.
+func OneWordTagsForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewTagsInput(&c.Tags).TagRules(rule.AlphaDash, rule.Max(20)),
+	)
+}
+
+//#endregion forms/tags-input/8
+
+//#region forms/tags-input/processing
+
+// ManyTagsForm reads up to a thousand tags.
+func ManyTagsForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewTagsInput(&c.Tags).MaxItemsForProcessing(1_000),
+	)
+}
+
+//#endregion forms/tags-input/processing
+
+//#region forms/tags-input/9
+
+// OrderedTagsForm lets the team drag the tags.
+func OrderedTagsForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewTagsInput(&c.Tags).Reorderable(),
+	)
+}
+
+//#endregion forms/tags-input/9
+
+//#region forms/tags-input/10
+
+// MovableTagsForm adds buttons that move a tag.
+func MovableTagsForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewTagsInput(&c.Tags).ReorderableWithButtons(),
+	)
+}
+
+//#endregion forms/tags-input/10
+
+//#region forms/tags-input/11
+
+// PlainTagsForm removes every hash from the tags.
+func PlainTagsForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewTagsInput(&c.Tags).StripCharacters("#"),
+	)
+}
+
+//#endregion forms/tags-input/11

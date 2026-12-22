@@ -1,0 +1,38 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "Select",
+                "name": "status",
+                "label": "Status",
+                "required": false,
+                "options": [
+                    {
+                        "value": "draft",
+                        "label": "Draft"
+                    },
+                    {
+                        "value": "active",
+                        "label": "Active"
+                    },
+                    {
+                        "value": "archived",
+                        "label": "Archived"
+                    }
+                ],
+                "default": "draft"
+            }
+        ]
+    },
+    "operation": "create",
+    "record": {},
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {},
+    "open": "status"
+}

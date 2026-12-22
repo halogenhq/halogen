@@ -8,20 +8,42 @@ import (
 	"shop/models"
 )
 
-//#region forms/validation/3
+//#region forms/validation/prohibits
 
-// SlugForm takes a slug of lowercase letters and digits that names none of
-// the store's own paths.
-func SlugForm(c *models.Category) *form.Form {
+// CoverForm shows a category with a color or an image, never both.
+func CoverForm(c *models.Category) *form.Form {
 	return form.New(
-		form.NewTextInput(&c.Slug).
-			Required().
-			Regex("^[a-z0-9]+(?:-[a-z0-9]+)*$").
-			NotOneOf("cart", "checkout", "search", "admin"),
+		form.NewColorPicker(&c.Color).Prohibits(&c.Image),
+		form.NewFileUpload(&c.Image).Image(),
 	)
 }
 
+//#endregion forms/validation/prohibits
+
+//#region forms/validation/3
+
+// ReservedSlugForm refuses the names of the store's own paths.
+func ReservedSlugForm(c *models.Category) *form.Form {
+	return form.New(form.NewTextInput(&c.Slug).Required().NotOneOf("cart", "checkout", "search", "admin"))
+}
+
 //#endregion forms/validation/3
+
+//#region forms/validation/unique-in-where
+
+// DistinctSlugForm refuses the slug of an active product.
+func DistinctSlugForm(c *models.Category) *form.Form {
+	return form.New(
+		form.NewTextInput(&c.Slug).UniqueInWhere(
+			func(p *models.Product) *string { return &p.Slug },
+			func(query *model.Builder[models.Product]) *model.Builder[models.Product] {
+				return query.WhereEq("status", models.ProductStatusActive)
+			},
+		),
+	)
+}
+
+//#endregion forms/validation/unique-in-where
 
 //#region forms/validation/4
 

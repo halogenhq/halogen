@@ -1,56 +1,136 @@
 ---
 title: Calendar
-description: Show records by month, week, day or as an agenda, and move them by dragging.
+description: Show records by month, week or day, and let your team move them to another time.
 type: how-to
 related:
   - tables/layout
   - tables/board
-  - tables/editable-cells
+  - tables/editable-columns
   - widgets/dashboards
+api:
+  rust: halogen::table::Calendar
+  go: halogenhq.dev/halogen/table.Calendar
 ---
 
-Plan each order's shipment on a calendar beside the list. Users pick **Calendar** under **View**, and saved views remember it.
+## Introduction
 
-::include[../../rust/examples/shop/docs/tables/src/calendar.rs#tables/calendar/1]{meta='title="src/admin/resources/orders.rs"'}
+When you plan by date, a list of dates is hard to read. A calendar shows each record on its day. For example, you may show your products by the day their sale starts. Pass a calendar of that date to the table's :rust[`calendar`]:go[`Calendar`] method:
 
-::include[../../go/examples/shop/docs/tables/calendar/admin/calendars.go#tables/calendar/1]{meta='title="admin/orders.go"'}
+::include[../../rust/examples/shop/docs/tables/src/calendar.rs#tables/calendar/1]{meta='title="src/admin/resources/products.rs" preview="November 2026 with five products on the days that their sales start, two of them on November 27."'}
+
+::include[../../go/examples/shop/docs/tables/calendar/admin/calendars.go#tables/calendar/1]{meta='title="admin/products.go"'}
+
+The list still opens as rows. Your team chooses **Calendar** under **View**, and a [saved view](tabs-and-saved-views.md#saved-views) remembers the choice.
+
+The search, the filters and the tabs apply to the calendar too. A product without a start date doesn't appear on it.
+
+## Choosing the dates
+
+:::rust
+`Calendar::new` takes a column that holds a date, a date with a time or a timestamp.
+:::
+
+:::go
+`table.NewCalendar` takes a pointer to a field that holds a `time.Time` or a `date.Date`. The field may also be a pointer to one.
+:::
+
+Times appear in the [time zone of the panel](../panels/languages.md#time-zones), or in the user's own if you set one. A date without a time takes the whole day.
+
+### Showing how long a record takes
+
+A sale lasts several days. To draw it from its first moment to its last, pass the second date to the :rust[`end`]:go[`End`] method:
+
+::include[../../rust/examples/shop/docs/tables/src/calendar.rs#tables/calendar/end]{meta='title="src/admin/resources/products.rs" preview="November 2026 with bars across the days of each sale, such as Trail Backpack from November 10 to 14."'}
+
+::include[../../go/examples/shop/docs/tables/calendar/admin/calendars.go#tables/calendar/end]{meta='title="admin/products.go"'}
+
+Both columns must hold the same kind of value. If they hold dates without a time, the end is the last day of the record. A record with a time but no end takes one hour in the week and the day.
+
+### Naming the records
+
+By default, a record appears under the title of its resource. If your team knows the products by their code, you may show another column using the :rust[`title`]:go[`Title`] method:
+
+::include[../../rust/examples/shop/docs/tables/src/calendar.rs#tables/calendar/title]{meta='title="src/admin/resources/products.rs" preview="The same sales in November 2026, named by codes such as BAG-2002."'}
+
+::include[../../go/examples/shop/docs/tables/calendar/admin/calendars.go#tables/calendar/title]{meta='title="admin/products.go"'}
+
+## Choosing the first view
+
+Your team may switch between the month, the week, the day and an agenda, which lists the month's records by day. By default, the calendar opens on the month. To see the orders of a week hour by hour, pass the week to :rust[`default_view`]:go[`DefaultView`]:
+
+::include[../../rust/examples/shop/docs/tables/src/calendar.rs#tables/calendar/default-view]{meta='title="src/admin/resources/orders.rs" preview="The week of November 8 to 14, 2026 by the hour, with orders at the times that they were placed."'}
+
+::include[../../go/examples/shop/docs/tables/calendar/admin/calendars.go#tables/calendar/default-view]{meta='title="admin/orders.go"'}
+
+The address keeps the view and the date, so you may link to a week with `?layout=calendar&calendar=week&date=2026-12-24`.
+
+### Showing a busy month
+
+A day of the month shows three records. If there are more, a link such as **+2 more** opens that day.
+
+The calendar loads up to 1,000 records at a time, and tells the user when there are more. The table's [selection limit](sorting-and-pagination.md#limiting-bulk-selection) changes this number.
+
+Since the calendar loads the visible days at once, it can't be combined with [cursor pagination or infinite scrolling](sorting-and-pagination.md#paginating-large-tables).
+
+## Moving records
+
+Your team drags a record to another day or time. If the calendar has an end, they may also drag the edge of a record to make it longer or shorter.
+
+From the keyboard, Space picks up the focused record and the arrow keys move it. Shift with the arrow keys changes its end. Space puts the record down and Escape returns it.
+
+A move saves the dates like an [editable column](editable-columns.md#saving-a-change). This means that:
+
+- the form needs a field for the start, and one for the end if you use it, or the panel doesn't start
+- the rules of those fields check the dates
+- the end can't come before the start
+- the user needs the :rust[`update`]:go[`Update`] ability for the record
+
+If the server refuses the move, the record goes back and the user reads why.
+
+### Keeping records in place
+
+Some dates are facts. Nobody should change when an order was placed by dragging it. To keep the records where they are, use the :rust[`without_moves`]:go[`WithoutMoves`] method:
+
+::include[../../rust/examples/shop/docs/tables/src/calendar.rs#tables/calendar/without-moves]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/tables/calendar/admin/calendars.go#tables/calendar/without-moves]{meta='title="admin/orders.go"'}
+
+The form then doesn't need a field for the date.
+
+## Opening and creating records
+
+A click on a record does the same as a [click on its row](layout.md#choosing-what-a-click-does).
+
+If the user may create records, they may also select a day or a few hours. The create page then opens with the start and the end filled in.
+
+## Putting a calendar on a dashboard
+
+You may show the calendar of a resource on a [dashboard](../widgets/dashboards.md). Return a :rust[`CalendarWidget`]:go[`widgets.NewCalendarWidget`] from your widget. This one opens on the agenda, using the :rust[`view`]:go[`View`] method:
+
+::include[../../rust/examples/shop/docs/tables/src/calendar.rs#tables/calendar/widget]{meta='title="src/admin/widgets/sales.rs" preview="A widget headed Sales that lists the products of November 2026 by the day that their sales start."'}
+
+::include[../../go/examples/shop/docs/tables/calendar/widgets/sales.go#tables/calendar/widget]{meta='title="admin/widgets/sales.go"'}
+
+The resource's table must have a calendar of its own. The widget shows it across the width of the dashboard, to users who may list the records.
+
+You may narrow the records with :rust[`query_with`]:go[`QueryFunc`] and :rust[`filter`]:go[`Filter`], as in a [table widget](../widgets/dashboards.md#table-widgets).
+
+## Available methods
 
 | Option | Rust | Go | Does |
 |---|---|---|---|
-| Start | `Calendar::new` | `NewCalendar` | Place a record by a column of :rust[dates, wall times or timestamps]:go[dates or timestamps]. |
-| End | `end` | `End` | Show how long a record takes. The column holds the same kind of value as the start. |
-| Title | `title` | `Title` | Name records by a column other than the resource's record title. |
+| Calendar | `calendar` on the table | `Calendar` on the table | Offer a calendar beside the rows. |
+| Start | `Calendar::new` | `NewCalendar` | Choose the date that places a record. |
+| End | `end` | `End` | Show how long a record takes. |
+| Name | `title` | `Title` | Name the records by another column. |
 | First view | `default_view` | `DefaultView` | Open on the week, the day or the agenda. |
-| No moves | `without_moves` | `WithoutMoves` | Keep every record in its place. |
+| Moves | `without_moves` | `WithoutMoves` | Keep the records in place. |
 
-Search, filters and tabs narrow the calendar. The list reads only the records of the visible days, up to the table's :rust[`max_selectable_records`]:go[`MaxSelectableRecords`], and says when there are more. A record without a start stays off the calendar. A record whose end is a date takes that whole day.
+### Calendar widget
 
-Timestamps follow the user's [time zone](../panels/languages.md). The calendar can't be combined with cursor pagination or infinite scrolling.
-
-The address keeps the view and the date, as in `?layout=calendar&calendar=week&date=2026-12-24`. Link to a day with it.
-
-## Move and resize records
-
-Users drag a record to another time or drag its end to make it longer. From the keyboard, Space picks up the focused record, the arrow keys move it, Shift with the arrow keys changes its end, Space drops it and Escape puts it back.
-
-A move saves the start and the end through the form's fields of the same names, as an [editable cell](editable-cells.md) does. The form needs those fields. The server checks the policy's :rust[`update`]:go[`Update`] ability, the fields' access and rules, the record's version and that the end follows the start. A refused record goes back and the user reads why.
-
-Keep records in place when the date is a fact, such as when an order was placed.
-
-::include[../../rust/examples/shop/docs/tables/src/calendar.rs#tables/calendar/2]{meta='title="src/admin/resources/orders.rs"'}
-
-::include[../../go/examples/shop/docs/tables/calendar/admin/calendars.go#tables/calendar/2]{meta='title="admin/orders.go"'}
-
-## Open and create records
-
-Clicking a record opens what a row's click does. Selecting a day or a range of hours opens the create page with the start and the end filled in. Users who can't create records can't select.
-
-## Put a calendar on a dashboard
-
-A calendar widget shows a resource's calendar over the records the user may list. The table must offer one.
-
-::include[../../rust/examples/shop/docs/tables/src/calendar.rs#tables/calendar/3]{meta='title="src/admin/widgets/shipments.rs"'}
-
-::include[../../go/examples/shop/docs/tables/calendar/widgets/shipments.go#tables/calendar/3]{meta='title="admin/widgets/shipments.go"'}
-
-Narrow it with :rust[`query_with`]:go[`QueryFunc`] and `filter`, as a [table widget](../widgets/dashboards.md#table-widgets).
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Widget | `CalendarWidget::new` | `NewCalendarWidget` | Show the calendar of a resource. |
+| First view | `view` | `View` | Open on another view than the table's. |
+| Records | `query_with` | `QueryFunc` | Narrow the records for good. |
+| Filter | `filter` | `Filter` | Set a filter to start with. |

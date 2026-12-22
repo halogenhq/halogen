@@ -1,0 +1,27 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "ColorPicker",
+                "name": "color",
+                "label": "Color",
+                "required": false,
+                "nullable": true,
+                "format": "oklch"
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 5,
+        "color": "oklch(0.488 0.243 264.376)"
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

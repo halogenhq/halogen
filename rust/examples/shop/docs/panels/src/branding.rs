@@ -1,28 +1,4 @@
-//! The samples of docs/panels/branding.md.
-
-pub mod name_identify_panel {
-    //#region panels/branding/1
-    use halogen::{Colors, Panel, ThemeColor};
-    use halogen_react::React;
-
-    use crate::models::User;
-    use crate::policies::AdminPolicy;
-
-    pub fn panel() -> Panel<User> {
-        Panel::new(AdminPolicy::view_panel)
-            .renderer::<React>()
-            .brand_logo("/logo.svg")
-            .dark_mode_brand_logo("/logo-dark.svg")
-            .brand_logo_height("1.75rem")
-            .brand_logo_collapsed("/logo-mark.svg")
-            .favicon("/favicon.svg")
-            .touch_icon("/apple-touch-icon.png")
-            .theme_color(ThemeColor::new("#fafaf9").dark("#10110f"))
-            .manifest()
-            .colors(Colors::new().primary("#3654d5"))
-    }
-    //#endregion panels/branding/1
-}
+//! The samples of docs/panels/appearance.md.
 
 pub mod choose_colors_fonts {
     //#region panels/branding/2
@@ -43,7 +19,7 @@ pub mod choose_colors_fonts {
 
 pub mod choose_light_dark {
     //#region panels/branding/3
-    use halogen::{Density, Panel, ThemeMode};
+    use halogen::{Panel, ThemeMode};
     use halogen_react::React;
 
     use crate::models::User;
@@ -53,7 +29,6 @@ pub mod choose_light_dark {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
             .default_theme_mode(ThemeMode::Dark)
-            .density(Density::Compact)
     }
     //#endregion panels/branding/3
 }
@@ -241,4 +216,164 @@ pub mod give_one_page_own {
         // …
     }
     //#endregion panels/branding/layout-2
+}
+
+pub mod option_name {
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+    use halogen::Panel;
+    use halogen_react::React;
+    pub fn panel() -> Panel<User> {
+        //#region panels/branding/name
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .brand_name("Shop")
+        //#endregion panels/branding/name
+    }
+}
+
+pub mod option_logo {
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+    use halogen::Panel;
+    use halogen_react::React;
+    pub fn panel() -> Panel<User> {
+        //#region panels/branding/logo
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .brand_logo("/logo.svg")
+            .dark_mode_brand_logo("/logo-dark.svg")
+            .brand_logo_height("1.75rem")
+            .brand_logo_collapsed("/logo-mark.svg")
+        //#endregion panels/branding/logo
+    }
+}
+
+pub mod option_browser_icons {
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+    use halogen::Panel;
+    use halogen_react::React;
+    pub fn panel() -> Panel<User> {
+        //#region panels/branding/browser-icons
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .favicon("/favicon.svg")
+            .touch_icon("/apple-touch-icon.png")
+        //#endregion panels/branding/browser-icons
+    }
+}
+
+pub mod option_manifest {
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+    use halogen::{Panel, ThemeColor};
+    use halogen_react::React;
+    pub fn panel() -> Panel<User> {
+        //#region panels/branding/manifest
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .manifest()
+            .theme_color(ThemeColor::new("#fafaf9").dark("#10110f"))
+        //#endregion panels/branding/manifest
+    }
+}
+
+pub mod option_density {
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+    use halogen::{Density, Panel};
+    use halogen_react::React;
+    pub fn panel() -> Panel<User> {
+        //#region panels/branding/density
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .density(Density::Compact)
+        //#endregion panels/branding/density
+    }
+}
+
+pub mod option_light_only {
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+    use halogen::Panel;
+    use halogen_react::React;
+    pub fn panel() -> Panel<User> {
+        //#region panels/branding/light-only
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .without_dark_mode()
+        //#endregion panels/branding/light-only
+    }
+}
+
+pub mod option_without_theme_switcher {
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+    use halogen::{Panel, ThemeMode};
+    use halogen_react::React;
+    pub fn panel() -> Panel<User> {
+        //#region panels/branding/without-theme-switcher
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .default_theme_mode(ThemeMode::System)
+            .without_theme_switcher()
+        //#endregion panels/branding/without-theme-switcher
+    }
+}
+
+pub mod option_environment_indicator {
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+    use halogen::Panel;
+    use halogen_react::React;
+    pub fn panel() -> Panel<User> {
+        //#region panels/branding/environment-indicator
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .environment_indicator()
+        //#endregion panels/branding/environment-indicator
+    }
+}
+
+pub mod option_sidebar_width {
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+    use halogen::{Panel, Sidebar};
+    use halogen_react::React;
+    pub fn panel() -> Panel<User> {
+        //#region panels/branding/sidebar-width
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .sidebar(Sidebar::new().width("18rem").collapsed_width("4rem"))
+        //#endregion panels/branding/sidebar-width
+    }
+}
+
+pub mod option_fully_collapsible {
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+    use halogen::{Panel, Sidebar};
+    use halogen_react::React;
+    pub fn panel() -> Panel<User> {
+        //#region panels/branding/fully-collapsible
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .sidebar(Sidebar::new().fully_collapsible())
+        //#endregion panels/branding/fully-collapsible
+    }
+}
+
+pub mod option_sidebar_breakpoint {
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+    use halogen::{Panel, ScreenSize, Sidebar};
+    use halogen_react::React;
+    pub fn panel() -> Panel<User> {
+        //#region panels/branding/sidebar-breakpoint
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .sidebar(Sidebar::new().breakpoint(ScreenSize::Md))
+        //#endregion panels/branding/sidebar-breakpoint
+    }
 }

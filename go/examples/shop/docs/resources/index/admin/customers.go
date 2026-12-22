@@ -11,6 +11,8 @@ import (
 	"shop/policies"
 )
 
+var panels = halogen.For[models.User]()
+
 // Customers lets the team maintain contact details and compare order counts.
 func Customers() *halogen.Resource[models.Customer, models.User] {
 	return panels.NewResource[models.Customer]().
@@ -38,5 +40,3 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 }
 
 //#endregion resources/index/2
-
-var panels = halogen.For[models.User]()

@@ -3,11 +3,60 @@ package admin
 import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
-	"halogenhq.dev/halogen/table"
 
 	"shop/models"
-	"shop/policies"
 )
+
+//#region forms/expressions/filled
+
+// SaleForm asks when the sale ends once it has a price.
+func SaleForm(p *models.Product) *form.Form {
+	return form.New(
+		form.NewTextInput(&p.SalePrice).Prefix("$"),
+		form.NewDateTimePicker(&p.SaleEndsAt).VisibleWhen(form.Field(&p.SalePrice).Filled()),
+	)
+}
+
+//#endregion forms/expressions/filled
+
+//#region forms/expressions/hidden-when
+
+// PricedSaleForm hides the end of a sale without a price.
+func PricedSaleForm(p *models.Product) *form.Form {
+	return form.New(
+		form.NewTextInput(&p.SalePrice).Prefix("$"),
+		form.NewDateTimePicker(&p.SaleEndsAt).HiddenWhen(form.Field(&p.SalePrice).Blank()),
+	)
+}
+
+//#endregion forms/expressions/hidden-when
+
+//#region forms/expressions/compare-fields
+
+// SalePriceForm warns about a sale price that isn't lower.
+func SalePriceForm(p *models.Product) *form.Form {
+	return form.New(
+		form.NewTextInput(&p.Price).Prefix("$"),
+		form.NewTextInput(&p.SalePrice).Prefix("$"),
+		form.NewCallout("The sale price isn't lower than the price").
+			Status(schema.StatusWarning).
+			VisibleWhen(form.Field(&p.SalePrice).GTEField(form.Field(&p.Price))),
+	)
+}
+
+//#endregion forms/expressions/compare-fields
+
+//#region forms/expressions/text
+
+// ManualForm takes the manual of an audio product.
+func ManualForm(p *models.Product) *form.Form {
+	return form.New(
+		form.NewTextInput(&p.SKU).Label("SKU"),
+		form.NewFileUpload(&p.Manual).VisibleWhen(form.Field(&p.SKU).StartsWith("AUD-")),
+	)
+}
+
+//#endregion forms/expressions/text
 
 //#region forms/expressions/2
 
@@ -15,7 +64,7 @@ import (
 func FeaturedForm(p *models.Product) *form.Form {
 	return form.New(
 		form.NewSelect(&p.Status).EnumOptions(models.ProductStatuses...),
-		form.NewTextInput(&p.Stock),
+		form.NewTextInput(&p.Stock).MinValue(0),
 		form.NewToggle(&p.Featured).VisibleWhen(
 			form.Field(&p.Status).Eq(models.ProductStatusActive).
 				And(form.Field(&p.Stock).GT(0)),
@@ -27,34 +76,21 @@ func FeaturedForm(p *models.Product) *form.Form {
 
 //#region forms/expressions/5
 
-// Products is the catalog, whose form warns while the stock runs low and
-// offers the home page's spot to an active product alone.
-func Products() *Resource[models.Product] {
-	return panels.NewResource[models.Product]().
-		Policy(Policy[models.Product]{
-			ViewAny: policies.ViewAnyProducts,
-			Create:  policies.CreateProduct,
-			Update:  policies.UpdateProduct,
-			Delete:  policies.DeleteProduct,
-		}).
-		RecordTitleAttribute(func(p *models.Product) *string { return &p.Name }).
-		Form(func(p *models.Product) *form.Form {
-			return form.New(
-				form.NewTextInput(&p.Name).Required().MaxLength(255),
-				form.NewSelect(&p.Status).EnumOptions(models.ProductStatuses...),
-				form.NewTextInput(&p.Stock).MinValue(0).Default(0).Suffix("units"),
-				form.NewCallout("Running low").
-					Description("Fewer than 10 units are left. Reorder before they run out.").
-					Status(schema.StatusWarning).
-					VisibleWhen(form.Field(&p.Stock).LT(10)),
-				form.NewGroup().
-					VisibleWhen(form.Field(&p.Status).Eq(models.ProductStatusActive)).
-					Schema(form.NewToggle(&p.Featured)),
-			)
-		}).
-		Table(func(p *models.Product) *table.Table {
-			return table.New(table.NewTextColumn(&p.Name).Searchable())
-		})
+// StockForm asks about an active product and warns when it runs low.
+func StockForm(p *models.Product) *form.Form {
+	return form.New(
+		form.NewSelect(&p.Status).EnumOptions(models.ProductStatuses...),
+		form.NewGroup().
+			VisibleWhen(form.Field(&p.Status).Eq(models.ProductStatusActive)).
+			Schema(
+				form.NewTextInput(&p.Stock).MinValue(0),
+				form.NewToggle(&p.Featured),
+			),
+		form.NewCallout("Running low").
+			Description("Reorder before the last units are sold.").
+			Status(schema.StatusWarning).
+			VisibleWhen(form.Field(&p.Stock).LT(10)),
+	)
 }
 
 //#endregion forms/expressions/5

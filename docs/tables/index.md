@@ -1,48 +1,82 @@
 ---
-title: Tables
-description: Choose the columns, filters and actions that help people find and work on records.
+title: Introduction
+description: Build a table your team can search, sort and filter on a resource's list page.
 type: explanation
 related:
-  - tables/column-basics
+  - tables/columns
+  - tables/searching
+  - tables/relationship-columns
   - tables/filters
-  - tables/search
-  - resources/pages
 filament: Table
 api:
   rust: halogen::table::Table
   go: halogenhq.dev/halogen/table.Table
 ---
 
-A resource’s table decides which records people can find on the list page and what they can do with each row.
+## Introduction
+
+A table shows the records on a resource's list page. Each row represents one record. You choose which values your team can compare and which actions they can take.
+
+Which headphones are available, and what do they cost? To answer both questions, the shop lists each product's name, category, price and status. As in Filament, you may define the table alongside the resource's form:
 
 ::include[../../rust/examples/shop/docs/tables/src/index.rs#tables/index/2]{meta='title="src/admin/resources/products.rs" preview="Products under a search box and Filters and View buttons, each with its SKU under the name, Headphones, a dollar price and a green Active badge."'}
 
 ::include[../../go/examples/shop/docs/tables/index/admin/products.go#tables/index/2]{meta='title="admin/products.go"'}
 
-## Start with a question
+The SKU appears under the name so your team can tell similar products apart. They can choose **Active** in the status filter and click **Price** to see the cheapest products first.
 
-Which products are ready to sell, and what do they cost? Shop puts the SKU under the name so staff can tell two similar products apart. A status filter narrows the list to active products. Sorting by price puts the cheapest first.
-
-Keep the values people compare in [columns](column-basics.md). Use [text](text-column.md) for a price or status, [images and icons](icon-column.md) for visual cues and [relationship columns](relationship-columns.md) for a category or an order count. If someone needs to change stock while checking the shelves, give them an [editable cell](editable-cells.md).
-
-## Query and access
-
-The server starts with the resource’s scope. It checks the user’s access to the list and its columns before applying the query. A user can hide a column to save space. Use a policy to keep a value private.
-
-Like Filament, Halogen lets you declare columns and filters beside the resource’s form. The declaration also tells the server which operations to accept. The browser can ask to sort by price because the table offers that sort. Changing the displayed price to dollars leaves the sort on the stored number.
+## Choosing the columns
 
 :::rust
-Bind a column to a model column such as `Product::price`. The compiler checks that the formatter accepts its type.
+The resource's `table` method receives a `Table` for your model. Pass your columns to `columns` in the order you want them to appear. You may mix up to 32 columns in a tuple or pass an array or vector of one type.
+
+Each column names the model column it reads. For example, the compiler checks that `Product::price` holds a number before you can call `money`.
 :::
 
 :::go
-Pass a pointer such as `&p.Price` from the table’s probe. Panel registration resolves the field and checks that the formatter accepts its type.
+Pass `ProductsTable` to the resource's `Table` method. Halogen calls it with a pointer to an empty product, called a probe. Pass your columns to `table.New` in the order you want them to appear.
+
+A pointer such as `&p.Price` tells Halogen which field to read on each product. Halogen checks each field when the panel registers, so a mistake such as a date format on a name stops the panel from starting.
 :::
 
-## Choose how people work
+A [text column](text-column.md) can show a price in dollars or a status as a badge. A [relationship column](relationship-columns.md) can show the category's name or count a customer's orders.
 
-- Give occasional searches a [search box](search.md) and repeatable conditions a [filter](filters.md).
-- Put a queue the team uses every day on a [tab](saved-views.md#tabs). Let each person save a view for their own work.
-- [Group orders and total their values](grouping.md) when the question is about a day or a customer.
-- [Arrange cards](layout.md) for a visual catalog or [save a manual order](reordering.md) for a menu.
-- For rows from an API, give a page a [table source](custom-data.md). For a small, bounded collection, the browser can search and sort locally.
+You may also show [photos](image-column.md), [icons](icon-column.md), [color swatches](color-column.md), [progress bars](progress-column.md) and [lines of change over time](sparkline-column.md). If your team counts stock as they walk the shelves, an [editable column](editable-columns.md) lets them update it in place.
+
+### Adding columns to an existing table
+
+You may use :rust[`Table::new`]:go[`table.New`] to build a table that several pages share. The :rust[`columns`]:go[`Columns`] method adds columns after the ones the table already has. For example, the warehouse team needs the catalog with one more column for stock:
+
+::include[../../rust/examples/shop/docs/tables/src/index.rs#tables/index/stock]{meta='preview="A catalog with Name and Price followed by Stock, showing 25 headphones and 64 earbuds."'}
+
+::include[../../go/examples/shop/docs/tables/index/admin/products.go#tables/index/stock]{meta='title="admin/products.go"'}
+
+:::rust
+A table that starts with `Table::new` can't hold relationship columns. Add those in the resource's `table` method.
+:::
+
+## Finding records
+
+The server starts with the resource's query scope and checks access to the list and its columns. The table tells Halogen which searches, filters and sorts to accept. For example, the price column allows sorting, so Halogen can order products by the stored amount even though the cell includes a dollar sign.
+
+Use a [policy](columns.md#restricting-access-to-a-column) to keep a value private. Hiding a column in the browser only saves space.
+
+You may add a [search box](searching.md) for a name or a [filter](filters.md) for a condition your team uses often. The :rust[`filters`]:go[`Filters`] method in the example adds a choice of product statuses.
+
+## Where to go next
+
+- If your team checks the same queue every day, give it a [tab](tabs-and-saved-views.md). Each person can also save a view.
+- [Group orders by customer](grouping.md) and total their values.
+- Show orders on a [board](board.md) by their status, or sales on a [calendar](calendar.md).
+- [Arrange products as cards](layout.md) or let your team [reorder records](reordering.md) by hand.
+- [Build a table from an API](custom-data.md). If the whole collection is small, the browser can search and sort it locally.
+
+## Available methods
+
+These methods define the table in the examples above. See [columns](columns.md) for the options on each column.
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Table | `Table::new` | `table.New` | Start a table for a model. |
+| Columns | `columns` | `Columns` | Add columns in the order they should appear. |
+| Filters | `filters` | `Filters` | Offer ways to narrow the list. |

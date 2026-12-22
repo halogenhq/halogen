@@ -7,10 +7,8 @@ import (
 	"slices"
 
 	"halogenhq.dev/halogen"
-	"halogenhq.dev/halogen/table"
 
 	"shop/models"
-	"shop/policies"
 )
 
 // CarrierRates fetches the services available to this user in one request.
@@ -46,21 +44,6 @@ func (fetch CarrierRates) Records(ctx context.Context, query halogen.SourceQuery
 	start := min(query.Offset(), len(rows))
 	end := start + min(query.PerPage, len(rows)-start)
 	return halogen.SourcePage[ShippingRate]{Rows: rows[start:end], Total: new(len(rows))}, nil
-}
-
-// ShippingRatesPage lists the cheapest service first.
-func ShippingRatesPage(fetch CarrierRates) *halogen.Page[struct{}, models.User] {
-	source := halogen.NewSourceTable(fetch,
-		func(r *ShippingRate) *string { return &r.Service },
-		func(r *ShippingRate) *table.Table {
-			return table.New(
-				table.NewTextColumn(&r.Service),
-				table.NewTextColumn(&r.Price).Money("USD").Sortable(),
-				table.NewTextColumn(&r.Days).Numeric(0).Suffix(" days"),
-			).DefaultSort(&r.Price, table.SortDirectionAsc).Paginated(2, 10, 25)
-		},
-	)
-	return halogen.NewPage[struct{}]("Shipping rates", policies.ViewPanel).Table(source)
 }
 
 //#endregion tables/custom-data/2

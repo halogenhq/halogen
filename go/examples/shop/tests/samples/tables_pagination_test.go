@@ -47,6 +47,18 @@ func TestPastAndFutureOrderPages(t *testing.T) {
 	}
 }
 
-func TestSimpleOrders(t *testing.T) {
-	halogentest.AssertResourceBoots(t, admin.Orders().Table(pagination.SimpleOrders))
+func TestThePagesBoot(t *testing.T) {
+	for name, build := range map[string]func(*models.Order) *table.Table{
+		"sizes":             pagination.OrdersTable,
+		"all":               pagination.AllOrders,
+		"both ends":         pagination.BothEnds,
+		"simple":            pagination.SimpleOrders,
+		"selection limit":   pagination.SmallBatches,
+		"current page only": pagination.PageByPage,
+		"lazy":              pagination.LateOrders,
+	} {
+		t.Run(name, func(t *testing.T) {
+			halogentest.AssertResourceBoots(t, admin.Orders().Table(build))
+		})
+	}
 }

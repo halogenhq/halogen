@@ -6,7 +6,7 @@ pub mod declarations_produce_descriptions {
 
     use crate::models::{Category, Product};
 
-    fn form(form: Form<Product>) -> Form<Product> {
+    pub fn form(form: Form<Product>) -> Form<Product> {
         form.components((
             TextInput::new(Product::sku)
                 .label("SKU")
@@ -27,7 +27,7 @@ pub mod typed_columns {
 
     use crate::models::Product;
 
-    fn form(form: Form<Product>) -> Form<Product> {
+    pub fn form(form: Form<Product>) -> Form<Product> {
         form.components((
             TextInput::new(Product::sku).required().max_length(32),
             TextInput::new(Product::stock).min_value(0).suffix("units"),

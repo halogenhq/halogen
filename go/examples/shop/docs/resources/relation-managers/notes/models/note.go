@@ -1,5 +1,5 @@
-// Package models holds the notes of the page "Relation managers"
-// (docs/resources/relation-managers.md), which the team keeps on its
+// Package models holds the notes of the page "Managing Relationships"
+// (docs/resources/managing-relationships.md), which the team keeps on its
 // suppliers.
 package models
 

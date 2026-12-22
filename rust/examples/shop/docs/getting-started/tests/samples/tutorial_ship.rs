@@ -1,4 +1,4 @@
-//! The samples of docs/getting-started/tutorial-ship.md.
+//! The samples of docs/tutorial/testing-and-shipping.md.
 
 mod each_built_resource_has {
     //#region getting-started/tutorial-ship/tests-2

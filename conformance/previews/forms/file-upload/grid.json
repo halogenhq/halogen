@@ -1,0 +1,33 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "FileUpload",
+                "name": "images",
+                "label": "Images",
+                "required": false,
+                "multiple": true,
+                "default": [],
+                "image": true,
+                "panelLayout": "grid"
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 1,
+        "images": [
+            "products/aria-front.jpg",
+            "products/aria-side.jpg",
+            "products/aria-case.jpg"
+        ]
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

@@ -1,0 +1,45 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "RichEditor",
+                "name": "description",
+                "label": "Description",
+                "required": false,
+                "toolbarButtons": [
+                    [
+                        "bold",
+                        "italic",
+                        "link"
+                    ],
+                    [
+                        "bulletList",
+                        "orderedList"
+                    ]
+                ],
+                "fileAttachmentsAcceptedFileTypes": [
+                    "image/png",
+                    "image/jpeg",
+                    "image/gif",
+                    "image/webp"
+                ],
+                "fileAttachmentsMaxSize": 12288,
+                "nullable": true
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 1,
+        "name": "Aria Wireless Headphones",
+        "description": "<p>Over-ear headphones with <strong>active noise cancelling</strong> and 40 hours of battery.</p><ul><li>Folds flat into its case</li><li>USB-C fast charging</li></ul>"
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

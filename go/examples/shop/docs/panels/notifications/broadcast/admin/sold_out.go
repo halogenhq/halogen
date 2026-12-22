@@ -30,13 +30,3 @@ func AnnounceSoldOut(ctx context.Context, product *models.Product) error {
 }
 
 //#endregion panels/notifications/broadcast-4
-
-//#region panels/notifications/broadcast-5
-
-// SoldOutNotification is the earbuds' sold-out notice, as a connected page
-// shows it.
-func SoldOutNotification() *halogen.Notification {
-	return halogen.NewNotification("Pulse Sport Earbuds sold out").Status(schema.StatusDanger)
-}
-
-//#endregion panels/notifications/broadcast-5

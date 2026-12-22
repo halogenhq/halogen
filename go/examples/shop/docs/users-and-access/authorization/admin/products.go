@@ -20,6 +20,11 @@ var ViewCost = ability.New("ProductPolicy", "view_cost", func(_ context.Context,
 	return auth.Allow(user.Role == models.RoleAdmin)
 })
 
+// ViewSupplier lets the staff see who delivers a product that is on sale.
+var ViewSupplier = ability.NewRecord("ProductPolicy", "view_supplier", func(_ context.Context, user *models.User, product *models.Product) error {
+	return auth.Allow(user.Role == models.RoleAdmin || product.Status == models.ProductStatusActive)
+})
+
 // Products shows a product's cost to the users whom ViewCost allows.
 func Products() *halogen.Resource[models.Product, models.User] {
 	return panels.NewResource[models.Product]().

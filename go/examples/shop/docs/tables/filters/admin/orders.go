@@ -1,29 +1,46 @@
-// Package admin holds the samples of the page "Filter basics"
-// (docs/tables/filters.md) that a panel's package holds.
+// Package admin holds the first samples of the page "Filters"
+// (docs/tables/filters.md).
 package admin
 
-//#region tables/filters/1
 import (
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
 )
 
-// OrdersTable lists the orders, opening on those still to ship, which the
-// team narrows by status, by whether they shipped and by the day placed.
+//#region tables/filters/1
+
+// OrdersTable narrows the orders by status and by the day placed.
 func OrdersTable(o *models.Order) *table.Table {
-	return table.New(table.NewTextColumn(&o.Number).Searchable()).
-		Filters(
-			table.NewSelectFilter(&o.Status).
-				EnumOptions(models.OrderStatuses...).
-				Multiple().
-				Default([]models.OrderStatus{models.OrderStatusPending, models.OrderStatusProcessing}).
-				AlwaysVisible(),
-			table.NewTernaryFilter(&o.ShippedAt).
-				Name("shipped").
-				Label("Shipped"),
-			table.NewDateFilter(&o.PlacedAt).Label("Placed"),
-		)
+	return table.New(table.NewTextColumn(&o.Number)).Filters(
+		table.NewSelectFilter(&o.Status).EnumOptions(models.OrderStatuses...),
+		table.NewDateFilter(&o.PlacedAt).Label("Placed"),
+	)
 }
 
 //#endregion tables/filters/1
+
+//#region tables/filters/always-visible
+
+// StatusFirst keeps the status in view and offers the other filters on request.
+func StatusFirst(o *models.Order) *table.Table {
+	return table.New(table.NewTextColumn(&o.Number)).Filters(
+		table.NewSelectFilter(&o.Status).EnumOptions(models.OrderStatuses...).AlwaysVisible(),
+		table.NewDateFilter(&o.PlacedAt).Label("Placed"),
+		table.NewTernaryFilter(&o.ShippedAt).Label("Shipped"),
+	)
+}
+
+//#endregion tables/filters/always-visible
+
+//#region tables/filters/name
+
+// ShippedTwice filters one column in two ways.
+func ShippedTwice(o *models.Order) *table.Table {
+	return table.New(table.NewTextColumn(&o.Number)).Filters(
+		table.NewTernaryFilter(&o.ShippedAt).Name("shipped").Label("Shipped"),
+		table.NewDateFilter(&o.ShippedAt).Label("Shipped on"),
+	)
+}
+
+//#endregion tables/filters/name

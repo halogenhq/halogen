@@ -1,51 +1,15 @@
 //! The samples of docs/infolists/text-entry.md.
 
 pub mod usage {
+    //#region infolists/text-entry/1
     use halogen::entries::{Infolist, TextEntry};
-    use halogen::form::Form;
-    use halogen::table::{FontWeight, Table, TextSize};
-    use halogen::{HasColor, HasOptions};
 
-    use crate::models::{Customer, Order, OrderPolicy, OrderStatus};
+    use crate::models::Customer;
 
-    #[halogen::resource(model = Order, policy = OrderPolicy)]
-    impl halogen::ResourceHooks for OrderResource {
-        fn form(form: Form<Order>) -> Form<Order> {
-            form
-        }
-
-        fn table(table: Table<Order>) -> Table<Order> {
-            table
-        }
-
-        //#region infolists/text-entry/1
-        fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
-            infolist.components((
-                TextEntry::new(Order::number)
-                    .hidden_label()
-                    .prefix("#")
-                    .size(TextSize::Large)
-                    .weight(FontWeight::SemiBold)
-                    .column_span_full(),
-                TextEntry::new(Order::status)
-                    .badge()
-                    .labels(OrderStatus::options())
-                    .colors(OrderStatus::colors()),
-                TextEntry::relationship(Order::customer, Customer::name)
-                    .label("Customer"),
-                TextEntry::new(Order::total).money("USD"),
-                TextEntry::new(Order::placed_at)
-                    .label("Placed")
-                    .since()
-                    .date_time_tooltip(),
-                TextEntry::new(Order::notes)
-                    .line_clamp(4)
-                    .placeholder("No notes")
-                    .column_span_full(),
-            ))
-        }
-        //#endregion infolists/text-entry/1
+    pub fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
+        infolist.components((TextEntry::new(Customer::name),))
     }
+    //#endregion infolists/text-entry/1
 }
 
 pub mod prefix {
@@ -100,6 +64,18 @@ pub mod line_clamp {
         infolist.components((TextEntry::new(Order::notes).line_clamp(1).column_span(1),))
     }
     //#endregion infolists/text-entry/8
+}
+
+pub mod without_wrap {
+    use crate::models::*;
+    use halogen::entries::*;
+    pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
+        infolist.components((
+            //#region infolists/text-entry/without-wrap
+            TextEntry::new(Order::notes).without_wrap().column_span(1),
+            //#endregion infolists/text-entry/without-wrap
+        ))
+    }
 }
 
 pub mod size {
@@ -236,6 +212,18 @@ pub mod time {
     //#endregion infolists/text-entry/18
 }
 
+pub mod clock_time {
+    use crate::models::*;
+    use halogen::entries::*;
+    pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
+        infolist.components((
+            //#region infolists/text-entry/clock-time
+            TextEntry::new(Order::deliver_after).time(),
+            //#endregion infolists/text-entry/clock-time
+        ))
+    }
+}
+
 pub mod date_style {
     use crate::models::*;
     use halogen::entries::*;
@@ -262,16 +250,44 @@ pub mod time_style {
     //#endregion infolists/text-entry/20
 }
 
+pub mod since {
+    use crate::models::*;
+    use halogen::entries::*;
+    pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
+        infolist.components((
+            //#region infolists/text-entry/since
+            TextEntry::new(Order::placed_at).since(),
+            //#endregion infolists/text-entry/since
+        ))
+    }
+}
+
 pub mod date_time_tooltip {
     use crate::models::*;
     use halogen::entries::*;
-    fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
+    pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
         infolist.components((
             //#region infolists/text-entry/21
             TextEntry::new(Order::placed_at).since().date_time_tooltip(),
             //#endregion infolists/text-entry/21
         ))
     }
+}
+
+pub mod tooltips {
+    use crate::models::*;
+    use halogen::entries::*;
+    //#region infolists/text-entry/date-tooltips
+    pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
+        infolist.components((
+            TextEntry::new(Order::placed_at).since().date_tooltip(),
+            TextEntry::new(Order::shipped_at).date().time_tooltip(),
+            TextEntry::new(Order::created_at)
+                .date_time()
+                .since_tooltip(),
+        ))
+    }
+    //#endregion infolists/text-entry/date-tooltips
 }
 
 pub mod timezone {
@@ -311,14 +327,26 @@ pub mod money {
     }
 }
 
+pub mod whole_money {
+    use crate::models::*;
+    use halogen::entries::*;
+    pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
+        infolist.components((
+            //#region infolists/text-entry/whole-money
+            TextEntry::new(Order::total).money("USD").numeric(0),
+            //#endregion infolists/text-entry/whole-money
+        ))
+    }
+}
+
 pub mod locale {
     //#region infolists/text-entry/26
     use halogen::entries::{Infolist, TextEntry};
 
     use crate::models::Order;
 
-    fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
-        infolist.components((TextEntry::new(Order::total).money("USD").locale("en-US"),))
+    pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
+        infolist.components((TextEntry::new(Order::total).money("EUR").locale("de-DE"),))
     }
     //#endregion infolists/text-entry/26
 }
@@ -331,6 +359,32 @@ pub mod country_name {
         infolist.components((TextEntry::new(Customer::country).country_name(),))
     }
     //#endregion infolists/text-entry/country-name
+}
+
+pub mod currency_name {
+    use crate::models::*;
+    use halogen::entries::*;
+    pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
+        infolist.components((
+            //#region infolists/text-entry/currency-name
+            TextEntry::computed("currency", |_: &Order| String::from("USD"))
+                .currency_name(),
+            //#endregion infolists/text-entry/currency-name
+        ))
+    }
+}
+
+pub mod team {
+    use crate::models::*;
+    use halogen::entries::*;
+    pub fn infolist(infolist: Infolist<User>) -> Infolist<User> {
+        infolist.components((
+            //#region infolists/text-entry/language-and-time-zone
+            TextEntry::new(User::locale).language_name(),
+            TextEntry::new(User::timezone).time_zone_name(),
+            //#endregion infolists/text-entry/language-and-time-zone
+        ))
+    }
 }
 
 pub mod list {
@@ -351,6 +405,18 @@ pub mod bulleted {
         infolist.components((TextEntry::new(Customer::tags).bulleted(),))
     }
     //#endregion infolists/text-entry/28
+}
+
+pub mod limited {
+    use crate::models::*;
+    use halogen::entries::*;
+    pub fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
+        infolist.components((
+            //#region infolists/text-entry/limit-list
+            TextEntry::new(Customer::tags).limit_list(2),
+            //#endregion infolists/text-entry/limit-list
+        ))
+    }
 }
 
 pub mod limit_list {
@@ -404,7 +470,7 @@ pub mod markdown {
     use crate::models::*;
     use halogen::entries::*;
     //#region infolists/text-entry/31
-    fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
+    pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
         infolist.components((TextEntry::new(Order::notes).markdown().column_span_full(),))
     }
     //#endregion infolists/text-entry/31
@@ -421,6 +487,34 @@ pub mod html {
                 .placeholder("Not written yet")
                 .column_span_full(),
             //#endregion infolists/text-entry/32
+        ))
+    }
+}
+
+pub mod attachments {
+    use crate::models::*;
+    use halogen::entries::*;
+    use halogen::form::FileVisibility;
+    pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
+        infolist.components((
+            //#region infolists/text-entry/attachments
+            TextEntry::new(Product::description)
+                .html()
+                .file_attachments_disk("s3")
+                .file_attachments_visibility(FileVisibility::Public),
+            //#endregion infolists/text-entry/attachments
+        ))
+    }
+}
+
+pub mod translated {
+    use crate::models::*;
+    use halogen::entries::*;
+    pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
+        infolist.components((
+            //#region infolists/text-entry/translated
+            TextEntry::new(Product::summary).translatable(),
+            //#endregion infolists/text-entry/translated
         ))
     }
 }
@@ -467,10 +561,24 @@ pub mod peek {
     }
 }
 
+pub mod peek_with {
+    use crate::models::*;
+    use halogen::entries::*;
+    pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
+        infolist.components((
+            //#region infolists/text-entry/peek-with
+            TextEntry::relationship(Order::customer, Customer::name)
+                .label("Customer")
+                .peek_with(|peek| peek.entry(Customer::email).entry(Customer::phone)),
+            //#endregion infolists/text-entry/peek-with
+        ))
+    }
+}
+
 pub mod textentrycomputed {
     use crate::models::*;
     use halogen::entries::*;
-    fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
+    pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
         infolist.components((
             //#region infolists/text-entry/35
             TextEntry::computed("margin", |product: &Product| {
@@ -488,16 +596,15 @@ pub mod textentrycomputed {
 }
 
 pub mod loaded {
+    //#region infolists/text-entry/delivery
     use std::collections::HashMap;
 
-    use laravel::http::client;
-
-    //#region infolists/text-entry/delivery
     use halogen::entries::{Infolist, TextEntry};
+    use laravel::http::client;
 
     use crate::models::Order;
 
-    fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
+    pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
         infolist.components((
             TextEntry::new(Order::number),
             TextEntry::loaded(
@@ -508,10 +615,7 @@ pub mod loaded {
             .placeholder("Not with the carrier"),
         ))
     }
-    //#endregion infolists/text-entry/delivery
 
-    // The loaded column's function on docs/tables/relationship-columns.md, which the
-    // entry shares.
     async fn deliveries(
         numbers: Vec<String>,
     ) -> laravel::Result<HashMap<String, String>> {
@@ -522,23 +626,37 @@ pub mod loaded {
             .json()?;
         Ok(answers)
     }
+    //#endregion infolists/text-entry/delivery
 }
 
 pub mod aggregates {
-    //#region infolists/text-entry/36
     use halogen::entries::{Infolist, TextEntry};
+    use halogen::form::Form;
+    use halogen::table::Table;
 
-    use crate::models::{Order, OrderItem};
+    use crate::models::{Order, OrderItem, OrderPolicy};
 
-    fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
-        infolist.components((
-            TextEntry::count(Order::items).label("Order lines"),
-            TextEntry::sum(Order::items, OrderItem::quantity).label("Units"),
-            TextEntry::avg(Order::items, OrderItem::unit_price)
-                .label("Average line price")
-                .money("USD"),
-            TextEntry::exists(Order::items).label("Has items"),
-        ))
+    #[halogen::resource(model = Order, policy = OrderPolicy)]
+    impl halogen::ResourceHooks for OrderResource {
+        //#region infolists/text-entry/36
+        fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
+            infolist.components((
+                TextEntry::count(Order::items).label("Order lines"),
+                TextEntry::sum(Order::items, OrderItem::quantity).label("Units"),
+                TextEntry::avg(Order::items, OrderItem::unit_price)
+                    .label("Average line price")
+                    .money("USD"),
+                TextEntry::exists(Order::items).label("Has items"),
+            ))
+        }
+        //#endregion infolists/text-entry/36
+
+        fn form(form: Form<Order>) -> Form<Order> {
+            form
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table
+        }
     }
-    //#endregion infolists/text-entry/36
 }

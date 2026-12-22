@@ -1,0 +1,28 @@
+{
+    "infolist": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextEntry",
+                "format": "dateTime",
+                "placeholder": "Not shipped yet",
+                "name": "shipped_at",
+                "label": "Shipped at"
+            }
+        ]
+    },
+    "record": {
+        "id": 265,
+        "customer_id": 9,
+        "number": "10316",
+        "status": "pending",
+        "total": "64.50",
+        "shipping_country": "France",
+        "notes": null,
+        "placed_at": "2026-11-21T08:47:00Z",
+        "shipped_at": null
+    }
+}

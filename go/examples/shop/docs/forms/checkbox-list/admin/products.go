@@ -5,6 +5,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
@@ -27,7 +28,7 @@ func TagsForm(p *models.Product) *form.Form {
 //#region forms/checkbox-list/related
 
 // TagSlugs keeps a product's tags by slug in its product_tag rows. Only an
-// admin puts a product on sale.
+// admin adds the On sale tag.
 type TagSlugs struct{}
 
 type tagRow struct {
@@ -52,42 +53,36 @@ func (TagSlugs) Load(ctx context.Context, products []*models.Product) ([][]strin
 	return slugs, nil
 }
 
-// Options offers every tag, and keeps the sale from a staff member.
+// Options offers every tag, and keeps On sale from a staff member.
 func (TagSlugs) Options(ctx context.Context, _ *models.Product) (schema.CheckboxListOptions, error) {
 	tags, err := db.Table("tags").OrderBy("name").Get[tagRow](ctx)
 	if err != nil {
 		return schema.CheckboxListOptions{}, err
 	}
-	group := schema.OptionGroup{Label: "Tags"}
+	user := auth.User[models.User](ctx)
+	admin := user != nil && user.Role == models.RoleAdmin
+	var options schema.CheckboxListOptions
 	for _, tag := range tags {
-		group.Options = append(group.Options, schema.SelectOption{Value: tag.Slug, Label: tag.Name})
-	}
-	options := schema.CheckboxListOptions{OptionGroups: []schema.OptionGroup{group}}
-	if user := auth.User[models.User](ctx); user == nil || user.Role != models.RoleAdmin {
-		options.DisabledOptions = []string{"sale"}
+		option := schema.SelectOption{Value: tag.Slug, Label: tag.Name}
+		if tag.Slug == "sale" && !admin {
+			option.Description = new("Only an admin adds this tag.")
+			options.DisabledOptions = append(options.DisabledOptions, tag.Slug)
+		}
+		options.Options = append(options.Options, option)
 	}
 
 	return options, nil
 }
 
-// Save links product to the tags of slugs in place of those that it had.
+// Save links product to the tags of slugs, and keeps the rows of those that it had.
 func (TagSlugs) Save(ctx context.Context, product *models.Product, slugs []string, _ *form.Save) (*form.Change, error) {
 	tags, err := db.Table("tags").WhereIn("slug", slugs).Pluck[int64](ctx, "id")
 	if err != nil {
 		return nil, err
 	}
-	if _, err := db.Table("product_tag").WhereEq("product_id", product.ID).Delete(ctx); err != nil {
-		return nil, err
-	}
-	rows := make([]db.Values, len(tags))
-	for i, tag := range tags {
-		rows[i] = db.Values{"product_id": product.ID, "tag_id": tag}
-	}
-	if len(rows) == 0 {
-		return nil, nil
-	}
+	_, err = model.Sync(ctx, product, "tags", tags)
 
-	return nil, db.Table("product_tag").Insert(ctx, rows...)
+	return nil, err
 }
 
 // TagSlugsForm checks a product's tags in three columns.

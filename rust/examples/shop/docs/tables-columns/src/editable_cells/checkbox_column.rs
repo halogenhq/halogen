@@ -1,4 +1,4 @@
-//! The samples of docs/tables/editable-cells.md.
+//! The samples of docs/tables/editable-columns.md.
 
 pub mod usage {
     //#region tables/editable-cells/checkbox-column-1
@@ -28,30 +28,4 @@ pub mod usage {
         }
     }
     //#endregion tables/editable-cells/checkbox-column-1
-}
-
-pub mod without_optimistic {
-    use crate::models::Product;
-    use halogen::table::{CheckboxColumn, Table};
-    pub fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((
-            //#region tables/editable-cells/checkbox-column-3
-            CheckboxColumn::new(Product::featured).without_optimistic(),
-            //#endregion tables/editable-cells/checkbox-column-3
-        ))
-    }
-}
-
-pub mod disabled {
-    use crate::models::{Product, ProductStatus};
-    use halogen::table::{CheckboxColumn, Table};
-    pub fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((
-            //#region tables/editable-cells/checkbox-column-4
-            CheckboxColumn::new(Product::featured).disabled_with(|product: &Product| {
-                product.status == ProductStatus::Draft
-            }),
-            //#endregion tables/editable-cells/checkbox-column-4
-        ))
-    }
 }

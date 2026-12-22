@@ -1,4 +1,4 @@
-//! The samples of docs/getting-started/tutorial.md.
+//! The samples of docs/tutorial/catalog.md.
 
 mod request_checks_schema_snapshots {
     //#region getting-started/tutorial/quickstart-7

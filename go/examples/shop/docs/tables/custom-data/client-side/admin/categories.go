@@ -1,4 +1,4 @@
-// Package admin holds the table for "Search and sort loaded records in the browser".
+// Package admin holds the table for "Custom Data".
 package admin
 
 //#region tables/custom-data/client-side-1

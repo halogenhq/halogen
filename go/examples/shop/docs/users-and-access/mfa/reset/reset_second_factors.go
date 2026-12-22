@@ -1,4 +1,4 @@
-// Package admin holds the samples for docs/users-and-access/mfa.md.
+// Package admin holds the samples for docs/users/multi-factor-authentication.md.
 package admin
 
 //#region users-and-access/mfa/5

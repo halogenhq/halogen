@@ -1,0 +1,149 @@
+---
+title: Color & Progress Entries
+description: Show a swatch beside each color, or a bar that fills as a number nears its target.
+type: reference
+related:
+  - infolists/entries
+  - tables/color-column
+  - tables/progress-column
+  - forms/color-picker
+filament: ColorEntry
+api:
+  rust: halogen::entries::ProgressEntry
+  go: halogenhq.dev/halogen/entries.ProgressEntry
+---
+
+## Introduction
+
+A color entry shows a swatch beside a CSS color. A progress entry shows a number beside a bar. For example, the shop shows the colors a product comes in and how full its shelf is.
+
+## Showing colors
+
+Pass a field that holds one color or a list to :rust[`ColorEntry::new`]:go[`entries.NewColorEntry`]:
+
+::include[../../rust/examples/shop/docs/infolists/src/icon_entry/color_entry.rs#infolists/icon-entry/color-entry-1]{meta='title="src/admin/resources/products.rs" preview="Three swatches, each beside its hex code."'}
+
+::include[../../go/examples/shop/docs/infolists/icon-entry/admin/color_entry.go#infolists/icon-entry/color-entry-1]{meta='title="admin/products.go"'}
+
+Each color is text such as `#1d4ed8`. The code beside the swatch helps your team tell similar shades apart.
+
+:::rust
+The compiler rejects a column that holds something else, such as a stock count:
+
+::include[../../rust/examples/shop/tests/compile_fail/infolists/icon_entry/color_entry_usage_2.rs#infolists/icon-entry/color-entry-2]{lang="rust,compile_fail" meta='title="src/admin/resources/products.rs"'}
+
+The compiler reports:
+
+```text
+error[E0277]: a color column or entry can't show a column of type `i32`
+```
+:::
+
+### Copying the colors
+
+You may add a copy button using :rust[`copyable`]:go[`Copyable`]. It copies every color, separated by a comma and a space. By default, the swatches stay on one line, so this example also lets them continue on another using :rust[`wrap`]:go[`Wrap`]:
+
+::include[../../rust/examples/shop/docs/infolists/src/icon_entry/color_entry.rs#infolists/color-and-progress-entries/copyable]{meta='title="src/admin/resources/products.rs" preview="Three swatches and their codes beside a copy button."'}
+
+::include[../../go/examples/shop/docs/infolists/icon-entry/admin/color_entry.go#infolists/color-and-progress-entries/copyable]{meta='title="admin/products.go"'}
+
+Only a list can wrap. :rust[The compiler rejects `wrap` on a single color.]:go[The panel fails to start if you use `Wrap` on a single color.]
+
+## Showing progress
+
+Suppose a shelf holds 100 units. Pass the stock to :rust[`ProgressEntry::new`]:go[`entries.NewProgressEntry`] and the capacity to :rust[`max_value`]:go[`MaxValue`]:
+
+::include[../../rust/examples/shop/docs/infolists/src/icon_entry/progress_entry.rs#infolists/icon-entry/progress-entry-1]{meta='title="src/admin/resources/products.rs" preview="A quarter-full bar beside 25 of 100."'}
+
+::include[../../go/examples/shop/docs/infolists/icon-entry/admin/progress_entry.go#infolists/icon-entry/progress-entry-1]{meta='title="admin/products.go"'}
+
+The bar stops at either end, while the text keeps the actual number. Every progress entry needs a maximum, and a fixed one must be greater than zero.
+
+:::rust
+The value has to be a number. For example, the compiler rejects a product's status:
+
+::include[../../rust/examples/shop/tests/compile_fail/infolists/icon_entry/progress_entry_usage_2.rs#infolists/icon-entry/progress-entry-2]{lang="rust,compile_fail" meta='title="src/admin/resources/products.rs"'}
+
+The compiler reports:
+
+```text
+error[E0277]: a number modifier or constraint can't apply to a column of type `ProductStatus`
+```
+:::
+
+### Using another field as the maximum
+
+To compare two numbers of the same record, pass the second one to :rust[`max`]:go[`Max`]. Here, the bar shows how much of the price goes to the supplier:
+
+::include[../../rust/examples/shop/docs/infolists/src/icon_entry/progress_entry.rs#infolists/icon-entry/progress-entry-3]{meta='title="src/admin/resources/products.rs" preview="A bar just under half full beside 118.5 of 249."'}
+
+::include[../../go/examples/shop/docs/infolists/icon-entry/admin/progress_entry.go#infolists/icon-entry/progress-entry-3]{meta='title="admin/products.go"'}
+
+If the maximum is empty, zero or negative, the entry shows the number without a bar. The same happens if the user may not see the field that holds it.
+
+### Calculating the maximum
+
+If the maximum depends on the record in another way, use :rust[`max_with`]:go[`MaxFunc`]. Here, the warehouse keeps a low and a high level for each product, and the function returns the high one:
+
+::include[../../rust/examples/shop/docs/infolists/src/icon_entry/progress_entry.rs#infolists/icon-entry/progress-entry-4]{meta='title="src/admin/resources/products.rs" preview="A bar a little under half full beside 25 of 60."'}
+
+::include[../../go/examples/shop/docs/infolists/icon-entry/admin/progress_entry.go#infolists/icon-entry/progress-entry-4]{meta='title="admin/products.go"'}
+
+Return :rust[`None`]:go[`0`] to show the number without a bar.
+
+:::warning
+Everyone who sees the bar can read its maximum. If you calculate it from a private value, restrict the entry using :rust[`visible_for`]:go[`VisibleFor`].
+:::
+
+### Changing the bar's color
+
+By default, the bar uses the primary color and turns to the success color when it's full. You may set the starting color using :rust[`color`]:go[`Color`] and change it at certain percentages using :rust[`thresholds`]:go[`Thresholds`].
+
+In this example, the bar starts red, turns amber at 20% and green at 50%:
+
+::include[../../rust/examples/shop/docs/infolists/src/icon_entry/progress_entry.rs#infolists/icon-entry/progress-entry-5]{meta='title="src/admin/resources/products.rs" preview="An amber bar, a quarter full, beside 25 of 100."'}
+
+::include[../../go/examples/shop/docs/infolists/icon-entry/admin/progress_entry.go#infolists/icon-entry/progress-entry-5]{meta='title="admin/products.go"'}
+
+Halogen uses the highest threshold that the number reaches. :go[Each `table.ProgressThreshold` pairs a percentage with a color.]
+
+Sometimes a full bar is bad news, such as a cost that reaches the price. The :rust[`lower_is_better`]:go[`LowerIsBetter`] method warns from 75% and shows the danger color from 100%:
+
+::include[../../rust/examples/shop/docs/infolists/src/icon_entry/progress_entry.rs#infolists/color-and-progress-entries/lower-is-better]{meta='title="src/admin/resources/products.rs" preview="An amber bar, four fifths full, beside 199 of 249."'}
+
+::include[../../go/examples/shop/docs/infolists/icon-entry/admin/progress_entry.go#infolists/color-and-progress-entries/lower-is-better]{meta='title="admin/products.go"'}
+
+### Measuring related records
+
+You may measure how many related records there are. If the shop thanks a customer for their tenth order, use :rust[`ProgressEntry::count`]:go[`entries.NewCountProgressEntry`]:
+
+::include[../../rust/examples/shop/docs/infolists/src/icon_entry/progress_entry.rs#infolists/icon-entry/progress-entry-6]{meta='title="src/admin/resources/customers.rs" preview="A Loyalty bar beside 7 of 10."'}
+
+::include[../../go/examples/shop/docs/infolists/icon-entry/admin/progress_entry.go#infolists/icon-entry/progress-entry-6]{meta='title="admin/customers.go"'}
+
+If the reward depends on what they spend, use :rust[`ProgressEntry::sum`]:go[`entries.NewSumProgressEntry`]. Pass the relationship and the field to add up:
+
+::include[../../rust/examples/shop/docs/infolists/src/icon_entry/progress_entry.rs#infolists/icon-entry/progress-entry-7]{meta='title="src/admin/resources/customers.rs" preview="A Spent bar beside 649 of 1,000."'}
+
+::include[../../go/examples/shop/docs/infolists/icon-entry/admin/progress_entry.go#infolists/icon-entry/progress-entry-7]{meta='title="admin/customers.go"'}
+
+:::go
+The model needs a field for each result. Tag them `model:"count"` and `model:"sum=orders.total"`.
+:::
+
+Both only work in an infolist, because a form doesn't load related records. Halogen only counts the records the user may list.
+
+## Available methods
+
+Both entries also have the [methods that entries share](entries.md).
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Colors | `ColorEntry::new` | `NewColorEntry` | Show a swatch and the text of each color. |
+| Copy | `copyable` | `Copyable` | Copy all the colors. |
+| Wrapping | `wrap` | `Wrap` | Let the swatches take more than one line. |
+| Progress | `ProgressEntry::new` | `NewProgressEntry` | Show a number beside a bar. |
+| Maximum | `max_value`, `max`, `max_with` | `MaxValue`, `Max`, `MaxFunc` | Use a fixed number, a field or a function. |
+| Bar color | `color`, `thresholds` | `Color`, `Thresholds`, `ProgressThreshold` | Choose the starting color and when it changes. |
+| Warning | `lower_is_better` | `LowerIsBetter` | Warn at 75% and show danger at 100%. |
+| Related records | `ProgressEntry::count`, `ProgressEntry::sum` | `NewCountProgressEntry`, `NewSumProgressEntry` | Measure a count or a sum. |

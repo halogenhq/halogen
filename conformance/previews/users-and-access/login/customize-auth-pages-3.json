@@ -1,0 +1,47 @@
+{
+    "form": {
+        "columns": {
+            "default": 1
+        },
+        "components": [
+            {
+                "component": "Section",
+                "heading": "Your account",
+                "children": [
+                    {
+                        "component": "TextInput",
+                        "type": "email",
+                        "autocomplete": "username",
+                        "required": true,
+                        "autofocus": true,
+                        "helperText": "The address your invitation went to.",
+                        "name": "email",
+                        "label": "Email address"
+                    },
+                    {
+                        "component": "TextInput",
+                        "type": "password",
+                        "autocomplete": "current-password",
+                        "required": true,
+                        "revealable": true,
+                        "name": "password",
+                        "label": "Password"
+                    }
+                ]
+            },
+            {
+                "component": "Checkbox",
+                "name": "remember",
+                "label": "Remember me",
+                "required": false,
+                "default": false
+            }
+        ]
+    },
+    "operation": "create",
+    "record": {},
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

@@ -1,0 +1,43 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "DateRangePicker",
+                "label": "Sale starts at",
+                "children": [
+                    {
+                        "component": "DateTimePicker",
+                        "name": "sale_starts_at",
+                        "label": "Sale starts at",
+                        "required": false,
+                        "inputWidth": "10rem",
+                        "firstDayOfWeek": 1,
+                        "defaultFocusedDate": "2027-02-14"
+                    },
+                    {
+                        "component": "DateTimePicker",
+                        "name": "sale_ends_at",
+                        "label": "Sale ends at",
+                        "required": false,
+                        "inputWidth": "10rem",
+                        "firstDayOfWeek": 1,
+                        "defaultFocusedDate": "2027-02-14"
+                    }
+                ]
+            }
+        ]
+    },
+    "operation": "create",
+    "record": {},
+    "props": {
+        "optionLabels": {},
+        "press": [
+            "Choose a date for Sale ends at"
+        ]
+    },
+    "options": {}
+}

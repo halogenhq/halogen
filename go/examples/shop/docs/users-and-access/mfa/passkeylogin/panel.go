@@ -1,4 +1,4 @@
-// Package passkeylogin holds the samples for docs/users-and-access/mfa.md.
+// Package passkeylogin holds the samples for docs/users/multi-factor-authentication.md.
 package passkeylogin
 
 //#region users-and-access/mfa/passkey-login

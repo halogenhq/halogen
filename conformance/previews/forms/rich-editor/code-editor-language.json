@@ -1,0 +1,28 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "CodeEditor",
+                "name": "structured_data",
+                "label": "Structured data",
+                "required": false,
+                "nullable": true,
+                "language": "json"
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 1,
+        "name": "Aria Wireless Headphones",
+        "structured_data": "{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"Product\",\n  \"brand\": { \"@type\": \"Brand\", \"name\": \"Aria\" },\n  \"gtin13\": \"4006381333931\"\n}"
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

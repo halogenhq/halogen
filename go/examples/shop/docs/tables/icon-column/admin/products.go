@@ -46,9 +46,36 @@ func AmberCheckTable(p *models.Product) *table.Table {
 
 //#region tables/icon-column/10
 
-// GrayCrossTable mutes the cross of a product that isn't featured.
-func GrayCrossTable(p *models.Product) *table.Table {
-	return table.New(table.NewIconColumn(&p.Featured).FalseColor(schema.ColorGray))
+// RedCrossTable highlights the cross of a product that isn't featured.
+func RedCrossTable(p *models.Product) *table.Table {
+	return table.New(table.NewIconColumn(&p.Featured).FalseColor(schema.ColorDanger))
 }
 
 //#endregion tables/icon-column/10
+
+// LabelledTable names both states of the featured flag.
+func LabelledTable(p *models.Product) *table.Table {
+	return table.New(
+		//#region tables/icon-column/labels
+		table.NewIconColumn(&p.Featured).Boolean().
+			Labels(
+				table.ValueLabel(true, "Featured"),
+				table.ValueLabel(false, "Standard"),
+			),
+	//#endregion tables/icon-column/labels
+	)
+}
+
+// IconsOnlyTable names both states of the featured flag.
+func IconsOnlyTable(p *models.Product) *table.Table {
+	return table.New(
+		//#region tables/icon-column/icon-only
+		table.NewIconColumn(&p.Featured).Boolean().
+			Labels(
+				table.ValueLabel(true, "Featured"),
+				table.ValueLabel(false, "Standard"),
+			).
+			IconOnly(),
+	//#endregion tables/icon-column/icon-only
+	)
+}

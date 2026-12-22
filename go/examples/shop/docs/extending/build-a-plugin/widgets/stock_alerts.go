@@ -1,4 +1,4 @@
-// Package plugins contains the examples for docs/extending/build-a-plugin.md.
+// Package plugins contains the examples for docs/plugins/build-a-plugin.md.
 package plugins
 
 //#region extending/build-a-plugin/reference-9
@@ -13,13 +13,11 @@ import (
 	"shop/models"
 )
 
-// OutOfStock counts the active products that sold out.
+// OutOfStock counts the products without a unit in stock.
 type OutOfStock struct{}
 
 func (OutOfStock) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.StatsOverview, error) {
-	soldOut := c.Scope(model.Query[models.Product]()).
-		WhereEq("status", models.ProductStatusActive).
-		WhereEq("stock", 0)
+	soldOut := c.Scope(model.Query[models.Product]()).WhereEq("stock", 0)
 	stat, err := widgets.NewStatAggregate(soldOut).Label("Out of stock").Count(ctx)
 	if err != nil {
 		return nil, err

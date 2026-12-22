@@ -1,4 +1,4 @@
-//! The samples of docs/extending/build-a-plugin.md.
+//! The samples of docs/plugins/build-a-plugin.md.
 
 pub mod generate_plugin {
     //#region extending/build-a-plugin/2
@@ -309,6 +309,67 @@ pub mod trait_sample {
     //#endregion extending/build-a-plugin/reference-1
 }
 
+pub mod placement {
+    //#region extending/build-a-plugin/placement
+    use halogen::form::{Form, TextInput};
+    use halogen::i18n::Label;
+    use halogen::table::{Table, TextColumn};
+    use halogen::{Cluster, NavigationItem, Panel, Placement, Plugin};
+
+    use crate::models::{Tag, TagPolicy, User};
+
+    #[halogen::resource(model = Tag, policy = TagPolicy, configuration = Placement)]
+    impl halogen::ResourceHooks for TagResource {
+        fn form(form: Form<Tag>) -> Form<Tag> {
+            form.components((
+                TextInput::new(Tag::name).required(),
+                TextInput::new(Tag::slug).required(),
+            ))
+        }
+
+        fn table(table: Table<Tag>) -> Table<Tag> {
+            table.columns((TextColumn::new(Tag::name),))
+        }
+    }
+
+    #[derive(Default)]
+    pub struct TagManager {
+        placement: Placement,
+    }
+
+    impl TagManager {
+        pub fn cluster<C: Cluster>(mut self) -> Self {
+            self.placement = self.placement.cluster::<C>();
+            self
+        }
+
+        pub fn navigation_group(mut self, group: impl Into<Label>) -> Self {
+            self.placement = self.placement.navigation_group(group);
+            self
+        }
+    }
+
+    impl Plugin<User> for TagManager {
+        const ID: &'static str = "tag-manager";
+        const SCHEMA: u32 = 1;
+        type Config = ();
+
+        fn register(&self, panel: Panel<User>, _config: &()) -> Panel<User> {
+            let guide =
+                NavigationItem::new("Tag guide").url("https://shop.example/tag-guide");
+            panel
+                .configured_resource(TagResource::with_configuration(
+                    self.placement.clone(),
+                ))
+                .navigation_item(match self.placement.sidebar_group() {
+                    Some(group) => guide.group(group),
+                    None => guide,
+                })
+        }
+    }
+    //#endregion extending/build-a-plugin/placement
+}
+
 pub mod reading_plugin {
     //#region extending/build-a-plugin/reference-2
     use halogen::i18n::Label;
@@ -447,14 +508,58 @@ pub mod settings_add_up {
     //#endregion extending/build-a-plugin/reference-7
 }
 
+pub mod resources_with {
+    //#region extending/build-a-plugin/resources-with
+    use std::collections::BTreeMap;
+
+    use halogen::json::Value;
+    use halogen::{Panel, PanelColumn, Plugin};
+
+    use crate::models::{Product, User};
+
+    #[derive(Default)]
+    pub struct StockAlerts;
+
+    impl Plugin<User> for StockAlerts {
+        const ID: &'static str = "stock-alerts";
+        const SCHEMA: u32 = 1;
+        type Config = ();
+
+        fn register(&self, panel: Panel<User>, _config: &()) -> Panel<User> {
+            panel.resources_with(|resource, additions| match resource.slug() {
+                "products" => additions
+                    .add_column(PanelColumn::new("sold_out", sold_out).label("Sold out")),
+                _ => additions,
+            })
+        }
+    }
+
+    /// A mark for each listed product without a unit in stock, by the slug of its URL.
+    async fn sold_out(
+        _resource: &str,
+        slugs: &[String],
+        _user: Option<&User>,
+    ) -> laravel::Result<BTreeMap<String, Value>> {
+        let products = Product::query()
+            .filter(Product::slug.is_in(slugs) & Product::stock.eq(0))
+            .get()
+            .await?;
+        Ok(products
+            .into_iter()
+            .map(|product| (product.slug, Value::from("Sold out")))
+            .collect())
+    }
+    //#endregion extending/build-a-plugin/resources-with
+}
+
 pub mod widgets {
     //#region extending/build-a-plugin/reference-9
     use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget};
     use halogen::{Panel, Plugin};
 
-    use crate::models::{Product, ProductStatus, User};
+    use crate::models::{Product, User};
 
-    /// The active products that sold out.
+    /// The products without a unit in stock.
     #[derive(Widget)]
     pub struct OutOfStock;
 
@@ -468,7 +573,6 @@ pub mod widgets {
         ) -> laravel::Result<StatsOverviewWidget> {
             let sold_out = context
                 .scope::<Product>(Product::query())
-                .filter(Product::status.eq(ProductStatus::Active))
                 .filter(Product::stock.eq(0));
             Ok(StatsOverviewWidget::new([Stat::of(sold_out)
                 .label("Out of stock")

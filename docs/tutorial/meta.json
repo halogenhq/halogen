@@ -1,0 +1,9 @@
+{
+  "title": "Tutorial",
+  "pages": [
+    "catalog",
+    "customers-and-orders",
+    "actions-and-dashboard",
+    "testing-and-shipping"
+  ]
+}

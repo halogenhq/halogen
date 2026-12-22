@@ -70,3 +70,17 @@ func ThreeColumnsInfolist(p *models.Product) *entries.Infolist {
 }
 
 //#endregion infolists/entry-basics/16
+
+//#region infolists/entries/responsive
+
+// ResponsiveInfolist puts the name beside the price once the container is 32rem wide.
+func ResponsiveInfolist(p *models.Product) *entries.Infolist {
+	return entries.New(
+		entries.NewTextEntry(&p.Name).ResponsiveColumnSpan(
+			schema.NewResponsive(schema.NewColumnSpan(1)).From(schema.ContainerSizeLG, schema.NewColumnSpan(2)),
+		),
+		entries.NewTextEntry(&p.Price).Money("USD").ColumnSpan(1),
+	).ResponsiveColumns(schema.NewResponsive(1).From(schema.ContainerSizeLG, 3))
+}
+
+//#endregion infolists/entries/responsive

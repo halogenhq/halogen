@@ -1,0 +1,27 @@
+{
+    "infolist": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "ProgressEntry",
+                "maxValue": 10,
+                "name": "orders_count",
+                "label": "Loyalty"
+            }
+        ]
+    },
+    "record": {
+        "id": 2,
+        "name": "Ethan Carter",
+        "email": "ethan.carter@example.com",
+        "country": "United States",
+        "tags": [
+            "wholesale",
+            "vip"
+        ],
+        "orders_count": 7
+    }
+}

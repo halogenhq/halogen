@@ -1,0 +1,9 @@
+{
+    "toasts": [
+        {
+            "title": "Customer created",
+            "status": "success",
+            "body": "Ethan Carter"
+        }
+    ]
+}

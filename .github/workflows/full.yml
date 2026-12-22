@@ -78,7 +78,7 @@ jobs:
             --config lychee.toml
             --remap 'https://github.com/halogenhq/halogen/blob/main file://${{ github.workspace }}'
             --remap 'https://github.com/halogenhq/halogen/tree/main file://${{ github.workspace }}'
-            --remap '^https://halogenhq\.dev/(?:rust|go)/docs/0\.x/upgrade/([0-9-]+)(?:#.*)?$ file://${{ github.workspace }}/docs/upgrade/$1.md'
+            --remap '^https://halogenhq\.dev/(?:rust|go)/docs/0\.x/prologue/upgrade/([0-9-]+)(?:#.*)?$ file://${{ github.workspace }}/docs/prologue/upgrade/$1.md'
             --remap '^https://halogenhq\.dev/(?:(?:rust|go)/)?docs/main/([a-z0-9-]+)(?:#.*)?$ file://${{ github.workspace }}/docs/$1/index.md'
             --remap '^https://halogenhq\.dev/(?:(?:rust|go)/)?docs/main/([a-z0-9-]+)/([a-z0-9-]+)(?:#.*)?$ file://${{ github.workspace }}/docs/$1/$2.md'
             'docs/**/*.md' README.md CHANGELOG.md .github/SECURITY.md .github/CONTRIBUTING.md

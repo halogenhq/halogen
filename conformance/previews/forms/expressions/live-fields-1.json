@@ -1,0 +1,60 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "name": "number",
+                "label": "Number",
+                "required": true,
+                "prefix": "#",
+                "maxLength": 20
+            },
+            {
+                "component": "Select",
+                "name": "customer_id",
+                "label": "Customer",
+                "required": true,
+                "searchable": true,
+                "relationship": {
+                    "titleAttribute": "name"
+                },
+                "live": {}
+            },
+            {
+                "component": "TextInput",
+                "name": "shipping_country",
+                "label": "Shipping country",
+                "required": true,
+                "maxLength": 100
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 263,
+        "number": "10263",
+        "customer_id": 2,
+        "shipping_country": "United States"
+    },
+    "props": {
+        "optionLabels": {
+            "customer_id": "Ethan Carter"
+        }
+    },
+    "options": {
+        "customer_id": [
+            {
+                "value": "2",
+                "label": "Ethan Carter"
+            },
+            {
+                "value": "3",
+                "label": "Poppy Turner"
+            }
+        ]
+    }
+}

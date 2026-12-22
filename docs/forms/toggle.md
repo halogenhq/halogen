@@ -1,76 +1,105 @@
 ---
-title: Toggle and Checkbox
-description: Edit a boolean with a switch or ask for explicit agreement with a checkbox.
+title: Toggle
+description: Let your team turn a setting on or off with a switch.
 type: reference
 related:
-  - forms/checkbox-list
-  - forms/field-basics
+  - forms/checkbox
+  - forms/toggle-buttons
+  - forms/fields
   - forms/validation
+filament: Toggle
+api:
+  rust: halogen::form::Toggle
+  go: halogenhq.dev/halogen/form.Toggle
 ---
 
-Both controls write a boolean. Use a switch for a setting and a checkbox for a statement the user can accept.
+## Introduction
 
-## Toggle
+A toggle is a switch that your team turns on or off. You may add one by passing a boolean column to :rust[`Toggle::new`]:go[`form.NewToggle`]:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/1]{meta='title="src/admin/resources/products.rs" preview="The product form shows the Aria Wireless Headphones with Featured switched on."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/1]{meta='title="src/admin/resources/products.rs" preview="A Featured switch that is on, with a line about the store’s home page under its label."'}
 
 ::include[../../go/examples/shop/docs/forms/toggle/admin/products.go#forms/toggle/1]{meta='title="admin/products.go"'}
 
-See [Field basics](field-basics.md) for shared options and [Setter grammar](setters.md) for naming conventions.
+The field saves `true` while the switch is on and `false` while it is off.
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Icons | `on_icon`, `off_icon` | `OnIcon`, `OffIcon` | Distinguish the two states by icon. |
-| Colors | `on_color`, `off_color` | `OnColor`, `OffColor` | Color each state independently. |
-| Label position | `without_inline` | `WithoutInline` | Put the label above the switch. |
-| Agreement | `accepted`, `declined` | `Accepted`, `Declined` | Require the switch to be on or off. |
+If someone needs to confirm a statement rather than change a setting, a [checkbox](checkbox.md) may read better. If you would like to show both answers in words, use [toggle buttons](toggle-buttons.md#boolean-options).
 
-<details>
-<summary>Initial state, icons, colors and position</summary>
+Like every field, a toggle also has methods such as :rust[`label`]:go[`Label`] and :rust[`helper_text`]:go[`HelperText`]. You may read about them on the [fields page](fields.md).
 
-::include[../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/3]{meta='title="src/admin/resources/products.rs" preview="The Featured switch starts on when creating a product."'}
+## Turning the switch on in advance
+
+By default, the switch starts off on the create page. You may start with it on using the :rust[`default`]:go[`Default`] method:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/3]{meta='title="src/admin/resources/products.rs" preview="A Featured switch that is on."'}
 
 ::include[../../go/examples/shop/docs/forms/toggle/admin/products.go#forms/toggle/3]{meta='title="admin/products.go"'}
+
+If the answer depends on who is creating the record, pass a function to :rust[`default_with`]:go[`DefaultFunc`]. In this example, the products that an admin creates start as featured:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/4]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/toggle/admin/products.go#forms/toggle/4]{meta='title="admin/products.go"'}
 
-::include[../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/5]{meta='preview="Featured is on with a star inside the switch."'}
+A default is only used when creating a record. It never changes a record that already exists.
+
+## Adding icons
+
+You may show an icon inside the switch using the :rust[`on_icon`]:go[`OnIcon`] and :rust[`off_icon`]:go[`OffIcon`] methods. Halogen changes the icon when the switch moves:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/5]{meta='title="src/admin/resources/products.rs" preview="A Featured switch that is on, with a star inside it."'}
 
 ::include[../../go/examples/shop/docs/forms/toggle/admin/products.go#forms/toggle/5]{meta='title="admin/products.go"'}
 
-::include[../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/6]{meta='preview="The Featured switch is on in green."'}
+## Changing the colors
+
+By default, the switch uses your panel's primary color while it is on and gray while it is off. You may choose other colors using the :rust[`on_color`]:go[`OnColor`] and :rust[`off_color`]:go[`OffColor`] methods:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/6]{meta='title="src/admin/resources/products.rs" preview="A Featured switch that is on, in green."'}
 
 ::include[../../go/examples/shop/docs/forms/toggle/admin/products.go#forms/toggle/6]{meta='title="admin/products.go"'}
 
-::include[../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/7]{meta='preview="A Featured label above a switch that is on."'}
+## Placing the label above the switch
+
+By default, the label sits beside the switch. If the other fields in the row have their labels above, you may line them up using the :rust[`without_inline`]:go[`WithoutInline`] method:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/7]{meta='title="src/admin/resources/products.rs" preview="A Featured label above a switch that is on."'}
 
 ::include[../../go/examples/shop/docs/forms/toggle/admin/products.go#forms/toggle/7]{meta='title="admin/products.go"'}
 
-</details>
+## Requiring the switch to be on
 
-## Checkbox
+If the form should only go through with the switch on, use the :rust[`accepted`]:go[`Accepted`] method. In this example, the gift desk requires every order to be gift-wrapped:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/toggle/checkbox.rs#forms/toggle/checkbox-1]{meta='title="src/admin/resources/orders.rs" preview="Order 10263 for Ethan Carter has Gift wrap checked beside the order details."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/accepted]{meta='title="src/admin/resources/orders.rs"'}
 
-::include[../../go/examples/shop/docs/forms/toggle/checkbox/admin/orders.go#forms/toggle/checkbox-1]{meta='title="admin/orders.go"'}
+::include[../../go/examples/shop/docs/forms/toggle/admin/products.go#forms/toggle/accepted]{meta='title="admin/orders.go"'}
+
+Halogen checks this on the server when the form is submitted. If the switch is off, an error appears below it.
+
+:::warning
+The :rust[`required`]:go[`Required`] method doesn't do this. A switch that is off still sends `false`, which counts as a value.
+:::
+
+### Requiring the switch to be off
+
+You may ask for the opposite using the :rust[`declined`]:go[`Declined`] method:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/declined]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/forms/toggle/admin/products.go#forms/toggle/declined]{meta='title="admin/products.go"'}
+
+A toggle can't be both accepted and declined. If you call both methods, the panel doesn't start.
+
+## Available methods
+
+This table lists every method on this page. A toggle also has the [methods that all fields share](fields.md).
 
 | Option | Rust | Go | Does |
 |---|---|---|---|
-| Agreement | `accepted`, `declined` | `Accepted`, `Declined` | Require a checked or unchecked box. |
-
-A required boolean can be false. Use :rust[`accepted`]:go[`Accepted`] when the user must agree.
-
-<details>
-<summary>Start checked or require agreement</summary>
-
-::include[../../rust/examples/shop/docs/forms-fields/src/toggle/checkbox.rs#forms/toggle/checkbox-3]{meta='title="src/admin/resources/orders.rs" preview="Gift wrap starts checked on the Create form."'}
-
-::include[../../go/examples/shop/docs/forms/toggle/checkbox/admin/orders.go#forms/toggle/checkbox-3]{meta='title="admin/orders.go"'}
-
-::include[../../rust/examples/shop/docs/forms-fields/src/toggle/checkbox.rs#forms/toggle/checkbox-4]{meta='title="src/admin/actions/cancel_order.rs"'}
-
-::include[../../go/examples/shop/docs/forms/toggle/checkbox/admin/cancel_order.go#forms/toggle/checkbox-4]{meta='title="admin/cancel_order.go"'}
-
-</details>
+| Starting state | `default`, `default_with` | `Default`, `DefaultFunc` | Turn the switch on in advance on the create page. |
+| Icons | `on_icon`, `off_icon` | `OnIcon`, `OffIcon` | Show an icon for each state. |
+| Colors | `on_color`, `off_color` | `OnColor`, `OffColor` | Color each state. |
+| Label position | `without_inline` | `WithoutInline` | Put the label above the switch. |
+| Agreement | `accepted` | `Accepted` | Require the switch to be on. |
+| Refusal | `declined` | `Declined` | Require the switch to be off. |

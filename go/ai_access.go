@@ -598,7 +598,7 @@ func tokensWithoutPanel(ctx context.Context, tokens *ai.AccessTokens) []string {
 		refused = "1 personal access token has no panel, so every panel refuses it"
 	}
 
-	return []string{refused + ": give each token that should keep working to the path of the panel that issued it, as https://halogenhq.dev/go/docs/0.x/upgrade/0-5#token-panel shows, and let the others' users create new ones."}
+	return []string{refused + ": give each token that should keep working to the path of the panel that issued it, as https://halogenhq.dev/go/docs/0.x/prologue/upgrade/0-5#token-panel shows, and let the others' users create new ones."}
 }
 
 // The identity provider is the environment's, so one that is misconfigured stops the boot.

@@ -1,0 +1,40 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "CheckboxList",
+                "options": [
+                    {
+                        "value": "new_arrivals",
+                        "label": "New arrivals"
+                    },
+                    {
+                        "value": "offers",
+                        "label": "Offers"
+                    },
+                    {
+                        "value": "back_in_stock",
+                        "label": "Back in stock"
+                    }
+                ],
+                "name": "newsletters",
+                "label": "Newsletters",
+                "required": false,
+                "default": [
+                    "new_arrivals",
+                    "back_in_stock"
+                ]
+            }
+        ]
+    },
+    "operation": "create",
+    "record": {},
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

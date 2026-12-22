@@ -9,13 +9,12 @@ import (
 	"shop/policies"
 )
 
-// Panel loads the application's React components, the stock's and the shelf
-// tag.
+// Panel loads the application's React components.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		AssetModules(halogen.NewAssetModule(react.New(), "/build/halogen-extensions/extensions.js").
-			Components("StockStepper", "StockLevel", "StockLevelEntry", "StockSlider", "ShelfTag"))
+			Components("StockStepper"))
 }
 
 //#endregion extending/custom-components/7

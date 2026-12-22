@@ -1,4 +1,4 @@
-//! The samples of docs/resources/definition.md.
+//! The samples of docs/reference/resource-methods.md.
 
 pub mod usage {
     //#region resources/definition/1
@@ -66,11 +66,11 @@ pub mod clients {
             table.columns((TextColumn::new(Order::number),))
         }
 
+        //#region resources/definition/3
         fn record_actions(actions: Actions<Self>) -> Actions<Self> {
             actions.add::<MarkAsShipped>()
         }
 
-        //#region resources/definition/3
         fn ai() -> AiAccess<Self> {
             AiAccess::read()
                 .action::<MarkAsShipped>()
@@ -83,4 +83,41 @@ pub mod clients {
         }
         //#endregion resources/definition/3
     }
+}
+
+pub mod model_resource {
+    //#region resources/definition/model-resource
+    use halogen::{
+        Action, ActionDefinition, ActionResult, ModelResource, RecordAbility,
+        ResourcePage,
+    };
+    use laravel::auth::Access;
+
+    #[derive(Action)]
+    pub struct Discard;
+
+    impl<R: ModelResource> Action<R> for Discard {
+        type Input = ();
+
+        fn definition(
+            definition: ActionDefinition<R::Model, ()>,
+        ) -> ActionDefinition<R::Model, ()> {
+            definition.requires_confirmation()
+        }
+
+        async fn authorize(user: &R::User, record: &R::Model) -> laravel::Result<Access> {
+            R::check(user, record, RecordAbility::Delete).await
+        }
+
+        async fn handle(
+            record: &mut R::Model,
+            user: &R::User,
+            _input: (),
+        ) -> laravel::Result<ActionResult> {
+            R::delete(user, record).await?;
+            let list = R::page_url(ResourcePage::Index)?;
+            Ok(ActionResult::success("Discarded.").redirect(list))
+        }
+    }
+    //#endregion resources/definition/model-resource
 }

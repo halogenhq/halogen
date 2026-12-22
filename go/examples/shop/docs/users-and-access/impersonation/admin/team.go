@@ -1,4 +1,4 @@
-// Package admin holds the samples for docs/users-and-access/impersonation.md.
+// Package admin holds the samples for docs/users/impersonation.md.
 package admin
 
 //#region users-and-access/impersonation/2
@@ -11,54 +11,45 @@ import (
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
-	"shop/policies"
 )
 
-func manageTeam() auth.Ability[models.User] {
+var panels = halogen.For[models.User]()
+
+func managesTeam() auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		return auth.Allow(user.Role == models.RoleAdmin)
 	}
 }
 
-func keepMembership() auth.Ability[models.User] {
-	return func(context.Context, *models.User) error {
-		return auth.Deny("Manage membership outside the directory.")
-	}
+func nobody() auth.Ability[models.User] {
+	return func(context.Context, *models.User) error { return auth.Allow(false) }
 }
 
-// Team lets admins find a colleague and open their panel.
+// Team is the list of the team, whose members join and leave elsewhere.
 func Team() *halogen.Resource[models.User, models.User] {
 	return panels.NewResource[models.User]().
-		Slug("team").WithoutCreatePage().
+		Slug("team").
 		RecordTitleAttribute(func(u *models.User) *string { return &u.Name }).
 		Policy(halogen.Policy[models.User, models.User]{
-			ViewAny: manageTeam,
-			Create:  keepMembership,
-			Update:  func(*models.User) auth.Ability[models.User] { return manageTeam() },
-			Delete:  func(*models.User) auth.Ability[models.User] { return keepMembership() },
+			Owner:   "TeamPolicy",
+			ViewAny: managesTeam,
+			Create:  nobody,
+			Update:  func(*models.User) auth.Ability[models.User] { return managesTeam() },
+			Delete:  func(*models.User) auth.Ability[models.User] { return nobody() },
 		}).
 		Form(func(u *models.User) *form.Form {
 			return form.New(form.NewTextInput(&u.Name).Required().MaxLength(255))
 		}).
 		Table(func(u *models.User) *table.Table {
 			return table.New(
-				table.NewTextColumn(&u.Name).Description(&u.Email).Searchable(),
-				table.NewTextColumn(&u.Role).Badge(),
+				table.NewTextColumn(&u.Name).Searchable(),
+				table.NewTextColumn(&u.Email),
 			)
 		}).
 		RecordActions(action.NewEditAction(), accounts.NewImpersonateAction())
 }
 
-// Panel enables impersonation from the team directory.
-func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
-		Impersonation().Resources(Team())
-}
-
 //#endregion users-and-access/impersonation/2
-
-var panels = halogen.For[models.User]()

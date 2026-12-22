@@ -29,3 +29,19 @@ func ProductsTable(p *models.Product) *table.Table {
 }
 
 //#endregion tables/index/2
+
+//#region tables/index/stock
+
+func catalog(p *models.Product) *table.Table {
+	return table.New(
+		table.NewTextColumn(&p.Name),
+		table.NewTextColumn(&p.Price).Money("USD"),
+	)
+}
+
+// StockTable adds the available quantity to the catalog.
+func StockTable(p *models.Product) *table.Table {
+	return catalog(p).Columns(table.NewTextColumn(&p.Stock).Numeric(0))
+}
+
+//#endregion tables/index/stock

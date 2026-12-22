@@ -9,7 +9,7 @@ import (
 
 //#region forms/text-input/11
 
-// StockForm counts the units in stock, none at least.
+// StockForm keeps the stock from falling below zero.
 func StockForm(p *models.Product) *form.Form {
 	return form.New(form.NewTextInput(&p.Stock).MinValue(0).Suffix("units"))
 }
@@ -27,9 +27,9 @@ func PriceForm(p *models.Product) *form.Form {
 
 //#region forms/text-input/13
 
-// CentsForm steps the price by a cent.
-func CentsForm(p *models.Product) *form.Form {
-	return form.New(form.NewTextInput(&p.Price).Step(0.01))
+// StockSteps changes the stock by six units at a time.
+func StockSteps(p *models.Product) *form.Form {
+	return form.New(form.NewTextInput(&p.Stock).Step(6))
 }
 
 //#endregion forms/text-input/13
@@ -64,14 +64,17 @@ func DollarsForm(p *models.Product) *form.Form {
 
 //#region forms/text-input/25
 
-// MaskedPriceForm groups the price's thousands as the user types it.
-func MaskedPriceForm(p *models.Product) *form.Form {
-	return form.New(
-		form.NewTextInput(&p.Price).
-			Prefix("$").
-			MinValue(0).
-			Mask(schema.Mask{Money: &schema.MaskMoney{Thousands: ",", Decimal: ".", Precision: 2}}),
-	)
+type Quote struct {
+	Amount int64 `json:"amount"`
+}
+
+func QuoteFields(q *Quote) []form.Component {
+	return []form.Component{
+		form.NewTextInput(&q.Amount).
+			Required().
+			Suffix("VND").
+			Mask(schema.Mask{Money: &schema.MaskMoney{Thousands: ",", Decimal: ".", Precision: 0}}),
+	}
 }
 
 //#endregion forms/text-input/25
@@ -81,8 +84,17 @@ func MaskedPriceForm(p *models.Product) *form.Form {
 // SlugForm fills the product's slug from its name until the user edits it.
 func SlugForm(p *models.Product) *form.Form {
 	return form.New(
+		form.NewTextInput(&p.Name),
 		form.NewTextInput(&p.Slug).DeriveFrom(&p.Name, schema.DeriveTransformSlug).Required().Unique(),
 	)
 }
 
 //#endregion forms/text-input/32
+
+func SKUFormat(p *models.Product) *form.Form {
+	return form.New(
+		//#region forms/text-input/pattern
+		form.NewTextInput(&p.SKU).Label("SKU").Mask(schema.Mask{Pattern: new("aaa-9999")}),
+		//#endregion forms/text-input/pattern
+	)
+}

@@ -1,14 +1,23 @@
 ---
-title: Element and asset module contract
-description: Register custom elements, pass typed properties and events, and load asset modules and styles for each page.
+title: Element Contract
+description: Host a custom element with its properties and events, and load the modules that applications and plugins add.
 type: reference
 related:
   - shared/renderer-contract
-  - shared/javascript-core
-  - shared/write-a-renderer
+  - shared/javascript-packages
+  - customization/custom-elements
+  - plugins/build-a-plugin
 ---
 
-A custom element lets every renderer use the same control. Register its server name, browser tag and lazy loader in an asset module.
+## Introduction
+
+A custom element is an HTML tag with JavaScript behind it. Any renderer can show one, so a plugin that uses custom elements works in every panel. This page is the exact agreement between the element and the renderer.
+
+If you want to write an element, start with [Custom Elements](../customization/custom-elements.md), which builds one step by step. Return here when you need a detail, or when you write a renderer yourself.
+
+## Registering an element
+
+An element has two names: the one that the server uses, and its tag. This code connects them, and says which file to load:
 
 ```ts {title="resources/js/halogen-extensions.ts"}
 import { registerHalogenElement } from '@halogenhq/core/registry'
@@ -16,54 +25,84 @@ import { registerHalogenElement } from '@halogenhq/core/registry'
 registerHalogenElement('StockLevel', 'shop-stock', () => import('./shop-stock'))
 ```
 
-The imported module calls `customElements.define` for that tag. Use a lowercase name with a hyphen. The registry reserves `halogen-` tags, built-in names and the `Halogen/` prefix. Components, elements and pages share a namespace. Register each name once.
+The file must call `customElements.define` with the same tag. The browser loads it when a page first shows the element.
+
+A tag is in lowercase, has a hyphen and doesn't start with `halogen-`. The name can't be the name of a built-in component, and can't start with `Halogen/`. Components, elements and pages share their names, so register each name once. If you break one of these rules, the function throws an error.
 
 ## Properties
 
-Assign [properties](https://github.com/halogenhq/halogen/blob/main/packages/core/src/elements.ts) before connecting the element and update them in place. Keep objects and callbacks intact. Read application props from the declared component, column or filter, using the types generated from its schema.
+The renderer sets the data as properties of the element. It sets them before it adds the element to the page, and again when a value changes. It never creates the element again, so the user keeps their cursor.
 
-| Kind | Properties and responsibilities |
+Each kind of element receives its own properties:
+
+| Kind | Properties |
 |---|---|
-| Field | `component`, nullable `value`, `options`, `upload`, `controlId`, `describedBy`, `error`, `disabled`. Apply the ID, description, invalid state and disabled state to the input. |
-| Column | `column`, nullable `value` and projected `record` |
-| Entry | `component` and nullable `value`. The panel draws the label. |
-| Filter | `filter`, `value` and `labelId` for `aria-labelledby` |
-| Layout | `component` and ordered `slotNames` |
-| Widget | `widget` and `data` |
-| Render hook | `props` and optional `recordKey` for a row |
-| Page | `pageTitle`, `maxContentWidth` and `props`. The shell owns the header actions. |
+| Field | `component`, `value`, `options`, `upload`, `controlId`, `describedBy`, `error`, `disabled` |
+| Column | `column`, `value`, `record` |
+| Entry | `component`, `value` |
+| Filter | `filter`, `value`, `labelId` |
+| Layout | `component`, `slotNames` |
+| Widget | `widget`, `data` |
+| Render hook | `props`, and `recordKey` beside the buttons of a row |
+| Page | `props`, `pageTitle`, `maxContentWidth` |
 
-A field can call `options.search(text)` and `options.labels(values)` when the server supplies choices. For files, await `upload(file, { signal, onProgress })` and submit the [token](routes.md#uploads). These calls reject when the field lacks the corresponding capability.
+The data that the developer sent from the server is in the `props` of `component`, `column` or `filter`. A widget has it in `data`.
+
+A field, column or entry without a value receives `null`. A filter without one receives `undefined`.
+
+### Fields
+
+The panel draws the label, the help text and the error around the field. The element connects its control to them:
+
+- Set `controlId` as the `id` of the control, so that the label finds it.
+- Set `describedBy` as its `aria-describedby`.
+- If there is an `error`, mark the control as invalid.
+- If `disabled` is `true`, disable it.
+
+A field may ask the server for more. `options.search(text)` finds options, and `options.labels(values)` returns the labels of values that are already chosen. `upload(file, { signal, onProgress })` sends a file and returns the [token](routes.md#uploads) to use as the value. These calls fail if the server's side of the field doesn't offer them.
+
+### Entries, filters and pages
+
+The panel draws the label of an entry as well. A filter gets the ID of its label in `labelId`, for `aria-labelledby`. A page draws only its content, because the panel draws the title and the buttons at the top.
 
 ## Events
 
-Dispatch bubbling custom events with the payload in `detail`. For example, forward edits from a text control.
+An element tells the panel about a change with an event. The event must bubble. This function sends what the user typed in a text field:
 
 ```ts
 function sendValue(control: HTMLInputElement) {
     control.dispatchEvent(new CustomEvent('halogen-change', {
         bubbles: true,
-        detail: control.value,
+        detail: control.value || null,
     }))
 }
 ```
 
-| Event | Payload and effect |
-|---|---|
-| `halogen-change` on a field | Send the typed value or `null` to clear. |
-| `halogen-change` on a filter | Send its fields or `undefined` to clear and revisit the list. |
-| Native `focusout` | The renderer marks the field touched and can run a blur update. |
-| `halogen-layout` on a page | Set optional `title` and `breadcrumbs`. Each breadcrumb has `title` and optional `href`. |
+These are the events that the panel listens to:
 
-## Lifecycle and slots
+| Event | From | `detail` |
+|---|---|---|
+| `halogen-change` | A field | The next value, or `null` when the field is empty. |
+| `halogen-change` | A filter | An object with the values of the filter, or `undefined` to clear it. The list then loads again. |
+| `halogen-layout` | A page | The `title`, the `breadcrumbs`, or both. A breadcrumb has a `title` and may have an `href`. |
 
-Render controls into light DOM so external labels, descriptions and theme rules reach them. Preserve focus and selection across property changes. Attach listeners in `connectedCallback` and release them in `disconnectedCallback`.
+The panel also listens to `focusout`, which the browser sends by itself. It then knows that the user has left the field, and may [update the form](../forms/index.md).
 
-For a layout, expose a named slot in its open shadow root for each `slotNames` entry. The renderer owns the light DOM children and assigns `child-0`, `child-1` and subsequent names with `layoutSlot`.
+Core has the names of the two events as `HALOGEN_CHANGE` and `HALOGEN_LAYOUT`.
+
+## Where an element draws
+
+Draw into the element itself and not into a shadow root. The label, the descriptions and the styles of the theme can't reach inside one.
+
+Add your listeners in `connectedCallback` and remove them in `disconnectedCallback`. When a property changes, change only what is different. Keep the focus and the selected text.
+
+### Layouts
+
+A layout is the exception, because it places content that isn't its own. It has an open shadow root with one slot for each name in `slotNames`. The renderer draws the children in the element and gives each one its slot: `child-0`, `child-1` and so on. In core, `layoutSlot(index)` returns the name.
 
 ## Asset modules [#asset-module-contract]
 
-An ES module registers elements or lazy default exports for components and pages.
+An asset module is a JavaScript file that registers components, elements, pages or icons. The server says which modules a panel has. For example, this one registers a page:
 
 ```ts {title="resources/js/reports.ts"}
 import { registerHalogenPage } from '@halogenhq/core/registry'
@@ -71,20 +110,61 @@ import { registerHalogenPage } from '@halogenhq/core/registry'
 registerHalogenPage('StockReport', () => import('./stock-report'))
 ```
 
-The server declaration lists target, components, pages, stylesheets and schema version. A plugin must declare the version. An application can omit it. A declared version must match the panel.
+A renderer finds the modules in `panel.assetModules`. Each one has a `url`, and may have lists of its `components`, `pages` and `stylesheets`.
 
-An application can target the chosen renderer or custom elements. For each plugin select its matching renderer modules first. Use that plugin's element modules only if it has no matching renderer module. Check that its own modules cover the names it uses.
+### Choosing the modules
 
-Use absolute public paths without queries or fragments, or embedded files under `/vendor/{namespace}/`. Namespaces take ASCII letters, digits, dots, underscores and hyphens. Avoid an initial dot, `halogen` and the `halogen-` prefix.
+A module is written for one renderer, or for custom elements. A plugin may bring both. If it has a module for the renderer of this panel, the server uses that one and leaves out the plugin's elements. Otherwise it uses the elements. Each choice must therefore register everything that the plugin shows.
 
-### Vite builds
+A module of the application must fit the renderer of the panel, or hold custom elements. A module for another renderer stops the start.
 
-Build in ES library mode in a dedicated directory. Leave the [shared imports](renderer-contract.md#the-import-map) external. Keep the entry filename stable. Write `manifest.json` beside it and hash chunk filenames. Boot checks the entry and follows static and dynamic imports from its matching manifest item. A standalone module needs no manifest.
+### Listing the names
 
-`panel.assetModules` gives each entry a hashed `url`. Embedded chunks resolve through the import map. Public builds use their hashed filenames. A stale entry hash gets `no-cache`.
+On the server, a module lists the components and pages that it registers. The application doesn't start in these cases:
 
-Load modules without component or page lists across the panel. A plugin listing `pages` or `components` loads with matching page names, component props and scoped hooks. Put global icons and editor extensions in a module without either list. Wait for `stylesheets` and imports together. For deferred props, check `moduleLoading` before reporting a missing registration.
+- A component or page that the panel shows isn't in any list.
+- Two modules of the panel list the same name.
+- A component that a plugin shows isn't in a module of that plugin. A module of the application can't stand in for it.
 
-### Failure behavior
+A module also names the [version of the schema](schema.md#versioning) that it was built for. A plugin must do so. An application may leave it out, since it is built together with its panel. If the version differs from the panel's, the application doesn't start.
 
-A missing entry, invalid manifest, missing imported chunk or mismatched entry filename fails boot. Rebuild into a separate directory. At runtime, use `describeMissing` to distinguish a failed module, an unregistered name and a missing declaration. Check exact spelling and deployed paths. Keep a failed component's notice in place and a failed page inside the layout. A failed stylesheet leaves the page usable without its styles.
+### Loading a module when it is needed
+
+A module of the application loads on every page, also when it lists names. So does a module of a plugin without lists. If a module of a plugin lists its components or pages, it only loads on a page that shows one of them. An icon or an extension of the rich editor may be needed anywhere, so a plugin puts it in a module without lists.
+
+In a renderer, `modulesOf(page)` returns the modules of a page, and `loadAssetModules` loads them with their stylesheets. Wait for both before you draw the page.
+
+A component may also arrive later, with a prop that loads after the page. Before you report it as missing, call `moduleLoading`. It returns the promise of a module that is still on its way.
+
+### Where the files are
+
+An application's module is a file under `public`, such as `/build/halogen-extensions/halogen-extensions.js`. Write the path from the root, without a query or a `#`. A plugin embeds its files in its package, and the server serves them under `/vendor/{namespace}/`.
+
+A namespace holds letters, digits, dots, underscores and hyphens. It can't start with a dot, and `halogen` and names that start with `halogen-` are taken.
+
+### Building with Vite
+
+You may write a module by hand and serve it as it is. If you build it, use these settings:
+
+- Build in library mode, as an ES module, into a folder of its own. Vite empties the folder first.
+- Leave the [shared packages](renderer-contract.md#the-import-map) out of the build. If a module brings its own copy of the registry, the panel never sees what it registers.
+- Keep the name of the entry the same in every build. Let Vite put a hash in the names of the other files.
+- Write `manifest.json` beside the entry.
+
+The panel reads the manifest when it starts, and checks that the entry and every file it imports are there. Without a manifest, it only notices a change in the entry itself. If you change another file, a browser may keep the old one.
+
+Browsers keep these files, so each address must change with its content. The panel adds a hash to the address of the entry. For the other files of an application, the hash that Vite puts in the name is enough. For the files that a plugin embeds, the panel adds a hash to each address.
+
+After you deploy other files, restart the application. While `APP_DEBUG` is on, the panel reads the files under `public` again on each request, so you don't need to.
+
+### When something is missing [#failure-behavior]
+
+The application doesn't start if the entry or a file that it imports is missing, or if the manifest is broken or belongs to another entry. If you see this error during a build, let Vite write to another folder and swap the folders afterwards.
+
+A module may still fail in the browser, for example when the network is gone. The rest of the page must keep working:
+
+- In place of a component, show a short notice. In place of a page, show the notice inside the panel.
+- Write the notice with `describeMissing`. It says whether the module failed to load, didn't register the name, or was never added to the panel.
+- If only a stylesheet fails, draw the component without it.
+
+If you see such a notice while you work, compare the name in the browser with the one on the server. They must be the same, letter for letter. Then check that the files are deployed.

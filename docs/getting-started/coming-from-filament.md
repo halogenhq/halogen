@@ -1,79 +1,133 @@
 ---
-title: Coming from Filament
-description: Map a Filament resource to a typed model, a policy and an Inertia page, then compare the work involved in moving a workflow.
+title: Coming From Filament
+description: Compare a Filament resource with its Halogen version, and see what works differently.
 type: explanation
 related:
   - getting-started/how-it-works
-  - getting-started/tutorial
+  - getting-started/quickstart
   - reference/filament-map
-  - forms/setters
-  - users-and-access/authorization
+  - reference/method-names
+  - users/policies
 ---
 
-Start with a resource you know. In Shop, staff need the catalog to pack orders, but only admins can feature a product on the storefront. The product model tells the form what it can store. The policy tells it who can save.
+## Introduction
 
-## Familiar concepts and typed declarations
+If you have built panels with [Filament](https://filamentphp.com), you already know most of Halogen. Both have panels, resources, forms, tables, infolists, actions and widgets, and they use many of the same names.
 
-[Filament 6](https://github.com/filamentphp/filament/blob/6.x/docs/01-introduction/01-overview.md) builds its interface with PHP and Livewire. Halogen sends a schema and record values through Inertia. The browser renderer draws the form, and Laravel handles the request when you save.
+What differs is what sits underneath. Filament runs on PHP and Livewire. Halogen runs on Laravel :rust[Rust]:go[Go], and its pages are a single-page application drawn in the browser. It is a separate project, so a Filament plugin or a Blade component doesn't run in it.
 
-| Filament concept | Where to start |
-|---|---|
-| Panel | :rust[Register `Panel<User>` as a provider.]:go[Register `admin.Panel()` in `Packages`.] |
-| Resource | :rust[Name the model and policy on `#[halogen::resource]`.]:go[Return a resource from `panels.NewResource[models.Product]()` and set `Policy`.] |
-| Field | Use :rust[a typed model column]:go[a pointer to a probe field]. |
-| Relationship select | :rust[`Select::relationship(Product::category_id, Category::name)`]:go[`form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name")`] stores the key and shows a name. |
-| Infolist | Compose entries for the [View page](../infolists/index.md). |
-| Record action | :rust[Implement `Action<OrderResource>`.]:go[Implement `Definition`, `Authorize` and `Handle` and pass the value to `action.NewRecordAction`.] |
-| Plugin | Register [server behavior and assets](../extending/build-a-plugin.md) with :rust[`plugin`]:go[`Plugins`]. |
+## Comparing a resource
 
-Use the [Filament name map](../reference/filament-map.md) to find another component.
+This is a customer list in Filament:
 
-:::rust
-A toggle needs a boolean column. Try binding the featured switch to the product name.
-:::
+```php {title="app/Filament/Resources/Customers/CustomerResource.php"}
+class CustomerResource extends Resource
+{
+    protected static ?string $model = Customer::class;
 
-:::go
-Check the pointers in the product form. The name goes to a text input and the featured flag goes to the toggle.
-:::
+    protected static ?string $recordTitleAttribute = 'name';
 
-::include[../../rust/examples/shop/tests/compile_fail/getting_started/coming_from_filament/familiar_concepts_typed_declarations.rs#getting-started/coming-from-filament/1]{lang="rust,compile_fail" meta='title="src/admin/resources/products.rs"'}
+    public static function form(Schema $schema): Schema
+    {
+        return $schema->components([
+            TextInput::make('name')->required()->maxLength(255),
+            TextInput::make('email')->email()->required()->unique(),
+            TextInput::make('country')->required()->maxLength(100),
+        ]);
+    }
 
-::include[../../go/examples/shop/docs/getting-started/coming-from-filament/admin/products.go#getting-started/coming-from-filament/1]{meta='title="admin/products.go"'}
-
-:::rust
-```text
-error[E0277]: a boolean component can't show a column of type `std::string::String`
+    public static function table(Table $table): Table
+    {
+        return $table->columns([
+            TextColumn::make('name')
+                ->description(fn (Customer $record) => $record->email)
+                ->sortable()
+                ->searchable(),
+            TextColumn::make('orders_count')
+                ->counts('orders')
+                ->label('Orders')
+                ->sortable(),
+        ]);
+    }
+}
 ```
 
-Use `Toggle::new(Product::featured)` and `TextInput::new(Product::name)`. Keep the other required fields on Create.
+And this is the same list in Halogen:
+
+::include[../../rust/examples/shop/docs/getting-started/src/index.rs#getting-started/index/1]{meta='title="src/admin/resources/customers.rs" preview="A list of three customers with their email under the name and how many orders each has placed."'}
+
+::include[../../go/examples/shop/docs/getting-started/index/admin/customers.go#getting-started/index/1]{meta='title="admin/customers.go"'}
+
+The shape is the same. Two things are different, and both come up on every page you build.
+
+### Fields come from your model
+
+Filament finds a column by its name, as in `'email'`. In Halogen you pass :rust[the model's column, as in `Customer::email`]:go[a pointer to the model's field, as in `&c.Email`]. If you misspell it, the code doesn't compile. If you use a field that doesn't suit the type of the column, you [find out early](how-it-works.md#type-safety) too.:go[ Always point to the model that Halogen passes to your function, here `c`. A pointer to any other value stops the application at boot.]
+
+### The policy is part of the resource
+
+In Filament, a model without a policy is open to everyone who can use the panel, unless you turn on strict authorization. In Halogen, a resource always names its [policy](../users/policies.md). A generated policy allows everything until you change it.
+
+## Finding what you know
+
+| In Filament | In Halogen |
+|---|---|
+| A panel provider | :rust[A function that returns a `Panel<User>`, added as a provider]:go[A function that returns a panel, listed in `Packages`] |
+| `canAccessPanel()` on the user | The rule you pass to :rust[`Panel::new`]:go[`halogen.NewPanel`] |
+| A resource class | :rust[An `impl halogen::ResourceHooks` with `#[halogen::resource]`]:go[A function that returns `panels.NewResource[models.Product]()`] |
+| `Select::make('category_id')->relationship('category', 'name')` | :rust[`Select::relationship(Product::category_id, Category::name)`]:go[`form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name")`] |
+| `Action::make('ship')` | :rust[A type that implements `Action<OrderResource>`]:go[A type with `Definition`, `Authorize` and `Handle`, passed to `action.NewRecordAction`] |
+| `$get('featured')` in a closure | An [expression](../forms/conditional-fields.md), such as :rust[`field(Product::featured).is_true()`]:go[`form.Field(&p.Featured).IsTrue()`] |
+| `getEloquentQuery()` | :rust[`query`]:go[`QueryFunc`] |
+| A plugin class | A [plugin](../plugins/index.md), registered with :rust[`plugin`]:go[`Plugins`] |
+
+The [Filament Map](../reference/filament-map.md) has the full list, with the commands and the methods of each builder.
+
+## Things that work differently
+
+### Conditions
+
+In Filament, most methods accept a closure. In Halogen, the end of a method's name tells you what it takes:
+
+| You want to hide a field | Use |
+|---|---|
+| On one page, such as Edit | :rust[`hidden_on(Operation::Edit)`]:go[`HiddenOn(schema.OperationEdit)`] |
+| Depending on another field | :rust[`visible_when`, with an expression]:go[`VisibleWhen`, with an expression] |
+| Depending on the user | :rust[`visible_for`, with an ability]:go[`VisibleFor`, with an ability] |
+
+An expression runs in the browser as well as on the server, so the field appears at once, without a request. [Method Names](../reference/method-names.md) explains the other endings.
+
+:::warning
+Only an ability protects a value. A field hidden in any other way is hidden from view, and its value is still sent to the browser.
 :::
 
-:::go
-Passing `&p.Name` to `form.NewToggle` fails to compile because the constructor expects `*bool`. A different model's name can have the right type for a text input. Registration checks which probe owns the pointer.
-:::
+### Live updates
 
-## Setters describe their arguments
+Filament sends a request when a `live()` field changes. In Halogen, showing, hiding and requiring a field needs no request. When you need the server, such as to look up a price, use :rust[`after_state_updated`]:go[`AfterStateUpdated`].
 
-Use the [setter grammar](../forms/setters.md) to choose where a condition runs. For example, hide a create-only field with :rust[`hidden_on(Operation::Edit)`]:go[`HiddenOn(schema.OperationEdit)`]. Show details when a product is featured with :rust[`visible_when`]:go[`VisibleWhen`]. Both the browser and server evaluate that expression.
+### Custom components
 
-Use :rust[`default_with`]:go[`DefaultFunc`] for a server-computed default, :rust[`visible_for`]:go[`VisibleFor`] to protect cost with an ability and :rust[`visible_from`]:go[`VisibleFrom`] to show a column when there's room. Only the ability checks access.
+Filament's views are written in Blade. Halogen's are drawn in the browser, so a [component of your own](../customization/custom-components.md) is written in JavaScript or TypeScript.
 
-Callbacks name a moment in the workflow. :rust[`after_state_updated`]:go[`AfterStateUpdated`] responds to a field change. :rust[`before_save`]:go[`BeforeSave`] checks the record during a save.
+### Deployment
 
-## Policies and scopes
+The panel is compiled into your application's binary, with its frontend. There is nothing to publish or to cache when you deploy.
 
-Let both roles browse products and reserve updates for admins. Try the same Edit URL as each role. An accessible product can return `403` to staff. An out-of-scope product returns `404` before the record policy runs. A bulk action checks the selected records individually.
+## Deciding whether to move [#alternatives]
 
-## Choosing Halogen [#alternatives]
+Halogen doesn't convert a Filament panel. You would write your models, policies and resources again in :rust[Rust]:go[Go]. If your PHP application serves you well, that is a good reason to stay.
 
-Try one workflow before moving the panel. [Build the catalog](tutorial.md), filter the list and return from a record. Check the staff response for protected values. Test search on your target database. Switch languages and inspect labels, errors and save feedback. Budget for [translating your own labels](../panels/languages.md). Then build the binary and account for public files, storage and workers.
+If you're considering it, build one resource first and choose one that your team uses every day. Check these before you decide:
 
-If your team depends on Blade components or a [Filament plugin](https://filamentphp.com/plugins), check what you'd need to replace. Halogen embeds the renderer. A custom browser control needs an [asset module](../extending/custom-components.md). Decide whether the workflow needs that control or fits a built-in action.
+- **Plugins.** List the Filament plugins you use, and look for each feature in these docs.
+- **Your own views.** Each Blade component has to be written again.
+- **Languages.** The panel comes in English and Vietnamese. You may add [another language](../panels/languages.md) yourself.
+- **Roles.** Sign in as each role and open an address that the menu doesn't show. A record that the policy refuses answers `403`, and one that your query leaves out answers `404`. Try a bulk action on a mixed selection too, because each record is checked.
 
 :::rust
-When comparing [laravel-rust-admin](https://docs.rs/crate/laravel-rust-admin/0.1.1/source/), [navis](https://docs.rs/navis) or [larakit](https://docs.rs/larakit), check the dependency versions and how each uses your existing models and policies.
+You may also want to compare other admin panels for Rust, such as [laravel-rust-admin](https://docs.rs/crate/laravel-rust-admin/0.1.1/source/), [navis](https://docs.rs/navis) and [larakit](https://docs.rs/larakit). Check which version of Laravel each one supports, and whether it uses your own models and policies.
 :::
 
 :::go
-When comparing [GoAdmin](https://github.com/GoAdminGroup/go-admin/tree/master/adapter) or [QOR5 Admin](https://github.com/qor5/admin), check the adapters and dependencies against your sessions, models and policies.
+You may also want to compare other admin panels for Go, such as [GoAdmin](https://github.com/GoAdminGroup/go-admin/tree/master/adapter) and [QOR5 Admin](https://github.com/qor5/admin). Check whether each one uses your own sessions, models and policies.
 :::

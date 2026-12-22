@@ -11,9 +11,7 @@ import (
 	"halogenhq.dev/halogen/react"
 
 	"shop/database/factories"
-	cards "shop/docs/tables/layout/cards"
 	readonly "shop/docs/tables/layout/readonly"
-	"shop/models"
 	"shop/policies"
 	"shop/tests"
 )
@@ -29,15 +27,4 @@ func TestTheStaffReadTheCatalogOnly(t *testing.T) {
 	halogentest.ReadList(t, full).AssertBulkActionVisible("delete")
 	read := client.ActingAs(&staff).Get("/admin/products").AssertOK().AssertProp("resource.table.readOnly", true)
 	read.AssertProp("resource.table.recordActions", []any{}).AssertProp("resource.table.toolbarActions", []any{})
-}
-
-func TestTheLayoutsBoot(t *testing.T) {
-	for name, resource := range map[string]halogen.PanelResource[models.User]{
-		"cards": cards.Products(),
-		"stock": cards.Products().Table(cards.StockTable),
-	} {
-		t.Run(name, func(t *testing.T) {
-			halogentest.AssertResourceBoots(t, resource)
-		})
-	}
 }

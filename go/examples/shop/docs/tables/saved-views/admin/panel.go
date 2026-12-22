@@ -1,4 +1,4 @@
-// Package admin holds the panel for "Save and share views".
+// Package admin holds the panel for "Tabs & Saved Views".
 package admin
 
 //#region tables/saved-views/3

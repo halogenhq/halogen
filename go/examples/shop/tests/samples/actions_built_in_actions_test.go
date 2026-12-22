@@ -45,7 +45,7 @@ func TestTheBuiltInsCopyAndDeleteUnderThePolicies(t *testing.T) {
 
 	order := client.Create(factories.Order)
 	orders := client.ActingAs(&admin).Get("/admin/orders?search=" + order.Number).AssertOK()
-	halogentest.AssertActionHasLabel(t, orders, "delete", "Delete order")
+	halogentest.AssertActionHasLabel(t, orders, "delete", "Delete")
 	halogentest.CallAction(client.ActingAs(&staff).Client.From("/admin/orders"), "/admin/orders/"+order.Number, "delete", nil).AssertForbidden()
 	halogentest.CallAction(client.ActingAs(&admin).Client.From("/admin/orders"), "/admin/orders/"+order.Number, "delete", nil).AssertRedirect("/admin/orders")
 	client.AssertModelMissing(&order)

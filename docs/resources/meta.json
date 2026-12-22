@@ -2,19 +2,21 @@
   "title": "Resources",
   "pages": [
     "index",
-    "---Guides---",
-    "pages",
-    "labels-and-urls",
-    "relation-managers",
+    "listing-records",
+    "creating-records",
+    "editing-records",
+    "viewing-records",
+    "deleting-records",
+    "managing-relationships",
+    "nested-resources",
     "record-pages",
+    "labels-and-urls",
     "global-search",
     "lifecycle-hooks",
-    "soft-deletes",
-    "exports",
+    "importing",
+    "exporting",
     "lenses",
-    "record-stores",
     "activity-log",
-    "---Reference---",
-    "definition"
+    "custom-data-sources"
   ]
 }

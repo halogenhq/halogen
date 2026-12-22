@@ -1,4 +1,4 @@
-//! Samples for docs/test-and-deploy/test-resources.md.
+//! Samples for docs/testing/resources.md.
 
 mod log_each_role {
     //#region test-and-deploy/test-resources/authorization-1

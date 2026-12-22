@@ -1,4 +1,4 @@
-//! The test samples of docs/tables/editable-cells.md.
+//! The test samples of docs/tables/editable-columns.md.
 
 mod test_cells_write {
     //#region tables/editable-cells/5

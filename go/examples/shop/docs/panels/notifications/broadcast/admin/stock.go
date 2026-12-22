@@ -32,21 +32,3 @@ func TellLowStock(ctx context.Context, admin *models.User, product *models.Produ
 }
 
 //#endregion panels/notifications/broadcast-2
-
-//#region panels/notifications/broadcast-3
-
-// LowStockNotification is the alert for the earbuds, as a connected page
-// shows it.
-func LowStockNotification() *halogen.Notification {
-	return halogen.NewNotification("Pulse Sport Earbuds is running low").
-		Body("5 left in stock.").
-		Status(schema.StatusWarning).
-		Icon(schema.IconPackage).
-		Actions(
-			halogen.NewNotificationAction("Restock").
-				URL("/admin/products/pulse-sport-earbuds/edit").
-				MarkAsRead(),
-		)
-}
-
-//#endregion panels/notifications/broadcast-3

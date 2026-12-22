@@ -1,4 +1,5 @@
-// Package tests checks access for "Edit records in the table".
+// Package tests holds the test samples of the page "Editable Columns"
+// (docs/tables/editable-columns.md).
 package tests
 
 //#region tables/editable-cells/5

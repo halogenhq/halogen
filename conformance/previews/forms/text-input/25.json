@@ -1,0 +1,34 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "name": "amount",
+                "label": "Amount",
+                "required": true,
+                "type": "number",
+                "inputMode": "numeric",
+                "suffix": "VND",
+                "mask": {
+                    "money": {
+                        "thousands": ",",
+                        "decimal": ".",
+                        "precision": 0
+                    }
+                }
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "amount": 1250000
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

@@ -1,5 +1,5 @@
 // Package admin holds the customers resource of the page "Resource pages"
-// (docs/resources/pages.md) with record navigation disabled.
+// (docs/resources/listing-records.md) with record navigation disabled.
 package admin
 
 import (

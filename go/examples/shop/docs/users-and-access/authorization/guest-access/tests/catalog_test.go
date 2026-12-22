@@ -1,4 +1,4 @@
-// Package tests holds the tests for docs/users-and-access/authorization.md.
+// Package tests holds the tests for docs/users/authorization.md.
 package tests
 
 import (
@@ -14,6 +14,8 @@ import (
 	"shop/tests"
 )
 
+//#region users-and-access/authorization/guest-access-3
+
 // start returns Shop with a panel whose catalog guests read, beside the
 // orders, which they don't.
 func start(t *testing.T) *laraveltest.Client {
@@ -24,10 +26,10 @@ func start(t *testing.T) *laraveltest.Client {
 	}))
 }
 
-//#region users-and-access/authorization/guest-access-3
-
-func TestGuestsNeverSeeTheOrders(t *testing.T) {
-	start(t).Client.NewBrowser().WithoutRedirects().Get("/admin/orders").AssertRedirect("/admin/login")
+func TestGuestsReadTheCatalogAlone(t *testing.T) {
+	guest := start(t).Client.NewBrowser().WithoutRedirects()
+	guest.Get("/admin/catalog").AssertOK()
+	guest.Get("/admin/orders").AssertRedirect("/admin/login")
 }
 
 //#endregion users-and-access/authorization/guest-access-3

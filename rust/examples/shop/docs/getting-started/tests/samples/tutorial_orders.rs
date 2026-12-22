@@ -1,4 +1,4 @@
-//! The samples of docs/getting-started/tutorial-orders.md.
+//! The samples of docs/tutorial/customers-and-orders.md.
 
 mod seeded_sales_populate_workflow {
     use app::seeders::{catalog, sales, team};

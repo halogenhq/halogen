@@ -1,0 +1,127 @@
+{
+    "resource": {
+        "v": 1,
+        "slug": "products",
+        "modelLabel": "product",
+        "pluralModelLabel": "products",
+        "navigationLabel": "Products",
+        "recordRouteKeyName": "slug",
+        "form": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": []
+        },
+        "table": {
+            "columns": [
+                {
+                    "component": "TextColumn",
+                    "name": "name",
+                    "label": "Name",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "title",
+                    "weight": "semibold"
+                },
+                {
+                    "component": "TextColumn",
+                    "name": "price",
+                    "label": "Price",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "meta",
+                    "numeric": {
+                        "currency": "USD"
+                    },
+                    "alignment": "end"
+                }
+            ],
+            "filters": [],
+            "recordActions": [
+                {
+                    "group": [
+                        {
+                            "name": "edit",
+                            "label": "Edit",
+                            "icon": "pencil",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "delete",
+                            "label": "Delete",
+                            "icon": "trash",
+                            "color": "danger",
+                            "requiresConfirmation": true,
+                            "modalWidth": "md"
+                        }
+                    ]
+                }
+            ],
+            "toolbarActions": [
+                {
+                    "name": "delete",
+                    "label": "Delete",
+                    "icon": "trash",
+                    "color": "danger",
+                    "requiresConfirmation": true,
+                    "modalWidth": "md",
+                    "deselectRecordsAfterCompletion": true
+                }
+            ],
+            "headerActions": [],
+            "createAnother": true,
+            "paginationPageOptions": [
+                10,
+                25,
+                50,
+                100
+            ],
+            "defaultPaginationPageOption": 10,
+            "maxSelectableRecords": 1000,
+            "columnsLayout": [
+                {
+                    "type": "column",
+                    "name": "name"
+                },
+                {
+                    "type": "column",
+                    "name": "price"
+                }
+            ],
+            "contentGrid": {
+                "default": 1,
+                "md": 2
+            },
+            "filtersLayout": "dropdown",
+            "filtersFormColumns": {
+                "default": 1,
+                "md": 2,
+                "2xl": 3,
+                "4xl": 4
+            },
+            "filtersFormWidth": "sm"
+        },
+        "formActionsAreSticky": true
+    },
+    "records": [
+        {
+            "id": 1,
+            "slug": "aria-wireless-headphones",
+            "name": "Aria Wireless Headphones",
+            "sku": "AUD-1001",
+            "price": "249.00",
+            "stock": 25
+        },
+        {
+            "id": 2,
+            "slug": "pulse-sport-earbuds",
+            "name": "Pulse Sport Earbuds",
+            "sku": "AUD-1002",
+            "price": "129.00",
+            "stock": 64
+        }
+    ]
+}

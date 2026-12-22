@@ -1,5 +1,5 @@
 // Package admin holds the panel whose Activity item stands third under Sales,
-// of the page "Activity log" (docs/resources/activity-log.md).
+// of the page "Activity Log" (docs/resources/activity-log.md).
 package admin
 
 import activity "shop/docs/resources/activity-log/admin"

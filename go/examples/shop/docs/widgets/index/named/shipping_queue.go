@@ -2,7 +2,6 @@
 // renamed, of the page "Dashboards and widgets" (docs/widgets/index.md).
 package widgets
 
-//#region widgets/index/write-a-widget-4
 import (
 	"context"
 
@@ -10,6 +9,8 @@ import (
 
 	"shop/models"
 )
+
+//#region widgets/index/write-a-widget-4
 
 // ShippingQueue keeps the name orders-to-ship, and with it the prop and the
 // query string of its earlier type.

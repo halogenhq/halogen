@@ -31,7 +31,8 @@ func Orders() *Resource[models.Order] {
 			return form.New(form.NewTextInput(&o.Number).Required().MaxLength(20))
 		}).
 		Table(func(o *models.Order) *table.Table {
-			return table.New(table.NewTextColumn(&o.Number).Searchable())
+			return table.New(table.NewTextColumn(&o.Number).Searchable()).
+				Filters(table.NewRelationshipSelectFilter(&o.Customer, "name"))
 		})
 }
 

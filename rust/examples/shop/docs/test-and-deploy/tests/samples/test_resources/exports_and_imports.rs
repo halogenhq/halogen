@@ -1,4 +1,4 @@
-//! Samples for docs/test-and-deploy/test-resources.md.
+//! Samples for docs/testing/resources.md.
 
 mod read_exports_rows {
     //#region test-and-deploy/test-resources/exports-and-imports-1

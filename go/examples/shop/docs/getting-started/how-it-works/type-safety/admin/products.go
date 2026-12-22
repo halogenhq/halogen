@@ -1,5 +1,5 @@
-// Package admin holds the samples of the page "Types, boot checks and request
-// checks" (docs/getting-started/how-it-works.md) that a panel's package holds.
+// Package admin holds the samples of the page "How It Works"
+// (docs/getting-started/how-it-works.md) that a panel's package holds.
 package admin
 
 //#region getting-started/how-it-works/type-safety-1

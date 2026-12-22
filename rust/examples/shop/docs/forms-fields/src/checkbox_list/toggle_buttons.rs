@@ -1,56 +1,4 @@
-//! The samples of docs/forms/checkbox-list.md.
-
-pub mod usage {
-    //#region forms/checkbox-list/toggle-buttons-1
-    use halogen::form::{Derive, Form, Select, TextInput, ToggleButtons};
-    use halogen::table::{Table, TextColumn};
-    use halogen::{HasColor, HasIcon, HasOptions};
-
-    use crate::models::{Category, Product, ProductPolicy, ProductStatus};
-
-    #[halogen::resource(
-        model = Product,
-        policy = ProductPolicy,
-        record_title_attribute = Product::name
-    )]
-    impl halogen::ResourceHooks for ProductResource {
-        fn form(form: Form<Product>) -> Form<Product> {
-            form.components((
-                TextInput::new(Product::name).required().max_length(255),
-                TextInput::new(Product::slug)
-                    .derive_from(Product::name, Derive::Slug)
-                    .required()
-                    .unique(),
-                TextInput::new(Product::sku)
-                    .label("SKU")
-                    .required()
-                    .max_length(32)
-                    .unique(),
-                TextInput::new(Product::price)
-                    .prefix("$")
-                    .required()
-                    .min_value(0.0),
-                Select::tree(Product::category_id, Category::name, Category::parent_id)
-                    .required(),
-                ToggleButtons::new(Product::status)
-                    .options(ProductStatus::options())
-                    .colors(ProductStatus::colors())
-                    .icons(ProductStatus::icons())
-                    .default(ProductStatus::Draft)
-                    .grouped(),
-            ))
-        }
-
-        fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name).searchable(),))
-        }
-    }
-    //#endregion forms/checkbox-list/toggle-buttons-1
-
-    pub fn form(form: halogen::form::Form<Product>) -> halogen::form::Form<Product> {
-        <ProductResource as halogen::ResourceHooks>::form(form)
-    }
-}
+//! The samples of docs/forms/toggle-buttons.md.
 
 pub mod options_1 {
     use crate::models::{Order, OrderStatus};
@@ -94,35 +42,33 @@ pub mod multiple {
 }
 
 pub mod colors {
-    //#region forms/checkbox-list/toggle-buttons-6
-    use halogen::form::*;
+    use crate::models::{Product, ProductStatus};
+    use halogen::form::{Form, ToggleButtons};
     use halogen::{HasColor, HasOptions};
-
-    use crate::models::Product;
-    use crate::models::ProductStatus;
-
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((ToggleButtons::new(Product::status)
-            .options(ProductStatus::options())
-            .colors(ProductStatus::colors()),))
+        form.components((
+            //#region forms/checkbox-list/toggle-buttons-6
+            ToggleButtons::new(Product::status)
+                .options(ProductStatus::options())
+                .colors(ProductStatus::colors()),
+            //#endregion forms/checkbox-list/toggle-buttons-6
+        ))
     }
-    //#endregion forms/checkbox-list/toggle-buttons-6
 }
 
 pub mod icons {
-    //#region forms/checkbox-list/toggle-buttons-7
-    use halogen::form::*;
+    use crate::models::{Product, ProductStatus};
+    use halogen::form::{Form, ToggleButtons};
     use halogen::{HasIcon, HasOptions};
-
-    use crate::models::Product;
-    use crate::models::ProductStatus;
-
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((ToggleButtons::new(Product::status)
-            .options(ProductStatus::options())
-            .icons(ProductStatus::icons()),))
+        form.components((
+            //#region forms/checkbox-list/toggle-buttons-7
+            ToggleButtons::new(Product::status)
+                .options(ProductStatus::options())
+                .icons(ProductStatus::icons()),
+            //#endregion forms/checkbox-list/toggle-buttons-7
+        ))
     }
-    //#endregion forms/checkbox-list/toggle-buttons-7
 }
 
 pub mod hidden_button_labels {
@@ -160,52 +106,49 @@ pub mod disabled_options {
 }
 
 pub mod grouped {
-    //#region forms/checkbox-list/toggle-buttons-10
+    use crate::models::{Product, ProductStatus};
     use halogen::HasOptions;
-    use halogen::form::*;
-
-    use crate::models::Product;
-    use crate::models::ProductStatus;
-
+    use halogen::form::{Form, ToggleButtons};
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((ToggleButtons::new(Product::status)
-            .options(ProductStatus::options())
-            .grouped(),))
+        form.components((
+            //#region forms/checkbox-list/toggle-buttons-10
+            ToggleButtons::new(Product::status)
+                .options(ProductStatus::options())
+                .grouped(),
+            //#endregion forms/checkbox-list/toggle-buttons-10
+        ))
     }
-    //#endregion forms/checkbox-list/toggle-buttons-10
 }
 
 pub mod columns {
-    //#region forms/checkbox-list/toggle-buttons-11
+    use crate::models::{Order, OrderStatus};
     use halogen::HasOptions;
-    use halogen::form::*;
-
-    use crate::models::Order;
-    use crate::models::OrderStatus;
-
+    use halogen::form::{Form, ToggleButtons};
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((ToggleButtons::new(Order::status)
-            .options(OrderStatus::options())
-            .columns(2),))
+        form.components((
+            //#region forms/checkbox-list/toggle-buttons-11
+            ToggleButtons::new(Order::status)
+                .options(OrderStatus::options())
+                .columns(2),
+            //#endregion forms/checkbox-list/toggle-buttons-11
+        ))
     }
-    //#endregion forms/checkbox-list/toggle-buttons-11
 }
 
 pub mod grid_direction {
-    //#region forms/checkbox-list/toggle-buttons-12
+    use crate::models::{Order, OrderStatus};
     use halogen::HasOptions;
-    use halogen::form::*;
-
-    use crate::models::Order;
-    use crate::models::OrderStatus;
-
+    use halogen::form::{Form, GridDirection, ToggleButtons};
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((ToggleButtons::new(Order::status)
-            .options(OrderStatus::options())
-            .columns(2)
-            .grid_direction(GridDirection::Column),))
+        form.components((
+            //#region forms/checkbox-list/toggle-buttons-12
+            ToggleButtons::new(Order::status)
+                .options(OrderStatus::options())
+                .columns(2)
+                .grid_direction(GridDirection::Column),
+            //#endregion forms/checkbox-list/toggle-buttons-12
+        ))
     }
-    //#endregion forms/checkbox-list/toggle-buttons-12
 }
 
 pub mod size {
@@ -217,25 +160,60 @@ pub mod size {
             //#region forms/checkbox-list/toggle-buttons-13
             ToggleButtons::new(Product::status)
                 .options(ProductStatus::options())
-                .size(ActionSize::Large)
-                .full_width(),
+                .size(ActionSize::Large),
             //#endregion forms/checkbox-list/toggle-buttons-13
         ))
     }
 }
 
 pub mod full_width {
-    //#region forms/checkbox-list/toggle-buttons-14
+    use crate::models::{Product, ProductStatus};
     use halogen::HasOptions;
-    use halogen::form::*;
-
-    use crate::models::Product;
-    use crate::models::ProductStatus;
-
+    use halogen::form::{Form, ToggleButtons};
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((ToggleButtons::new(Product::status)
-            .options(ProductStatus::options())
-            .full_width(),))
+        form.components((
+            //#region forms/checkbox-list/toggle-buttons-14
+            ToggleButtons::new(Product::status)
+                .options(ProductStatus::options())
+                .full_width(),
+            //#endregion forms/checkbox-list/toggle-buttons-14
+        ))
     }
-    //#endregion forms/checkbox-list/toggle-buttons-14
+}
+
+pub mod default {
+    use crate::models::{Product, ProductStatus};
+    use halogen::HasOptions;
+    use halogen::form::{Form, ToggleButtons};
+    pub fn form(form: Form<Product>) -> Form<Product> {
+        form.components((
+            //#region forms/checkbox-list/toggle-buttons-default
+            ToggleButtons::new(Product::status)
+                .options(ProductStatus::options())
+                .default(ProductStatus::Draft),
+            //#endregion forms/checkbox-list/toggle-buttons-default
+        ))
+    }
+}
+
+pub mod default_with {
+    use crate::models::{Product, ProductStatus, User};
+    use halogen::HasOptions;
+    use halogen::form::{Form, ToggleButtons};
+    pub fn form(form: Form<Product>) -> Form<Product> {
+        form.components((
+            //#region forms/checkbox-list/toggle-buttons-default-with
+            // The owner publishes a product at once, and the staff leave it for review.
+            ToggleButtons::new(Product::status)
+                .options(ProductStatus::options())
+                .default_with(|user: &User| {
+                    if user.is_admin() {
+                        ProductStatus::Active
+                    } else {
+                        ProductStatus::Draft
+                    }
+                }),
+            //#endregion forms/checkbox-list/toggle-buttons-default-with
+        ))
+    }
 }

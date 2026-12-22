@@ -2,16 +2,13 @@
   "title": "Panels",
   "pages": [
     "index",
-    "---Guides---",
     "navigation",
-    "command-palette",
-    "branding",
-    "languages",
-    "pages",
+    "custom-pages",
+    "appearance",
     "notifications",
+    "command-palette",
+    "languages",
     "realtime",
-    "collaboration",
-    "---Reference---",
-    "configuration"
+    "collaboration"
   ]
 }

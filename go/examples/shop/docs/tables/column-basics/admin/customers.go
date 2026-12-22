@@ -1,5 +1,5 @@
 // Package admin holds the samples of the page "Column basics"
-// (docs/tables/column-basics.md).
+// (docs/tables/columns.md).
 package admin
 
 //#region tables/column-basics/1
@@ -81,7 +81,7 @@ func YearTable(c *models.Customer) *table.Table {
 	return table.New(
 		table.NewTextColumn(&c.Name),
 		table.NewCountTextColumn(&c.Orders).
-			Label("Orders placed this year").
+			Label("Number of orders placed").
 			Width("1%").
 			WrapHeader(),
 	)
@@ -111,7 +111,7 @@ func SignupTable(c *models.Customer) *table.Table {
 
 // PhoneTable hides the phone numbers until the user shows them.
 func PhoneTable(c *models.Customer) *table.Table {
-	return table.New(table.NewTextColumn(&c.Phone).ToggleableHiddenByDefault())
+	return table.New(table.NewTextColumn(&c.Name), table.NewTextColumn(&c.Phone).ToggleableHiddenByDefault())
 }
 
 //#endregion tables/column-basics/8
@@ -142,7 +142,7 @@ func WithheldPhoneTable(c *models.Customer) *table.Table {
 
 // CountryTable shows the countries where the table has room for them.
 func CountryTable(c *models.Customer) *table.Table {
-	return table.New(table.NewTextColumn(&c.Country).VisibleFrom(schema.ContainerSizeMD))
+	return table.New(table.NewTextColumn(&c.Name), table.NewTextColumn(&c.Country).VisibleFrom(schema.ContainerSizeMD))
 }
 
 //#endregion tables/column-basics/11
@@ -151,7 +151,10 @@ func CountryTable(c *models.Customer) *table.Table {
 
 // AlignedOrdersTable lines the counts up at the end of their cells.
 func AlignedOrdersTable(c *models.Customer) *table.Table {
-	return table.New(table.NewCountTextColumn(&c.Orders).Alignment(schema.AlignmentEnd))
+	return table.New(
+		table.NewTextColumn(&c.Name),
+		table.NewCountTextColumn(&c.Orders).Alignment(schema.AlignmentEnd),
+	)
 }
 
 //#endregion tables/column-basics/12

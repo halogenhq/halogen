@@ -163,6 +163,8 @@ Every pass starts with a blank file. Rewrite the whole page as one account of th
 
 Apply this rule to `docs/**`, READMEs, GitHub community files and templates, every `AGENTS.md`, the root skills and the skills that each implementation ships.
 
+Write as Laravel's docs do: a short, plain sentence that names the method, then the code, then a demo where the method changes what the user sees. Explain every method that an application calls. `writing-halogen-docs` has the voice and the shape of each page.
+
 Write common prose once. Use a block such as `:::rust` for a language's own procedure, inline spans for names and paired includes for samples from every Shop. Check each rendering with `npm run test:docs`.
 
 ### The Forge

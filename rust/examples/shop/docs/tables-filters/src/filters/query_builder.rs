@@ -1,49 +1,161 @@
-//! The samples of docs/tables/filters.md.
+//! The samples of docs/tables/query-builder.md.
 
 pub mod usage {
-    //#region tables/filters/query-builder-1
+    use crate::models::*;
     use halogen::HasOptions;
-    use halogen::form::{Form, TextInput};
     use halogen::table::{
-        BooleanConstraint, DateConstraint, QueryBuilder, RelationshipConstraint,
-        SelectConstraint, Table, TextColumn, TextConstraint,
+        DateConstraint, QueryBuilder, SelectConstraint, Table, TextColumn, TextConstraint,
     };
+    pub fn table(table: Table<Order>) -> Table<Order> {
+        table.columns((TextColumn::new(Order::number),)).filters((
+            //#region tables/filters/query-builder-1
+            QueryBuilder::new().label("Rules").constraints((
+                TextConstraint::new(Order::shipping_country).label("Ships to"),
+                SelectConstraint::new(Order::status).options(OrderStatus::options()),
+                DateConstraint::new(Order::placed_at).label("Placed"),
+            )),
+            //#endregion tables/filters/query-builder-1
+        ))
+    }
+}
 
-    use crate::models::{Order, OrderPolicy, OrderStatus};
+pub mod textconstraint {
+    use crate::models::*;
+    use halogen::table::{QueryBuilder, Table, TextColumn, TextConstraint};
+    pub fn table(table: Table<Customer>) -> Table<Customer> {
+        table
+            .columns((TextColumn::new(Customer::name),))
+            .filters((QueryBuilder::new().constraints((
+                //#region tables/query-builder/text
+                TextConstraint::new(Customer::email),
+                //#endregion tables/query-builder/text
+            )),))
+    }
+}
 
-    #[halogen::resource(
-        model = Order,
-        policy = OrderPolicy,
-        record_title_attribute = Order::number
-    )]
-    impl halogen::ResourceHooks for OrderResource {
-        fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required().max_length(20),))
+pub mod operators {
+    use crate::models::*;
+    use halogen::table::{QueryBuilder, Table, TextColumn, TextConstraint, TextOperator};
+    pub fn table(table: Table<Customer>) -> Table<Customer> {
+        table
+            .columns((TextColumn::new(Customer::name),))
+            .filters((QueryBuilder::new().constraints((
+                //#region tables/filters/query-builder-4
+                TextConstraint::new(Customer::email)
+                    .operators([TextOperator::EndsWith, TextOperator::Equals]),
+                //#endregion tables/filters/query-builder-4
+            )),))
+    }
+}
+
+pub mod numberconstraint {
+    use crate::models::*;
+    use halogen::table::{NumberConstraint, QueryBuilder, Table, TextColumn};
+    pub fn table(table: Table<Product>) -> Table<Product> {
+        table
+            .columns((TextColumn::new(Product::name),))
+            .filters((QueryBuilder::new().constraints((
+                //#region tables/query-builder/number
+                NumberConstraint::new(Product::stock),
+                //#endregion tables/query-builder/number
+            )),))
+    }
+}
+
+pub mod dateconstraint {
+    use crate::models::*;
+    use halogen::table::{DateConstraint, QueryBuilder, Table, TextColumn};
+    pub fn table(table: Table<Order>) -> Table<Order> {
+        table
+            .columns((TextColumn::new(Order::number),))
+            .filters((QueryBuilder::new().constraints((
+                //#region tables/query-builder/date
+                DateConstraint::new(Order::placed_at).label("Placed"),
+                //#endregion tables/query-builder/date
+            )),))
+    }
+}
+
+pub mod booleanconstraint {
+    use crate::models::*;
+    use halogen::table::{BooleanConstraint, QueryBuilder, Table, TextColumn};
+    pub fn table(table: Table<Product>) -> Table<Product> {
+        table
+            .columns((TextColumn::new(Product::name),))
+            .filters((QueryBuilder::new().constraints((
+                //#region tables/filters/query-builder-5
+                BooleanConstraint::new(Product::featured).label("Home page"),
+                //#endregion tables/filters/query-builder-5
+            )),))
+    }
+}
+
+pub mod selectconstraint {
+    use crate::models::*;
+    use halogen::table::{QueryBuilder, SelectConstraint, Table, TextColumn};
+    pub fn table(table: Table<Order>) -> Table<Order> {
+        table
+            .columns((TextColumn::new(Order::number),))
+            .filters((QueryBuilder::new().constraints((
+                //#region tables/query-builder/select
+                SelectConstraint::new(Order::status).options([
+                    (OrderStatus::Pending, "Waiting for payment"),
+                    (OrderStatus::Processing, "Being packed"),
+                ]),
+                //#endregion tables/query-builder/select
+            )),))
+    }
+}
+
+pub mod relationshipconstraint {
+    use halogen::form::Form;
+    use halogen::table::{QueryBuilder, RelationshipConstraint, Table, TextColumn};
+
+    use crate::models::*;
+
+    #[halogen::resource(model = Customer, policy = CustomerPolicy)]
+    impl halogen::ResourceHooks for CustomerResource {
+        fn form(form: Form<Customer>) -> Form<Customer> {
+            form
         }
 
-        fn table(table: Table<Order>) -> Table<Order> {
-            table
-                .columns((TextColumn::new(Order::number).searchable(),))
-                .filters((QueryBuilder::new().label("Segment").constraints((
-                    TextConstraint::new(Order::shipping_country).label("Ships to"),
-                    SelectConstraint::new(Order::status).options(OrderStatus::options()),
-                    DateConstraint::new(Order::placed_at).label("Placed"),
-                    DateConstraint::new(Order::shipped_at).label("Shipped"),
-                    BooleanConstraint::new(Order::gift_wrap),
-                    RelationshipConstraint::new(Order::items),
-                )),))
+        fn table(table: Table<Customer>) -> Table<Customer> {
+            table.columns((TextColumn::new(Customer::name),)).filters((
+                QueryBuilder::new().constraints((
+                    //#region tables/query-builder/relationship
+                    RelationshipConstraint::new(Customer::orders),
+                    //#endregion tables/query-builder/relationship
+                )),
+            ))
         }
     }
-    //#endregion tables/filters/query-builder-1
+}
+
+pub mod nullable {
+    use crate::models::*;
+    use halogen::table::{QueryBuilder, SelectConstraint, Table, TextColumn};
+    pub fn table(table: Table<Customer>) -> Table<Customer> {
+        table
+            .columns((TextColumn::new(Customer::name),))
+            .filters((QueryBuilder::new().constraints((
+                //#region tables/query-builder/nullable
+                SelectConstraint::new(Customer::region)
+                    .options([("CA", "California"), ("NY", "New York")])
+                    .nullable(),
+                //#endregion tables/query-builder/nullable
+            )),))
+    }
 }
 
 pub mod max_depth {
-    use crate::models::Product;
-    use halogen::table::{BooleanConstraint, NumberConstraint, QueryBuilder, Table};
-    pub fn table(table: Table<Product>) -> Table<Product> {
-        table.filters((
+    use crate::models::*;
+    use halogen::table::{
+        BooleanConstraint, NumberConstraint, QueryBuilder, Table, TextColumn,
+    };
+    fn table(table: Table<Product>) -> Table<Product> {
+        table.columns((TextColumn::new(Product::name),)).filters((
             //#region tables/filters/query-builder-3
-            QueryBuilder::<Product>::new()
+            QueryBuilder::new()
                 .constraints((
                     NumberConstraint::new(Product::stock),
                     BooleanConstraint::new(Product::featured),
@@ -52,27 +164,5 @@ pub mod max_depth {
                 .max_depth(2),
             //#endregion tables/filters/query-builder-3
         ))
-    }
-}
-
-pub mod textconstraint {
-    use crate::models::Customer;
-    use halogen::table::{TextConstraint, TextOperator};
-    fn main() {
-        //#region tables/filters/query-builder-4
-        // The customers of one company, by their email's domain.
-        TextConstraint::<Customer>::new(Customer::email)
-            .operators([TextOperator::EndsWith, TextOperator::Equals]);
-        //#endregion tables/filters/query-builder-4
-    }
-}
-
-pub mod booleanconstraint {
-    use crate::models::Product;
-    use halogen::table::BooleanConstraint;
-    fn main() {
-        //#region tables/filters/query-builder-5
-        BooleanConstraint::<Product>::new(Product::featured).label("On the home page");
-        //#endregion tables/filters/query-builder-5
     }
 }

@@ -1,0 +1,22 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "StatsOverviewWidget"
+        }
+    ],
+    "data": {
+        "preview": {
+            "stats": [
+                {
+                    "label": "New customers",
+                    "value": 9,
+                    "comparison": {
+                        "change": 0.125,
+                        "days": 30
+                    }
+                }
+            ]
+        }
+    }
+}

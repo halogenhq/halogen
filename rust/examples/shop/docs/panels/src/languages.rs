@@ -270,7 +270,7 @@ pub mod override_one_control_column_2 {
 
     use crate::models::Order;
 
-    fn placed() -> TextColumn<Order, laravel::time::Timestamp> {
+    pub fn placed() -> TextColumn<Order, laravel::time::Timestamp> {
         TextColumn::new(Order::placed_at)
             .date_time()
             .timezone("America/New_York")
@@ -307,13 +307,29 @@ pub mod write_numbers_readers_locale {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
             .formatting_locale("es-ES")
-            .formatting_locale_with(
-                |_request: &laravel::http::Request, user: Option<&User>| {
-                    user.and_then(|user| user.locale.clone())
-                },
-            )
     }
     //#endregion panels/languages/time-zones-6
+}
+
+pub mod follow_browser_format {
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+    use halogen::Panel;
+    use halogen_react::React;
+    use laravel::http::Request;
+    pub fn panel() -> Panel<User> {
+        //#region panels/languages/browser-format
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .formatting_locale_with(|request: &Request, _user: Option<&User>| {
+                let format = request
+                    .header("accept-language")?
+                    .split([',', ';'])
+                    .next()?;
+                Some(format.trim().to_owned())
+            })
+        //#endregion panels/languages/browser-format
+    }
 }
 
 pub mod write_numbers_readers_locale_2 {
@@ -326,4 +342,96 @@ pub mod write_numbers_readers_locale_2 {
         form.components((TextInput::new(Order::total).money("USD").required(),))
     }
     //#endregion panels/languages/time-zones-7
+}
+
+pub mod option_vietnamese {
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+    use halogen::Panel;
+    use halogen_react::React;
+    pub fn panel() -> Panel<User> {
+        //#region panels/languages/vietnamese
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .locale("vi")
+        //#endregion panels/languages/vietnamese
+    }
+}
+
+pub mod option_preferred_locale {
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+    use halogen::Panel;
+    use halogen_react::React;
+    pub fn panel() -> Panel<User> {
+        //#region panels/languages/preferred-locale
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .preferred_locale_with(|user: &User| user.locale.clone())
+        //#endregion panels/languages/preferred-locale
+    }
+}
+
+pub mod fill_placeholders {
+    //#region panels/languages/catalog-label-with
+    use halogen::i18n::{Catalog, Label};
+
+    use crate::models::Product;
+
+    #[derive(Clone, Copy, Catalog)]
+    #[catalog(
+        en = r#"{
+            "sku": "SKU :code",
+            "low_stock.one": ":count unit left",
+            "low_stock.other": ":count units left"
+        }"#,
+        es = r#"{
+            "sku": "Referencia :code",
+            "low_stock.one": "Queda :count unidad",
+            "low_stock.other": "Quedan :count unidades"
+        }"#
+    )]
+    pub enum StockText {
+        Sku,
+        LowStock,
+    }
+
+    /// The labels that a page translates as it renders.
+    pub fn labels(product: &Product) -> [Label; 2] {
+        [
+            Label::with(StockText::Sku, &[("code", &product.sku)]),
+            Label::count(StockText::LowStock, 3, &[]),
+        ]
+    }
+    //#endregion panels/languages/catalog-label-with
+
+    //#region panels/languages/catalog-message-with
+    pub fn sku(product: &Product) -> String {
+        StockText::Sku.message_with(&[("code", &product.sku)])
+    }
+    //#endregion panels/languages/catalog-message-with
+}
+
+pub mod reword_plugin_catalog {
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+    use halogen::Panel;
+    use halogen::i18n::Catalog;
+    use halogen_react::React;
+    #[derive(Clone, Copy, Catalog)]
+    #[catalog(en = r#"{ "reorder": "Reorder at" }"#)]
+    pub enum StockAlertsText {
+        Reorder,
+    }
+    pub fn panel() -> Panel<User> {
+        //#region panels/languages/catalog-translations
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .catalog::<StockAlertsText>()
+            .catalog_translations::<StockAlertsText>(
+                "vi",
+                r#"{ "reorder": "Nhập thêm khi còn" }"#,
+            )
+        //#endregion panels/languages/catalog-translations
+    }
 }

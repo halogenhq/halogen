@@ -75,7 +75,7 @@ func TestARelatedCheckboxListOffersTheRecordsOptionsAndKeepsTheSaveToThem(t *tes
 		return client.ActingAs(&staff).PatchJSON("/admin/products/"+product.Slug, map[string]any{"name": name, "tag_slugs": slugs})
 	}
 
-	if got := options(&staff); len(got.OptionGroups) != 1 || !slices.Equal(got.DisabledOptions, []string{"sale"}) {
+	if got := options(&staff); len(got.Options) != 2 || !slices.Equal(got.DisabledOptions, []string{"sale"}) {
 		t.Errorf("the staff member is offered %+v", got)
 	}
 	if got := options(&owner); len(got.DisabledOptions) != 0 {

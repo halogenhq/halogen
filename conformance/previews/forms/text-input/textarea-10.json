@@ -1,0 +1,35 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "Textarea",
+                "name": "summary",
+                "label": "Summary",
+                "required": false
+            },
+            {
+                "component": "Textarea",
+                "name": "search_snippet",
+                "label": "Search snippet",
+                "required": false,
+                "deriveFrom": {
+                    "field": "summary",
+                    "using": "trim"
+                }
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "summary": "    Wireless headphones with a folding case.  ",
+        "search_snippet": "Wireless headphones with a folding case."
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

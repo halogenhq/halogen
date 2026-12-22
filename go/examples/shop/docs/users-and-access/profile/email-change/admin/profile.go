@@ -1,7 +1,6 @@
 package admin
 
 //#region users-and-access/profile/2
-//#region users-and-access/profile/email-change-3
 import (
 	"context"
 
@@ -33,8 +32,8 @@ func ProfilePage() *halogen.Page[Profile, models.User] {
 			return form.New(
 				form.NewTextInput(&p.Name).Required().MaxLength(255),
 				form.NewTextInput(&p.Email).Email().Required().MaxLength(255),
-				form.NewTextInput(&p.CurrentPassword).Password().CurrentPassword().
-					Hint("Required to change your email address."),
+				form.NewTextInput(&p.CurrentPassword).Label("Current password").Password().CurrentPassword().
+					Hint("Needed to change your email address."),
 			)
 		}).
 		MountFunc(func(_ context.Context, user *models.User) (*Profile, error) {
@@ -69,5 +68,4 @@ func saveProfile(ctx context.Context, user *models.User, profile Profile) (*halo
 	return halogen.NewNotification("Profile saved.").Status(schema.StatusSuccess), nil
 }
 
-//#endregion users-and-access/profile/email-change-3
 //#endregion users-and-access/profile/2

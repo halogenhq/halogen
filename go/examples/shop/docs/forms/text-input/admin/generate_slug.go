@@ -13,7 +13,8 @@ import (
 // the name again, in the browser.
 func GeneratedSlugForm(p *models.Product) *form.Form {
 	return form.New(
-		form.NewTextInput(&p.Slug).SuffixAction(
+		form.NewTextInput(&p.Name).Required(),
+		form.NewTextInput(&p.Slug).Required().SuffixAction(
 			action.NewSetClientAction("Generate from name", &p.Slug, &p.Name, schema.DeriveTransformSlug).
 				Icon(schema.IconWandSparkles),
 		),

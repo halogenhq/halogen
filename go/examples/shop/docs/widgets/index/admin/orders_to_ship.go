@@ -1,0 +1,53 @@
+// Package admin holds the orders that wait to leave the warehouse, and how
+// widgets load and refresh, of docs/widgets/index.md.
+package admin
+
+//#region widgets/index/write-a-widget-2
+import (
+	"context"
+
+	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/widgets"
+
+	"shop/models"
+)
+
+// OrdersToShip is the orders that wait to leave the warehouse, each figure a
+// link to its tab of the list.
+type OrdersToShip struct{}
+
+func (OrdersToShip) Heading(context.Context, *widgets.Context[models.User, struct{}]) string {
+	return "To ship"
+}
+
+func (OrdersToShip) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.StatsOverview, error) {
+	orders := Orders()
+	figure := func(status models.OrderStatus, label string, icon schema.Icon, tab string) (*widgets.Stat, error) {
+		stat, err := widgets.NewStatAggregate(c.Scope(model.Query[models.Order]()).WhereEq("status", status)).
+			Label(label).
+			Count(ctx)
+		if err != nil {
+			return nil, err
+		}
+		url, err := widgets.NewListURL(orders).Tab(tab).URL(ctx)
+		if err != nil {
+			return nil, err
+		}
+
+		return stat.Icon(icon).URL(url), nil
+	}
+	pending, err := figure(models.OrderStatusPending, "Pending", schema.IconClock, "pending")
+	if err != nil {
+		return nil, err
+	}
+	processing, err := figure(models.OrderStatusProcessing, "Processing", schema.IconPackage, "processing")
+	if err != nil {
+		return nil, err
+	}
+
+	return widgets.NewStatsOverview(pending, processing), nil
+}
+
+//#endregion widgets/index/write-a-widget-2

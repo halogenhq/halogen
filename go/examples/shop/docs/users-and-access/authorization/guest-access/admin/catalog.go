@@ -1,4 +1,4 @@
-// Package admin holds the samples for docs/users-and-access/authorization.md.
+// Package admin holds the samples for docs/users/authorization.md.
 package admin
 
 //#region users-and-access/authorization/guest-access-1
@@ -11,7 +11,6 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
@@ -68,14 +67,6 @@ func Catalog() *halogen.Resource[models.Product, models.User] {
 				table.NewTextColumn(&p.Price).Money("USD").Sortable(),
 			)
 		})
-}
-
-// Panel opens the catalog to guests.
-func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel).
-		Renderer(react.New()).
-		GuestAccess().
-		Resources(Catalog())
 }
 
 //#endregion users-and-access/authorization/guest-access-1

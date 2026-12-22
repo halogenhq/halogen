@@ -1,46 +1,31 @@
-// Package admin holds the examples for "Lay out filters".
+// Package admin holds the layout samples of the page "Filters"
+// (docs/tables/filters.md).
 package admin
 
-//#region tables/filters/filter-layout-1
 import (
-	"context"
-
-	"go.laravel.com/model"
-
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
 )
 
-// ProductsTable puts the status and category in a popover.
-func ProductsTable(p *models.Product) *table.Table {
-	return table.New(table.NewTextColumn(&p.Name).Searchable()).
-		Filters(
-			table.NewSelectFilter(&p.Status).EnumOptions(models.ProductStatuses...),
-			table.NewRelationshipSelectFilter(&p.Category, "name").Label("Category"),
-		).FiltersLayout(schema.FiltersLayoutDropdown)
-}
-
-//#endregion tables/filters/filter-layout-1
-
 //#region tables/filters/filter-layout-6
 
-// Inventory separates the stock check from the catalog filters.
+// Inventory gathers the store page's filters in a section.
 func Inventory(p *models.Product) *table.Table {
-	return ProductsTable(p).Filters(
+	return table.New(table.NewTextColumn(&p.Name)).Filters(
+		table.NewSelectFilter(&p.Status).EnumOptions(models.ProductStatuses...),
 		table.NewTernaryFilter(&p.Featured),
-		table.NewQueryFilter("low_stock").Label("Low stock").Toggle().
-			QueryFunc(func(_ context.Context, q *model.Builder[models.Product], _ *models.User) *model.Builder[models.Product] {
-				return q.WhereLt("stock", 10)
-			}),
-	).FiltersLayout(schema.FiltersLayoutModal).
-		FiltersFormWidth(schema.Width2XL).
-		FiltersFormSchema(
-			table.NewFiltersGrid(3).Filters("status", "category", "featured"),
-			table.NewFiltersSection("Inventory").Description("Reordered below 10 units.").
-				Collapsible().Filters("low_stock"),
-		)
+		table.NewTernaryFilter(&p.SalePrice).Label("On sale"),
+		table.NewTernaryFilter(&p.Manual).Label("Has a manual"),
+	).FiltersLayout(schema.FiltersLayoutModal).FiltersFormSchema(
+		table.NewFiltersGrid(2).Filters("status", "featured"),
+		table.NewFiltersSection("Store page").
+			Description("What customers see beside the photos.").
+			Columns(2).
+			Collapsible().
+			Filters("sale_price", "manual"),
+	)
 }
 
 //#endregion tables/filters/filter-layout-6

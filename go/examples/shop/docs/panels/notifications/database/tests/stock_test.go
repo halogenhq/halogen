@@ -29,7 +29,7 @@ func TestTheAdminsHearOfASoldOutProduct(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := stock.TellSoldOut(client.Context(), &product); err != nil {
+	if err := stock.TellAdmins(client.Context(), &product); err != nil {
 		t.Fatal(err)
 	}
 

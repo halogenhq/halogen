@@ -378,7 +378,7 @@ jobs:
       - run: cp .env.example .env && cargo run -- key:generate
       - run: cargo run -- halogen:install
       - run: cargo run -- make:halogen-resource User --generate
-      # Set up email verification for `halogen:install --ai` as in docs/users-and-access/registration.md#email-verification.
+      # Set up email verification for `halogen:install --ai` as in docs/users/registration.md#email-verification.
       - run: |
           sed -i -e 's/^use laravel::auth::{Authenticatable, /&MustVerifyEmail, /' -e 's/^#\[derive(Authenticatable)\]$/#[derive(Authenticatable, MustVerifyEmail)]/' src/models/user.rs
           grep 'derive(Authenticatable, MustVerifyEmail)' src/models/user.rs
@@ -420,7 +420,7 @@ jobs:
           sed -i 's/^        \.dashboard::<dashboard::AdminDashboard>()$/&\n        .database_notifications::<crate::models::DatabaseNotification>()/' src/admin/mod.rs
           grep database_notifications src/admin/mod.rs
       - run: cargo clippy --all-targets -- -D warnings
-      # The first run writes the snapshot for review. The second checks it, as in docs/getting-started/tutorial.md#quickstart.
+      # The first run writes the snapshot for review. The second checks it, as in docs/getting-started/quickstart.md.
       - run: cargo test || test -s tests/snapshots/users.user.json
       - run: cargo test
 

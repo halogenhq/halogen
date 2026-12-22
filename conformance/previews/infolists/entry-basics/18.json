@@ -1,0 +1,44 @@
+{
+    "infolist": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "Section",
+                "heading": "Purchasing",
+                "children": [
+                    {
+                        "component": "TextEntry",
+                        "numeric": {
+                            "currency": "USD"
+                        },
+                        "name": "cost",
+                        "label": "Cost"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "numeric": {
+                            "currency": "USD"
+                        },
+                        "name": "margin",
+                        "label": "Margin"
+                    }
+                ]
+            }
+        ]
+    },
+    "record": {
+        "id": 1,
+        "slug": "aria-wireless-headphones",
+        "name": "Aria Wireless Headphones",
+        "sku": "AUD-1001",
+        "price": "249.00",
+        "stock": 25,
+        "status": "active",
+        "featured": true,
+        "cost": "118.50",
+        "margin": "130.50"
+    }
+}

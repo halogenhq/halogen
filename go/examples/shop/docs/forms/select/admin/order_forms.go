@@ -127,12 +127,3 @@ func TruckBeforeStatusForm(o *models.Order) *form.Form {
 }
 
 //#endregion forms/select/23
-
-//#region forms/select/24
-
-// TruckAfterStatusForm draws a truck after the status.
-func TruckAfterStatusForm(o *models.Order) *form.Form {
-	return form.New(form.NewSelect(&o.Status).EnumOptions(models.OrderStatuses...).SuffixIcon(schema.IconTruck))
-}
-
-//#endregion forms/select/24

@@ -1,5 +1,5 @@
 // Package admin holds the orders whose results show their customer and total,
-// of the page "Global search" (docs/resources/global-search.md).
+// of the page "Global Search" (docs/resources/global-search.md).
 package admin
 
 import (

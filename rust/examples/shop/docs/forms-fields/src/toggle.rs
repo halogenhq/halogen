@@ -3,49 +3,14 @@
 pub mod checkbox;
 
 pub mod usage {
-    //#region forms/toggle/1
-    use halogen::form::{Derive, Form, Select, TextInput, Toggle};
-    use halogen::table::{Table, TextColumn};
-
-    use crate::models::{Category, Product, ProductPolicy};
-
-    #[halogen::resource(
-        model = Product,
-        policy = ProductPolicy,
-        record_title_attribute = Product::name
-    )]
-    impl halogen::ResourceHooks for ProductResource {
-        fn form(form: Form<Product>) -> Form<Product> {
-            form.components((
-                TextInput::new(Product::name).required().max_length(255),
-                TextInput::new(Product::slug)
-                    .derive_from(Product::name, Derive::Slug)
-                    .required()
-                    .unique(),
-                TextInput::new(Product::sku)
-                    .label("SKU")
-                    .required()
-                    .max_length(32)
-                    .unique(),
-                TextInput::new(Product::price)
-                    .prefix("$")
-                    .required()
-                    .min_value(0.0),
-                Select::tree(Product::category_id, Category::name, Category::parent_id)
-                    .required(),
-                Toggle::new(Product::featured)
-                    .helper_text("Shown on the store's home page."),
-            ))
-        }
-
-        fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name).searchable(),))
-        }
-    }
-    //#endregion forms/toggle/1
-
-    pub fn form(form: halogen::form::Form<Product>) -> halogen::form::Form<Product> {
-        <ProductResource as halogen::ResourceHooks>::form(form)
+    use crate::models::Product;
+    use halogen::form::{Form, Toggle};
+    pub fn form(form: Form<Product>) -> Form<Product> {
+        form.components((
+            //#region forms/toggle/1
+            Toggle::new(Product::featured).helper_text("Shown on the store's home page."),
+            //#endregion forms/toggle/1
+        ))
     }
 }
 
@@ -64,7 +29,7 @@ pub mod default {
 pub mod default_2 {
     use crate::models::{Product, User};
     use halogen::form::{Form, Toggle};
-    fn form(form: Form<Product>) -> Form<Product> {
+    pub fn form(form: Form<Product>) -> Form<Product> {
         form.components((
             //#region forms/toggle/4
             // An admin's new product goes on the home page unless they say otherwise.
@@ -105,13 +70,39 @@ pub mod off_color {
 }
 
 pub mod without_inline {
-    //#region forms/toggle/7
-    use halogen::form::*;
-
     use crate::models::Product;
-
+    use halogen::form::{Form, Toggle};
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((Toggle::new(Product::featured).without_inline(),))
+        form.components((
+            //#region forms/toggle/7
+            Toggle::new(Product::featured).without_inline(),
+            //#endregion forms/toggle/7
+        ))
     }
-    //#endregion forms/toggle/7
+}
+
+pub mod accepted {
+    use crate::models::Order;
+    use halogen::form::{Form, Toggle};
+    pub fn form(form: Form<Order>) -> Form<Order> {
+        form.components((
+            //#region forms/toggle/accepted
+            // The gift desk wraps every order that it takes.
+            Toggle::new(Order::gift_wrap).accepted(),
+            //#endregion forms/toggle/accepted
+        ))
+    }
+}
+
+pub mod declined {
+    use crate::models::Product;
+    use halogen::form::{Form, Toggle};
+    pub fn form(form: Form<Product>) -> Form<Product> {
+        form.components((
+            //#region forms/toggle/declined
+            // A product goes on the home page once its photos are in.
+            Toggle::new(Product::featured).declined(),
+            //#endregion forms/toggle/declined
+        ))
+    }
 }

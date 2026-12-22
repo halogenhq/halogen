@@ -1,5 +1,5 @@
 // Package admin holds the samples of the page "Form actions"
-// (docs/forms/field-basics.md) that a panel's package holds.
+// (docs/forms/fields.md) that a panel's package holds.
 package admin
 
 import shop "shop/admin"

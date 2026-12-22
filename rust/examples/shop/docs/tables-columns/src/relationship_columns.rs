@@ -55,6 +55,77 @@ pub mod textcolumnrelationship {
     }
 }
 
+pub mod peek {
+    use crate::models::*;
+    use halogen::table::*;
+    pub fn table(table: Table<Order>) -> Table<Order> {
+        table.columns((
+            //#region tables/relationship-columns/peek
+            TextColumn::relationship(Order::customer, Customer::name)
+                .label("Customer")
+                .peek(),
+            //#endregion tables/relationship-columns/peek
+        ))
+    }
+}
+
+pub mod peek_with {
+    use crate::models::*;
+    use halogen::table::*;
+    pub fn table(table: Table<Order>) -> Table<Order> {
+        table.columns((
+            //#region tables/relationship-columns/peek-with
+            TextColumn::relationship(Order::customer, Customer::name)
+                .label("Customer")
+                .peek_with(|customer| {
+                    customer
+                        .entry(Customer::email)
+                        .entry(Customer::phone)
+                        .entry(Customer::country)
+                }),
+            //#endregion tables/relationship-columns/peek-with
+        ))
+    }
+}
+
+pub mod related_list {
+    use halogen::form::Form;
+    use halogen::table::*;
+
+    use crate::models::*;
+
+    #[halogen::resource(model = Customer, policy = CustomerPolicy)]
+    impl halogen::ResourceHooks for CustomerResource {
+        fn form(form: Form<Customer>) -> Form<Customer> {
+            form
+        }
+
+        fn table(table: Table<Customer>) -> Table<Customer> {
+            table.columns((
+                TextColumn::new(Customer::name),
+                //#region tables/relationship-columns/list
+                TextColumn::relationship(Customer::orders, Order::number)
+                    .label("Orders")
+                    .limit_list(2),
+                //#endregion tables/relationship-columns/list
+            ))
+        }
+    }
+}
+
+pub mod join_row {
+    use crate::models::{ProductTag, Tag};
+    use halogen::table::*;
+    fn table(table: Table<Tag>) -> Table<Tag> {
+        table.columns((
+            //#region tables/relationship-columns/join-row
+            TextColumn::new(Tag::name),
+            TextColumn::join_row(ProductTag::curated).label("Chosen by the team"),
+            //#endregion tables/relationship-columns/join-row
+        ))
+    }
+}
+
 pub mod textcolumncount {
     use halogen::form::Form;
     use halogen::table::*;
@@ -152,7 +223,7 @@ pub mod textcolumnavg {
 pub mod textcolumncomputed {
     use crate::models::*;
     use halogen::table::*;
-    fn table(table: Table<Customer>) -> Table<Customer> {
+    pub fn table(table: Table<Customer>) -> Table<Customer> {
         table.columns((
             //#region tables/relationship-columns/7
             TextColumn::computed("contact", |customer: &Customer| {
@@ -175,7 +246,7 @@ pub mod lazy {
 
     use crate::models::Order;
 
-    fn table(table: Table<Order>) -> Table<Order> {
+    pub fn table(table: Table<Order>) -> Table<Order> {
         table.columns((
             TextColumn::new(Order::number),
             TextColumn::computed("fraud_risk", fraud_risk)
@@ -195,6 +266,24 @@ pub mod lazy {
     //#endregion tables/relationship-columns/8
 }
 
+pub mod related {
+    //#region tables/relationship-columns/related
+    use halogen::table::{Table, TextColumn};
+
+    use crate::admin::plugins::ReorderPoints;
+    use crate::models::Product;
+
+    pub fn table(table: Table<Product>) -> Table<Product> {
+        table.columns((
+            TextColumn::new(Product::name),
+            TextColumn::related("reorder_below", ReorderPoints)
+                .label("Reorder below")
+                .placeholder("Default"),
+        ))
+    }
+    //#endregion tables/relationship-columns/related
+}
+
 pub mod loaded {
     //#region tables/relationship-columns/10
     use std::collections::HashMap;
@@ -204,7 +293,7 @@ pub mod loaded {
 
     use crate::models::Order;
 
-    fn table(table: Table<Order>) -> Table<Order> {
+    pub fn table(table: Table<Order>) -> Table<Order> {
         table.columns((
             TextColumn::new(Order::number),
             TextColumn::loaded(

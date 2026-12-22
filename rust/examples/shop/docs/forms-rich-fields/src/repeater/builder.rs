@@ -1,76 +1,41 @@
-//! The samples of docs/forms/repeater.md.
+//! The samples of docs/forms/builder.md.
 
 pub mod usage {
     //#region forms/repeater/builder-1
-    use halogen::Icon;
-    use halogen::form::{
-        Builder, FileUpload, Form, MarkdownEditor, Select, TextInput, Textarea,
-    };
-    use halogen::table::{Table, TextColumn};
+    use halogen::form::*;
 
     use crate::models::{
-        BannerBlock, Category, CategoryPolicy, PageBlock, Product, ProductBlock,
-        TextBlock,
+        BannerBlock, Category, PageBlock, Product, ProductBlock, TextBlock,
     };
 
-    #[halogen::resource(
-        model = Category,
-        policy = CategoryPolicy,
-        record_title_attribute = Category::name
-    )]
-    impl halogen::ResourceHooks for CategoryResource {
-        fn form(form: Form<Category>) -> Form<Category> {
-            form.components((
-                TextInput::new(Category::name).required().max_length(255),
-                TextInput::new(Category::slug).required().unique(),
-                Builder::new(Category::page)
-                    // A page opens with one banner at most.
-                    .block(PageBlock::banner.icon(Icon::Image).max_items(1), |banner| {
-                        banner.components((
-                            TextInput::new(BannerBlock::heading)
-                                .required()
-                                .max_length(80),
-                            Textarea::new(BannerBlock::subheading)
-                                .rows(2)
-                                .max_length(200),
-                            FileUpload::new(BannerBlock::image)
-                                .image()
-                                .disk("public")
-                                .directory("categories"),
-                        ))
-                    })
-                    .block(PageBlock::text.icon(Icon::Type), |text| {
-                        text.components((MarkdownEditor::new(TextBlock::content)
-                            .hidden_label()
-                            .required(),))
-                    })
-                    .block(PageBlock::product.icon(Icon::Package), |card| {
-                        card.components((
-                            Select::relationship(ProductBlock::product_id, Product::name)
-                                .label("Product")
-                                .searchable()
-                                .required(),
-                            TextInput::new(ProductBlock::note).max_length(80),
-                        ))
-                    })
-                    .block_icons()
-                    .add_action_label("Add a block")
-                    .add_between()
-                    .max_items(20)
-                    .collapsible()
-                    .column_span_full(),
-            ))
-        }
+    pub fn form(form: Form<Category>) -> Form<Category> {
+        form.components((Builder::new(Category::page)
+            .block(PageBlock::banner, banner_fields)
+            .block(PageBlock::text, text_fields)
+            .block(PageBlock::product, product_fields),))
+    }
 
-        fn table(table: Table<Category>) -> Table<Category> {
-            table.columns((TextColumn::new(Category::name).searchable(),))
-        }
+    pub fn banner_fields(banner: Form<BannerBlock>) -> Form<BannerBlock> {
+        banner.components((
+            TextInput::new(BannerBlock::heading).required(),
+            TextInput::new(BannerBlock::subheading),
+            FileUpload::new(BannerBlock::image).image().disk("public"),
+        ))
+    }
+
+    pub fn text_fields(text: Form<TextBlock>) -> Form<TextBlock> {
+        text.components((MarkdownEditor::new(TextBlock::content).required(),))
+    }
+
+    pub fn product_fields(product: Form<ProductBlock>) -> Form<ProductBlock> {
+        product.components((
+            Select::relationship(ProductBlock::product_id, Product::name)
+                .label("Product")
+                .required(),
+            TextInput::new(ProductBlock::note),
+        ))
     }
     //#endregion forms/repeater/builder-1
-
-    pub fn form(form: halogen::form::Form<Category>) -> halogen::form::Form<Category> {
-        <CategoryResource as halogen::ResourceHooks>::form(form)
-    }
 }
 
 pub mod usage_2 {
@@ -110,31 +75,177 @@ pub mod usage_2 {
     //#endregion forms/repeater/builder-2
 }
 
-pub mod block_picker_width {
-    //#region forms/repeater/builder-5
+/// The options of a builder, over the fields of the blocks above.
+pub mod options {
+    use halogen::Icon;
     use halogen::form::*;
+    use halogen::schema::Alignment;
 
-    use crate::models::{
-        BannerBlock, Category, PageBlock, Product, ProductBlock, TextBlock,
-    };
+    use super::usage::{banner_fields, product_fields, text_fields};
+    use crate::models::{Category, PageBlock};
 
-    fn form(form: Form<Category>) -> Form<Category> {
-        form.components((Builder::new(Category::page)
-            .block(PageBlock::banner, |banner| {
-                banner.components((TextInput::new(BannerBlock::heading).required(),))
-            })
-            .block(PageBlock::text, |text| {
-                text.components((MarkdownEditor::new(TextBlock::content).required(),))
-            })
-            .block(PageBlock::product, |product| {
-                product.components((Select::relationship(
-                    ProductBlock::product_id,
-                    Product::name,
-                ),))
-            })
-            .add_action_label("Add a block")
-            .block_picker_columns(2)
-            .block_picker_width(Width::Large),))
+    pub fn columns(form: Form<Category>) -> Form<Category> {
+        form.components((
+            //#region forms/repeater/builder-columns
+            Builder::new(Category::page)
+                .block(PageBlock::text, text_fields)
+                .block(PageBlock::product, |product| {
+                    product_fields(product).columns(2)
+                }),
+            //#endregion forms/repeater/builder-columns
+        ))
     }
-    //#endregion forms/repeater/builder-5
+
+    pub fn labels(form: Form<Category>) -> Form<Category> {
+        form.components((
+            //#region forms/repeater/builder-labels
+            Builder::new(Category::page)
+                .block(PageBlock::banner.icon(Icon::Image), banner_fields)
+                .block(PageBlock::text.icon(Icon::Type), text_fields)
+                .block(
+                    PageBlock::product
+                        .label("Featured product")
+                        .icon(Icon::Package),
+                    product_fields,
+                )
+                .block_icons(),
+            //#endregion forms/repeater/builder-labels
+        ))
+    }
+
+    pub fn without_block_numbers(form: Form<Category>) -> Form<Category> {
+        form.components((
+            //#region forms/repeater/builder-numbers
+            Builder::new(Category::page)
+                .block(PageBlock::text, text_fields)
+                .block(
+                    PageBlock::product.label("Product that the team recommends"),
+                    product_fields,
+                )
+                .without_block_numbers()
+                .without_block_label_truncation(),
+            //#endregion forms/repeater/builder-numbers
+        ))
+    }
+
+    pub fn previews(form: Form<Category>) -> Form<Category> {
+        form.components((
+            //#region forms/repeater/builder-previews
+            Builder::new(Category::page)
+                .block(PageBlock::text, text_fields)
+                .block(PageBlock::product, product_fields)
+                .block_previews(),
+            //#endregion forms/repeater/builder-previews
+        ))
+    }
+
+    pub fn picker(form: Form<Category>) -> Form<Category> {
+        form.components((
+            //#region forms/repeater/builder-5
+            Builder::new(Category::page)
+                .block(PageBlock::banner.icon(Icon::Image), banner_fields)
+                .block(PageBlock::text.icon(Icon::Type), text_fields)
+                .block(PageBlock::product.icon(Icon::Package), product_fields)
+                .block_picker_columns(2)
+                .block_picker_width(Width::Large),
+            //#endregion forms/repeater/builder-5
+        ))
+    }
+
+    pub fn groups(form: Form<Category>) -> Form<Category> {
+        form.components((
+            //#region forms/repeater/builder-groups
+            Builder::new(Category::page)
+                .block(PageBlock::banner.group("Content"), banner_fields)
+                .block(PageBlock::text.group("Content"), text_fields)
+                .block(PageBlock::product.group("Catalog"), product_fields),
+            //#endregion forms/repeater/builder-groups
+        ))
+    }
+
+    pub fn searchable(form: Form<Category>) -> Form<Category> {
+        form.components((
+            //#region forms/repeater/builder-searchable
+            Builder::new(Category::page)
+                .block(PageBlock::banner, banner_fields)
+                .block(PageBlock::text, text_fields)
+                .block(PageBlock::product, product_fields)
+                .searchable(),
+            //#endregion forms/repeater/builder-searchable
+        ))
+    }
+
+    pub fn counts(form: Form<Category>) -> Form<Category> {
+        form.components((
+            //#region forms/repeater/builder-counts
+            Builder::new(Category::page)
+                .block(PageBlock::banner.max_items(1), banner_fields)
+                .block(PageBlock::text, text_fields)
+                .block(PageBlock::product, product_fields)
+                .min_items(1)
+                .max_items(20),
+            //#endregion forms/repeater/builder-counts
+        ))
+    }
+
+    pub fn processing(form: Form<Category>) -> Form<Category> {
+        form.components((
+            //#region forms/repeater/builder-processing
+            Builder::new(Category::page)
+                .block(PageBlock::text, text_fields)
+                .block(PageBlock::product, product_fields)
+                .max_items_for_processing(1_000),
+            //#endregion forms/repeater/builder-processing
+        ))
+    }
+
+    pub fn adding(form: Form<Category>) -> Form<Category> {
+        form.components((
+            //#region forms/repeater/builder-adding
+            Builder::new(Category::page)
+                .block(PageBlock::text, text_fields)
+                .block(PageBlock::product, product_fields)
+                .add_action_label("Add a block")
+                .add_action_alignment(Alignment::Center)
+                .add_between(),
+            //#endregion forms/repeater/builder-adding
+        ))
+    }
+
+    pub fn item_actions(form: Form<Category>) -> Form<Category> {
+        form.components((
+            //#region forms/repeater/builder-actions
+            Builder::new(Category::page)
+                .block(PageBlock::text, text_fields)
+                .block(PageBlock::product, product_fields)
+                .cloneable()
+                .reorderable_with_buttons()
+                .requires_delete_confirmation(),
+            //#endregion forms/repeater/builder-actions
+        ))
+    }
+
+    pub fn collapsed(form: Form<Category>) -> Form<Category> {
+        form.components((
+            //#region forms/repeater/builder-collapsed
+            Builder::new(Category::page)
+                .block(PageBlock::text, text_fields)
+                .block(PageBlock::product, product_fields)
+                .collapsed(),
+            //#endregion forms/repeater/builder-collapsed
+        ))
+    }
+
+    pub fn fixed(form: Form<Category>) -> Form<Category> {
+        form.components((
+            //#region forms/repeater/builder-fixed
+            Builder::new(Category::page)
+                .block(PageBlock::text, text_fields)
+                .block(PageBlock::product, product_fields)
+                .without_adding()
+                .without_deleting()
+                .without_reordering(),
+            //#endregion forms/repeater/builder-fixed
+        ))
+    }
 }

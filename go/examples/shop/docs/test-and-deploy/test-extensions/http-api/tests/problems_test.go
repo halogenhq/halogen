@@ -34,11 +34,15 @@ func TestAScriptWritesOverTheVersionThatItReadAlone(t *testing.T) {
 	read.Patch("orders", "87263", map[string]any{"notes": "Leave at the door"}).AssertOK()
 	halogentest.AssertPreconditionFailed(t,
 		read.Patch("orders", "87263", map[string]any{"notes": "Call first"}))
-	//#endregion test-and-deploy/test-extensions/http-api-2
 
-	if notes := client.Find[models.Order](order.ID).Notes; notes == nil || *notes != "Leave at the door" {
-		t.Errorf("the order's notes are %v", notes)
+	stored := client.Find[models.Order](order.ID)
+	if stored.Notes == nil || *stored.Notes != "Leave at the door" {
+		t.Errorf("the order's notes are %v", stored.Notes)
 	}
+	if stored.ShippingCountry != order.ShippingCountry {
+		t.Errorf("the order ships to %s", stored.ShippingCountry)
+	}
+	//#endregion test-and-deploy/test-extensions/http-api-2
 }
 
 func TestTheWarehouseShipsTheProcessingOrdersButOne(t *testing.T) {
@@ -48,12 +52,16 @@ func TestTheWarehouseShipsTheProcessingOrdersButOne(t *testing.T) {
 	for _, number := range []string{"87270", "87271"} {
 		processing[number] = client.Create(factories.Order, func(o *models.Order) { o.Number, o.Status = number, models.OrderStatusProcessing })
 	}
-	api := halogentest.NewAPI(t, client, "admin", "/admin/api", &staff).Scopes(ai.ScopeRead, ai.ScopeActions)
 
 	//#region test-and-deploy/test-extensions/http-api-3
-	response := api.Action[admin.MarkSelectedAsShipped](map[string]any{
+	selection := map[string]any{
 		"selection": map[string]any{"all": true, "read": "processing", "search": "8727", "except": []string{"87270"}},
-	}).AssertOK()
+	}
+	reader := halogentest.NewAPI(t, client, "admin", "/admin/api", &staff)
+	halogentest.AssertProblemStatus(t, reader.Action[admin.MarkSelectedAsShipped](selection), http.StatusForbidden)
+
+	api := halogentest.NewAPI(t, client, "admin", "/admin/api", &staff).Scopes(ai.ScopeRead, ai.ScopeActions)
+	response := api.Action[admin.MarkSelectedAsShipped](selection).AssertOK()
 	shipped := response.JSON[struct {
 		Records []struct {
 			Key     string `json:"key"`
@@ -65,12 +73,7 @@ func TestTheWarehouseShipsTheProcessingOrdersButOne(t *testing.T) {
 	}
 	//#endregion test-and-deploy/test-extensions/http-api-3
 
-	// The order left out stays, and a token without the actions scope runs nothing.
 	if status := client.Find[models.Order](processing["87270"].ID).Status; status != models.OrderStatusProcessing {
 		t.Errorf("the order left out is %s", status)
 	}
-	unscoped := halogentest.NewAPI(t, client, "admin", "/admin/api", &staff).Action[admin.MarkSelectedAsShipped](map[string]any{
-		"selection": map[string]any{"keys": []string{"87270"}},
-	})
-	halogentest.AssertProblemStatus(t, unscoped, http.StatusForbidden)
 }

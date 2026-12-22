@@ -10,6 +10,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/table"
 
 	"shop/admin"
 	"shop/database/factories"
@@ -20,9 +21,19 @@ import (
 )
 
 func TestStaffCanEditAnOrderButCannotDeleteItOrChangeAPhoneNumber(t *testing.T) {
+	customers := halogen.For[models.User]().NewResource[models.Customer]().
+		Policy(admin.Policy[models.Customer]{
+			ViewAny: policies.ViewAnyCustomers,
+			Create:  policies.CreateCustomer,
+			Update:  policies.UpdateCustomer,
+			Delete:  policies.DeleteCustomer,
+		}).
+		RecordTitleAttribute(func(c *models.Customer) *string { return &c.Name }).
+		Form(authorization.ContactForm).
+		Table(func(c *models.Customer) *table.Table { return table.New(table.NewTextColumn(&c.Name)) })
 	panel := admin.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
 		DatabaseNotifications(admin.Notifications).
-		Resources(admin.Orders().Policy(authorization.OrderPolicy()), admin.Customers().Form(authorization.ContactForm),
+		Resources(admin.Orders().Policy(authorization.OrderPolicy()), customers,
 			admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags())
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		options.Packages = []laravel.Package{panel}

@@ -9,18 +9,14 @@ import (
 	"shop/policies"
 )
 
-//#region infolists/icon-entry/progress-entry-1
-
-// StockInfolist shows a product's stock toward the 100 units that its shelf
-// holds.
+// StockInfolist shows the stock toward the 100 units that a shelf holds.
 func StockInfolist(p *models.Product) *entries.Infolist {
 	return entries.New(
-		entries.NewTextEntry(&p.Name),
+		//#region infolists/icon-entry/progress-entry-1
 		entries.NewProgressEntry(&p.Stock).MaxValue(100),
+		//#endregion infolists/icon-entry/progress-entry-1
 	)
 }
-
-//#endregion infolists/icon-entry/progress-entry-1
 
 // CostInfolist shows how much of a product's price its cost takes, to the
 // users who may see a cost.
@@ -78,5 +74,17 @@ func SpentInfolist(c *models.Customer) *entries.Infolist {
 		//#region infolists/icon-entry/progress-entry-7
 		entries.NewSumProgressEntry(&c.Orders, "total").Label("Spent").MaxValue(1_000),
 		//#endregion infolists/icon-entry/progress-entry-7
+	)
+}
+
+// MarginWarningInfolist warns as the cost nears the price.
+func MarginWarningInfolist(p *models.Product) *entries.Infolist {
+	return entries.New(
+		//#region infolists/color-and-progress-entries/lower-is-better
+		entries.NewProgressEntry(&p.Cost).
+			Max(&p.Price).
+			LowerIsBetter().
+			VisibleFor(policies.ViewProductCost),
+		//#endregion infolists/color-and-progress-entries/lower-is-better
 	)
 }

@@ -1,4 +1,4 @@
-// Package policies holds the samples for docs/users-and-access/index.md.
+// Package policies holds the samples for docs/users/index.md.
 package policies
 
 //#region users-and-access/index/panel-access-3

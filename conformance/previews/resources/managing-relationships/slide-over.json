@@ -1,0 +1,151 @@
+{
+  "resource": {
+    "v": 1,
+    "slug": "orders",
+    "modelLabel": "order",
+    "pluralModelLabel": "orders",
+    "navigationLabel": "Orders",
+    "recordRouteKeyName": "number",
+    "form": {
+      "columns": {
+        "default": 1,
+        "md": 2
+      },
+      "components": [
+        {
+          "component": "TextInput",
+          "name": "number",
+          "label": "Number",
+          "required": true,
+          "maxLength": 20
+        },
+        {
+          "component": "TextInput",
+          "name": "total",
+          "label": "Total",
+          "required": true,
+          "prefix": "$",
+          "inputMode": "decimal"
+        },
+        {
+          "component": "TextInput",
+          "name": "shipping_country",
+          "label": "Shipping country",
+          "required": true
+        },
+        {
+          "component": "DateTimePicker",
+          "name": "placed_at",
+          "label": "Placed at",
+          "required": true,
+          "inputWidth": "10rem"
+        }
+      ]
+    },
+    "table": {
+      "columns": [
+        {
+          "component": "TextColumn",
+          "name": "number",
+          "label": "Number",
+          "sortable": false,
+          "searchable": false,
+          "toggleable": false,
+          "prefix": "#",
+          "card": "title"
+        },
+        {
+          "component": "TextColumn",
+          "name": "total",
+          "label": "Total",
+          "sortable": false,
+          "searchable": false,
+          "toggleable": false,
+          "numeric": {
+            "currency": "USD"
+          },
+          "alignment": "end",
+          "card": "meta"
+        }
+      ],
+      "filters": [],
+      "recordActions": [
+        {
+          "name": "edit",
+          "label": "Edit",
+          "icon": "pencil",
+          "requiresConfirmation": false
+        },
+        {
+          "name": "delete",
+          "label": "Delete",
+          "icon": "trash",
+          "color": "danger",
+          "requiresConfirmation": true,
+          "modalWidth": "md"
+        }
+      ],
+      "toolbarActions": [],
+      "headerActions": [
+        {
+          "name": "create",
+          "label": "New order",
+          "icon": "plus",
+          "requiresConfirmation": false,
+          "slideOver": true,
+          "modalWidth": "lg"
+        }
+      ],
+      "createAnother": true,
+      "paginationPageOptions": [
+        10,
+        25,
+        50,
+        100
+      ],
+      "defaultPaginationPageOption": 10,
+      "maxSelectableRecords": 1000,
+      "filtersLayout": "dropdown",
+      "filtersFormColumns": {
+        "default": 1,
+        "md": 2,
+        "2xl": 3,
+        "4xl": 4
+      },
+      "filtersFormWidth": "sm"
+    },
+    "formActionsAreSticky": true,
+    "recordTitleAttribute": "number"
+  },
+  "records": [
+    {
+      "id": 263,
+      "number": "10263",
+      "status": "shipped",
+      "total": "378.00",
+      "shipping_country": "United States",
+      "placed_at": "2026-11-14T09:30:00Z"
+    },
+    {
+      "id": 241,
+      "number": "10241",
+      "status": "delivered",
+      "total": "129.00",
+      "shipping_country": "United States",
+      "placed_at": "2026-10-02T16:45:00Z"
+    },
+    {
+      "id": 198,
+      "number": "10198",
+      "status": "delivered",
+      "total": "64.50",
+      "shipping_country": "United States",
+      "placed_at": "2026-08-19T11:20:00Z"
+    }
+  ],
+  "props": {
+    "press": [
+      "New order"
+    ]
+  }
+}

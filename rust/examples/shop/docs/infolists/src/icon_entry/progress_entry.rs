@@ -1,18 +1,15 @@
-//! The samples of docs/infolists/icon-entry.md.
+//! The samples of docs/infolists/color-and-progress-entries.md.
 
 pub mod usage {
-    //#region infolists/icon-entry/progress-entry-1
-    use halogen::entries::{Infolist, ProgressEntry, TextEntry};
-
-    use crate::models::Product;
-
+    use crate::models::*;
+    use halogen::entries::*;
     pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
         infolist.components((
-            TextEntry::new(Product::name),
+            //#region infolists/icon-entry/progress-entry-1
             ProgressEntry::new(Product::stock).max_value(100),
+            //#endregion infolists/icon-entry/progress-entry-1
         ))
     }
-    //#endregion infolists/icon-entry/progress-entry-1
 }
 
 pub mod max {
@@ -65,12 +62,29 @@ pub mod thresholds {
     }
 }
 
-pub mod aggregates {
+pub mod lower_is_better {
+    use halogen::entries::{Infolist, ProgressEntry};
+
+    use crate::models::{Product, ProductPolicy};
+
+    pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
+        infolist.components((
+            //#region infolists/color-and-progress-entries/lower-is-better
+            ProgressEntry::new(Product::cost)
+                .max(Product::price)
+                .lower_is_better()
+                .visible_for(ProductPolicy::view_cost),
+            //#endregion infolists/color-and-progress-entries/lower-is-better
+        ))
+    }
+}
+
+pub mod count {
     use halogen::entries::{Infolist, ProgressEntry};
     use halogen::form::Form;
     use halogen::table::Table;
 
-    use crate::models::{Customer, CustomerPolicy, Order};
+    use crate::models::{Customer, CustomerPolicy};
 
     #[halogen::resource(model = Customer, policy = CustomerPolicy)]
     impl halogen::ResourceHooks for CustomerResource {
@@ -81,6 +95,30 @@ pub mod aggregates {
                     .label("Loyalty")
                     .max_value(10),
                 //#endregion infolists/icon-entry/progress-entry-6
+            ))
+        }
+
+        fn form(form: Form<Customer>) -> Form<Customer> {
+            form
+        }
+
+        fn table(table: Table<Customer>) -> Table<Customer> {
+            table
+        }
+    }
+}
+
+pub mod sum {
+    use halogen::entries::{Infolist, ProgressEntry};
+    use halogen::form::Form;
+    use halogen::table::Table;
+
+    use crate::models::{Customer, CustomerPolicy, Order};
+
+    #[halogen::resource(model = Customer, policy = CustomerPolicy)]
+    impl halogen::ResourceHooks for CustomerResource {
+        fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
+            infolist.components((
                 //#region infolists/icon-entry/progress-entry-7
                 ProgressEntry::sum(Customer::orders, Order::total)
                     .label("Spent")

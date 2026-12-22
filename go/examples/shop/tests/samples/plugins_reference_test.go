@@ -19,6 +19,8 @@ import (
 	boot "shop/docs/extending/build-a-plugin/boot"
 	dashboard "shop/docs/extending/build-a-plugin/dashboard"
 	links "shop/docs/extending/build-a-plugin/links"
+	lists "shop/docs/extending/build-a-plugin/lists"
+	placement "shop/docs/extending/build-a-plugin/placement"
 	reading "shop/docs/extending/build-a-plugin/reading"
 	routes "shop/docs/extending/build-a-plugin/routes"
 	"shop/docs/extending/build-a-plugin/statuslink"
@@ -74,7 +76,9 @@ func TestTheExamplesBoot(t *testing.T) {
 	halogentest.AssertPanelBoots(t, panel().Plugins(&reading.CatalogLinks{Group: "Catalog"}))
 	halogentest.AssertPanelBoots(t, panel().Plugins(banner.New[models.User](), statuslink.New[models.User]()))
 	halogentest.AssertPanelBoots(t, shop.Panel().Plugins(supplier.SupplierCatalog{}))
+	halogentest.AssertPanelBoots(t, panel().Resources(shop.Tags()).Plugins(lists.StockAlerts{}))
 	halogentest.AssertPanelBoots(t, panel().Dashboards(dashboard.ShopDashboard()).Plugins(widgets.StockAlerts{}))
+	halogentest.AssertPanelBoots(t, panel().Plugins(placement.NewTagManager().NavigationGroup("Catalog")))
 	halogentest.AssertPanelBoots(t, routes.Panel().Renderer(react.New()))
 }
 

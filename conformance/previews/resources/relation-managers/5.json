@@ -1,0 +1,154 @@
+{
+  "resource": {
+    "v": 1,
+    "slug": "products",
+    "modelLabel": "product",
+    "pluralModelLabel": "products",
+    "navigationLabel": "Products",
+    "recordRouteKeyName": "slug",
+    "form": {
+      "columns": {
+        "default": 1,
+        "md": 2
+      },
+      "components": [
+        {
+          "component": "TextInput",
+          "name": "name",
+          "label": "Name",
+          "required": true,
+          "maxLength": 255
+        }
+      ]
+    },
+    "table": {
+      "columns": [
+        {
+          "component": "TextColumn",
+          "name": "name",
+          "label": "Name",
+          "sortable": false,
+          "searchable": true,
+          "toggleable": false,
+          "card": "title"
+        },
+        {
+          "component": "TextColumn",
+          "name": "stock",
+          "label": "Stock",
+          "sortable": false,
+          "searchable": false,
+          "toggleable": false,
+          "numeric": {
+            "decimalPlaces": 0
+          },
+          "alignment": "end",
+          "card": "meta"
+        }
+      ],
+      "filters": [],
+      "recordActions": [
+        {
+          "name": "detach",
+          "label": "Detach",
+          "icon": "link-off",
+          "color": "danger",
+          "requiresConfirmation": true,
+          "modalWidth": "md"
+        }
+      ],
+      "toolbarActions": [
+        {
+          "name": "detach",
+          "label": "Detach",
+          "icon": "link-off",
+          "color": "danger",
+          "requiresConfirmation": true,
+          "modalWidth": "md",
+          "deselectRecordsAfterCompletion": true
+        }
+      ],
+      "headerActions": [
+        {
+          "name": "attach",
+          "label": "Attach",
+          "icon": "link",
+          "requiresConfirmation": false,
+          "schema": [
+            {
+              "component": "Select",
+              "name": "records",
+              "label": "Products",
+              "required": true,
+              "multiple": true,
+              "relationship": {
+                "titleAttribute": "name"
+              }
+            }
+          ]
+        }
+      ],
+      "createAnother": true,
+      "paginationPageOptions": [
+        10,
+        25,
+        50,
+        100
+      ],
+      "defaultPaginationPageOption": 10,
+      "maxSelectableRecords": 1000,
+      "filtersLayout": "dropdown",
+      "filtersFormColumns": {
+        "default": 1,
+        "md": 2,
+        "2xl": 3,
+        "4xl": 4
+      },
+      "filtersFormWidth": "sm",
+      "searchable": true
+    },
+    "formActionsAreSticky": true,
+    "recordTitleAttribute": "name"
+  },
+  "records": [
+    {
+      "id": 1,
+      "slug": "aria-wireless-headphones",
+      "name": "Aria Wireless Headphones",
+      "sku": "AUD-ARIA",
+      "stock": 42,
+      "preferred": true,
+      "lead_time_days": 5
+    },
+    {
+      "id": 2,
+      "slug": "pulse-sport-earbuds",
+      "name": "Pulse Sport Earbuds",
+      "sku": "AUD-PULSE",
+      "stock": 18,
+      "preferred": false,
+      "lead_time_days": 12
+    }
+  ],
+  "props": {
+    "press": [
+      "Attach"
+    ]
+  },
+  "options": {
+    "records": [
+      {
+        "value": "3",
+        "label": "Nova Portable Speaker"
+      },
+      {
+        "value": "4",
+        "label": "Trail Lamp"
+      },
+      {
+        "value": "5",
+        "label": "Drift Desk Mat"
+      }
+    ]
+  }
+}

@@ -1,246 +1,484 @@
 ---
-title: TextEntry
-description: Format a record’s text, dates, amounts and lists, or display a value from related records or another service.
+title: Text Entry
+description: Show a record's text, dates, amounts and lists, or a value from related records and other services.
 type: reference
 related:
-  - infolists/entry-basics
+  - infolists/entries
+  - infolists/icon-entry
   - tables/text-column
-  - panels/languages
   - forms/translatable-fields
-  - tables/relationship-columns
-prerequisites:
-  - infolists
+  - panels/languages
 filament: TextEntry
 api:
   rust: halogen::entries::TextEntry
   go: halogenhq.dev/halogen/entries.TextEntry
 ---
 
-`TextEntry` displays formatted text, badges or lists.
+## Introduction
 
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s number as a heading over its status badge, customer, total in dollars, how long ago it was placed and its notes."'}
+A text entry shows a value of the record as text. For example, to show a customer's name, pass its field to :rust[`TextEntry::new`]:go[`entries.NewTextEntry`]:
 
-::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/1]{meta='title="admin/orders.go"'}
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/1]{meta='title="src/admin/resources/customers.rs" preview="An entry labelled Name showing Ethan Carter."'}
 
-## Options
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/customers.go#infolists/text-entry/1]{meta='title="admin/customers.go"'}
 
-See [Entry basics](entry-basics.md) for shared options.
+You may change how a value looks without changing what you store. For example, a status may appear as a badge and a total as an amount in dollars.
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Affixes | `prefix`, `suffix` | `Prefix`, `Suffix` | Surrounds the value with text. |
-| Length | `limit`, `words` | `Limit`, `Words` | Truncates by characters or words. |
-| Lines | `line_clamp`, `without_wrap` | `LineClamp`, `WithoutWrap` | Caps lines or prevents wrapping. |
-| Typography | `size`, `weight`, `font_family` | `Size`, `Weight`, `FontFamily` | Styles text. |
-| Copy | `copyable` | `Copyable` | Adds a clipboard button. |
-| Icon | `icon`, `icon_color`, `icon_position` | `Icon`, `IconColor`, `IconPosition` | Places a colored icon on either side. |
-| Badge | `badge` | `Badge` | Displays each value as a badge. |
-| Mapping | `labels`, `colors`, `color` | `Labels`, `Colors`, `Color` | Assigns labels, colors and a fallback color. |
-| Dates | `date`, `date_time`, `time`, `since` | `Date`, `DateTime`, `Time`, `Since` | Shows dates, timestamps, clock or relative times. |
-| Detail | `date_style`, `time_style` | `DateStyle`, `TimeStyle` | Changes date length and time precision. |
-| Hover and focus | `date_tooltip`, `date_time_tooltip`, `time_tooltip`, `since_tooltip` | `DateTooltip`, `DateTimeTooltip`, `TimeTooltip`, `SinceTooltip` | Adds another time format. |
-| Zone | `timezone` | `Timezone` | Converts timestamps to an IANA zone. |
-| Numbers | `numeric`, `money`, `locale` | `Numeric`, `Money`, `Locale` | Sets decimal places, ISO 4217 currency and BCP 47 locale. |
-| Codes | `country_name`, `currency_name`, `language_name`, `time_zone_name` | `CountryName`, `CurrencyName`, `LanguageName`, `TimeZoneName` | Shows localized names. Unknown codes stay unchanged. |
-| Lists | `list`, `bulleted`, `separator` | `List`, `Bulleted`, `Separator` | Stacks items, adds bullets or splits text. |
-| More items | `limit_list`, `expandable_limited_list` | `LimitList`, `ExpandableLimitedList` | Counts or reveals hidden items. |
-| Rich text | `markdown`, `html` | `Markdown`, `HTML` | Renders sanitized HTML. |
-| Images | `file_attachments_disk`, `file_attachments_visibility` | `FileAttachmentsDisk`, `FileAttachmentsVisibility` | Resolves HTML attachments to public or signed URLs. |
-| Translation | `translatable` | `Translatable` | Reads the [content locale](../forms/translatable-fields.md). |
+See [entries](entries.md) for labels, placeholders, links and access. If you know the [text column](../tables/text-column.md) from tables, most of the methods here work the same way.
 
-## Fit text to the page
+## Adding text before or after a value
 
-All length limits start at one.
+You may put a number sign before an order number using :rust[`prefix`]:go[`Prefix`]:
 
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/4]{meta='title="src/admin/resources/orders.rs" preview="A Number entry showing the first order as #10263, with the # prefix before the stored number."'}
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/4]{meta='title="src/admin/resources/orders.rs" preview="An order number showing as #10263."'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/4]{meta='title="admin/orders.go"'}
 
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/5]{meta='title="src/admin/resources/products.rs" preview="A Stock entry showing 25 units for the headphones, the unit suffix after the count."'}
+To name the unit of a quantity, use :rust[`suffix`]:go[`Suffix`]. The text sits right against the value, so start it with a space:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/5]{meta='title="src/admin/resources/products.rs" preview="A stock of 25 units."'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/5]{meta='title="admin/products.go"'}
 
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/6]{meta='title="src/admin/resources/products.rs" preview="A Name entry shows Aria Wirel followed by an ellipsis."'}
+## Showing a badge
 
-::include[../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/6]{meta='title="admin/products.go"'}
+You may put a value in a badge using :rust[`badge`]:go[`Badge`]. Give each stored value a name using :rust[`labels`]:go[`Labels`] and a color using :rust[`colors`]:go[`Colors`]:
 
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/7]{meta='title="src/admin/resources/products.rs" preview="A Name entry shows Aria Wireless followed by an ellipsis."'}
-
-::include[../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/7]{meta='title="admin/products.go"'}
-
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/8]{meta='title="src/admin/resources/orders.rs" preview="A Notes entry shows the first line of the delivery instructions and clips the rest."'}
-
-::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/8]{meta='title="admin/orders.go"'}
-
-### Emphasize names and codes
-
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/9]{meta='title="src/admin/resources/products.rs" preview="A Name entry showing Aria Wireless Headphones in large, semibold type."'}
-
-::include[../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/9]{meta='title="admin/products.go"'}
-
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/10]{meta='title="src/admin/resources/products.rs" preview="An SKU entry showing AUD-1001 in a monospace font, with a copy button beside it."'}
-
-::include[../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/10]{meta='title="admin/products.go"'}
-
-### Mark a destination or status
-
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/11]{meta='title="src/admin/resources/orders.rs" preview="A Ships to entry with a map pin icon before United States, the first order’s destination."'}
-
-::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/11]{meta='title="admin/orders.go"'}
-
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/12]{meta='title="src/admin/resources/orders.rs" preview="A green map pin precedes United States in Shipping country."'}
-
-::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/12]{meta='title="admin/orders.go"'}
-
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/13]{meta='title="src/admin/resources/orders.rs" preview="A map pin follows United States in Shipping country."'}
-
-::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/13]{meta='title="admin/orders.go"'}
-
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/14]{meta='title="src/admin/resources/orders.rs" preview="A Status entry showing the first order’s status as a Shipped badge in its status colour."'}
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/14]{meta='title="src/admin/resources/orders.rs" preview="A Shipped badge in the primary color."'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/14]{meta='title="admin/orders.go"'}
 
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/15]{meta='title="src/admin/resources/products.rs" preview="A Name entry shows Aria Wireless Headphones in green."'}
+:::rust
+Here, the names and colors come from the `OrderStatus` enum. You may also pass pairs, such as `[(OrderStatus::Shipped, "Shipped")]`.
+:::
+
+:::go
+Use `table.ValueLabel` to pair a value with its name and `table.ValueColor` to pair it with its color. Here, a loop builds both lists from the order's statuses.
+:::
+
+A badge is gray unless you give its value a color. If you name the same value twice, Halogen uses the last one.
+
+The :rust[`color`]:go[`Color`] method sets one color for every value. It also works on text without a badge:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/15]{meta='title="src/admin/resources/products.rs" preview="The name Aria Wireless Headphones in green."'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/15]{meta='title="admin/products.go"'}
 
-## Format dates and times
+A color from :rust[`colors`]:go[`Colors`] takes precedence over this one.
 
-<details>
-<summary>Why order numbers reject date formatting</summary>
+## Adding an icon
 
-::include[../../rust/examples/shop/tests/compile_fail/infolists/text_entry/usage_2.rs#infolists/text-entry/2]{lang="rust,compile_fail" meta='title="src/admin/resources/orders.rs"'}
+You may show an icon before the value using :rust[`icon`]:go[`Icon`]:
 
-::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/2]{meta='title="admin/orders.go"'}
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/11]{meta='title="src/admin/resources/orders.rs" preview="A map pin before United States."'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/11]{meta='title="admin/orders.go"'}
+
+The icon is muted by default. To give it a color, use :rust[`icon_color`]:go[`IconColor`]:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/12]{meta='title="src/admin/resources/orders.rs" preview="A green map pin before United States."'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/12]{meta='title="admin/orders.go"'}
+
+To put it after the value, use :rust[`icon_position`]:go[`IconPosition`]:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/13]{meta='title="src/admin/resources/orders.rs" preview="United States followed by a map pin."'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/13]{meta='title="admin/orders.go"'}
+
+If the icon should replace the text, use an [icon entry](icon-entry.md).
+
+## Formatting numbers and prices
+
+Use :rust[`numeric`]:go[`Numeric`] to group the digits of a number. Pass the number of decimal places to show:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/24]{meta='title="src/admin/resources/products.rs" preview="A price of 249.00 without a currency sign."'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/24]{meta='title="admin/products.go"'}
+
+For money, pass a three-letter ISO 4217 currency code to :rust[`money`]:go[`Money`]:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/25]{meta='title="src/admin/resources/orders.rs" preview="A total of $378.00."'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/25]{meta='title="admin/orders.go"'}
+
+By default, Halogen uses the currency's own decimal places. You may change them by adding :rust[`numeric`]:go[`Numeric`]:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/whole-money]{meta='title="src/admin/resources/orders.rs" preview="A total of $378 without the cents."'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/whole-money]{meta='title="admin/orders.go"'}
+
+### Choosing a locale
+
+By default, a number follows the [language of the viewer](../panels/languages.md). You may pass a BCP 47 language tag to :rust[`locale`]:go[`Locale`] to fix its format. Here, the total is in euros and uses German punctuation:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/26]{meta='title="src/admin/resources/orders.rs" preview="A total of 378,00 € in the German format."'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/26]{meta='title="admin/orders.go"'}
+
+A currency or a locale only changes how the number looks. Halogen doesn't convert the amount.
+
+## Formatting dates and times
+
+By default, a timestamp shows its date and time. To show the date alone, use :rust[`date`]:go[`Date`]:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/16]{meta='title="src/admin/resources/orders.rs" preview="Placed at showing Nov 14, 2026."'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/16]{meta='title="admin/orders.go"'}
+
+To ask for both parts explicitly, use :rust[`date_time`]:go[`DateTime`]:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/17]{meta='title="src/admin/resources/orders.rs" preview="Shipped at showing Nov 15, 2026, 4:05 PM."'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/17]{meta='title="admin/orders.go"'}
+
+To show the time of a timestamp alone, use :rust[`time`]:go[`Time`]:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/18]{meta='title="src/admin/resources/orders.rs" preview="Placed at showing 9:30 AM."'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/18]{meta='title="admin/orders.go"'}
+
+The same method shows a time of day that has no date. The field holds it as :rust[a `civil::Time`]:go[text, such as `18:30:00`]. For example, a customer may ask the courier to come after 6:30 PM:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/clock-time]{meta='title="src/admin/resources/orders.rs" preview="Deliver after showing 6:30 PM."'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/clock-time]{meta='title="admin/orders.go"'}
+
+The field must hold the right kind of value. An order number is text, so you can't show it as a date:
 
 :::rust
+::include[../../rust/examples/shop/tests/compile_fail/infolists/text_entry/usage_2.rs#infolists/text-entry/2]{lang="rust,compile_fail" meta='title="src/admin/resources/orders.rs"'}
+
+The compiler reports:
+
 ```text
 error[E0277]: a date component can't show a column of type `String`
 ```
 :::
 
 :::go
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/2]{meta='title="admin/orders.go"'}
+
+When the panel registers, Halogen reports:
+
 ```text
-the number entry, whose type is string, shows a date, which only a time.Time or a date.Date column holds
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its infolist: the infolist's component 1: the number entry, whose type is string, shows a date, which only a time.Time or a date.Date column holds
 ```
 :::
 
-</details>
+### Choosing how much detail to show
 
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/16]{meta='title="src/admin/resources/orders.rs" preview="Placed at shows Nov 14, 2026 without a clock time."'}
+By default, dates use the medium style and times use the short style. To spell out the month, pass the long style to :rust[`date_style`]:go[`DateStyle`]:
 
-::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/16]{meta='title="admin/orders.go"'}
-
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/17]{meta='title="src/admin/resources/orders.rs" preview="A Shipped at entry showing the first order’s shipment as Nov 15, 2026, 4:05 PM."'}
-
-::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/17]{meta='title="admin/orders.go"'}
-
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/18]{meta='title="src/admin/resources/orders.rs" preview="Placed at shows 9:30 AM without a calendar date."'}
-
-::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/18]{meta='title="admin/orders.go"'}
-
-### Choose precision and zone
-
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/19]{meta='title="src/admin/resources/orders.rs" preview="Placed at shows November 14, 2026 with the month spelled out."'}
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/19]{meta='title="src/admin/resources/orders.rs" preview="Placed at showing November 14, 2026."'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/19]{meta='title="admin/orders.go"'}
 
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/20]{meta='title="src/admin/resources/orders.rs" preview="Placed at shows 9:30:00 AM, including seconds."'}
+To include the seconds, pass the medium style to :rust[`time_style`]:go[`TimeStyle`]:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/20]{meta='title="src/admin/resources/orders.rs" preview="Placed at showing 9:30:00 AM."'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/20]{meta='title="admin/orders.go"'}
+
+### Showing how long ago something happened
+
+If the age of an order matters more than its date, use :rust[`since`]:go[`Since`]:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/since]{meta='title="src/admin/resources/orders.rs" preview="Placed at showing how long ago the order came in."'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/since]{meta='title="admin/orders.go"'}
+
+You may keep the exact moment within reach. The :rust[`date_time_tooltip`]:go[`DateTimeTooltip`] method shows it when someone hovers over the value or focuses it:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/21]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/21]{meta='title="admin/orders.go"'}
 
-Only timestamps shift between [time zones](../panels/languages.md#time-zones). Use :rust[`time` on `civil::Time`]:go[`Time` on a clock string] for a time of day.
+You may also show the date alone using :rust[`date_tooltip`]:go[`DateTooltip`] or the time alone using :rust[`time_tooltip`]:go[`TimeTooltip`]. If the entry shows the date itself, :rust[`since_tooltip`]:go[`SinceTooltip`] adds the relative time:
 
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/22]{meta='title="src/admin/resources/orders.rs" preview="A Shipped, warehouse time entry showing Nov 15, 2026, 10:05 AM, the shipment in Chicago time."'}
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/date-tooltips]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/date-tooltips]{meta='title="admin/orders.go"'}
+
+### Choosing a time zone
+
+By default, a timestamp uses the [panel's time zone](../panels/languages.md#time-zones), which is UTC until you set another. You may also let each user have their own. If the time at the warehouse matters, pass an IANA time zone name to :rust[`timezone`]:go[`Timezone`]:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/22]{meta='title="src/admin/resources/orders.rs" preview="Shipped, warehouse time showing Nov 15, 2026, 10:05 AM."'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/22]{meta='title="admin/orders.go"'}
 
-## Format amounts and codes
+A calendar date or a time of day has no time zone to convert. Halogen rejects a time zone on either kind of field.
 
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/24]{meta='title="src/admin/resources/products.rs" preview="Price shows 249.00 without a currency symbol."'}
+## Showing names in place of codes
 
-::include[../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/24]{meta='title="admin/products.go"'}
+If you store a two-letter country code such as `US`, use :rust[`country_name`]:go[`CountryName`] to show the country's name in the viewer's language:
 
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/25]{meta='title="src/admin/resources/orders.rs" preview="A Total entry showing the first order’s total as $378.00."'}
-
-::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/25]{meta='title="admin/orders.go"'}
-
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/26]{meta='title="src/admin/resources/orders.rs"'}
-
-::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/26]{meta='title="admin/orders.go"'}
-
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/country-name]{meta='title="src/admin/resources/customers.rs" preview="A Country entry showing United States for the stored code US."'}
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/country-name]{meta='title="src/admin/resources/customers.rs" preview="A customer’s country showing United States for the code US."'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/customers.go#infolists/text-entry/country-name]{meta='title="admin/customers.go"'}
 
-## Split and shorten lists
+For a currency code, :rust[`currency_name`]:go[`CurrencyName`] shows the currency's name and its code:
 
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/27]{meta='title="src/admin/resources/customers.rs" preview="Tags lists wholesale and vip on separate lines."'}
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/currency-name]{meta='title="src/admin/resources/orders.rs" preview="US Dollar (USD) for the code USD."'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/currency-name]{meta='title="admin/orders.go"'}
+
+You may also name a language using :rust[`language_name`]:go[`LanguageName`] and a time zone using :rust[`time_zone_name`]:go[`TimeZoneName`]. A time zone also shows its offset from UTC:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/language-and-time-zone]{meta='title="src/admin/resources/team.rs" preview="Spanish as the locale and Europe/Madrid with its offset as the time zone."'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/team.go#infolists/text-entry/language-and-time-zone]{meta='title="admin/team.go"'}
+
+If the browser doesn't know a code, the entry shows the stored value.
+
+## Fitting long text
+
+By default, text continues on another line and keeps its own line breaks. You may stop after a number of characters using :rust[`limit`]:go[`Limit`]:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/6]{meta='title="src/admin/resources/products.rs" preview="The name cut to Aria Wirel and an ellipsis."'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/6]{meta='title="admin/products.go"'}
+
+To stop at the end of a word, use :rust[`words`]:go[`Words`]. In both cases, hovering over the text shows the full value:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/7]{meta='title="src/admin/resources/products.rs" preview="The name cut to Aria Wireless and an ellipsis."'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/7]{meta='title="admin/products.go"'}
+
+If you'd rather limit the height, use :rust[`line_clamp`]:go[`LineClamp`] to set the number of lines:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/8]{meta='title="src/admin/resources/orders.rs" preview="The first line of a delivery note, ending in an ellipsis."'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/8]{meta='title="admin/orders.go"'}
+
+To keep a value on one line, use :rust[`without_wrap`]:go[`WithoutWrap`]. If the text is too long, it ends in an ellipsis:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/without-wrap]{meta='title="src/admin/resources/orders.rs" preview="A delivery note on one line, ending in an ellipsis."'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/without-wrap]{meta='title="admin/orders.go"'}
+
+Each limit must be at least one.
+
+### Changing the size, weight and font
+
+An entry uses small text at a normal weight by default. You may make a value stand out like a heading using :rust[`size`]:go[`Size`] and :rust[`weight`]:go[`Weight`]:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/9]{meta='title="src/admin/resources/products.rs" preview="The name Aria Wireless Headphones in large, semibold text."'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/9]{meta='title="admin/products.go"'}
+
+A monospace font helps your team tell similar codes apart. Choose one using :rust[`font_family`]:go[`FontFamily`], and add a copy button using :rust[`copyable`]:go[`Copyable`]:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/10]{meta='title="src/admin/resources/products.rs" preview="The SKU AUD-1001 in a monospace font beside a copy button."'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/10]{meta='title="admin/products.go"'}
+
+## Showing a list
+
+If the field holds a list, the entry separates its items with commas. Use :rust[`list`]:go[`List`] to give each item its own line:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/27]{meta='title="src/admin/resources/customers.rs" preview="Tags showing wholesale and vip on two lines."'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/customers.go#infolists/text-entry/27]{meta='title="admin/customers.go"'}
 
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/28]{meta='title="src/admin/resources/customers.rs" preview="Tags shows wholesale and vip as two bullet points."'}
+To put a bullet before each item, use :rust[`bulleted`]:go[`Bulleted`]:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/28]{meta='title="src/admin/resources/customers.rs" preview="Tags showing wholesale and vip as two bullet points."'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/customers.go#infolists/text-entry/28]{meta='title="admin/customers.go"'}
 
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/29]{meta='title="src/admin/resources/customers.rs" preview="An Orders entry with five order-number badges from #10263 to #10087 and a Show 2 more button."'}
+If you store the items in one string, pass the text between them to :rust[`separator`]:go[`Separator`]. Here, each keyword gets a badge:
 
-::include[../../go/examples/shop/docs/infolists/text-entry/admin/customers.go#infolists/text-entry/29]{meta='title="admin/customers.go"'}
-
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/30]{meta='title="src/admin/resources/products.rs" preview="Four badges show over-ear, noise cancelling, bluetooth and travel."'}
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/30]{meta='title="src/admin/resources/products.rs" preview="Four gray badges for over-ear, noise cancelling, bluetooth and travel."'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/30]{meta='title="admin/products.go"'}
 
-## Show rich text
+### Limiting the number of items
 
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/31]{meta='title="src/admin/resources/orders.rs"'}
+To show the first few items and count the others, pass a number to :rust[`limit_list`]:go[`LimitList`]:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/limit-list]{meta='title="src/admin/resources/customers.rs" preview="Two tags, wholesale and vip, followed by a count of two more."'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/customers.go#infolists/text-entry/limit-list]{meta='title="admin/customers.go"'}
+
+You may let your team reveal the other items and hide them again using :rust[`expandable_limited_list`]:go[`ExpandableLimitedList`]:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/29]{meta='title="src/admin/resources/customers.rs" preview="Five order numbers in badges above a button that shows two more."'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/customers.go#infolists/text-entry/29]{meta='title="admin/customers.go"'}
+
+:::rust
+These methods need a list column, a list that you calculate or a relationship. The compiler rejects them on a single value.
+:::
+
+:::go
+`Bulleted` and `ExpandableLimitedList` need a list field, a list that you calculate or a relationship to many records. The panel fails to start if you use them on a single value. On text with a separator, use `List` and `LimitList`.
+:::
+
+## Showing formatted text
+
+If your notes are written in Markdown, the :rust[`markdown`]:go[`Markdown`] method shows them with their formatting:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/31]{meta='title="src/admin/resources/orders.rs" preview="A delivery note with front desk in bold above two bullet points."'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/31]{meta='title="admin/orders.go"'}
 
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/32]{meta='title="src/admin/resources/products.rs" preview="The description emphasizes active noise cancelling in bold above a two-item list."'}
+If the field already holds HTML, use :rust[`html`]:go[`HTML`]:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/32]{meta='title="src/admin/resources/products.rs" preview="A description with active noise cancelling in bold above two bullet points."'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/32]{meta='title="admin/products.go"'}
 
-Attachment options require HTML. Match the [editor’s disk](../forms/rich-editor.md). Except on `public`, signed URLs last 30 minutes by default.
+In both cases, the server keeps only the HTML that the [rich editor](../forms/rich-editor.md) allows before it sends the text.
 
-## Read related records
+### Showing images from a disk
 
-:rust[Write relation paths in the resource’s `infolist`.]:go[Pass the relationship pointer and column name.] For separately stored plugin values, use :rust[`TextEntry::related`]:go[`entries.NewRelatedTextEntry`].
+A rich editor saves its images on a disk and keeps their paths in the HTML. To show them, pass the editor's disk to :rust[`file_attachments_disk`]:go[`FileAttachmentsDisk`]:
 
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/33]{meta='title="src/admin/resources/products.rs" preview="A Category entry showing Headphones, the name of the headphones’ category."'}
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/attachments]{meta='title="src/admin/resources/products.rs" preview="A description with a drawing of the headphones between two paragraphs."'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/attachments]{meta='title="admin/products.go"'}
+
+By default, images on the `public` disk have public URLs. On other disks, Halogen signs URLs that last 30 minutes. The :rust[`file_attachments_visibility`]:go[`FileAttachmentsVisibility`] method in this example chooses public URLs for a bucket anyone may read.
+
+If you set the visibility without naming a disk, Halogen uses the default disk. Both methods need :rust[`html`]:go[`HTML`], and the panel fails to start without it.
+
+## Showing translated text
+
+Use :rust[`translatable`]:go[`Translatable`] to show a [translated field](../forms/translatable-fields.md) in the content language your team selects on the page:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/translated]{meta='title="src/admin/resources/products.rs" preview="A product summary in Spanish."'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/translated]{meta='title="admin/products.go"'}
+
+Configure the panel's content languages and a translation driver that handles the field. Halogen checks both when the panel registers. If a translation is missing and the driver falls back to another language, the entry names that language.
+
+## Reading related records
+
+You may show a field of a related record using :rust[`TextEntry::relationship`]:go[`entries.NewRelationshipTextEntry`]. Pass the relationship and the field to read. Here, the product shows its category's name:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/33]{meta='title="src/admin/resources/products.rs" preview="A category of Headphones."'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/33]{meta='title="admin/products.go"'}
 
-### Peek at the record [#peek]
+If the relationship holds many records, the entry shows a list. The methods for lists above work on it too.
 
-Open the related record’s infolist in a card beside its value. The card follows the rules of a [column’s peek](../tables/column-basics.md#peek), and :rust[`peek_with`]:go[`PeekFunc`] chooses its entries.
+:::rust
+Write the relationship as a path, such as `Product::category`, inside the resource's own `infolist` method. The resource reads the relationship's name from there.
+:::
+
+:::go
+Pass a pointer to the relationship and the name of the column. Halogen checks the column when the panel registers.
+:::
+
+### Peeking at the related record
+
+While your team looks at an order, they may need the customer's phone number. The :rust[`peek`]:go[`Peek`] method shows more of the related record in a small card, so nobody has to leave the page:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/peek]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/peek]{meta='title="admin/orders.go"'}
 
-### Summarize related records
+The name has a dotted line below it. The card opens when someone rests the pointer on the name, focuses it or presses it. If the entry also has a link or a tooltip, a button beside the name opens the card.
 
-With no values, the sum is zero and the average is empty. :go[Tag the result fields `model:"count"`, `model:"sum=items.quantity"`, `model:"avg=items.unit_price"` and `model:"exists=items"`.]
+The card shows the infolist of the customer's own resource, without its actions and the sections that [load later](entries.md#loading-a-section-later). Someone who may not view the customer sees the name alone.
 
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/36]{meta='title="src/admin/resources/orders.rs"'}
+To show only a few values, choose them with the :rust[`peek_with`]:go[`PeekFunc`] method. They appear in the order you name them:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/peek-with]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/peek-with]{meta='title="admin/orders.go"'}
+
+Each value must be an entry of the customer's infolist, and it keeps the label and the format it has there. You may also choose a related, calculated or counted value, as with the [peek of a column](../tables/relationship-columns.md#peeking-at-the-related-record).
+
+A peek needs a relationship to one record, whose model has a resource with an infolist. Halogen checks this when the panel starts.
+
+### Counting and adding up records
+
+You may also summarize related records. Each method takes the relationship, and a sum or an average also takes the field to use:
+
+- :rust[`TextEntry::count`]:go[`entries.NewCountTextEntry`] shows how many records there are.
+- :rust[`TextEntry::sum`]:go[`entries.NewSumTextEntry`] adds up a field.
+- :rust[`TextEntry::avg`]:go[`entries.NewAvgTextEntry`] shows the average of a field.
+- :rust[`TextEntry::exists`]:go[`entries.NewExistsTextEntry`] shows whether there are any records.
+
+Here, an order summarizes its lines:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/36]{meta='title="src/admin/resources/orders.rs" preview="Two order lines, two units, an average line price of $189.00 and Yes for Has items."'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/36]{meta='title="admin/orders.go"'}
 
-## Calculate a margin
+If there are no records, the sum is zero. An average has nothing to show, so its placeholder appears.
 
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/35]{meta='title="src/admin/resources/products.rs"'}
+:::go
+The model needs a field for each result. Name it after the relationship, the calculation and the field, then add the tag that Halogen fills it from:
+
+| Field | Type | Tag |
+|---|---|---|
+| `ItemsCount` | `*int64` | `model:"count"` |
+| `ItemsSumQuantity` | `*int64` | `model:"sum=items.quantity"` |
+| `ItemsAvgUnitPrice` | `*float64` | `model:"avg=items.unit_price"` |
+| `ItemsExists` | `*bool` | `model:"exists=items"` |
+:::
+
+Halogen only counts the records the user may list. Someone who can't list them receives no number at all.
+
+## Calculating a value
+
+Use :rust[`TextEntry::computed`]:go[`entries.NewComputedTextEntry`] to work out a value from the record. Give the entry a name, then a function that returns the value. Here, the margin is the price without the cost:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/35]{meta='title="src/admin/resources/products.rs" preview="A margin of $130.50."'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/35]{meta='title="admin/products.go"'}
 
-## Load a delivery status
+The function runs on the server. Return :rust[`None`]:go[nil] to show the placeholder. A margin gives away the cost, so it uses [the same ability](entries.md#deciding-who-sees-a-value).
 
-Reuse the [table’s loader](../tables/relationship-columns.md#textcolumnloaded) with one key. Missing keys yield empty values.
+## Loading a value from another service
 
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/delivery]{meta='title="src/admin/resources/orders.rs"'}
+If the value comes from another service, use :rust[`TextEntry::loaded`]:go[`entries.NewLoadedTextEntry`]. The first function returns the key to look up, and the second one loads the values. Here, the carrier knows where the parcel is:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/delivery]{meta='title="src/admin/resources/orders.rs" preview="Order 10263 above a delivery that reads Out for delivery."'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/deliveries.go#infolists/text-entry/delivery]{meta='title="admin/orders.go"'}
+
+The second function, `deliveries`, receives a list of keys and returns a value for each. This lets you share it with a [column that loads a page of values](../tables/relationship-columns.md) at once. On the View page, the list holds one key. If the answer leaves the key out, the entry shows its placeholder.
+
+If a [plugin](../plugins/index.md) stores a value in its own table, you may show it using :rust[`TextEntry::related`]:go[`entries.NewRelatedTextEntry`]. :rust[Pass the plugin's related value as the type and its name as the argument.]:go[Pass a pointer to the model's field that the plugin fills.] Here, the products show the reorder point of a stock plugin in both a column and an entry:
+
+::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/related-columns]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/extending/custom-components/admin/reorder_points.go#extending/custom-components/related-columns]{meta='title="admin/products.go"'}
+
+The entry gets its value through the plugin's form field, so the resource's form needs that field. A user who can't see the field doesn't see the value here either.
+
+## Available methods
+
+A text entry also has the [methods that entries share](entries.md).
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Value | `TextEntry::new` | `NewTextEntry` | Read a field from the record. |
+| Affixes | `prefix`, `suffix` | `Prefix`, `Suffix` | Put text before or after the value. |
+| Badge | `badge` | `Badge` | Put each value in a badge. |
+| Names and colors | `labels`, `colors`, `color` | `Labels`, `Colors`, `Color` | Name and color each value, or color them all. |
+| Icon | `icon`, `icon_color`, `icon_position` | `Icon`, `IconColor`, `IconPosition` | Show an icon on either side. |
+| Numbers | `numeric`, `money`, `locale` | `Numeric`, `Money`, `Locale` | Set decimal places, a currency or a language tag. |
+| Dates | `date`, `date_time`, `time`, `since` | `Date`, `DateTime`, `Time`, `Since` | Show a date, a time, both or the age. |
+| Detail | `date_style`, `time_style` | `DateStyle`, `TimeStyle` | Set the length of the date and the time. |
+| Hover | `date_tooltip`, `date_time_tooltip`, `time_tooltip`, `since_tooltip` | `DateTooltip`, `DateTimeTooltip`, `TimeTooltip`, `SinceTooltip` | Show another format on hover and focus. |
+| Time zone | `timezone` | `Timezone` | Show a timestamp in one place's time. |
+| Codes | `country_name`, `currency_name`, `language_name`, `time_zone_name` | `CountryName`, `CurrencyName`, `LanguageName`, `TimeZoneName` | Show the name of a code. |
+| Length | `limit`, `words`, `line_clamp`, `without_wrap` | `Limit`, `Words`, `LineClamp`, `WithoutWrap` | Limit characters, words or lines. |
+| Text style | `size`, `weight`, `font_family` | `Size`, `Weight`, `FontFamily` | Change the size, weight or font. |
+| Copy | `copyable` | `Copyable` | Add a copy button. |
+| Lists | `list`, `bulleted`, `separator` | `List`, `Bulleted`, `Separator` | Give each item a line, add bullets or split a string. |
+| Long lists | `limit_list`, `expandable_limited_list` | `LimitList`, `ExpandableLimitedList` | Count the other items or let users reveal them. |
+| Formatted text | `markdown`, `html` | `Markdown`, `HTML` | Show Markdown or HTML. |
+| Images in HTML | `file_attachments_disk`, `file_attachments_visibility` | `FileAttachmentsDisk`, `FileAttachmentsVisibility` | Choose the disk and public or signed URLs. |
+| Translation | `translatable` | `Translatable` | Follow the content language. |
+| Related field | `TextEntry::relationship` | `NewRelationshipTextEntry` | Read a field from related records. |
+| Related card | `peek`, `peek_with` | `Peek`, `PeekFunc` | Show more of the related record in a card. |
+| Summary | `TextEntry::count`, `TextEntry::sum`, `TextEntry::avg`, `TextEntry::exists` | `NewCountTextEntry`, `NewSumTextEntry`, `NewAvgTextEntry`, `NewExistsTextEntry` | Count, add up, average or check related records. |
+| Calculation | `TextEntry::computed` | `NewComputedTextEntry` | Work out a value from the record. |
+| Loading | `TextEntry::loaded`, `TextEntry::related` | `NewLoadedTextEntry`, `NewRelatedTextEntry` | Load a value by key or from a plugin's table. |

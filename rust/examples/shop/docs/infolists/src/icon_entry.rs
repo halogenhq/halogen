@@ -7,25 +7,34 @@ pub mod key_value_entry;
 pub mod progress_entry;
 pub mod sparkline_entry;
 
-pub mod usage {
-    //#region infolists/icon-entry/1
-    use halogen::entries::{IconEntry, Infolist};
+pub mod icons {
+    use crate::models::*;
+    use halogen::entries::*;
     use halogen::{HasColor, HasIcon, HasOptions};
+    pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
+        infolist.components((
+            //#region infolists/icon-entry/8
+            IconEntry::new(Order::status)
+                .icons(OrderStatus::icons())
+                .colors(OrderStatus::colors())
+                .labels(OrderStatus::options()),
+            //#endregion infolists/icon-entry/8
+        ))
+    }
+}
 
-    use crate::models::{Product, ProductStatus};
-
+pub mod usage {
+    use crate::models::*;
+    use halogen::entries::*;
     pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
         infolist.components((
-            IconEntry::new(Product::status)
-                .icons(ProductStatus::icons())
-                .colors(ProductStatus::colors())
-                .labels(ProductStatus::options()),
+            //#region infolists/icon-entry/1
             IconEntry::new(Product::featured)
                 .boolean()
                 .labels([(true, "On the home page"), (false, "Not featured")]),
+            //#endregion infolists/icon-entry/1
         ))
     }
-    //#endregion infolists/icon-entry/1
 }
 
 pub mod boolean {
@@ -70,31 +79,11 @@ pub mod false_color {
     use crate::models::*;
     use halogen::Color;
     use halogen::entries::*;
-    //#region infolists/icon-entry/7
-    pub fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
-        infolist.components((RepeatableEntry::new(Customer::addresses)
-            .label("Addresses")
-            .schema((
-                TextEntry::new(Address::label),
-                IconEntry::new(Address::primary).false_color(Color::Gray),
-            ))
-            .column_span_full(),))
-    }
-    //#endregion infolists/icon-entry/7
-}
-
-pub mod icons {
-    use crate::models::*;
-    use halogen::entries::*;
-    use halogen::{HasColor, HasIcon, HasOptions};
-    pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
+    pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
         infolist.components((
-            //#region infolists/icon-entry/8
-            IconEntry::new(Order::status)
-                .icons(OrderStatus::icons())
-                .colors(OrderStatus::colors())
-                .labels(OrderStatus::options()),
-            //#endregion infolists/icon-entry/8
+            //#region infolists/icon-entry/7
+            IconEntry::new(Product::featured).false_color(Color::Danger),
+            //#endregion infolists/icon-entry/7
         ))
     }
 }
@@ -124,14 +113,26 @@ pub mod size {
     }
 }
 
-pub mod wrap {
-    //#region infolists/icon-entry/11
-    use halogen::entries::{IconEntry, Infolist};
-
-    use crate::models::Customer;
-
-    fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
-        infolist.components((IconEntry::new(Customer::contact_channels).wrap(),))
+pub mod stored {
+    use crate::models::*;
+    use halogen::entries::*;
+    pub fn infolist(infolist: Infolist<Category>) -> Infolist<Category> {
+        infolist.components((
+            //#region infolists/icon-entry/stored
+            IconEntry::new(Category::icon),
+            //#endregion infolists/icon-entry/stored
+        ))
     }
-    //#endregion infolists/icon-entry/11
+}
+
+pub mod wrap {
+    use crate::models::*;
+    use halogen::entries::*;
+    pub fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
+        infolist.components((
+            //#region infolists/icon-entry/11
+            IconEntry::new(Customer::contact_channels).wrap(),
+            //#endregion infolists/icon-entry/11
+        ))
+    }
 }

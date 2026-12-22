@@ -61,3 +61,17 @@ func Latest() *widgets.TableWidget[models.Order] {
 		Limit(5)
 	//#endregion widgets/dashboards/table-widgets-7
 }
+
+// Archived is the products filtered by their status.
+func Archived() *widgets.TableWidget[models.Product] {
+	//#region widgets/dashboards/table-filter
+	return widgets.NewTableWidget[models.Product]().Filter("status", models.ProductStatusArchived)
+	//#endregion widgets/dashboards/table-filter
+}
+
+// FirstPage is the first page of the orders.
+func FirstPage() *widgets.TableWidget[models.Order] {
+	//#region widgets/dashboards/without-pagination
+	return widgets.NewTableWidget[models.Order]().WithoutPagination()
+	//#endregion widgets/dashboards/without-pagination
+}

@@ -1,4 +1,4 @@
-//! The samples of docs/integrations/assistant.md.
+//! The samples of docs/ai-and-api/assistant.md.
 
 pub mod turn_on {
     use halogen::Panel;
@@ -38,6 +38,37 @@ pub mod visible_for {
     //#endregion integrations/assistant/visible-for
 }
 
+pub mod suggestions_with {
+    use halogen::assistant::Assistant;
+
+    use crate::models::User;
+
+    //#region integrations/assistant/suggestions-with
+    pub fn assistant() -> Assistant<User> {
+        Assistant::new().suggestions_with(|user: &User| {
+            if user.is_admin() {
+                ["How did sales go this week?", "Which products run low?"]
+            } else {
+                ["Which orders wait to ship?", "What did we ship today?"]
+            }
+        })
+    }
+    //#endregion integrations/assistant/suggestions-with
+}
+
+pub mod key_bindings {
+    use crate::models::User;
+
+    //#region integrations/assistant/key-bindings
+    use halogen::assistant::Assistant;
+    use halogen::{Key, KeyBinding};
+
+    pub fn assistant() -> Assistant<User> {
+        Assistant::new().key_bindings([KeyBinding::primary(Key::I)])
+    }
+    //#endregion integrations/assistant/key-bindings
+}
+
 pub mod limits {
     //#region integrations/assistant/limits
     use halogen::assistant::Assistant;
@@ -54,6 +85,23 @@ pub mod limits {
             .retention(30.days())
     }
     //#endregion integrations/assistant/limits
+}
+
+pub mod gateway {
+    //#region integrations/assistant/gateway
+    use halogen::assistant::Assistant;
+    use laravel::config::ai::Anthropic;
+
+    use crate::models::User;
+
+    pub fn assistant(key: &str) -> Assistant<User> {
+        Assistant::new().provider(
+            Anthropic::with_api_key(key)
+                .base_url("https://ai-gateway.example.com/v1")
+                .default_model("claude-sonnet-5-5"),
+        )
+    }
+    //#endregion integrations/assistant/gateway
 }
 
 pub mod compatible_endpoint {
@@ -78,25 +126,25 @@ pub mod provider_for_each_user {
     //#region integrations/assistant/providers-provider-for-each-user
     use halogen::assistant::{Assistant, Settings};
     use laravel::ai::ProviderTarget;
-    use laravel::config::ai::{Anthropic, OpenAiCompatible};
+    use laravel::config::ai::OpenAiCompatible;
 
     use crate::models::User;
 
-    /// Answers the admins with Anthropic, and the rest of the team with the store's own
-    /// Ollama server, so that their questions stay in the building.
+    /// The admins use the provider in the environment. The rest of the team uses the
+    /// store's own server, so their questions stay in the building.
     pub fn assistant() -> Assistant<User> {
         Assistant::new().provider_with(async |user: &User| {
-            if !user.is_admin() {
-                let ollama = OpenAiCompatible::new("http://ollama.internal:11434/v1")
-                    .default_model("llama3.3");
-                return Ok(ProviderTarget::from(ollama));
+            if user.is_admin() {
+                let config = laravel::config();
+                return config
+                    .section::<Settings>()
+                    .provider()
+                    .map_err(laravel::Error::msg)?
+                    .ok_or_else(|| laravel::Error::msg("Set AI_PROVIDER."));
             }
-            let key = laravel::config()
-                .section::<Settings>()
-                .anthropic_api_key
-                .clone()
-                .ok_or_else(|| laravel::Error::msg("ANTHROPIC_API_KEY isn't set"))?;
-            Ok(ProviderTarget::from(Anthropic::with_api_key(key)))
+            let ollama = OpenAiCompatible::new("http://ollama.internal:11434/v1")
+                .default_model("llama3.3");
+            Ok(ProviderTarget::from(ollama))
         })
     }
     //#endregion integrations/assistant/providers-provider-for-each-user

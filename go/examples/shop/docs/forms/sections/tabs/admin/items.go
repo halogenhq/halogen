@@ -15,9 +15,9 @@ func ItemsTabForm(o *models.Order) *form.Form {
 			BadgeCount(&o.Items).
 			Schema(form.NewHasManyRepeater(&o.Items).Schema(func(i *models.OrderItem) []form.Component {
 				return []form.Component{
-					form.NewSelect(&i.ProductID).Relationship(&i.Product, "name"),
-					form.NewTextInput(&i.Quantity),
-					form.NewTextInput(&i.UnitPrice).Prefix("$"),
+					form.NewSelect(&i.ProductID).Relationship(&i.Product, "name").Label("Product").Required(),
+					form.NewTextInput(&i.Quantity).Required(),
+					form.NewTextInput(&i.UnitPrice).Prefix("$").Required(),
 				}
 			})),
 	))

@@ -1,61 +1,28 @@
-// Package admin holds the entry examples for docs/infolists/icon-entry.md.
+// Package admin holds the samples of docs/infolists for the icon, image, color,
+// progress, code and key-value entries.
 package admin
 
-//#region infolists/icon-entry/1
 import (
 	"halogenhq.dev/halogen/entries"
-	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
 )
 
-// StatusInfolist shows a product's status and whether the home page
-// features it as icons, each named for what it means.
-func StatusInfolist(p *models.Product) *entries.Infolist {
+// FeaturedLabelsInfolist names what the check and the cross mean.
+func FeaturedLabelsInfolist(p *models.Product) *entries.Infolist {
 	return entries.New(
-		entries.NewIconEntry(&p.Status).
-			Icons(statusIcons()...).
-			Colors(statusColors()...).
-			Labels(statusLabels()...),
+		//#region infolists/icon-entry/1
 		entries.NewIconEntry(&p.Featured).
 			Boolean().
-			Labels(table.ValueLabel(true, "On the home page"), table.ValueLabel(false, "Not featured")),
+			Labels(
+				table.ValueLabel(true, "On the home page"),
+				table.ValueLabel(false, "Not featured"),
+			),
+		//#endregion infolists/icon-entry/1
 	)
 }
-
-// statusIcons are the icons of the product's statuses.
-func statusIcons() []schema.ValueIcon {
-	icons := make([]schema.ValueIcon, 0, len(models.ProductStatuses))
-	for _, status := range models.ProductStatuses {
-		icons = append(icons, table.ValueIcon(status, status.Icon()))
-	}
-
-	return icons
-}
-
-// statusColors are the colors of the product's statuses.
-func statusColors() []schema.ValueColor {
-	colors := make([]schema.ValueColor, 0, len(models.ProductStatuses))
-	for _, status := range models.ProductStatuses {
-		colors = append(colors, table.ValueColor(status, status.Color()))
-	}
-
-	return colors
-}
-
-// statusLabels are the words of the product's statuses.
-func statusLabels() []i18n.ValueLabel {
-	labels := make([]i18n.ValueLabel, 0, len(models.ProductStatuses))
-	for _, status := range models.ProductStatuses {
-		labels = append(labels, table.ValueLabel(status, status.Label()))
-	}
-
-	return labels
-}
-
-//#endregion infolists/icon-entry/1
 
 // FeaturedInfolist shows whether the home page features a product as a
 // check or a cross.
@@ -106,5 +73,14 @@ func MediumFeaturedInfolist(p *models.Product) *entries.Infolist {
 		//#region infolists/icon-entry/10
 		entries.NewIconEntry(&p.Featured).Boolean().Size(schema.IconSizeMD),
 		//#endregion infolists/icon-entry/10
+	)
+}
+
+// RedCrossInfolist shows a red cross for a product off the home page.
+func RedCrossInfolist(p *models.Product) *entries.Infolist {
+	return entries.New(
+		//#region infolists/icon-entry/7
+		entries.NewIconEntry(&p.Featured).FalseColor(schema.ColorDanger),
+		//#endregion infolists/icon-entry/7
 	)
 }

@@ -8,6 +8,7 @@ use std::process::ExitCode;
 use app::models::{Customer, CustomerPolicy, Order, OrderPolicy, Product, ProductPolicy};
 use common::{Scene, infolist_scene, run};
 use preview::preview;
+use resources_structure::labels_and_urls::set_record_labels::TeamPolicy;
 
 fn main() -> ExitCode {
     run(
@@ -20,7 +21,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
     vec![
         (
             "infolists/text-entry/1",
-            infolist_scene::<infolists::text_entry::usage::OrderResource>(),
+            preview!(infolist: Customer, CustomerPolicy, infolists::text_entry::usage::infolist),
         ),
         (
             "infolists/text-entry/4",
@@ -127,9 +128,65 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             preview!(infolist: Product, ProductPolicy, infolists::text_entry::html::infolist),
         ),
         (
+            "infolists/text-entry/attachments",
+            preview!(infolist: Product, ProductPolicy, infolists::text_entry::attachments::infolist),
+        ),
+        (
             "infolists/text-entry/33",
             infolist_scene::<infolists::text_entry::textentryrelationship::ProductResource>(
             ),
+        ),
+        (
+            "infolists/text-entry/without-wrap",
+            preview!(infolist: Order, OrderPolicy, infolists::text_entry::without_wrap::infolist),
+        ),
+        (
+            "infolists/text-entry/clock-time",
+            preview!(infolist: Order, OrderPolicy, infolists::text_entry::clock_time::infolist),
+        ),
+        (
+            "infolists/text-entry/since",
+            preview!(infolist: Order, OrderPolicy, infolists::text_entry::since::infolist),
+        ),
+        (
+            "infolists/text-entry/26",
+            preview!(infolist: Order, OrderPolicy, infolists::text_entry::locale::infolist),
+        ),
+        (
+            "infolists/text-entry/whole-money",
+            preview!(infolist: Order, OrderPolicy, infolists::text_entry::whole_money::infolist),
+        ),
+        (
+            "infolists/text-entry/currency-name",
+            preview!(infolist: Order, OrderPolicy, infolists::text_entry::currency_name::infolist),
+        ),
+        (
+            "infolists/text-entry/language-and-time-zone",
+            preview!(infolist: User, TeamPolicy, infolists::text_entry::team::infolist),
+        ),
+        (
+            "infolists/text-entry/limit-list",
+            preview!(infolist: Customer, CustomerPolicy, infolists::text_entry::limited::infolist),
+        ),
+        (
+            "infolists/text-entry/31",
+            preview!(infolist: Order, OrderPolicy, infolists::text_entry::markdown::infolist),
+        ),
+        (
+            "infolists/text-entry/translated",
+            preview!(infolist: Product, ProductPolicy, infolists::text_entry::translated::infolist),
+        ),
+        (
+            "infolists/text-entry/35",
+            preview!(infolist: Product, ProductPolicy, infolists::text_entry::textentrycomputed::infolist),
+        ),
+        (
+            "infolists/text-entry/delivery",
+            preview!(infolist: Order, OrderPolicy, infolists::text_entry::loaded::infolist),
+        ),
+        (
+            "infolists/text-entry/36",
+            infolist_scene::<infolists::text_entry::aggregates::OrderResource>(),
         ),
     ]
 }

@@ -1,5 +1,5 @@
 // Package admin holds the panel that shows the shop's own mark beside its home
-// for docs/panels/branding.md.
+// for docs/panels/appearance.md.
 package admin
 
 //#region panels/branding/icons-2

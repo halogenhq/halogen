@@ -1,6 +1,6 @@
 # Shop samples
 
-Use the same store throughout the guide. The [tutorial](../../../docs/getting-started/tutorial.md) builds its catalog, orders, shipping action and dashboard. The [example apps](../../../docs/getting-started/index.md#example-apps) show where to try the finished workflows. Use The Forge for framework feature tests.
+Use the same store throughout the guide. The [tutorial](../../../docs/tutorial/catalog.md) builds its catalog, orders, shipping action and dashboard. The [example apps](../../../docs/getting-started/index.md#example-apps) show where to try the finished workflows. Use The Forge for framework feature tests.
 
 ## Choose a record
 
@@ -46,19 +46,21 @@ Match the package name the reader uses. Give incompatible declarations separate 
 
 ## Regions
 
-Put `//#region widgets/stats/2` and `//#endregion widgets/stats/2` on lines of their own around the sample in each Shop. [Include both files](SKILL.md#samples-and-previews) by this ID. Use `<section>/<page>/<name>` with a descriptive kebab-case name. Keep existing numbers stable and include `index` for a landing page.
+Put `//#region forms/select/grouping` and `//#endregion forms/select/grouping` on lines of their own around the sample in each Shop. [Include both files](SKILL.md#samples) by this ID, which reads `<section>/<page>/<name>` with a descriptive kebab-case name. An ID keeps its name when its sample moves to another page, so it may name an older page.
 
-Every Rust region needs an include of that file and ID. Go can use a subset of the Rust page's IDs. Numbered upgrade guides can give each language its own IDs. Remove unused markers and check the boundaries after formatting.
+A page of any section can include any region. Each Rust region needs a page that includes it, and the Go sample beside it takes the same ID. An upgrade guide can give each language its own IDs. Remove a sample that no page includes, with its region, its scene and its mappings.
 
-When an ID changes, update both markers, the includes, the scene filename, both scene maps and every consumer of that path. Search the whole repository, including `packages/react/src/previews.test.tsx`.
+When an ID changes, update both markers, the includes, the scene's filename and both scene maps. Search the whole repository, including `packages/react/src/previews.test.tsx`.
 
 ## Live previews
 
-Write `conformance/previews/<region>.json` by hand from the contract and the intended state. The [scene schema](../../../conformance/corpus/case.schema.json) and a neighbouring example show the shape. The docs test allows previews in forms, layouts, tables, infolists, actions, widgets, resources and panels. Layout samples appear under Forms and notifications under Panels.
+A demo is a frozen scene, `conformance/previews/<region>.json`. Write it by hand from the contract and the state that the page describes. The [scene schema](../../../conformance/corpus/case.schema.json) and a neighbouring file show the shape.
 
-1. Pair the ID with its builder in the Rust target's `scenes()` and the corresponding Go map in `tests/scenes`. The [preview tests](../testing-halogen/references/samples-and-previews.md#frozen-previews) list what each comparison covers.
-2. Supply the surrounding data. For a select, match the record value to its option label. For a table, match rows, groups and counts to the filters and sort. Open the intended modal for an action.
-3. Check differences against the contract. Never copy a builder's output over a frozen scene. Inspect the [preview frame](../halogen-frontend/references/preview-frame.md) in both themes and at narrow and wide widths. Compare the visible labels and state with the alt text.
+1. Pair the ID with its builder in the Rust target's `scenes()` and in the Go map in `tests/scenes`. The [preview tests](../testing-halogen/references/samples-and-previews.md#frozen-previews) list what each comparison covers.
+2. Keep the sample to the field, column or widget in question, and give it a record that shows the effect. Match a select's value to its option, and a table's rows, groups and counts to its filters and sort.
+3. Open what the reader needs to see. In a form scene, `open` names the field whose list opens. In any scene with `props`, `press` lists the accessible names of the buttons to press in order, such as `["Filters"]` or `["Open actions"]`. An action's scene opens its own modal.
+4. Check a difference against the contract. Never copy a builder's output over a frozen scene.
+5. Look at the [preview frame](../halogen-frontend/references/preview-frame.md) in both themes, narrow and wide. Compare what it shows with the alt text.
 
 ## Checks
 

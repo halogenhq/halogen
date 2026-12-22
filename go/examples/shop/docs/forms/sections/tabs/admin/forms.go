@@ -1,3 +1,5 @@
+// Package admin holds the samples of the page "Sections, Tabs & Wizards"
+// (docs/forms/sections.md) about tabs.
 package admin
 
 import (
@@ -7,6 +9,25 @@ import (
 	"shop/models"
 )
 
+//#region forms/sections/tabs-1
+
+// TabbedForm splits a product's fields into two tabs.
+func TabbedForm(p *models.Product) *form.Form {
+	return form.New(
+		form.NewTabs().
+			Tab(form.NewTab("Details").Icon(schema.IconInfo).Schema(
+				form.NewTextInput(&p.Name).Required(),
+				form.NewTextarea(&p.Keywords),
+			)).
+			Tab(form.NewTab("Pricing").Icon(schema.IconTag).Columns(2).Schema(
+				form.NewTextInput(&p.Price).Prefix("$").Required(),
+				form.NewTextInput(&p.Cost).Prefix("$"),
+			)),
+	)
+}
+
+//#endregion forms/sections/tabs-1
+
 //#region forms/sections/tabs-2
 
 // VerticalTabsForm lists the tabs beside their fields.
@@ -14,7 +35,7 @@ func VerticalTabsForm(p *models.Product) *form.Form {
 	return form.New(form.NewTabs().
 		Vertical().
 		Tab(form.NewTab("Details").Schema(form.NewTextInput(&p.Name))).
-		Tab(form.NewTab("Pricing").Schema(form.NewTextInput(&p.Price))))
+		Tab(form.NewTab("Pricing").Schema(form.NewTextInput(&p.Price).Prefix("$"))))
 }
 
 //#endregion forms/sections/tabs-2
@@ -26,7 +47,7 @@ func PricingFirstForm(p *models.Product) *form.Form {
 	return form.New(form.NewTabs().
 		ActiveTab(2).
 		Tab(form.NewTab("Details").Schema(form.NewTextInput(&p.Name))).
-		Tab(form.NewTab("Pricing").Schema(form.NewTextInput(&p.Price))))
+		Tab(form.NewTab("Pricing").Schema(form.NewTextInput(&p.Price).Prefix("$"))))
 }
 
 //#endregion forms/sections/tabs-3
@@ -38,39 +59,15 @@ func UnboxedTabsForm(p *models.Product) *form.Form {
 	return form.New(form.NewTabs().
 		WithoutContainer().
 		Tab(form.NewTab("Details").Schema(form.NewTextInput(&p.Name))).
-		Tab(form.NewTab("Pricing").Schema(form.NewTextInput(&p.Price))))
+		Tab(form.NewTab("Pricing").Schema(form.NewTextInput(&p.Price).Prefix("$"))))
 }
 
 //#endregion forms/sections/tabs-4
 
-//#region forms/sections/tabs-5
-
-// InlineLabelsForm puts each label beside its input, in both tabs.
-func InlineLabelsForm(p *models.Product) *form.Form {
-	return form.New(form.NewTabs().
-		InlineLabel().
-		Tab(form.NewTab("Details").Schema(form.NewTextInput(&p.Name))).
-		Tab(form.NewTab("Pricing").Schema(form.NewTextInput(&p.Price))))
-}
-
-//#endregion forms/sections/tabs-5
-
-//#region forms/sections/tabs-6
+//#region forms/sections/tabs-7
 
 // PublicDetailsForm marks the tab whose fields the store page shows.
 func PublicDetailsForm(p *models.Product) *form.Form {
-	return form.New(form.NewTabs().
-		Tab(form.NewTab("Details").
-			Badge("Public").
-			Schema(form.NewTextInput(&p.Name))))
-}
-
-//#endregion forms/sections/tabs-6
-
-//#region forms/sections/tabs-7
-
-// GreenBadgeForm marks the same tab in green.
-func GreenBadgeForm(p *models.Product) *form.Form {
 	return form.New(form.NewTabs().
 		Tab(form.NewTab("Details").
 			Badge("Public").
@@ -79,3 +76,15 @@ func GreenBadgeForm(p *models.Product) *form.Form {
 }
 
 //#endregion forms/sections/tabs-7
+
+//#region forms/sections/tabs-persist
+
+// RememberedTabForm opens on the tab that the user last opened.
+func RememberedTabForm(p *models.Product) *form.Form {
+	return form.New(form.NewTabs().
+		PersistTab().
+		Tab(form.NewTab("Details").Schema(form.NewTextInput(&p.Name))).
+		Tab(form.NewTab("Pricing").Schema(form.NewTextInput(&p.Price).Prefix("$"))))
+}
+
+//#endregion forms/sections/tabs-persist

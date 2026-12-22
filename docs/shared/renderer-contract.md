@@ -1,86 +1,215 @@
 ---
-title: Renderer contract
-description: Check the files, runtime imports, Inertia behavior and accessibility guarantees a panel expects from its renderer.
+title: Renderer Contract
+description: Build the files that a panel expects from a renderer, and draw its pages so that everyone can use them.
 type: reference
 related:
-  - shared/write-a-renderer
-  - shared/pages
+  - shared/index
+  - shared/page-props
   - shared/element-contract
-  - shared/design-tokens
+  - customization/design-tokens
 ---
 
-The panel embeds the renderer's built bundle and serves it at `/vendor/halogen-{id}/`. Use that base for every chunk and font.
+## Introduction
+
+A panel makes a few promises to its users, whichever renderer draws it. Pages open fast, a draft isn't lost, and the keyboard reaches everything. This page lists what your renderer must do to keep them.
+
+It has two parts. The first is about the files that you build and how the server loads them. The second is about the code in the browser. If you haven't started yet, read [Introduction](index.md) first.
 
 ## Bundle files
 
-| File | Requirement |
+Build your renderer into one folder. The server embeds it and serves it under `/vendor/halogen-{id}/`, where `{id}` is the short name of your renderer. Load every script and font from there.
+
+These files must be in it:
+
+| File | Holds |
 |---|---|
-| `app.js` | Start Inertia and resolve the page. |
-| `app.css`, `fonts.css` | Ship the default stylesheet and fonts separately so a theme can replace the stylesheet. |
-| `manifest.json` | Include the entry, runtime modules, page modules and their imported chunks in Vite's manifest. |
-| `version.json` | Write `{"schema":1}` using core's `VERSION`. A missing, malformed or mismatched version prevents boot. |
-| `ssr.js` | Include for server rendering. |
+| `app.js` | The entry, which starts Inertia. |
+| `app.css` | The styles of the panel. A theme replaces this file. |
+| `fonts.css` | The fonts, in a file of their own because a theme keeps them. |
+| `manifest.json` | Vite's list of the files, with what each one imports. |
+| `version.json` | The version of the schema that you built for, such as `{"schema":1}`. |
 
-Give the server the renderer ID, package, stylesheet import, runtime entries, page source directory, component extension and generator templates. For example, `Halogen/Resources/Index` resolves to `src/pages/Resources/Index.tsx` for a renderer using `src/pages` and `tsx`.
+Take the number in `version.json` from `VERSION` in `@halogenhq/core`. If it isn't the version of the server, the application doesn't start. It doesn't start either when one of these files or a [shared module](#the-import-map) is missing.
 
-### Compressed copies
+If your renderer also [draws on the server](#render-on-the-server), add `ssr.js`.
 
-Place optional Brotli files beside their originals as `app.js.br` and similar. Leave them out of the manifest. Request the original URL. A client accepting `br` with positive weight can receive the copy with the original media type. Otherwise the server can compress the original on demand. Encodings share a weak `ETag` and responses vary by `Accept-Encoding`.
+### Page files
 
-## Root document
+Keep the source of each page in one folder, under the name of its component. If the folder is `src/pages` and your files end in `tsx`, the page `Halogen/Resources/Index` is `src/pages/Resources/Index.tsx`. You tell the server the folder and the ending. It then finds the page in the manifest and lets the browser load it early.
 
-Mount at `#app` with the supplied Inertia page. Preserve the document's language, direction, brand variables and request nonce. Use `cspNonce` for dynamically inserted styles and scripts.
+### Compressed files
 
-Preload `panel.catalogUrl` first, then the entry's static imports, the visited page's code and its dependencies. The error page preloads only the entry's static imports alongside the catalog. After the entry script, prefetch remaining panel pages with `as="script"` and `crossorigin`. Skip account, OAuth, error and screen pages. Leave dynamic imports until requested. Resolve [page components](pages.md#page-components) lazily and start loading their controls while the page module downloads.
+You may put a Brotli copy beside a file, such as `app.js.br` beside `app.js`. A browser that accepts Brotli receives the copy. Leave the copies out of the manifest, and always ask for the original name. Without a copy, the server compresses the file on each request.
 
-Preserve cascade order.
+The server adds `Vary: Accept-Encoding` and a weak `ETag` to these files. If the browser sends that tag back and nothing changed, the answer is `304` without a body.
 
-1. Load `fonts.css`.
-2. Load `app.css` or its replacement theme.
-3. Layer theme presets in registration order.
-4. Add stylesheets for the [asset modules](element-contract.md#asset-module-contract) the page uses.
-5. Keep the `halogen-module-stylesheets` meta element as the insertion point for later modules.
-6. Load the panel's own stylesheets last.
+## The first page
+
+The server writes the HTML document, with the data of the page for Inertia. What your script does depends on where the page is drawn:
+
+- **In the browser.** `#app` is empty, and a simple outline of the panel shows while your script loads. Mount your application in `#app`, and the outline goes away.
+- **On the server.** `#app` already holds the page and has `data-server-rendered`. Hydrate it, and don't draw it again. There is no outline.
+
+Keep the language, the direction and the brand colors that the server set on the document. If you add a style or a script yourself, give it the nonce from `cspNonce`, or the browser refuses it.
+
+### The order of the styles
+
+Later styles win over earlier ones, so the server loads them in this order:
+
+1. `fonts.css`
+2. `app.css`, or the theme that replaces it
+3. The presets of a theme, in the order that the application added them
+4. The styles of the [modules](element-contract.md#asset-module-contract) that the page uses
+5. The stylesheets of the panel
+
+A module that loads later puts its styles before the element `<meta name="halogen-module-stylesheets">`. Leave this element where it is. The panel's own styles then stay last.
+
+### Loading pages early
+
+The server tells the browser what to load before your script asks for it. First come the [messages](catalog-and-icons.md), then the files of the entry and of the page that opens. The files of the other pages follow when the browser is idle. These pages aren't among them: every page under `Halogen/Auth/` and `Halogen/OAuth/`, `Halogen/Error`, and the pages of screens.
+
+When the error page opens first, the server only names the files of the entry. Your code then chooses the layout, because a guest and a user see a different one.
+
+Import each page on demand. While a page loads, you may start loading the controls that it shows.
 
 ## The import map
 
-When the panel uses asset modules, put the import map before module scripts. Resolve each shared specifier to one runtime instance.
+Applications and plugins may add their own JavaScript to the panel. If it brought another copy of core or Inertia, their components would talk to the wrong one. The server therefore writes an import map, which leads each of these names to a file of your bundle:
 
-| Specifier | Bundle file |
+| Import | File |
 |---|---|
 | `@halogenhq/core` | `runtime/halogen-core.js` |
 | `@halogenhq/core/registry` | `runtime/halogen-core-registry.js` |
 | `@inertiajs/core` | `runtime/inertia-core.js` |
 | `@tiptap/core` | `runtime/tiptap-core.js` |
 
-The React renderer also maps `react`, `react/jsx-runtime`, `react-dom`, `@inertiajs/react` and `@halogenhq/react`. Import its exported controls directly. The map has no `@ui-sdk/*` entries.
+Add the packages of your framework to the list. The React renderer adds `react`, `react/jsx-runtime`, `react-dom`, `@inertiajs/react` and `@halogenhq/react`. Nothing else is shared, so a component imports the panel's controls from the renderer's package and not from the library behind them.
 
-## Render on the server
+The map is only on a page when the panel has modules. It must come before every script.
 
-Ship one self-contained Node ES module. Read adjacent `halogen.json` for `messages` keyed by catalog URL and `versions` for the panels. Export `serve({ host, port })` to start Inertia's server, defaulting to `127.0.0.1:13714`. Export `render(page)` to return `{ head, body }` or `null` for browser rendering.
+## Rendering on the server [#render-on-the-server]
 
-Isolate each request's data. Keep props out of logs. Leave placeholders for editors and host components. Match the first browser render to the HTML. Keep content inert until hydration, then apply browser storage, viewport and clock preferences.
+By default, the browser draws every page. A panel may also draw the first page on the server, if your bundle has an `ssr.js`. This is one file for Node, which needs no other package. It exports two functions, `serve` and `render`.
 
-## Requests
+`serve` starts Inertia's server, which the application asks for each page:
 
-Use core's `visitOptions` as Inertia's default. It sends `X-Halogen-Save-Session: true` for writes and synchronous partial visits using `only`, `except` or `reset`. Preserve it through redirects to collect [flash data](routes.md#flash-and-errors). Whole visits save automatically. Background reloads let an idle session expire.
+```js
+import { serve } from './ssr.js'
 
-Wait for active visits before writing. Make prop reloads wait for writes and cancel stale reloads when a write starts. JSON reads, uploads and channel authorization can start immediately. Handle `401` through `followSession` so a user can sign back in without losing a draft. With unsaved changes, leave the page open and offer sign-in in another tab. Otherwise navigate to login. Let the global handler receive `401` even if the visit handles other exceptions.
+await serve({ host: '127.0.0.1', port: 13714 })
+```
 
-## Drawing requirements
+These are also the defaults. The server answers anyone who can reach it, so keep it on the same machine or on a private network.
 
-- Draw every supported built-in and every corpus state. Size responsive layouts by their container, including inside modals.
-- Preserve once, partial, deferred and live props. Show a busy skeleton when `watchSlowVisits` signals a pending page change after 300 ms.
-- Resolve scoped hooks and computed props. Apply `pages` to the Inertia component name and `resources` to its resource slug. Request `renderHookProps` by `propsKey` for visible hooks. Show translated [failure notices](element-contract.md#failure-behavior) in place.
-- Render [catalog text and supplied icons](catalog.md) on first paint. Follow locale changes across visits. Preserve the authorized projection of each record.
-- Expose the documented [tokens and hooks](design-tokens.md).
+`render` draws one page without a server. It takes the page of Inertia:
+
+```js
+import { render } from './ssr.js'
+
+const answer = await render(page)
+
+if (answer === null) {
+    // The browser draws this page.
+} else {
+    const { head, body } = answer
+}
+```
+
+Return `null` when the browser should draw the page: for a login, consent, error or screen page, for a page from another build than yours, and when drawing it fails.
+
+The application writes a file named `halogen.json` beside it. `messages` holds the catalogs by their address, and `versions` the version of the files of each panel.
+
+Follow these rules when you draw on the server:
+
+- Never share data between two requests, and don't write props to a log.
+- Leave a placeholder for an editor or for a component of the application. The browser draws them.
+- Draw the same page first in the browser. Only then use what the browser knows, such as the width of the window, the clock and the user's stored choices.
+- Keep the form `inert` until hydration finishes, so users don't lose what they type.
+
+## Sending requests [#requests]
+
+Core has functions that keep the session and the order of requests right. You need to connect them to Inertia, and to use them for your own requests.
+
+Give Inertia `visitOptions` as its default options. This function only adds a header, `X-Halogen-Save-Session`. It goes on every request that writes, and on a visit of the user that loads a part of the page, such as a filter. The server then keeps the session and its [messages](routes.md#flash-and-errors). A reload in the background has no such header, so an unused session can end. If a request is redirected, keep the header.
+
+### Writing and reloading
+
+A reload that starts before a save may bring back old values. Call `trackVisits` once when your renderer starts. It counts the visits and writes that are on their way, and the other functions read this count. This function changes a record and later loads its row again:
+
+```ts
+import { afterVisits, afterWrites, yieldToWrites } from '@halogenhq/core'
+import { router } from '@inertiajs/core'
+
+export async function ship(url: string) {
+    await afterVisits()
+    router.post(url)
+}
+
+export async function refresh() {
+    await afterWrites()
+    router.reload(yieldToWrites({ only: ['records'] }))
+}
+```
+
+- `afterVisits` waits until no visit is on its way. Call it before a write.
+- `afterWrites` waits until no write is on its way. Call it before a reload.
+- `yieldToWrites` cancels the reload when a write starts, because its answer would be out of date. Ask again after the write.
+
+A search for options, an upload and a request to listen to a channel don't have to wait.
+
+### When the session ends
+
+A request then answers `401`. `followSession` takes care of it. If a form has unsaved changes, the page stays as it is, and a toast offers to log in in another tab. The user may then save their draft. Without unsaved changes, the page leads to the login.
+
+Leave a `401` to this function, also in a visit that handles other errors itself.
+
+## Drawing the panel
+
+Your renderer must draw every built-in component in each of its states. The [test suites](index.md#frontend-conformance) check this for you. They can't check everything, so keep these rules in mind:
+
+- **Follow the container, not the window.** A form may sit in a narrow modal on a wide screen.
+- **Respect how props arrive.** Some are [sent once, late or on request](page-props.md#when-the-props-arrive). Show a placeholder until they come.
+- **Show that something happens.** If another page takes longer than 300 milliseconds, show its outline. `watchSlowVisits` tells you when.
+- **Write the text in the user's language** from the first moment. Follow a change of language as well.
+- **Only show what the server sent.** If a column is missing from a record, the user may not see it.
+- **Keep the CSS hooks and tokens.** [Themes](../customization/design-tokens.md) depend on them.
+
+### Render hooks
+
+A [render hook](../customization/render-hooks.md) puts a component of the application at a place of the panel. Each one may be limited to some pages or resources. Compare `pages` with the name of the Inertia page, and `resources` with the slug of its resource.
+
+If a hook has a `propsKey`, ask for `renderHookProps` when it shows, and give it the props under that key. If its component can't load, show a [notice](element-contract.md#failure-behavior) in its place.
 
 ## Accessibility [#accessibility]
 
-Target WCAG 2.2 AA. Give each control an accessible name and associate its instructions and errors. Pass `id`, `ariaDescribedBy`, `error` and `disabled` to the control inside a custom field. Elements use `controlId` and `describedBy`. Name icon buttons by action. Require meaningful image alternatives or mark decoration. Pair status colors with text.
+The panel aims for WCAG 2.2 at level AA. Many people use it all day, some with a keyboard or a screen reader, so treat this as a part of every component.
 
-Provide **Skip to content**. Move focus to page content after navigation and to the first invalid control after validation. Keep focus visible beneath sticky bars. Contain focus in dialogs and restore it to the trigger on close.
+### Names and descriptions
 
-Support keyboard use of menus, tabs, selects and reordering. Provide a pointer alternative to dragging. Announce loading, result counts, selection, validation and changed positions. Preserve the caret during edits.
+Every control needs a name that a screen reader can read. A button with only an icon takes the name of its action. An image needs a text, unless it is only decoration.
 
-Check contrast, zoom, narrow containers, reduced motion and both color schemes with real content. Test the [panel shortcuts](../panels/command-palette.md#keyboard-shortcuts) and read announcements with a screen reader.
+Connect the help text and the error to their control. Pass `id`, `ariaDescribedBy`, `error` and `disabled` to a component of the application, so that it can do the same. A custom element receives them as [other names](element-contract.md#properties).
+
+Never use color alone to say something. Put a text beside it.
+
+### Focus
+
+- Offer **Skip to content** as the first link of the page.
+- After a visit, move the focus to the content.
+- After a refused save, move it to the first field with an error.
+- Keep the focused control visible, also below a bar that sticks to the edge.
+- Keep the focus inside a dialog, and return it to the button that opened it.
+
+### Keyboard and pointer
+
+A user must be able to work menus, tabs, selects and the order of rows from the keyboard. If something can be dragged, offer another way to move it. Never move the cursor while a user is typing.
+
+The panel has [shortcuts](../panels/command-palette.md#keyboard-shortcuts) that work in every renderer.
+
+### Changes on the page
+
+Announce what a user can't see happening: that a list loads, how many results a search found, what is selected, which value was refused, and where a moved row went.
+
+### Checking your work
+
+Try the panel with real content, in light and dark mode. Check the contrast, zoom in, make the window narrow and ask your system for less motion. Then use a few pages with a screen reader. No automatic test replaces this.

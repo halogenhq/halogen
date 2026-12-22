@@ -190,6 +190,13 @@ export function SelectOptions({ choice, isDisabled }: { choice: Choice; isDisabl
             <OptionContent option={option} wrap={choice.wrap} />
         </SelectItem>
     );
+    if (choice.options.length === 0) {
+        return (
+            <SelectItem value="" disabled>
+                {choice.messages.noOptions}
+            </SelectItem>
+        );
+    }
     if (choice.groups === null) return choice.options.map(item);
     return choice.groups.map((group, index) =>
         group.label === '' ? (

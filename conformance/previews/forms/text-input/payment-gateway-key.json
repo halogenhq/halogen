@@ -1,0 +1,25 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "name": "payment_gateway_key",
+                "label": "Payment gateway key",
+                "required": false,
+                "nullable": true,
+                "type": "password",
+                "helperText": "Leave it blank to keep the current key."
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {},
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

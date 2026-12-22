@@ -4,5 +4,6 @@
 #![allow(dead_code)]
 
 mod editable_cells;
+mod reordering;
 mod saved_views;
 mod search;

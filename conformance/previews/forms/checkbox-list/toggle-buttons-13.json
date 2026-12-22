@@ -7,7 +7,6 @@
         "components": [
             {
                 "component": "ToggleButtons",
-                "fullWidth": true,
                 "name": "status",
                 "label": "Status",
                 "required": false,

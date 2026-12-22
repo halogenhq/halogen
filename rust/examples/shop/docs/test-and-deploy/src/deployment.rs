@@ -1,4 +1,4 @@
-//! Samples for docs/test-and-deploy/deployment.md.
+//! Samples for docs/production/deployment.md.
 
 pub mod trust_load_balancer_hosts {
     //#region test-and-deploy/deployment/3
@@ -12,4 +12,39 @@ pub mod trust_load_balancer_hosts {
         })
     }
     //#endregion test-and-deploy/deployment/3
+}
+
+pub mod dedicated_domain {
+    //#region production/deployment/domain
+    use halogen::Panel;
+    use halogen_react::React;
+
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .domain("admin.shop.example.com")
+            .path("/")
+    }
+    //#endregion production/deployment/domain
+}
+
+pub mod hold_session_lock {
+    //#region production/deployment/session-lock
+    use halogen::Panel;
+    use halogen_react::React;
+    use laravel::time::ToSpan;
+
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .session_lock(30.seconds())
+            .session_lock_wait(5.seconds())
+    }
+    //#endregion production/deployment/session-lock
 }

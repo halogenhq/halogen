@@ -1,88 +1,77 @@
 ---
-title: Slider, ColorPicker and IconPicker
-description: Choose a number, a range, a CSS color or an icon.
+title: Slider
+description: Let your team set a number, or a low and a high number, by dragging.
 type: reference
 related:
   - forms/text-input
-  - forms/field-basics
   - forms/validation
+  - forms/fields
+filament: Slider
+api:
+  rust: halogen::form::Slider
+  go: halogenhq.dev/halogen/form.Slider
 ---
 
-Use a slider for a bounded quantity and a picker for a stored color or icon.
+## Introduction
 
-## Slider
+A slider lets your team set a number by dragging a handle. It works best when a rough position is enough, such as for a discount:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/slider.rs#forms/slider/1]{meta='title="src/admin/resources/customers.rs" preview="A customer’s form with a Discount slider set to 10 on a track from 0 to 30."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/slider.rs#forms/slider/1]{meta='title="src/admin/resources/customers.rs" preview="A Discount slider at 10 out of 100, with the number at the right of its label."'}
 
 ::include[../../go/examples/shop/docs/forms/slider/admin/customers.go#forms/slider/1]{meta='title="admin/customers.go"'}
 
-See [Field basics](field-basics.md) for shared options and [Setter grammar](setters.md) for naming conventions.
+:rust[Bind it to an integer, floating-point or decimal column.]:go[Bind it to an integer, floating-point or decimal field.] The current number appears beside the label, and the form saves it as that type.
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Bounds | `min_value`, `max_value` | `MinValue`, `MaxValue` | Replace the inclusive range of 0 to 100. |
-| Increment | `step` | `Step` | Set the distance between positions from the minimum. |
+A slider can also set [two numbers at once](#choosing-a-range). If your team needs to type an exact amount, use a [text input](text-input.md#entering-numbers).
 
-Bind a number for one thumb or a two-element JSON array for two. The server rejects a reversed range or an endpoint outside the bounds.
+Like every field, a slider has methods for its [label and help](fields.md).
 
-<details>
-<summary>Discount limits and ranges</summary>
+## Setting the minimum and maximum
 
-::include[../../rust/examples/shop/docs/forms-fields/src/slider.rs#forms/slider/3]{meta='title="src/admin/resources/products.rs"'}
+By default, a slider goes from 0 to 100. You may change both ends using :rust[`min_value` and `max_value`]:go[`MinValue` and `MaxValue`]:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/slider.rs#forms/slider/3]{meta='title="src/admin/resources/customers.rs" preview="A Discount slider at 10 out of 30, a third of the way along."'}
 
 ::include[../../go/examples/shop/docs/forms/slider/admin/customers.go#forms/slider/3]{meta='title="admin/customers.go"'}
 
-::include[../../rust/examples/shop/docs/forms-fields/src/slider.rs#forms/slider/4]{meta='preview="A Stock levels range slider with two thumbs at 10 and 60 on a track from 0 to 200."'}
+Both numbers are included. The server rejects a number outside of them.
 
-::include[../../go/examples/shop/docs/forms/slider/admin/products.go#forms/slider/4]{meta='title="admin/products.go"'}
+:rust[Pass numbers of the column's type. For a `Decimal` column, pass an `f64` such as `2.5`.]:go[The minimum must be lower than the maximum, or the panel fails to start.]
 
-</details>
+## Changing the step
 
-## ColorPicker [#color-picker]
+By default, each move adds or takes away 1. You may change this using the :rust[`step`]:go[`Step`] method. This discount goes up five percent at a time:
 
-`ColorPicker` writes CSS color text to a string column.
+::include[../../rust/examples/shop/docs/forms-fields/src/slider.rs#forms/slider/step]{meta='title="src/admin/resources/customers.rs"'}
 
-::include[../../rust/examples/shop/docs/forms-fields/src/slider/color_picker.rs#forms/slider/color-picker-1]{meta='title="src/admin/resources/categories.rs" preview="The Headphones category shows #1d4ed8 beside a blue swatch in Color."'}
+::include[../../go/examples/shop/docs/forms/slider/admin/customers.go#forms/slider/step]{meta='title="admin/customers.go"'}
 
-::include[../../go/examples/shop/docs/forms/slider/color-picker/admin/categories.go#forms/slider/color-picker-1]{meta='title="admin/categories.go"'}
+Halogen counts the steps from the minimum. With a minimum of 2 and a step of 5, the slider stops at 2, 7, 12 and so on. If no step lands on the maximum, the handle ends at the last step below it.
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Notation | `format` | `Format` | Choose a representation in place of hexadecimal. |
-| Opacity | `alpha` | `Alpha` | Allow an alpha channel. |
-| Palette | `swatches` | `Swatches` | Show suggested colors. |
+The step only affects the browser. The server accepts any number between the minimum and maximum.
 
-<details>
-<summary>Formats, swatches and initial color</summary>
+## Choosing a range
 
-::include[../../rust/examples/shop/docs/forms-fields/src/slider/color_picker.rs#forms/slider/color-picker-3]{meta='title="src/admin/resources/categories.rs"'}
+If you bind the slider to a pair of numbers, it shows two handles. The product here keeps a low and a high stock level in one JSON column:
 
-::include[../../go/examples/shop/docs/forms/slider/color-picker/admin/categories.go#forms/slider/color-picker-3]{meta='title="admin/categories.go"'}
+::include[../../rust/examples/shop/docs/forms-fields/src/slider.rs#forms/slider/4]{meta='title="src/admin/resources/products.rs" preview="A Stock levels slider with handles at 10 and 60."'}
 
-::include[../../rust/examples/shop/docs/forms-fields/src/slider/color_picker.rs#forms/slider/color-picker-4]{meta='title="src/admin/resources/categories.rs"'}
+::include[../../go/examples/shop/docs/forms/slider/admin/customers.go#forms/slider/4]{meta='title="admin/products.go"'}
 
-::include[../../go/examples/shop/docs/forms/slider/color-picker/admin/categories.go#forms/slider/color-picker-4]{meta='title="admin/categories.go"'}
+:rust[The column's type is `Json<[i32; 2]>`, or an `Option` of it.]:go[The field's type is `db.JSON[[2]int]`, or a pointer to it.] There's no separate method to call because Halogen reads the type.
 
-::include[../../rust/examples/shop/docs/forms-fields/src/slider/color_picker.rs#forms/slider/color-picker-5]{meta='title="src/admin/resources/categories.rs" preview="Color starts with #1d4ed8 and a blue swatch on Create."'}
+The server rejects a pair whose first number is higher than its second. It also checks both numbers against the minimum and maximum.
 
-::include[../../go/examples/shop/docs/forms/slider/color-picker/admin/categories.go#forms/slider/color-picker-5]{meta='title="admin/categories.go"'}
+## Leaving the slider empty
 
-</details>
+If the column is nullable and has no value, the handle rests at the start. For a pair, the handles rest at both ends. The column stays `null` until someone moves a handle.
 
-## IconPicker [#icon-picker]
+## Available methods
 
-`IconPicker` writes an icon's name to a string column. An [icon column](../tables/icon-column.md#icon-column) or an [icon entry](../infolists/icon-entry.md#icon-entry) without a mapping draws it.
-
-::include[../../rust/examples/shop/docs/forms-fields/src/slider/icon_picker.rs#forms/slider/icon-picker-1]{meta='title="src/admin/resources/categories.rs" preview="The Headphones category shows a headphones icon beside its name in Icon."'}
-
-::include[../../go/examples/shop/docs/forms/slider/icon-picker/admin/categories.go#forms/slider/icon-picker-1]{meta='title="admin/categories.go"'}
-
-The user searches the panel's [icon sets](../panels/branding.md#icon-sets), then [Lucide](https://lucide.dev/icons/), by the words of an icon's name. The server rejects a name that neither draws.
+A slider also has the [methods fields share](fields.md).
 
 | Option | Rust | Go | Does |
 |---|---|---|---|
-| Choices | `only` | `Only` | Offer these icons in this order and reject any other. |
-
-::include[../../rust/examples/shop/docs/forms-fields/src/slider/icon_picker.rs#forms/slider/icon-picker-2]{meta='title="src/admin/resources/categories.rs"'}
-
-::include[../../go/examples/shop/docs/forms/slider/icon-picker/admin/categories.go#forms/slider/icon-picker-2]{meta='title="admin/categories.go"'}
+| Slider | `Slider::new` | `NewSlider` | Set a number or a pair by dragging. |
+| Limits | `min_value`, `max_value` | `MinValue`, `MaxValue` | Change the range from 0 to 100. |
+| Step | `step` | `Step` | Choose how far each move goes. |

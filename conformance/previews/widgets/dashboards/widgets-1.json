@@ -1,0 +1,30 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "StatsOverviewWidget"
+        }
+    ],
+    "data": {
+        "preview": {
+            "stats": [
+                {
+                    "label": "Active products",
+                    "value": 15
+                },
+                {
+                    "label": "Low on stock",
+                    "value": 1,
+                    "description": "Below 10 units",
+                    "icon": "triangle-exclamation-point",
+                    "color": "warning"
+                },
+                {
+                    "label": "Sold out",
+                    "value": 0,
+                    "color": "danger"
+                }
+            ]
+        }
+    }
+}

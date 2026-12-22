@@ -256,7 +256,7 @@ async fn tokens_without_a_panel_are_counted(app: Application) -> laravel::Result
 
     let counted = "2 personal access tokens have no panel, so every panel refuses them: give each token that should \
                    keep working to the path of the panel that issued it, as \
-                   https://halogenhq.dev/rust/docs/0.x/upgrade/0-5#token-panel shows";
+                   https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-5#token-panel shows";
     app.command("halogen:doctor --strict")
         .await
         .assert_exit_code(1)

@@ -20,8 +20,7 @@ func PlainAddressesInfolist(c *models.Customer) *entries.Infolist {
 					entries.NewTextEntry(&a.Street),
 				}
 			}).
-			WithoutContainer().
-			ColumnSpanFull(),
+			WithoutContainer(),
 	)
 }
 

@@ -1,0 +1,28 @@
+{
+    "toasts": [
+        {
+            "title": "Order #10263 was cancelled",
+            "status": "info",
+            "actions": [
+                {
+                    "name": "refund",
+                    "label": "Refund",
+                    "view": "button",
+                    "requiresConfirmation": false,
+                    "url": "/admin/orders/10263/edit"
+                },
+                {
+                    "name": "print",
+                    "label": "Print",
+                    "icon": "printer",
+                    "view": "iconButton",
+                    "tooltip": "Print the order",
+                    "requiresConfirmation": false,
+                    "url": "/admin/orders/10263/print",
+                    "openUrlInNewTab": true,
+                    "color": "primary"
+                }
+            ]
+        }
+    ]
+}

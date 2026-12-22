@@ -1,0 +1,25 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "FileUpload",
+                "name": "manual",
+                "label": "Manual",
+                "required": false
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 1,
+        "manual": "manuals/aria-manual.pdf"
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

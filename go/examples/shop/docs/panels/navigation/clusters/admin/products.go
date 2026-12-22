@@ -16,9 +16,12 @@ func Products() *halogen.Resource[models.Product, models.User] {
 		NavigationSort(1)
 }
 
-//#endregion panels/navigation/clusters-2
-
 // Categories files the products' shelves in the catalog after them.
 func Categories() *halogen.Resource[models.Category, models.User] {
-	return shopCategories().Cluster(CatalogCluster).NavigationIcon(schema.IconFolderTree).NavigationSort(2)
+	return shopCategories().
+		Cluster(CatalogCluster).
+		NavigationIcon(schema.IconFolderTree).
+		NavigationSort(2)
 }
+
+//#endregion panels/navigation/clusters-2

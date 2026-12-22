@@ -1,80 +1,91 @@
-// Package admin holds the product cards of the page "Lay out a table on every
-// screen" (docs/tables/layout.md).
+// Package admin holds the product cards of the page "Layout"
+// (docs/tables/layout.md).
 package admin
 
-//#region tables/layout/2
 import (
-	"halogenhq.dev/halogen"
-	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
-	"shop/policies"
 )
 
-// Products lays the catalog out as cards of each product's photos, name,
-// category and price, its SKU in a collapsed panel, up to three cards a
-// line on a wide screen.
-func Products() *halogen.Resource[models.Product, models.User] {
-	return panels.NewResource[models.Product]().
-		Policy(halogen.Policy[models.Product, models.User]{
-			ViewAny: policies.ViewAnyProducts,
-			Create:  policies.CreateProduct,
-			Update:  policies.UpdateProduct,
-			Delete:  policies.DeleteProduct,
-		}).
-		RecordTitleAttribute(func(p *models.Product) *string { return &p.Name }).
-		Form(func(p *models.Product) *form.Form {
-			return form.New(form.NewTextInput(&p.Name).Required())
-		}).
-		Table(func(p *models.Product) *table.Table {
-			return table.New().
-				ColumnsLayout(
-					table.NewImageColumn(&p.Images).
-						Decorative().
-						Disk("public").
-						Stacked().
-						Limit(3),
-					table.NewSplit(
-						table.NewStack(
-							table.NewTextColumn(&p.Name).
-								Weight(schema.FontWeightSemibold).
-								Sortable().
-								Searchable(),
-							table.NewRelationshipTextColumn(&p.Category, "name").Label("Category"),
-						),
-						table.NewTextColumn(&p.Price).Money("USD").Sortable(),
-					).From(schema.ContainerSizeXS),
-					table.NewPanel(table.NewTextColumn(&p.SKU).Label("SKU")).Collapsed(),
-				).
-				ResponsiveContentGrid(
-					schema.NewResponsive(1).
-						From(schema.ContainerSize3XL, 2).
-						From(schema.ContainerSize5XL, 3),
-				)
-		})
+//#region tables/layout/split
+
+// PricedCards puts each product's price beside its name.
+func PricedCards(p *models.Product) *table.Table {
+	return table.New().ColumnsLayout(
+		table.NewSplit(
+			table.NewTextColumn(&p.Name).Weight(schema.FontWeightSemibold).Grow(),
+			table.NewTextColumn(&p.Price).Money("USD"),
+		).From(schema.ContainerSizeXS),
+	)
 }
 
-//#endregion tables/layout/2
+//#endregion tables/layout/split
 
-//#region tables/layout/5
+//#region tables/layout/stack
 
-// StockTable shades every other row and tints the products that run low.
-func StockTable(p *models.Product) *table.Table {
-	return table.New(
-		table.NewTextColumn(&p.Name),
-		table.NewTextColumn(&p.Stock),
-	).
-		Striped().
-		RecordColorFunc(func(product *models.Product) schema.Color {
-			if product.Stock < 30 {
-				return schema.ColorDanger
-			}
-			return ""
-		})
+// StackedCards puts the SKU under the name and the stock under the price.
+func StackedCards(p *models.Product) *table.Table {
+	return table.New().ColumnsLayout(
+		table.NewSplit(
+			table.NewStack(
+				table.NewTextColumn(&p.Name).Weight(schema.FontWeightSemibold),
+				table.NewTextColumn(&p.SKU).Label("SKU"),
+			),
+			table.NewStack(
+				table.NewTextColumn(&p.Price).Money("USD"),
+				table.NewTextColumn(&p.Stock).Suffix(" units"),
+			).Alignment(schema.AlignmentEnd),
+		),
+	)
 }
 
-//#endregion tables/layout/5
+//#endregion tables/layout/stack
 
-var panels = halogen.For[models.User]()
+//#region tables/layout/panel
+
+// DetailCards keeps the SKU and the stock in a collapsed panel.
+func DetailCards(p *models.Product) *table.Table {
+	return table.New().ColumnsLayout(
+		table.NewTextColumn(&p.Name).Weight(schema.FontWeightSemibold),
+		table.NewPanel(
+			table.NewTextColumn(&p.SKU).Label("SKU"),
+			table.NewTextColumn(&p.Stock).Suffix(" units"),
+		).Collapsed(),
+	)
+}
+
+//#endregion tables/layout/panel
+
+//#region tables/layout/content-grid
+
+// CatalogGrid sets two products beside each other.
+func CatalogGrid(p *models.Product) *table.Table {
+	return table.New().
+		ColumnsLayout(
+			table.NewTextColumn(&p.Name).Weight(schema.FontWeightSemibold),
+			table.NewTextColumn(&p.Price).Money("USD"),
+		).
+		ContentGrid(2)
+}
+
+//#endregion tables/layout/content-grid
+
+//#region tables/layout/responsive-content-grid
+
+// ResponsiveCatalog sets up to three products beside each other.
+func ResponsiveCatalog(p *models.Product) *table.Table {
+	return table.New().
+		ColumnsLayout(
+			table.NewTextColumn(&p.Name).Weight(schema.FontWeightSemibold),
+			table.NewTextColumn(&p.Price).Money("USD"),
+		).
+		ResponsiveContentGrid(
+			schema.NewResponsive(1).
+				From(schema.ContainerSizeMD, 2).
+				From(schema.ContainerSizeXL, 3),
+		)
+}
+
+//#endregion tables/layout/responsive-content-grid

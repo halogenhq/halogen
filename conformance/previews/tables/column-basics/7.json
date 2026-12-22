@@ -1,0 +1,110 @@
+{
+    "resource": {
+        "v": 1,
+        "slug": "customers",
+        "modelLabel": "customer",
+        "pluralModelLabel": "customers",
+        "navigationLabel": "Customers",
+        "recordRouteKeyName": "id",
+        "form": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": []
+        },
+        "table": {
+            "columns": [
+                {
+                    "component": "TextColumn",
+                    "name": "created_at",
+                    "label": "Created at",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": true,
+                    "card": "title",
+                    "format": "date"
+                }
+            ],
+            "filters": [],
+            "recordActions": [
+                {
+                    "group": [
+                        {
+                            "name": "edit",
+                            "label": "Edit",
+                            "icon": "pencil",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "delete",
+                            "label": "Delete",
+                            "icon": "trash",
+                            "color": "danger",
+                            "requiresConfirmation": true,
+                            "modalWidth": "md"
+                        }
+                    ]
+                }
+            ],
+            "toolbarActions": [
+                {
+                    "name": "delete",
+                    "label": "Delete",
+                    "icon": "trash",
+                    "color": "danger",
+                    "requiresConfirmation": true,
+                    "modalWidth": "md",
+                    "deselectRecordsAfterCompletion": true
+                }
+            ],
+            "headerActions": [],
+            "createAnother": true,
+            "paginationPageOptions": [
+                10,
+                25,
+                50,
+                100
+            ],
+            "defaultPaginationPageOption": 10,
+            "maxSelectableRecords": 1000,
+            "filtersLayout": "dropdown",
+            "filtersFormColumns": {
+                "default": 1,
+                "md": 2,
+                "2xl": 3,
+                "4xl": 4
+            },
+            "filtersFormWidth": "sm"
+        },
+        "formActionsAreSticky": true
+    },
+    "records": [
+        {
+            "id": 1,
+            "created_at": "2025-11-03T10:15:00Z"
+        },
+        {
+            "id": 2,
+            "created_at": "2025-11-18T16:40:00Z"
+        },
+        {
+            "id": 3,
+            "created_at": "2025-12-04T09:20:00Z"
+        },
+        {
+            "id": 4,
+            "created_at": "2026-01-15T13:05:00Z"
+        },
+        {
+            "id": 5,
+            "created_at": "2026-02-09T08:45:00Z"
+        }
+    ],
+    "props": {
+        "press": [
+            "View",
+            "Columns"
+        ]
+    }
+}

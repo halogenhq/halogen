@@ -23,6 +23,7 @@ import (
 func TestTheSortsBoot(t *testing.T) {
 	for name, r := range map[string]halogen.PanelResource[models.User]{
 		"orders":  admin.Orders().Table(sorting.OrdersTable),
+		"newest":  admin.Orders().Table(sorting.NewestFirst),
 		"country": admin.Customers().Table(sorting.CustomersTable),
 		"waiting": admin.Orders().Table(sorting.WaitingFirst),
 		"shipped": admin.Orders().Table(sorting.ShippedFirst),

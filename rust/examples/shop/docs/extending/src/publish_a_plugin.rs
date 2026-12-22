@@ -1,4 +1,4 @@
-//! The samples of docs/extending/publish-a-plugin.md.
+//! The samples of docs/plugins/publish-a-plugin.md.
 
 pub mod make_plugin_any_panel {
     const BUNDLE: laravel::embed::Embedded =
@@ -18,7 +18,7 @@ pub mod make_plugin_any_panel {
     #[derive(Clone, Section)]
     pub struct MaintenanceBannerConfig {
         /// An absent message hides the banner.
-        #[env("MAINTENANCE_BANNER")]
+        #[env("MAINTENANCE_BANNER_MESSAGE")]
         pub message: Option<String>,
     }
 

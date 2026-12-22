@@ -1,0 +1,55 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "Section",
+                "children": [
+                    {
+                        "component": "TextInput",
+                        "maxLength": 100,
+                        "name": "store_name",
+                        "label": "Store name",
+                        "required": true
+                    },
+                    {
+                        "component": "TextInput",
+                        "type": "email",
+                        "name": "support_email",
+                        "label": "Support email",
+                        "required": true
+                    }
+                ],
+                "heading": "Store",
+                "aside": true
+            },
+            {
+                "component": "Section",
+                "children": [
+                    {
+                        "component": "TextInput",
+                        "prefix": "$",
+                        "minValue": 0.0,
+                        "inputMode": "decimal",
+                        "name": "free_shipping_threshold",
+                        "label": "Free shipping from",
+                        "helperText": "Leave it empty when shipping is never free.",
+                        "required": false,
+                        "nullable": true
+                    }
+                ],
+                "heading": "Shipping",
+                "aside": true
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "store_name": "Shop",
+        "support_email": "support@example.com",
+        "free_shipping_threshold": "100.00"
+    }
+}

@@ -20,6 +20,7 @@ func Categories(products *halogen.Resource[models.Product, models.User]) *haloge
 		NavigationActiveIcon(schema.IconFolderOpen).
 		NavigationGroup(catalog).
 		NavigationParentItem(products).
+		NavigationSort(2).
 		RecordTitleAttribute(func(c *models.Category) *string { return &c.Name }).
 		Policy(halogen.Policy[models.Category, models.User]{
 			ViewAny: policies.ViewAnyCategories,

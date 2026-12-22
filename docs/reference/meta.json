@@ -1,15 +1,15 @@
 {
   "title": "Reference",
   "pages": [
-    "index",
     "commands",
     "configuration",
+    "panel-methods",
+    "resource-methods",
+    "method-names",
     "databases",
     "events",
+    "error-messages",
     "filament-map",
-    "---Diagnostics---",
-    "boot-errors",
-    "boot-resources",
-    "boot-forms"
+    "glossary"
   ]
 }

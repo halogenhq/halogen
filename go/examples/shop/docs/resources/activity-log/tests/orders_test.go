@@ -1,4 +1,4 @@
-// Package tests holds the test of the page "Activity log"
+// Package tests holds the test of the page "Activity Log"
 // (docs/resources/activity-log.md).
 package tests
 

@@ -1,198 +1,310 @@
 ---
-title: Section, Fieldset, Tabs and Wizard
-description: Group fields by subject, save a section independently, switch tabs or validate a wizard step.
+title: Sections, Tabs & Wizards
+description: Group fields under a heading, split them into tabs or ask for them step by step.
 type: reference
 related:
   - forms/layout
-  - forms/field-basics
-  - forms/validation
+  - forms/conditional-fields
+  - forms/form-actions
+  - resources/editing-records
 ---
 
-Use sections for content that belongs together, tabs for parallel tasks and a wizard for a sequence.
+## Introduction
 
-## Section and Fieldset [#section-and-fieldset]
+A section groups fields that belong together under a heading. For example, you may keep a customer's contact details apart from the rest of the form:
 
-A `Section` gives fields a heading and space for actions. A `Fieldset` gives them a legend. Use `Group` for a layout without a visible heading.
+::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/1]{meta='title="src/admin/resources/customers.rs" preview="A Contact section with a mail icon and a description above the Email and Phone inputs."'}
 
-::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s form in two sections: Order, with its fields in two columns, and Status, with the status as a column of buttons on Shipped and the shipped date."'}
+::include[../../go/examples/shop/docs/forms/sections/admin/forms.go#forms/sections/1]{meta='title="admin/customers.go"'}
 
-::include[../../go/examples/shop/docs/forms/sections/admin/orders.go#forms/sections/1]{meta='title="admin/orders.go"'}
+The :rust[`description`, `icon` and `columns`]:go[`Description`, `Icon` and `Columns`] are optional. Without columns, each field takes a full row.
 
-See [Layout components](layout.md) for columns, labels and visibility, [Field basics](field-basics.md) for positioning and [Setter grammar](setters.md) for method names.
+If a form has too many sections to scroll through, split it into [tabs](#tabs). If your team should answer in a certain order, use a [wizard](#wizard). All three only arrange fields, and the record is saved in the same way.
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Section heading | `description`, `icon` | `Description`, `Icon` | Explain the group or add an icon. |
-| Position | `aside` | `Aside` | Place the heading beside the fields when space permits. |
-| Appearance | `compact`, `secondary` | `Compact`, `Secondary` | Reduce padding or give a nested section less emphasis. |
-| Collapse | `collapsible`, `collapsed`, `persist_collapsed` | `Collapsible`, `Collapsed`, `PersistCollapsed` | Allow closing, start closed or remember the user's choice. |
-| Actions | `header_actions`, `footer_actions` | `HeaderActions`, `FooterActions` | Add controls beside the heading or below the fields. |
-| Deferred entries | `lazy` | `Lazy` | Load an infolist section as it becomes visible. |
-| Fieldset | `without_border` | `WithoutBorder` | Keep the legend and remove the border. |
-| Related record | `belongs_to`, `has_one` | `Relationship` | Bind a group or fieldset to one related record. |
+## Changing how a section looks [#section-and-fieldset]
 
-<details>
-<summary>Section headings, appearance and collapse state</summary>
+### Placing the heading beside the fields
 
-::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/2]{meta='preview="A Contact section with a description above Ethan Carter’s Email and Phone inputs."'}
+On a wide page, you may place the heading to the left of the fields using :rust[`aside`]:go[`Aside`]:
 
-::include[../../go/examples/shop/docs/forms/sections/admin/forms.go#forms/sections/2]{meta='title="admin/customers.go"'}
-
-::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/3]{meta='preview="A Contact section with a mail icon before its heading above Email and Phone inputs."'}
-
-::include[../../go/examples/shop/docs/forms/sections/admin/forms.go#forms/sections/3]{meta='title="admin/customers.go"'}
-
-::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/4]
+::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/4]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/sections/admin/forms.go#forms/sections/4]{meta='title="admin/customers.go"'}
 
-::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/5]{meta='preview="A Contact section with compact spacing around Ethan Carter’s Email and Phone inputs."'}
+The heading takes a third of the width. If the section is narrower than 48rem, it moves back above the fields.
+
+### Saving space
+
+The :rust[`compact`]:go[`Compact`] method leaves less space around the fields:
+
+::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/5]{meta='title="src/admin/resources/customers.rs" preview="A Contact section with little space around the Email and Phone inputs."'}
 
 ::include[../../go/examples/shop/docs/forms/sections/admin/forms.go#forms/sections/5]{meta='title="admin/customers.go"'}
 
-::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/6]{meta='preview="A Contact section on an inset surface containing Ethan Carter’s Email and Phone inputs."'}
+### Making a section less prominent
+
+If a section matters less than the others, give it a quieter background using :rust[`secondary`]:go[`Secondary`]:
+
+::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/6]{meta='title="src/admin/resources/customers.rs" preview="A Contact section on a gray background."'}
 
 ::include[../../go/examples/shop/docs/forms/sections/admin/forms.go#forms/sections/6]{meta='title="admin/customers.go"'}
 
-::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/7]{meta='preview="An expanded Contact section with a collapse button above Email and Phone inputs."'}
+You may place a section inside another one. The inner section is drawn without a border.
+
+## Folding a section
+
+You may let your team fold a section they don't need using :rust[`collapsible`]:go[`Collapsible`]. Add :rust[`persist_collapsed`]:go[`PersistCollapsed`] to keep it folded the next time they open the page:
+
+::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/7]{meta='title="src/admin/resources/customers.rs" preview="An open Contact section with an arrow to fold it."'}
 
 ::include[../../go/examples/shop/docs/forms/sections/admin/forms.go#forms/sections/7]{meta='title="admin/customers.go"'}
 
-::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/8]{meta='preview="A collapsed Contact section showing only its heading and expand button, its Email and Phone fields folded away."'}
+The browser remembers the choice, so it doesn't follow the user to another device.
+
+To start with the section folded, use :rust[`collapsed`]:go[`Collapsed`]:
+
+::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/8]{meta='title="src/admin/resources/customers.rs" preview="A folded Contact section showing only its heading."'}
 
 ::include[../../go/examples/shop/docs/forms/sections/admin/forms.go#forms/sections/8]{meta='title="admin/customers.go"'}
 
-</details>
+Both :rust[`collapsed` and `persist_collapsed`]:go[`Collapsed` and `PersistCollapsed`] also let the user fold and open the section. The fields of a folded section are still saved. If one of them has an error, the section opens.
 
-<details>
-<summary>Groups, fieldsets and label layout</summary>
+In an [infolist](../infolists/entries.md), a section may also wait to load its values until it comes into view, using :rust[`lazy`]:go[`Lazy`]. A form can't use this method.:go[ If one does, the panel doesn't start.]
 
-::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/9]{meta='preview="A Contact fieldset framing Ethan Carter’s Email and Phone inputs side by side under its legend."'}
+## Adding buttons to a section
 
-::include[../../go/examples/shop/docs/forms/sections/admin/forms.go#forms/sections/9]{meta='title="admin/customers.go"'}
+### Beside the heading
 
-::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/10]{meta='preview="A Contact legend above Email and Phone inputs without an enclosing fieldset border."'}
+You may place [form actions](form-actions.md) at the end of the heading using :rust[`header_actions`]:go[`HeaderActions`]:
 
-::include[../../go/examples/shop/docs/forms/sections/admin/forms.go#forms/sections/10]{meta='title="admin/customers.go"'}
+::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/header-actions]{meta='title="src/admin/resources/orders.rs" preview="An Order section with a Copy number button beside its heading."'}
 
-::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/11]{meta='preview="A Shipped status select above a required Shipped at picker."'}
+::include[../../go/examples/shop/docs/forms/sections/admin/status.go#forms/sections/header-actions]{meta='title="admin/orders.go"'}
 
-::include[../../go/examples/shop/docs/forms/sections/admin/forms.go#forms/sections/11]{meta='title="admin/orders.go"'}
+### Saving one section
 
-::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/12]{meta='preview="A Contact section with Ethan Carter’s Email and Phone inputs in two columns."'}
+The :rust[`footer_actions`]:go[`FooterActions`] method places actions below the fields. Add :rust[`SaveSectionAction`]:go[`action.NewSaveSectionAction()`] there to save the section by itself:
 
-::include[../../go/examples/shop/docs/forms/sections/admin/forms.go#forms/sections/12]{meta='title="admin/customers.go"'}
-
-::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/13]{meta='preview="A Contact section with Email and Phone labels beside their inputs."'}
-
-::include[../../go/examples/shop/docs/forms/sections/admin/forms.go#forms/sections/13]{meta='title="admin/customers.go"'}
-
-</details>
-
-### Save one section
-
-Add :rust[`SaveSectionAction`]:go[`action.NewSaveSectionAction()`] to the footer to save the section on Edit independently of changes elsewhere in the form.
-
-::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/14]
+::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/14]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/sections/admin/status.go#forms/sections/14]{meta='title="admin/orders.go"'}
 
-### Edit one related record
+The button only appears on the edit page. Changes elsewhere in the form stay there, unsaved. [Editing records](../resources/editing-records.md#saving-one-section) shows the button and explains what happens on the server.
 
-Build the group's fields against the related model. The form loads the related record and saves its values alongside the parent. Validation errors include the relationship name so the user can distinguish similarly named fields.
+## Framing fields without a heading
 
-::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/15]{meta='title="src/admin/resources/orders.rs"'}
+For a small group, a `Fieldset` draws a frame with a label on it. Its fields are in two columns unless you choose another number with :rust[`columns`]:go[`Columns`]:
+
+::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/9]{meta='title="src/admin/resources/customers.rs" preview="The Email and Phone inputs side by side in a frame labeled Contact."'}
+
+::include[../../go/examples/shop/docs/forms/sections/admin/forms.go#forms/sections/9]{meta='title="admin/customers.go"'}
+
+To keep the label without the frame, use :rust[`without_border`]:go[`WithoutBorder`]:
+
+::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/10]{meta='title="src/admin/resources/customers.rs" preview="The label Contact above the Email and Phone inputs, with no frame."'}
+
+::include[../../go/examples/shop/docs/forms/sections/admin/forms.go#forms/sections/10]{meta='title="admin/customers.go"'}
+
+Screen readers read the label when someone enters the group. If you need neither a label nor a frame, use a [group](layout.md#grouping-fields).
+
+## Editing one related record [#edit-one-related-record]
+
+A form may also edit a record that belongs to this one. In this example, the order's form holds the fields of its customer:
+
+::include[../../rust/examples/shop/docs/layouts/src/sections.rs#forms/sections/15]{meta='title="src/admin/resources/orders.rs" preview="An order number above the name, email and phone of its customer."'}
 
 ::include[../../go/examples/shop/docs/forms/sections/admin/customer.go#forms/sections/15]{meta='title="admin/orders.go"'}
 
+:::rust
+Use `Group::belongs_to` when the order holds the customer's key, and `Group::has_one` when the related record holds the key. A `Fieldset` has both constructors too, and its label is the name of the relationship. You may change that name using `label`.
+:::
+
+:::go
+The `Relationship` method accepts a belongs-to or a has-one relationship. A `Fieldset` has the same method.
+:::
+
+Halogen saves both records in one transaction. If one of them fails, neither is written. The events of the customer model run, but not the [hooks](../resources/lifecycle-hooks.md) of the customer's resource.
+
+If the order has no customer yet, saving the form creates one. Halogen never deletes the related record. To edit several related records, use a [repeater](repeater.md#editing-related-records).
+
+### Who may edit the related record
+
+The related model needs a resource in the same panel, and its policy applies. If someone may not update customers, they see these fields without being able to change them. If they may not view customers, or create one when it's missing, the fields are hidden.
+
+An error on a related field names the relationship, as in `customer.email`. If another user gives the order a different customer while the form is open, Halogen reports a conflict and writes nothing.
+
+### What a related record can't hold
+
+The panel doesn't start if the fields of a related record include:
+
+- another related record
+- a field with :rust[`distinct`]:go[`Distinct`]
+- a [form action](form-actions.md)
+- a select that creates or edits records, or picks them from a table
+- :rust[a `MorphToSelect`]:go[a `form.NewMorphToSelect`]
+- a wizard step with :rust[`after_validation`]:go[`AfterValidation`]
+
+:::go
+It also can't include:
+
+- a layout with `VisibleFor`
+- a hidden field with `FillOnCreateFunc`
+- a select for a belongs-to-many relationship
+
+The layout itself holds only the fields of the related record. Put the order's own fields in another layout instead of calling `Schema`. A has-one relationship that uses `of_many` isn't accepted either.
+:::
+
+You also can't disable the related form as a whole with a condition. Disable each field instead.
+
 ## Tabs
 
-`Tabs` shows one group at a time. A tab with validation errors carries a mark even when another tab is open.
+Tabs show one group of fields at a time. Add each one using :rust[`tab`]:go[`Tab`]. Give :rust[`Tab::new`]:go[`form.NewTab`] a label, and pass the fields to :rust[`schema`]:go[`Schema`]:
 
-::include[../../rust/examples/shop/docs/layouts/src/sections/tabs.rs#forms/sections/tabs-1]{meta='title="src/admin/resources/products.rs" preview="A product’s form in three tabs, Details, Pricing and Specifications, open on Details with its name, slug, category and description."'}
+::include[../../rust/examples/shop/docs/layouts/src/sections/tabs.rs#forms/sections/tabs-1]{meta='title="src/admin/resources/products.rs" preview="Details and Pricing tabs with icons, open on the name and keywords of a product."'}
 
-::include[../../go/examples/shop/docs/forms/sections/tabs/admin/products.go#forms/sections/tabs-1]{meta='title="admin/products.go"'}
+::include[../../go/examples/shop/docs/forms/sections/tabs/admin/forms.go#forms/sections/tabs-1]{meta='title="admin/products.go"'}
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Tab | `tab`, `Tab::new`, `schema` | `Tab`, `NewTab`, `Schema` | Add a labelled tab and its components. |
-| Arrangement | `vertical`, `without_container` | `Vertical`, `WithoutContainer` | Put tabs beside the content or omit the surrounding box. |
-| Selection | `active_tab`, `persist_tab` | `ActiveTab`, `PersistTab` | Choose an initial position counting from one or remember the last selection. |
-| Decoration | `icon`, `badge`, `badge_color` | `Icon`, `Badge`, `BadgeColor` | Add an icon, text badge or badge color. |
-| Count | `badge_count` | `BadgeCount` | Show the number of related records. |
+Saving the form saves every tab. If the browser finds an invalid value, it opens the tab that holds it. If the server finds one, the open tab stays, and the label of the other tab shows the number of errors.
 
-The `tab` query parameter selects a tab by its label's slug. A URL selection takes priority over a remembered tab.
+The address of the page holds the open tab, so you may share a link to it. Halogen uses the English label in small letters, with dashes between the words. For example, “Search engines” becomes `?tab=search-engines`.
 
-<details>
-<summary>Vertical tabs, initial selection and layout</summary>
+### Opening on another tab
 
-::include[../../rust/examples/shop/docs/layouts/src/sections/tabs.rs#forms/sections/tabs-2]
+A form opens on its first tab. You may choose another one using :rust[`active_tab`]:go[`ActiveTab`], counting from one:
 
-::include[../../go/examples/shop/docs/forms/sections/tabs/admin/forms.go#forms/sections/tabs-2]{meta='title="admin/products.go"'}
-
-::include[../../rust/examples/shop/docs/layouts/src/sections/tabs.rs#forms/sections/tabs-3]{meta='preview="Details and Pricing tabs open on Pricing, with Price 249.00."'}
+::include[../../rust/examples/shop/docs/layouts/src/sections/tabs.rs#forms/sections/tabs-3]{meta='title="src/admin/resources/products.rs" preview="Details and Pricing tabs open on Pricing."'}
 
 ::include[../../go/examples/shop/docs/forms/sections/tabs/admin/forms.go#forms/sections/tabs-3]{meta='title="admin/products.go"'}
 
-::include[../../rust/examples/shop/docs/layouts/src/sections/tabs.rs#forms/sections/tabs-4]{meta='preview="Details and Pricing tabs without a surrounding box, open on the Name input holding Aria Wireless Headphones."'}
+To open the tab each user last used, call :rust[`persist_tab`]:go[`PersistTab`]:
 
-::include[../../go/examples/shop/docs/forms/sections/tabs/admin/forms.go#forms/sections/tabs-4]{meta='title="admin/products.go"'}
+::include[../../rust/examples/shop/docs/layouts/src/sections/tabs.rs#forms/sections/tabs-persist]{meta='title="src/admin/resources/products.rs"'}
 
-::include[../../rust/examples/shop/docs/layouts/src/sections/tabs.rs#forms/sections/tabs-5]{meta='preview="Details and Pricing tabs with the Name label beside Aria Wireless Headphones."'}
+::include[../../go/examples/shop/docs/forms/sections/tabs/admin/forms.go#forms/sections/tabs-persist]{meta='title="admin/products.go"'}
 
-::include[../../go/examples/shop/docs/forms/sections/tabs/admin/forms.go#forms/sections/tabs-5]{meta='title="admin/products.go"'}
+The browser remembers one tab for the whole resource, not one for each record. A tab named in the address comes first, then the remembered one, then the active tab you chose.
 
-</details>
+### Showing a badge on a tab
 
-<details>
-<summary>Badges, counts and visibility</summary>
+You may add a short text to a tab using :rust[`badge`]:go[`Badge`]. It's gray unless you set :rust[`badge_color`]:go[`BadgeColor`]:
 
-::include[../../rust/examples/shop/docs/layouts/src/sections/tabs.rs#forms/sections/tabs-6]{meta='preview="A Details tab with a Public badge above the product Name input."'}
-
-::include[../../go/examples/shop/docs/forms/sections/tabs/admin/forms.go#forms/sections/tabs-6]{meta='title="admin/products.go"'}
-
-::include[../../rust/examples/shop/docs/layouts/src/sections/tabs.rs#forms/sections/tabs-7]{meta='preview="A Details tab with a green Public badge above the product Name input."'}
+::include[../../rust/examples/shop/docs/layouts/src/sections/tabs.rs#forms/sections/tabs-7]{meta='title="src/admin/resources/products.rs" preview="A Details tab with a green Public badge."'}
 
 ::include[../../go/examples/shop/docs/forms/sections/tabs/admin/forms.go#forms/sections/tabs-7]{meta='title="admin/products.go"'}
 
-::include[../../rust/examples/shop/docs/layouts/src/sections/tabs.rs#forms/sections/tabs-8]{meta='preview="An Items tab with a badge of 2 above the order’s two item forms."'}
+If the tab holds a list of related records, :rust[`badge_count`]:go[`BadgeCount`] shows how many there are:
+
+::include[../../rust/examples/shop/docs/layouts/src/sections/tabs.rs#forms/sections/tabs-8]{meta='title="src/admin/resources/orders.rs" preview="An Items tab with a badge of 2 above two order items."'}
 
 ::include[../../go/examples/shop/docs/forms/sections/tabs/admin/items.go#forms/sections/tabs-8]{meta='title="admin/orders.go"'}
 
-::include[../../rust/examples/shop/docs/layouts/src/sections/tabs.rs#forms/sections/tabs-9]
+The number changes as someone adds or removes an item. While a tab has errors, their number replaces the badge.
+
+### Placing the tabs beside the fields
+
+If you have many tabs, you may list them to the left of the fields using :rust[`vertical`]:go[`Vertical`]:
+
+::include[../../rust/examples/shop/docs/layouts/src/sections/tabs.rs#forms/sections/tabs-2]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/forms/sections/tabs/admin/forms.go#forms/sections/tabs-2]{meta='title="admin/products.go"'}
+
+On a small screen, they return to a row above the fields.
+
+### Removing the box around the tabs
+
+Tabs sit in a box of their own. The :rust[`without_container`]:go[`WithoutContainer`] method removes it:
+
+::include[../../rust/examples/shop/docs/layouts/src/sections/tabs.rs#forms/sections/tabs-4]{meta='title="src/admin/resources/products.rs" preview="Details and Pricing tabs directly on the page, without a box."'}
+
+::include[../../go/examples/shop/docs/forms/sections/tabs/admin/forms.go#forms/sections/tabs-4]{meta='title="admin/products.go"'}
+
+### Showing a tab to some users only
+
+A tab accepts the same [visibility methods](layout.md#showing-or-hiding-a-layout) as any layout. In this example, only admins see the total of an order:
+
+::include[../../rust/examples/shop/docs/layouts/src/sections/tabs.rs#forms/sections/tabs-9]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/sections/tabs/admin/orders.go#forms/sections/tabs-9]{meta='title="admin/orders.go"'}
 
-</details>
+The default is for the admin's create page. When someone else creates an order, Halogen saves neither the field nor its default. Set the total in a [hook](../resources/lifecycle-hooks.md#change-the-forms-values-before-theyre-written), or the database refuses the order.
 
 ## Wizard
 
-Use `Wizard` to validate one step before opening the next.
+A wizard asks for the fields in steps. Add each one using :rust[`step`]:go[`Step`], with a label for :rust[`Step::new`]:go[`form.NewStep`] and the fields in :rust[`schema`]:go[`Schema`]. Someone can only move on once the current step is valid:
 
-::include[../../rust/examples/shop/docs/layouts/src/sections/wizard.rs#forms/sections/wizard-1]{meta='title="src/admin/resources/orders.rs" preview="An order’s form as a wizard of three steps, Customer, Items and Review, on its first step with the customer and the shipping country."'}
+::include[../../rust/examples/shop/docs/layouts/src/sections/wizard.rs#forms/sections/wizard-1]{meta='title="src/admin/resources/orders.rs" preview="Step 1 of 2, Customer, with a customer select, a country and a Next button."'}
 
-::include[../../go/examples/shop/docs/forms/sections/wizard/admin/orders.go#forms/sections/wizard-1]{meta='title="admin/orders.go"'}
+::include[../../go/examples/shop/docs/forms/sections/wizard/admin/forms.go#forms/sections/wizard-1]{meta='title="admin/orders.go"'}
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Step | `step`, `Step::new`, `schema` | `Step`, `NewStep`, `Schema` | Add a named step with fields. |
-| Navigation | `skippable`, `skippable_on` | `Skippable`, `SkippableOn` | Allow jumping ahead everywhere or on one operation. |
-| Start | `start_on_step` | `StartOnStep` | Choose a position counting from one when the URL omits `step`. |
-| Labels | `submit_label`, `completed_icon` | `SubmitLabel`, `CompletedIcon` | Name the last button and mark finished steps. |
-| Context | `description`, `icon` | `Description`, `Icon` | Explain a step beside its name. |
-| Check | `after_validation` | `AfterValidation` | Run a hook after the step's rules pass. |
+The **Next** button checks the step on the server and saves nothing. It opens the next step without a check if the step has no fields or the form is [locked](conditional-fields.md#locking-the-whole-form). The last step shows the button that saves the form. You may change its text with :rust[`submit_label`]:go[`SubmitLabel`].
 
-**Next** checks the current step without saving the record. Skipping bypasses intermediate checks. The final submission still validates the form and takes the user back to a step with errors.
+A step may have :rust[a `description`, an `icon` and `columns`]:go[a `Description`, an `Icon` and `Columns`]. On a wide page, the steps are listed above the fields. Elsewhere, the user sees “Step 1 of 2”.
 
-<details>
-<summary>Completion icons and a step check</summary>
+The form is checked once more when it's saved. If a step has an error by then, the wizard returns to it. The page's address holds the open step, as in `?step=review`, and uses the English label like a tab. A step hidden by a [condition](conditional-fields.md) is left out, and the View page shows all the steps below each other.
 
-::include[../../rust/examples/shop/docs/layouts/src/sections/wizard.rs#forms/sections/wizard-2]{meta='preview="A two-step wizard open on Review with a Total of 378.00, its Customer step marked done with a circled check."'}
+A form with a wizard has no save shortcut and no bar for unsaved changes.
+
+### Letting users skip steps
+
+When an order exists already, making your team go through every step is slow. The :rust[`skippable_on`]:go[`SkippableOn`] method lets them open any step on the pages you name:
+
+::include[../../rust/examples/shop/docs/layouts/src/sections/wizard.rs#forms/sections/wizard-2]{meta='title="src/admin/resources/orders.rs" preview="Step 2 of 2, Review, with the total of an order and a Back button."'}
 
 ::include[../../go/examples/shop/docs/forms/sections/wizard/admin/forms.go#forms/sections/wizard-2]{meta='title="admin/orders.go"'}
+
+To allow it on every page, use :rust[`skippable`]:go[`Skippable`]. The steps they skip are checked when the form is saved.
+
+This example also opens on the second step, using :rust[`start_on_step`]:go[`StartOnStep`]. Steps count from one, and a step named in the address comes first. The :rust[`completed_icon`]:go[`CompletedIcon`] method changes the check mark of a finished step in the list.
+
+### Running code after a step
+
+You may run your own code once a step is valid, before the next one opens. In this example, choosing a customer fills in the country to ship to:
 
 ::include[../../rust/examples/shop/docs/layouts/src/sections/wizard.rs#forms/sections/wizard-3]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/sections/wizard/admin/shipping.go#forms/sections/wizard-3]{meta='title="admin/orders.go"'}
 
-</details>
+The function receives the state of the form and may change it. To stop on this step, return :rust[an `InvalidInput`]:go[a `web.InputError`] naming the field that is wrong. The function doesn't run for a step that was skipped, so don't rely on it for a rule. Put rules on the [fields](validation.md) instead.
+
+It runs in the forms of a resource and of a relation manager, on a page that saves its form and in the modal of an action. Anywhere else, the panel doesn't start.
+
+## Available methods
+
+These methods are for sections, fieldsets and related records:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Section | `Section::new`, `schema` | `NewSection`, `Schema` | Group fields under a heading. |
+| Heading | `description`, `icon` | `Description`, `Icon` | Explain the section. |
+| Columns | `columns` | `Columns`, `ResponsiveColumns` | Place the fields side by side. |
+| Position | `aside` | `Aside` | Place the heading beside the fields. |
+| Look | `compact`, `secondary` | `Compact`, `Secondary` | Save space, or use a quieter background. |
+| Folding | `collapsible`, `collapsed`, `persist_collapsed` | `Collapsible`, `Collapsed`, `PersistCollapsed` | Fold the section and remember it. |
+| Buttons | `header_actions`, `footer_actions` | `HeaderActions`, `FooterActions` | Add actions above or below the fields. |
+| Save one section | `SaveSectionAction` | `NewSaveSectionAction` | Save the section by itself. |
+| Loading | `lazy` | `Lazy` | Load an [infolist section](../infolists/entries.md) when it comes into view. |
+| Fieldset | `Fieldset::new`, `without_border` | `NewFieldset`, `WithoutBorder` | Put a frame or only a label around fields. |
+| Related record | `belongs_to`, `has_one`, `label` | `Relationship` | Edit the fields of one related record. |
+
+These are for tabs:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Tabs | `Tabs::new`, `tab` | `NewTabs`, `Tab` | Split a form into tabs. |
+| Tab | `Tab::new`, `schema`, `icon`, `columns` | `NewTab`, `Schema`, `Icon`, `Columns`, `ResponsiveColumns` | Add a tab and its fields. |
+| Opening | `active_tab`, `persist_tab` | `ActiveTab`, `PersistTab` | Choose or remember the open tab. |
+| Badge | `badge`, `badge_color`, `badge_count` | `Badge`, `BadgeColor`, `BadgeCount` | Show a text or a number on a tab. |
+| Look | `vertical`, `without_container` | `Vertical`, `WithoutContainer` | List the tabs on the left, or remove the box. |
+
+These are for wizards:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Wizard | `Wizard::new`, `step` | `NewWizard`, `Step` | Ask for fields in steps. |
+| Step | `Step::new`, `schema`, `description`, `icon`, `columns` | `NewStep`, `Schema`, `Description`, `Icon`, `Columns`, `ResponsiveColumns` | Add a step and its fields. |
+| Skipping | `skippable`, `skippable_on` | `Skippable`, `SkippableOn` | Let users open any step. |
+| Opening | `start_on_step` | `StartOnStep` | Choose the first step shown. |
+| Labels | `submit_label`, `completed_icon` | `SubmitLabel`, `CompletedIcon` | Change the save button and the check mark. |
+| Code | `after_validation` | `AfterValidation` | Run code once a step is valid. |
+
+Sections, fieldsets and tabs also have the methods of [any layout](layout.md#available-methods), such as :rust[`inline_label` and `visible_when`]:go[`InlineLabel` and `VisibleWhen`]. A section also has :rust[`without_grow`]:go[`WithoutGrow`].

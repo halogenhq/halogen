@@ -25,15 +25,6 @@
         "table": {
             "columns": [
                 {
-                    "component": "TextColumn",
-                    "name": "name",
-                    "label": "Name",
-                    "sortable": false,
-                    "searchable": true,
-                    "toggleable": false,
-                    "card": "title"
-                },
-                {
                     "component": "IconColumn",
                     "name": "contact_channels",
                     "label": "Reach by",
@@ -92,7 +83,6 @@
             ],
             "headerActions": [],
             "createAnother": true,
-            "searchable": true,
             "paginationPageOptions": [
                 10,
                 25,

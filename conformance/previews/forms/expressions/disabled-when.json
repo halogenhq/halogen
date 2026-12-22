@@ -1,0 +1,77 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "Select",
+                "name": "status",
+                "label": "Status",
+                "required": false,
+                "options": [
+                    {
+                        "value": "pending",
+                        "label": "Pending"
+                    },
+                    {
+                        "value": "processing",
+                        "label": "Processing"
+                    },
+                    {
+                        "value": "shipped",
+                        "label": "Shipped"
+                    },
+                    {
+                        "value": "delivered",
+                        "label": "Delivered"
+                    },
+                    {
+                        "value": "cancelled",
+                        "label": "Cancelled"
+                    }
+                ]
+            },
+            {
+                "component": "Select",
+                "name": "shipping_method",
+                "label": "Shipping method",
+                "required": false,
+                "options": [
+                    {
+                        "value": "standard",
+                        "label": "Standard"
+                    },
+                    {
+                        "value": "express",
+                        "label": "Express"
+                    },
+                    {
+                        "value": "pickup",
+                        "label": "Pickup"
+                    }
+                ],
+                "disabledWhen": {
+                    "op": "isIn",
+                    "field": "status",
+                    "values": [
+                        "shipped",
+                        "delivered"
+                    ]
+                }
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 263,
+        "number": "10263",
+        "status": "shipped",
+        "shipping_method": "express"
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

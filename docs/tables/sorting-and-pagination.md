@@ -1,0 +1,229 @@
+---
+title: Sorting & Pagination
+description: Choose the order of your records and how many appear on each page.
+type: how-to
+related:
+  - tables/searching
+  - tables/grouping
+  - tables/columns
+  - production/performance
+---
+
+## Introduction
+
+To let your team sort a table by a column, use the :rust[`sortable`]:go[`Sortable`] method. Clicking the heading sorts the records, and clicking it again reverses the order:
+
+::include[../../rust/examples/shop/docs/tables/src/search/sort.rs#tables/search/sort-1]{meta='title="src/admin/resources/orders.rs" preview="Orders 10263, 10264 and 10265 with an arrow beside Total, running from $378.00 down to $64.50."'}
+
+::include[../../go/examples/shop/docs/tables/search/sort/admin/sorts.go#tables/search/sort-1]{meta='title="admin/orders.go"'}
+
+If several records share a value, your team may hold `Shift` and click another heading to break the tie. They may sort by up to five columns at once.
+
+Below the table, your team can move between pages and choose how many records each one shows.
+
+## Setting the default order
+
+You may choose the order your team sees first using the :rust[`default_sort`]:go[`DefaultSort`] method. In this example, the latest orders come first:
+
+::include[../../rust/examples/shop/docs/tables/src/search/sort.rs#tables/sorting-and-pagination/default-sort]{meta='title="src/admin/resources/orders.rs" preview="Orders with an arrow beside Placed at, from November 21 for order 10265 down to November 14 for order 10263."'}
+
+::include[../../go/examples/shop/docs/tables/search/sort/admin/sorts.go#tables/sorting-and-pagination/default-sort]{meta='title="admin/orders.go"'}
+
+You may use any of the model's columns, even one that the table doesn't show.
+
+To sort by more than one column, pass a list to :rust[`default_sort_by`]:go[`DefaultSortBy`]. Here customers are sorted by country, then by name:
+
+::include[../../rust/examples/shop/docs/tables/src/search/sort.rs#tables/search/sort-2]{meta='title="src/admin/resources/customers.rs" preview="Customers sorted by country, with Poppy Turner in the United Kingdom above Ethan Carter in the United States."'}
+
+::include[../../go/examples/shop/docs/tables/search/sort/admin/sorts.go#tables/search/sort-2]{meta='title="admin/customers.go"'}
+
+:::rust
+Use `Sort::asc` for A to Z or oldest first, and `Sort::desc` for the reverse.
+:::
+
+:::go
+Pass `table.SortDirectionAsc` to `table.NewSort` for A to Z or oldest first, and `table.SortDirectionDesc` for the reverse.
+:::
+
+### Indexing the default order [#index-the-default-order]
+
+Most visits to the table use its default order, so give it an index in your database. List the columns in the order that they sort, then add the primary key. Halogen sorts by the key last, which keeps records with equal values in the same place on every page.
+
+## Sorting by something that isn't a column [#sort-by-an-order-that-no-column-holds]
+
+You may also write the order yourself. Give it a name using :rust[`Sort::named`]:go[`table.NewNamedSort`], then sort the query in the :rust[`query_with`]:go[`QueryFunc`] method. In this example, orders that haven't shipped come first:
+
+::include[../../rust/examples/shop/docs/tables/src/search/sort.rs#tables/search/sort-3]{meta='title="src/admin/resources/orders.rs" preview="Orders 10265 and 10264 with no shipping date above order 10263, which shipped on November 15."'}
+
+::include[../../go/examples/shop/docs/tables/search/sort/admin/named.go#tables/search/sort-3]{meta='title="admin/orders.go"'}
+
+The function receives the direction, so it can reverse the order when asked. The panel won't start if you leave the function out. A link to the table may use the name too, as in `?sort=waiting_first` or `?sort=-waiting_first`.
+
+## Placing empty values
+
+By default, records without a value come last in both directions. To put them first, use :rust[`sort_nulls`]:go[`SortNulls`] on the column:
+
+::include[../../rust/examples/shop/docs/tables/src/search/sort.rs#tables/search/sort-4]{meta='title="src/admin/resources/orders.rs" preview="Shipped at sorted upwards, with two empty dates above November 15, 2026."'}
+
+::include[../../go/examples/shop/docs/tables/search/sort/admin/sorts.go#tables/search/sort-4]{meta='title="admin/orders.go"'}
+
+## Sorting codes
+
+By default, text sorts alphabetically, and most databases keep capital and small letters together. If a column holds codes, you may tell the two apart using :rust[`sort_collation`]:go[`SortCollation`]:
+
+::include[../../rust/examples/shop/docs/tables/src/search/sort.rs#tables/search/sort-5]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/tables/search/sort/admin/sorts.go#tables/search/sort-5]{meta='title="admin/products.go"'}
+
+The [text column page](text-column.md) covers the other choices.
+
+## Choosing the page sizes
+
+By default, a table shows 10 records per page, and your team may switch to 25, 50 or 100. To offer other sizes, use the :rust[`paginated`]:go[`Paginated`] method:
+
+::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/search/pagination-1]{meta='title="src/admin/resources/orders.rs" preview="Three orders above a page size select set to 50."'}
+
+::include[../../go/examples/shop/docs/tables/search/pagination/admin/tables.go#tables/search/pagination-1]{meta='title="admin/orders.go"'}
+
+The first size is the default. You may start with another from your list using :rust[`default_pagination_page_option`]:go[`DefaultPaginationPageOption`], as above. If a link asks for a size that you don't offer, the table uses the default.
+
+Each size must be at least 1 and no more than the [selection limit](#limiting-bulk-selection). On a narrow table, the page size select is hidden to make room for the buttons.
+
+### Offering all records
+
+If your team sometimes needs the whole list, you may add **All** to the page sizes using the :rust[`all_pagination_page_option`]:go[`AllPaginationPageOption`] method:
+
+::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/sorting-and-pagination/all-records]{meta='title="src/admin/resources/orders.rs" preview="Three orders above a page size select set to All."'}
+
+::include[../../go/examples/shop/docs/tables/search/pagination/admin/tables.go#tables/sorting-and-pagination/all-records]{meta='title="admin/orders.go"'}
+
+**All** shows as many records as the selection limit allows, which is 1,000 by default.
+
+### Showing everything on one page
+
+For a short list, such as your categories, you may remove the page sizes using :rust[`without_pagination`]:go[`WithoutPagination`]:
+
+::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/search/pagination-6]{meta='title="src/admin/resources/categories.rs" preview="A list holding the Headphones category, with no page size select below it."'}
+
+::include[../../go/examples/shop/docs/tables/search/pagination/admin/tables.go#tables/search/pagination-6]{meta='title="admin/categories.go"'}
+
+If the list ever grows past the selection limit, the previous and next buttons come back.
+
+## Adding first and last buttons
+
+You may let your team jump to either end of the list using the :rust[`extreme_pagination_links`]:go[`ExtremePaginationLinks`] method:
+
+::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/sorting-and-pagination/extreme-links]{meta='title="src/admin/resources/orders.rs" preview="Page 1 of 14 between the Previous and Next buttons, with arrow buttons for the first and last page on either side."'}
+
+::include[../../go/examples/shop/docs/tables/search/pagination/admin/tables.go#tables/sorting-and-pagination/extreme-links]{meta='title="admin/orders.go"'}
+
+If the table doesn't count its records, only the first button appears.
+
+## Paginating large tables
+
+To show the total and the last page, the database counts every matching record. This can be slow on a large table, so you may limit or skip the count.
+
+### Limiting the count
+
+The :rust[`count_limit`]:go[`CountLimit`] method stops counting past a number you choose. A longer list shows that number with a plus sign, and a shorter one shows its exact total:
+
+::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/search/pagination-2]{meta='title="src/admin/resources/customers.rs" preview="Two customers above the text 1 to 2 of 10000+ and the Previous and Next buttons."'}
+
+::include[../../go/examples/shop/docs/tables/search/pagination/admin/tables.go#tables/search/pagination-2]{meta='title="admin/customers.go"'}
+
+The badges on your [tabs](tabs-and-saved-views.md) stop at the same limit. You can't combine a count limit with the options below, since they don't count.
+
+### Skipping the count
+
+If your team doesn't need the total, use :rust[`simple_paginate`]:go[`SimplePaginate`]. The table keeps its previous and next buttons but has no total or last page:
+
+::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/search/pagination-3]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/tables/search/pagination/admin/tables.go#tables/search/pagination-3]{meta='title="admin/orders.go"'}
+
+The database still reads past every earlier record to reach a page. If people go hundreds of pages deep, use :rust[`cursor_paginate`]:go[`CursorPaginate`], which continues from the last record shown:
+
+::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/search/pagination-4]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/tables/search/pagination/admin/tables.go#tables/search/pagination-4]{meta='title="admin/orders.go"'}
+
+### Loading more records while scrolling
+
+You may replace the page buttons with a list that grows using :rust[`infinite_scroll`]:go[`InfiniteScroll`]. When the user reaches the end, the table loads the next records:
+
+::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/search/pagination-5]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/tables/search/pagination/admin/tables.go#tables/search/pagination-5]{meta='title="admin/orders.go"'}
+
+A table inside another page, such as one that [manages a relationship](../resources/managing-relationships.md), shows previous and next buttons instead.
+
+### Keeping a cursor stable [#keep-a-cursor-stable]
+
+Cursor pagination and infinite scroll both remember the last record's values. For this to work:
+
+- Only sort and group by columns that can't be `null`.
+- Don't use an order you wrote yourself, since it has no column to continue from.
+- Don't use [custom group titles](grouping.md#naming-each-group), which sort by their position in your list.
+- Don't sort by a count of related records.
+
+:::go
+You also can't group by a related record.
+:::
+
+Text sorts in the column's own order here, so :rust[`sort_collation`]:go[`SortCollation`] has no effect.
+
+Neither works with full-text search or with :rust[`without_pagination`]:go[`WithoutPagination`]. If your table combines options that can't work together, Halogen tells you when the panel starts.
+
+## Limiting bulk selection
+
+A bulk action runs on up to 1,000 records. You may change this limit using the :rust[`max_selectable_records`]:go[`MaxSelectableRecords`] method:
+
+::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/sorting-and-pagination/selection-limit]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/tables/search/pagination/admin/tables.go#tables/sorting-and-pagination/selection-limit]{meta='title="admin/orders.go"'}
+
+No page size can be larger than the limit. If you go below 100, set your own page sizes too.
+
+When your team selects a whole page, the table offers to select every record that matches the search and filters. It does so if it knows the total and the total is within the limit. To remove that offer, use :rust[`select_current_page_only`]:go[`SelectCurrentPageOnly`]:
+
+::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/sorting-and-pagination/current-page-only]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/tables/search/pagination/admin/tables.go#tables/sorting-and-pagination/current-page-only]{meta='title="admin/orders.go"'}
+
+Your team may still select records on several pages by hand. You may read more about selection under [bulk actions](../actions/bulk-actions.md).
+
+## Loading a slow table
+
+If the query takes a while, you may show the page before its records using the :rust[`lazy_loaded`]:go[`LazyLoaded`] method. The table's outline appears first, and the records follow:
+
+::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/sorting-and-pagination/lazy-loaded]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/tables/search/pagination/admin/tables.go#tables/sorting-and-pagination/lazy-loaded]{meta='title="admin/orders.go"'}
+
+You can't combine this with infinite scroll or use it on a table that manages a relationship.
+
+## Available methods
+
+These methods go on the table:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Default order | `default_sort`, `default_sort_by` | `DefaultSort`, `DefaultSortBy` | Sort by one column, or by several in turn. |
+| Direction | `Sort::asc`, `Sort::desc` | `NewSort` | Choose a direction for each column. |
+| Your own order | `Sort::named`, `query_with` | `NewNamedSort`, `QueryFunc` | Name an order and sort the query yourself. |
+| Page sizes | `paginated`, `default_pagination_page_option` | `Paginated`, `DefaultPaginationPageOption` | Offer page sizes and choose the first one. |
+| All records | `all_pagination_page_option`, `without_pagination` | `AllPaginationPageOption`, `WithoutPagination` | Add **All** to the sizes, or show one page without sizes. |
+| Ends | `extreme_pagination_links` | `ExtremePaginationLinks` | Add buttons for the first and last page. |
+| Count | `count_limit`, `simple_paginate` | `CountLimit`, `SimplePaginate` | Stop counting at a limit, or don't count. |
+| Deep pages | `cursor_paginate` | `CursorPaginate` | Continue from the last record shown. |
+| Scrolling | `infinite_scroll` | `InfiniteScroll` | Load more records at the end of the list. |
+| Selection | `max_selectable_records`, `select_current_page_only` | `MaxSelectableRecords`, `SelectCurrentPageOnly` | Limit bulk selection, or remove the offer to select every match. |
+| Loading | `lazy_loaded` | `LazyLoaded` | Show the page before its records. |
+
+These methods go on a column:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Sorting | `sortable` | `Sortable` | Let your team sort by the column. |
+| Empty values | `sort_nulls` | `SortNulls` | Place empty values first or last. |
+| Letters | `sort_collation` | `SortCollation` | Choose how the database compares text. |

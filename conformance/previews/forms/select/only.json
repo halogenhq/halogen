@@ -27,11 +27,12 @@
         "name": "Sam Rivera",
         "email": "staff@example.com",
         "role": "staff",
-        "locale": "es",
+        "locale": "en",
         "timezone": "Europe/Madrid"
     },
     "props": {
         "optionLabels": {}
     },
-    "options": {}
+    "options": {},
+    "open": "locale"
 }

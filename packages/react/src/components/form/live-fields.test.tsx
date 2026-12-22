@@ -184,7 +184,7 @@ describe('a live field', () => {
         expect(await names()).toEqual(['Vietnam']);
         fireEvent.change(screen.getByLabelText('Venue'), { target: { value: 'Dreamplex' } });
         await answer(pending[1], { fields: { country: { options: [] } } });
-        expect(await names()).toEqual([]);
+        expect(await names()).toEqual(['No options found.']);
     });
 
     it('drops an answer that a later change overtook', async () => {

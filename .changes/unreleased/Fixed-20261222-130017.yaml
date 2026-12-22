@@ -1,0 +1,3 @@
+kind: Fixed
+body: A select without a search shows its `no_options_message` when it has no options, where it opened an empty list.
+time: 2026-12-22T13:00:17.783638+07:00

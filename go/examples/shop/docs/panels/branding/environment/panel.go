@@ -1,5 +1,5 @@
 // Package admin holds the panel that marks its environment for
-// docs/panels/branding.md.
+// docs/panels/appearance.md.
 package admin
 
 //#region panels/branding/environment

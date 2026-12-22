@@ -64,9 +64,12 @@ type User struct {
 	// they log in.
 	HasEmailAuthentication bool `json:"has_email_authentication" db:",default"`
 	// Passkeys are the passkeys that the member added on their profile.
-	Passkeys  *db.JSON[[]accounts.Passkey] `json:"-"`
-	CreatedAt time.Time                    `json:"created_at"`
-	UpdatedAt time.Time                    `json:"updated_at"`
+	Passkeys *db.JSON[[]accounts.Passkey] `json:"-"`
+	// KeyFobSerial is the number on the key fob that the member logs in with,
+	// if they carry one.
+	KeyFobSerial *string   `json:"-"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
 
 //#endregion users-and-access/mfa/2
@@ -107,7 +110,7 @@ func (u User) EmailForVerification() string {
 
 //#endregion users-and-access/registration/email-verification-2
 
-//#region users-and-access/registration/password-reset-2
+//#region users-and-access/password-reset/mail-address
 
 // MailAddress is where the panel mails the member, such as a password reset
 // or a verification link.
@@ -115,7 +118,7 @@ func (u User) MailAddress() mail.Address {
 	return mail.Address{Name: u.Name, Email: u.Email}
 }
 
-//#endregion users-and-access/registration/password-reset-2
+//#endregion users-and-access/password-reset/mail-address
 
 //#region users-and-access/social-login/3
 

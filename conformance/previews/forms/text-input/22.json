@@ -1,0 +1,43 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "name": "sku",
+                "label": "Sku",
+                "required": false,
+                "prefixActions": [
+                    {
+                        "name": "normalize-sku",
+                        "label": "Capitalize",
+                        "view": "button",
+                        "tooltip": "Convert the SKU to uppercase",
+                        "requiresConfirmation": true,
+                        "modalHeading": "Capitalize the SKU?",
+                        "modalDescription": "This replaces the letters in the SKU with capitals.",
+                        "modalWidth": "md"
+                    }
+                ]
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 1,
+        "sku": "aud-1001"
+    },
+    "props": {
+        "optionLabels": {},
+        "formActions": {
+            "normalize-sku": {}
+        },
+        "press": [
+            "Capitalize"
+        ]
+    },
+    "options": {}
+}

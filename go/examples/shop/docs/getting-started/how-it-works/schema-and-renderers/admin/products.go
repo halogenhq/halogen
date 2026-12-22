@@ -1,5 +1,5 @@
-// Package admin holds the sample of the page "Declarations, the schema and
-// the renderer" (docs/getting-started/how-it-works.md) that a panel's
+// Package admin holds the sample of the page "How It Works"
+// (docs/getting-started/how-it-works.md) that a panel's
 // package holds.
 package admin
 

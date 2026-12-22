@@ -1,4 +1,4 @@
-// Package admin holds the samples for docs/users-and-access/registration.md.
+// Package admin holds the samples for docs/users/registration.md.
 package admin
 
 //#region users-and-access/registration/2
@@ -36,9 +36,11 @@ func RegisterPage() *accounts.Registration[models.User] {
 
 func registerForm(p *SignUp) *form.Form {
 	return form.New(
-		form.NewTextInput(&p.Name).Required().MaxLength(255).Autocomplete(schema.AutocompleteName),
+		form.NewTextInput(&p.Name).Required().MaxLength(255).
+			Autocomplete(schema.AutocompleteName).Autofocus(),
 		// One address opens one account, whatever its case.
-		form.NewTextInput(&p.Email).Email().Required().MaxLength(255).Autocomplete(schema.AutocompleteUsername).
+		form.NewTextInput(&p.Email).Label("Email address").Email().Required().MaxLength(255).
+			Autocomplete(schema.AutocompleteUsername).
 			DehydrateStateFunc(func(state any) any {
 				if email, ok := state.(string); ok {
 					return strings.ToLower(email)

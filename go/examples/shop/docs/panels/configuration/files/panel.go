@@ -1,5 +1,5 @@
 // Package admin holds the panel with its files' limits for
-// docs/panels/configuration.md.
+// docs/reference/panel-methods.md.
 package admin
 
 //#region panels/configuration/3

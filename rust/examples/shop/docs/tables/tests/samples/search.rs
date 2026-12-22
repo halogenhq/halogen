@@ -1,4 +1,4 @@
-//! The test samples of docs/tables/search.md.
+//! The test samples of docs/tables/searching.md.
 
 mod test_search {
     //#region tables/search/14

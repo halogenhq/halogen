@@ -1,0 +1,177 @@
+{
+    "resource": {
+        "v": 1,
+        "slug": "orders",
+        "modelLabel": "order",
+        "pluralModelLabel": "orders",
+        "navigationLabel": "Orders",
+        "recordRouteKeyName": "number",
+        "form": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": []
+        },
+        "table": {
+            "columns": [
+                {
+                    "component": "TextColumn",
+                    "name": "number",
+                    "label": "Number",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "title"
+                },
+                {
+                    "component": "TextColumn",
+                    "name": "total",
+                    "label": "Total",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "meta",
+                    "alignment": "end",
+                    "numeric": {
+                        "currency": "USD"
+                    }
+                }
+            ],
+            "filters": [],
+            "recordActions": [
+                {
+                    "group": [
+                        {
+                            "name": "edit",
+                            "label": "Edit",
+                            "icon": "pencil",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "delete",
+                            "label": "Delete",
+                            "icon": "trash",
+                            "color": "danger",
+                            "requiresConfirmation": true,
+                            "modalWidth": "md"
+                        }
+                    ]
+                }
+            ],
+            "toolbarActions": [
+                {
+                    "name": "delete",
+                    "label": "Delete",
+                    "icon": "trash",
+                    "color": "danger",
+                    "requiresConfirmation": true,
+                    "modalWidth": "md",
+                    "deselectRecordsAfterCompletion": true
+                }
+            ],
+            "headerActions": [],
+            "createAnother": true,
+            "paginationPageOptions": [
+                3
+            ],
+            "defaultPaginationPageOption": 3,
+            "maxSelectableRecords": 1000,
+            "filtersLayout": "dropdown",
+            "filtersFormColumns": {
+                "default": 1,
+                "md": 2,
+                "2xl": 3,
+                "4xl": 4
+            },
+            "filtersFormWidth": "sm",
+            "extremePaginationLinks": true
+        },
+        "formActionsAreSticky": true
+    },
+    "records": [
+        {
+            "id": 263,
+            "customer__name": "Ethan Carter",
+            "number": "10263",
+            "status": "shipped",
+            "total": "378.00",
+            "shipping_country": "United States",
+            "notes": "Ring the concierge after 6 pm.",
+            "placed_at": "2026-11-14T09:30:00Z",
+            "shipped_at": "2026-11-15T16:05:00Z",
+            "gift_wrap": true
+        },
+        {
+            "id": 264,
+            "customer__name": "Poppy Turner",
+            "number": "10264",
+            "status": "processing",
+            "total": "129.00",
+            "shipping_country": "United Kingdom",
+            "notes": null,
+            "placed_at": "2026-11-20T14:12:00Z",
+            "shipped_at": null,
+            "gift_wrap": false
+        },
+        {
+            "id": 265,
+            "customer__name": "Hugo Fontaine",
+            "number": "10265",
+            "status": "pending",
+            "total": "64.50",
+            "shipping_country": "France",
+            "notes": null,
+            "placed_at": "2026-11-21T08:47:00Z",
+            "shipped_at": null,
+            "gift_wrap": false
+        }
+    ],
+    "props": {
+        "paginator": {
+            "current_page": 1,
+            "first_page_url": "/admin/orders?page=1",
+            "from": 1,
+            "last_page": 14,
+            "last_page_url": "/admin/orders?page=14",
+            "links": [
+                {
+                    "url": null,
+                    "label": "Previous",
+                    "page": null,
+                    "active": false
+                },
+                {
+                    "url": "/admin/orders?page=1",
+                    "label": "1",
+                    "page": 1,
+                    "active": true
+                },
+                {
+                    "url": "/admin/orders?page=2",
+                    "label": "2",
+                    "page": 2,
+                    "active": false
+                },
+                {
+                    "url": "/admin/orders?page=3",
+                    "label": "3",
+                    "page": 3,
+                    "active": false
+                },
+                {
+                    "url": "/admin/orders?page=2",
+                    "label": "Next",
+                    "page": 2,
+                    "active": false
+                }
+            ],
+            "next_page_url": "/admin/orders?page=2",
+            "path": "/admin/orders",
+            "per_page": 3,
+            "prev_page_url": null,
+            "to": 3,
+            "total": 42
+        }
+    }
+}

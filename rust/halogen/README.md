@@ -37,7 +37,7 @@ impl halogen::ResourceHooks for ProductResource {
 fn main() {}
 ```
 
-Register the resource with `.resource::<ProductResource>()` on the panel. The [quickstart](https://halogenhq.dev/rust/docs/0.x/getting-started/tutorial#quickstart) adds the remaining product fields, runs a smoke test and records the resource's schema.
+Register the resource with `.resource::<ProductResource>()` on the panel. The [quickstart](https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart) adds the remaining product fields, runs a smoke test and records the resource's schema.
 
 ## Builders
 
@@ -66,7 +66,7 @@ Register the resource with `.resource::<ProductResource>()` on the panel. The [q
 
 ## Releases
 
-Match the Laravel minor to the Halogen minor. Before 1.0, a minor release can change public APIs. Review the [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy) and [upgrade guide](https://halogenhq.dev/rust/docs/0.x/upgrade) when changing versions.
+Match the Laravel minor to the Halogen minor. Before 1.0, a minor release can change public APIs. Review the [support policy](https://halogenhq.dev/docs/0.x/prologue/support-policy) and [upgrade guide](https://halogenhq.dev/rust/docs/0.x/upgrade) when changing versions.
 
 ## License
 
