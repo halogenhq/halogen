@@ -27,6 +27,9 @@
         "phpstan/extension-installer": "^1.4.4",
         "phpstan/phpstan": "2.4.0"
     },
+    "suggest": {
+        "opis/json-schema": "Checks the panel's pages against Halogen's contract in your tests (^2.6)."
+    },
     "autoload": {
         "psr-4": {
             "Halogen\\": "src/",

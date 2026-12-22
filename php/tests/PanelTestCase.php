@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Tests;
 
 use Halogen\HalogenServiceProvider;
+use Halogen\Testing\InteractsWithPanels;
 use Halogen\Tests\Fixtures\Models\User;
 use Halogen\Tests\Fixtures\Providers\AdminPanelProvider;
 use Halogen\Tests\Fixtures\Providers\AppServiceProvider;
@@ -12,6 +13,8 @@ use Inertia\ServiceProvider;
 
 abstract class PanelTestCase extends TestCase
 {
+    use InteractsWithPanels;
+
     protected function defineEnvironment($app): void
     {
         config([
