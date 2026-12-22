@@ -74,7 +74,7 @@ pub(crate) async fn mounted_record<D: Input + Sync>(
             }
         }
     }
-    let entries = form.entry_states(operation, &ErasedRecord::new("", &data), &attributes, access)?;
+    let mut entries = form.entry_states(operation, &ErasedRecord::new("", &data), &attributes, access)?;
     let fields: Vec<&str> = form.fields().map(|field| field.name()).collect();
     let shown = attributes
         .into_iter()
@@ -83,6 +83,7 @@ pub(crate) async fn mounted_record<D: Input + Sync>(
     let mut record = object(form.format_states(Value::Object(shown))?)?;
     record.extend(entries.values);
     access.unseen().leave_out_of(&mut record);
+    access.unseen().leave_out_of_urls(&mut entries.urls);
     let shown = Value::Object(record.clone());
     Ok(MountedRecord {
         file_urls: file_urls(form.fields(), &shown, true).await?,

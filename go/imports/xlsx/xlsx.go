@@ -28,15 +28,20 @@ import (
 type Reader struct{}
 
 type sheetRow struct {
-	number int
-	cells  []string
+	number  int
+	cells   []string
+	formats []cellFormat
 }
 
 // ReadWorkbook reads the first sheet of data into its rows of text, without
 // its blank rows, or refuses it at the first of limits that it breaks.
 func (Reader) ReadWorkbook(data []byte, limits imports.Limits) (rows [][]string, err error) {
 	// excelize reads the shared strings whole, so a workbook that unpacks to too much is refused before it opens it.
-	if err := checkUnpacked(data, limits.Unpacked); err != nil {
+	archive, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return nil, &bind.ImportRefusal{Reason: "unreadable"}
+	}
+	if err := checkUnpacked(archive, limits.Unpacked); err != nil {
 		return nil, err
 	}
 	file, err := excelize.OpenReader(bytes.NewReader(data), excelize.Options{RawCellValue: true, UnzipSizeLimit: limits.Unpacked})
@@ -52,9 +57,10 @@ func (Reader) ReadWorkbook(data []byte, limits imports.Limits) (rows [][]string,
 	if err != nil {
 		return nil, err
 	}
-	// The caps hold the sheet to a bounded size before its cells' types and
-	// styles load it whole.
-	cells := workbookCells{file: file, sheet: sheets[0], dates: map[int]bool{}}
+	if err := readFormats(archive, file, read); err != nil {
+		return nil, &bind.ImportRefusal{Reason: "unreadable"}
+	}
+	cells := workbookCells{file: file, dates: map[int]bool{}}
 	if props, err := file.GetWorkbookProps(); err == nil && props.Date1904 != nil {
 		cells.date1904 = *props.Date1904
 	}
@@ -63,7 +69,7 @@ func (Reader) ReadWorkbook(data []byte, limits imports.Limits) (rows [][]string,
 			if raw == "" {
 				continue
 			}
-			text, err := cells.text(column+1, row.number, raw)
+			text, err := cells.text(row.formats[column], raw)
 			if err != nil {
 				return nil, err
 			}
@@ -125,11 +131,7 @@ func readSheet(file *excelize.File, sheet string, limits imports.Limits) (read [
 }
 
 // archive/zip fails a read past a file's declared size, so the declared sizes bound what excelize unpacks.
-func checkUnpacked(data []byte, limit int64) error {
-	archive, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
-	if err != nil {
-		return &bind.ImportRefusal{Reason: "unreadable"}
-	}
+func checkUnpacked(archive *zip.Reader, limit int64) error {
 	left := uint64(limit)
 	for _, file := range archive.File {
 		if file.UncompressedSize64 > left {
@@ -143,42 +145,28 @@ func checkUnpacked(data []byte, limit int64) error {
 
 type workbookCells struct {
 	file     *excelize.File
-	sheet    string
 	date1904 bool
 	dates    map[int]bool
 }
 
-func (c workbookCells) text(column, row int, raw string) (string, error) {
+func (c workbookCells) text(format cellFormat, raw string) (string, error) {
 	number, err := strconv.ParseFloat(raw, 64)
 	isNumber := err == nil
 	if !isNumber && !strings.HasPrefix(raw, "#") {
 		return raw, nil
 	}
-	name, err := excelize.CoordinatesToCellName(column, row)
-	if err != nil {
-		return "", err
-	}
-	kind, err := c.file.GetCellType(c.sheet, name)
-	if err != nil {
-		return "", err
-	}
-	switch kind {
-	case excelize.CellTypeBool:
+	switch format.kind {
+	case "b":
 		return strconv.FormatBool(raw == "1" || strings.EqualFold(raw, "true")), nil
-	case excelize.CellTypeError:
+	case "e":
 		return "", nil
-	case excelize.CellTypeUnset, excelize.CellTypeNumber:
-		if !isNumber {
-			return raw, nil
-		}
-	default:
+	case "d", "s", "str", "inlineStr":
 		return raw, nil
 	}
-	style, err := c.file.GetCellStyle(c.sheet, name)
-	if err != nil {
-		return "", err
+	if !isNumber {
+		return raw, nil
 	}
-	isDate, err := c.isDate(style)
+	isDate, err := c.isDate(format.style)
 	if err != nil {
 		return "", err
 	}

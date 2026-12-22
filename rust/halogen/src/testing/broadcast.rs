@@ -3,7 +3,10 @@ use laravel::broadcast::{BroadcastFake, Broadcasted};
 use serde::Serialize;
 
 use crate::Resource;
-use crate::broadcast::{NOTIFICATION_EVENT, RecordsChanged, key_text, record_channel, resource_channel, user_channel};
+use crate::broadcast::{
+    NOTIFICATION_EVENT, RecordsChanged, key_text, record_channel, resource_channel, user_channel_of,
+};
+use crate::panel::user_type_now;
 
 /// Assertions on what a panel that [broadcasts](crate::Panel::broadcasting) sent, as the framework's
 /// broadcast fake recorded it:
@@ -71,7 +74,7 @@ impl AssertsHalogenBroadcasts for BroadcastFake {
     #[track_caller]
     fn assert_notification_broadcast<N: Authenticatable>(&self, user: &N, title: &str) -> &Self {
         let key = serde_json::to_value(user.auth_id()).expect("the user's key serializes to JSON");
-        let channel = format!("private-{}", user_channel(&key));
+        let channel = format!("private-{}", user_channel_of(user_type_now::<N>().as_deref(), &key));
         let recorded: Vec<Broadcasted> = self
             .broadcast_named(NOTIFICATION_EVENT)
             .into_iter()

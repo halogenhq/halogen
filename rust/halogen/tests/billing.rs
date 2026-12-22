@@ -6,6 +6,8 @@
 
 use std::sync::Mutex;
 
+use halogen::ai::{AiAccess, Mcp, Scope, Tool};
+use halogen::api::{Api, ApiAccess};
 use halogen::form::{Form, TextInput};
 use halogen::store::{Capability, RecordStore, Stored};
 use halogen::table::{SourcePage, SourceQuery, Table, TextColumn};
@@ -20,6 +22,7 @@ use serde_json::json;
 
 pub mod support;
 
+use support::access_tokens::AccessTokens;
 use support::renderer::Fixture;
 use support::tenants::{ANVIL, FORGE, PUBLISHER, Publication};
 use support::{User, boot_report};
@@ -128,6 +131,14 @@ impl halogen::StoreHooks for PitchResource {
     fn table(table: Table<Pitch>) -> Table<Pitch> {
         table.columns((TextColumn::new(Pitch::title),))
     }
+
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read().update()
+    }
+
+    fn api() -> ApiAccess<Self> {
+        ApiAccess::read().update()
+    }
 }
 
 /// The pitches as the style desk reads them, which a publication reads whatever its subscription.
@@ -146,6 +157,14 @@ impl halogen::StoreHooks for StyleDeskResource {
 
     fn table(table: Table<Pitch>) -> Table<Pitch> {
         table.columns((TextColumn::new(Pitch::title),))
+    }
+
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read().update()
+    }
+
+    fn api() -> ApiAccess<Self> {
+        ApiAccess::read().update()
     }
 }
 
@@ -383,4 +402,68 @@ async fn the_billing_page_and_the_pages_that_say_so_stay_open(app: Application) 
         .acting_as(&PUBLISHER)
         .await
         .assert_redirect();
+}
+
+/// The panel with its programs, which only a tenant's subscription opens.
+fn create_with_programs() -> Application {
+    support::configure(panel().access_tokens::<AccessTokens>().mcp(Mcp::new()).api(Api::new()))
+        .with_services(|app| {
+            app.instance(Pitches::default());
+        })
+        .create()
+}
+
+#[laravel::test(app = create_with_programs)]
+async fn the_api_s_document_says_what_needs_a_subscription(app: Application) {
+    let api = app.halogen().tenant(&FORGE).api(&PUBLISHER);
+    let document = api.openapi().await.json();
+    let paths = document["paths"].as_object().unwrap();
+    let is_gated = |path: &str| -> Vec<bool> {
+        let operations = paths[path].as_object().unwrap().values();
+        operations
+            .filter_map(|operation| operation.get("responses"))
+            .map(|responses| responses.get("402").is_some())
+            .collect()
+    };
+    assert_eq!(is_gated("/pitches/{key}"), [true, true]);
+    assert_eq!(is_gated("/style-desk/{key}"), [false, false]);
+}
+
+#[laravel::test(app = create_with_programs)]
+async fn an_unsubscribed_tenants_programs_get_a_402(app: Application) {
+    pitch(&app, "draft").await;
+    let api = |tenant| {
+        app.halogen()
+            .tenant(tenant)
+            .api(&PUBLISHER)
+            .scopes([Scope::Read, Scope::Write])
+    };
+    let anvil = api(&ANVIL);
+    anvil.index::<PitchResource>().await.assert_status(402);
+    anvil.get::<PitchResource>("draft").await.assert_status(402);
+    anvil
+        .patch::<PitchResource>("draft", json!({ "title": "renamed" }))
+        .header("if-match", "*")
+        .await
+        .assert_status(402);
+    assert_eq!(titles(&app).await, ["draft"]);
+    anvil.index::<StyleDeskResource>().await.assert_ok();
+    api(&FORGE).index::<PitchResource>().await.assert_ok();
+
+    let mcp = |tenant| {
+        app.halogen()
+            .tenant(tenant)
+            .mcp(&PUBLISHER)
+            .scopes([Scope::Read, Scope::Write])
+    };
+    let pitches = json!({ "resource": "pitches" });
+    mcp(&ANVIL)
+        .tool(Tool::ListRecords, pitches.clone())
+        .await
+        .assert_tool_error("subscription_required");
+    mcp(&ANVIL)
+        .tool(Tool::ListRecords, json!({ "resource": "style-desk" }))
+        .await
+        .assert_ok();
+    mcp(&FORGE).tool(Tool::ListRecords, pitches).await.assert_ok();
 }

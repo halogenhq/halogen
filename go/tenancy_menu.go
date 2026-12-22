@@ -148,7 +148,7 @@ func (p *panel) tenantMenu(ctx context.Context, current tenant.Current) (schema.
 		menu.Billing = &schema.MenuItem{Label: p.trans(ctx, "tenancy.menu.billing", nil), URL: &billing, Icon: schema.IconCreditCard}
 	}
 	if menu.Registration, err = link(p.tenantOptions.registration, func() (string, error) {
-		return p.ownURL(ctx, p.path+"/"+p.tenantOptions.registration.path()), nil
+		return p.ownURL(ctx, p.basePath()+"/"+p.tenantOptions.registration.path()), nil
 	}); err != nil {
 		return schema.TenantMenu{}, err
 	}

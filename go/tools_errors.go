@@ -69,6 +69,8 @@ func toolErrorOf(r *web.Request, err error) (*toolError, bool) {
 	switch web.StatusOf(err) {
 	case http.StatusNotFound:
 		return newToolError("not_found", "No such record, or none that you may read."), true
+	case http.StatusPaymentRequired:
+		code = "subscription_required"
 	case http.StatusForbidden:
 		code = "forbidden"
 	case http.StatusNotAcceptable:

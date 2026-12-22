@@ -139,6 +139,12 @@ The assistant never writes by itself. It shows what it wants to do, with the val
 
 A proposal names up to ten records and counts the rest. If your records have similar names, give a table column a :rust[`card_description`]:go[`CardDescription`], which appears below the name. If a secret field changes, the proposal shows only the value it would get.
 
+A proposal that links records also names the record they belong to, and shows the values that the link would hold. It shows the [extra inputs](../forms/fields.md#extra-inputs) of a form too.
+
+:::go
+To show the changes of related records, Halogen saves them in a transaction and rolls it back. The hooks of the repeater, such as `AfterCreate`, run at that moment, and again when the user approves. If a hook sends an email or calls another service, do that in `db.AfterCommit`.
+:::
+
 When the user approves, Halogen checks their permission again. It also checks that the records haven't changed since the assistant read them. The change then runs once, on the same records the proposal listed. A record that matches the search only later isn't included.
 
 Some changes can be taken back. The proposal says so before the user decides, and offers **Undo** afterwards. This works for an action you marked as :rust[`undoable`]:go[`Undoable`], and for a [soft delete](../resources/deleting-records.md) if the user may restore the record.

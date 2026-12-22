@@ -61,7 +61,7 @@ func (*ImpersonateAction) bindAction(target bind.ActionTarget) (bind.ActionItem,
 		if scope == nil {
 			return nil, auth.DenyAsNotFound()
 		}
-		link, err := urls.TemporarySignedURL(ctx, scope.Path+"/impersonation/"+url.PathEscape(record.(auth.Authenticatable).AuthIdentifier()), time.Minute, nil)
+		link, err := urls.TemporarySignedURL(ctx, scope.Path+"/impersonation/"+url.PathEscape(record.(auth.Authenticatable).AuthIdentifier()), time.Minute, url.Values{"by": {auth.ID(ctx)}})
 		if err != nil {
 			return nil, err
 		}

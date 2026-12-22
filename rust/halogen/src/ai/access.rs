@@ -1,8 +1,9 @@
 use laravel::auth::Access;
 
 use super::{Grant, ResourceScope, Scope};
+use crate::panel::AnyPanel;
 use crate::resource::Exposure;
-use crate::{RecordAbility, Resource};
+use crate::{PanelUser, RecordAbility, Resource};
 
 /// What an AI client asks to do with a resource, which the panel checks against the resource's AI
 /// access, the credential's grant and the user's policies.
@@ -54,6 +55,9 @@ pub(crate) enum Decision {
     /// The credential's grant lacks this scope: a `403` with `error="insufficient_scope"` that names
     /// it, which the client steps up from with a new consent or a new token.
     InsufficientScope(ResourceScope),
+    /// The tenant lacks the subscription that the resource, its parent or the related resource needs, with the words
+    /// for its user.
+    Unsubscribed(String),
     /// The policy method that the panel calls for the same operation denies it, with this answer.
     Denied(Access),
 }
@@ -75,7 +79,8 @@ impl Decision {
 /// 1. the resource's AI access, `access`, which keeps a resource closed until its
 ///    [`AiAccess`](super::AiAccess) opens the operation;
 /// 2. the grant, which must cover the operation's [`scope`](Operation::scope) on the resource's slug;
-/// 3. the policy method that the panel calls for the same operation: `view_any` to describe, list
+/// 3. the tenant's subscription, where the resource, its parent or the related resource needs one;
+/// 4. the policy method that the panel calls for the same operation: `view_any` to describe, list
 ///    and search, `create` to create, and per record `view`, `update` or `delete`. Without a record,
 ///    an operation that the panel checks per record asks `view_any`, as the list that leads to those
 ///    records does, and the record's own check comes once the record is known. An action's record
@@ -87,7 +92,8 @@ impl Decision {
 ///
 /// Fails when a policy method fails, or with a `500` when `record` isn't one of the resource's
 /// model's records.
-pub(crate) async fn can<U: Send + Sync + 'static>(
+pub(crate) async fn can<U: PanelUser>(
+    panel: &AnyPanel<U>,
     user: &U,
     grant: &Grant,
     resource: &dyn Resource<U>,
@@ -97,6 +103,16 @@ pub(crate) async fn can<U: Send + Sync + 'static>(
 ) -> laravel::Result<Decision> {
     if let Some(decision) = scoped(grant, resource.identity().slug(), access, &operation) {
         return Ok(decision);
+    }
+    let mut reached = vec![resource];
+    reached.extend(panel.parent_of(resource).map(|parent| &**parent));
+    if let Operation::Relationship(relation) = operation {
+        reached.extend(panel.related_by(resource, relation).map(|related| &**related));
+    }
+    if panel.needs_subscription(&reached)
+        && let Some(message) = panel.unsubscribed().await?
+    {
+        return Ok(Decision::Unsubscribed(message));
     }
     let ability = match operation {
         Operation::Describe | Operation::List | Operation::Search => None,
@@ -110,6 +126,12 @@ pub(crate) async fn can<U: Send + Sync + 'static>(
         Some((ability, record)) => Ok(policy(resource.authorization().access(user, record, ability).await?)),
         None => Ok(policy(resource.authorization().can_view_any(Some(user)).await?.into())),
     }
+}
+
+/// Whether a credential that carries `grant` reads records of the resource `slug`, whose AI or API access is `access`. A
+/// write answers what it wrote, and what stopped it, to one that doesn't without the record.
+pub(crate) fn reads(grant: &Grant, slug: &str, access: &Exposure) -> bool {
+    scoped(grant, slug, access, &Operation::Read).is_none()
 }
 
 fn scoped(grant: &Grant, slug: &str, access: &Exposure, operation: &Operation<'_>) -> Option<Decision> {

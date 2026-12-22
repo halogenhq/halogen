@@ -104,6 +104,7 @@ func (p *Panel[U]) TenantRoutePrefix(prefix string) *Panel[U] {
 // TenantMiddleware adds middleware to the routes under a tenant, which runs
 // once the panel found the tenant and checked that the user belongs to it,
 // as Filament's tenantMiddleware: it may read the tenant with tenancy.Key.
+// The HTTP API and the MCP server don't run it.
 func (p *Panel[U]) TenantMiddleware(middleware ...web.Middleware) *Panel[U] {
 	p.engine.tenantOptions.middleware = append(p.engine.tenantOptions.middleware, middleware...)
 
@@ -414,7 +415,7 @@ func (p *panel) defaultTenant(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		if allowed {
-			return web.Redirect(p.ownURL(r, p.path+"/"+registration.path()))
+			return web.Redirect(p.ownURL(r, p.basePath()+"/"+registration.path()))
 		}
 	}
 

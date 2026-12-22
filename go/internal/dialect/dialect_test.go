@@ -138,3 +138,16 @@ func TestEachEngineKeysABucketAsParseBucketReadsIt(t *testing.T) {
 		t.Errorf("the hour's bucket starts at %v, %v", start, err)
 	}
 }
+
+func TestAnUnsignedBoundPastAnInt64IsWholeWhereAColumnHoldsIt(t *testing.T) {
+	for _, d := range []db.Dialect{db.MySQL, db.MariaDB} {
+		if clause, ok := dialect.UnsignedWhole(d, "ledgers.total", ">="); !ok || clause != "`ledgers`.`total` >= cast(? as unsigned)" {
+			t.Errorf("%s compares it by %q, %t", d, clause, ok)
+		}
+	}
+	for _, d := range []db.Dialect{db.Postgres, db.SQLite} {
+		if clause, ok := dialect.UnsignedWhole(d, "total", ">="); ok {
+			t.Errorf("%s compares it by %q", d, clause)
+		}
+	}
+}

@@ -35,6 +35,10 @@ type actionRun struct {
 	batch string
 	// A job has no request that waits for it.
 	queued bool
+	// Whether a queued run keeps the records' titles from the program that asks for it.
+	withoutTitles bool
+	// keep stores what the records of a queued run on a selection came to so far, before it runs on another.
+	keep func(ended []schema.RecordOutcome, running string)
 	// What the run runs on.
 	on runsOn
 }

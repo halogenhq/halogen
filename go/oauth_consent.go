@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/ai"
+	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/internal/oauth"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
@@ -33,8 +34,18 @@ func (p *panel) consentRoutes(member *routing.Router) {
 	if p.ai.oauth == nil {
 		return
 	}
+	member = member.Middleware(web.MiddlewareFunc(refuseImpersonator))
 	member.Get(authorizePath, p.showConsent).Name("oauth.authorize")
 	member.Post(authorizePath, p.storeConsent)
+}
+
+// A client would keep acting as the user after the impersonation.
+func refuseImpersonator(r *web.Request, next web.Next) *web.Response {
+	if accountflows.IsImpersonated(r) {
+		return web.Abort(http.StatusForbidden)
+	}
+
+	return next(r)
 }
 
 // A client or a redirect URI that isn't trusted shows an error and goes nowhere. Any other wrong request goes back to
@@ -121,6 +132,11 @@ func (p *panel) storeConsent(r *web.Request) *web.Response {
 	var answer consentAnswer
 	if err := r.ValidateInto(&answer); err != nil {
 		return web.Fail(err)
+	}
+	if answer.Allow {
+		if err := p.accounts.CheckConfirmed(r); err != nil {
+			return web.Fail(err)
+		}
 	}
 	pending, err := p.takePending(r, answer.Request)
 	if err != nil {

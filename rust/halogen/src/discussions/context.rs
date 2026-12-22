@@ -222,7 +222,10 @@ async fn discussion<U: PanelUser>(
     let (Some(context), Some(discussions)) = (context, panel.features.discussions.as_ref()) else {
         return Ok(None);
     };
-    let latest = discussions.store.latest(context.as_ref(&panel.path)).await?;
+    let latest = discussions
+        .store
+        .latest(context.as_ref(panel.rows_place().key()))
+        .await?;
     Ok(Some(schema::Discussion {
         url: context.url,
         latest,

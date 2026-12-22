@@ -312,8 +312,8 @@ async fn a_post_outside_the_post_resources_scope_is_invisible(app: Application) 
 
     let page = reviews.page().acting_as_past_challenge(&author).await.assert_halogen();
     assert_eq!(titles(&page, &reviews.prop()), ["Own draft"]);
-    // The Reviews tab lists no Edit, so it edits nothing; its Dissociate reaches only the posts in
-    // scope, and finds no other.
+    // The Reviews tab lists no Edit, so it edits nothing, and the posts' form locks the reviewer for an author, so its
+    // Dissociate releases none.
     reviews
         .edit(own.id)
         .acting_as_past_challenge(&author)
@@ -326,7 +326,7 @@ async fn a_post_outside_the_post_resources_scope_is_invisible(app: Application) 
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "The record no longer exists, so nothing was saved.");
+        .assert_notified(Status::Danger, "Forbidden");
     assert_eq!(Post::find_or_fail(foreign.id).await?.reviewer_id, Some(author.id));
 
     // Associating offers the posts of the scope that the user doesn't review yet.
@@ -346,8 +346,11 @@ async fn a_post_outside_the_post_resources_scope_is_invisible(app: Application) 
     reviews
         .link::<AssociateAction>([unrelated.id])
         .acting_as_past_challenge(&author)
+        .from(&reviews.page_url())
+        .follow_redirects()
         .await
-        .assert_status(422);
+        .assert_halogen()
+        .assert_notified(Status::Danger, "Forbidden");
     assert_eq!(Post::find_or_fail(unrelated.id).await?.reviewer_id, None);
     Ok(())
 }
@@ -392,7 +395,7 @@ async fn an_editor_picks_the_reviews_to_hand_out_from_the_posts_own_table(app: A
 #[laravel::test]
 async fn only_an_editor_assigns_and_releases_reviews(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    // An author edits their own staff record and their own posts, but an editor chooses reviewers.
+    // An author edits their own staff record and their own posts, but the post's form locks its reviewer for them.
     let author = staff(Role::Author).await?;
     let editor = staff(Role::Editor).await?;
     let own = review(&author, &author, "Own draft").await?;
@@ -412,7 +415,7 @@ async fn only_an_editor_assigns_and_releases_reviews(app: Application) -> larave
             .follow_redirects()
             .await
             .assert_halogen()
-            .assert_notified(Status::Danger, "An editor chooses the reviewer.");
+            .assert_notified(Status::Danger, "Forbidden");
     }
     assert_eq!(Post::find_or_fail(unreviewed.id).await?.reviewer_id, None);
     assert_eq!(Post::find_or_fail(own.id).await?.reviewer_id, Some(author.id));

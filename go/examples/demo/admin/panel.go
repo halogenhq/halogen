@@ -148,8 +148,8 @@ func Panel() *halogen.Panel[models.User] {
 		// The meetups' organisers keep their sign-ups in Excel, and send the
 		// workbook that it saves.
 		WorkbookImports(xlsx.Reader{}).
-		// The deploy sends traffic to a release once its tables and its
-		// queue pass the checks of halogen:doctor.
+		// The deploy sends traffic to a release once its tables are
+		// migrated and its disk takes a write.
 		ReadinessRoute().
 		// An editor opens the posts from a link many times a day, so a
 		// deploy that sets INERTIA_SSR sends the rows with the page.

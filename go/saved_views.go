@@ -134,7 +134,7 @@ func (pg *resourcePages) storeView(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	view := savedviews.View{Name: strings.TrimSpace(input.Name), State: state, Shared: input.Shared, IsDefault: input.IsDefault}
-	if _, err := pg.panel.savedViews.Create(r, auth.ID(r), viewScope(r, pg.panel.path), pg.viewSlug(), view); err != nil {
+	if _, err := pg.panel.savedViews.Create(r, auth.ID(r), viewScope(r, pg.panel.rowsPath()), pg.viewSlug(), view); err != nil {
 		return web.Fail(err)
 	}
 
@@ -179,7 +179,7 @@ func (pg *resourcePages) updateView(r *web.Request) *web.Response {
 	if isDefault, ok := input.IsDefault.Get(); ok {
 		changes.IsDefault = &isDefault
 	}
-	found, err := pg.panel.savedViews.Update(r, auth.ID(r), viewScope(r, pg.panel.path), pg.viewSlug(), r.PathValue("view"), changes)
+	found, err := pg.panel.savedViews.Update(r, auth.ID(r), viewScope(r, pg.panel.rowsPath()), pg.viewSlug(), r.PathValue("view"), changes)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -194,7 +194,7 @@ func (pg *resourcePages) destroyView(r *web.Request) *web.Response {
 	if _, err := pg.viewedList(r); err != nil {
 		return web.Fail(err)
 	}
-	found, err := pg.panel.savedViews.Delete(r, auth.ID(r), viewScope(r, pg.panel.path), pg.viewSlug(), r.PathValue("view"))
+	found, err := pg.panel.savedViews.Delete(r, auth.ID(r), viewScope(r, pg.panel.rowsPath()), pg.viewSlug(), r.PathValue("view"))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -246,7 +246,7 @@ func (pg *resourcePages) savedViewsProp(r *web.Request, table schema.Table) *ine
 	}
 
 	return inertia.Lazy(func(ctx context.Context) (schema.SavedViews, error) {
-		views, err := pg.panel.savedViews.List(ctx, auth.ID(r), viewScope(ctx, pg.panel.path), pg.viewSlug())
+		views, err := pg.panel.savedViews.List(ctx, auth.ID(r), viewScope(ctx, pg.panel.rowsPath()), pg.viewSlug())
 		if err != nil {
 			return schema.SavedViews{}, err
 		}
@@ -267,7 +267,7 @@ func (pg *resourcePages) defaultView(r *web.Request, table schema.Table) (*web.R
 		return nil, nil
 	}
 	slug := pg.viewSlug()
-	view, found, err := pg.panel.savedViews.Default(r, auth.ID(r), viewScope(r, pg.panel.path), slug)
+	view, found, err := pg.panel.savedViews.Default(r, auth.ID(r), viewScope(r, pg.panel.rowsPath()), slug)
 	if err != nil || !found {
 		return nil, err
 	}

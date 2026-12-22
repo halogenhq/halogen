@@ -428,6 +428,9 @@ func (e exposed) staleRecord(r *web.Request, key string) error {
 	if err != nil {
 		return err
 	}
+	if !e.reads() {
+		return stale.with("version", read.version)
+	}
 	current, err := truncatedAll(read.attributes)
 	if err != nil {
 		return err

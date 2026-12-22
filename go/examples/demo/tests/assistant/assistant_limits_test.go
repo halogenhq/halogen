@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
@@ -321,4 +322,22 @@ func TestAnApprovalKeepsTheStepsThatTheAnswerTook(t *testing.T) {
 	if sent := provider.Sent(); len(sent) != 10 {
 		t.Errorf("the approved answer called the model %d times, past its ten steps", len(sent))
 	}
+}
+
+func TestAReadThatPanicsFailsItsCallAlone(t *testing.T) {
+	client := tests.Granting(t, func(_ *models.User, ability halogen.PolicyAbility) *bool {
+		if ability.Name == "PostPolicy::view" {
+			panic("no byline")
+		}
+		return nil
+	})
+	editor := tests.Hire(t, client.Context(), models.RoleEditor, "lan.pham@theforge.example")
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("get-record", map[string]any{"resource": "posts", "key": "1"}),
+		halogentest.TextReply("The post didn't open."),
+	)
+
+	halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Open the first post.").
+		AssertToolError("get-record", "The tool failed.").
+		AssertText("The post didn't open.")
 }

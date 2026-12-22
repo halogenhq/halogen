@@ -71,7 +71,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     }
     factor_changed(&panel, &user, &request, "passkey", true).await?;
     // The ceremony proved the factor, so the session doesn't meet the challenge for it.
-    mfa::pass(session, &user)?;
+    mfa::pass(session, &user).await?;
     Notification::new(panel.trans("auth.multi_factor.passkey.registered", &[]))
         .status(Status::Success)
         .send()?;

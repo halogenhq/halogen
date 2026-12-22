@@ -8,8 +8,9 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/web"
 
-	"halogenhq.dev/halogen"
 	"shop/models"
+
+	"halogenhq.dev/halogen"
 )
 
 //#region resources/lifecycle-hooks/publishing

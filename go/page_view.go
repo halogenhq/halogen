@@ -84,12 +84,14 @@ type recordActions func(ctx context.Context, what string, named reflect.Type, ur
 
 func (r *resource) recordEntries(ctx context.Context, record any, operation schema.Operation, suffix recordActions) (recordEntries, error) {
 	shown := recordEntries{values: map[string]jsontext.Value{}, urls: map[string]string{}}
-	all := r.resolved.entries.form
+	all, inForm := r.resolved.entries.form, true
 	if operation == schema.OperationView && r.resolved.entries.infolist != nil {
-		all = r.resolved.entries.infolist.Entries
-	} else if slices.ContainsFunc(all, func(entry bind.Entry) bool { return entry.Maximum != nil }) {
-		access, err := r.accessOn(ctx, pageReader, record)
-		if err != nil {
+		all, inForm = r.resolved.entries.infolist.Entries, false
+	}
+	var access bind.Access
+	if inForm {
+		var err error
+		if access, err = r.accessOn(ctx, pageReader, record); err != nil {
 			return shown, err
 		}
 		all = bind.WithoutMaximums(all, access.IsHidden)
@@ -103,7 +105,8 @@ func (r *resource) recordEntries(ctx context.Context, record any, operation sche
 		return shown, err
 	}
 	shown.values, shown.urls = states.Values, states.URLs
-	if operation != schema.OperationView || r.resolved.entries.infolist == nil {
+	if inForm {
+		access.HideEntries(states)
 		return shown, nil
 	}
 	infolist := r.resolved.entries.infolist

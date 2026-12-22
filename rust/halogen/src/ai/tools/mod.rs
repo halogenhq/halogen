@@ -23,7 +23,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
-use super::{Decision, Grant, Operation, ResourceScope, Scope, can};
+use super::{Decision, Grant, Operation, ResourceScope, Scope, can, reads};
 use crate::activity_log::timeline::Narrowing;
 use crate::events::FieldChange;
 use crate::macro_support::pinned;
@@ -319,6 +319,47 @@ impl Writes {
         }
         self
     }
+
+    // An approval runs on the records that the question names: those that the selection matched then, or those of the
+    // keys that the action took then, and on a record at the version that the question found.
+    pub(crate) fn freeze(&self, tool: Tool, arguments: &mut Map<String, Value>) {
+        if tool == Tool::RunAction {
+            freeze_targets(arguments, &self.keys);
+        }
+        if let Some(version) = &self.version {
+            arguments.insert("version".to_owned(), version.clone());
+        }
+    }
+
+    // What the form takes beside the record's fields, which its hooks act on and no change shows.
+    pub(crate) fn with_extra_inputs(mut self, inputs: Vec<ProposalInput>) -> Self {
+        self.input.extend(inputs);
+        self
+    }
+}
+
+// The records of a frozen run, which the question names. A bulk run stays one when a single record is left, which a record
+// action of the same name would take instead, and a relationship's action takes its related records as keys alone.
+pub(crate) fn freeze_targets(arguments: &mut Map<String, Value>, keys: &[String]) {
+    // A null argument is one that the call leaves out.
+    arguments.retain(|_, value| !value.is_null());
+    if arguments.contains_key("relationship") {
+        if arguments.contains_key("keys") {
+            arguments.insert("keys".to_owned(), json!(keys));
+        }
+        return;
+    }
+    let selected = arguments.remove("selection").is_some();
+    let sent = arguments.remove("keys").map(|sent| sent.as_array().map_or(0, Vec::len));
+    match (selected, sent) {
+        (true, _) | (false, Some(2..)) => {
+            arguments.insert("selection".to_owned(), json!({ "keys": keys }));
+        }
+        (false, Some(_)) => {
+            arguments.insert("keys".to_owned(), json!(keys));
+        }
+        (false, None) => {}
+    }
 }
 
 /// The records that a proposal names.
@@ -420,7 +461,20 @@ impl<U: PanelUser> Toolbox<'_, U> {
 
     async fn can(&self, resource: &dyn Resource<U>, operation: Operation<'_>) -> laravel::Result<Decision> {
         let exposure = Interface::Ai.exposure(resource);
-        can(self.user, self.grant, resource, exposure, operation, None).await
+        can(self.panel, self.user, self.grant, resource, exposure, operation, None).await
+    }
+
+    fn reads(&self, resource: &dyn Resource<U>) -> bool {
+        reads(self.grant, resource.identity().slug(), Interface::Ai.exposure(resource))
+    }
+
+    // What a question to the user names the records of `keys` by: their titles, or the keys where the client that gets
+    // the question reads no record of `resource`.
+    async fn named(&self, resource: &dyn Resource<U>, keys: &[String], limit: usize) -> Result<Vec<String>, Refusal> {
+        if self.reads(resource) {
+            return Ok(self.records(resource).titles(keys, limit).await?);
+        }
+        Ok(keys.iter().take(limit).cloned().collect())
     }
 
     // A nested resource without a parent is refused, never read as every parent's.
@@ -595,29 +649,25 @@ impl<U: PanelUser> Toolbox<'_, U> {
         changes: &[FieldChange],
     ) -> laravel::Result<Writes> {
         let named = &keys[..keys.len().min(PROPOSED_RECORDS)];
-        let titles = self.records(resource).described_titles(named).await?;
-        let values: Vec<Value> = named.iter().map(|key| key_value(key)).collect();
-        let links = resource.reads().record_links(self.user, &values).await?;
-        let records = titles
+        let described = self.records(resource).described_titles(named).await?;
+        let model_keys: Vec<Value> = described.iter().map(|record| record.key.clone()).collect();
+        let links = resource.reads().record_links(self.user, &model_keys).await?;
+        let records = described
             .into_iter()
             .zip(links)
-            .map(|((title, description), url)| ProposalRecord {
-                title,
+            .map(|(record, url)| ProposalRecord {
+                title: record.title,
                 url,
-                description,
+                description: record.description,
             })
             .collect::<Vec<_>>();
-        let summary = match (keys.len(), records.first()) {
-            (1, Some(record)) => self.panel.trans(
-                "assistant.proposal.summary.record",
-                &[("action", &label), ("record", &format!("“{}”", record.title))],
-            ),
-            (0 | 1, _) => label.clone(),
-            (count, _) => crate::i18n::replace(
-                &self.panel.trans_choice("assistant.proposal.summary.records", count),
-                &[("action", &label), ("label", &resource.identity().plural_model_label())],
-            ),
-        };
+        let summary = self.summary(
+            &label,
+            keys.len(),
+            &records,
+            &resource.identity().plural_model_label(),
+            "",
+        );
         let changes = if changes.is_empty() {
             Vec::new()
         } else {
@@ -636,6 +686,21 @@ impl<U: PanelUser> Toolbox<'_, U> {
             version: None,
             input: Vec::new(),
         })
+    }
+
+    // One line of what a proposal writes. `place` says whose relation the records are linked to or unlinked from.
+    fn summary(&self, label: &str, count: usize, records: &[ProposalRecord], plural: &str, place: &str) -> String {
+        match (count, records.first()) {
+            (1, Some(record)) => self.panel.trans(
+                "assistant.proposal.summary.record",
+                &[("action", &label), ("record", &format!("“{}”{place}", record.title))],
+            ),
+            (0 | 1, _) => label.to_owned(),
+            (count, _) => crate::i18n::replace(
+                &self.panel.trans_choice("assistant.proposal.summary.records", count),
+                &[("action", &label), ("label", &format!("{plural}{place}"))],
+            ),
+        }
     }
 
     // Whether the user may take the records of `keys` out of the trash that a delete of `resource` puts them in.
@@ -688,6 +753,7 @@ fn allowed(decision: Decision, slug: &str) -> Result<(), Refusal> {
         Decision::Allowed => Ok(()),
         Decision::Closed => Err(unknown_resource(slug)),
         Decision::InsufficientScope(scope) => Err(Refusal::StepUp(scope)),
+        Decision::Unsubscribed(message) => Err(laravel::abort_with(402, message).into()),
         Decision::Denied(access) => Err(access.authorize().err().map_or_else(
             || Refusal::Internal(laravel::Error::msg("a denial allowed the call")),
             Refusal::from,
@@ -734,16 +800,17 @@ pub(crate) enum Refusal {
 
 impl From<laravel::Error> for Refusal {
     /// A failure of the panel's own paths as the tool error it answers: the field errors of invalid
-    /// input, a `404` as "not found", a `403` with the policy's message, a `406` as what only the
-    /// panel's pages run, a `409` as a stale version or as
-    /// a refusal with its reason, a `410` as an expired cursor, a `423` as the
-    /// user's password that only the panel takes, and a `429` as the limit it ran into. Any other is
-    /// the server's own failure.
+    /// input, a `404` as "not found", a `402` as a tenant that hasn't subscribed, a `403` with the
+    /// policy's message, a `406` as what only the panel's pages run, a `409` as a stale version or as
+    /// a refusal with its reason, a `410` as an expired cursor, a `423` as the user's password that
+    /// only the panel takes, and a `429` as the limit it ran into. Any other is the server's own
+    /// failure.
     fn from(error: laravel::Error) -> Self {
         if let Some(invalid) = error.downcast_ref::<InvalidInput>() {
             return Self::Tool(ToolError::invalid(invalid));
         }
         let code = match error.status().as_u16() {
+            402 => "subscription_required",
             404 => {
                 return Self::Tool(ToolError::new(
                     "not_found",

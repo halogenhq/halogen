@@ -184,6 +184,27 @@ func (a Access) IsLocked(column string) bool {
 	return a.hidden[column] || a.readOnly[column]
 }
 
+// At is what the user may do with the field at path, such as cover, a
+// repeater item's speakers.headshot or a builder block's
+// sections.sponsor.logo: hidden when it or a list around it is hidden from
+// them, and locked when they may not write one of those.
+func (a Access) At(path string) (hidden, locked bool) {
+	column, rest, nested := strings.Cut(path, ".")
+	hidden, locked = a.IsHidden(column), a.IsLocked(column)
+	if !nested {
+		return hidden, locked
+	}
+	items, ok := a.items[column]
+	if !ok {
+		var block string
+		block, rest, _ = strings.Cut(rest, ".")
+		items = a.items[itemsKey(column, block)]
+	}
+	itemHidden, itemLocked := items.At(rest)
+
+	return hidden || itemHidden, locked || itemLocked
+}
+
 // Without returns the access with the field of column hidden too, such as a
 // layout over a related record that the user may not view.
 func (a Access) Without(column string) Access {
@@ -205,6 +226,15 @@ func (a Access) Hide(record schema.ResourceRecord) {
 		delete(record, column)
 	}
 	a.HideItems(record)
+}
+
+// HideEntries removes from states, what a form's entries show of its record,
+// the values and the URLs of the names that the access hides.
+func (a Access) HideEntries(states schema.EntryStates) {
+	a.Hide(states.Values)
+	for column := range a.hidden {
+		delete(states.URLs, column)
+	}
 }
 
 // HideItems removes the values of the hidden fields of each list's items

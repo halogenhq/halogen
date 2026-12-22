@@ -154,12 +154,12 @@ func (p *panel) factorManagement(challenged *routing.Router) {
 
 func (p *panel) afterPassword(r *web.Request, user auth.Authenticatable, remember bool) *web.Response {
 	if p.factors != nil {
-		accountflows.Forget(r)
+		accountflows.ForgetPassed(r, user)
 		if p.factors.IsEnabled(user) {
 			if err := accountflows.Begin(r, p.path, user, remember); err != nil {
 				return web.Fail(err)
 			}
-			return web.Redirect(urls.To(r, p.path+challengePath))
+			return web.Redirect(urls.To(r, p.basePath()+challengePath))
 		}
 	}
 	return p.finishLogin(r, user, remember)
@@ -182,7 +182,7 @@ func (p *panel) factorGate(r *web.Request, user auth.Authenticatable) (string, e
 		return "", nil
 	}
 	if p.factors.IsEnabled(user) {
-		if !accountflows.HasPassed(r, user) {
+		if !accountflows.HasPassed(r, p.path, user) {
 			return challengePath, nil
 		}
 		return "", nil
@@ -219,7 +219,7 @@ func (p *panel) requireFactor(r *web.Request, path, key string) *web.Response {
 	if r.ExpectsJSON() {
 		return web.Fail(web.Errorf(http.StatusForbidden, "%s", p.trans(r, key, nil)))
 	}
-	return panelsession.Detour(r, p.intendedKey(), web.Redirect(urls.To(r, p.path+path)))
+	return panelsession.Detour(r, p.intendedKey(), web.Redirect(urls.To(r, p.basePath()+path)))
 }
 
 type factorAnswer struct {
@@ -341,7 +341,7 @@ func (p *panel) showChallenge(r *web.Request, user auth.Authenticatable, logged 
 	props := pages.AuthMultiFactorChallenge{
 		Provider: asked.Provider, Providers: asked.Providers, PasskeyOptions: asked.PasskeyOptions, IsLoggedIn: logged,
 		HasRecovery: p.factors.HasRecovery(user),
-		URL:         urls.To(r, p.path+challengePath), LoginURL: p.loginURL(r), ResendURL: schema.Null[string](),
+		URL:         urls.To(r, p.basePath()+challengePath), LoginURL: p.loginURL(r), ResendURL: schema.Null[string](),
 	}
 	if asked.CodeSent {
 		props.ResendURL = schema.NewNullable(props.URL + "/codes")

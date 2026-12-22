@@ -25,6 +25,19 @@ func TestConfirmationReturnsToThePanelAndReopensOnlyTheListsOwnAction(t *testing
 	}
 }
 
+func TestAConfirmationReturnsToThePagesOfAPanelAtARoot(t *testing.T) {
+	for from, want := range map[string]string{
+		"https://example.test/orders?sort=name": "/orders?sort=name",
+		"https://example.test/":                 "/",
+		"https://example.test//evil.test/page":  "/",
+		"":                                      "/",
+	} {
+		if got := returnTo("/", from, "", "", ""); got != want {
+			t.Errorf("return from %q = %q, want %q", from, got, want)
+		}
+	}
+}
+
 func TestProblemsCollectInvalidSettingsBeforeMountingRoutes(t *testing.T) {
 	type member struct{ auth.Authenticatable }
 	flows := New(users.Of[member]())

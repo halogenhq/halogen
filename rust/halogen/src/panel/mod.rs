@@ -23,6 +23,7 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 pub use self::abilities::{
     AbilityList, AbilitySubject, AuthorizeWith, ByName, IntoAbility, NamedAbility, PanelAbility, PolicyAbility, Unnamed,
@@ -31,7 +32,9 @@ pub(crate) use self::abilities::{Decider, before, checked};
 pub use self::branding::{Colors, Font, ThemeColor};
 pub(crate) use self::branding::{Theme, attribute, css_length};
 pub use self::environment::EnvironmentIndicator;
-pub(crate) use self::mounted::{CURRENT, CURRENT_URL, Panels, current, current_id, current_name, message, translator};
+pub(crate) use self::mounted::{
+    CURRENT, CURRENT_URL, Panels, current, current_id, current_name, message, translator, user_type, user_type_now,
+};
 pub use self::mounted::{can_open_a_panel, panel, user_name};
 pub(crate) use self::pages::PageActionRunner;
 pub use self::provider::HalogenServiceProvider;
@@ -72,6 +75,8 @@ pub struct AnyPanel<U> {
     pub(crate) bound: Vec<String>,
     pub(crate) domain: Option<Cow<'static, str>>,
     pub(crate) path: Cow<'static, str>,
+    // Set at boot, once a panel on another host mounts at the same path.
+    pub(crate) shares_path: Arc<AtomicBool>,
     pub(crate) renderer: Option<PanelRenderer>,
     pub(crate) has_ui: bool,
     pub(crate) resources: Vec<Arc<dyn Resource<U>>>,
@@ -108,6 +113,26 @@ impl<U> std::fmt::Debug for AnyPanel<U> {
     }
 }
 
+/// What names a panel in the rows of its saved views, discussions, drafts and activity: its path, with the domain where
+/// another panel has the same path, or `*` for the panel on any other host, since the rows under the bare path may be
+/// either's.
+#[derive(Clone)]
+pub(crate) struct RowsPlace {
+    path: String,
+    shared_key: String,
+    shares_path: Arc<AtomicBool>,
+}
+
+impl RowsPlace {
+    pub(crate) fn key(&self) -> &str {
+        if self.shares_path.load(Ordering::Relaxed) {
+            &self.shared_key
+        } else {
+            &self.path
+        }
+    }
+}
+
 pub(crate) type BoxBoot<U> = Arc<dyn for<'a> Fn(&'a AnyPanel<U>) -> BoxFuture<'a, ()> + Send + Sync>;
 
 pub(crate) enum HomeUrl<U> {
@@ -137,6 +162,7 @@ impl<U: PanelUser> Panel<U> {
             id: PanelKey::of::<Admin>(),
             root: root::<U, Admin>,
             bound: Vec::new(),
+            shares_path: Arc::default(),
             domain: None,
             path: Cow::Borrowed("/admin"),
             renderer: None,
@@ -262,6 +288,25 @@ mod tests {
         }
     }
 
+    #[derive(Clone, Serialize)]
+    struct Account<K>(std::marker::PhantomData<fn() -> K>);
+
+    impl<K: Clone + 'static> Authenticatable for Account<K> {
+        type Id = i64;
+
+        fn auth_id(&self) -> i64 {
+            1
+        }
+
+        fn auth_password(&self) -> Option<&laravel::hash::PasswordHash> {
+            None
+        }
+
+        fn remember_token(&self) -> Option<&str> {
+            None
+        }
+    }
+
     struct Write;
 
     impl PanelId for Write {
@@ -305,6 +350,67 @@ mod tests {
         // Where the assistant keeps each user's conversations and screens, whose IDs may be equal in both.
         assert_eq!(crate::screens::place(&staff), "admin.example.com/");
         assert_eq!(crate::screens::place(&readers), "app.example.com/");
+        assert_eq!(staff.rows_place().key(), "admin.example.com/");
+        assert_eq!(readers.rows_place().key(), "app.example.com/");
+    }
+
+    #[test]
+    fn the_applications_user_types_tell_their_keys_apart() {
+        let panels = Panels::default();
+        panels.mount(admin().erased()).unwrap();
+        panels.mount(write().path("/write").erased()).unwrap();
+        assert_eq!(
+            panels.user_type::<User>(),
+            None,
+            "two panels of one type share its keys"
+        );
+        panels
+            .mount(Panel::new(any_user::<Reader>).path("/read").erased())
+            .unwrap();
+        assert_eq!(panels.user_type::<User>().as_deref(), Some("user"));
+        assert_eq!(panels.user_type::<Reader>().as_deref(), Some("reader"));
+    }
+
+    #[test]
+    fn two_user_types_of_one_name_have_channels_of_their_own() {
+        let panels = Panels::default();
+        panels
+            .mount(Panel::new(any_user::<Account<User>>).path("/staff").erased())
+            .unwrap();
+        panels
+            .mount(Panel::new(any_user::<Account<Reader>>).path("/read").erased())
+            .unwrap();
+        let names = [
+            panels.user_type::<Account<User>>().unwrap(),
+            panels.user_type::<Account<Reader>>().unwrap(),
+        ];
+        assert_ne!(names[0], names[1]);
+        for name in names {
+            assert!(name.starts_with("account-"), "{name}");
+            laravel::broadcast::Channel::private(format!("halogen-user.{name}.7")).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_panel_without_a_domain_leaves_the_rows_of_the_path_that_it_shares() {
+        let panels = Panels::default();
+        let (staff, readers) = (
+            admin().erased(),
+            write().path("/admin").domain("write.example.com").erased(),
+        );
+        panels.mount(Arc::clone(&staff)).unwrap();
+        panels.mount(Arc::clone(&readers)).unwrap();
+        assert_eq!(staff.rows_place().key(), "*/admin");
+        assert_eq!(readers.rows_place().key(), "write.example.com/admin");
+    }
+
+    #[test]
+    fn a_panel_alone_at_its_path_keeps_its_rows_under_the_path() {
+        let panels = Panels::default();
+        let staff = admin().domain("admin.example.com").erased();
+        panels.mount(Arc::clone(&staff)).unwrap();
+        panels.mount(write().path("/write").erased()).unwrap();
+        assert_eq!(staff.rows_place().key(), "/admin");
     }
 
     #[test]

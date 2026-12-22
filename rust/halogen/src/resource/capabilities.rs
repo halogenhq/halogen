@@ -355,6 +355,11 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
     /// and a filter's by its relation.
     fn relationships(&self) -> Vec<(&'static str, TypeId)>;
 
+    /// The form's fields that write no column, which the resource's hooks read.
+    fn extra_inputs(&self) -> Vec<&'static str> {
+        Vec::new()
+    }
+
     /// The relations of the infolist's relationship entries, by name, with their related models'
     /// `TypeId`s, through whose resources the View page loads them.
     fn entry_relations(&self) -> Vec<(&'static str, TypeId)> {

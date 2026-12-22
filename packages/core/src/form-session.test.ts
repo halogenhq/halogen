@@ -601,6 +601,100 @@ describe("a session's save", () => {
         await land(visits[0], page({ record: { name: 'Tess', version: 2 } }));
         expect(form().values).toEqual({ name: 'Tessa', password: '' });
     });
+
+    it('keeps what the user typed while a section saved when the save conflicts, and saves the section again', async () => {
+        const { session } = open({
+            components: post,
+            operation: 'edit',
+            record,
+            endpoint: { method: 'patch', url: '/p/1' },
+        });
+        session.setValue('title', 'Mine');
+        session.saveAlone(['title']);
+        session.setValue('title', 'Mine, and more');
+        session.setValue('excerpt', 'Typed meanwhile');
+        await land(visits[0], page({}, { conflict: { theirs: { title: 'Hello', excerpt: 'Short' }, version: 2 } }));
+        expect(session.getSnapshot().values).toEqual({ title: 'Mine, and more', excerpt: 'Typed meanwhile' });
+        expect(visits[1].data).toEqual({ title: 'Mine, and more', version: 2 });
+    });
+
+    describe('with items that the user changes while it runs', () => {
+        const chapters = {
+            component: 'Repeater',
+            name: 'chapters',
+            label: 'Chapters',
+            required: false,
+            children: [text('title'), { component: 'FileUpload', name: 'cover', label: 'Cover', required: false }],
+        } as unknown as Component;
+        const one = { id: 1, title: 'One', cover: null };
+        const added = { title: 'Two', cover: 'token' };
+        const saved = { chapters: [one, { id: 2, title: 'Two', cover: 'covers/two.jpg' }], version: 2 };
+
+        // The autosave of a chapter that the user added goes, `edit` runs, and the save lands.
+        async function during(edit: (session: ReturnType<typeof open>['session']) => void) {
+            vi.useFakeTimers();
+            const { session, form } = open({
+                components: [chapters],
+                operation: 'edit',
+                record: { chapters: [one], version: 1 },
+                endpoint: { method: 'patch', url: '/p/1' },
+                autosave: { delay: 1000 },
+            });
+            session.moveItems('chapters', [0, -1]);
+            session.setValue('chapters', [one, added]);
+            vi.advanceTimersByTime(1000);
+            expect(visits[0].data.chapters).toEqual([one, added]);
+            edit(session);
+            await land(visits[0], page({ record: saved }));
+            return form().values.chapters;
+        }
+
+        it('gives an edited item its saved key and file', async () => {
+            const kept = await during((session) => session.setValue('chapters', [one, { ...added, title: 'Second' }]));
+            expect(kept).toEqual([one, { id: 2, title: 'Second', cover: 'covers/two.jpg' }]);
+        });
+
+        it('follows a moved item', async () => {
+            const kept = await during((session) => {
+                session.moveItems('chapters', [1, 0]);
+                session.setValue('chapters', [added, one]);
+            });
+            expect(kept).toEqual([saved.chapters[1], one]);
+        });
+
+        it('gives an item added before another no key', async () => {
+            const kept = await during((session) => {
+                session.moveItems('chapters', [-1, 0, 1]);
+                session.setValue('chapters', [{ title: 'Preface', cover: null }, one, added]);
+            });
+            expect(kept).toEqual([{ title: 'Preface', cover: null }, one, saved.chapters[1]]);
+        });
+
+        it('leaves out a deleted item', async () => {
+            const kept = await during((session) => {
+                session.moveItems('chapters', [1]);
+                session.setValue('chapters', [added]);
+            });
+            expect(kept).toEqual([saved.chapters[1]]);
+        });
+    });
+
+    it("replaces an upload's token in a text that the user goes on typing", async () => {
+        vi.useFakeTimers();
+        const body = { component: 'MarkdownEditor', name: 'body', label: 'Body', required: false } as Component;
+        const { session, form } = open({
+            components: [body],
+            operation: 'edit',
+            record: { body: '', version: 1 },
+            endpoint: { method: 'patch', url: '/p/1' },
+            autosave: { delay: 1000 },
+        });
+        session.setValue('body', 'See ![a](token)');
+        vi.advanceTimersByTime(1000);
+        session.setValue('body', 'See ![a](token) and');
+        await land(visits[0], page({ record: { body: 'See ![a](/storage/a.jpg)', version: 2 } }));
+        expect(form().values.body).toBe('See ![a](/storage/a.jpg) and');
+    });
 });
 
 describe("a session's record that another user saved", () => {

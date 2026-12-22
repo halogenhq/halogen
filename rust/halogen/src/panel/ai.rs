@@ -218,6 +218,22 @@ impl<U: PanelUser> AnyPanel<U> {
     }
 }
 
+impl<U: PanelUser> AnyPanel<U> {
+    /// Why the context's tenant can't run `action`, whose page or else the panel needs its subscription.
+    pub(crate) async fn unsubscribed_from(&self, action: &OpenAction<'_, U>) -> laravel::Result<Option<String>> {
+        if self.gates(action) {
+            self.unsubscribed().await
+        } else {
+            Ok(None)
+        }
+    }
+
+    pub(crate) fn gates(&self, action: &OpenAction<'_, U>) -> bool {
+        let own = action.page(self).and_then(|page| page.requires_tenant_subscription());
+        own.unwrap_or(self.tenancy.requires_subscription)
+    }
+}
+
 impl<U: PanelUser> OpenAction<'_, U> {
     // The page whose header holds the action, or none for the panel's own.
     pub(crate) fn page<'p>(&self, panel: &'p AnyPanel<U>) -> Option<&'p dyn AnyPage<U>> {
