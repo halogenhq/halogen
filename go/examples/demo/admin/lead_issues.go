@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 
+	"go.laravel.com/lang"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
@@ -11,7 +12,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
-	"demo/admin/newsroom"
 	"demo/models"
 )
 
@@ -33,12 +33,12 @@ func MeetupIssues() *halogen.RelationManager[models.Meetup, models.Issue, models
 // the lead it went out with.
 func leadIssues[O any](manager *halogen.RelationManager[O, models.Issue, models.User]) *halogen.RelationManager[O, models.Issue, models.User] {
 	return manager.
-		Title(newsroom.Words.Label("issues.led_with")).
+		Title("Issues that led with it").
 		Icon(schema.IconSend).
 		RecordTitleAttribute(func(i *models.Issue) *string { return &i.Subject }).
 		FormLockedFunc(func(ctx context.Context, issue *models.Issue) (string, error) {
 			if issue.Status == models.IssueStatusSent {
-				return newsroom.Words.Message(ctx, "issues.locked"), nil
+				return lang.Get(ctx, "This issue has been sent, so it can't change."), nil
 			}
 			return "", nil
 		}).
@@ -55,7 +55,7 @@ func leadIssues[O any](manager *halogen.RelationManager[O, models.Issue, models.
 				table.NewTextColumn(&i.Status).Badge().
 					Labels(issueStatusLabels()...).
 					Colors(table.ValueColor(models.IssueStatusScheduled, schema.ColorWarning), table.ValueColor(models.IssueStatusSent, schema.ColorSuccess)),
-				table.NewTextColumn(&i.SendAt).Label(newsroom.Words.Label("issues.sends")).DateTime(),
+				table.NewTextColumn(&i.SendAt).Label("Sends").DateTime(),
 			).DefaultSort(&i.Number, table.SortDirectionDesc)
 		}).
 		HeaderActions(

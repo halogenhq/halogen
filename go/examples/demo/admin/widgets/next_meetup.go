@@ -7,12 +7,12 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/widgets"
 
-	"demo/admin/newsroom"
 	"demo/models"
 )
 
@@ -45,11 +45,11 @@ type NextMeetupWords struct {
 }
 
 func wordsOf(ctx context.Context) NextMeetupWords {
-	word := func(key newsroom.Key) string { return newsroom.Words.Message(ctx, key) }
+	word := func(text string) string { return lang.Get(ctx, text) }
 
 	return NextMeetupWords{
-		None: word("meetups.none_planned"), InPerson: word("meetups.in_person"), Online: word("meetups.online"),
-		When: word("meetups.when"), Where: word("meetups.where"), Calendar: word("meetups.calendar_month"), OpenMap: word("places.open_map"),
+		None: word("No meetup is planned."), InPerson: word("In person"), Online: word("Online"),
+		When: word("When"), Where: word("Where"), Calendar: word("See the month on the calendar"), OpenMap: word("Open the map at :place"),
 	}
 }
 
@@ -65,7 +65,7 @@ type NextMeetup struct {
 
 // Heading titles the card, also while no meetup is planned.
 func (NextMeetup) Heading(ctx context.Context, _ *widgets.Context[models.User, DashboardFilters]) string {
-	return newsroom.Words.Message(ctx, "widgets.next_meetup")
+	return lang.Get(ctx, "Next meetup")
 }
 
 // Content finds the first meetup that hasn't started, and links its month in

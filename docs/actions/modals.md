@@ -52,7 +52,7 @@ If your team should check the record before they decide, show it in the modal wi
 
 ::include[../../go/examples/shop/docs/actions/modals/confirmation/details.go#actions/modals/confirmation-2]{meta='title="admin/details.go"'}
 
-The entries may only read the record's own columns. Relationships and sections that load later don't work here, and the action must run on one record.
+The entries may only read the record's own columns. Relationships, counts and sums of related records and sections that load later don't work here. The action must run on one record.
 
 ### Marking an action as destructive
 
@@ -130,7 +130,7 @@ An action has either `steps` or a `schema`. The panel won't start with both.
 
 ## Customizing the modal
 
-Use :rust[`modal_icon`]:go[`ModalIcon`] to choose the icon beside the heading and :rust[`modal_icon_color`]:go[`ModalIconColor`] to color it. You may also set the width and the alignment. This confirmation is small and centered, with a green parcel:
+Use :rust[`modal_icon`]:go[`ModalIcon`] to choose the icon beside the heading and :rust[`modal_icon_color`]:go[`ModalIconColor`] to color it. You may also set the width. This confirmation is small and centered, with a green parcel:
 
 ::include[../../rust/examples/shop/docs/actions/src/modals.rs#actions/modals/appearance]{meta='title="src/admin/actions/mark_as_shipped.rs" preview="A small Is the parcel packed? confirmation with a green parcel icon."'}
 
@@ -138,25 +138,25 @@ Use :rust[`modal_icon`]:go[`ModalIcon`] to choose the icon beside the heading an
 
 By default, the icon has the action's color. A red action shows a warning icon, and any other action shows none.
 
-A confirmation is medium wide, or `md`. A modal with fields, content or a [second button](#adding-another-button-to-the-modal) is wider, at `2xl`. A [side sheet](#sliding-in-from-the-side) is `md`, even with fields. Use :rust[`modal_width`]:go[`ModalWidth`] to change any of them. A :rust[`Small`]:go[`WidthSM`] modal is centered unless you set :rust[`modal_alignment`]:go[`ModalAlignment`].
+A confirmation is medium wide, or `md`. A modal with fields, content or a [second button](#adding-another-button-to-the-modal) is wider, at `2xl`. A [side sheet](#sliding-in-from-the-side) is `md`, even with fields. Use :rust[`modal_width`]:go[`ModalWidth`] to change any of them. A :rust[`Small`]:go[`WidthSM`] modal is centered.
 
 ### Sliding in from the side
 
-A side sheet leaves part of the page in view. Use :rust[`slide_over`]:go[`SlideOver`] to open one. It comes from the end of the page, or from the start with :rust[`slide_over_position`]:go[`SlideOverPosition`]:
+A side sheet leaves part of the page in view. Use :rust[`slide_over`]:go[`SlideOver`] to open one. It comes from the end of the page:
 
-::include[../../rust/examples/shop/docs/actions/src/modals.rs#actions/modals/slide-over]{meta='title="src/admin/resources/products.rs" preview="A Restock sheet along the left side of the page with a Units received field, and Cancel and Add to stock buttons at its foot."'}
+::include[../../rust/examples/shop/docs/actions/src/modals.rs#actions/modals/slide-over]{meta='title="src/admin/resources/products.rs" preview="A Restock sheet along the right side of the page with a Units received field, and Cancel and Add to stock buttons at its foot."'}
 
 ::include[../../go/examples/shop/docs/actions/modals/admin/placements.go#actions/modals/slide-over]{meta='title="admin/products.go"'}
 
 ### Keeping a long form usable
 
-In a long modal, the buttons may scroll out of view. Use :rust[`sticky_modal_header`]:go[`StickyModalHeader`] and :rust[`sticky_modal_footer`]:go[`StickyModalFooter`] to keep both ends in place:
+When a form is taller than the modal, its fields scroll between the heading and the buttons. By default, a click outside closes the modal. You may prevent that using :rust[`without_closing_by_clicking_away`]:go[`WithoutClosingByClickingAway`]:
 
 ::include[../../rust/examples/shop/docs/actions/src/modals.rs#actions/modals/long-form]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/actions/modals/admin/placements.go#actions/modals/long-form]{meta='title="admin/customers.go"'}
 
-The sample also calls :rust[`without_closing_by_clicking_away`]:go[`WithoutClosingByClickingAway`], so a stray click outside doesn't close the modal. **Cancel**, the close button and `Escape` still do.
+**Cancel**, the close button and `Escape` still close it.
 
 Halogen asks before it closes a modal whose fields have changed. [Drafts & Autosave](../forms/drafts-and-autosave.md#warning-before-leaving-a-form) shows how to turn the question off.
 
@@ -202,9 +202,8 @@ An action also has the [methods for its button](index.md#available-methods).
 | Starting values | `fill_with` | `FillFunc` | Fill the fields from the record. |
 | Record details | `content` | `Content` | Show entries of the record. |
 | Icon | `modal_icon`, `modal_icon_color` | `ModalIcon`, `ModalIconColor` | Choose the icon and its color. |
-| Layout | `modal_width`, `modal_alignment` | `ModalWidth`, `ModalAlignment` | Choose the width and alignment. |
-| Side sheet | `slide_over`, `slide_over_position` | `SlideOver`, `SlideOverPosition` | Open the modal from the side. |
-| Fixed ends | `sticky_modal_header`, `sticky_modal_footer` | `StickyModalHeader`, `StickyModalFooter` | Keep the header or footer in view. |
+| Width | `modal_width` | `ModalWidth` | Choose the width. |
+| Side sheet | `slide_over` | `SlideOver` | Open the modal from the side. |
 | Clicks outside | `without_closing_by_clicking_away` | `WithoutClosingByClickingAway` | Keep the modal open. |
 | Second button | `extra_footer_action` | `ExtraFooterAction` | Offer another action in the footer. |
 | MCP warning | `destructive` | `Destructive` | Tell an MCP client that the action is hard to take back. |

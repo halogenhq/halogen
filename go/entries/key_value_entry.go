@@ -31,8 +31,7 @@ func NewKeyValueEntry[V any](field *V) *KeyValueEntry {
 	return e
 }
 
-// KeyLabel sets the heading of the keys' column: words, or a catalog's
-// label, which reads in the request's locale.
+// KeyLabel sets the heading of the keys' column.
 func (e *KeyValueEntry) KeyLabel[T i18n.Words](label T) *KeyValueEntry {
 	words, key := messages.WordsOf(label)
 	e.pairs.KeyLabel = &words
@@ -41,8 +40,7 @@ func (e *KeyValueEntry) KeyLabel[T i18n.Words](label T) *KeyValueEntry {
 	return e
 }
 
-// ValueLabel sets the heading of the values' column: words, or a catalog's
-// label.
+// ValueLabel sets the heading of the values' column.
 func (e *KeyValueEntry) ValueLabel[T i18n.Words](label T) *KeyValueEntry {
 	words, key := messages.WordsOf(label)
 	e.pairs.ValueLabel = &words

@@ -166,7 +166,7 @@ async fn a_posts_comments_badge_their_status_in_the_moderators_language(app: App
         .await
         .assert_halogen()
         .equals(&format!("{status}.name"), "status")
-        .equals(&format!("{status}.labels.0.label"), "Chờ duyệt")
+        .equals(&format!("{status}.labels.0.label"), "Đang chờ")
         .equals(&format!("{status}.colors.0.color"), "warning");
     comments
         .page()

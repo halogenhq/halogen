@@ -158,20 +158,6 @@ pub mod max_items_for_processing {
     }
 }
 
-pub mod without_max_items_for_processing {
-    use crate::models::Customer;
-    use halogen::form::{CheckboxList, Form};
-    pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
-            //#region forms/checkbox-list/without-max-items-for-processing
-            CheckboxList::new(Customer::newsletters)
-                .enum_options()
-                .without_max_items_for_processing(),
-            //#endregion forms/checkbox-list/without-max-items-for-processing
-        ))
-    }
-}
-
 pub mod bulk_toggleable {
     use crate::models::Customer;
     use halogen::form::{CheckboxList, Form};

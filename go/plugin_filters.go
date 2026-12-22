@@ -55,8 +55,7 @@ func NewPanelFilter[U auth.Authenticatable](name string, keys func(ctx context.C
 	}}}
 }
 
-// Label sets the filter's label in place of the one its name gives: words,
-// or a catalog's label, which reads in the request's locale.
+// Label sets the filter's label in place of the one its name gives.
 func (f *PanelFilter[U]) Label[T i18n.Words](label T) *PanelFilter[U] {
 	f.engine.label, f.engine.labelKey = messages.WordsOf(label)
 
@@ -64,7 +63,7 @@ func (f *PanelFilter[U]) Label[T i18n.Words](label T) *PanelFilter[U] {
 }
 
 // Placeholder sets the text of the filter's select while it keeps every
-// record: words, or a catalog's label.
+// record.
 func (f *PanelFilter[U]) Placeholder[T i18n.Words](text T) *PanelFilter[U] {
 	f.engine.placeholder, f.engine.placeholderKey = messages.WordsOf(text)
 

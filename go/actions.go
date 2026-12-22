@@ -12,7 +12,6 @@ import (
 	"sync"
 
 	"halogenhq.dev/halogen/action"
-	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/messages"
@@ -617,7 +616,7 @@ func translate(ctx context.Context, key string, replace map[string]string) strin
 		return key
 	}
 
-	return localize.Replace(translator.Message(i18n.English, key), replace)
+	return localize.Replace(translator.Message(ctx, key), replace)
 }
 
 var english = sync.OnceValues(messages.New)

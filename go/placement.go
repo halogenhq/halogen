@@ -34,7 +34,7 @@ func (p *Placement) Cluster(c *Cluster) *Placement {
 }
 
 // NavigationGroup files their items under the sidebar group labeled label
-// outside a cluster, words or a catalog's label, matched by its key.
+// outside a cluster, matched by its English.
 func (p *Placement) NavigationGroup[T i18n.Words](label T) *Placement {
 	group := i18n.LabelOf(label)
 	p.group = &group

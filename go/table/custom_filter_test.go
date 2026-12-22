@@ -12,6 +12,7 @@ import (
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -22,9 +23,7 @@ type near struct {
 	Km    int   `json:"km"`
 }
 
-var reach = i18n.NewCatalog("venues", "reach").
-	Messages("en", []byte(`{"reach": "Within the venue's reach"}`)).
-	Messages("vi", []byte(`{"reach": "Trong tầm của địa điểm"}`))
+var reach = langtest.Words{"Within the venue's reach": "Trong tầm của địa điểm"}
 
 func TestACustomFilterNarrowsTheListByTheInputItsComponentWrites(t *testing.T) {
 	var narrowed []near
@@ -36,7 +35,7 @@ func TestACustomFilterNarrowsTheListByTheInputItsComponentWrites(t *testing.T) {
 				return query
 			}).
 			IndicatorsFunc(func(_ context.Context, input *near) []*table.Indicator {
-				return []*table.Indicator{table.NewIndicator(reach.Label("reach")).Removing(&input.Km)}
+				return []*table.Indicator{table.NewIndicator("Within the venue's reach").Removing(&input.Km)}
 			}))
 	})
 	if err != nil {
@@ -78,7 +77,7 @@ func TestACustomFilterNarrowsTheListByTheInputItsComponentWrites(t *testing.T) {
 	if got := mustJSON(t, chips); !equalJSON(t, got, `[{"label":"Within the venue's reach","removable":true,"field":"km"}]`) {
 		t.Errorf("the chips are %s", got)
 	}
-	chips, err = bound.Filters[0].Indicators(i18n.WithLocale(context.Background(), "vi"), near5)
+	chips, err = bound.Filters[0].Indicators(reach.In(t, "vi"), near5)
 	if err != nil || chips[0].Label != "Trong tầm của địa điểm" {
 		t.Errorf("the chips in vi are %+v (%v)", chips, err)
 	}
@@ -112,10 +111,8 @@ func TestACustomFilterIgnoresANumberThatJSONCantHold(t *testing.T) {
 }
 
 func TestACustomColumnsAndFiltersPropsReadACatalogsLabelsInEachRequest(t *testing.T) {
-	catalog := i18n.NewCatalog("tags", "heading", "count").
-		Messages("en", []byte(`{"heading": "Tags", "count": ":count tags"}`)).
-		Messages("vi", []byte(`{"heading": "Thẻ", "count": ":count thẻ"}`))
-	props := map[string]any{"heading": catalog.Label("heading"), "count": catalog.Label("count"), "max": 5}
+	catalog := langtest.Words{"Tags": "Thẻ", ":count tags": ":count thẻ"}
+	props := map[string]any{"heading": i18n.LabelOf("Tags"), "count": i18n.LabelOf(":count tags"), "max": 5}
 	bound, err := bindTable(t, func(s *story) *table.Table {
 		return table.New(
 			table.NewCustomColumn(&s.Title, "TagsCell").Props(props),
@@ -139,7 +136,7 @@ func TestACustomColumnsAndFiltersPropsReadACatalogsLabelsInEachRequest(t *testin
 		"en": {"heading": "Tags", "count": ":count tags", "max": 5.0},
 		"vi": {"heading": "Thẻ", "count": ":count thẻ", "max": 5.0},
 	} {
-		adjusted, err := bind.AdjustTable(i18n.WithLocale(context.Background(), locale), bound.Adjustments, bound.Schema)
+		adjusted, err := bind.AdjustTable(catalog.In(t, locale), bound.Adjustments, bound.Schema)
 		if err != nil {
 			t.Fatal(err)
 		}

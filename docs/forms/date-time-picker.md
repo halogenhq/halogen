@@ -147,49 +147,17 @@ You may offer only some times using :rust[`minutes_step`]:go[`MinutesStep`]. The
 
 ::include[../../go/examples/shop/docs/forms/date-time-picker/admin/orders.go#forms/date-time-picker/11]{meta='title="admin/products.go"'}
 
-If the hours have a step of their own, use :rust[`hours_step`]:go[`HoursStep`]. This picker offers midnight, 12:30 am, 2 am, 2:30 am and so on:
+The step goes from 1 to 59, and the list starts again with each hour.
 
-::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker.rs#forms/date-time-picker/hours-step]{meta='title="src/admin/resources/orders.rs"'}
-
-::include[../../go/examples/shop/docs/forms/date-time-picker/admin/orders.go#forms/date-time-picker/hours-step]{meta='title="admin/orders.go"'}
-
-You may also limit the seconds using :rust[`seconds_step`]:go[`SecondsStep`]. The list would be too long here, so the user types the time and the server checks it:
-
-::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker.rs#forms/date-time-picker/seconds-step]{meta='title="src/admin/resources/orders.rs"'}
-
-::include[../../go/examples/shop/docs/forms/date-time-picker/admin/orders.go#forms/date-time-picker/seconds-step]{meta='title="admin/orders.go"'}
-
-The hour must be a multiple of its step, and so must the minutes and seconds. An hour's step goes from 1 to 23. The other two go from 1 to 59.
-
-With a step for the hours or minutes, the time has no seconds, even if you call :rust[`seconds`]:go[`Seconds`]. To choose seconds as well, give them a step too.
+A time from the list has no seconds, even if you call :rust[`seconds`]:go[`Seconds`].
 
 ## Adjusting the calendar
-
-### Changing the first day of the week
 
 The calendar's weeks start on the day that is usual in your panel's [date format](../panels/languages.md#write-numbers-in-the-readers-locale). If your team plans from Monday to Sunday, use :rust[`first_day_of_week`]:go[`FirstDayOfWeek`]:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker.rs#forms/date-time-picker/12]{meta='title="src/admin/resources/orders.rs" preview="A calendar for November 2026 whose weeks start on Monday."'}
 
 ::include[../../go/examples/shop/docs/forms/date-time-picker/admin/orders.go#forms/date-time-picker/12]{meta='title="admin/orders.go"'}
-
-### Choosing where the calendar opens
-
-An empty picker opens on today. If the date is likely to be months away, you may open it elsewhere using :rust[`default_focused_date`]:go[`DefaultFocusedDate`]:
-
-::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker.rs#forms/date-time-picker/focused-date]{meta='title="src/admin/resources/products.rs" preview="An empty Sale starts at input whose calendar opens on 27 November 2026."'}
-
-::include[../../go/examples/shop/docs/forms/date-time-picker/admin/orders.go#forms/date-time-picker/focused-date]{meta='title="admin/products.go"'}
-
-This only moves the calendar. The field stays empty until the user chooses a date.
-
-### Keeping the calendar open
-
-By default, the calendar closes when the user chooses a date. You may keep it open using :rust[`without_closing_on_date_selection`]:go[`WithoutClosingOnDateSelection`]:
-
-::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker.rs#forms/date-time-picker/without-closing]{meta='title="src/admin/resources/orders.rs"'}
-
-::include[../../go/examples/shop/docs/forms/date-time-picker/admin/orders.go#forms/date-time-picker/without-closing]{meta='title="admin/orders.go"'}
 
 ## Adding an icon
 
@@ -301,10 +269,8 @@ The pickers also have the [methods fields share](fields.md).
 | Dates | `min_date`, `max_date`, `disabled_dates` | `MinDate`, `MaxDate`, `DisabledDates` | Limit the dates on offer. |
 | Relative dates | `after_date`, `before_date` | `AfterDate`, `BeforeDate` | Compare with today or now. |
 | Other pickers | `after`, `after_or_equal`, `before`, `before_or_equal` | `After`, `AfterOrEqual`, `Before`, `BeforeOrEqual` | Compare with another field. |
-| Intervals | `hours_step`, `minutes_step`, `seconds_step` | `HoursStep`, `MinutesStep`, `SecondsStep` | Accept only multiples of a step. |
+| Intervals | `minutes_step` | `MinutesStep` | Offer the times at a step of minutes. |
 | First weekday | `first_day_of_week` | `FirstDayOfWeek` | Choose the calendar's first column. |
-| Opening date | `default_focused_date` | `DefaultFocusedDate` | Choose where an empty calendar opens. |
-| Closing | `without_closing_on_date_selection` | `WithoutClosingOnDateSelection` | Keep the calendar open after a choice. |
 | Icons | `prefix_icon`, `suffix_icon` | `PrefixIcon`, `SuffixIcon` | Show an icon before or after the date. |
 | Browser input | `native` | `Native` | Use the browser's own picker. |
 | Initial value | `default`, `default_with` | `Default`, `DefaultFunc` | Prefill the create page. |

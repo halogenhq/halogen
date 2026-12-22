@@ -7,7 +7,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
-	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -20,9 +19,9 @@ import (
 // and the form that names them, deriving the handle from the name.
 func Tags() *Resource[models.Tag] {
 	return panels.NewResource[models.Tag]().
-		ModelLabel(newsroom.Words.Label("tags.model")).
-		PluralModelLabel(newsroom.Words.Label("tags.plural")).
-		NavigationLabel(newsroom.Words.Label("tags.navigation")).
+		ModelLabel("tag").
+		PluralModelLabel("tags").
+		NavigationLabel("Tags").
 		TenantOwnershipRelationship(func(t *models.Tag) *int64 { return &t.PublicationID }).
 		Simple().
 		RecordTitleAttribute(func(t *models.Tag) *string { return &t.Name }).
@@ -49,7 +48,7 @@ func Tags() *Resource[models.Tag] {
 			return table.New(
 				table.NewTextColumn(&t.Name).Sortable().Searchable(),
 				table.NewTextColumn(&t.Handle).Prefix("#").Copyable(),
-				table.NewCountTextColumn(&t.Posts).Label(newsroom.Words.Label("tags.posts")).Sortable(),
+				table.NewCountTextColumn(&t.Posts).Label("Posts").Sortable(),
 			)
 		})
 }

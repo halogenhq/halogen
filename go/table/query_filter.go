@@ -57,8 +57,7 @@ func (f *QueryFilter) AlwaysVisible() *QueryFilter {
 	return f
 }
 
-// Label sets the filter's label in place of the one its name gives: words,
-// or a catalog's label, which reads in the request's locale.
+// Label sets the filter's label in place of the one its name gives.
 func (f *QueryFilter) Label[T i18n.Words](label T) *QueryFilter {
 	f.label, f.labelKey = messages.WordsOf(label)
 
@@ -162,8 +161,7 @@ func (f *FormQueryFilter[I]) AlwaysVisible() *FormQueryFilter[I] {
 	return f
 }
 
-// Label sets the filter's label in place of the one its name gives: words,
-// or a catalog's label, which reads in the request's locale.
+// Label sets the filter's label in place of the one its name gives.
 func (f *FormQueryFilter[I]) Label[T i18n.Words](label T) *FormQueryFilter[I] {
 	f.label, f.labelKey = messages.WordsOf(label)
 
@@ -404,9 +402,8 @@ type Indicator struct {
 	field     any
 }
 
-// NewIndicator returns a chip that says label, words or a catalog's label,
-// which reads in the request's locale, and which the user can't remove on
-// its own.
+// NewIndicator returns a chip that says label,, and which the user can't
+// remove on its own.
 func NewIndicator[T i18n.Words](label T) *Indicator {
 	return &Indicator{label: i18n.LabelOf(label)}
 }

@@ -169,7 +169,7 @@ Write a case from the provider's documented wire, never from what an implementat
 
 ### The script
 
-`conformance/assistant/script.json` is The Forge's scripted provider: for each question, its steps' calls and words, where `{n/pointer}` reads the `n`-th call's output, `*` takes each item of a list, and `$each` maps a list to an object. `script.schema.json` describes it, and the contract's suite validates it and each `show-screen` input in it.
+`conformance/assistant/script.json` is The Forge's scripted provider: for each question, its steps' calls and words, where `{n/pointer}` reads the `n`-th call's output, `*` takes each item of a list, and `$each` maps a list to an object. `script.schema.json` describes it, and the contract's suite validates it and each `show-screen` input in it. Its words are English, which each Forge translates through its lang files.
 
 - The Go Forge embeds a copy in `admin/script.json`, which `npm run copies:check` compares.
 - The HTTP cases of `assistant/`, the browser's `closing()` and each scripted provider's unit tests read it. A change to a question's words, or to the questions, changes the cases that list them in the same commit.

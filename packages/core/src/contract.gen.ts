@@ -7213,10 +7213,6 @@ export type Autocomplete =
  */
 export type Builder = FieldBase & {
     /**
-     * Where the button that adds a block sits under the list: at its start unless set.
-     */
-    addActionAlignment?: Alignment;
-    /**
      * The label of the button that adds a block. The renderer's default is the catalog's.
      */
     addActionLabel?: string;
@@ -7228,14 +7224,6 @@ export type Builder = FieldBase & {
      * Whether each block's heading carries its type's icon, which the picker shows anyway.
      */
     blockIcons?: boolean;
-    /**
-     * The columns that the picker of the types of block lays them out in, one when unset.
-     */
-    blockPickerColumns?: ResponsiveCount;
-    /**
-     * How wide the picker of the types of block is at most.
-     */
-    blockPickerWidth?: Width;
     /**
      * Whether each block shows its values as a View page would, and its form only once the user
      * edits it.
@@ -7281,14 +7269,6 @@ export type Builder = FieldBase & {
      * Prevents adding to the list.
      */
     withoutAdding?: boolean;
-    /**
-     * Lets long block headings wrap.
-     */
-    withoutBlockLabelTruncation?: boolean;
-    /**
-     * Omits the block number from each heading.
-     */
-    withoutBlockNumbers?: boolean;
     /**
      * Prevents deleting from the list.
      */
@@ -8069,9 +8049,10 @@ export type Select = FieldBase & {
      */
     editOptionForm?: boolean;
     /**
-     * The text shown while the first options load, in place of the catalog's.
+     * The text shown when there is no option to choose, or a search finds none, in place of the
+     * catalog's.
      */
-    loadingMessage?: string;
+    emptyMessage?: string;
     /**
      * The most options that a multiple select takes.
      */
@@ -8084,14 +8065,6 @@ export type Select = FieldBase & {
      * Whether the user chooses several options, which the field writes as a list.
      */
     multiple?: boolean;
-    /**
-     * The text shown when there is no option to choose at all, in place of the catalog's.
-     */
-    noOptionsMessage?: string;
-    /**
-     * The text shown when a search finds no option, in place of the catalog's.
-     */
-    noSearchResultsMessage?: string;
     /**
      * Whether the column takes `null`, which the renderer sends when the choice is cleared.
      */
@@ -8140,11 +8113,6 @@ export type Select = FieldBase & {
      */
     searchDebounce?: number;
     /**
-     * The text that invites the user to type, shown while the search is empty, in place of the
-     * catalog's.
-     */
-    searchPrompt?: string;
-    /**
      * Whether the server finds the options as the user types, from the field-options endpoint's
      * `?search=`, rather than the select holding them. With `optionsFrom`, each search carries the
      * values of those fields as `parent`, the select offers nothing while one of them has no value,
@@ -8155,10 +8123,6 @@ export type Select = FieldBase & {
      * Whether the user can filter the options by typing.
      */
     searchable?: boolean;
-    /**
-     * The text shown while a search runs, in place of the catalog's.
-     */
-    searchingMessage?: string;
     /**
      * Text shown after the select.
      */
@@ -8181,10 +8145,6 @@ export type Select = FieldBase & {
     typeModals?: {
         [k: string]: OptionModals;
     };
-    /**
-     * Whether an option's label that is wider than the list is cut short rather than wrapped.
-     */
-    withoutOptionLabelWrapping?: boolean;
     /**
      * Whether the user can't go back to no choice once one is made, even on a nullable column.
      */
@@ -8233,10 +8193,6 @@ export type Toggle = FieldBase & {
  */
 export type DateTimePicker = FieldBase & {
     /**
-     * The date the calendar opens on while the input is empty, as `YYYY-MM-DD`, rather than today.
-     */
-    defaultFocusedDate?: string;
-    /**
      * The dates that can't be picked, as `YYYY-MM-DD`.
      */
     disabledDates?: string[];
@@ -8244,10 +8200,6 @@ export type DateTimePicker = FieldBase & {
      * The day the calendar's weeks start on, from 0 for Sunday to 6 for Saturday, or the locale's.
      */
     firstDayOfWeek?: number;
-    /**
-     * The step of the hours: the time's hour is a multiple of it.
-     */
-    hoursStep?: number;
     /**
      * How wide the date's input is at most, a CSS length that fits a date rather than the whole
      * column: `10rem`, or `11rem` with a suffix icon. A narrower container narrows it.
@@ -8274,10 +8226,6 @@ export type DateTimePicker = FieldBase & {
      */
     prefixIcon?: Icon;
     /**
-     * The step of the seconds: the time's second is a multiple of it.
-     */
-    secondsStep?: number;
-    /**
      * The icon after the input.
      */
     suffixIcon?: Icon;
@@ -8286,10 +8234,6 @@ export type DateTimePicker = FieldBase & {
      * than the browser's. The wire still carries the instant in UTC.
      */
     timezone?: string;
-    /**
-     * Keeps the calendar open after the user picks a date.
-     */
-    withoutClosingOnDateSelection?: boolean;
     /**
      * Whether the input picks hours and minutes only, without seconds.
      */
@@ -9571,10 +9515,6 @@ export type MarkdownEditor = FieldBase & {
  */
 export type Repeater = FieldBase & {
     /**
-     * Where the button that adds an item sits under the list: at its start unless set.
-     */
-    addActionAlignment?: Alignment;
-    /**
      * The label of the button that adds an item. The renderer's default is the catalog's.
      */
     addActionLabel?: string;
@@ -9659,10 +9599,6 @@ export type Repeater = FieldBase & {
      * Prevents deleting from the list.
      */
     withoutDeleting?: boolean;
-    /**
-     * Lets long item headings wrap.
-     */
-    withoutItemLabelTruncation?: boolean;
     /**
      * Keeps the list in its original order.
      */
@@ -11171,14 +11107,6 @@ export type SectionHeaderAction = FormAction | EntryAction;
  */
 export type SelectPosition = 'top' | 'bottom';
 /**
- * The side of the page that a slide-over enters from: its start, the left in a left-to-right
- * language, or its end.
- *
- * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
- * via the `definition` "SlideOverPosition".
- */
-export type SlideOverPosition = 'start' | 'end';
-/**
  * A key that adds the tag typed so far, written as the `KeyboardEvent.key` it matches.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -11341,11 +11269,6 @@ export interface Action {
      */
     markAsUnread?: boolean;
     /**
-     * How the modal aligns its heading, description and content: at the start, or for a modal of
-     * `sm` width or less, in its center.
-     */
-    modalAlignment?: Alignment;
-    /**
      * The entries that the modal shows of the record, above its fields, with their states in the
      * record's `ActionModal`.
      */
@@ -11451,18 +11374,6 @@ export interface Action {
      * Whether the modal slides over from the side of the page, rather than opening in its middle.
      */
     slideOver?: boolean;
-    /**
-     * The side of the page that a slide-over enters from, which defaults to its end.
-     */
-    slideOverPosition?: SlideOverPosition;
-    /**
-     * Whether the modal's buttons stay in view while its content scrolls, as a slide-over's do.
-     */
-    stickyModalFooter?: boolean;
-    /**
-     * Whether the modal's heading stays in view while its content scrolls, as a slide-over's does.
-     */
-    stickyModalHeader?: boolean;
     /**
      * The trigger's tooltip. An icon button shows its label there unless this sets another.
      */
@@ -12750,10 +12661,6 @@ export interface ActionGroup {
      * Where the menu opens beside its trigger, which defaults to below it, up to its end.
      */
     dropdownPlacement?: DropdownPlacement;
-    /**
-     * How wide the menu is, which defaults to its longest label.
-     */
-    dropdownWidth?: Width;
     /**
      * The actions in the menu, and its sections, in order.
      */
@@ -14550,10 +14457,6 @@ export interface Table {
      * record only when they are no more.
      */
     maxSelectableRecords: number;
-    /**
-     * Whether a row's URL opens in a new tab.
-     */
-    openRecordUrlInNewTab?: boolean;
     /**
      * The page sizes that the per-page selector offers, the only ones a request may ask for.
      */

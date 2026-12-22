@@ -41,8 +41,8 @@ impl Placement {
         self
     }
 
-    /// Files their items under the sidebar group `group` outside a cluster: words, a key of a
-    /// [`Catalog`](crate::i18n::Catalog), or a value of the application's type of groups.
+    /// Files their items under the sidebar group `group` outside a cluster: words, or a value of the
+    /// application's type of groups.
     pub fn navigation_group(mut self, group: impl Into<Label>) -> Self {
         self.navigation_group = Some(group.into());
         self

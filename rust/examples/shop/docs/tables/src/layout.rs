@@ -168,7 +168,6 @@ pub mod record_url {
                 (product.status == ProductStatus::Active)
                     .then(|| format!("/products/{}", product.slug))
             })
-            .open_record_url_in_new_tab()
         //#endregion tables/layout/record-url
     }
 }

@@ -65,67 +65,34 @@ func momentOf(value any, zone *time.Location) (moment, bool) {
 	return moment{}, false
 }
 
-type steps struct {
-	hours, minutes, seconds int
-}
-
-func (s *steps) set(step *int, unit string, value, max int) error {
-	if value < 1 || value > max {
-		return fmt.Errorf("the picker's %s step is %d, which isn't from 1 to %d", unit, value, max)
+func checkMinutesStep(step int) error {
+	if step < 1 || step > 59 {
+		return fmt.Errorf("the picker's minutes step is %d, which isn't from 1 to 59", step)
 	}
-	*step = value
 
 	return nil
 }
 
-func (s steps) isSet() bool {
-	return s.hours > 0 || s.minutes > 0 || s.seconds > 0
+type onMinutes struct {
+	step int
+	zone *time.Location
 }
 
-// Steps of the hours or the minutes alone pick whole minutes.
-func (s steps) showsSeconds(withoutSeconds bool) bool {
-	if s.seconds > 0 {
-		return true
-	}
-
-	return !s.isSet() && !withoutSeconds
-}
-
-type onSteps struct {
-	steps steps
-	zone  *time.Location
-}
-
-// Validate fails on a time off a step, naming the first unit off it.
-func (r onSteps) Validate(ctx context.Context, field validation.Field) error {
+// Validate fails on a time off the step, or between two minutes.
+func (r onMinutes) Validate(ctx context.Context, field validation.Field) error {
 	at, ok := momentOf(field.Value, zoneOf(ctx, r.zone))
 	if !ok || !at.hasTime {
 		return nil
 	}
-	seconds := r.steps.seconds
-	if seconds == 0 && (r.steps.hours > 0 || r.steps.minutes > 0) {
-		seconds = 60
-	}
-	for _, unit := range []struct {
-		name  string
-		step  int
-		value int
-	}{
-		{"hours", r.steps.hours, at.clock.Hour()},
-		{"minutes", r.steps.minutes, at.clock.Minute()},
-		{"seconds", seconds, at.clock.Second()},
-	} {
-		if unit.step == 0 || (unit.value%unit.step == 0 && (unit.name != "seconds" || at.clock.Nanosecond() == 0)) {
-			continue
-		}
-		if unit.name == "seconds" && unit.step == 60 {
-			return &validation.Failure{Rule: "multiple_of", Message: messages.Message(ctx, "validation.whole_minutes")}
-		}
+	if at.clock.Minute()%r.step != 0 {
 		return &validation.Failure{
 			Rule:    "multiple_of",
-			Message: messages.Message(ctx, "validation.step."+unit.name),
-			Replace: map[string]string{"step": strconv.Itoa(unit.step)},
+			Message: messages.Message(ctx, "validation.step.minutes"),
+			Replace: map[string]string{"step": strconv.Itoa(r.step)},
 		}
+	}
+	if at.clock.Second() != 0 || at.clock.Nanosecond() != 0 {
+		return &validation.Failure{Rule: "multiple_of", Message: messages.Message(ctx, "validation.whole_minutes")}
 	}
 
 	return nil

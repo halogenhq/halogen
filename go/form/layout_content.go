@@ -32,8 +32,7 @@ type Callout struct {
 	footerActions  []Action
 }
 
-// NewCallout returns a notice headed by heading, words or a catalog's
-// label, which reads in the request's locale:
+// NewCallout returns a notice headed by heading,:
 //
 //	form.NewCallout("Saving publishes the post").Status(schema.StatusWarning).VisibleWhen(form.Field(&p.Published).IsTrue())
 func NewCallout[T i18n.Words](heading T) *Callout {
@@ -44,7 +43,7 @@ func NewCallout[T i18n.Words](heading T) *Callout {
 	return c
 }
 
-// Description sets the text below the heading: words, or a catalog's label.
+// Description sets the text below the heading.
 func (c *Callout) Description[T i18n.Words](description T) *Callout {
 	c.description, c.descriptionKey = messages.WordsOf(description)
 
@@ -129,10 +128,14 @@ func (c *Callout) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 	words := actionWords{}
 	maps.Copy(words, controlWords)
 	maps.Copy(words, footerWords)
-	words.mark(&component, outer, map[string]func(ctx context.Context) any{
-		"controlActions": func(ctx context.Context) any { return words.in(ctx, controlActions) },
-		"footerActions":  func(ctx context.Context) any { return words.in(ctx, footerActions) },
-	})
+	props := map[string]func(ctx context.Context) any{}
+	if len(controlActions) > 0 {
+		props["controlActions"] = func(ctx context.Context) any { return words.in(ctx, controlActions) }
+	}
+	if len(footerActions) > 0 {
+		props["footerActions"] = func(ctx context.Context) any { return words.in(ctx, footerActions) }
+	}
+	words.mark(&component, outer, props)
 
 	return component, inputs, err
 }
@@ -150,8 +153,7 @@ type EmptyState struct {
 }
 
 // NewEmptyState returns a placeholder headed by heading, which says what has
-// nothing to show: words, or a catalog's label, which reads in the request's
-// locale.
+// nothing to show.
 func NewEmptyState[T i18n.Words](heading T) *EmptyState {
 	words, key := messages.WordsOf(heading)
 	e := &EmptyState{heading: words}
@@ -161,8 +163,7 @@ func NewEmptyState[T i18n.Words](heading T) *EmptyState {
 	return e
 }
 
-// Description sets the text under the heading, such as what to do next:
-// words, or a catalog's label.
+// Description sets the text under the heading, such as what to do next.
 func (e *EmptyState) Description[T i18n.Words](description T) *EmptyState {
 	var key *i18n.Label
 	e.description, key = messages.WordsOf(description)
@@ -204,8 +205,7 @@ type Text struct {
 	color   schema.Color
 }
 
-// NewText returns a line of content, words or a catalog's label, which reads
-// in the request's locale.
+// NewText returns a line of content,.
 func NewText[T i18n.Words](content T) *Text {
 	words, key := messages.WordsOf(content)
 	t := &Text{content: words}
@@ -263,8 +263,7 @@ func (i *Icon) Color(color schema.Color) *Icon {
 	return i
 }
 
-// Label says what the icon means, for assistive technology and in a
-// tooltip: words, or a catalog's label.
+// Label says what the icon means, for assistive technology and in a tooltip.
 func (i *Icon) Label[T i18n.Words](label T) *Icon {
 	var key *i18n.Label
 	i.label, key = messages.WordsOf(label)
@@ -302,7 +301,7 @@ type Image struct {
 }
 
 // NewImage returns the image at url, which alt describes for those who can't
-// see it: words, or a catalog's label, which reads in the request's locale.
+// see it.
 func NewImage[T i18n.Words](url string, alt T) *Image {
 	words, key := messages.WordsOf(alt)
 	i := &Image{url: url, alt: words}
@@ -369,12 +368,11 @@ type UnorderedList struct {
 	placed[*UnorderedList]
 
 	items []string
-	// The catalog's labels among the items, by their position.
+	// The labels among the items, by their position.
 	keys messages.Labels
 }
 
-// NewUnorderedList returns a list of items, in order, each words or a
-// catalog's label, which reads in the request's locale:
+// NewUnorderedList returns a list of items, in order, each:
 //
 //	form.NewUnorderedList("Pick the date", "Check the cover")
 func NewUnorderedList[T i18n.Words](items ...T) *UnorderedList {

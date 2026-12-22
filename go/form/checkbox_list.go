@@ -33,7 +33,7 @@ type CheckboxList struct {
 	searchable     bool
 	minItems       *int
 	maxItems       *int
-	processing     *int
+	processing     int
 	relationship   func(probe *bind.Probe) (linked, error)
 	titleColumn    string
 	// The related value whose options the list offers for each record.
@@ -49,7 +49,7 @@ type CheckboxList struct {
 //
 //	form.NewCheckboxList(&p.Channels).Options(form.Option("web", "Website"), form.Option("newsletter", "Newsletter"))
 func NewCheckboxList[V any](field *V) *CheckboxList {
-	c := &CheckboxList{processing: new(maxItemsForProcessing)}
+	c := &CheckboxList{processing: maxItemsForProcessing}
 	c.field = newField(c, field)
 
 	return c
@@ -64,7 +64,7 @@ func NewCheckboxList[V any](field *V) *CheckboxList {
 // The options come from the field-options endpoint, within the scope of the
 // related model's resource in the panel, and a write chooses among them.
 func NewBelongsToManyCheckboxList[R any](relation *[]R, titleColumn string) *CheckboxList {
-	c := &CheckboxList{processing: new(maxItemsForProcessing), relationship: linkTo(relation, titleColumn), titleColumn: titleColumn}
+	c := &CheckboxList{processing: maxItemsForProcessing, relationship: linkTo(relation, titleColumn), titleColumn: titleColumn}
 	c.field = newField(c, relation)
 	c.column = func(probe *bind.Probe) (bind.Field, error) {
 		link, err := c.relationship(probe)
@@ -91,7 +91,7 @@ func NewBelongsToManyCheckboxList[R any](relation *[]R, titleColumn string) *Che
 // The options are the value's alone, so the list takes no Options,
 // EnumOptions, OptionGroups, Descriptions or DisabledOptionsFunc.
 func NewRelatedCheckboxList[M, V any](field *V, value RelatedValue[M, V]) *CheckboxList {
-	c := &CheckboxList{processing: new(maxItemsForProcessing), related: relatedOf[M, V]{value}}
+	c := &CheckboxList{processing: maxItemsForProcessing, related: relatedOf[M, V]{value}}
 	c.field = newField(c, field)
 	c.column = func(probe *bind.Probe) (bind.Field, error) { return probe.ResolveRelated(field) }
 	if optioner, ok := value.(RelatedOptioner[M]); ok {
@@ -135,8 +135,7 @@ func (c *CheckboxList) EnumOptions[E i18n.Labeled[T], T i18n.Words](values ...E)
 // OptionGroups adds options in groups under their headings, as
 // NewOptionGroup("Email", form.Option("newsletter", "Newsletter")) gives
 // them, after the groups that the list has and shown after its options
-// without a group, as [Select.OptionGroups] does. A catalog's heading and
-// enum options read in the request's locale.
+// without a group, as [Select.OptionGroups] does.
 func (c *CheckboxList) OptionGroups(groups ...*OptionGroup) *CheckboxList {
 	for _, group := range groups {
 		label := c.groupKeys.Add(strconv.Itoa(len(c.groups)), group.label)
@@ -150,8 +149,7 @@ func (c *CheckboxList) OptionGroups(groups ...*OptionGroup) *CheckboxList {
 	return c
 }
 
-// Descriptions shows a line under the labels of the options of their
-// values: words, or a catalog's label, which reads in the request's locale.
+// Descriptions shows a line under the labels of the options of their values.
 func (c *CheckboxList) Descriptions[T i18n.Words](given map[string]T) *CheckboxList {
 	c.descriptions = optionTextsOf("descriptions", given)
 
@@ -299,15 +297,7 @@ func (c *CheckboxList) MaxItems(count int) *CheckboxList {
 // MaxItemsForProcessing refuses a request that checks more than count
 // options before any other rule reads them, in place of 500.
 func (c *CheckboxList) MaxItemsForProcessing(count int) *CheckboxList {
-	c.processing = new(count)
-
-	return c
-}
-
-// WithoutMaxItemsForProcessing reads a request however many options it
-// checks.
-func (c *CheckboxList) WithoutMaxItemsForProcessing() *CheckboxList {
-	c.processing = nil
+	c.processing = count
 
 	return c
 }
@@ -358,9 +348,7 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 	offered := choices{options: fixed}
 	problems = append(problems, offered.check(column.Column, column.Type, map[string]map[string]bool{"description": keysOf(c.descriptions.words)})...)
 	var own []validation.Rule
-	if c.processing != nil {
-		own = append(own, itemsCap{max: *c.processing})
-	}
+	own = append(own, itemsCap{max: c.processing})
 	own = append(own, rule.List)
 	if c.minItems != nil {
 		own = append(own, rule.Min(*c.minItems))

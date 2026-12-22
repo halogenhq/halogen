@@ -24,8 +24,8 @@ type Action interface {
 // Its own name keeps the binder's type out of the documentation.
 type formActionBinder = bind.FormActionBinder[*State]
 
-// actionWords word, by name, the texts of the form actions that a catalog
-// gives, in each request's locale.
+// actionWords word, by name, the texts of the form actions in
+// each request's language.
 type actionWords map[string]func(ctx context.Context, action *schema.Action)
 
 func (w actionWords) add(action bind.FormAction) actionWords {
@@ -178,7 +178,7 @@ func (a *fieldActions) apply(probe *bind.Probe, column string, base *schema.Fiel
 }
 
 // props returns the field's actions as each request reads them, from those
-// of component, or nil when no catalog words any.
+// of component, or nil when none has words.
 func (a *fieldActions) props(component *schema.Component) (func(ctx context.Context) map[string]any, error) {
 	if len(a.words) == 0 {
 		return nil, nil

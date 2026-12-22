@@ -2,7 +2,6 @@ use halogen::Icon;
 use halogen::form::{Derive, Form, TextInput};
 use halogen::table::{Table, TextColumn};
 
-use crate::admin::newsroom::Newsroom;
 use crate::models::{PostTagPolicy, Publication, Tag};
 
 /// The topics posts are tagged with, curated from a post, so the sidebar leaves them out. A tag is a
@@ -10,9 +9,9 @@ use crate::models::{PostTagPolicy, Publication, Tag};
 #[halogen::resource(
     model = Tag,
     policy = PostTagPolicy,
-    model_label = Newsroom::TagsModel,
-    plural_model_label = Newsroom::TagsPlural,
-    navigation_label = Newsroom::TagsNavigation,
+    model_label = "tag",
+    plural_model_label = "tags",
+    navigation_label = "Tags",
     tenant = Publication,
     tenant_ownership_relationship = Tag::publication_id,
     simple,
@@ -39,7 +38,7 @@ impl halogen::ResourceHooks for TagResource {
         table.columns((
             TextColumn::new(Tag::name).sortable().searchable(),
             TextColumn::new(Tag::handle).prefix("#").copyable(),
-            TextColumn::count(Tag::posts).label(Newsroom::TagPosts).sortable(),
+            TextColumn::count(Tag::posts).label("Posts").sortable(),
         ))
     }
 }

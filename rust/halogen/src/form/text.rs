@@ -1,15 +1,15 @@
 use pulldown_cmark::{Options, Parser, html};
 
 use super::fields::rich_editor::sanitize_html;
-use crate::i18n::{Catalog, Label};
+use crate::i18n::Label;
 use crate::schema::{Color, FieldSlot, Icon};
 
-/// Text that a field shows beside its label or under its input: a label, words or a catalog's key
-/// as in `hint("Optional")` or `hint(Forge::Optional)`, or Markdown, as in
-/// `helper_text(Text::markdown("Use **https**."))` or `hint(Text::markdown(Forge::Imported))`. A
+/// Text that a field shows beside its label or under its input: a label,
+/// as in `hint("Optional")`, or Markdown, as in
+/// `helper_text(Text::markdown("Use **https**."))`. A
 /// label resolves in the request's locale, and so does the source of Markdown. The server renders
 /// the Markdown and sanitizes the HTML with the rich editor's allow-list before any page receives
-/// it, a catalog's message as much as the host's own words.
+/// it, a translation as much as the host's own words.
 #[derive(Debug, Clone)]
 pub struct Text(Content);
 
@@ -25,8 +25,8 @@ impl Text {
         Self(Content::Words(text.into()))
     }
 
-    /// Markdown, with links, emphasis, code and lists, rendered to HTML on the server and sanitized:
-    /// words, or a catalog's key, whose message renders in the request's locale.
+    /// Markdown, with links, emphasis, code and lists, rendered to HTML on the server and sanitized.
+    /// Its source reads in the request's locale.
     pub fn markdown(markdown: impl Into<Label>) -> Self {
         Self(Content::Markdown(markdown.into()))
     }
@@ -82,12 +82,6 @@ impl From<String> for Text {
 impl From<&String> for Text {
     fn from(text: &String) -> Self {
         Self::plain(text)
-    }
-}
-
-impl<C: Catalog> From<C> for Text {
-    fn from(key: C) -> Self {
-        Self::plain(key)
     }
 }
 
@@ -168,7 +162,7 @@ impl Slot {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::i18n::TestCatalog;
+    use crate::i18n::tests::localized as application;
 
     #[test]
     fn markdown_renders_on_the_server_and_loses_what_is_unsafe() {
@@ -218,17 +212,11 @@ mod tests {
         );
     }
 
-    fn application() -> laravel::Application {
-        laravel::Application::configure()
-            .for_testing(env!("CARGO_MANIFEST_DIR"))
-            .create()
-    }
-
     #[laravel::test(app = application)]
-    fn a_catalogs_text_resolves_in_the_requests_locale(_app: laravel::Application) {
-        let text = Text::from(TestCatalog::Calendar);
-        let slot = Slot::text(TestCatalog::Calendar);
-        let markdown = Text::markdown(TestCatalog::Calendar);
+    fn a_text_resolves_in_the_requests_locale(_app: laravel::Application) {
+        let text = Text::from("Calendar");
+        let slot = Slot::text("Calendar");
+        let markdown = Text::markdown("Calendar");
         assert_eq!(text.plain_text().as_deref(), Some("Calendar"));
         assert_eq!(markdown.html().as_deref(), Some("Calendar"));
         crate::i18n::set_locale("vi");

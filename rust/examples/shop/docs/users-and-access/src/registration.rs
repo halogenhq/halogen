@@ -198,23 +198,3 @@ pub mod enable_verified_address_gate_2 {
         }
     }
 }
-
-pub mod choose_registration_path {
-    mod pages {
-        pub use crate::registration::generate_registration_page::RegisterPage;
-    }
-    //#region users-and-access/registration/registration-route-slug
-    use halogen::Panel;
-    use halogen_react::React;
-
-    use crate::models::User;
-    use crate::policies::AdminPolicy;
-
-    pub fn panel() -> Panel<User> {
-        Panel::new(AdminPolicy::view_panel)
-            .renderer::<React>()
-            .registration::<pages::RegisterPage>()
-            .registration_route_slug("join")
-    }
-    //#endregion users-and-access/registration/registration-route-slug
-}

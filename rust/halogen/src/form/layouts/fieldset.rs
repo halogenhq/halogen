@@ -40,7 +40,7 @@ impl<C: LayoutChild + ?Sized> std::fmt::Debug for Fieldset<C> {
 }
 
 impl<C: LayoutChild + ?Sized> Fieldset<C> {
-    /// A fieldset whose legend is `label`: words, or a catalog's key, which reads in the request's locale.
+    /// A fieldset whose legend is `label`, which reads in the request's locale.
     pub fn new(label: impl Into<Label>) -> Self {
         Self {
             spec: LayoutSpec::new(FieldsetFrame {

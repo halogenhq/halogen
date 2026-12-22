@@ -386,7 +386,7 @@ pub(super) fn group(declared: &[NavigationGroup], mut entries: Vec<Entry>) -> Ve
 fn same_group(group: Option<&Label>, other: Option<&Label>) -> bool {
     match (group, other) {
         (None, None) => true,
-        (Some(group), Some(other)) => group.matches(other),
+        (Some(group), Some(other)) => group == other,
         _ => false,
     }
 }

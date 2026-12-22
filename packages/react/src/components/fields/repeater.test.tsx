@@ -318,7 +318,7 @@ describe("RepeaterField's modes", () => {
         ]);
     });
 
-    it('numbers its items, adds one between two, and aligns its add button', async () => {
+    it('numbers its items, and adds one between two', async () => {
         const store = await renderForm(
             { members: [ada, grace] },
             {},
@@ -327,14 +327,12 @@ describe("RepeaterField's modes", () => {
                 maxItems: 4,
                 itemNumbers: true,
                 addBetween: true,
-                addActionAlignment: 'end',
             },
         );
         expect(screen.getByRole('group', { name: '2. Grace' })).toBeDefined();
         expect(screen.queryByRole('button', { name: 'Insert after 2. Grace' })).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Insert after 1. Ada' }));
         expect(store.current.values.members).toEqual([ada, { name: 'New member', lead: false, email: '' }, grace]);
-        expect(screen.getByRole('button', { name: 'Add to Members' }).className).toContain('justify-self-end');
     });
 
     it('names an item without its label yet by its number once, not twice (UX-067)', async () => {

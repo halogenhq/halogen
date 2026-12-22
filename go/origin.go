@@ -12,14 +12,13 @@ import (
 	"strings"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/lang"
 	"go.laravel.com/queue"
 	"go.laravel.com/web"
 	"go.laravel.com/workflow"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/files"
-	"halogenhq.dev/halogen/internal/localize"
-	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 )
 
@@ -161,7 +160,7 @@ func (o origin) routeParams(params ...any) []any {
 }
 
 func (o origin) enter(ctx context.Context) context.Context {
-	ctx = i18n.WithLocale(ctx, o.Locale)
+	ctx = lang.WithLocale(ctx, o.Locale)
 	if zone, err := i18n.LoadZone(o.Timezone); err == nil {
 		ctx = i18n.WithTimezone(ctx, zone)
 	}
@@ -196,7 +195,7 @@ func restoreRequest(ctx context.Context, at origin, user auth.Authenticatable) (
 		}
 	}
 
-	resolved = messages.With(localize.WithTranslations(resolved, p.languages.translated), p.languages.translator)
+	resolved = p.languages.carry(resolved)
 
 	// As the panel's middleware does, whose content locales name an export's and an import's columns of a translatable
 	// field.

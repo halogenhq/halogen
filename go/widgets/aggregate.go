@@ -92,8 +92,8 @@ func NewStatAggregate[M any](query *model.Builder[M]) *StatAggregate[M] {
 	return &StatAggregate[M]{query: query}
 }
 
-// Label sets the stat's label, words or a catalog's label, in place of the
-// model's name in the plural for a count, or the column's label.
+// Label sets the stat's label, in place of the model's name in the plural for
+// a count, or the column's label.
 func (s *StatAggregate[M]) Label[T i18n.Words](label T) *StatAggregate[M] {
 	s.label = i18n.LabelOf(label)
 

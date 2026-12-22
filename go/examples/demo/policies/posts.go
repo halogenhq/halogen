@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/lang"
 
 	"demo/models"
 
@@ -25,7 +26,7 @@ var CreatePost = ability.New("PostPolicy", "create", func(ctx context.Context, u
 		return nil
 	}
 
-	return auth.Deny(models.Records.Message(ctx, "refusals.no_posts"))
+	return auth.Deny(lang.Get(ctx, "You don't write posts."))
 })
 
 // UpdatePost lets the editors edit any post, and a writer their own.
@@ -34,7 +35,7 @@ var UpdatePost = ability.NewRecord("PostPolicy", "update", func(ctx context.Cont
 		return nil
 	}
 
-	return auth.Deny(models.Records.Message(ctx, "refusals.edit_own_posts"))
+	return auth.Deny(lang.Get(ctx, "You can only edit your own posts."))
 })
 
 // DeletePost lets the editors delete any post, and a writer their own, once
@@ -42,11 +43,11 @@ var UpdatePost = ability.NewRecord("PostPolicy", "update", func(ctx context.Cont
 var DeletePost = ability.NewRecord("PostPolicy", "delete", func(ctx context.Context, user *models.User, post *models.Post) error {
 	switch {
 	case post.Published:
-		return auth.Deny(models.Records.Message(ctx, "refusals.unpublish_first"))
+		return auth.Deny(lang.Get(ctx, "Unpublish the post before deleting it."))
 	case writes(user, post):
 		return nil
 	default:
-		return auth.Deny(models.Records.Message(ctx, "refusals.delete_own_posts"))
+		return auth.Deny(lang.Get(ctx, "You can only delete your own posts."))
 	}
 })
 
@@ -57,9 +58,9 @@ var PublishPosts = ability.New("PostPolicy", "publish_posts", func(ctx context.C
 	case models.RoleAdmin, models.RoleEditor, models.RoleAuthor:
 		return nil
 	case models.RoleContributor:
-		return auth.Deny(models.Records.Message(ctx, "refusals.editor_publishes"))
+		return auth.Deny(lang.Get(ctx, "An editor publishes your posts."))
 	default:
-		return auth.Deny(models.Records.Message(ctx, "refusals.publish_own_posts"))
+		return auth.Deny(lang.Get(ctx, "You can only publish your own posts."))
 	}
 })
 
@@ -69,7 +70,7 @@ var PublishPost = ability.NewRecord("PostPolicy", "publish", func(ctx context.Co
 		return err
 	}
 	if !user.Role.CanEdit() && post.UserID != user.ID {
-		return auth.Deny(models.Records.Message(ctx, "refusals.publish_own_posts"))
+		return auth.Deny(lang.Get(ctx, "You can only publish your own posts."))
 	}
 
 	return nil
@@ -81,7 +82,7 @@ var ChangeAuthor = ability.NewRecord("PostPolicy", "change_author", func(ctx con
 		return nil
 	}
 
-	return auth.Deny(models.Records.Message(ctx, "refusals.editor_hands_over"))
+	return auth.Deny(lang.Get(ctx, "An editor hands posts over."))
 })
 
 // FeaturePosts lets the editors pin a post to the home page.
@@ -100,7 +101,7 @@ func ReadPostsOnly() auth.Ability[models.User] {
 // AssignReviewer lets the editors choose a post's reviewer.
 var AssignReviewer = ability.New("PostPolicy", "assign_reviewer", func(ctx context.Context, user *models.User) error {
 	if !user.Role.CanEdit() {
-		return auth.Deny(models.Records.Message(ctx, "refusals.editor_chooses_reviewer"))
+		return auth.Deny(lang.Get(ctx, "An editor chooses the reviewer."))
 	}
 	return nil
 })
@@ -122,4 +123,4 @@ func writes(user *models.User, post *models.Post) bool {
 
 // SyncPartnerFeed lets the editors file the syndication partners' new
 // articles as drafts.
-var SyncPartnerFeed = ability.New("PostPolicy", "sync_partner_feed", editors("refusals.editor_syncs_feed"))
+var SyncPartnerFeed = ability.New("PostPolicy", "sync_partner_feed", editors("An editor syncs the partner feed."))

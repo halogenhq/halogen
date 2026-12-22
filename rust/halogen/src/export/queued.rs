@@ -122,7 +122,7 @@ impl QueuedExport {
         let panel = self.workplace.authorize(user).await?;
         let resource = reach(&panel, user, &self.resource, self.manager.as_ref()).await?;
         let exports = resource.exports().ok_or_else(|| laravel::abort(404))?;
-        panel.translating(exports.export_chunk(user, self, chunk)).await
+        exports.export_chunk(user, self, chunk).await
     }
 
     /// What the user asked of the export: the list's query, whose search, filters, tab and sort

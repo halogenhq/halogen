@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import { test as base, expect, type BrowserContext, type Locator, type Page, type Route } from '@playwright/test';
 
-import { newsroom, words } from './forge';
+import { translated, words } from './forge';
 
 export { expect };
 
@@ -491,11 +491,10 @@ function uncovered(page: Page, targets: string[]) {
     );
 }
 
-type Question = { key: string; ask: string; steps: { key?: string; count?: string }[] };
+type Question = { ask: string; steps: { say?: string; one?: string; count?: string }[] };
 
 /**
- * The Forge's scripted provider: its questions, by their English, and the keys of its words in the newsroom catalog,
- * which it answers in the user's language.
+ * The Forge's scripted provider: its questions and its words in English, which it answers in the user's language.
  */
 export const script = JSON.parse(
     readFileSync(fileURLToPath(new URL('../assistant/script.json', import.meta.url)), 'utf8'),
@@ -504,18 +503,14 @@ export const script = JSON.parse(
 /** The closing words of the script's `question` in `locale`, with each `{n/pointer}` filled from `values`. */
 export function closing(question: string, locale: string, values: Record<string, string | number> = {}) {
     const asked = script.questions.find((each) => each.ask === question);
-    const step = asked?.steps.findLast((each) => each.key && !('calls' in each));
-    if (!step?.key) throw new Error(`The script has no closing words for "${question}".`);
-    const messages = newsroom(locale);
-    let words = messages[step.key];
+    const step = asked?.steps.findLast((each) => each.say && !('calls' in each));
+    if (!step?.say) throw new Error(`The script has no closing words for "${question}".`);
+    let words = translated(locale, step.say);
     // A counted step's words take the plural form of its count, which stands for `:count` in them.
     if (step.count) {
         const count = values[step.count.slice(1, -1)];
-        const form = count === undefined ? 'other' : new Intl.PluralRules(locale).select(Number(count));
-        words = (messages[`${step.key}.${form}`] ?? messages[`${step.key}.other`]).replace(
-            ':count',
-            count === undefined ? step.count : String(count),
-        );
+        if (locale === 'en' && step.one && Number(count) === 1) words = step.one;
+        words = words.replace(':count', count === undefined ? step.count : String(count));
     }
     return words.replace(/\{(\d+\/[^}]+)\}/g, (place, pointer: string) => String(values[pointer] ?? place));
 }

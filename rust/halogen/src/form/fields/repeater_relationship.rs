@@ -1073,11 +1073,11 @@ mod tests {
     fn an_order_column_lets_the_user_reorder_the_items() {
         let repeater = comments().order_column(Comment::VOTES).without_deleting();
         assert!(schema(&repeater).get("withoutReordering").is_none());
-        let form = Form::<Post>::new().components((repeater.without_max_items_for_processing(),));
+        let form = Form::<Post>::new().components((repeater.max_items_for_processing(1000),));
         let has_many = form.spec.has_many("comments").unwrap();
         assert_eq!(has_many.order_column(), Some("votes"));
         assert!(!has_many.is_deletable());
-        assert_eq!(has_many.limit(), None);
+        assert_eq!(has_many.limit(), Some(1001));
     }
 
     #[test]

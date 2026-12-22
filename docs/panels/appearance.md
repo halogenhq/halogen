@@ -119,17 +119,11 @@ By default, the panel follows the user's system, and users may choose another mo
 
 ::include[../../go/examples/shop/docs/panels/branding/dark/panel.go#panels/branding/3]{meta='title="admin/panel.go"'}
 
-If your panel only looks right in light mode, use :rust[`without_dark_mode`]:go[`WithoutDarkMode`]. For the opposite, use :rust[`force_dark_mode`]:go[`ForceDarkMode`]. Users then have no choice to make:
+Suppose your panel only looks right in light mode. Set that mode, then take the choice out of the menu using :rust[`without_theme_switcher`]:go[`WithoutThemeSwitcher`]. Every user then gets light mode, whatever they chose before:
 
 ::include[../../rust/examples/shop/docs/panels/src/branding.rs#panels/branding/light-only]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/branding/options/panel.go#panels/branding/light-only]{meta='title="admin/panel.go"'}
-
-To hide the choice from the menu, use :rust[`without_theme_switcher`]:go[`WithoutThemeSwitcher`]. Everyone then gets the mode you set, which is the system's in this example:
-
-::include[../../rust/examples/shop/docs/panels/src/branding.rs#panels/branding/without-theme-switcher]{meta='title="src/admin/mod.rs"'}
-
-::include[../../go/examples/shop/docs/panels/branding/options/panel.go#panels/branding/without-theme-switcher]{meta='title="admin/panel.go"'}
 
 ## Showing the environment [#mark-the-environment]
 
@@ -235,7 +229,7 @@ These methods belong to the panel:
 | Colors | `colors` | `Colors` | Set the palette. |
 | Fonts | `font`, `mono_font`, `serif_font` | `Font`, `MonoFont`, `SerifFont` | Set the fonts of text, code and serif text. |
 | Spacing | `density` | `Density` | Bring everything closer together. |
-| Mode | `default_theme_mode`, `without_dark_mode`, `force_dark_mode`, `without_theme_switcher` | `DefaultThemeMode`, `WithoutDarkMode`, `ForceDarkMode`, `WithoutThemeSwitcher` | Choose the first mode, allow only one or hide the choice. |
+| Mode | `default_theme_mode`, `without_theme_switcher` | `DefaultThemeMode`, `WithoutThemeSwitcher` | Choose the first mode, and take the choice out of the menu. |
 | Environment | `environment_indicator`, `environment_indicator_with` | `EnvironmentIndicator`, `EnvironmentIndicatorFunc` | Mark environments other than production. |
 | Icons | `icons`, `icon_set` | `Icons`, `IconSet` | Replace the panel's icons and add drawings. |
 | Widths | `max_content_width`, `simple_page_max_content_width` | `MaxContentWidth`, `SimplePageMaxContentWidth` | Limit pages and small pages. |

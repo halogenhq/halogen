@@ -408,7 +408,7 @@ fn a_plugin_that_sets_what_the_host_set_is_named_in_the_boot_report() {
         "{report}"
     );
 
-    let report = boot_report(&panel().force_dark_mode().plugin::<Dusk>());
+    let report = boot_report(&panel().default_theme_mode(ThemeMode::Light).plugin::<Dusk>());
     assert!(
         report.contains("the `dusk` plugin: it sets `default_theme_mode`, which the panel sets as well"),
         "{report}"

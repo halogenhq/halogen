@@ -83,7 +83,6 @@ func NewFixtureRenderer() *FixtureRenderer {
 		"fonts.css":                        file("/* The fixture's fonts, of which it has none. */\n"),
 		"manifest.json":                    file(fixtureManifest),
 		"version.json":                     file(fmt.Sprintf("{\"schema\": %d}\n", schema.VersionNumber)),
-		"ssr.js":                           file("export async function render() {\n    return null;\n}\n\nexport async function serve() {}\n"),
 		"runtime/halogen-core.js":          file("export {};\n"),
 		"runtime/halogen-core-registry.js": file("export {};\n"),
 		"runtime/inertia-core.js":          file("export {};\n"),

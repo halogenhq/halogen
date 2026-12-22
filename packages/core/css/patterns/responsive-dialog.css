@@ -28,15 +28,22 @@
     }
 }
 
-/* A scrolling body keeps a divider above its actions. A nested dialog owns its own footer. */
+/* A nested dialog owns its own footer. */
 @utility modal {
     & > :is([data-slot='dialog-footer'], [data-slot='alert-dialog-footer']),
     & > form > [data-slot='dialog-footer'] {
-        @apply bg-transparent;
+        @apply m-0 rounded-none border-t-0 bg-transparent p-0;
     }
+}
 
-    &:not([data-body-scrolls]) > :is([data-slot='dialog-footer'], [data-slot='alert-dialog-footer']),
-    &:not([data-body-scrolls]) > form > [data-slot='dialog-footer'] {
-        @apply m-0 rounded-none border-t-0 p-0;
-    }
+/*
+ * A dialog's body, which scrolls between its header and its buttons. A line shows at the edge that hides more of it: the
+ * first two layers move with the content and cover the lines of the last two at its ends.
+ */
+@utility modal-body {
+    background:
+        linear-gradient(var(--popover), var(--popover)) top / 100% 1px no-repeat local,
+        linear-gradient(var(--popover), var(--popover)) bottom / 100% 1px no-repeat local,
+        linear-gradient(var(--border), var(--border)) top / 100% 1px no-repeat scroll,
+        linear-gradient(var(--border), var(--border)) bottom / 100% 1px no-repeat scroll;
 }

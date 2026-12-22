@@ -20,7 +20,7 @@ async function filePending(page: Page, name: string) {
         .fill(`${name.toLowerCase().replaceAll(' ', '.')}@example.net`);
     await page.getByLabel('Nội dung', { exact: true }).fill('Thanks for the write-up.');
     await page.getByRole('combobox', { name: 'Trạng thái', exact: true }).click();
-    await page.getByRole('option', { name: 'Chờ duyệt', exact: true }).click();
+    await page.getByRole('option', { name: 'Đang chờ', exact: true }).click();
     await page.getByRole('button', { name: 'Tạo', exact: true }).click();
     await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit(\?|$)/);
     await expect(page.getByLabel('Tên người bình luận', { exact: true })).toHaveValue(name);
@@ -61,7 +61,7 @@ test("a moderator's approval shows at once, and rolls back with a toast when the
     await filePending(page, reader);
     await page.goto(`/admin/forge/comments?tab=pending&search=${encodeURIComponent(run)}`);
     const row = rows(page).filter({ hasText: reader });
-    await expect(row, 'the Pending tab holds the comment').toContainText('Chờ duyệt');
+    await expect(row, 'the Pending tab holds the comment').toContainText('Đang chờ');
 
     // The modal reads the comment as the moderator opens it, before the admin moves them.
     await row.getByRole('button', { name: 'Duyệt', exact: true }).click();
@@ -85,7 +85,7 @@ test("a moderator's approval shows at once, and rolls back with a toast when the
 
         const title = catalog('vi')['errors.forbidden'];
         await expect(toast(page, title, 'Thông báo').getByText(title, { exact: true })).toBeVisible();
-        await expect(row, 'the row rolls back to the comment as the server kept it').toContainText('Chờ duyệt');
+        await expect(row, 'the row rolls back to the comment as the server kept it').toContainText('Đang chờ');
         await expect(page, 'the page stays on the queue rather than the error page').toHaveURL(
             /\/admin\/forge\/comments\?/,
         );

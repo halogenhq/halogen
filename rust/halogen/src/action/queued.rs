@@ -560,7 +560,7 @@ pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> l
         cache_key: run.outcome_key(chunk),
         state: Mutex::default(),
     });
-    let running = ENDED.scope(Arc::clone(&ended), panel.translating(outcomes_of(&panel, user, run)));
+    let running = ENDED.scope(Arc::clone(&ended), outcomes_of(&panel, user, run));
     let ran = tokio::time::timeout(timeout, running).await;
     let timed_out = ran.is_err();
     let outcomes = match ran {

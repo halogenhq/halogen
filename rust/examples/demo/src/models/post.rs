@@ -1,6 +1,6 @@
-use halogen::i18n::Catalog;
 use laravel::auth::{Access, policy};
 use laravel::db::Condition;
+use laravel::lang;
 use laravel::model::{
     BelongsTo, BelongsToMany, Changes, Draft, Faker, HasMany, Hooks, IntoCreate, MorphMany, create, factory, model,
 };
@@ -8,7 +8,7 @@ use laravel::str::Str;
 use laravel::time::{Dates, Timestamp, ToSpan, civil, today};
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Category, Comment, Issue, Publication, Records, Role, Tag, User};
+use crate::models::{Category, Comment, Issue, Publication, Role, Tag, User};
 
 /// Where a post is in the editorial workflow, before it's published. Its label, color and icon are
 /// the same in the form's buttons, the list's badges and the View page's.
@@ -29,20 +29,20 @@ use crate::models::{Category, Comment, Issue, Publication, Records, Role, Tag, U
 #[serde(rename_all = "snake_case")]
 pub enum Stage {
     /// An idea the writer proposes, which an editor commissions or turns down.
-    #[label(Records::StagePitch)]
+    #[label("Pitch")]
     #[color(Gray)]
     #[icon(Lightbulb)]
     Pitch,
-    #[label(Records::StageDraft)]
+    #[label("Draft")]
     #[color(Gray)]
     #[icon(PencilLine)]
     Draft,
-    #[label(Records::StageInReview)]
+    #[label("In review")]
     #[color(Warning)]
     #[icon(ScanEye)]
     InReview,
     /// Reviewed and ready to publish.
-    #[label(Records::StageReady)]
+    #[label("Ready")]
     #[color(Success)]
     #[icon(CircleCheck)]
     Ready,
@@ -67,20 +67,20 @@ pub enum Stage {
 )]
 #[serde(rename_all = "snake_case")]
 pub enum Visibility {
-    #[label(Records::VisibilityPublic)]
+    #[label("Public")]
     #[color(Success)]
     #[icon(Globe)]
-    #[description(Records::VisibilityPublicDescription)]
+    #[description("Anyone on the website.")]
     Public,
-    #[label(Records::VisibilityMembers)]
+    #[label("Members")]
     #[color(Info)]
     #[icon(Users)]
-    #[description(Records::VisibilityMembersDescription)]
+    #[description("Readers who are signed in.")]
     Members,
-    #[label(Records::VisibilityPrivate)]
+    #[label("Private")]
     #[color(Gray)]
     #[icon(Lock)]
-    #[description(Records::VisibilityPrivateDescription)]
+    #[description("Only the staff.")]
     Private,
 }
 
@@ -263,7 +263,7 @@ impl PostPolicy {
         if user.role.can_edit() || (user.role.is_writer() && post.user_id == user.id) {
             Access::allow()
         } else {
-            Access::deny(Records::WriterAndEditorsDiscuss.message())
+            Access::deny(lang::get!("The post's writer and the editors discuss it."))
         }
     }
 
@@ -271,7 +271,7 @@ impl PostPolicy {
         if user.role.can_edit() || user.role.is_writer() {
             Access::allow()
         } else {
-            Access::deny(Records::NoPosts.message())
+            Access::deny(lang::get!("You don't write posts."))
         }
     }
 
@@ -279,17 +279,17 @@ impl PostPolicy {
         if user.role.can_edit() || (user.role.is_writer() && post.user_id == user.id) {
             Access::allow()
         } else {
-            Access::deny(Records::EditOwnPosts.message())
+            Access::deny(lang::get!("You can only edit your own posts."))
         }
     }
 
     pub fn delete(user: &User, post: &Post) -> Access {
         if post.published {
-            Access::deny(Records::UnpublishFirst.message())
+            Access::deny(lang::get!("Unpublish the post before deleting it."))
         } else if user.role.can_edit() || (user.role.is_writer() && post.user_id == user.id) {
             Access::allow()
         } else {
-            Access::deny(Records::DeleteOwnPosts.message())
+            Access::deny(lang::get!("You can only delete your own posts."))
         }
     }
 
@@ -304,8 +304,8 @@ impl PostPolicy {
     pub fn publish_posts(user: &User) -> Access {
         match user.role {
             Role::Admin | Role::Editor | Role::Author => Access::allow(),
-            Role::Contributor => Access::deny(Records::EditorPublishes.message()),
-            Role::Moderator | Role::Viewer => Access::deny(Records::PublishOwnPosts.message()),
+            Role::Contributor => Access::deny(lang::get!("An editor publishes your posts.")),
+            Role::Moderator | Role::Viewer => Access::deny(lang::get!("You can only publish your own posts.")),
         }
     }
 
@@ -314,7 +314,7 @@ impl PostPolicy {
         if user.role.can_edit() {
             Access::allow()
         } else {
-            Access::deny(Records::EditorHandsOver.message())
+            Access::deny(lang::get!("An editor hands posts over."))
         }
     }
 
@@ -323,7 +323,7 @@ impl PostPolicy {
         if user.role.can_edit() {
             Access::allow()
         } else {
-            Access::deny(Records::EditorSyncsFeed.message())
+            Access::deny(lang::get!("An editor syncs the partner feed."))
         }
     }
 
@@ -338,7 +338,7 @@ impl PostPolicy {
         if user.role.can_edit() {
             Access::allow()
         } else {
-            Access::deny(Records::EditorChoosesReviewer.message())
+            Access::deny(lang::get!("An editor chooses the reviewer."))
         }
     }
 
@@ -358,7 +358,7 @@ impl PostPolicy {
 fn publishing(user: &User, author: i64) -> Access {
     let access = PostPolicy::publish_posts(user);
     if access.allowed() && !user.role.can_edit() && author != user.id {
-        return Access::deny(Records::PublishOwnPosts.message());
+        return Access::deny(lang::get!("You can only publish your own posts."));
     }
     access
 }

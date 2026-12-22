@@ -19,7 +19,7 @@ async function filePending(page: Page, name: string) {
         .fill(`${name.toLowerCase().replaceAll(' ', '.')}@example.net`);
     await page.getByLabel('Nội dung', { exact: true }).fill('Thanks for the write-up.');
     await page.getByRole('combobox', { name: 'Trạng thái', exact: true }).click();
-    await page.getByRole('option', { name: 'Chờ duyệt', exact: true }).click();
+    await page.getByRole('option', { name: 'Đang chờ', exact: true }).click();
     await page.getByRole('button', { name: 'Tạo', exact: true }).click();
     await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit(\?|$)/);
 }
@@ -29,7 +29,7 @@ test("a status cell's write reloads the comment's row alone, in its place", asyn
     await filePending(page, reader);
     await page.goto(`/admin/forge/comments?tab=pending&search=${encodeURIComponent(run)}`);
     const row = records(page.getByRole('table', { name: 'Bình luận' })).filter({ hasText: reader });
-    await expect(row, 'the Pending tab holds the comment').toContainText('Chờ duyệt');
+    await expect(row, 'the Pending tab holds the comment').toContainText('Đang chờ');
 
     const reload = page.waitForResponse((response) => new URL(response.url()).searchParams.has('row'));
     await row.getByRole('combobox').click();

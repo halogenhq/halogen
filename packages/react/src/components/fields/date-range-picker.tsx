@@ -59,7 +59,6 @@ export function DateRangePickerField({
     const [typed, setTyped] = useState({ shown, start: false, end: false });
     const lone = typed.shown === shown && range === null && typed.start !== typed.end;
     const note = () => setTyped({ shown, start: !!inputs.current.start?.value, end: !!inputs.current.end?.value });
-    const focused = start.component.defaultFocusedDate;
     const disabled = start.disabled && end.disabled;
     const readOnly = start.component.readOnly ?? undefined;
     const ends = [
@@ -88,7 +87,7 @@ export function DateRangePickerField({
                     changeEnd({ ...endParts, date: to });
                 }}
                 {...calendarProps(start.component, zone)}
-                defaultMonth={(startParts.date ?? focused)?.slice(0, 7)}
+                defaultMonth={startParts.date?.slice(0, 7)}
                 disabled={disabled}
                 readOnly={readOnly}
                 controller={controller}

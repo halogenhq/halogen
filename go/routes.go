@@ -41,10 +41,10 @@ func (p *panel) routes(route *routing.Router) {
 	// Each is a route without a wildcard, which a ServeMux refuses beside one
 	// that starts with {tenant}.
 	for _, locale := range p.languages.translator.Locales() {
-		catalog := p.languages.modules[locale]
-		route.Get(p.catalogPath(locale), catalog.Serve).Name("halogen." + p.id + ".lang." + locale)
+		serve := func(r *web.Request) *web.Response { return p.languages.module(r, locale).Serve(r) }
+		route.Get(p.catalogPath(locale), serve).Name("halogen." + p.id + ".lang." + locale)
 		if p.tenancy != nil && p.tenantOptions.domain != "" {
-			route.Domain(p.tenantOptions.domain).Get(p.catalogPath(locale), catalog.Serve)
+			route.Domain(p.tenantOptions.domain).Get(p.catalogPath(locale), serve)
 		}
 	}
 	// The browser fetches the manifest without the user's cookies.
@@ -64,8 +64,8 @@ func (p *panel) routes(route *routing.Router) {
 		guest := open.Middleware(web.MiddlewareFunc(p.guest))
 		guest.Group(func(route *routing.Router) {
 			if !p.account.withoutLogin {
-				route.Get("/"+p.loginSlug(), p.showLogin).Name("login")
-				route.Post("/"+p.loginSlug(), p.login)
+				route.Get("/login", p.showLogin).Name("login")
+				route.Post("/login", p.login)
 				p.passkeyLoginRoutes(route)
 			}
 			p.passwordResetRoutes(route)
@@ -75,7 +75,7 @@ func (p *panel) routes(route *routing.Router) {
 		signedIn.Without(panelsession.Ended{}).Post("/logout", p.logout).Name("logout")
 		challenged, member := p.factorRoutes(open, p.emailVerificationRoutes(signedIn))
 		p.accounts.Mount(open, guest, signedIn, challenged, member, accountflows.Services{
-			Path: p.path, Login: p.loginPath(), RegistrationSlug: p.registrationSlug(), LoginField: p.loginField, Intended: p.intendedKey(),
+			Path: p.path, Login: p.loginPath(), LoginField: p.loginField, Intended: p.intendedKey(),
 			Access: p.access.Check, Factors: p.factors, LoginLimit: *cmp.Or(p.loginRateLimit, &loginLimit),
 			Trans: p.trans, Throttled: p.throttled, NotifyThrottled: p.throttledToast, PasswordField: p.newPasswordSchema,
 			AfterPassword: p.afterPassword, Verification: p.account.emailVerification, Verify: p.askVerificationLink,

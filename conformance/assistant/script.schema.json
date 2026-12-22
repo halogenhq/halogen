@@ -1,7 +1,7 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "The Forge's assistant script",
-    "description": "The questions that The Forge's scripted provider answers in both implementations, and what it does for each: a TextProvider of the application's own, which makes real tool calls and words its answer from what they returned, so that the public demo runs without a key. Its words are keys of The Forge's newsroom catalog, `rust/examples/demo/resources/lang/newsroom`, which the provider reads in the user's language, as a model answers in it. A question matches a message whose text is its words in the user's language or in English, ignoring case and the spaces around it. Each step is one answer of the provider, in order: its tool calls, or its closing words. {n/pointer} names the value at the JSON pointer in the output of the run's n-th call, counted from 0, where a `*` takes each item of a list: in the words it stands for its text, and in a call's input a string that is one such name alone stands for the value itself. `:questions` in the words stands for the questions of the script that the user's role may ask, as a Markdown list of one question to a line.",
+    "description": "The questions that The Forge's scripted provider answers in both implementations, and what it does for each: a TextProvider of the application's own, which makes real tool calls and words its answer from what they returned, so that the public demo runs without a key. Its words are The Forge's own in English, which the provider translates into the user's language from the `lang` files, as a model answers in it. A question matches a message whose text is its words in the user's language or in English, ignoring case and the spaces around it. Each step is one answer of the provider, in order: its tool calls, or its closing words. {n/pointer} names the value at the JSON pointer in the output of the run's n-th call, counted from 0, where a `*` takes each item of a list: in the words it stands for its text, and in a call's input a string that is one such name alone stands for the value itself. `:questions` in the words stands for the questions of the script that the user's role may ask, as a Markdown list of one question to a line.",
     "type": "object",
     "additionalProperties": false,
     "required": [
@@ -24,11 +24,11 @@
             }
         },
         "otherwise": {
-            "$ref": "#/$defs/Key",
+            "$ref": "#/$defs/Words",
             "description": "The answer to any other message, which says that the assistant runs a script: `:questions` stands for the questions that the user's role may ask, by their `roles`, as a Markdown list."
         },
         "otherwiseNone": {
-            "$ref": "#/$defs/Key",
+            "$ref": "#/$defs/Words",
             "description": "The answer to any other message from a user whose role may ask none of the questions."
         },
         "failed": {
@@ -37,48 +37,42 @@
             "required": ["default"],
             "properties": {
                 "default": {
-                    "$ref": "#/$defs/Key"
+                    "$ref": "#/$defs/Words"
                 }
             },
             "additionalProperties": {
-                "$ref": "#/$defs/Key"
+                "$ref": "#/$defs/Words"
             },
             "propertyNames": {
                 "pattern": "^[a-z][a-z_]*$"
             }
         },
         "declined": {
-            "$ref": "#/$defs/Key",
+            "$ref": "#/$defs/Words",
             "description": "The answer, in place of the next step, once the user declines each proposal of a step."
         },
         "declinedSome": {
-            "$ref": "#/$defs/Key",
+            "$ref": "#/$defs/Words",
             "description": "The answer, in place of the next step, once the user declines some proposals of a step and approves the others, which ran."
         }
     },
     "$defs": {
-        "Key": {
+        "Words": {
             "type": "string",
-            "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)+$",
-            "description": "A key of the newsroom catalog."
+            "minLength": 1,
+            "description": "Words in English, which The Forge's `lang` files translate."
         },
         "Question": {
             "type": "object",
             "additionalProperties": false,
             "required": [
-                "key",
                 "ask",
                 "steps"
             ],
             "properties": {
-                "key": {
-                    "$ref": "#/$defs/Key",
-                    "description": "The question, which an empty conversation suggests in the user's language."
-                },
                 "ask": {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": "The question in English, which a message matches in any language."
+                    "$ref": "#/$defs/Words",
+                    "description": "The question, which an empty conversation suggests in the user's language, and a message matches in that language or in English."
                 },
                 "persona": {
                     "type": "string",
@@ -112,8 +106,8 @@
                         "calls"
                     ],
                     "properties": {
-                        "key": {
-                            "$ref": "#/$defs/Key",
+                        "say": {
+                            "$ref": "#/$defs/Words",
                             "description": "Words before the calls."
                         },
                         "calls": {
@@ -130,17 +124,21 @@
                     "type": "object",
                     "additionalProperties": false,
                     "required": [
-                        "key"
+                        "say"
                     ],
                     "properties": {
-                        "key": {
-                            "$ref": "#/$defs/Key",
-                            "description": "The closing words."
+                        "say": {
+                            "$ref": "#/$defs/Words",
+                            "description": "The closing words, in the plural with a `count`."
+                        },
+                        "one": {
+                            "$ref": "#/$defs/Words",
+                            "description": "The closing words in the singular, with a `count` alone."
                         },
                         "count": {
                             "type": "string",
                             "pattern": "^\\{\\d+(/[^}]*)\\}$",
-                            "description": "The {n/pointer} of a number, which picks the words' plural form, as `key.one` and `key.other` in the catalog, and stands for `:count` in them."
+                            "description": "The {n/pointer} of a number, which picks the words' plural form in the user's language, and stands for `:count` in them."
                         }
                     }
                 }
@@ -161,7 +159,7 @@
                 },
                 "input": {
                     "type": "object",
-                    "description": "Its arguments, as the model would send them. A string that is {n/pointer} alone takes the value at that pointer of an earlier call's output, an object { \"$each\": \"{n/pointer}\", \"key\": .., \"value\": .. } becomes an object of each item's `key` field to its `value` field, such as a list's versions by key, and an object { \"$words\": key } becomes the key's words in the newsroom catalog, in the user's language, such as a screen's title."
+                    "description": "Its arguments, as the model would send them. A string that is {n/pointer} alone takes the value at that pointer of an earlier call's output, an object { \"$each\": \"{n/pointer}\", \"key\": .., \"value\": .. } becomes an object of each item's `key` field to its `value` field, such as a list's versions by key, and an object { \"$words\": words } becomes the words in the user's language, such as a screen's title."
                 }
             }
         }

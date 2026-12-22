@@ -66,7 +66,7 @@ An argument that you add gets its field, its exclusions with a message that says
 
 ## Navigation
 
-- A group is a `Label`. Two items share a group when their labels have the same catalog key, or the same words.
+- A group is a `Label`. Two items share a group when their labels have the same English text.
 - An item nests one level: its parent is registered in the panel, in the same group, and in no cluster. The user who can't open the parent sees the child in its place.
 - A cluster's sub-navigation has no nesting and no active icon.
 - `navigation = false` and a nested resource leave out every navigation argument.

@@ -3,8 +3,7 @@
 macro_rules! field {
     ($ty:ident $(<$($v:ident),+>)?, $spec:ident) => {
         impl<M $($(, $v)+)?> $ty<M $($(, $v)+)?> {
-            /// Sets the label, as words or a key of the application's
-            /// [`Catalog`]($crate::i18n::Catalog). It defaults to the column's name, as in "Created at".
+            /// Sets the label. It defaults to the column's name, as in "Created at".
             pub fn label(mut self, label: impl Into<$crate::i18n::Label>) -> Self {
                 self.spec.field.set_label(label.into());
                 self
@@ -310,14 +309,14 @@ macro_rules! field {
                 self
             }
 
-            /// Names the field `attribute`, words or a catalog's key, in its validation messages, rather
+            /// Names the field `attribute` in its validation messages, rather
             /// than by its label, as in "The post title field is required."
             pub fn validation_attribute(mut self, attribute: impl Into<$crate::i18n::Label>) -> Self {
                 self.spec.field.rules_mut().set_attribute(attribute.into());
                 self
             }
 
-            /// Replaces the message of the field's rules of the kind `kind`, words or a catalog's key,
+            /// Replaces the message of the field's rules of the kind `kind`,
             /// which may name the field as `:attribute`, as in
             /// `validation_message(RuleKind::Unique, "Another post already has this :attribute.")`.
             pub fn validation_message(
@@ -479,20 +478,20 @@ macro_rules! field {
                 self
             }
 
-            /// Text shown in the empty input, words or a catalog's key.
+            /// Text shown in the empty input.
             pub fn placeholder(mut self, placeholder: impl Into<$crate::i18n::Label>) -> Self {
                 self.spec.field.set_placeholder(placeholder.into());
                 self
             }
 
-            /// Shows a hint below the field: words or a catalog's key, or
+            /// Shows a hint below the field, or
             /// [`Text::markdown`]($crate::form::Text::markdown), which the server renders and sanitizes.
             pub fn helper_text(mut self, text: impl Into<$crate::form::Text>) -> Self {
                 self.spec.field.set_helper_text(text.into());
                 self
             }
 
-            /// Shows a short note beside the label, such as "Optional": words or a catalog's key, or
+            /// Shows a short note beside the label, such as "Optional", or
             /// [`Text::markdown`]($crate::form::Text::markdown).
             pub fn hint(mut self, hint: impl Into<$crate::form::Text>) -> Self {
                 self.spec.field.set_hint(hint.into());

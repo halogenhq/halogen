@@ -1,6 +1,5 @@
 use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget};
 
-use crate::admin::newsroom::Newsroom;
 use crate::models::{Delivery, Issue, User};
 
 /// How a sent issue does above its page: the readers whom its emails have reached, which fills while it goes out, and,
@@ -21,14 +20,14 @@ impl Widget for IssueReach {
         let Some((issue, reached)) = issue.and_then(|issue| issue.reached.map(|reached| (issue, reached))) else {
             return Ok(StatsOverviewWidget::new([]));
         };
-        let mut stats = vec![Stat::new(Newsroom::IssuesReached, reached).target(issue.readers)];
+        let mut stats = vec![Stat::new("Readers reached", reached).target(issue.readers)];
         if issue.track_opens
             && let Some(delivery) = Delivery::query()
                 .filter(Delivery::issue_id.eq(issue.id))
                 .first()
                 .await?
         {
-            stats.push(Stat::new(Newsroom::IssuesOpened, delivery.opened).target(delivery.delivered));
+            stats.push(Stat::new("Opened", delivery.opened).target(delivery.delivered));
         }
         Ok(StatsOverviewWidget::new(stats))
     }

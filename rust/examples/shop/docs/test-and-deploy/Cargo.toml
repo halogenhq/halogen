@@ -17,7 +17,7 @@ doctest = false
 [dependencies]
 app = { package = "halogen-shop", path = "../.." }
 halogen = { path = "../../../../halogen" }
-halogen-react = { path = "../../../../halogen-react" }
+halogen-react = { path = "../../../../halogen-react", features = ["ssr"] }
 laravel-rust.workspace = true
 serde.workspace = true
 

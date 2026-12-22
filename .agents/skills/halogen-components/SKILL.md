@@ -92,11 +92,11 @@ For a field, follow the stored `Field` through its spec and `to_builtin`. Check 
 
 ### Resolve labels in the request
 
-Accept `impl Into<Label>` for user-facing text. Keep the label until the request chooses a locale. The caller can pass text or a key from an enum deriving `halogen::i18n::Catalog`. Custom props can hold `Label` in Rust or `i18n.Label` in Go. Preserve the label for a queued action and its toast. Keep instructions and descriptions meant only for a model separate from interface messages.
+Accept `impl Into<Label>` for user-facing text. Keep the label until the request chooses a locale. The caller passes English text, which the application's `lang` files translate. Custom props can hold `Label` in Rust or `i18n.Label` in Go. Preserve the label for a queued action and its toast. Keep instructions and descriptions meant only for a model separate from interface messages.
 
 Core's `packages/core/lang/en.json` defines the keys and English fallback. Supply the complete Vietnamese messages in `packages/core/lang/vi.json` in the same change. Translate announcements, empty states and accessible names too. Keep interpolation variables consistent and use `.other` for Vietnamese counts. CI copies both catalogs to `rust/halogen/resources/lang/` and `go/internal/lang/`. Each implementation can offer `vi` without a host translation file. The host may override individual messages.
 
-Application catalogs cover the panel's locales. Official plugins ship complete English and Vietnamese catalogs (D82). Third-party plugins must supply English and can fall back to it for omitted locales. Boot checks each locale a catalog supplies. Use the host's `HasColor`, `HasIcon`, `HasOptions` and `HasDescription` implementations for enum presentation where applicable.
+A label's words come from Laravel's `lang` files, by their English text. An official plugin ships `lang/vi.json` (D82). `halogen:doctor` lists the labels that a panel's locale leaves in English.
 
 ### Size by container
 

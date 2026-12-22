@@ -3,7 +3,6 @@ use halogen::form::{Form, TextInput, Textarea};
 use halogen::{Icon, Input};
 use serde::{Deserialize, Serialize};
 
-use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::PostResource;
 use crate::models::{Post, User};
 
@@ -22,16 +21,16 @@ pub struct SearchListing {
 /// A post's listing in search engines, a page of its own beside its View and edit pages: the editors
 /// check what a reader sees in the results before the post goes out. It only reads, so every member of
 /// staff who may view the post opens it, and the edit page changes what it shows.
-#[halogen::page(resource = PostResource, title = Newsroom::SeoPreview, navigation_icon = Icon::Search)]
+#[halogen::page(resource = PostResource, title = "SEO preview", navigation_icon = Icon::Search)]
 impl halogen::RecordPage for SeoPreviewPage {
     fn components(form: Form<SearchListing>) -> Form<SearchListing> {
         form.components((
-            Text::new(Newsroom::SeoPreviewNote),
+            Text::new("Engines cut a title after about 60 characters and a description after about 160."),
             TextInput::new(SearchListing::title).max_length(60),
             TextInput::new(SearchListing::slug).prefix("/"),
             Textarea::new(SearchListing::description).max_length(160).autosize(),
             TextInput::new(SearchListing::canonical_url)
-                .label(Newsroom::CanonicalUrl)
+                .label("Canonical URL")
                 .url(),
         ))
     }

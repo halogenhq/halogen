@@ -359,6 +359,41 @@ async fn a_test_email_goes_out_from_the_contact_address_before_it_is_saved(app: 
 }
 
 #[laravel::test]
+async fn a_mail_and_a_job_read_in_the_language_of_the_editor_who_sends_them(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    publication().await?;
+    let minh = create!(User::factory().has(User::publications, &forge).editor() { locale: "vi" }).await?;
+    draft(&minh, "One").await?;
+    let (mail, queue, notifications) = (mail::fake(), queue::fake(), notification::fake());
+    let panel = app.halogen().tenant(&forge);
+
+    panel
+        .call_page_form_action::<SettingsPage, SendTestEmail>(
+            FormData::new()
+                .set(Settings::site_name, "The Forge")
+                .set(Settings::contact_email, "desk@example.com"),
+        )
+        .acting_as_past_challenge(&minh)
+        .await
+        .assert_ok();
+    mail.assert_sent_where::<Message>(|sent| sent.subject() == "Email thử từ The Forge");
+
+    panel
+        .call_page_action::<SettingsPage, RebuildSearchIndex>(())
+        .acting_as_past_challenge(&minh)
+        .await;
+    let (jobs, finished) = queue.queued_page_run::<SettingsPage, DatabaseNotification>();
+    for job in jobs {
+        app.job(job).await.assert_succeeded();
+    }
+    app.callback(finished).finally().await?;
+    notifications.assert_database_notification_sent::<Notification>(&minh, |notification| {
+        notification.title == "Chỉ mục tìm kiếm có 1 bài viết của ấn phẩm."
+    });
+    Ok(())
+}
+
+#[laravel::test]
 async fn an_editor_sends_five_test_emails_an_hour(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     publication().await?;

@@ -46,8 +46,7 @@ type summarizer[S any] struct {
 	s    summary
 }
 
-// Label heads the summary's value with label, words or a catalog's label,
-// rather than its kind's word.
+// Label heads the summary's value with label, rather than its kind's word.
 func (s *summarizer[S]) Label[T i18n.Words](label T) S {
 	s.s.label, s.s.labelKey = messages.WordsOf(label)
 

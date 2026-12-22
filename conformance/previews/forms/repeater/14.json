@@ -41,8 +41,7 @@
                     }
                 ],
                 "itemLabel": "label",
-                "addActionLabel": "Add address",
-                "addActionAlignment": "center"
+                "addActionLabel": "Add address"
             }
         ]
     },

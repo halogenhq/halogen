@@ -36,7 +36,6 @@ type ActionGroup struct {
 
 	items             []Item
 	dropdownPlacement schema.DropdownPlacement
-	dropdownWidth     schema.Width
 	maxHeight         int64
 	buttonGroup       bool
 }
@@ -54,13 +53,6 @@ func NewActionGroup(items ...Item) *ActionGroup {
 // DropdownPlacement sets where the menu opens beside its trigger.
 func (g *ActionGroup) DropdownPlacement(placement schema.DropdownPlacement) *ActionGroup {
 	g.dropdownPlacement = placement
-
-	return g
-}
-
-// DropdownWidth sets how wide the menu is at most.
-func (g *ActionGroup) DropdownWidth(width schema.Width) *ActionGroup {
-	g.dropdownWidth = width
 
 	return g
 }
@@ -89,7 +81,6 @@ func (g *ActionGroup) bindAction(target bind.ActionTarget) (bind.ActionItem, err
 		ButtonGroup:       optional.Of(g.buttonGroup),
 		Color:             action.Color,
 		DropdownPlacement: g.dropdownPlacement,
-		DropdownWidth:     g.dropdownWidth,
 		Icon:              action.Icon,
 		IconPosition:      action.IconPosition,
 		Label:             optional.Of(action.Label),
@@ -102,8 +93,8 @@ func (g *ActionGroup) bindAction(target bind.ActionTarget) (bind.ActionItem, err
 	if g.maxHeight > 0 {
 		group.Schema.MaxHeight = &g.maxHeight
 	}
-	if g.catalogLabel != nil {
-		group.LabelFunc = g.catalogLabel.Message
+	if g.labelKey != nil {
+		group.LabelFunc = g.labelKey.Message
 	}
 	if g.tooltipKey != nil {
 		group.TooltipFunc = g.tooltipKey.Message

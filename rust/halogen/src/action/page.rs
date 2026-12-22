@@ -22,7 +22,7 @@ use crate::panel_id::PanelKey;
 use crate::records::{ActionTarget, ExposedAction};
 use crate::resource::{BoxFuture, PageHeader};
 use crate::schema::{self, DropdownPlacement};
-use crate::{PanelId, PolicyAbility, Width};
+use crate::{PanelId, PolicyAbility};
 
 /// An action in the header of the page `P`, a schema [`Page`](crate::Page) or a
 /// [`CustomPage`](crate::custom::CustomPage), such as sending a test email from a settings page. It
@@ -291,7 +291,6 @@ impl<P: PanelPage> Default for PageActions<P> {
 pub struct PageActionGroup<P: PanelPage> {
     trigger: Trigger,
     dropdown_placement: Option<DropdownPlacement>,
-    dropdown_width: Option<Width>,
     entries: Vec<Entry<P>>,
 }
 
@@ -307,7 +306,6 @@ impl<P: PanelPage> PageActionGroup<P> {
         Self {
             trigger: Trigger::default(),
             dropdown_placement: None,
-            dropdown_width: None,
             entries: Vec::new(),
         }
     }
@@ -360,12 +358,6 @@ impl<P: PanelPage> PageActionGroup<P> {
         self
     }
 
-    /// How wide the menu is, which defaults to its longest label.
-    pub fn dropdown_width(mut self, width: Width) -> Self {
-        self.dropdown_width = Some(width);
-        self
-    }
-
     fn actions(&self) -> Vec<&RecordLessAction<P::User>> {
         self.entries.iter().flat_map(Entry::actions).collect()
     }
@@ -374,7 +366,6 @@ impl<P: PanelPage> PageActionGroup<P> {
         schema::ActionGroup {
             group,
             dropdown_placement: self.dropdown_placement,
-            dropdown_width: self.dropdown_width,
             ..self.trigger.to_group()
         }
     }

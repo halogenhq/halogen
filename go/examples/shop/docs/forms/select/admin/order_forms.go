@@ -103,7 +103,7 @@ func CustomerNotFoundForm(o *models.Order) *form.Form {
 	return form.New(
 		form.NewSelect(&o.CustomerID).
 			Relationship(&o.Customer, "name").
-			NoSearchResultsMessage("No customer by that name. Add them from Customers first."),
+			EmptyMessage("No customer by that name. Add them from Customers first."),
 	)
 }
 

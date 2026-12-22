@@ -96,7 +96,7 @@ type PageHandler[U, I, O any] interface {
 // two panels with options of each:
 //
 //	admin.CustomPages(halogen.NewCustomPage(CalendarPage{}).NavigationGroup("Events"))
-//	portal.CustomPages(halogen.NewCustomPage(CalendarPage{}).Title(portal.Label(PortalCalendar)))
+//	portal.CustomPages(halogen.NewCustomPage(CalendarPage{}).Title("Calendar"))
 type CustomPage[U auth.Authenticatable] struct {
 	pageMember
 	engine *customPage
@@ -162,16 +162,15 @@ func NewCustomPage[U auth.Authenticatable, P, Q any](page CustomPageDefinition[U
 }
 
 // Title sets the page's heading and the title of its browser tab in this
-// panel, in place of the page's Title: words, or a catalog's label, which
-// reads in the request's locale.
+// panel, in place of the page's Title.
 func (c *CustomPage[U]) Title[T i18n.Words](title T) *CustomPage[U] {
 	c.engine.title = i18n.LabelOf(title).Message
 
 	return c
 }
 
-// NavigationLabel sets the label of the page's item in the sidebar, its
-// title unless set: words, or a catalog's label.
+// NavigationLabel sets the label of the page's item in the sidebar, its title
+// unless set.
 func (c *CustomPage[U]) NavigationLabel[T i18n.Words](label T) *CustomPage[U] {
 	c.engine.navigationLabel = i18n.LabelOf(label).Message
 
@@ -200,9 +199,8 @@ func (c *CustomPage[U]) NavigationIcon(icon schema.Icon) *CustomPage[U] {
 	return c
 }
 
-// NavigationGroup puts the page's item in the sidebar's group labeled
-// label, words or a catalog's label, which the panel's NavigationGroups
-// declares.
+// NavigationGroup puts the page's item in the sidebar's group labeled label,
+// which the panel's NavigationGroups declares.
 func (c *CustomPage[U]) NavigationGroup[T i18n.Words](label T) *CustomPage[U] {
 	c.engine.navigation.group = i18n.LabelOf(label)
 

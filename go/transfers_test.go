@@ -18,9 +18,9 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/imports"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/langtest"
 )
 
 func TestARunsFilesSitUnderThePanelAndTheTenantItStartedIn(t *testing.T) {
@@ -108,18 +108,16 @@ func TestOfVisitsToAOneTimeLinkAtTheSameTimeOneGoesOn(t *testing.T) {
 	}
 }
 
-func TestAnImportColumnReadsItsFieldsCatalogLabelInEachRequest(t *testing.T) {
+func TestAnImportColumnReadsItsFieldsLabelKeyInEachRequest(t *testing.T) {
 	type reader struct {
 		ID    int64  `json:"id"`
 		Name  string `json:"name"`
 		Email string `json:"email"`
 	}
-	catalog := i18n.NewCatalog("forge", "name").
-		Messages("en", []byte(`{"name": "Full name"}`)).
-		Messages("vi", []byte(`{"name": "Họ và tên"}`))
+	catalog := langtest.Words{"Full name": "Họ và tên"}
 	probe, p := bind.NewProbe[reader]()
 	bound, err := form.New(
-		form.NewTextInput(&p.Name).Label(catalog.Label("name")),
+		form.NewTextInput(&p.Name).Label("Full name"),
 		form.NewTextInput(&p.Email),
 	).BindForm(probe)
 	if err != nil {
@@ -132,7 +130,7 @@ func TestAnImportColumnReadsItsFieldsCatalogLabelInEachRequest(t *testing.T) {
 		t.Fatal(problems)
 	}
 	for locale, want := range map[string]string{"en": "Full name", "vi": "Họ và tên"} {
-		ctx := i18n.WithLocale(context.Background(), locale)
+		ctx := catalog.In(t, locale)
 		if got := readers.engine.resolved.imports.Columns[0].Label.Message(ctx); got != want {
 			t.Errorf("the name's column in %s is %q", locale, got)
 		}

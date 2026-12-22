@@ -9,7 +9,7 @@ import (
 	"shop/models"
 )
 
-// OrderMenu opens a menu from the start of its button, as wide as it is told.
+// OrderMenu opens a menu from the start of its button.
 func OrderMenu() *halogen.Resource[models.Order, models.User] {
 	return orders().RecordActions(
 		action.NewActionGroup(
@@ -17,7 +17,6 @@ func OrderMenu() *halogen.Resource[models.Order, models.User] {
 			action.NewRecordAction(ResendConfirmation{}),
 		).
 			DropdownPlacement(schema.DropdownPlacementBottomStart).
-			DropdownWidth(schema.WidthSM).
 			MaxHeight(240),
 	)
 }

@@ -16,12 +16,12 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
-	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/internal/localize"
 )
 
 // debug sets APP_DEBUG.
-func preferencesFailing(t *testing.T, failure error, debug bool, configure func(*halogen.Panel[staffer]) *halogen.Panel[staffer]) *webtest.Client {
+func preferencesFailing(t *testing.T, failure error, debug bool, configure func(*halogen.Panel[staffer]) *halogen.Panel[staffer], words ...langtest.Words) *webtest.Client {
 	t.Helper()
 	renderer := halogentest.NewFixtureRenderer()
 	allowed := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
@@ -33,7 +33,11 @@ func preferencesFailing(t *testing.T, failure error, debug bool, configure func(
 	if debug {
 		env["APP_DEBUG"] = "true"
 	}
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}, laraveltest.Env(env))
+	translations := langtest.Words{}
+	for _, given := range words {
+		translations = given
+	}
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}, Translations: translations.Files(t)}, laraveltest.Env(env))
 
 	return client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) })
 }
@@ -102,13 +106,11 @@ func TestThePanelSharesItsErrorNotifications(t *testing.T) {
 }
 
 func TestAnErrorNotificationReadsInTheLocaleOfTheRequestThatFails(t *testing.T) {
-	catalog := i18n.NewCatalog("app", "broken", "soon").
-		Messages("en", []byte(`{"broken": "Broken", "soon": "We're on it."}`)).
-		Messages("vi", []byte(`{"broken": "Có lỗi", "soon": "Chúng tôi đang xử lý."}`))
+	words := langtest.Words{"Broken": "Có lỗi", "We're on it.": "Chúng tôi đang xử lý."}
 	client := preferencesFailing(t, errors.New("the preferences table is locked"), false, func(panel *halogen.Panel[staffer]) *halogen.Panel[staffer] {
 		return panel.Locales("en", "vi").
-			ErrorNotification(http.StatusInternalServerError, catalog.Label("broken"), catalog.Label("soon"))
-	})
+			ErrorNotification(http.StatusInternalServerError, "Broken", "We're on it.")
+	}, words)
 	for locale, want := range map[string][2]string{"en": {"Broken", "We're on it."}, "vi": {"Có lỗi", "Chúng tôi đang xử lý."}} {
 		browser := client.WithCookie(localize.Cookie, locale)
 		browser.Get("/admin/preferences").AssertOK().

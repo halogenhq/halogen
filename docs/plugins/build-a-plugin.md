@@ -137,7 +137,6 @@ These are the methods that plugins use most:
 | [JavaScript and CSS](../customization/custom-components.md#registering-the-component) | `asset_module`, `stylesheet` | `AssetModules`, `Stylesheet` |
 | [Columns, filters and actions](../resources/listing-records.md#extend-several-lists) on many lists | `resources_with` | `ResourcesFunc` |
 | [Routes](../panels/index.md#adding-your-own-routes) | `routes`, `authenticated_routes` | `Routes`, `AuthenticatedRoutes` |
-| [Translations](../panels/languages.md) | `catalog`, `catalog_translations` | `Catalog`, `CatalogTranslations` |
 | [Permissions](../users/authorization.md#answering-before-the-policies) and [second factors](../users/multi-factor-authentication.md#writing-your-own-factor) | `authorize_with`, `multi_factor_authentication_provider` | `AuthorizeFunc`, `MultiFactorAuthenticationProvider` |
 
 :::rust
@@ -393,7 +392,17 @@ Some settings of a panel add up. Every plugin may add links, groups and addresse
 
 ::include[../../go/examples/shop/docs/extending/build-a-plugin/supplier/supplier_catalog.go#extending/build-a-plugin/reference-7]{meta='title="admin/plugins/supplier_catalog.go"'}
 
-If your plugin shows text, [register a catalog](../panels/languages.md#label-your-own-fields-from-a-catalog) with it. A plugin's catalog only needs English, because you don't know the languages of the panel. Users see the English text where theirs is missing. Give a text with a number or a name to Halogen as :rust[`Label::count` or `Label::with`]:go[`LabelCount` or `LabelWith`], so that each user reads it in their own language.
+If your plugin shows text, write it in English and ship its translations as [language files](../panels/languages.md#translating-your-own-texts) in a `lang` directory. The application may add a language that you don't have, and change your wording. Users see the English text where theirs is missing.
+
+:::rust
+Register the directory with `app.translations(laravel::embed!("lang"))` in the `register` method of the service provider that your plugin adds in `providers`.
+:::
+
+:::go
+Give your plugin an `Install(app *laravel.Registrar) error` method and register the embedded files with `app.Translations(files)`.
+:::
+
+ Give a text with a number or a name to Halogen as :rust[`Label::count` or `Label::with`]:go[`LabelCount` or `LabelWith`], so that each user reads it in their own language.
 
 Other settings have one value. A plugin may set one of these if nobody else does:
 

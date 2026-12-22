@@ -97,13 +97,12 @@ func (f itemForm) bind(what string) (boundItems, error) {
 type listCounts struct {
 	minItems   *int
 	maxItems   *int
-	processing *int
+	processing int
 }
 
 type list struct {
 	listCounts
 	addActionLabel             string
-	addActionAlignment         schema.Alignment
 	addBetween                 bool
 	withoutAdding              bool
 	withoutDeleting            bool
@@ -116,11 +115,7 @@ type list struct {
 }
 
 func (l list) listRules() []validation.Rule {
-	var own []validation.Rule
-	if l.processing != nil {
-		own = append(own, itemsCap{max: *l.processing})
-	}
-	own = append(own, rule.List)
+	own := []validation.Rule{itemsCap{max: l.processing}, rule.List}
 	if l.minItems != nil {
 		own = append(own, rule.Min(*l.minItems))
 	}
@@ -156,7 +151,6 @@ type Repeater struct {
 	defaultItems  *int
 	itemLabel     func(probe *bind.Probe) (bind.Field, error)
 	itemNumbers   bool
-	withoutTrunc  bool
 	extraActions  func(probe *bind.Probe) []Action
 	problems      []error
 	columnsSet    bool
@@ -171,7 +165,7 @@ type Repeater struct {
 //		return []form.Component{form.NewTextInput(&s.Name).Required()}
 //	})
 func NewRepeater[V any](field *V) *Repeater {
-	r := &Repeater{list: list{listCounts: listCounts{processing: new(maxItemsForProcessing)}}}
+	r := &Repeater{list: list{listCounts: listCounts{processing: maxItemsForProcessing}}}
 	r.field = newField(r, field)
 
 	return r
@@ -261,14 +255,7 @@ func (r *Repeater) MaxItems(count int) *Repeater {
 // MaxItemsForProcessing reads at most count items, 500 unless set: a save
 // with more fails with a 413 before any item is read.
 func (r *Repeater) MaxItemsForProcessing(count int) *Repeater {
-	r.processing = new(count)
-
-	return r
-}
-
-// WithoutMaxItemsForProcessing reads every item that a save sends.
-func (r *Repeater) WithoutMaxItemsForProcessing() *Repeater {
-	r.processing = nil
+	r.processing = count
 
 	return r
 }
@@ -292,27 +279,11 @@ func (r *Repeater) ItemNumbers() *Repeater {
 	return r
 }
 
-// WithoutItemLabelTruncation lets a long heading of an item wrap rather than
-// cut it to one line.
-func (r *Repeater) WithoutItemLabelTruncation() *Repeater {
-	r.withoutTrunc = true
-
-	return r
-}
-
 // AddActionLabel sets the label of the button that adds an item.
 func (r *Repeater) AddActionLabel[T i18n.Words](label T) *Repeater {
 	var key *i18n.Label
 	r.addActionLabel, key = messages.WordsOf(label)
 	r.set("addActionLabel", key)
-
-	return r
-}
-
-// AddActionAlignment sets where the button that adds an item sits under the
-// list.
-func (r *Repeater) AddActionAlignment(alignment schema.Alignment) *Repeater {
-	r.addActionAlignment = alignment
 
 	return r
 }
@@ -475,14 +446,13 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 		return schema.Component{}, nil, err
 	}
 	repeater := &schema.Repeater{
-		FieldBase:          resolved.base,
-		Children:           form.components,
-		Columns:            items.columns,
-		Grid:               r.grid,
-		ItemLabel:          itemLabel,
-		AddActionLabel:     optional.Of(r.addActionLabel),
-		AddActionAlignment: r.addActionAlignment,
-		ExtraItemActions:   extra,
+		FieldBase:        resolved.base,
+		Children:         form.components,
+		Columns:          items.columns,
+		Grid:             r.grid,
+		ItemLabel:        itemLabel,
+		AddActionLabel:   optional.Of(r.addActionLabel),
+		ExtraItemActions: extra,
 	}
 	r.flags(&listFlags{
 		addBetween: &repeater.AddBetween, withoutAdding: &repeater.WithoutAdding, withoutDeleting: &repeater.WithoutDeleting,
@@ -491,9 +461,6 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 		collapsible: &repeater.Collapsible, collapsed: &repeater.Collapsed,
 	})
 	setFlags(map[**bool]bool{&repeater.ItemNumbers: r.itemNumbers, &repeater.Compact: r.compact, &repeater.Simple: r.simple})
-	if r.withoutTrunc {
-		repeater.WithoutItemLabelTruncation = new(true)
-	}
 	repeater.MinItems, repeater.MaxItems, repeater.DefaultItems = r.minItems, r.maxItems, r.defaultItems
 	for _, c := range r.table {
 		repeater.Table = append(repeater.Table, c.column)
@@ -519,7 +486,7 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 		return props, nil
 	}
 	input := resolved.input
-	input.Items = &bind.Items{Kinds: []bind.ItemKind{{Inputs: form.inputs}}, MaxItemsForProcessing: r.processing}
+	input.Items = &bind.Items{Kinds: []bind.ItemKind{{Inputs: form.inputs}}, MaxItemsForProcessing: new(r.processing)}
 	input.Wire = reflect.TypeFor[[]any]()
 	switch {
 	case r.joinRows != nil:
@@ -657,8 +624,7 @@ type TableColumn struct {
 	labelKey *i18n.Label
 }
 
-// NewTableColumn returns a column headed label: words, or a catalog's label,
-// which reads in the request's locale.
+// NewTableColumn returns a column headed label.
 func NewTableColumn[T i18n.Words](label T) *TableColumn {
 	words, key := messages.WordsOf(label)
 

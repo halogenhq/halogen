@@ -49,7 +49,7 @@ type joinRows struct {
 // its join row. A record appears once among the items, and each must be one
 // that the select offers, from the related model's resource in the panel.
 func NewBelongsToManyRepeater[R any](relation *[]R, titleColumn string) *Repeater {
-	r := &Repeater{list: list{listCounts: listCounts{processing: new(maxItemsForProcessing)}, withoutReordering: true}}
+	r := &Repeater{list: list{listCounts: listCounts{processing: maxItemsForProcessing}, withoutReordering: true}}
 	r.field = newField(r, relation)
 	links := &joinRows{
 		relation: func(probe *bind.Probe) (bind.Relation, error) {
@@ -86,9 +86,8 @@ func NewBelongsToManyRepeater[R any](relation *[]R, titleColumn string) *Repeate
 	return r
 }
 
-// RelatedLabel labels the select that chooses each item's related record of
-// a [NewBelongsToManyRepeater]: words, or a catalog's label, which reads in
-// the request's locale. The related model's name labels it unless set.
+// RelatedLabel labels the select that chooses each item's related record of a
+// [NewBelongsToManyRepeater]. The related model's name labels it unless set.
 func (r *Repeater) RelatedLabel[T i18n.Words](label T) *Repeater {
 	if r.joinRows == nil {
 		r.problems = append(r.problems, fmt.Errorf("its RelatedLabel labels the select of a repeater of join rows: drop it, or use NewBelongsToManyRepeater"))
@@ -118,7 +117,7 @@ func (j *joinRows) items(row reflect.Type, build func(row any) []Component) item
 
 // Required, since a join row links one record, and distinct, since the join table links a record once.
 func (j *joinRows) select_(key any) *Select {
-	s := &Select{processing: new(maxItemsForProcessing), titleColumn: j.title}
+	s := &Select{processing: maxItemsForProcessing, titleColumn: j.title}
 	s.field = newField(s, key)
 	s.relationship = func(probe *bind.Probe, _ bind.Field) (selectSource, error) {
 		choices, err := s.choices(probe, j.related, j.title)

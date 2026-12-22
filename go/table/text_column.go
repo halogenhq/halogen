@@ -323,8 +323,7 @@ func (c *TextColumn) Wrap() *TextColumn {
 	return c
 }
 
-// Placeholder sets the text of a cell without a value: words, or a
-// catalog's label, which reads in the request's locale.
+// Placeholder sets the text of a cell without a value.
 func (c *TextColumn) Placeholder[T i18n.Words](placeholder T) *TextColumn {
 	var key *i18n.Label
 	c.placeholder, key = messages.WordsOf(placeholder)
@@ -351,7 +350,7 @@ func (c *TextColumn) Compact() *TextColumn {
 	return c
 }
 
-// Tooltip sets the tooltip of every cell: words, or a catalog's label.
+// Tooltip sets the tooltip of every cell.
 func (c *TextColumn) Tooltip[T i18n.Words](tooltip T) *TextColumn {
 	var key *i18n.Label
 	c.tooltip, key = messages.WordsOf(tooltip)

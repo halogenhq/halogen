@@ -10,9 +10,9 @@ import (
 	"go.laravel.com/rate"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 
-	"demo/admin/newsroom"
 	"demo/models"
 )
 
@@ -48,8 +48,8 @@ func (j WarnOfGuesses) Handle(ctx context.Context) error {
 		return err
 	}
 
-	return halogen.NewNotification(newsroom.Words.Label("login.held_off")).
-		Body(newsroom.Words.LabelWith("login.held_off_body", map[string]string{"ip": j.IP})).
+	return halogen.NewNotification("Your login was held off").
+		Body(i18n.LabelWith("Too many wrong passwords came from :ip. If that wasn't you, change your password.", "ip", j.IP)).
 		Status(schema.StatusWarning).Icon(schema.IconKeyRound).
 		SendToDatabase(ctx, user)
 }

@@ -41,9 +41,6 @@ type Action struct {
 	// LabeledFrom is the size of its container from which the trigger shows its label: below it, it is
 	// an icon button.
 	LabeledFrom ContainerSize `json:"labeledFrom,omitzero"`
-	// ModalAlignment is how the modal aligns its heading, description and content: at the start, or
-	// for a modal of `sm` width or less, in its center.
-	ModalAlignment Alignment `json:"modalAlignment,omitzero"`
 	// ModalContent is the entries that the modal shows of the record, above its fields, with their
 	// states in the record's [ActionModal].
 	ModalContent *Infolist `json:"modalContent,omitzero"`
@@ -109,15 +106,6 @@ type Action struct {
 	// SlideOver is whether the modal slides over from the side of the page, rather than opening in its
 	// middle.
 	SlideOver *bool `json:"slideOver,omitzero"`
-	// SlideOverPosition is the side of the page that a slide-over enters from, which defaults to its
-	// end.
-	SlideOverPosition SlideOverPosition `json:"slideOverPosition,omitzero"`
-	// StickyModalFooter is whether the modal's buttons stay in view while its content scrolls, as a
-	// slide-over's do.
-	StickyModalFooter *bool `json:"stickyModalFooter,omitzero"`
-	// StickyModalHeader is whether the modal's heading stays in view while its content scrolls, as a
-	// slide-over's does.
-	StickyModalHeader *bool `json:"stickyModalHeader,omitzero"`
 	// Tooltip is the trigger's tooltip. An icon button shows its label there unless this sets another.
 	Tooltip *string `json:"tooltip,omitzero"`
 	// URL is the page the action opens instead of running on the server.
@@ -144,8 +132,6 @@ type ActionGroup struct {
 	// DropdownPlacement is where the menu opens beside its trigger, which defaults to below it, up to
 	// its end.
 	DropdownPlacement DropdownPlacement `json:"dropdownPlacement,omitzero"`
-	// DropdownWidth is how wide the menu is, which defaults to its longest label.
-	DropdownWidth Width `json:"dropdownWidth,omitzero"`
 	// Group is the actions in the menu, and its sections, in order.
 	Group []ActionItem `json:"group"`
 	// Icon is the trigger's icon, which defaults to an ellipsis on an icon button.
@@ -1507,18 +1493,6 @@ type SelectTable struct {
 	Resource Resource `json:"resource"`
 }
 
-// SlideOverPosition is the side of the page that a slide-over enters from: its start, the left in a
-// left-to-right language, or its end.
-type SlideOverPosition string
-
-// The values of SlideOverPosition.
-const (
-	// The start of the page.
-	SlideOverPositionStart SlideOverPosition = "start"
-	// The end of the page.
-	SlideOverPositionEnd SlideOverPosition = "end"
-)
-
 // Status is how a [Notification] is shown: its color and icon.
 type Status string
 
@@ -1700,8 +1674,6 @@ type Table struct {
 	// MaxSelectableRecords is the most records that a bulk action runs on. The list offers to select
 	// every matching record only when they are no more.
 	MaxSelectableRecords int64 `json:"maxSelectableRecords"`
-	// OpenRecordURLInNewTab is whether a row's URL opens in a new tab.
-	OpenRecordURLInNewTab *bool `json:"openRecordUrlInNewTab,omitzero"`
 	// PaginationPageOptions is the page sizes that the per-page selector offers, the only ones a
 	// request may ask for.
 	PaginationPageOptions []int64 `json:"paginationPageOptions"`

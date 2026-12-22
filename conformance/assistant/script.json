@@ -2,7 +2,6 @@
     "$schema": "./script.schema.json",
     "questions": [
         {
-            "key": "assistant.review",
             "ask": "What waits for a review?",
             "persona": "editor",
             "roles": ["admin", "editor"],
@@ -12,7 +11,7 @@
                         {
                             "tool": "show-screen",
                             "input": {
-                                "title": { "$words": "assistant.review_screen" },
+                                "title": { "$words": "Review desk" },
                                 "parts": [
                                     {
                                         "type": "table",
@@ -29,12 +28,11 @@
                     ]
                 },
                 {
-                    "key": "assistant.review_done"
+                    "say": "Here are the posts in review."
                 }
             ]
         },
         {
-            "key": "assistant.publish_ready",
             "ask": "Publish the ready ones",
             "persona": "editor",
             "roles": ["admin", "editor"],
@@ -72,13 +70,13 @@
                     ]
                 },
                 {
-                    "key": "assistant.publish_ready_done",
+                    "say": "Published the :count posts that were ready.",
+                    "one": "Published the post that was ready.",
                     "count": "{0/count}"
                 }
             ]
         },
         {
-            "key": "assistant.approve_comments",
             "ask": "Approve the pending comments that aren't spam",
             "persona": "moderator",
             "roles": ["admin", "editor", "moderator"],
@@ -110,12 +108,11 @@
                     ]
                 },
                 {
-                    "key": "assistant.approve_comments_done"
+                    "say": "The pending comments are approved."
                 }
             ]
         },
         {
-            "key": "assistant.quarter",
             "ask": "How did publishing go this quarter?",
             "persona": "admin",
             "roles": ["admin", "editor"],
@@ -125,13 +122,13 @@
                         {
                             "tool": "show-screen",
                             "input": {
-                                "title": { "$words": "assistant.quarter_screen" },
+                                "title": { "$words": "Publishing this quarter" },
                                 "parts": [
                                     {
                                         "type": "stats",
                                         "stats": [
                                             {
-                                                "label": { "$words": "assistant.quarter_published" },
+                                                "label": { "$words": "Published" },
                                                 "resource": "posts",
                                                 "filters": {
                                                     "published": true
@@ -144,7 +141,7 @@
                                     },
                                     {
                                         "type": "chart",
-                                        "heading": { "$words": "assistant.quarter_by_section" },
+                                        "heading": { "$words": "Every published post, by section" },
                                         "chart": "bar",
                                         "width": "half",
                                         "resource": "posts",
@@ -156,7 +153,7 @@
                                     },
                                     {
                                         "type": "table",
-                                        "heading": { "$words": "assistant.quarter_latest" },
+                                        "heading": { "$words": "The latest" },
                                         "resource": "posts",
                                         "filters": {
                                             "published": true
@@ -171,12 +168,11 @@
                     ]
                 },
                 {
-                    "key": "assistant.quarter_done"
+                    "say": "Here is this quarter's count, and every published post by section."
                 }
             ]
         },
         {
-            "key": "assistant.excerpt",
             "ask": "Tighten the excerpt",
             "persona": "editor",
             "roles": ["admin", "editor", "author", "contributor"],
@@ -196,11 +192,10 @@
                         }
                     ]
                 },
-                { "key": "assistant.excerpt_done" }
+                { "say": "A tighter excerpt waits beside the field, for you to accept or dismiss." }
             ]
         },
         {
-            "key": "assistant.delete_spam",
             "ask": "Delete the spam comments",
             "persona": "viewer",
             "roles": ["admin", "editor", "moderator", "viewer"],
@@ -221,12 +216,11 @@
                     ]
                 },
                 {
-                    "key": "assistant.delete_spam_done"
+                    "say": "The spam comments are deleted."
                 }
             ]
         },
         {
-            "key": "assistant.clear_queue",
             "ask": "Clear the comment queue",
             "persona": "moderator",
             "roles": ["moderator"],
@@ -252,21 +246,21 @@
                     ]
                 },
                 {
-                    "key": "assistant.clear_queue_done"
+                    "say": "The queue is clear: the pending comments are approved, and the spam is in the trash."
                 }
             ]
         }
     ],
-    "otherwise": "assistant.otherwise",
-    "otherwiseNone": "assistant.otherwise_none",
+    "otherwise": "This assistant runs a script, not a model, so it knows a few questions alone:\n\n:questions",
+    "otherwiseNone": "This assistant runs a script, not a model, and none of its questions is one that you may ask.",
     "failed": {
-        "default": "assistant.failed",
-        "forbidden": "assistant.failed_forbidden",
-        "not_found": "assistant.failed_not_found",
-        "stale": "assistant.failed_stale",
-        "invalid": "assistant.failed_invalid",
-        "rate_limited": "assistant.failed_rate_limited"
+        "default": "I couldn't do that.",
+        "forbidden": "I couldn't do that: you may not.",
+        "not_found": "I couldn't do that: the record is gone, or you may not read it.",
+        "stale": "I couldn't do that: the record changed meanwhile. Ask again.",
+        "invalid": "I couldn't do that: what it takes isn't valid.",
+        "rate_limited": "I couldn't do that now: too many tries. Ask again in a moment."
     },
-    "declined": "assistant.declined",
-    "declinedSome": "assistant.declined_some"
+    "declined": "Nothing ran, since you declined it.",
+    "declinedSome": "I ran what you approved, and nothing that you declined."
 }

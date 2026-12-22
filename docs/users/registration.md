@@ -87,14 +87,6 @@ Your [access rule](index.md#panel-access) must let the user in. If it asks for a
 
 Each panel takes two attempts a minute from one network, and two for one login. A form with mistakes counts as an attempt too.
 
-## Changing the address
-
-The page is at `/register` under the panel. You may rename that part using :rust[`registration_route_slug`]:go[`RegistrationRouteSlug`]. Here colleagues sign up at `/admin/join`:
-
-::include[../../rust/examples/shop/docs/users-and-access/src/registration.rs#users-and-access/registration/registration-route-slug]{meta='title="src/admin/mod.rs"'}
-
-::include[../../go/examples/shop/docs/users-and-access/registration/slug/panel.go#users-and-access/registration/registration-route-slug]{meta='title="admin/panel.go"'}
-
 ## Email verification
 
 Anyone can type an address that isn't theirs. Use :rust[`email_verification`]:go[`EmailVerification`] to keep a user out of the panel until they open a link sent to them:
@@ -162,7 +154,6 @@ These are the methods of the panel:
 | Option | Rust | Go | Does |
 |---|---|---|---|
 | Registration page | `registration` | `Registration` | Let people create an account. |
-| Address | `registration_route_slug` | `RegistrationRouteSlug` | Rename the last part of the address. |
 | Email verification | `email_verification` | `EmailVerification` | Ask for a verified email address. |
 
 The page and the link use these:

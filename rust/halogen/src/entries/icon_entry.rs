@@ -4,7 +4,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::{EntryBase, EntrySpec, entry, entry_component, form_entry};
-use crate::i18n::{CatalogLabels, Label};
+use crate::i18n::{KeyLabels, Label};
 use crate::model_column::{Boolean, MappedValue, ModelColumn};
 use crate::schema::{self, Color, Icon, IconSize, ValueColor, ValueIcon, ValueLabel};
 
@@ -31,7 +31,7 @@ pub struct IconEntry<M, V> {
 struct IconEntrySpec {
     entry: EntryBase,
     builtin: schema::IconEntry,
-    labels: CatalogLabels<Value>,
+    labels: KeyLabels<Value>,
 }
 
 impl<M, V> std::fmt::Debug for IconEntry<M, V> {
@@ -47,7 +47,7 @@ impl<M, V> IconEntry<M, V> {
             spec: IconEntrySpec {
                 entry: EntryBase::new(column.name()),
                 builtin: schema::IconEntry::default(),
-                labels: CatalogLabels::default(),
+                labels: KeyLabels::default(),
             },
             model: PhantomData,
         }
@@ -131,9 +131,8 @@ impl<M, V> IconEntry<M, V> {
     }
 
     /// Names each value's icon, as in `Status::options()`: the label shows beside the icon, or on
-    /// hover and focus of it with [`icon_only`](Self::icon_only), and assistive technology reads it.
-    /// A catalog's key reads in the request's locale. A later label for the same value replaces the
-    /// earlier one.
+    /// hover and focus of it with [`icon_only`](Self::icon_only), and assistive technology reads
+    /// it. A later label for the same value replaces the earlier one.
     ///
     /// # Panics
     ///

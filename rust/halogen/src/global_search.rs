@@ -34,7 +34,7 @@
 //! Each record found is a result only when the policy lets the user `view` or `update` it, and it
 //! carries its title, the details the resource returns, its URL and its URL actions, never the record
 //! itself. The results of a resource come as a group under its navigation label, as its sidebar item
-//! names it, and each detail's label is words or a key of a [`Catalog`](crate::i18n::Catalog), worded
+//! names it, and each detail's label is, worded
 //! in the request's locale.
 //!
 //! The optional hooks of the resource's [`ResourceHooks`](crate::ResourceHooks):
@@ -43,7 +43,7 @@
 //! |---|---|
 //! | `fn modify_global_search_query(query: Builder<Post>, search: &str) -> Builder<Post>` | The query as it is, after the scope and the terms, which the highest key orders last |
 //! | `fn global_search_result_title(record: &Post) -> String` | The record's title, as its pages show it |
-//! | `fn global_search_result_details(record: &Post) -> Vec<(Label, String)>` | None, each label words or a catalog's key |
+//! | `fn global_search_result_details(record: &Post) -> Vec<(Label, String)>` | None, each label |
 //! | `fn global_search_result_url(record: &Post) -> Option<String>` | The View page when the policy has a `view` that allows it, else the Edit page |
 //! | `fn global_search_result_actions() -> Vec<UrlAction<Post>>` | None |
 //!
@@ -114,7 +114,7 @@ pub trait GlobalSearchProvider<U>: Send + Sync + 'static {
     /// group names on the wire.
     fn id(&self) -> &'static str;
 
-    /// What the palette heads the provider's group with, words or a catalog's key, worded in the
+    /// What the palette heads the provider's group with, worded in the
     /// request's locale.
     fn label(&self) -> Label;
 

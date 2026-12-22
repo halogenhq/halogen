@@ -74,7 +74,7 @@ func (p *panel) passkeyLoginRoutes(guest *routing.Router) {
 	if !p.account.passkeyLogin {
 		return
 	}
-	path := "/" + p.loginSlug() + "/passkey"
+	path := "/login/passkey"
 	// The login page asks for options as it opens, for the login field's autofill, so a network's visitors share one
 	// a second.
 	guest.Get(path, p.passkeyLoginOptions).Name("login.passkey").

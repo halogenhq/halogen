@@ -1286,8 +1286,8 @@ impl Field {
         self.max_items_for_processing
     }
 
-    pub(crate) fn set_max_items_for_processing(&mut self, items: Option<usize>) {
-        self.max_items_for_processing = items;
+    pub(crate) fn set_max_items_for_processing(&mut self, items: usize) {
+        self.max_items_for_processing = Some(items);
     }
 
     pub(crate) fn state_hook(&self) -> Option<&StateHook> {

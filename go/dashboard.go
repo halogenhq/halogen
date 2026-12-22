@@ -50,7 +50,7 @@ type dashboard struct {
 	slug            string
 	title           string
 	navigationLabel string
-	// The catalog's labels of the title and the navigation label.
+	// The labels of the title and the navigation label.
 	titleKey, navigationLabelKey *i18n.Label
 	navigationIcon               schema.Icon
 	navigationGroup              i18n.Label
@@ -87,8 +87,7 @@ func (Typed[U]) NewDashboard[F any](slug string) *Dashboard[U, F] {
 	return &Dashboard[U, F]{pageMemberOf(engine), engine}
 }
 
-// Title sets the dashboard's title, which its page and its sidebar item
-// show: words, or a catalog's label, which reads in the request's locale.
+// Title sets the dashboard's title, which its page and its sidebar item show.
 // The home dashboard's defaults to the catalog's Dashboard.
 func (d *Dashboard[U, F]) Title[T i18n.Words](title T) *Dashboard[U, F] {
 	d.engine.title, d.engine.titleKey = messages.WordsOf(title)
@@ -97,7 +96,7 @@ func (d *Dashboard[U, F]) Title[T i18n.Words](title T) *Dashboard[U, F] {
 }
 
 // NavigationLabel sets the text of the dashboard's sidebar item, its title
-// unless set: words, or a catalog's label.
+// unless set.
 func (d *Dashboard[U, F]) NavigationLabel[T i18n.Words](label T) *Dashboard[U, F] {
 	d.engine.navigationLabel, d.engine.navigationLabelKey = messages.WordsOf(label)
 
@@ -112,7 +111,7 @@ func (d *Dashboard[U, F]) NavigationIcon(icon schema.Icon) *Dashboard[U, F] {
 }
 
 // NavigationGroup places the dashboard's sidebar item in the group labeled
-// group: words, or a catalog's label.
+// group.
 func (d *Dashboard[U, F]) NavigationGroup[T i18n.Words](group T) *Dashboard[U, F] {
 	d.engine.navigationGroup = i18n.LabelOf(group)
 

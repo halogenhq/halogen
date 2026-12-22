@@ -32,14 +32,10 @@ type Builder struct {
 
 	blockProps func(ctx context.Context) (map[string]any, error)
 
-	blocks             []*BuilderBlock
-	blockPickerColumns *schema.Responsive[int]
-	blockPickerWidth   schema.Width
-	searchable         bool
-	blockIcons         bool
-	withoutNumbers     bool
-	withoutTrunc       bool
-	blockPreviews      bool
+	blocks        []*BuilderBlock
+	searchable    bool
+	blockIcons    bool
+	blockPreviews bool
 }
 
 // NewBuilder returns a builder of the blocks of field, a pointer to a field
@@ -51,7 +47,7 @@ type Builder struct {
 //		return []form.Component{form.NewTextInput(&h.Content).Required()}
 //	}))
 func NewBuilder[V any](field *V) *Builder {
-	b := &Builder{list: list{listCounts: listCounts{processing: new(maxItemsForProcessing)}}}
+	b := &Builder{list: list{listCounts: listCounts{processing: maxItemsForProcessing}}}
 	b.field = newField(b, field)
 
 	return b
@@ -83,32 +79,16 @@ func (b *Builder) MaxItems(count int) *Builder {
 // MaxItemsForProcessing reads at most count blocks, 500 unless set: a save
 // with more fails with a 413 before any block is read.
 func (b *Builder) MaxItemsForProcessing(count int) *Builder {
-	b.processing = new(count)
+	b.processing = count
 
 	return b
 }
 
-// WithoutMaxItemsForProcessing reads every block that a save sends.
-func (b *Builder) WithoutMaxItemsForProcessing() *Builder {
-	b.processing = nil
-
-	return b
-}
-
-// AddActionLabel sets the label of the button that adds a block: words, or
-// a catalog's label.
+// AddActionLabel sets the label of the button that adds a block.
 func (b *Builder) AddActionLabel[T i18n.Words](label T) *Builder {
 	var key *i18n.Label
 	b.addActionLabel, key = messages.WordsOf(label)
 	b.set("addActionLabel", key)
-
-	return b
-}
-
-// AddActionAlignment sets where the button that adds a block sits under the
-// list.
-func (b *Builder) AddActionAlignment(alignment schema.Alignment) *Builder {
-	b.addActionAlignment = alignment
 
 	return b
 }
@@ -178,22 +158,6 @@ func (b *Builder) Collapsed() *Builder {
 	return b
 }
 
-// BlockPickerColumns lays the picker of the types of block out in as many of
-// columns as it fits, one unless set.
-func (b *Builder) BlockPickerColumns(columns int) *Builder {
-	b.blockPickerColumns = new(grid.Columns(columns))
-
-	return b
-}
-
-// BlockPickerWidth sets how wide the picker of the types of block is at
-// most.
-func (b *Builder) BlockPickerWidth(width schema.Width) *Builder {
-	b.blockPickerWidth = width
-
-	return b
-}
-
 // Searchable lets the user filter the picker's types of block by label as
 // they type.
 func (b *Builder) Searchable() *Builder {
@@ -206,21 +170,6 @@ func (b *Builder) Searchable() *Builder {
 // picker shows anyway.
 func (b *Builder) BlockIcons() *Builder {
 	b.blockIcons = true
-
-	return b
-}
-
-// WithoutBlockNumbers leaves each block's position out of its heading.
-func (b *Builder) WithoutBlockNumbers() *Builder {
-	b.withoutNumbers = true
-
-	return b
-}
-
-// WithoutBlockLabelTruncation lets a long heading of a block wrap rather
-// than cut it to one line.
-func (b *Builder) WithoutBlockLabelTruncation() *Builder {
-	b.withoutTrunc = true
 
 	return b
 }
@@ -305,12 +254,9 @@ func (b *Builder) bind(probe *bind.Probe) (schema.Component, []bind.Input, error
 		return map[string]any{"blocks": shown}, nil
 	}
 	builder := &schema.Builder{
-		FieldBase:          resolved.base,
-		Blocks:             blocks,
-		AddActionLabel:     optional.Of(b.addActionLabel),
-		AddActionAlignment: b.addActionAlignment,
-		BlockPickerColumns: b.blockPickerColumns,
-		BlockPickerWidth:   b.blockPickerWidth,
+		FieldBase:      resolved.base,
+		Blocks:         blocks,
+		AddActionLabel: optional.Of(b.addActionLabel),
 	}
 	b.flags(&listFlags{
 		addBetween: &builder.AddBetween, withoutAdding: &builder.WithoutAdding, withoutDeleting: &builder.WithoutDeleting,
@@ -320,7 +266,6 @@ func (b *Builder) bind(probe *bind.Probe) (schema.Component, []bind.Input, error
 	})
 	setFlags(map[**bool]bool{
 		&builder.Searchable: b.searchable, &builder.BlockIcons: b.blockIcons, &builder.BlockPreviews: b.blockPreviews,
-		&builder.WithoutBlockNumbers: b.withoutNumbers, &builder.WithoutBlockLabelTruncation: b.withoutTrunc,
 	})
 	builder.MinItems, builder.MaxItems = b.minItems, b.maxItems
 	input := resolved.input
@@ -328,7 +273,7 @@ func (b *Builder) bind(probe *bind.Probe) (schema.Component, []bind.Input, error
 	for _, kind := range kinds {
 		all = append(all, kind.Inputs...)
 	}
-	input.Items = &bind.Items{Kinds: kinds, Blocks: true, MaxItemsForProcessing: b.processing}
+	input.Items = &bind.Items{Kinds: kinds, Blocks: true, MaxItemsForProcessing: new(b.processing)}
 	input.Wire = reflect.TypeFor[[]any]()
 	input.Dehydrate = dehydrateItems(column.Type, element, func(bound bind.Item, into reflect.Value) error {
 		into.FieldByIndex(typeField.Index).SetString(bound.Kind.Block)
@@ -395,8 +340,7 @@ func NewBuilderBlock[B any](name string, build func(block *B) []Component) *Buil
 	return &BuilderBlock{name: name, items: newItemForm(build)}
 }
 
-// Label names the block label in the picker and on its blocks: words, or a
-// catalog's label, which reads in the request's locale.
+// Label names the block label in the picker and on its blocks.
 func (b *BuilderBlock) Label[T i18n.Words](label T) *BuilderBlock {
 	b.label, b.labelKey = messages.WordsOf(label)
 
@@ -411,9 +355,8 @@ func (b *BuilderBlock) Icon(icon schema.Icon) *BuilderBlock {
 	return b
 }
 
-// Group offers the block under the heading group, words or a catalog's
-// label, in the picker, after the blocks of no group, with the other blocks
-// of that group.
+// Group offers the block under the heading group, in the picker, after the
+// blocks of no group, with the other blocks of that group.
 func (b *BuilderBlock) Group[T i18n.Words](group T) *BuilderBlock {
 	b.group, b.groupKey = messages.WordsOf(group)
 

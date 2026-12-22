@@ -40,8 +40,7 @@ func NewImageColumn[V any](field *V) *ImageColumn {
 	return c
 }
 
-// Alt sets the text alternative of each image, such as "Cover": words, or a
-// catalog's label, which reads in the request's locale.
+// Alt sets the text alternative of each image, such as "Cover".
 func (c *ImageColumn) Alt[T i18n.Words](alt T) *ImageColumn {
 	words, key := messages.WordsOf(alt)
 	c.builtin.Alt = &words

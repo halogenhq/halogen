@@ -157,7 +157,7 @@ struct PanelDelivery<U> {
 impl<U: PanelUser> Deliver for PanelDelivery<U> {
     fn deliver(&self, user: NotifiableKey, delivery: DiscussionDelivery) -> BoxFuture<'static, ()> {
         let (panel, store) = (self.panel.clone(), Arc::clone(&self.store));
-        Box::pin(self.panel.translating(async move {
+        Box::pin(async move {
             let Some((_, notification)) = reached(&panel, store.as_ref(), &user, &delivery).await? else {
                 return Ok(());
             };
@@ -166,12 +166,12 @@ impl<U: PanelUser> Deliver for PanelDelivery<U> {
                 SendDiscussionEmail { user, delivery }.dispatch().await?;
             }
             Ok(())
-        }))
+        })
     }
 
     fn mail(&self, user: NotifiableKey, delivery: DiscussionDelivery) -> BoxFuture<'static, ()> {
         let (panel, store) = (self.panel.clone(), Arc::clone(&self.store));
-        Box::pin(self.panel.translating(async move {
+        Box::pin(async move {
             let Some(address) = mailed(&panel, delivery.reason).map(|mail| Arc::clone(&mail.address)) else {
                 return Ok(());
             };
@@ -182,7 +182,7 @@ impl<U: PanelUser> Deliver for PanelDelivery<U> {
                 .send(email(&notification))
                 .await?;
             Ok(())
-        }))
+        })
     }
 }
 

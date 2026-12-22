@@ -182,6 +182,32 @@ async fn an_editor_renames_an_image_from_its_edit_page(app: Application) -> lara
     Ok(())
 }
 
+/// Two editors give two images one name at once: one of them learns that it's taken, and both images stay.
+#[laravel::test]
+async fn two_renames_to_one_name_keep_both_images(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let local = fill_the_folder().await?;
+    let editor = staff(Role::Editor).await?;
+    let rename = |image: &'static str| {
+        app.halogen()
+            .tenant(&forge)
+            .update::<MediaResource>(image, FormData::new().set(MediaFile::name, "cover.jpg".to_owned()))
+            .acting_as_past_challenge(&editor)
+            .into_future()
+    };
+
+    let (room, stage) = task::join!(rename("hanoi-room.jpg"), rename("saigon-stage.jpg"));
+    let (kept, content, refused) = if room.status().is_redirection() {
+        ("posts/saigon-stage.jpg", (ROOM, STAGE), stage)
+    } else {
+        ("posts/hanoi-room.jpg", (STAGE, ROOM), room)
+    };
+    refused.assert_invalid(&["name"]);
+    local.assert_contents("posts/cover.jpg", content.0).await;
+    local.assert_contents(kept, content.1).await;
+    Ok(())
+}
+
 #[laravel::test]
 async fn the_activity_page_lists_a_rename_with_no_link_since_an_image_has_no_page(
     app: Application,

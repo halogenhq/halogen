@@ -64,8 +64,7 @@ func (r *Radio) Boolean() *Radio {
 	return r
 }
 
-// Descriptions shows a line under the labels of the options of their
-// values: words, or a catalog's label, which reads in the request's locale.
+// Descriptions shows a line under the labels of the options of their values.
 func (r *Radio) Descriptions[T i18n.Words](given map[string]T) *Radio {
 	r.descriptions = optionTextsOf("descriptions", given)
 

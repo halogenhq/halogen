@@ -7,9 +7,9 @@ use laravel::rate_limit;
 use laravel::session::Session;
 use laravel::validation::InvalidInput;
 
+use crate::auth::confirmation;
 use crate::auth::multi_factor_authentication::{self as mfa, PasskeyManagement};
 use crate::auth::timebox::Timebox;
-use crate::auth::{AuthSlugs, confirmation};
 use crate::events::{Lockout, LoggedIn, LoginFailed, LoginFailure, dispatch_security};
 use crate::http::handlers::auth::{TURN_SECONDS, throttled};
 use crate::http::handlers::dashboard;
@@ -18,26 +18,23 @@ use crate::{Panel, PanelId, PanelUser};
 
 const FIELD: &str = "credential";
 
+const PATH: &str = "/login/passkey";
+
 // An assertion names its passkey, not a login.
 const LOGIN: &str = "passkey";
 
 pub(crate) const ENDPOINTS_PATH: &str = "/.well-known/passkey-endpoints";
 
 // The login page asks for options as it opens, for the login field's autofill, so a network's visitors share one a second.
-pub(crate) fn routes<U: PanelUser, I: PanelId>(route: &mut Router, slugs: &AuthSlugs) {
-    let path = path(slugs);
+pub(crate) fn routes<U: PanelUser, I: PanelId>(route: &mut Router) {
     route
-        .get(&path, create::<U, I>)
+        .get(PATH, create::<U, I>)
         .middleware(Throttle::per_minute(60).bucket("halogen.passkey-login"));
-    route.post(&path, store::<U, I>);
+    route.post(PATH, store::<U, I>);
 }
 
 pub(crate) fn url<U: PanelUser>(panel: &AnyPanel<U>) -> String {
-    panel.root_url(&path(&panel.auth.slugs))
-}
-
-fn path(slugs: &AuthSlugs) -> String {
-    format!("/{}/passkey", slugs.login)
+    panel.root_url(PATH)
 }
 
 #[laravel::input]

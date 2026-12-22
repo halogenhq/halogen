@@ -37,7 +37,23 @@ Each message has a key. The [list of messages](../shared/catalog-and-icons.md) s
 
 A message that contains a number has one form for each case of the language. English and Spanish have `one` and `other`. Other languages may have more.
 
-If a message is missing, the user sees it in English. If a key doesn't exist, the application doesn't start, so a typing mistake never goes unnoticed. It also doesn't start if the panel's own language has no messages at all.
+If you'd rather translate the whole panel in one file, use the [`halogen:lang`](../reference/commands.md#halogenlang) command. It adds all of Halogen's messages to a file in your `lang` directory, with an empty translation for each:
+
+```sh
+laravel halogen:lang es
+```
+
+There the key is the English text, as in every language file of Laravel. Messages that you translated already stay as they are. What you pass to :rust[`translations`]:go[`Translations`] comes first when both have a message.
+
+If a message is missing, the user sees it in English. If a key doesn't exist, the application doesn't start, so a typing mistake never goes unnoticed.
+
+:::rust
+The application also doesn't start if a language of the panel has no messages at all.
+:::
+
+:::go
+If a language of the panel has no messages at all, `halogen:doctor` tells you.
+:::
 
 ### Languages written from right to left
 
@@ -73,7 +89,7 @@ If your team speaks more than one language, list them using :rust[`locales`]:go[
 
 ::include[../../go/examples/shop/docs/panels/languages/choice/panel.go#panels/languages/7]{meta='title="admin/panel.go"'}
 
-The choice appears when you list at least two. Each needs messages, and the panel's own language must be one of them. A user may switch at any time without losing what they typed.
+The choice appears when you list at least two. The panel's own language must be one of them. A user may switch at any time without losing what they typed.
 
 The browser remembers the choice in a cookie. To keep it with the user instead, so that it follows them to another computer, save it in :rust[`on_locale_changed`]:go[`OnLocaleChanged`] as this example does.
 
@@ -99,59 +115,82 @@ A notification often goes to someone other than the person who caused it. You ma
 
 If a user has no language, the message is in the language of the person who caused it.
 
-## Translating your own texts [#label-your-own-fields-from-a-catalog]
+:::rust
+If you implement `Receives<Database>` for your user model yourself, you may give it a `preferred_locale` method instead.
+:::
 
-Your panel also has texts that you wrote, such as the label of a column. You may keep their translations in a catalog, which has a name for each text:
+:::go
+If your user model has a `PreferredLocale` method, as Laravel reads it for a mail, you may leave the option out.
+:::
+
+## Translating your own texts
+
+Your panel also has texts that you wrote, such as the label of a column. Write them in English, as in the rest of your panel:
 
 ::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/9]{meta='title="src/admin/resources/products.rs"'}
 
-::include[../../go/examples/shop/docs/panels/languages/catalog/products.go#panels/languages/9]{meta='title="admin/products.go"'}
+::include[../../go/examples/shop/docs/panels/languages/texts/products.go#panels/languages/9]{meta='title="admin/products.go"'}
 
-:::go
-`NewCatalog` lists the names, and `Messages` adds the texts of one language. `Label` then gives a text to Halogen.
+Their translations live in Laravel's own language files, one JSON file for each language in the `lang` directory. The key is the English text:
+
+```json {title="lang/es.json"}
+{
+    "In stock": "En existencias",
+    "SKU :code": "Referencia :code",
+    ":count units left": {
+        "one": "Queda :count unidad",
+        "other": "Quedan :count unidades"
+    }
+}
+```
+
+That's all. Halogen looks up every label, heading, description and button that you give it, and shows the translation to a user who reads the panel in Spanish. A text without a translation appears in English.
+
+The panel speaks the languages that you name with :rust[`locale`, `locales` or `translations`]:go[`Locale`, `Locales` or `Translations`]. A file in `lang` doesn't add a language to the panel by itself.
+
+:::rust
+Laravel finds the `lang` directory at the root of your application.
 :::
 
-You use a name from the catalog wherever Halogen takes a text. The page then shows it in the user's language. :rust[A misspelt name doesn't compile.]:go[Use the constants, so that a misspelt name doesn't compile.]
+:::go
+Pass the files to your application as `Translations` in `laravel.Options`, as [Laravel's guide](https://laravel.com/go/docs/0.x/localization) shows.
+:::
 
-Register the catalog on the panel using :rust[`catalog`]:go[`Catalog`], so that Halogen can check it:
+The name of a model works the same way. Halogen makes "Products" out of "Product", and each of them has a translation of its own in the file.
 
-::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/11]{meta='title="src/admin/mod.rs"'}
+### Finding what is missing
 
-::include[../../go/examples/shop/docs/panels/languages/catalog/panel.go#panels/languages/11]{meta='title="admin/panel.go"'}
-
-Your catalog needs English and every language of the panel. If a language or one of its texts is missing, the application doesn't start.
-
-If you translate the name of a model, also translate its plural with :rust[`plural_model_label`]:go[`PluralModelLabel`] and its menu item with :rust[`navigation_label`]:go[`NavigationLabel`]. Halogen can only form a plural in English.
+The [`halogen:doctor`](../reference/commands.md#halogendoctor) command lists every text that a language of your panel leaves in English. Run it before you deploy, and add what it finds to the file.
 
 ### Filling in a value
 
-A text may contain a value or a number. You give them together with the name, using :rust[`Label::with`]:go[`LabelWith`] and :rust[`Label::count`]:go[`LabelCount`]:
+A text may contain a value or a number. You give them together with the text, using :rust[`Label::with`]:go[`LabelWith`] and :rust[`Label::count`]:go[`LabelCount`]. For a number, write the singular and the plural:
 
-::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/catalog-label-with]{meta='title="src/admin/texts.rs"'}
+::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/label-with]{meta='title="src/admin/texts.rs"'}
 
-::include[../../go/examples/shop/docs/panels/languages/catalog/placeholders.go#panels/languages/catalog-label-with]{meta='title="admin/texts.go"'}
+::include[../../go/examples/shop/docs/panels/languages/texts/labels.go#panels/languages/label-with]{meta='title="admin/texts.go"'}
+
+In the file, the plural is the key, and its value has one form for each case of the language.
 
 ### Reading a text in your code
 
-The labels above are translated when the page is shown. If you need the text itself, such as for a notification or a file, use :rust[`message`]:go[`Message`]. For a text with a number, use :rust[`message_count`]:go[`MessageCount`]:
+The labels above are translated when the page is shown. If you need the text itself, such as for a notification or a file, use Laravel's :rust[`lang::get!` and `lang::choice!`]:go[`lang.Get` and `lang.Choice`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/10]{meta='title="src/admin/widgets/low_stock.rs"'}
 
-::include[../../go/examples/shop/docs/panels/languages/catalog/low_stock.go#panels/languages/10]{meta='title="admin/widgets/low_stock.go"'}
+::include[../../go/examples/shop/docs/panels/languages/texts/low_stock.go#panels/languages/10]{meta='title="admin/widgets/low_stock.go"'}
 
-And for one with a value, use :rust[`message_with`]:go[`MessageWith`]:
-
-::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/catalog-message-with]{meta='title="src/admin/texts.rs"'}
-
-::include[../../go/examples/shop/docs/panels/languages/catalog/placeholders.go#panels/languages/catalog-message-with]{meta='title="admin/texts.go"'}
+Within a panel, Laravel uses the panel's language too. This also applies to a mail that you send from an action, and to a job that you dispatch from one.
 
 ### Changing the texts of a plugin [#translate-a-plugins-catalog]
 
-A plugin may have a catalog of its own, which often only has English. Users see the English text where a language is missing. You may add a language or change its wording using :rust[`catalog_translations`]:go[`CatalogTranslations`]:
+A plugin brings language files of its own, which often cover only a few languages. To add a language or change its wording, write the English text and your translation in your own file. Your file always comes first:
 
-::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/catalog-translations]{meta='title="src/admin/mod.rs"'}
-
-::include[../../go/examples/shop/docs/panels/languages/translations/panel.go#panels/languages/catalog-translations]{meta='title="admin/panel.go"'}
+```json {title="lang/vi.json"}
+{
+    "Reorder at": "Nhập thêm khi còn"
+}
+```
 
 ## Naming the languages of your content
 
@@ -235,7 +274,6 @@ These methods belong to the panel:
 | Messages | `translations` | `Translations` | Add a language or change its messages. |
 | Choice | `locales`, `on_locale_changed` | `Locales`, `OnLocaleChanged` | Offer languages in the user menu and save the choice. |
 | Notifications | `preferred_locale_with` | `PreferredLocaleFunc` | Choose the language of the person who receives one. |
-| Catalog | `catalog`, `catalog_translations` | `Catalog`, `CatalogTranslations` | Register your texts, and change those of a plugin. |
 | Content | `content_locale`, `translation_driver` | `ContentLocale`, `TranslationDriver` | Name the languages of your records and where they are stored. |
 | Time zone | `timezone`, `timezone_with` | `Timezone`, `TimezoneFunc` | Set the zone for everyone or for each user. |
 | Number format | `formatting_locale`, `formatting_locale_with` | `FormattingLocale`, `FormattingLocaleFunc` | Set the format for everyone or for each user. |
@@ -244,7 +282,6 @@ These are for your own code:
 
 | Option | Rust | Go | Does |
 |---|---|---|---|
-| A catalog | `#[derive(Catalog)]` | `NewCatalog`, `Messages` | Declare your texts and their translations. |
-| Labels | the catalog's names, `Label::with`, `Label::count` | `Label`, `LabelWith`, `LabelCount` | Give Halogen a text to translate. |
-| Texts | `message`, `message_with`, `message_count` | `Message`, `MessageWith`, `MessageCount` | Translate a text at once. |
+| Labels | `Label::with`, `Label::count` | `LabelWith`, `LabelCount` | Give Halogen a text with a value or a number. |
+| Texts | `lang::get!`, `lang::choice!` | `lang.Get`, `lang.Choice` | Translate a text at once. |
 | Current values | `locale`, `timezone`, `formatting_locale`, `chosen_locale` | `Locale`, `Timezone`, `FormattingLocale`, `ChosenLocale` | Read what applies to the request. |

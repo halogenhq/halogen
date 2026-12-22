@@ -201,7 +201,7 @@ pub struct ActionChange {
 }
 
 impl ActionChange {
-    /// The change of `name`, labelled `label`, words or a catalog's key, from `old` to `new`.
+    /// The change of `name`, labelled `label`, from `old` to `new`.
     pub fn new(name: impl Into<String>, label: impl Into<Label>, old: impl Into<Value>, new: impl Into<Value>) -> Self {
         Self {
             name: name.into(),

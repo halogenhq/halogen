@@ -53,16 +53,15 @@ type contentLocale struct {
 	labelKey *i18n.Label
 }
 
-// ContentLocale adds locale, a BCP 47 tag such as vi, to the content
-// locales that a translatable field keeps a value in, after those that came
-// before it, labelled for the switcher at the top of the form with words or
-// a catalog's label, which reads in the reader's language: an editor may
-// write Vietnamese in an English panel. The first is the one whose value an
+// ContentLocale adds locale, a BCP 47 tag such as vi, to the content locales
+// that a translatable field keeps a value in, after those that came before it,
+// labelled for the switcher at the top of the form with: an editor may write
+// Vietnamese in an English panel. The first is the one whose value an
 // expression reads, and the one that a required field needs unless it names
 // others. A form starts in the reader's own locale when the panel lists it,
 // else in the first:
 //
-//	panel.ContentLocale("en", "English").ContentLocale("vi", forge.Label(Vietnamese))
+//	panel.ContentLocale("en", "English").ContentLocale("vi", "Vietnamese")
 //
 // The panel fails to boot when a locale isn't a BCP 47 tag, is named twice
 // or has no label, and when a form has a translatable field and the panel
@@ -155,7 +154,7 @@ func (p *panel) translationProblems(booted map[*resource]bool) []error {
 		if slices.ContainsFunc(locales[:i], func(other contentLocale) bool { return strings.EqualFold(other.code, locale.code) }) {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel names the content locale %s twice: name each once", p.id, locale.code))
 		}
-		if locale.labelKey == nil && strings.TrimSpace(locale.label) == "" {
+		if strings.TrimSpace(locale.label) == "" {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's content locale %s has no label: name it, as ContentLocale(%q, \"English\")", p.id, locale.code, locale.code))
 		}
 	}

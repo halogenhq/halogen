@@ -13,7 +13,6 @@ import (
 
 // The values are hidden, so they stay out of the logs, and the jobs that the request dispatches inherit them.
 const (
-	localeKey           = "halogen.locale"
 	timezoneKey         = "halogen.timezone"
 	formattingLocaleKey = "halogen.formatting_locale"
 )
@@ -32,16 +31,11 @@ func ChosenLocale(r *web.Request) string {
 	return r.CookieValue(localize.Cookie)
 }
 
-// WithLocale returns a copy of ctx whose locale is tag.
-func WithLocale(ctx context.Context, tag string) context.Context {
-	return log.WithHidden(ctx, localeKey, tag)
-}
-
-// Locale returns the locale of ctx, such as a panel request's, whose
-// messages its pages show: the one that the panel's Locale or LocaleFunc
-// chose, or else en, as in a console command.
+// Locale returns the language of ctx, such as a panel request's, as the BCP 47
+// tag that Intl reads, such as vi or pt-BR: the one that the panel or
+// lang.WithLocale chose, or else APP_LOCALE. It is en outside an application.
 func Locale(ctx context.Context) string {
-	if tag, ok := log.Hidden[string](ctx, localeKey); ok && tag != "" {
+	if tag, ok := localize.Locale(ctx); ok {
 		return tag
 	}
 

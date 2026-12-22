@@ -5,7 +5,6 @@ package admin
 import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 )
@@ -88,27 +87,14 @@ func NumberedAddressesForm(c *models.Customer) *form.Form {
 	)
 }
 
-// LongStreetsForm heads each address with its whole street.
-func LongStreetsForm(c *models.Customer) *form.Form {
-	return form.New(
-		//#region forms/repeater/13
-		form.NewRepeater(&c.Addresses).
-			Schema(addressFields).
-			ItemLabel(func(a *models.Address) *string { return &a.Street }).
-			WithoutItemLabelTruncation(),
-		//#endregion forms/repeater/13
-	)
-}
-
-// AddAddressForm names what the button adds, and centers it.
+// AddAddressForm names what the button adds.
 func AddAddressForm(c *models.Customer) *form.Form {
 	return form.New(
 		//#region forms/repeater/14
 		form.NewRepeater(&c.Addresses).
 			Schema(addressFields).
 			ItemLabel(func(a *models.Address) *string { return &a.Label }).
-			AddActionLabel("Add address").
-			AddActionAlignment(schema.AlignmentCenter),
+			AddActionLabel("Add address"),
 		//#endregion forms/repeater/14
 	)
 }

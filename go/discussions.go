@@ -380,7 +380,7 @@ type DiscussionEmail struct {
 }
 
 // Build returns the email.
-func (e DiscussionEmail) Build() mail.Message {
+func (e DiscussionEmail) Build(context.Context) mail.Message {
 	return mail.Message{Subject: e.Title, View: e.view, Data: e}
 }
 

@@ -24,7 +24,6 @@ type presentation struct {
 	columnBorders          bool
 	withoutStackedOnMobile bool
 	recordClick            schema.RecordClick
-	openInNewTab           bool
 	expansion              *entries.Infolist
 	expandSingle           bool
 	selectable             bool
@@ -54,8 +53,7 @@ func (t *Table) ResponsiveContentGrid(columns schema.Responsive[int]) *Table {
 	return t
 }
 
-// Heading sets the heading above the table: words, or a catalog's label,
-// which reads in the request's locale.
+// Heading sets the heading above the table.
 func (t *Table) Heading[T i18n.Words](heading T) *Table {
 	var key *i18n.Label
 	t.heading, key = messages.WordsOf(heading)
@@ -64,8 +62,7 @@ func (t *Table) Heading[T i18n.Words](heading T) *Table {
 	return t
 }
 
-// Description sets the text under the table's Heading: words, or a
-// catalog's label.
+// Description sets the text under the table's Heading.
 func (t *Table) Description[T i18n.Words](description T) *Table {
 	var key *i18n.Label
 	t.description, key = messages.WordsOf(description)
@@ -102,14 +99,6 @@ func (t *Table) WithoutStackedOnMobile() *Table {
 // record's View page in a modal.
 func (t *Table) RecordClick(click schema.RecordClick) *Table {
 	t.recordClick = click
-
-	return t
-}
-
-// OpenRecordURLInNewTab opens each row's URL in a new tab, for a table whose
-// rows lead outside the panel.
-func (t *Table) OpenRecordURLInNewTab() *Table {
-	t.openInNewTab = true
 
 	return t
 }
@@ -223,7 +212,6 @@ func (t *Table) present(table *schema.Table, names map[Column]string) {
 		&table.Striped:                 p.striped,
 		&table.ColumnBorders:           p.columnBorders,
 		&table.WithoutStackedOnMobile:  p.withoutStackedOnMobile,
-		&table.OpenRecordURLInNewTab:   p.openInNewTab,
 		&table.ExpandSingle:            p.expandSingle,
 		&table.Selectable:              p.selectable,
 		&table.WithoutQueryPersistence: p.withoutPersistence,

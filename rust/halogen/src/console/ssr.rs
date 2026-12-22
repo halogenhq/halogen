@@ -39,7 +39,7 @@ impl PanelSsr {
             .unwrap_or_default();
         panels.versions.contains(&self.version)
             && self.messages.keys().all(|url| panels.messages.contains_key(url))
-            && fs::read(directory.join(BUNDLE)).is_ok_and(|file| Some(file.as_slice()) == self.renderer.ssr())
+            && fs::read(directory.join(BUNDLE)).is_ok_and(|file| Some(file.as_slice()) == self.renderer.ssr)
             && directory.join(SERVER).is_file()
     }
 }
@@ -70,8 +70,8 @@ pub(super) async fn ssr(panels: Inject<Panels>, console: &mut Console) -> larave
     }
     let bundle = first
         .renderer
-        .ssr()
-        .ok_or_else(|| laravel::Error::msg("the renderer has no `ssr.js`"))?;
+        .ssr
+        .ok_or_else(|| laravel::Error::msg("the renderer has no server module"))?;
     let mut rendered = Rendered::default();
     for panel in panels {
         rendered.messages.extend(panel.messages);

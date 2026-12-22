@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 
 use laravel::cache::{self, Lock};
+use laravel::context;
 use laravel::db::{self, Connection};
 use laravel::queue::{self, BatchId};
 use laravel::time::ToSpan;
@@ -305,7 +306,19 @@ impl QueuedImport {
             Ok(())
         })
         .await?;
-        run.step("forget", self.discard()).await
+        run.step("forget", self.discard()).await?;
+        // The run has ended for the panel's pages once its store says so, after this returns.
+        let (import, user) = (self.clone(), user.clone());
+        context::on_finish(move || async move { import.tell_progress(&user).await });
+        Ok(())
+    }
+
+    // The last chunk's progress comes before the run ends.
+    pub(super) async fn tell_progress<U: PanelUser>(&self, user: &U) -> laravel::Result<()> {
+        self.workplace.enter();
+        let panel = crate::panel::current::<U>().await?;
+        crate::action::queued::progressed(&panel, user, &self.id).await;
+        Ok(())
     }
 
     /// Deletes the import's work files and the record of its rows, as a run that finished, that was

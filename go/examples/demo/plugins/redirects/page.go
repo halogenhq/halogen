@@ -2,7 +2,6 @@ package redirects
 
 import (
 	"context"
-	"strconv"
 	"strings"
 	"time"
 
@@ -10,6 +9,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/cache"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
@@ -39,21 +39,21 @@ const checkedFor = time.Hour
 // under the link, which stays in its field for the next try. Checking
 // changes nothing, so the activity log leaves it out.
 func checkLinkPage[U User](policy policy[U]) *halogen.Page[LinksOverview, U] {
-	return halogen.NewPage[LinksOverview](Text.Label("check.title"), policy.viewAny).
+	return halogen.NewPage[LinksOverview]("Check a link", policy.viewAny).
 		Slug("check-link").
 		NavigationIcon(schema.IconSearch).
-		SubmitLabel(Text.Label("check.submit")).
+		SubmitLabel("Check").
 		WithoutActivityLog().
 		Form(func(o *LinksOverview) *form.Form {
 			return form.New(
 				form.NewTextInput(&o.Link).
-					Label(Text.Label("check.link")).
+					Label("Link").
 					Required().
 					MaxLength(2048).
-					HelperText(Text.Label("check.link_help")),
-				entries.NewTextEntry(&o.Answer).Label(Text.Label("check.answer")).Placeholder(Text.Label("check.answer_placeholder")),
-				entries.NewTextEntry(&o.PostLinks).Label(Text.Label("check.post_links")),
-				entries.NewTextEntry(&o.Kept).Label(Text.Label("check.old_links_kept")),
+					HelperText("Paste the link that the reader sent, such as https://theforge.example/posts/a-headline."),
+				entries.NewTextEntry(&o.Answer).Label("Where it leads").Placeholder("Check a link to see where it leads."),
+				entries.NewTextEntry(&o.PostLinks).Label("Post links"),
+				entries.NewTextEntry(&o.Kept).Label("Old links kept"),
 			)
 		}).
 		MountFunc(func(ctx context.Context, user *U) (*LinksOverview, error) {
@@ -96,14 +96,12 @@ func whereItLeads(ctx context.Context, link string) (string, schema.Status, erro
 	redirect, err := model.Query[Redirect]().WhereEq("from_path", path).First(ctx)
 	switch {
 	case db.IsNotFound(err):
-		return Text.MessageWith(ctx, "check.served", map[string]string{"path": path}), schema.StatusInfo, nil
+		return lang.Get(ctx, ":path has no redirect: the website serves it as it is.", "path", path), schema.StatusInfo, nil
 	case err != nil:
 		return "", "", err
 	}
 
-	answer := Text.MessageWith(ctx, "check.leads_to", map[string]string{
-		"path": path, "to": redirect.ToPath, "code": strconv.Itoa(redirect.Status.Code()),
-	})
+	answer := lang.Get(ctx, ":path leads to :to, with a :code.", "path", path, "to", redirect.ToPath, "code", redirect.Status.Code())
 
 	return answer, schema.StatusSuccess, nil
 }

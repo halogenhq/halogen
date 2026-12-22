@@ -25,8 +25,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// The panel's login page, at {path}/login unless LoginRouteSlug sets
-// another segment, logs a user in with their login, such as their email
+// The panel's login page, at {path}/login, logs a user in with their login, such as their email
 // address, and their password, when the panel's access ability lets them
 // in: a user whom it refuses fails as a wrong password does. Each failure
 // counts against two limits, the login's at five a minute from one network,
@@ -78,7 +77,7 @@ func (p *panel) requestPasswordResetURL(ctx context.Context) schema.Nullable[str
 		return schema.Null[string]()
 	}
 
-	return schema.NewNullable(urls.To(ctx, p.basePath()+"/"+p.requestPasswordResetSlug()))
+	return schema.NewNullable(urls.To(ctx, p.basePath()+"/forgot-password"))
 }
 
 // An attempt answers once the timebox has passed, whether or not the account exists, so that its time tells nothing.

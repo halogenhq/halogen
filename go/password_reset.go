@@ -83,9 +83,9 @@ func (p *panel) passwordResetRoutes(guest *routing.Router) {
 	if !p.passwordReset {
 		return
 	}
-	guest.Get("/"+p.requestPasswordResetSlug(), p.showRequestPasswordReset).Name("password.request")
-	guest.Post("/"+p.requestPasswordResetSlug(), p.sendResetLink).Name("password.email")
-	guest.Post("/"+p.resetPasswordSlug(), p.resetPassword).Name("password.update")
+	guest.Get("/forgot-password", p.showRequestPasswordReset).Name("password.request")
+	guest.Post("/forgot-password", p.sendResetLink).Name("password.email")
+	guest.Post("/reset-password", p.resetPassword).Name("password.update")
 }
 
 func (p *panel) passwordResetLinkRoute(route *routing.Router) {
@@ -100,10 +100,10 @@ func (p *panel) passwordResetLinkRoute(route *routing.Router) {
 // that is the path's first segment.
 func (p *panel) resetLinkPath() string {
 	if p.tenancy != nil && p.tenantOptions.domain == "" && p.tenantOptions.prefix == "" {
-		return "/{token}/" + p.resetPasswordSlug()
+		return "/{token}/reset-password"
 	}
 
-	return "/" + p.resetPasswordSlug() + "/{token}"
+	return "/reset-password/{token}"
 }
 
 func (p *panel) showRequestPasswordReset(r *web.Request) *web.Response {
@@ -115,7 +115,7 @@ func (p *panel) showRequestPasswordReset(r *web.Request) *web.Response {
 	return pages.RenderInBrowser(r, pages.AuthRequestPasswordReset{
 		Form:      form,
 		IconNodes: icons.Prop(form),
-		URL:       urls.To(r, p.basePath()+"/"+p.requestPasswordResetSlug()),
+		URL:       urls.To(r, p.basePath()+"/forgot-password"),
 		LoginURL:  p.loginURL(r),
 	})
 }
@@ -200,11 +200,11 @@ func (p *panel) showResetPassword(r *web.Request) *web.Response {
 	return pages.RenderInBrowser(r, pages.AuthResetPassword{
 		Form:                    form,
 		IconNodes:               icons.Prop(form),
-		URL:                     urls.To(r, p.basePath()+"/"+p.resetPasswordSlug()),
+		URL:                     urls.To(r, p.basePath()+"/reset-password"),
 		Token:                   token,
 		Email:                   email,
 		IsExpired:               !valid,
-		RequestPasswordResetURL: urls.To(r, p.basePath()+"/"+p.requestPasswordResetSlug()),
+		RequestPasswordResetURL: urls.To(r, p.basePath()+"/forgot-password"),
 	})
 }
 

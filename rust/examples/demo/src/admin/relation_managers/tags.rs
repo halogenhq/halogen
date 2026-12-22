@@ -5,7 +5,6 @@ use halogen::relation_manager::HeaderActions;
 use halogen::table::{Table, TextColumn};
 use laravel::model::create;
 
-use crate::admin::newsroom::Newsroom;
 use crate::models::{Post, Publication, Tag, User};
 
 /// A post's tags, which its edit page attaches, picked by handle or name, creates and detaches, one by
@@ -14,7 +13,7 @@ use crate::models::{Post, Publication, Tag, User};
 /// taken.
 #[halogen::relation_manager(
     relationship = Post::tags,
-    title = Newsroom::PostTags,
+    title = "Tags",
     record_title_attribute = Tag::name,
     icon = Icon::Tags
 )]

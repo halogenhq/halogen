@@ -42,15 +42,6 @@ type RendererBundle struct {
 	// each shared module, Halogen's and its own, beside the chunks they load.
 	// A file may have the copy that the build compressed with Brotli beside
 	// it, app.js.br beside app.js, for the renderer's own route to serve.
-	//
-	// A renderer that renders on the server, for Panel.SSR, has ssr.js as
-	// well: one ES module that runs on Node with no other package, and reads
-	// halogen.json beside itself, where halogen:ssr writes messages, the
-	// catalog at each panel.catalogUrl, and versions, the asset version of
-	// each panel. It exports serve({ host, port }), which starts Inertia's SSR
-	// server on 127.0.0.1:13714 unless told otherwise, and render(page), which
-	// answers Inertia's { head, body }, or null for a page that it leaves to
-	// the browser.
 	Assets fs.FS
 	// SharedModules are its framework's bare specifiers that a host's asset
 	// module imports, and the bundle's entry that the import map resolves each

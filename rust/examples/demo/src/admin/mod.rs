@@ -7,7 +7,6 @@ pub mod components;
 pub mod dashboard;
 pub mod health;
 pub mod navigation;
-pub mod newsroom;
 pub mod operations;
 pub mod pages;
 pub mod permissions;
@@ -34,7 +33,7 @@ use halogen::{
 };
 use halogen_forge_theme::Forge;
 use halogen_react::React;
-use halogen_redirects::{Redirects, RedirectsText};
+use halogen_redirects::Redirects;
 use halogen_translatable::Translatable;
 use laravel::config::app::Environment;
 use laravel::http::StatusCode;
@@ -50,7 +49,7 @@ use self::resources::{PostResource, Shelf};
 use self::widgets::{NextMeetupData, PostsPerWeek, WriterFees};
 use crate::models::{
     AccessToken, ActivityEntry, CollaborationDraft, Conversation, DatabaseNotification, DiscussionMessage, Issue,
-    OauthClient, PostPolicy, Publication, Records, SavedView, Screen, User,
+    OauthClient, PostPolicy, Publication, SavedView, Screen, User,
 };
 use crate::policies::{AdminPolicy, PortalPolicy};
 use crate::write;
@@ -74,7 +73,7 @@ pub fn panel() -> Panel<User> {
         // reads that it's the demo.
         .environment_indicator_with(|environment| {
             Some(match environment {
-                Environment::Production => EnvironmentIndicator::new(newsroom::Newsroom::Demo),
+                Environment::Production => EnvironmentIndicator::new("Demo"),
                 _ => EnvironmentIndicator::of(environment),
             })
         })
@@ -135,7 +134,7 @@ pub fn panel() -> Panel<User> {
         ])
         // Writers start a post from the sidebar, wherever they are.
         .navigation_item(
-            NavigationItem::new(newsroom::Newsroom::NewPost)
+            NavigationItem::new("New post")
                 .url_with(|_| PostResource::url(ResourcePage::Create))
                 .icon(Icon::FilePlus)
                 .group(Desk::Newsroom)
@@ -143,7 +142,7 @@ pub fn panel() -> Panel<User> {
                 .visible_for(ability!(PostPolicy::create)),
         )
         .navigation_item(
-            NavigationItem::new(newsroom::Newsroom::Analytics)
+            NavigationItem::new("Analytics")
                 .url("https://analytics.google.com/")
                 .open_url_in_new_tab()
                 .icon(Icon::ChartLine)
@@ -156,13 +155,13 @@ pub fn panel() -> Panel<User> {
         // the window's width beside the sidebar.
         .sub_navigation_position(SubNavigationPosition::Top)
         .user_menu_items([
-            MenuItem::new(newsroom::Newsroom::StyleGuide)
+            MenuItem::new("Style guide")
                 .url("/style-guide")
                 .open_url_in_new_tab()
                 .icon(Icon::BookOpen)
                 .visible_for(ability!(AdminPolicy::view_style_guide)),
             // Writers pitch and draft in the contributors' portal, which their session opens as it is.
-            MenuItem::new(newsroom::Newsroom::ContributorPortal)
+            MenuItem::new("Contributor portal")
                 .url(write::PATH)
                 .icon(Icon::PenLine)
                 .visible_for(ability!(PortalPolicy::view_portal)),
@@ -176,8 +175,8 @@ pub fn panel() -> Panel<User> {
         // Writers attach photos straight from their cameras, which a save over the server's 16 MB refuses.
         .error_notification(
             StatusCode::PAYLOAD_TOO_LARGE,
-            newsroom::Newsroom::UploadTooLarge,
-            newsroom::Newsroom::UploadTooLargeBody,
+            "Too large to save",
+            "Images must be under 16 MB: export a smaller one and try again.",
         )
         .database_notifications::<DatabaseNotification>()
         // A post's writer and editors talk it over in its review thread, and the editors plan each newsletter issue in
@@ -247,14 +246,9 @@ pub fn panel() -> Panel<User> {
         // A tenant is a publication, in English as in Vietnamese.
         .translations("en", include_str!("../../resources/lang/overrides/en.json"))
         .translations("vi", include_str!("../../resources/lang/overrides/vi.json"))
-        // The Redirects plugin's list in the newsroom's Vietnamese: "Chuyển hướng" alone reads as a verb in the
-        // sidebar, so the editors say "Liên kết chuyển hướng".
-        .catalog_translations::<RedirectsText>("vi", include_str!("../../resources/lang/vendor/redirects/vi.json"))
-        .catalog::<newsroom::Newsroom>()
-        .catalog::<Records>()
         // The newsletter goes out in English and in Vietnamese, each reader's in the language they took.
-        .content_locale("en", Records::English)
-        .content_locale("vi", Records::Vietnamese)
+        .content_locale("en", "English")
+        .content_locale("vi", "Vietnamese")
         // A Hanoi newsroom: the staff member's language, or else the browser's first, such as `vi-VN`,
         // which Halogen matches to the `vi` messages.
         .locale_with(|request, user: Option<&User>| match user {

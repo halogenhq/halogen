@@ -85,12 +85,12 @@ enum Footer {
 }
 
 impl<C: LayoutChild + ?Sized> Section<C> {
-    /// A section headed `heading`: words, or a catalog's key, which reads in the request's locale.
+    /// A section headed `heading`, which reads in the request's locale.
     pub fn new(heading: impl Into<Label>) -> Self {
         let heading = heading.into();
         Self {
             spec: SectionSpec {
-                name: heading.text_in(crate::i18n::FALLBACK),
+                name: heading.english(),
                 heading,
                 description: None,
                 icon: None,
