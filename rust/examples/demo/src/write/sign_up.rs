@@ -3,7 +3,6 @@ use halogen::accounts::{NewAccount, Registration, RegistrationFields};
 use halogen::form::{Callout, Form};
 use halogen::json::Value;
 use laravel::http::Request;
-use laravel::lang;
 use laravel::model::create;
 
 use crate::models::{Role, User};
@@ -25,12 +24,12 @@ impl Registration for SignUpPage {
             password_confirmation,
         } = fields;
         form.components((
-            Callout::new(lang::get!("Write for us"))
-                .description(lang::get!(
-                    "Once you verify your email address, an editor adds you to the publications you write for."
-                ))
+            Callout::new("Write for us")
+                .description(
+                    "Once you verify your email address, an editor adds you to the publications you write for.",
+                )
                 .status(Status::Info),
-            name.helper_text(lang::get!("Printed under your articles.")),
+            name.helper_text("Printed under your articles."),
             // An address opens one account, whatever its case.
             login
                 .dehydrate_state_with(|email| match email {
