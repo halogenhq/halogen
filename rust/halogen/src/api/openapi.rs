@@ -134,26 +134,30 @@ pub(crate) fn is_first<U>(panel: &AnyPanel<U>, resource: &dyn Resource<U>) -> bo
 }
 
 fn server<U: PanelUser>(panel: &AnyPanel<U>) -> Server {
+    // One document answers every host, so its URLs are the application's own and not the request's.
+    let app = laravel::config().app.url.trim_end_matches('/').to_owned();
+    let scheme = app.split_once("://").map_or("https", |(scheme, _)| scheme);
+    let path = panel.path.trim_end_matches('/');
+    let root = match panel.domain.as_deref() {
+        Some(domain) => format!("{scheme}://{domain}{path}"),
+        None => format!("{app}{path}"),
+    };
     let tenancy = &panel.tenancy;
     if !tenancy.is_enabled() {
         return Server {
-            url: panel.root_url("/api"),
+            url: format!("{root}/api"),
             ..Default::default()
         };
     }
     let url = match tenancy.domain.as_deref() {
-        Some(domain) => {
-            let app = laravel::config().app.url.clone();
-            let scheme = app.split_once("://").map_or("https", |(scheme, _)| scheme).to_owned();
-            format!("{scheme}://{domain}{}/api", panel.path.trim_end_matches('/'))
-        }
+        Some(domain) => format!("{scheme}://{domain}{path}/api"),
         None => {
             let prefix = tenancy
                 .route_prefix
                 .as_deref()
                 .map(|prefix| format!("/{prefix}"))
                 .unwrap_or_default();
-            panel.root_url(&format!("{prefix}/{{tenant}}/api"))
+            format!("{root}{prefix}/{{tenant}}/api")
         }
     };
     Server {
