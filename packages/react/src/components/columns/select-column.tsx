@@ -109,7 +109,7 @@ function OptionsCell({ column, value, write }: ColumnCellProps<SelectColumn>) {
                 >
                     <SelectValue>{() => <span className="truncate">{labels[chosen] ?? placeholder}</span>}</SelectValue>
                 </SelectTrigger>
-                <SelectContent className={POPUP}>
+                <SelectContent className={cn(POPUP, 'p-1')}>
                     {items.map((item) => (
                         <SelectItem key={item.value} value={item.value} disabled={isDisabled(item.value)}>
                             {item.label}

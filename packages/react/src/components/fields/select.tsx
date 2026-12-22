@@ -330,7 +330,7 @@ function PlainSingle({ choice, value, onChange }: SingleProps) {
                 </Trigger>
                 {clears && <SelectClear render={<ClearButton />} />}
             </div>
-            <SelectContent side={choice.side} alignItemWithTrigger={choice.side === undefined}>
+            <SelectContent side={choice.side} alignItemWithTrigger={choice.side === undefined} className="p-1">
                 <SelectOptions choice={choice} isDisabled={isDisabled} />
             </SelectContent>
         </SelectRoot>
@@ -365,7 +365,7 @@ function PlainMultiple({ choice, value, onChange }: ListProps) {
             <Trigger choice={choice}>
                 <ChosenValue choice={choice} />
             </Trigger>
-            <SelectContent side={choice.side} alignItemWithTrigger={choice.side === undefined}>
+            <SelectContent side={choice.side} alignItemWithTrigger={choice.side === undefined} className="p-1">
                 <SelectOptions choice={choice} isDisabled={isDisabled} />
             </SelectContent>
         </SelectRoot>
@@ -374,6 +374,7 @@ function PlainMultiple({ choice, value, onChange }: ListProps) {
 
 function SearchableSingle({ choice, value, onChange }: SingleProps) {
     const announcement = useListAnnouncement();
+    const anchor = useComboboxAnchor();
     const { input, ...selected } = useSelectedLabel();
     const isDisabled = (key: string) => choice.disabledOptions.includes(key);
     return (
@@ -389,8 +390,8 @@ function SearchableSingle({ choice, value, onChange }: SingleProps) {
             value={value}
             onValueChange={onChange}
         >
-            <SearchInput ref={input} choice={choice} />
-            <Options choice={choice} options={choice.options} isDisabled={isDisabled} />
+            <SearchInput ref={input} anchor={anchor} choice={choice} />
+            <Options choice={choice} options={choice.options} isDisabled={isDisabled} anchor={anchor} />
         </Combobox>
     );
 }

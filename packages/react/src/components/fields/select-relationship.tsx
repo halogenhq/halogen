@@ -53,6 +53,7 @@ export function RelationshipSingle({
     );
     const related = useRelatedSearch(search, known);
     const announcement = useListAnnouncement();
+    const anchor = useComboboxAnchor();
     const selected = useSelectedLabel();
     const isDisabled = (key: string) => choice.disabledOptions.includes(key);
     const forms = useOptionForms(search.optionForm, (option) => {
@@ -95,6 +96,7 @@ export function RelationshipSingle({
             >
                 <SearchInput
                     ref={selected.input}
+                    anchor={anchor}
                     choice={choice}
                     placeholder={choice.placeholder}
                     actions={
@@ -108,6 +110,7 @@ export function RelationshipSingle({
                     choice={choice}
                     options={related.options}
                     isDisabled={isDisabled}
+                    anchor={anchor}
                     failed={related.failed}
                     total={related.total}
                     create={forms.create}

@@ -110,18 +110,21 @@ export function useSelectedLabel() {
 // registry's input fades a disabled control, so the group is composed here to draw the field's own states.
 export function SearchInput({
     ref,
+    anchor,
     choice,
     placeholder = choice.placeholder,
     actions,
 }: {
     ref: RefObject<HTMLInputElement | null>;
+    // The box, which the list opens beside, as wide as it.
+    anchor: RefObject<HTMLDivElement | null>;
     choice: Choice;
     placeholder?: string;
     actions?: ReactNode;
 }) {
     const t = useTranslator();
     return (
-        <InputGroup className={cn('h-control', controlState(choice))}>
+        <InputGroup ref={anchor} className={cn('h-control', controlState(choice))}>
             <ComboboxInput
                 ref={ref}
                 id={choice.id}
@@ -222,7 +225,7 @@ export function SelectOptions({ choice, isDisabled }: { choice: Choice; isDisabl
                 {group.items.map(item)}
             </Fragment>
         ) : (
-            <SelectGroup key={group.label}>
+            <SelectGroup key={group.label} className="p-0 not-first:mt-1.5">
                 <SelectLabel>{group.label}</SelectLabel>
                 {group.items.map(item)}
             </SelectGroup>
@@ -245,7 +248,7 @@ export function Options({
     choice: Choice;
     options: SelectOption[];
     isDisabled: (key: string) => boolean;
-    anchor?: RefObject<HTMLDivElement | null>;
+    anchor: RefObject<HTMLDivElement | null>;
     failed?: boolean;
     // How many records the server's search finds, when it sends them a page at a time.
     total?: number;

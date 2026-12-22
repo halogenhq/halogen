@@ -250,7 +250,7 @@ export function TimeControl(props: TimeControlProps) {
                 >
                     <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="p-1">
                     {items.map((item) => (
                         <SelectItem key={item.value} value={item.value} className="tabular-nums">
                             {item.label}
