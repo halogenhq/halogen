@@ -210,7 +210,8 @@ pub(super) fn global_search(
                 return ::core::result::Result::Ok(::core::option::Option::None);
             }
             let table = ::halogen::macro_support::table_for(&resource.table, ::core::option::Option::Some(user)).await?;
-            let table = global.table(&table);
+            let table = global.table(&table, search);
+            let search = search.text;
             let columns = global.columns_for(&table);
             if columns.is_empty() || table.search_terms(search).is_empty() {
                 return ::core::result::Result::Ok(::core::option::Option::None);
@@ -258,7 +259,7 @@ pub(super) fn global_search(
                 &'a self,
                 resource: ::halogen::macro_support::Declared<'a, #user>,
                 user: &'a #user,
-                search: &'a str,
+                search: ::halogen::global_search::SearchText<'a>,
                 parent: &'a dyn ::halogen::Resource<#user>,
             ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::halogen::schema::GlobalSearchResultGroup>> {
                 #body
@@ -269,7 +270,7 @@ pub(super) fn global_search(
                 &'a self,
                 resource: ::halogen::macro_support::Declared<'a, #user>,
                 user: &'a #user,
-                search: &'a str,
+                search: ::halogen::global_search::SearchText<'a>,
             ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::halogen::schema::GlobalSearchResultGroup>> {
                 #body
             }
@@ -278,7 +279,7 @@ pub(super) fn global_search(
                 &'a self,
                 resource: ::halogen::macro_support::Declared<'a, #user>,
                 user: &'a #user,
-                search: &'a str,
+                search: ::halogen::global_search::SearchText<'a>,
                 withheld: &'a [&'static str],
             ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::halogen::macro_support::FoundRecord>> {
                 ::std::boxed::Box::pin(async move {
@@ -289,7 +290,8 @@ pub(super) fn global_search(
                         return ::core::result::Result::Ok(::std::vec::Vec::new());
                     }
                     let table = ::halogen::macro_support::table_for(&resource.table, ::core::option::Option::Some(user)).await?;
-                    let table = global.table(&table.without(withheld));
+                    let table = global.table(&table.without(withheld), search);
+                    let search = search.text;
                     let columns = global.columns_for(&table);
                     if columns.is_empty() || table.search_terms(search).is_empty() {
                         return ::core::result::Result::Ok(::std::vec::Vec::new());

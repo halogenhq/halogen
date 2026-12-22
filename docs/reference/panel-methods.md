@@ -245,7 +245,7 @@ These methods change the command palette and its [search](../resources/global-se
 | [No search](../panels/command-palette.md#turning-off-the-search) | `without_global_search` | `WithoutGlobalSearch` | Turn the search off. |
 | [Keys](../panels/command-palette.md#changing-the-keys) | `global_search_key_bindings` | `GlobalSearchKeyBindings` | Open the palette with other keys. |
 | [Delay](../panels/command-palette.md#waiting-before-a-search) | `global_search_debounce` | `GlobalSearchDebounce` | Wait longer after the last key. |
-| [Whole phrase](../panels/command-palette.md#choosing-what-is-found) | On each resource | `WithoutSplitGlobalSearchTerms` | Look for the typed text as one phrase. |
+| [Whole phrase](../panels/command-palette.md#choosing-what-is-found) | `without_split_global_search_terms` | `WithoutSplitGlobalSearchTerms` | Look for the typed text as one phrase. |
 | [Other sources](../panels/command-palette.md#searching-somewhere-else) | `global_search_provider` | `GlobalSearchProviders` | Search something that isn't a resource. |
 
 ## Languages
