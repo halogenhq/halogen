@@ -1,6 +1,6 @@
 import { errorId, type FieldProps, type SelectOption, type TreeSelect } from '@halogenhq/core';
 import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel, type TreeItemData } from '@ui-sdk/react/tree';
-import { ChevronDownIcon, ChevronRightIcon } from 'lucide-react';
+import { CheckIcon, ChevronDownIcon, ChevronRightIcon } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
@@ -122,8 +122,12 @@ export function TreeSelectField({
 
 function Items({ items }: { items: TreeItemData[] }) {
     return items.map((item) => (
-        <TreeItem key={item.value} value={item.value}>
-            <TreeItemLabel className="flex items-center gap-1 rounded-md px-2 py-1.5 text-sm data-[selected]:bg-accent data-highlighted:bg-muted">
+        <TreeItem
+            key={item.value}
+            value={item.value}
+            className="outline-none [&:focus-visible>[data-slot=tree-label]]:bg-accent"
+        >
+            <TreeItemLabel className="group/label flex items-center gap-1 rounded-md px-2 py-1.5 text-sm hover:bg-accent">
                 {item.children ? (
                     <TreeItemIndicator className="text-muted-foreground data-expanded:rotate-90">
                         <ChevronRightIcon className="size-4 rtl:-scale-x-100" />
@@ -132,6 +136,7 @@ function Items({ items }: { items: TreeItemData[] }) {
                     <span className="size-4 shrink-0" />
                 )}
                 {item.label}
+                <CheckIcon aria-hidden="true" className="ms-auto hidden size-4 group-data-[selected]/label:block" />
             </TreeItemLabel>
             {item.children && (
                 <TreeGroup className="ps-4">
