@@ -18,7 +18,7 @@ Each implementation has its own directory, toolchain and guide. **Read a languag
 |---|---|---|---|---|
 | [Laravel Rust](https://laravel.com/rust) | [`rust/AGENTS.md`](rust/AGENTS.md) | `rust` | The crate `laravel-rust` | The crates `halogen`, `halogen-schema`, `halogen-macros` and `halogen-react` |
 | [Laravel Go](https://laravel.com/go) | [`go/AGENTS.md`](go/AGENTS.md) | `go` | The module `go.laravel.com` | The module `halogenhq.dev/halogen` |
-| [Laravel PHP](https://laravel.com/php), unpublished | [`php/AGENTS.md`](php/AGENTS.md) | `php` | The package `laravel/framework` | The package `halogenhq/halogen` |
+| [Laravel PHP](https://laravel.com/php), unpublished | [`php/AGENTS.md`](php/AGENTS.md) | `php` | The package `laravel/framework` | The package `halogen/halogen` |
 
 Another language joins with a row here and a directory that holds its `AGENTS.md` and a `CLAUDE.md` of one line, `@AGENTS.md`. Claude Code reads a nested guide through that import, once it opens a file beside it. Codex joins the guides from the root to the directory it starts in and drops what passes 32 KiB, so keep this file and any one language's under that together.
 

@@ -230,6 +230,14 @@ On 2026-12-23 the maintainer decided:
 
 Why: a string carries no model, so a rule has to guess it from where the call stands. The guess fails in shared fields, nested schemas and a plugin's own fields, where `Columns` carries the model along. Of eleven planted mistakes, analysis catches ten, and the boot check with the tables all eleven. The evidence is [S7](spike/s7-php.md).
 
+### D93: The PHP package is `halogen/halogen`
+
+On 2026-12-23 the maintainer decided:
+- **`composer require halogen/halogen`.** The official plugins take the same vendor, as in `halogen/tags`. GitHub and npm stay `halogenhq`.
+- **Packagist lists it before its first release,** from `halogenhq/halogen-php`, the read-only split of `php/`. It has no tag, so a plain `composer require` finds no version.
+
+Why: a package's name can't change, and Packagist protects a vendor once it has a package. Its guide [recommends](https://packagist.org/about) the same vendor and package name for a project with a name of its own. `filament/filament` and `moonshine/moonshine` do so from organizations with longer names, and the crate is `halogen`.
+
 ### D11: Browser payload projection
 
 Records reach the browser projected to the declared columns and fields, the route key and the title, keyed by their column names, so an undeclared column can't be serialized. Opt out with `without_projection` (`WithoutProjection` in Go). The shared user is a typed `PanelUser`.

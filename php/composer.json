@@ -1,5 +1,5 @@
 {
-    "name": "halogenhq/halogen",
+    "name": "halogen/halogen",
     "description": "Open-source admin panels for Laravel.",
     "license": "MIT",
     "type": "library",
