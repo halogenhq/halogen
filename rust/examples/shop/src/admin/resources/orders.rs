@@ -11,9 +11,9 @@ use halogen::form::{
 };
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{
-    Average, BooleanConstraint, Count, DateConstraint, DateFilter, Group, NumberConstraint,
-    QueryBuilder, RelationshipConstraint, SelectConstraint, SortDirection, Sum, Tab, Table,
-    TextColumn, TextConstraint,
+    Average, BooleanConstraint, Count, DateConstraint, DateFilter, Group,
+    NumberConstraint, QueryBuilder, RelationshipConstraint, SelectConstraint,
+    SortDirection, Sum, Tab, Table, TextColumn, TextConstraint,
 };
 use halogen::{Color, HasColor, HasIcon, HasOptions, Icon};
 use laravel::time::{ToSpan, civil};

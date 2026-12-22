@@ -30,6 +30,9 @@
                         ],
                         "name": "credits",
                         "label": "Credits",
+                        "columns": {
+                            "default": 1
+                        },
                         "required": false,
                         "default": [],
                         "maxItems": 0

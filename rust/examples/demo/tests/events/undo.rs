@@ -145,6 +145,9 @@ async fn a_runs_own_undo_takes_the_place_of_the_automatic_one(app: Application) 
         .await
         .assert_halogen()
         .toast_action_url("lengthen");
-    assert!(undo.ends_with(&format!("/leaflets/{}/actions/lengthen", meetup.id)), "{undo}");
+    assert!(
+        undo.ends_with(&format!("/leaflets/{}/actions/lengthen", meetup.id)),
+        "{undo}"
+    );
     Ok(())
 }
