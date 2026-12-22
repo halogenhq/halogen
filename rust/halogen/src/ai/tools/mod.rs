@@ -625,7 +625,7 @@ impl<U: PanelUser> Toolbox<'_, U> {
         .flatten()
         .flat_map(crate::schema::ActionItem::actions)
         .find(|action| action.name == name)
-        .map(|action| match crate::action::builtin_label_key(name) {
+        .map(|action| match crate::action::builtin_label_key(name, &action.label) {
             Some(key) => self.panel.trans(key, &[]),
             None => action.label.clone(),
         })

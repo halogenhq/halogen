@@ -44,6 +44,11 @@ describe('the colour map', () => {
         }
     });
 
+    // The registry gives an unchecked switch a dark fill of its own.
+    it("keeps an unchecked switch's colour in dark mode", () => {
+        expect(colorClass('danger', 'unchecked').split(' ')).toContain('dark:data-unchecked:bg-(--tone)');
+    });
+
     // A button's border is transparent and its fill stops inside it, so a solid that left it out would draw 2 px smaller
     // than an outlined control beside it.
     it('paints a filled control to its edge, its border the solid and its hover', () => {

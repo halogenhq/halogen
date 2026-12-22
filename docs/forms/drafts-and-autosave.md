@@ -33,13 +33,15 @@ The rest is encrypted in the browser's history. If you call :rust[`without_histo
 
 ## Warning before leaving a form
 
-If you would rather stop people from leaving, use :rust[`unsaved_changes_alerts`]:go[`UnsavedChangesAlerts`] on the panel:
+If someone opens another page while their form has changes, the panel asks “Leave this page? Your changes aren't saved.” It also asks when they reload the page, close the tab or close a [modal](../actions/modals.md) with a form.
+
+Drafts already keep what people typed on create and edit pages. If the question gets in the way of your team, turn it off using :rust[`without_unsaved_changes_alerts`]:go[`WithoutUnsavedChangesAlerts`] on the panel:
 
 ::include[../../rust/examples/shop/docs/forms/src/drafts_and_autosave.rs#forms/drafts-and-autosave/2]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/drafts-and-autosave/admin/panel.go#forms/drafts-and-autosave/2]{meta='title="admin/panel.go"'}
 
-Halogen then asks “Leave this page? Your changes aren't saved.” It also asks when someone reloads the page or closes the tab. By default, the panel doesn't ask. Drafts are kept either way.
+A modal and a [page of your own](../panels/custom-pages.md) keep no draft, so their changes are lost without a warning.
 
 ## Saving automatically
 
@@ -91,5 +93,5 @@ See [testing resources](../testing/resources.md) for the other requests.
 |---|---|---|---|
 | Automatic save | `autosave` on a resource | `Autosave` on a resource | Save the edit page after a pause. |
 | Buttons | `without_sticky_form_actions` on a resource | `WithoutStickyFormActions` on a resource | Keep the buttons below the fields. |
-| Warning | `unsaved_changes_alerts` on a panel | `UnsavedChangesAlerts` on a panel | Ask before leaving a changed form. |
+| Warning | `without_unsaved_changes_alerts` on a panel | `WithoutUnsavedChangesAlerts` on a panel | Leave a changed form without a question. |
 | Encryption | `without_history_encryption` on a panel | `WithoutHistoryEncryption` on a panel | Keep drafts unencrypted in the history. |

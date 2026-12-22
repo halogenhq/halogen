@@ -8,7 +8,7 @@ export function IconEntryContent({ component, value }: { component: IconEntry; v
         return (
             <div className={cn('flex items-center gap-2 text-sm text-foreground', component.wrap && 'flex-wrap')}>
                 {value.map((item, index) => (
-                    <IconValue key={index} format={format} value={item} />
+                    <IconValue key={index} format={format} value={item} placeholder={component.placeholder} />
                 ))}
             </div>
         );

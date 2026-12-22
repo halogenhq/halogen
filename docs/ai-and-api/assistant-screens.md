@@ -62,7 +62,7 @@ If a user opens a screen that a colleague shared, they can't change it. They may
 
 ## Sharing screens with the team
 
-By default, nobody may share a screen. To let some users share theirs, pass a rule to the :rust[`share_screens_for`]:go[`ShareScreensFor`] method. In the first example, only admins may.
+By default, nobody may share a screen. To let some users share theirs, pass a rule to the :rust[`share_screens_for`]:go[`ShareScreensFor`] method. In the first example, only admins may. A user who loses this right may still stop sharing their screens.
 
 A shared screen is open to everyone who may use the assistant in the same panel and tenant. If the owner also pins it, it appears in the sidebar for all of them.
 

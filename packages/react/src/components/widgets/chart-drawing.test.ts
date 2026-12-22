@@ -2,7 +2,7 @@ import { formatNumber, translator, type Chart } from '@halogenhq/core';
 import { formatBucket, isPartialBucket } from '@halogenhq/core/chart';
 import type { ScriptableScaleContext } from 'chart.js';
 import { describe, expect, it } from 'vitest';
-import { chartConfig, tooltipContent, type Look } from '@/components/widgets/chart-drawing';
+import { chartConfig, fittedLabel, tooltipContent, type Look } from '@/components/widgets/chart-drawing';
 import type { ChartFormats } from '@/components/widgets/chart';
 import { english } from '@/test/catalog';
 
@@ -54,6 +54,13 @@ describe('chartConfig', () => {
         expect(sideways.options!.indexAxis).toBe('y');
         expect(sideways.options!.scales!.x).toMatchObject({ type: 'linear', reverse: true });
         expect(sideways.options!.scales!.y).toMatchObject({ type: 'category', position: 'right' });
+    });
+
+    it("cuts a horizontal bar's label at the room that its axis has", () => {
+        const ctx = { save() {}, restore() {}, measureText: (text: string) => ({ width: text.length * 7 }) };
+        const axis = { maxWidth: 24 + 10 * 7, ctx: ctx as unknown as CanvasRenderingContext2D };
+        expect(fittedLabel.call(axis, 'Desk mat', {})).toBe('Desk mat');
+        expect(fittedLabel.call(axis, 'Aria Wireless Headphones', {})).toBe('Aria Wire…');
     });
 
     it('writes its axis labels short and its values in its number format', () => {

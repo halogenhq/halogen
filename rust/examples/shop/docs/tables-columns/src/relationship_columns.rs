@@ -56,35 +56,57 @@ pub mod textcolumnrelationship {
 }
 
 pub mod peek {
-    use crate::models::*;
+    use halogen::form::Form;
     use halogen::table::*;
-    pub fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((
-            //#region tables/relationship-columns/peek
-            TextColumn::relationship(Order::customer, Customer::name)
-                .label("Customer")
-                .peek(),
-            //#endregion tables/relationship-columns/peek
-        ))
+
+    use crate::models::*;
+
+    #[halogen::resource(model = Order, policy = OrderPolicy)]
+    impl halogen::ResourceHooks for OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns((
+                TextColumn::new(Order::number),
+                //#region tables/relationship-columns/peek
+                TextColumn::relationship(Order::customer, Customer::name)
+                    .label("Customer")
+                    .peek(),
+                //#endregion tables/relationship-columns/peek
+            ))
+        }
     }
 }
 
 pub mod peek_with {
-    use crate::models::*;
+    use halogen::form::Form;
     use halogen::table::*;
-    pub fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((
-            //#region tables/relationship-columns/peek-with
-            TextColumn::relationship(Order::customer, Customer::name)
-                .label("Customer")
-                .peek_with(|customer| {
-                    customer
-                        .entry(Customer::email)
-                        .entry(Customer::phone)
-                        .entry(Customer::country)
-                }),
-            //#endregion tables/relationship-columns/peek-with
-        ))
+
+    use crate::models::*;
+
+    #[halogen::resource(model = Order, policy = OrderPolicy)]
+    impl halogen::ResourceHooks for OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns((
+                TextColumn::new(Order::number),
+                //#region tables/relationship-columns/peek-with
+                TextColumn::relationship(Order::customer, Customer::name)
+                    .label("Customer")
+                    .peek_with(|customer| {
+                        customer
+                            .entry(Customer::email)
+                            .entry(Customer::phone)
+                            .entry(Customer::country)
+                    }),
+                //#endregion tables/relationship-columns/peek-with
+            ))
+        }
     }
 }
 

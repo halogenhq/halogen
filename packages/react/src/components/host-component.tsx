@@ -1,11 +1,19 @@
-import { describeMissing, moduleLoading, registeredComponent, registeredElement } from '@halogenhq/core/registry';
-import { use, type ReactNode } from 'react';
+import {
+    describeMissing,
+    hasFailedModule,
+    moduleLoading,
+    registeredComponent,
+    registeredElement,
+    retryHostPart,
+} from '@halogenhq/core/registry';
+import { createContext, Fragment, use, useCallback, useState, type ReactNode } from 'react';
+import { ErrorBoundary, FailedNotice } from '@/components/error-boundary';
 import { Suspense } from '@/components/suspense';
 import { HostElement } from '@/components/host-element';
 import { useIsHydrated } from '@/hooks/use-hydrated';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
-import { hostComponent } from '@/lib/registry';
+import { forgetFailedComponent, hostComponent } from '@/lib/registry';
 
 type Props<P> = {
     // The name that the host's asset module registers the component under.
@@ -15,14 +23,44 @@ type Props<P> = {
 };
 
 // A component (`registerHalogenComponent`) or a custom element (`registerHalogenElement`), or a notice when no asset
-// module registers it or its code fails to load. The server runs no asset module, so the browser draws all of them, and
-// the server's page holds `fallback` in their place.
+// module registers it, its code fails to load or it throws. The server runs no asset module, so the browser draws all of
+// them, and the server's page holds `fallback` in their place.
 export function HostComponent<P extends object>({ name, props, fallback = null }: Props<P>) {
     if (!useIsHydrated()) return fallback;
     return (
-        <AfterModuleOf name={name} fallback={fallback}>
-            <RegisteredComponent name={name} props={props} fallback={fallback} />
-        </AfterModuleOf>
+        <HostBoundary name={name}>
+            <AfterModuleOf name={name} fallback={fallback}>
+                <RegisteredComponent name={name} props={props} fallback={fallback} />
+            </AfterModuleOf>
+        </HostBoundary>
+    );
+}
+
+// Loads again what failed of a component's code.
+const RetryContext = createContext<(() => void) | null>(null);
+
+// What a host's component throws stays in its place, with a way to try it again.
+export function HostBoundary({ name, children }: { name: string; children: ReactNode }) {
+    const t = useTranslator();
+    const modules = usePanel()?.assetModules;
+    const [tries, setTries] = useState(0);
+    const retry = useCallback(() => {
+        forgetFailedComponent(name);
+        void retryHostPart(name, modules ?? []).then(() => setTries((count) => count + 1));
+    }, [name, modules]);
+    return (
+        <ErrorBoundary
+            resetKey={name}
+            fallback={(redraw) => (
+                <FailedNotice retry={redraw}>
+                    {t('errors.descriptions.component_threw', { component: name })}
+                </FailedNotice>
+            )}
+        >
+            <RetryContext value={retry}>
+                <Fragment key={tries}>{children}</Fragment>
+            </RetryContext>
+        </ErrorBoundary>
     );
 }
 
@@ -73,14 +111,22 @@ function RegisteredComponent<P extends object>({ name, props, fallback }: Requir
 
 // `isBroken` means that the component's own code failed to load (see `describeMissing`).
 export function UnknownComponent({ name, isBroken = false }: { name: string; isBroken?: boolean }) {
-    const panel = usePanel();
+    const modules = usePanel()?.assetModules ?? [];
+    const retry = use(RetryContext);
     const t = useTranslator();
-    return (
-        <div role="alert" className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
+    const notice = (
+        <>
             <p>
                 {t('forms.unknown_component')} <code className="font-mono text-foreground">{name}</code>
             </p>
-            <p>{describeMissing(t, name, panel?.assetModules ?? [], isBroken)}</p>
+            <p>{describeMissing(t, name, modules, isBroken)}</p>
+        </>
+    );
+    if (retry && (isBroken || hasFailedModule(name, modules)))
+        return <FailedNotice retry={retry}>{notice}</FailedNotice>;
+    return (
+        <div role="alert" className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
+            {notice}
         </div>
     );
 }

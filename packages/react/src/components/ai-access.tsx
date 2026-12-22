@@ -149,9 +149,10 @@ function Tokens({ state, url: tokensUrl }: { state: AiAccessState; url: string }
     }, [url, state.newToken]);
 
     return (
-        <FieldSet>
-            <div className="flex items-start justify-between gap-3">
-                <div className="flex min-w-0 flex-col gap-1">
+        // A field set grows to its longest word, or to a name on one line, unless it is told not to.
+        <FieldSet className="min-w-0">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex min-w-0 flex-[1_1_12rem] flex-col gap-1">
                     <FieldLegend variant="label" className="mb-0">
                         {t('ai.tokens.title')}
                     </FieldLegend>
@@ -220,7 +221,7 @@ function Clients({ state, url }: { state: AiAccessState; url: string }) {
     const [revoking, setRevoking] = useState<AiClientItem | null>(null);
 
     return (
-        <FieldSet>
+        <FieldSet className="min-w-0">
             <div className="flex min-w-0 flex-col gap-1">
                 <FieldLegend variant="label" className="mb-0">
                     {t('ai.clients.title')}
@@ -282,7 +283,7 @@ function Item(props: { icon: ReactNode; title: string; badge?: string; lines: st
             </span>
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <div className="flex flex-wrap items-center gap-2">
-                    <span className="truncate text-sm font-medium">{props.title}</span>
+                    <span className="min-w-0 truncate text-sm font-medium">{props.title}</span>
                     {props.badge && <Badge variant="outline">{props.badge}</Badge>}
                 </div>
                 {props.lines.map((line) => (

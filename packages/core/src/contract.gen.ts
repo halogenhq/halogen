@@ -11328,7 +11328,8 @@ export interface Action {
      */
     keyBindings?: string;
     /**
-     * The trigger's text, and the modal's heading unless `modalHeading` sets another.
+     * The trigger's text, and the modal's heading unless `modalHeading` sets another. The default
+     * of a built-in action, such as `Delete`, or `New post` for a create, shows in the panel's own words.
      */
     label: string;
     /**
@@ -16251,10 +16252,6 @@ export interface Panel {
      */
     topNavigation?: boolean;
     /**
-     * Whether leaving a form with unsaved changes asks first.
-     */
-    unsavedChangesAlerts?: boolean;
-    /**
      * The user menu of a logged-in member, or none when the panel has none.
      */
     userMenu?: UserMenu;
@@ -16284,6 +16281,10 @@ export interface Panel {
      * Whether the pages leave out the topbar, whose breadcrumbs then head the page's content.
      */
     withoutTopbar?: boolean;
+    /**
+     * Whether leaving a form with unsaved changes asks nothing first.
+     */
+    withoutUnsavedChangesAlerts?: boolean;
 }
 /**
  * A component that a `RenderHook` renders, by the name its asset module registers it under, and

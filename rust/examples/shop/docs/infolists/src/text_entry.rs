@@ -548,30 +548,60 @@ pub mod textentryrelationship {
 }
 
 pub mod peek {
-    use crate::models::*;
     use halogen::entries::*;
-    pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
-        infolist.components((
-            //#region infolists/text-entry/peek
-            TextEntry::relationship(Order::customer, Customer::name)
-                .label("Customer")
-                .peek(),
-            //#endregion infolists/text-entry/peek
-        ))
+    use halogen::form::Form;
+    use halogen::table::Table;
+
+    use crate::models::*;
+
+    #[halogen::resource(model = Order, policy = OrderPolicy)]
+    impl halogen::ResourceHooks for OrderResource {
+        fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
+            infolist.components((
+                //#region infolists/text-entry/peek
+                TextEntry::relationship(Order::customer, Customer::name)
+                    .label("Customer")
+                    .peek(),
+                //#endregion infolists/text-entry/peek
+            ))
+        }
+
+        fn form(form: Form<Order>) -> Form<Order> {
+            form
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table
+        }
     }
 }
 
 pub mod peek_with {
-    use crate::models::*;
     use halogen::entries::*;
-    pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
-        infolist.components((
-            //#region infolists/text-entry/peek-with
-            TextEntry::relationship(Order::customer, Customer::name)
-                .label("Customer")
-                .peek_with(|peek| peek.entry(Customer::email).entry(Customer::phone)),
-            //#endregion infolists/text-entry/peek-with
-        ))
+    use halogen::form::Form;
+    use halogen::table::Table;
+
+    use crate::models::*;
+
+    #[halogen::resource(model = Order, policy = OrderPolicy)]
+    impl halogen::ResourceHooks for OrderResource {
+        fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
+            infolist.components((
+                //#region infolists/text-entry/peek-with
+                TextEntry::relationship(Order::customer, Customer::name)
+                    .label("Customer")
+                    .peek_with(|peek| peek.entry(Customer::email).entry(Customer::phone)),
+                //#endregion infolists/text-entry/peek-with
+            ))
+        }
+
+        fn form(form: Form<Order>) -> Form<Order> {
+            form
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table
+        }
     }
 }
 

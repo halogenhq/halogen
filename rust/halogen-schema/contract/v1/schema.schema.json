@@ -50,7 +50,7 @@
                     "type": "string"
                 },
                 "label": {
-                    "description": "The trigger's text, and the modal's heading unless `modalHeading` sets another.",
+                    "description": "The trigger's text, and the modal's heading unless `modalHeading` sets another. The default\nof a built-in action, such as `Delete`, or `New post` for a create, shows in the panel's own words.",
                     "type": "string"
                 },
                 "labeledFrom": {

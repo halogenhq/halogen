@@ -128,8 +128,8 @@ pub mod schema {
         ))
     }
 
-    fn whole_filter(table: Table<Product>) -> Table<Product> {
-        table.filters((
+    pub fn whole_filter(table: Table<Product>) -> Table<Product> {
+        table.columns((TextColumn::new(Product::name),)).filters((
             price()
                 //#region tables/filters/indicator-removable
                 .indicators_with(|_range: &PriceRange| {

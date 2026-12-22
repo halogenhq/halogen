@@ -1,7 +1,7 @@
 import { layoutSlot, type CustomLayout, type CustomLayoutProps } from '@halogenhq/core';
 import { registeredElement } from '@halogenhq/core/registry';
 import type { ReactNode } from 'react';
-import { AfterModuleOf, HostComponent } from '@/components/host-component';
+import { AfterModuleOf, HostBoundary, HostComponent } from '@/components/host-component';
 import { HostElement } from '@/components/host-element';
 import { Suspense } from '@/components/suspense';
 import { useIsHydrated } from '@/hooks/use-hydrated';
@@ -18,9 +18,11 @@ export function CustomLayoutView({ component, slots }: { component: CustomLayout
         );
     }
     return (
-        <AfterModuleOf name={component.component} fallback={null}>
-            <RegisteredLayout component={component} slots={slots} />
-        </AfterModuleOf>
+        <HostBoundary name={component.component}>
+            <AfterModuleOf name={component.component} fallback={null}>
+                <RegisteredLayout component={component} slots={slots} />
+            </AfterModuleOf>
+        </HostBoundary>
     );
 }
 

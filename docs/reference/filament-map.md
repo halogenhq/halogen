@@ -114,7 +114,7 @@ These methods change how the panel works for everyone:
 
 | In Filament | In Halogen |
 |---|---|
-| `unsavedChangesAlerts` | :rust[`unsaved_changes_alerts`]:go[`UnsavedChangesAlerts`] |
+| `unsavedChangesAlerts` | On by default. :rust[`without_unsaved_changes_alerts`]:go[`WithoutUnsavedChangesAlerts`] turns it off |
 | `databaseTransactions` | :rust[`database_transactions`]:go[`DatabaseTransactions`] |
 | `databaseNotifications` | :rust[`database_notifications`]:go[`DatabaseNotifications`] |
 | `globalSearch(false)`, `globalSearchKeyBindings` | :rust[`without_global_search`, `global_search_key_bindings`]:go[`WithoutGlobalSearch`, `GlobalSearchKeyBindings`] |

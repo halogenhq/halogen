@@ -28,7 +28,6 @@ pub mod requests_writes {
             .database_transactions()
             .resource_create_page_redirect(RedirectPage::Index)
             .resource_edit_page_redirect(RedirectPage::Index)
-            .unsaved_changes_alerts()
     }
     //#endregion panels/configuration/2
 }

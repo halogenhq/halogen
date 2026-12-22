@@ -31,8 +31,6 @@ func TestTableSamplesWithoutPreviewsBoot(t *testing.T) {
 		"tables/layout/without-stacked-on-mobile": productTable(tablelayout.ScrolledTable),
 		"tables/layout/record-click":              orderTable(tablelayout.PreviewedTable),
 		"tables/relationship-columns/related":     productTable(relationshipcolumns.ReorderPointsTable),
-		"tables/relationship-columns/peek":        orderTable(relationshipcolumns.PeekedCustomerTable),
-		"tables/relationship-columns/peek-with":   orderTable(relationshipcolumns.ContactCardTable),
 		"tables/board/can-move":                   func() resource { return orders().Form(board.OrderForm).Table(board.GuardedOrdersTable) },
 		"tables/calendar/without-moves":           orderTable(calendar.PlacedOrdersTable),
 		"tables/saved-views/tabs-3": orderTable(func(o *models.Order) *table.Table {

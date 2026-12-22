@@ -108,7 +108,12 @@ export function IconValue({
     const tone = own?.color ?? forValue(format.colors, value)?.color;
     const label = named ?? (self ? iconLabel(self) : typeof value === 'object' ? JSON.stringify(value) : String(value));
     const icon = (hidden: boolean) => (
-        <Icon name={name} className={cn(size, tone && colorClass(tone, 'text'))} {...iconName(label, hidden)} />
+        <Icon
+            name={name}
+            missing={<Placeholder text={placeholder} />}
+            className={cn(size, tone && colorClass(tone, 'text'))}
+            {...iconName(label, hidden)}
+        />
     );
     return labelled(icon, named, format.iconOnly);
 }
