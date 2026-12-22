@@ -19,16 +19,16 @@ include = ["/src", "/README.md", "/LICENSE"]
 database-sqlite = ["laravel-rust/database-sqlite"]
 
 [dependencies]
-halogen = { version = "0.5.0-dev.0", default-features = false }
-laravel-rust = { version = "0.4.0", default-features = false }
+halogen = { version = "0.6.0-dev.0", default-features = false }
+laravel-rust = { version = "0.5.0", default-features = false }
 serde_json = "1"
 spatie-laravel-translatable = "0.1.5"
 
 [dev-dependencies]
-halogen = { version = "0.5.0-dev.0", default-features = false, features = ["contract-checks"] }
-halogen-react = "0.5.0-dev.0"
+halogen = { version = "0.6.0-dev.0", default-features = false, features = ["contract-checks"] }
+halogen-react = "0.6.0-dev.0"
 # The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
-laravel-rust = { version = "0.4.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
+laravel-rust = { version = "0.5.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
 serde = { version = "1", features = ["derive"] }
 
 [package.metadata.docs.rs]
@@ -38,8 +38,8 @@ features = ["database-sqlite"]
 laravel-rust = "laravel"
 spatie-laravel-translatable = "spatie_translatable"
 
-# Halogen 0.5.0-dev.0 is a commit between two releases, which crates.io doesn't have: the crate builds it from its
-# repository until it requires a release.
+# Halogen 0.6.0-dev.0 is a commit between two releases, which crates.io doesn't have: the crate builds it from
+# its repository until it requires a release.
 [patch.crates-io]
-halogen = { git = "https://github.com/halogenhq/halogen", rev = "823e0ab403b5c4efda008c3f290b37a3011cf8dc" }
-halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "823e0ab403b5c4efda008c3f290b37a3011cf8dc" }
+halogen = { git = "https://github.com/halogenhq/halogen", rev = "116443ddd29a8f9e68a499cc1476c68eadc43589" }
+halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "116443ddd29a8f9e68a499cc1476c68eadc43589" }
