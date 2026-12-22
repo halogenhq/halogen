@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'Go: `make:halogen-user` checks the email and the password with the rules of your application, as in Rust, and says when the email is taken.'
+time: 2026-12-23T01:39:47.842372+07:00
