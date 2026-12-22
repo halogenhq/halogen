@@ -913,7 +913,7 @@ On 2026-12-21 the maintainer asked for the whole repository to be restructured, 
 On the audit's evidence, the rest:
 - **One list of copies,** `scripts/copies.json`, which `scripts/copies.mjs` reads to copy, clean, check and restore, in place of the copies written out in ten places. The browser suite and its actions say `language` for the Forge they run against, and the HTTP cases' schema takes its languages from one list.
 - **The docs' checks in Node,** on Fumadocs' own parser and the list of languages. Rust Shop keeps the checks of its compiled samples.
-- **One reusable workflow per language,** `rust.yml`, `go.yml` and later `php.yml`, which `ci.yml`, `full.yml` and `laravel.yml` call with inputs. `ci` stays the one required check.
+- **One reusable workflow per language,** `rust.yml`, `go.yml` and later `php.yml`, which `ci.yml`, `full.yml`, `laravel.yml` and `bench.yml` call with inputs. `ci` stays the one required check.
 - **Copy commits nightly and by hand** until 1.0, rather than after every merge. CI builds its own copies on every run, so only `go get @main` and git dependencies wait, a day at most.
 - **An AGENTS.md in each language's folder** for its commands, names and rules, and the root's for what every language shares.
 - **PHP's package in `php/`,** split to a read-only repository on each tag for Packagist (P78).
@@ -923,7 +923,7 @@ On the audit's evidence, the rest:
 Why: each language's tree held what all of them share, the copies and CI named each language by hand, and one file took every pull request's changes, so each added language and each pull request cost more than it had to. The audit is `roadmap/research/structure-2026-12-21.md`, and P79 holds the tasks.
 
 Amends:
-- **D73:** `build.yml` commits the copies nightly and by hand.
+- **D73:** `build.yml` commits the copies nightly and by hand. Each language's jobs of every round are in its own workflow.
 - **D62:** the examples' shared half is at the top, beside the languages' folders.
 
 ### D87: Sizes and load counts are measured, never gated
