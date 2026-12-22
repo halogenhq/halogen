@@ -1,125 +1,193 @@
 ---
 title: Themes
-description: Layer a preset over the panel, compile application styles with Tailwind or distribute a theme with its fonts and images.
+description: Restyle a panel with a stylesheet of your own, install a theme that someone shared, or write one that any panel can use.
 type: how-to
 api:
   rust: halogen::Theme
   go: halogenhq.dev/halogen.Theme
 related:
-  - extending/asset-modules
-  - extending/custom-components
-  - panels/branding
-  - shared/design-tokens
+  - customization/design-tokens
+  - customization/custom-components
+  - panels/appearance
+  - plugins/publish-a-plugin
 ---
 
-A theme changes the panel's appearance with CSS while the renderer keeps drawing its components.
+## Introduction
+
+A theme is a stylesheet that changes how a panel looks. You may round the corners, tighten the spacing or give cards another background, while the pages work as before.
+
+If you only want your own color, font or logo, you don't need a theme. Set them on the panel, as [Appearance](../panels/appearance.md) shows. There are two reasons to use a theme:
+
+- You found a theme that you like. [Install it](#installing-a-theme) with one line.
+- You want to write CSS, or use Tailwind classes in your own components. [Compile a stylesheet](#compiling-your-own-stylesheet) for the panel.
+
+## Installing a theme
+
+A theme that someone shares is a :rust[crate]:go[Go module]. Once it is among your dependencies, add it to the panel using the :rust[`theme_preset`]:go[`ThemePreset`] method:
 
 ::include[../../rust/examples/shop/docs/extending/src/themes.rs#extending/themes/2]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/themes/layered/panel.go#extending/themes/2]{meta='title="admin/panel.go"'}
 
-## Options
+A theme may bring its own colors and [density](../panels/appearance.md#changing-the-spacing). What you set on the panel wins over it, so this panel is blue whatever color the theme chose.
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Preset | `theme_preset` | `ThemePreset` | Layers a packaged stylesheet over the base in registration order. |
-| Base | `theme` | `Theme` | Replaces the renderer's stylesheet with a compiled public file. |
-| Brand colours | `colors`, `primary` | `Colors`, `Primary` | Overrides preset colours by family. |
-| Spacing | `density` | `Density` | Overrides the preset's density. |
+You may add several themes. Halogen loads them in the order that you list them, so the last one wins where two of them change the same thing. :rust[If you add the same theme twice, it loads once. Two different themes with the same ID stop the application from starting.]:go[If two themes have the same ID, the panel keeps the first.]
 
-:::rust
-Add the theme crate as a dependency. Repeating the same theme type layers it once. Two distinct types sharing an ID fail the boot check.
-:::
+## Compiling your own stylesheet
 
-:::go
-Import the theme module in your panel. Shop uses a local copy of Soft. Repeating an ID keeps the first preset.
-:::
-
-Use a preset when the application needs no frontend build. Compile the base when your own components use utilities missing from the shipped stylesheet. You can layer presets over either base.
-
-## Style the panel [#style]
-
-For softer corners across the panel, change `--radius`. To change one part, select its [CSS hook](../shared/design-tokens.md). Keep literal colours in [design tokens](../shared/design-tokens.md) so a component follows appearance changes.
-
-```css {title="ui/src/theme.css"}
-:root {
-    --radius: 0.75rem;
-}
-
-[data-halogen-density='compact'] {
-    --radius: 0.375rem;
-}
-
-[data-halogen-card]:hover {
-    border-color: var(--primary);
-}
-```
-
-### The theme contract
-
-Version 2 lists the [tokens and hooks](https://github.com/halogenhq/halogen/blob/main/packages/core/css/theme-contract.json) a preset can use. Scope overrides to `:root`, `.dark` or a supported hook. A hook can select a state and take a pseudo-class or pseudo-element. Avoid the renderer's internal classes and markup.
-
-### What the boot checks
-
-Choose a plain ID outside `halogen` and `halogen-` that no asset module uses. The panel checks the contract version and serves `theme.css` under `/vendor/<id>/`. Package imported stylesheets, fonts and images at paths relative to the stylesheet. Paths must stay inside the package. External and data URLs must satisfy the panel's Content Security Policy.
-
-## Compile a custom theme
+Halogen's stylesheet only has the Tailwind classes that its own components use. If your [custom components](custom-components.md) use other classes, compile a stylesheet that includes them. This command creates one:rust[ and loads it in your panel]:
 
 ```shell
 laravel make:halogen-theme
 npm install --save-dev tailwindcss @tailwindcss/cli @halogenhq/react
 ```
 
-Keep the renderer import first to preserve cascade order. To include a preset from npm, import its stylesheet next and omit that preset from the panel. The source paths let Tailwind find utilities in host components and custom elements.
+The new file imports Halogen's stylesheet. The `@source` lines tell Tailwind where your components are:
 
 ```css {title="resources/css/halogen/theme.css"}
 @import '@halogenhq/react/app.css';
+
 @source '../../js/halogen';
 @source '../../../public/halogen';
 ```
+
+Keep the import first, and write your own CSS below it. Then compile the file:
 
 ```shell
 npx @tailwindcss/cli -i resources/css/halogen/theme.css -o public/build/halogen/theme.css --minify
 ```
 
+The panel loads the compiled file in place of Halogen's stylesheet, using the :rust[`theme`]:go[`Theme`] method. :rust[The command has already added this line:]:go[Add this line to your panel:]
+
 ::include[../../rust/examples/shop/docs/extending/src/themes.rs#extending/themes/4]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/themes/compiled/panel.go#extending/themes/4]{meta='title="admin/panel.go"'}
 
-Rebuild when the renderer or the classes in your components change.
+Compile it again after you update Halogen or use a new class in a component. If the file is missing, the application doesn't start.
 
-## Package a preset [#write-a-theme-crate]
+You may still install themes on top of your stylesheet. If a theme also has an npm package, you may import its CSS after Halogen's instead. In that case, leave it out of the panel.
 
-Generate a repository under `packages/`. Substitute your own vendor and repository.
+## Changing the look with CSS [#style]
+
+Halogen's colors, corners and spacing are CSS variables, called [design tokens](design-tokens.md). When you change one, every part that uses it follows. This rule makes all corners rounder:
+
+```css {title="resources/css/halogen/theme.css"}
+:root {
+    --radius: 0.75rem;
+}
+```
+
+Use `:root` for light mode and `.dark` for dark mode. To change one part of the panel, select it by its `data-halogen-*` attribute. Here, a card's border takes the main color while the pointer is over it, and corners are smaller in a compact panel:
+
+```css {title="resources/css/halogen/theme.css"}
+[data-halogen-card]:hover {
+    border-color: var(--primary);
+}
+
+[data-halogen-density='compact'] {
+    --radius: 0.375rem;
+}
+```
+
+These attributes are called [CSS hooks](design-tokens.md#css-hooks), and they keep their names between releases. Don't select Halogen's class names or the structure of its HTML, because both may change in any release.
+
+Write colors as tokens, such as `var(--primary)`, and not as fixed values. Your rule then works in dark mode and follows the colors of the panel.
+
+## Writing a theme to share [#write-a-theme-crate]
+
+You may also put your CSS in a package, so that other applications can install it. This command creates a repository under `packages/`:
 
 :::rust
 ```shell
 laravel make:halogen-theme Soft --crate --vendor acme --repository https://github.com/acme/acme-halogen-soft-theme
 ```
-
-Copy `ui/src/` into `rust/dist/`. Include that directory in the crate and define `FILES` with `laravel::embed!("dist")`. The `Theme` implementation declares `ID`, `CONTRACT` and `ASSETS`. Set `DENSITY` and `colors()` for defaults.
 :::
 
 :::go
 ```shell
 laravel make:halogen-theme Soft --module --vendor acme --repository https://github.com/acme/acme-halogen-soft-theme
 ```
+:::
 
-Copy `ui/src/` into `go/dist/`. Embed the directory and pass its filesystem, rooted at `dist`, to `halogen.NewTheme` with the ID and contract version.
+Use your own name and address in place of `acme`. Write the CSS in `ui/src/theme.css`, then run `npm run build` in `ui/`. The build copies the stylesheet and its fonts into :rust[`rust/dist/`, which the crate embeds]:go[`go/dist/`, which the module embeds].
+
+:::rust
+The crate has a type that implements `Theme`:
+:::
+
+:::go
+The module has a function that returns a `*halogen.Theme`:
 :::
 
 ::include[../../rust/examples/shop/docs/extending/src/themes.rs#extending/themes/7]{meta='title="rust/src/lib.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/themes/softtheme/theme.go#extending/themes/7]{meta='title="go/theme.go"'}
 
-Keep the contract version literal. Check each token and selector against the target version before changing it.
+:::rust
+- `ID` names the theme. The panel serves its files at `/vendor/<id>/`.
+- `CONTRACT` is the version of the [theme contract](#following-the-theme-contract) that your CSS follows.
+- `ASSETS` holds the files. `FILES` is `laravel::embed!("dist")` in your crate.
+- `DENSITY` and `colors` are optional. A panel that sets its own wins over both.
+:::
 
-## Check the theme
+:::go
+`halogen.NewTheme` takes three values:
+
+- The ID names the theme. The panel serves its files at `/vendor/<id>/`.
+- The number is the version of the [theme contract](#following-the-theme-contract) that your CSS follows.
+- The files are those of `dist`, with `theme.css` at the root.
+
+The `Density` and `Colors` methods are optional. A panel that sets its own wins over both.
+:::
+
+### Following the theme contract
+
+The [theme contract](https://github.com/halogenhq/halogen/blob/main/packages/core/css/theme-contract.json) lists the tokens and hooks that a shared theme may use. The current version is 2. Write the number itself :rust[in `CONTRACT`]:go[in `NewTheme`], because it says what you tested your CSS against.
+
+The panel checks the theme when the application starts. It refuses to start if:
+
+- the contract version isn't the one that your release of Halogen supports,
+- the ID is `halogen` or starts with `halogen-`, or an [asset module](custom-components.md#registering-the-component) already uses it,
+- `theme.css` is missing, or it loads a font, an image or another stylesheet that isn't in the package.
+
+Write the address of each file relative to the stylesheet, such as `fonts/inter.woff2`. An address that leaves the package, such as `../../logo.svg`, stops the application from starting. So does one that starts with `/`, because the application's public directory isn't part of your theme.
+
+A file from another site must be allowed by the panel's [content security policy](../production/security.md#csp). The same is true for a font that you write into the CSS as a `data:` address.
+
+### Testing the theme
+
+The :rust[`assert_theme_conforms`]:go[`halogentest.AssertThemeConforms`] test checks your CSS against the contract:
 
 ::include[../../rust/examples/shop/docs/extending/tests/samples/themes.rs#extending/themes/9]{meta='title="rust/tests/theme.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/themes/softtheme/theme_test.go#extending/themes/9]{meta='title="go/theme_test.go"'}
 
-Run :rust[`assert_theme_conforms`]:go[`halogentest.AssertThemeConforms`] against the renderer you support. The conformance check covers selectors, tokens, asset loading and contrast in both appearances at each density. Aim for at least 4.5:1 for text and 3:1 for boundaries, focus rings and chart marks. Run the generated Stylelint configuration over `ui/src/**/*.css` to catch literal colours outside tokens.
+Your CSS may only set the tokens of the contract. It may only select `:root`, `.dark` and the CSS hooks, so the test fails on a class name or an element.
 
-Ship the same CSS in the npm package and the :rust[crate]:go[Go module]. Keep their versions together and document which theme contract the release supports. The generated release workflow checks the npm version against the `vX.Y.Z` tag. Publish the first npm version manually before configuring trusted publishing.
+The test also measures the contrast of each pair of colors in [Halogen's list](https://github.com/halogenhq/halogen/blob/main/packages/core/css/contrast.json). It does so in light and dark mode, and in both densities. Text needs a contrast of 4.5 to 1. Borders of controls, focus rings and charts need 3 to 1. If you use two colors together that aren't in the list, check them yourself.
+
+The repository also has Stylelint, which finds colors that you wrote outside a token.
+
+### Releasing the theme
+
+The :rust[crate]:go[Go module] and the npm package have the same CSS, so release them together with one version. The repository has a workflow that does this when you push a tag such as `v0.1.0`. It stops if the version in `ui/package.json` is different.
+
+You must publish the first npm version by hand, because npm only trusts the workflow of a package that exists. [Publishing a plugin](../plugins/publish-a-plugin.md#releasing-the-plugin) explains the rest, which is the same for a theme.
+
+## Available methods
+
+These methods belong to the panel:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Installed theme | `theme_preset` | `ThemePreset` | Add a theme on top of the panel's stylesheet. |
+| Your own stylesheet | `theme` | `Theme` | Load a compiled file in place of Halogen's stylesheet. |
+
+These belong to a theme that you share:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Theme | `Theme`, with `ID`, `CONTRACT` and `ASSETS` | `NewTheme` | Name the theme, its contract version and its files. |
+| Spacing | `DENSITY` | `Density` | Set the density of panels that don't choose one. |
+| Colors | `colors` | `Colors` | Set the colors that the panel doesn't change. |
+| Test | `assert_theme_conforms` | `halogentest.AssertThemeConforms` | Check the CSS and its contrast. |

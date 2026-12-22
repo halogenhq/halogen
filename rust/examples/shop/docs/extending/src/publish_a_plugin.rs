@@ -18,7 +18,7 @@ pub mod make_plugin_any_panel {
     #[derive(Clone, Section)]
     pub struct MaintenanceBannerConfig {
         /// An absent message hides the banner.
-        #[env("MAINTENANCE_BANNER")]
+        #[env("MAINTENANCE_BANNER_MESSAGE")]
         pub message: Option<String>,
     }
 

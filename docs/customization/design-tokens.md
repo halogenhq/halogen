@@ -1,124 +1,230 @@
 ---
 title: Design Tokens & CSS
-description: Set colors, layout and density with theme variables and target supported panel parts and states.
+description: Find the CSS variable that sets a color, a size or a space, and the attribute that selects each part of the panel.
 type: reference
 related:
-  - shared/support-policy
+  - customization/themes
+  - customization/custom-components
+  - panels/appearance
   - shared/renderer-contract
-  - shared/javascript-core
 ---
 
-Use a token to change a value across the panel. Use a hook to restrict a rule to one part or state. The [theme contract](https://github.com/halogenhq/halogen/blob/main/packages/core/css/theme-contract.json) lists the tokens and hooks in each version.
+## Introduction
 
-| Stylesheet | Use |
-|---|---|
-| `@halogenhq/react/app.css` | Import the renderer's styles in a replacement theme. |
-| `@halogenhq/core/preset.css` | Map utilities, variants, patterns and type roles after Tailwind. |
-| `@halogenhq/core/tokens.css` | Load defaults after the preset. |
-| `@halogenhq/core/fonts.css` | Load fonts separately. |
-| `@halogenhq/core/plugin.css` | Build plugin utilities without preflight or token defaults. |
+A design token is a CSS variable that many parts of the panel share. For example, every card, button and field takes its corners from `--radius`. When you change that one value, they all follow:
 
-## Where to set a token
-
-Put overrides after the rules they replace. Use `:root` for light appearance and `.dark` for dark. Both can match the root, so set both when their values differ. Repeat responsive overrides at the breakpoints that set them.
-
-```css
+```css {title="resources/css/halogen/theme.css"}
 :root {
-    --radius: 0.375rem;
+    --radius: 0.75rem;
 }
+```
+
+A CSS hook is an attribute on one part of the panel, such as `data-halogen-card`. You may use it to style that part alone.
+
+This page lists both. You write them in a [theme](themes.md), and you may use the tokens in your [own components](custom-components.md) too. If you only want another color or font, set it [on the panel](../panels/appearance.md) without CSS.
+
+## Changing a token
+
+Write your values after Halogen's stylesheet, so that they win. Use `:root` for light mode and `.dark` for dark mode:
+
+```css {title="resources/css/halogen/theme.css"}
+:root {
+    --card: #fffdf7;
+}
+
+.dark {
+    --card: #1d1b16;
+}
+```
+
+Always set a color for both modes. A color that you only set under `:root` also applies in dark mode, because your rule comes after Halogen's. Sizes such as `--radius` are the same in both modes, so set them once.
+
+Some tokens change with the [density](#density) or the width of the window. If you change one of those, set it again at each place where it differs.
+
+## Colors
+
+[tokens.css](https://github.com/halogenhq/halogen/blob/main/packages/core/css/tokens.css) has the value of every color in both modes.
+
+| Tokens | Color |
+|---|---|
+| `--background`, `--inset`, `--card`, `--popover` | The page, a shaded area in it, a card and an open menu |
+| `--sidebar` | The sidebar, with `--sidebar-accent` for the item under the pointer |
+| `--row-hover` | A table row under the pointer |
+| `--inverse`, `--overlay` | The opposite of the page, light on dark or dark on light, and the shade behind a dialog |
+| `--foreground`, `--muted-foreground` | Text, and less important text |
+| `--border`, `--border-strong` | Lines between parts of the page |
+| `--input`, `--ring` | The edge of a field, and the ring around the focused control |
+| `--chart-1` to `--chart-5` | The series of a chart |
+
+A surface with its own text color has a second token that ends in `-foreground`, such as `--card-foreground`. Use the two together, so that the text stays easy to read.
+
+Colors with a meaning come in groups. They are `--primary`, `--success`, `--warning`, `--danger`, `--info` and `--gray`, and each has five tokens:
+
+| Token | Use |
+|---|---|
+| `--success` | The background of a solid button or badge |
+| `--success-foreground` | Text on that background |
+| `--success-hover` | The background under the pointer |
+| `--success-subtle` | A pale background |
+| `--success-text` | Colored text, on the page or on the pale background |
+
+If you [added a color](../panels/appearance.md#adding-a-color) to the panel, it has the same five tokens with `custom-` in front. The color `teal` gives you `--custom-teal` and `--custom-teal-text`. A theme that you share can't use these, because another panel may not have the color.
+
+Your component may also receive a color's name from the server, such as `success`. The `colorClass` function of `@halogenhq/core` returns the Tailwind classes that draw it:
+
+```tsx {title="resources/js/halogen/columns/stock-level.tsx"}
+import { colorClass } from '@halogenhq/core';
+
+<span className={colorClass('success', 'subtle')}>In stock</span>
+```
+
+The second value says how the color is used, such as `solid`, `subtle` or `text`. These classes read variables that start with `--tone`. Halogen sets them for each element, so don't use them in a theme that you share.
+
+After you change a color, check its contrast in both modes. Text needs at least 4.5 to 1. Edges of fields, focus rings and charts need 3 to 1. Halogen's [own list](https://github.com/halogenhq/halogen/blob/main/packages/core/css/contrast.json) names the pairs to check, and [the theme test](themes.md#testing-the-theme) measures them for you.
+
+## Density
+
+These tokens change when the panel is comfortable or compact:
+
+| Token | Size of | Comfortable | Compact |
+|---|---|---|---|
+| `--control-h-sm` | Small buttons and fields | 1.75rem | 1.5rem |
+| `--control-h` | Buttons and fields | 2rem | 1.75rem |
+| `--control-h-lg` | Large buttons and fields | 2.25rem | 2rem |
+| `--nav-item-h` | A link in the sidebar | 2rem | 1.75rem |
+| `--row-h` | A table row | 3rem | 2.5rem |
+| `--section-padding` | The space inside a section | 1.5rem | 1rem |
+| `--field-gap-y` | The space between two rows of fields | 1.5rem | 1rem |
+
+To change one of them for a single density, use its attribute:
+
+```css {title="resources/css/halogen/theme.css"}
 [data-halogen-density='compact'] {
     --section-padding: 0.875rem;
 }
+```
+
+The closest `data-halogen-density` attribute decides. You may use it on an element of your own, to give one area another density than the page:
+
+```html
+<div data-halogen-density="comfortable">…</div>
+```
+
+On a device whose main pointer is a finger, such as a phone, controls are 2.75rem high and rows are 3.25rem, whatever the density. If you change a height, put it in `@media (pointer: fine)` to keep them easy to press.
+
+Two more tokens grow to 2.75rem on such a device. `--hit` is the area around a small control that reacts to a press, and is 1.5rem with a mouse. `--section-links-height` is the height of the bar that links to the sections of a long form.
+
+## Sizes and spaces
+
+| Tokens | Set |
+|---|---|
+| `--radius` | The corners. Smaller and larger corners are computed from it. |
+| `--page-padding` | The space around the page. It grows from 1rem to 2rem with the window. |
+| `--region-gap`, `--section-gap`, `--field-gap-x` | The space between areas, sections and fields side by side |
+| `--content-width`, `--aside-width` | The widest that a page may be, and the column at its side |
+| `--sidebar-width-open`, `--sidebar-width-rail` | The sidebar when open and collapsed |
+| `--topbar-height` | The bar at the top |
+| `--column-min` | The narrowest that a column of a form may be |
+| `--field-width-number`, `--field-width-money`, `--field-width-code`, `--field-width-time`, `--field-width-date-time` | Fields whose value has a known length |
+
+The panel also has methods for the [width of pages and the sidebar](../panels/appearance.md#layout), which need no CSS.
+
+## Text, shadows and motion
+
+| Tokens | Set |
+|---|---|
+| `--font-sans`, `--font-mono`, `--font-serif` | The fonts of text, code and serif text |
+| `--elevation-xs` to `--elevation-lg` | The shadows of cards, menus and dialogs |
+| `--duration-fast`, `--duration-base`, `--duration-slow` | How long a change takes: 100, 160 and 220 ms |
+| `--control-transition` | What fades when the pointer moves over a control |
+| `--layer-raised`, `--layer-sticky`, `--layer-shell`, `--layer-overlay`, `--layer-toast` | Which part is on top of another, from the lowest to the highest |
+
+When the user's system asks for less motion, every duration is 100 ms at most. If you animate something yourself, use these tokens or follow the same setting.
+
+Your components may also use the text sizes of the panel as Tailwind classes. They are `text-count`, `text-small`, `text-label`, `text-section-title`, `text-page-title` and `text-stat`.
+
+## CSS hooks [#css-hooks]
+
+A CSS hook selects a part of the panel. Some hooks have a value, such as the name of a field. If the part has a state, it is in a second attribute on the same element, `data-halogen-state`. This rule marks each text input that has an error:
+
+```css {title="resources/css/halogen/theme.css"}
 [data-halogen-field='TextInput'][data-halogen-state='invalid'] {
     border-inline-start: 2px solid var(--danger);
 }
 ```
 
-## Colors
+Select only these attributes. Halogen's class names and the structure of its HTML may change in any release.
 
-Read [tokens.css](https://github.com/halogenhq/halogen/blob/main/packages/core/css/tokens.css) for each light and dark value. Match text with its surface.
-
-| Purpose | Token families |
-|---|---|
-| Surfaces | `--background`, `--inset`, `--card`, `--popover`, `--row-hover`, `--inverse`, `--overlay`, `--sidebar` |
-| Text | `--foreground`, `--muted-foreground` and each surface's `-foreground` |
-| Boundaries | Decorative `--border`, stronger `--border-strong`, control `--input`, focus `--ring` |
-| Accents | `--primary`, `--success`, `--warning`, `--danger`, `--info`, `--gray` |
-| Charts | `--chart-1` through `--chart-5` |
-
-Each accent supplies a solid fill plus `-foreground`, `-hover`, `-subtle` and `-text`. For example, use `--success-text` on `--success-subtle`. `colorClass` selects a tone for a schema color. A registered `custom:teal` uses `--custom-teal` and the same suffixes. Custom colors and intermediate `--tone` variables fall outside the packaged theme contract.
-
-Check [contrast pairs](https://github.com/halogenhq/halogen/blob/main/packages/core/css/contrast.json) in both modes and densities. Target 4.5 to 1 for text and 3 to 1 for controls, focus rings and chart marks.
-
-## Density
-
-The closest `data-halogen-density` scope sets spacing. A table can restore comfortable spacing within a compact layout.
-
-| Token | Comfortable | Compact |
-|---|---|---|
-| `--control-h-sm` | 1.75rem | 1.5rem |
-| `--control-h`, `--nav-item-h` | 2rem | 1.75rem |
-| `--control-h-lg` | 2.25rem | 2rem |
-| `--row-h` | 3rem | 2.5rem |
-| `--section-padding`, `--field-gap-y` | 1.5rem | 1rem |
-
-Scope height overrides to `@media (pointer: fine)`. Coarse pointers get 2.75rem controls and hit areas and 3.25rem rows.
-
-## Layout, type and motion
-
-- Set `--page-padding`, `--region-gap`, `--section-gap` and `--field-gap-x` for spacing. Size regions with `--content-width`, `--aside-width`, `--column-min`, `--sidebar-width-open` and `--sidebar-width-rail`. Use `--field-width-*` for specialized inputs.
-- Choose `--font-sans`, `--font-mono` or `--font-serif`. The [preset](https://github.com/halogenhq/halogen/blob/main/packages/core/css/preset.css) defines `text-count`, `text-small`, `text-label`, `text-section-title`, `text-page-title` and `text-stat`.
-- Use `--control-transition` and `--duration-fast`, `--duration-base` or `--duration-slow` (100, 160 and 220 ms). Honor reduced motion.
-- Use `--elevation-xs` through `--elevation-lg` for shadows. Layers ascend from `--layer-raised` through `sticky`, `shell`, `overlay` and `toast`.
-
-## CSS hooks [#css-hooks]
-
-Every renderer sets the same [hooks](https://github.com/halogenhq/halogen/blob/main/packages/core/src/css-hooks.ts). Select an empty one by presence. Match its state, `data-halogen-state`, on the same element. Leave internal classes and DOM nesting out of selectors.
+### The page around the content
 
 | Attribute | Part | Value | States |
 |---|---|---|---|
-| `data-halogen-shell` | Placeholder the server sends before the renderer starts | `app` or `auth` | |
-| `data-halogen-layout` | Panel layout around the page | Empty | |
-| `data-halogen-density` | Density scope on a layout or table | `comfortable` or `compact` | |
-| `data-halogen-sidebar` | Sidebar docked beside the page or open over it | Empty | `expanded`, `collapsed` |
-| `data-halogen-topbar` | Bar above the page | Empty | |
-| `data-halogen-environment` | Mark of the application's environment: the line along the top of the window, or the badge that names it | `line` or `badge` | |
-| `data-halogen-navigation` | Navigation in the sidebar or topbar | Empty | |
-| `data-halogen-navigation-group` | Group of navigation items | Empty | `expanded`, `collapsed` in the sidebar |
-| `data-halogen-navigation-item` | Navigation item at any level | Empty | `active`, `inactive` |
-| `data-halogen-sub-navigation` | Sub-navigation for a record or cluster | `start`, `end` or `top` | |
-| `data-halogen-user-menu` | Trigger for the user menu | Empty | `open`, `closed` |
-| `data-halogen-breadcrumbs` | Breadcrumb trail | Empty | |
-| `data-halogen-auth-card` | Card on login and other guest pages | Empty | |
-| `data-halogen-page-header` | Page heading and actions | Empty | |
-| `data-halogen-section` | Section of a form, infolist, modal or the profile page | Empty | `expanded`, `collapsed` |
-| `data-halogen-card` | Card around fields, entries, a widget, a stat or guest page content | Empty | |
-| `data-halogen-tabs` | Tabs for a list or a record's relation managers | Empty | |
-| `data-halogen-tab` | Individual tab | Tab name | `active`, `inactive` |
-| `data-halogen-empty-state` | Empty state of a list or widget with no records | Empty | |
-| `data-halogen-modal` | Dialog, including an action modal or confirmation | Empty | |
-| `data-halogen-sheet` | Panel over the page, such as an action slide-over, notifications or filters on a phone | Empty | |
-| `data-halogen-button` | Action trigger or panel button | `solid`, `outline`, `link`, `icon` or `badge` | |
-| `data-halogen-badge` | Column or entry badge, status badge or tab count | Empty | |
-| `data-halogen-color` | Color on the same element as a button, badge, toast or environment line hook | `primary`, `gray`, `success`, `warning`, `danger`, `info` or `custom:<name>` | |
-| `data-halogen-form` | Form grid | Empty | |
-| `data-halogen-field` | Wrapper around a field's label, control, helper text and error | Component name, such as `TextInput` or a custom field's name | `valid`, `invalid` |
-| `data-halogen-table` | List region with its controls and pagination | Empty | |
-| `data-halogen-table-header` | Table head | Empty | |
-| `data-halogen-table-row` | Row for one record | Empty | `selected`, `unselected` |
-| `data-halogen-table-cell` | Cell in a record's row | Column name, or empty for selection and actions | |
-| `data-halogen-widget` | Widget including its heading | Widget name | |
-| `data-halogen-stat` | One stat in a stats overview | Empty | |
-| `data-halogen-chart-labels` | Each label on a chart's category axis, inside the chart's canvas | Empty | |
-| `data-halogen-toast` | Toast notification | `success`, `warning`, `danger` or `info`, according to its status | |
+| `data-halogen-shell` | The empty page that shows while the panel loads | `app` or `auth` | |
+| `data-halogen-layout` | Everything around the page | | |
+| `data-halogen-density` | An area with its own density | `comfortable` or `compact` | |
+| `data-halogen-sidebar` | The sidebar | | `expanded`, `collapsed` |
+| `data-halogen-topbar` | The bar at the top | | |
+| `data-halogen-environment` | The mark of the environment | `line` or `badge` | |
+| `data-halogen-navigation` | The links in the sidebar or the top bar | | |
+| `data-halogen-navigation-group` | A group of links | | `expanded`, `collapsed` in the sidebar |
+| `data-halogen-navigation-item` | One link | | `active`, `inactive` |
+| `data-halogen-sub-navigation` | The links of a record or a cluster | `start`, `end` or `top` | |
+| `data-halogen-user-menu` | The button that opens the user menu | | `open`, `closed` |
+| `data-halogen-breadcrumbs` | The breadcrumbs | | |
+| `data-halogen-page-header` | The heading of a page and its buttons | | |
+| `data-halogen-auth-card` | The card of the login page and other pages for guests | | |
 
-### Chart labels
+### Content
 
-A chart reads the computed color, font and visibility of each category label when drawing the canvas.
+| Attribute | Part | Value | States |
+|---|---|---|---|
+| `data-halogen-section` | A section of a form, an infolist or a dialog | | `expanded`, `collapsed` |
+| `data-halogen-card` | A card around fields, entries, a widget, a stat or a page for guests | | |
+| `data-halogen-tabs` | A row of tabs | | |
+| `data-halogen-tab` | One tab | Its name | `active`, `inactive` |
+| `data-halogen-form` | The grid of a form | | |
+| `data-halogen-field` | A field with its label, help and error | The component, such as `TextInput` | `valid`, `invalid` |
+| `data-halogen-table` | A table with its search field and pages | | |
+| `data-halogen-table-header` | The row of column names | | |
+| `data-halogen-table-row` | The row of a record | | `selected`, `unselected` |
+| `data-halogen-table-cell` | A cell of that row | The name of the column. Empty for checkboxes and buttons. | |
+| `data-halogen-empty-state` | The message of a list without records or a widget without values | | |
+| `data-halogen-widget` | A widget with its heading | Its name | |
+| `data-halogen-stat` | One stat | | |
+| `data-halogen-chart-labels` | The names or dates under a chart | | |
 
-```css
+### Buttons and messages
+
+| Attribute | Part | Value | States |
+|---|---|---|---|
+| `data-halogen-button` | A button | `solid`, `outline`, `link`, `icon` or `badge` | |
+| `data-halogen-badge` | A badge, or the count of a tab | | |
+| `data-halogen-color` | The color of a button, badge, toast or environment line, on the same element | `primary`, `gray`, `success`, `warning`, `danger`, `info` or `custom:<name>` | |
+| `data-halogen-modal` | A dialog | | |
+| `data-halogen-sheet` | A panel that slides in from the side | | |
+| `data-halogen-toast` | A short message after an action | `success`, `warning`, `danger` or `info` | |
+
+### Changing the labels of a chart
+
+Halogen draws a chart as an image, so CSS can't reach most of it. The labels of the category axis are the exception. They follow the color, the font and the visibility that you give their hook:
+
+```css {title="resources/css/halogen/theme.css"}
 [data-halogen-chart-labels] {
     color: var(--foreground);
     font-weight: 500;
 }
 ```
+
+## Using the tokens in your own files
+
+If you compile a stylesheet, you may import a part of Halogen's CSS:
+
+| File | Holds |
+|---|---|
+| `@halogenhq/react/app.css` | The whole stylesheet of the panel. A [theme](themes.md#compiling-your-own-stylesheet) starts with it. |
+| `@halogenhq/core/plugin.css` | The Tailwind classes that read the tokens, and nothing else. Use it for the [stylesheet of a plugin](../plugins/build-a-plugin.md#styling-the-plugin). |
+| `@halogenhq/core/preset.css` | The mapping of the tokens to Tailwind, for another renderer. |
+| `@halogenhq/core/tokens.css` | The values of the tokens, for another renderer. Import it after the preset. |
+| `@halogenhq/core/fonts.css` | The fonts. |
+
+With the first two, `bg-card` is the background of a card and `text-muted-foreground` is the color of less important text. Both follow the panel's colors and dark mode.

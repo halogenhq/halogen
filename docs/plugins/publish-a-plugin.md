@@ -1,130 +1,193 @@
 ---
 title: Publishing a Plugin
-description: Package a plugin for other applications, include its browser assets and migrations, and check the release before publishing.
+description: Turn a plugin into a package that works in other applications, test it, release it and add it to the plugin directory.
 type: how-to
 related:
-  - extending/build-a-plugin
-  - extending/plugins
-  - extending/asset-modules
-  - extending/themes
+  - plugins/build-a-plugin
+  - plugins/index
+  - customization/themes
+  - testing/plugins-and-apis
 ---
 
-:::rust
-Package Maintenance Banner as a crate that any panel can install with its own user type.
+## Introduction
 
+A plugin inside your application only works there. To share it, put it in a :rust[crate]:go[Go module] of its own. The main difference is that you don't know the application, so the plugin can't use your `User` model or your tables.
+
+This page assumes that you know how to [build a plugin](build-a-plugin.md). The examples are Maintenance banner, which shows a message above every page, and Announcements, which has a table.
+
+## Creating the package
+
+This command writes a complete repository under `packages/`:
+
+:::rust
 ```shell
 laravel make:halogen-plugin MaintenanceBanner --crate --element --repository https://github.com/acme/halogen-maintenance-banner
 ```
-
-Replace the sample URL with your repository. The generator writes a repository under `packages/halogen-maintenance-banner`. Keep the crate in `rust/` and browser sources in `ui/`. Use `--vendor acme` to prefix a community package name. Add `--migration` for a plugin with its own table. Omit `--element` to target the panel's renderer.
 :::
 
 :::go
-Generate a standalone module for Maintenance Banner. Use the repository URL where you intend to release it. The module path ends in `/go`.
-
 ```shell
 laravel make:halogen-plugin MaintenanceBanner --module --element --repository https://github.com/acme/halogen-maintenance-banner
 ```
-
-Work under `packages/halogen-maintenance-banner`. The module lives in `go/` and browser sources in `ui/`. Use `--vendor acme` for a community prefix and `--migration` for a table. Without `--element`, the generated module targets the panel's renderer.
 :::
 
-## Support any panel
+Replace the address with your own repository. :rust[The crate is in `rust/`]:go[The Go module is in `go/`, and its path ends in `/go`], and the source of the JavaScript is in `ui/`. The repository also has tests and workflows for GitHub.
 
-:::rust
-Implement `Plugin<U, P>` over the user and panel ID. Register the service provider through `providers`. Discover the crate's configuration there so the application can supply the message.
+You may change what the command writes:
 
-Keep `BUNDLE` from the generated crate, defined with `laravel::embed!("dist")`. Set `MAINTENANCE_BANNER` to show a message. Its absence leaves the hook out.
+| Option | Does |
+|---|---|
+| `--element` | Write a [custom element](../customization/custom-elements.md), which works with every renderer. Without it, the component is for the renderer of your panel. |
+| `--vendor acme` | Put your name in front of the package's name. |
+| `--migration` | Add a migration, for a plugin with a table. |
 
-Set `VERSION` from `CARGO_PKG_VERSION` for the doctor and `MANIFEST_DIR` from `CARGO_MANIFEST_DIR` for props checks. Set `SCHEMA` to the version the browser bundle implements. Give each asset module the same literal version.
-:::
+## Working with any application
 
-:::go
-Parameterize the constructor over `auth.Authenticatable`. Have `Install` register the message as a service. Read it when the hook builds its props. Register the hook and assets on each panel.
-
-Set `MAINTENANCE_BANNER_MESSAGE` in the environment. An empty message hides the hook.
-
-Keep `Schema` equal to the version the browser bundle implements. Pass that number to every asset module. The doctor reads the package release from the binary's module information.
-:::
+The plugin must accept any user model. :rust[Implement `Plugin<U, P>`, where `U` is the user and `P` is the panel:]:go[Give it a type parameter for the user:]
 
 ::include[../../rust/examples/shop/docs/extending/src/publish_a_plugin.rs#extending/publish-a-plugin/6]{meta='title="rust/src/lib.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/publish-a-plugin/banner/plugin.go#extending/publish-a-plugin/6]{meta='title="go/plugin.go"'}
 
-## Use the application's types [#make-it-generic-over-the-applications-user]
+The application sets the message in `MAINTENANCE_BANNER_MESSAGE`. If it is :rust[missing]:go[empty], there is no banner.
 
 :::rust
-For announcements, put the publishing decision on `AnnouncementsUser`. Let the application implement the trait and keep the policy and resource generic.
+- `BUNDLE` holds the built JavaScript. The command writes it as `laravel::embed!("dist")`.
+- `VERSION` lets [`halogen:doctor`](../production/health-checks.md) show the release that an application uses.
+- `MANIFEST_DIR` tells the tests where your JSON Schemas are.
 :::
 
-:::go
-Declare a `User` interface with `CanPublishAnnouncements`. Use the same constraint for the constructor, resource and policies. The host decides which users may publish.
-:::
+The command writes an element that shows a fixed text. Draw the message in it, and describe the message in `ui/resources/js/halogen/maintenance-banner-notice.schema.json`:
+
+```js {title="ui/src/maintenance-banner-notice.js"}
+#render() {
+    if (!this.isConnected || !this.#props) return;
+    const text = this.querySelector('p') ?? this.appendChild(document.createElement('p'));
+    text.className = 'maintenance-banner-notice';
+    text.textContent = this.#props.message;
+}
+```
+
+```json {title="ui/resources/js/halogen/maintenance-banner-notice.schema.json"}
+{
+  "title": "MaintenanceBannerNoticeProps",
+  "type": "object",
+  "properties": { "message": { "type": "string" } },
+  "required": ["message"],
+  "additionalProperties": false
+}
+```
+
+The plugin lists a stylesheet, so create it too. The application doesn't start if it is missing:
+
+```css {title="ui/src/maintenance-banner.css"}
+.maintenance-banner-notice {
+    padding: var(--section-padding);
+    background-color: var(--inset);
+}
+```
+
+Write the number in :rust[`SCHEMA`]:go[`Schema`] yourself, and don't read it from Halogen. It says which version your JavaScript was built for, and that doesn't change when an application updates Halogen. Only a plugin without JavaScript may use :rust[`halogen::schema::VERSION`]:go[`schema.VersionNumber`].
+
+### Asking the user model something [#make-it-generic-over-the-applications-user]
+
+Sometimes you need to know more about the user. Announcements must know who may publish, and only the application can answer that. Describe the question in :rust[a trait]:go[an interface], and use it in your policies:
 
 ::include[../../rust/examples/shop/docs/extending/src/publish_a_plugin.rs#extending/publish-a-plugin/7]{meta='title="rust/src/lib.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/publish-a-plugin/announcements/plugin.go#extending/publish-a-plugin/7]{meta='title="go/plugin.go"'}
 
+The application then writes the method on its own `User` model. Explain in your README what the method must return.
+
+### Using a model of the application
+
+:::go
+A plugin may also manage a table that the application already has, such as its tags. Go can't describe the fields of a model that you don't know, so take the finished resource as an argument of your constructor. The application writes the resource for its own model, and your plugin adds it to the panel with the rest.
+:::
+
 :::rust
-If the application owns the table, define the smallest model trait the resource needs. Here `TagModel` supplies the typed name column and route key. The host maps its `Tag` to that trait.
+A plugin may also manage a table that the application already has, such as its tags. Describe what you need from the model in a trait:
 :::
 
 ::include[../../rust/examples/shop/docs/extending/src/publish_a_plugin.rs#extending/publish-a-plugin/model-of-the-application]{meta='title="rust/src/lib.rs"'}
 
+:::rust
+The application implements the trait for its own model:
+:::
+
 ::include[../../rust/examples/shop/docs/extending/src/publish_a_plugin.rs#extending/publish-a-plugin/application-tag-model]{meta='title="src/admin/tags.rs"'}
 
-## Ship the plugin's tables
+## Adding tables
 
 :::rust
-Keep migrations in `rust/database/migrations`. Collect them with `laravel::db::migrations!` and register the collection in the provider. Have `build.rs` watch the directory so Cargo picks up added files.
+Put your migrations in `rust/database/migrations`. The service provider in the example above registers them:
 :::
 
 :::go
-Keep migrations in a package the plugin can import. Pass the ordered collection to `app.Migrations` in `Install` so multiple panels share one registration.
+Put your migrations in a package of the module, and pass them to `app.Migrations` in `Install`, as the example above does:
 :::
 
 ::include[../../rust/examples/shop/docs/extending/src/publish_a_plugin.rs#extending/publish-a-plugin/8]{meta='title="rust/database/migrations/2026_12_01_090000_create_announcements_table.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/publish-a-plugin/announcements/migrations/migrations.go#extending/publish-a-plugin/8]{meta='title="go/migrations/migrations.go"'}
 
+:::rust
+Cargo doesn't notice a new migration by itself. This build script tells it to look:
+:::
+
 ::include[../../rust/examples/shop/docs/extending/src/publish_a_plugin.rs#extending/publish-a-plugin/9]{meta='title="rust/build.rs"'}
 
-:::rust
-Leave constraints on application tables to a host migration. Add the redirects foreign key only after both tables exist.
-:::
-
-:::go
-Put foreign keys to host tables in the application. Order the migration after both the plugin's redirects and the host's posts.
-:::
+Don't add a foreign key to a table of the application, because you don't know its name or when it is created. The application may add the key in a migration of its own, after both tables exist:
 
 ::include[../../rust/examples/shop/docs/extending/src/publish_a_plugin.rs#extending/publish-a-plugin/10]{meta='title="database/migrations/2026_12_12_090000_constrain_redirects_to_posts.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/publish-a-plugin/redirects/migrations.go#extending/publish-a-plugin/10]{meta='title="database/migrations/migrations.go"'}
 
-## Package the browser assets
+Leave the database driver to the application as well. Your package shouldn't choose one.
+
+## Building the JavaScript
+
+The packages that you need in `ui/` depend on the kind of component. For a custom element, they only run its tests:
+
+```shell
+cd ui
+npm install --save-dev @halogenhq/conformance @halogenhq/core @inertiajs/core vitest @testing-library/dom axe-core jsdom
+npm test
+```
+
+For a React component, they build it:
+
+```shell
+cd ui
+npm install --save-dev @halogenhq/react @vitejs/plugin-react vite
+```
+
+Then copy the result into the :rust[crate]:go[module]. For a React component, this command builds it first:
+
+```shell
+npm run build
+```
+
+Commit the copied files, so that an application can install the plugin without Node.
 
 :::rust
-Run `npm run build` in `ui/`. Include `dist/` and `resources/js/halogen/` in the crate. Embed the bundle with `laravel::embed!`. Compare `cargo package --list` with the module's entry, chunks, stylesheets and schemas.
+Before a release, list the files in the crate. Check that `dist/` and the JSON Schemas are there:
+
+```shell
+cargo package --list
+```
 :::
 
 :::go
-Run `npm run build` in `ui/`. Keep the copied files in `go/` under version control. Embed `all:dist` and pass a filesystem rooted there to `NewEmbeddedAssetModule`. Keep the props schemas in the module for conformance checks. Run `go mod tidy` in `go/`.
+Embed the directory with `all:dist`, because Go leaves out files that start with a dot or an underscore otherwise. Also commit the JSON Schemas that the build copies to `go/resources/js/halogen`. The conformance test reads them, and fails if one is missing.
 :::
 
-### Build on Halogen between two releases
+## Testing the package [#test-the-crate]
+
+The repository has a test that runs :rust[`assert_plugin_conforms`]:go[`halogentest.AssertPluginConforms`] on a small application. Add tests for your own pages and routes, as [Testing Plugins & APIs](../testing/plugins-and-apis.md) shows.
 
 :::rust
-For development against an unreleased commit, keep the crates.io patch in the development workspace. Remove it and check against a published Halogen version before packaging. Let the application select its database driver.
-:::
-
-:::go
-A local `replace` helps during development. Remove it before release and require a version the consuming application can resolve. Leave driver selection to the application.
-:::
-
-## Check the package [#test-the-crate]
-
-:::rust
-Run `assert_plugin_conforms` and exercise routes in `plugin_app`. Check the package in isolation with the generated test driver.
+Then check that the crate builds on its own, outside your application:
 
 ```shell
 cargo publish --locked --dry-run --features database-sqlite
@@ -132,47 +195,82 @@ cargo publish --locked --dry-run --features database-sqlite
 :::
 
 :::go
-Use `halogentest.AssertPluginConforms` on a panel with the plugin installed. Pass the filesystem containing its props schemas. Run `go vet ./...` and `go test ./...` from the module root.
+Then check the module on its own, in `go/`:
+
+```shell
+go mod tidy
+go vet ./...
+go test ./...
+```
 :::
 
-### Check a plugin that needs the application's types
+You may develop against a version of Halogen that isn't released yet, using :rust[a `[patch.crates-io]` section]:go[a `replace` line in `go.mod`]. Remove it before you release, and test again with a version that everyone can install.
+
+### Checking new releases of Halogen
+
+The `compatibility` workflow tests your plugin every week with each release of Halogen that it supports. If your component is written for one renderer, name it in the `renderers` input. A custom element doesn't need it.
 
 :::rust
-The directory check needs a user it can construct outside the host. Export a default user implementing the additional trait. Set the generated compatibility workflow's `plugin` input to `halogen_announcements::Announcements[halogen_announcements::CheckUser]`.
+The workflow installs Halogen from crates.io. It skips your crate while `rust/Cargo.toml` has a `[patch.crates-io]` section, so a green result says nothing then.
 :::
 
-:::go
-Export a user whose zero value satisfies the interface and has a stable identifier. Set the compatibility workflow's `plugin` input to `announcements.New[announcements.CheckUser]`. If the usual constructor needs an application resource, supply a zero-argument constructor using a package fixture.
-:::
+The workflow creates your plugin by itself. If the plugin asks the user model something, give it a user to work with:
 
 ::include[../../rust/examples/shop/docs/extending/src/publish_a_plugin.rs#extending/publish-a-plugin/directory-check]{meta='title="rust/src/lib.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/publish-a-plugin/announcements/plugin.go#extending/publish-a-plugin/directory-check]{meta='title="go/plugin.go"'}
 
-## Release the package
+Then name that user in `.github/workflows/compatibility.yml`:
 
 :::rust
-Run the generated CI checks on the archive and the UI build. Keep `.github/workflows/compatibility.yml` in the repository. Set `renderers` for a renderer-specific build. Omit it for custom elements.
-
-Set the version and repository in `rust/Cargo.toml` and add the release to `CHANGELOG.md`. Publish the first crate version manually from `rust/` with `cargo publish --locked --features database-sqlite`. Configure trusted publishing for the generated release workflow and its `release` environment for later versions.
+```yaml
+plugin: halogen_announcements::Announcements[halogen_announcements::CheckUser]
+```
 :::
 
 :::go
-Check the browser build and module in CI. Keep the generated `.github/workflows/compatibility.yml`. Its `package` is the module path and `plugin` names the constructor. List supported `renderers` for a renderer-specific build. Omit that input for custom elements.
+```yaml
+plugin: announcements.New[announcements.CheckUser]
+```
 
-The release workflow checks the changelog for the tagged version. For example, consumers request `github.com/acme/halogen-maintenance-banner/go@v0.1.0`.
+The workflow calls this function without arguments. If yours needs one, add a second function that doesn't.
 :::
 
-## List it in the plugin directory
+## Releasing the plugin
 
 :::rust
-Tag the published version `vX.Y.Z`. Check the published archive before submitting a [directory listing](https://github.com/halogenhq/plugins). Include the crate name, repository, documentation and licence in the submission.
+Publish the first version by hand, because crates.io only trusts a workflow for a crate that exists. Set the version in `rust/Cargo.toml`, and run this in `rust/`:
 
-Include supported renderers, screenshots and any data sent to external services. Report affected and fixed versions through the directory's `advisories.toml` and RustSec when eligible. Use `halogen:doctor --advisories` to check installed versions.
+```shell
+cargo publish --locked --features database-sqlite
+```
+
+After that, allow the `release` workflow and its `release` environment under trusted publishing in the settings of the crate. A tag then publishes each version.
 :::
 
 :::go
-Document installation, supported renderers and the licence. Add the release to `CHANGELOG.md`. The generated workflow takes `vX.Y.Z` and tags the module `go/vX.Y.Z` on the same commit. Check that a separate application can resolve it before submitting a [directory listing](https://github.com/halogenhq/plugins).
-
-Include screenshots and disclose external services and data transfers. Report affected and fixed versions to the directory's `advisories.toml` and the Go vulnerability database. Check installed releases with `halogen:doctor --advisories`.
+A Go module needs no registry. The `release` workflow adds a second tag for the module, such as `go/v0.1.0`, and `go get` finds it.
 :::
+
+For every release:
+
+1. Add a section for the version to `CHANGELOG.md`, such as `## [0.1.0]`. The workflow stops without it.
+2. :rust[Set the same version in `rust/Cargo.toml`.]:go[Check that `go.mod` has no `replace` line.]
+3. Push a tag with the version, such as `v0.1.0`.
+
+Then install the release in another application, to see that it works for someone else.
+
+## Listing the plugin in the directory [#list-it-in-the-plugin-directory]
+
+The [plugin directory](https://halogenhq.dev/plugins) helps people find your plugin. To add yours, open a pull request in its [repository](https://github.com/halogenhq/plugins).
+
+Your README should say:
+
+- how to install the plugin, and what the user model needs,
+- which releases of Halogen and which renderers it supports,
+- which licence it has,
+- which data it sends to other services, if any.
+
+Add a few screenshots, because most people look at those first.
+
+If you fix a security problem later, add it to `advisories.toml` in the same repository, with the versions that have the problem and the one that fixes it. People who run `halogen:doctor --advisories` then learn that they must update. Also report it to :rust[RustSec]:go[the Go vulnerability database], so that other tools find it.

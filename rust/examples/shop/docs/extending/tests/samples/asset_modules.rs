@@ -2,8 +2,12 @@
 //! the bundle in `tests/fixtures/svelte/dist`, with a template of each contract name.
 
 mod svelte_halogen {
-    const BUNDLE: laravel::embed::Embedded =
-        laravel::embed!("tests/fixtures/svelte/dist");
+    //#region extending/asset-modules/renderer-integration-1
+    use halogen::Renderer;
+    use laravel::embed::Embedded;
+
+    const BUNDLE: Embedded = laravel::embed!("tests/fixtures/svelte/dist");
+
     const TEMPLATES: &[(&str, &str)] = &[
         ("component.field", ""),
         ("component.column", ""),
@@ -12,10 +16,6 @@ mod svelte_halogen {
         ("extensions.vite.config", ""),
         ("theme.css", ""),
     ];
-
-    //#region extending/asset-modules/renderer-integration-1
-    use halogen::Renderer;
-    use laravel::embed::Embedded;
 
     /// Draws a panel's pages with Svelte and Inertia's Svelte adapter.
     pub struct Svelte;

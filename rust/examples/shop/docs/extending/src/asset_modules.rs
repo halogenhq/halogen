@@ -24,6 +24,22 @@ pub mod new {
     //#endregion extending/asset-modules/1
 }
 
+pub mod stylesheet {
+    //#region extending/asset-modules/stylesheet
+    use halogen::Panel;
+    use halogen_react::React;
+
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .stylesheet("/css/print.css")
+    }
+    //#endregion extending/asset-modules/stylesheet
+}
+
 pub mod embedded {
     //#region extending/asset-modules/2
     use halogen::{AssetModule, CustomElements};

@@ -1,37 +1,59 @@
 ---
 title: Custom Elements
-description: Write a stock control that works across renderers and sends its value through the form.
+description: Write a component in plain JavaScript, without a build step, and use it in a panel that any framework draws.
 type: how-to
 api:
   rust: halogen::CustomElements
   go: halogenhq.dev/halogen.CustomElements
 related:
-  - extending/custom-components
-  - extending/asset-modules
+  - customization/custom-components
+  - customization/render-hooks
   - shared/element-contract
-  - extending/render-hooks
+  - plugins/build-a-plugin
 ---
 
-A custom element lets every renderer use the same browser implementation of a component.
+## Introduction
+
+A custom element is an HTML tag that you define yourself in JavaScript. The browser supports them without any library, so you don't need React or a build step.
+
+You may use one wherever you would use a [React component](custom-components.md): as a field, a column, an entry, a filter, a layout, a widget, a page, or the content of a [render hook](render-hooks.md). The server half is the same for both. Only the file that draws the component is different.
+
+Choose a custom element when:
+
+- you write a plugin for others, because it works in a panel that isn't drawn with React,
+- the component is small, and you don't want to set up a build for it.
+
+If the component needs the panel's own buttons and menus, write it in React.
+
+## Creating an element
+
+This command creates an element for a form field:
+
+```shell
+laravel make:halogen-component StockStepper --element
+```
+
+Other options create other kinds:
+
+| Command | Creates |
+|---|---|
+| `make:halogen-component StockLevel --element --column` | A table column |
+| `make:halogen-component StockLevelEntry --element --entry` | An infolist entry |
+| `make:halogen-component StockMap --element --widget` | The content of a [widget](../widgets/index.md) |
+| `make:halogen-component LoginHelp --element --hook` | The content of a [render hook](render-hooks.md) |
+| `make:halogen-page Restock --custom --element` | A [custom page](../panels/custom-pages.md#custom-pages) |
+
+On the server, name the element and describe the data that it receives:
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_elements.rs#extending/custom-elements/2]{meta='title="src/admin/components/stock_stepper.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/custom-elements/admin/stock_stepper.go#extending/custom-elements/2]{meta='title="admin/stock_stepper.go"'}
 
-Run `laravel make:halogen-component StockStepper --element` for the field declaration and browser files. Match the integer stock and step in the [props schema](custom-components.md#draw). Bind the field to :rust[`Product::stock`]:go[`&p.Stock`].
+[Custom Components](custom-components.md#describing-the-field-on-the-server) explains each part, and how to add the field to a form.
 
-## Options
+## Writing the element [#build]
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Display | `--column`, `--entry` | `--column`, `--entry` | Generates a table cell or infolist entry. |
-| Content | `--widget`, `--hook` | `--widget`, `--hook` | Generates widget or render hook content with `--element`. |
-| Page | `--custom --element` | `--custom --element` | Generates a [custom page](../panels/pages.md#custom-pages) with `make:halogen-page`. |
-| Target | `CustomElements` | `halogen.CustomElements{}` | Loads the module on any renderer. |
-
-## Build the element [#build]
-
-The panel sets properties before the element connects and updates them in place. Create the input once so a change of props leaves focus and selection intact. Put it in the light DOM so the panel's label can name it.
+The panel sets the data as properties of your element, such as `value` and `disabled`. It sets them before it adds the element to the page, and again when one changes. Write a setter for each one that you need:
 
 ```js {title="public/halogen/components/stock-stepper.js"}
 class StockStepper extends HTMLElement {
@@ -67,11 +89,19 @@ class StockStepper extends HTMLElement {
 customElements.define('app-stock-stepper', StockStepper);
 ```
 
-The form takes the bubbling event's `detail` as the value. The native `focusout` marks the field touched. Avoid dispatching a change from the value setter, which also runs when the form resets. Remove any listeners on external objects when the element disconnects.
+When the user changes the value, send a `halogen-change` event with the next value in `detail`. Send `null` if the field is empty. The event must have `bubbles: true`, so that the panel receives it. You don't need an event for leaving the field, because the panel listens to the browser's own `focusout`.
 
-## Register the definition
+A few rules keep the element working well:
 
-The browser entry maps the component name to a lowercase tag and a module that defines it. Start the tag with a letter and include a hyphen. Halogen reserves `halogen-` for tags and `Halogen/` for names. Components, pages and elements share a registry, so choose a unique name outside the built-ins.
+- Create the input once, in the constructor. If you create it again on every change, the user loses the cursor.
+- Don't use a shadow root for a field. The label can't find a control inside it.
+- Don't send an event from the `value` setter. The panel sets the value itself when it resets the form.
+- Write text from a record with `textContent`, and never with `innerHTML`.
+- If you listen to `window` or another object, stop listening in `disconnectedCallback`.
+
+## Registering the element
+
+Give the element a tag, and say which file defines it:
 
 ```js {title="public/halogen/elements.js"}
 import { registerHalogenElement } from '@halogenhq/core/registry';
@@ -80,21 +110,70 @@ registerHalogenElement('StockStepper', 'app-stock-stepper',
     () => import('./components/stock-stepper.js'));
 ```
 
-Serve both files under `public/halogen`. List the component on the panel's [asset module](asset-modules.md). The browser loads its definition on first use.
+The first value is the name from the server. React components and custom pages share the same names, so each one may only be used once. A name can't start with `Halogen/` or be the name of a built-in component.
+
+The second value is the tag. It is in lowercase, starts with a letter, has a hyphen and can't start with `halogen-`. The browser loads the file when a page first uses the element.
+
+Then add the file to the panel with an asset module. Use :rust[`CustomElements`]:go[`halogen.CustomElements{}`] as its first value:
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_elements.rs#extending/custom-elements/5]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/custom-elements/admin/panel.go#extending/custom-elements/5]{meta='title="admin/panel.go"'}
 
-## Choose the properties and events
+The command writes the JavaScript file for you, and :rust[adds the module to the panel]:go[prints the line to add to the panel]. List each element that you add later in :rust[`components`]:go[`Components`], or in :rust[`pages`]:go[`Pages`] if it is a page.
 
-Use the [element contract](../shared/element-contract.md) to type the properties, for example `HalogenFieldElement` from `@halogenhq/core`. Read values directly from properties. Use `textContent` for text from a record.
+## Properties of each kind
 
-| Kind | What to read or send |
-|---|---|
-| Field | Read `component.props` and the nullable `value`. Use [options](custom-components.md#offer-options-to-search) and [upload](custom-components.md#take-files) as in a renderer component. |
-| Column or entry | Read `column`, `record` and `value` for a cell, or `component` and `value` for an entry. |
-| Filter | Read `filter`, `value` and `labelId`. Send `halogen-change` with the filter object or `undefined` to clear it. |
-| Layout | Read `component` and `slotNames`. Create a named slot for each child in the shadow root. Leave the children in the light DOM. |
-| Widget or hook | Read `widget` and `data` for a widget, `props` and any `recordKey` for a hook. |
-| Page | Read `pageTitle`, `maxContentWidth`, `props` and shared props. Send a bubbling `halogen-layout` with `title` or `breadcrumbs` in its detail. |
+Each kind of element receives different properties:
+
+| Kind | Properties | Events |
+|---|---|---|
+| Field | `component`, `value`, `disabled`, `error`, `controlId`, `describedBy`, `options`, `upload` | `halogen-change` with the value, or `null` |
+| Column | `column`, `value`, `record` | |
+| Entry | `component`, `value` | |
+| Filter | `filter`, `value`, `labelId` | `halogen-change` with an object, or `undefined` to clear the filter |
+| Layout | `component`, `slotNames` | |
+| Widget | `widget`, `data` | |
+| Render hook | `props`, and `recordKey` beside the buttons of a row | |
+| Page | `props`, `pageTitle`, `maxContentWidth` | `halogen-layout`, to change the title or the breadcrumbs |
+
+The data that you sent from the server is in `component.props`, `column.props` or `filter.props`. A widget receives it as `data`, and a page or a render hook as `props`.
+
+For a page, `props` also has what every page of the panel receives, such as the user and the panel itself. To change its title or its breadcrumbs, send a `halogen-layout` event. Its `detail` may have a `title` and a list of `breadcrumbs`, each with a `title` and an `href`:
+
+```js
+this.dispatchEvent(new CustomEvent('halogen-layout', {
+    bubbles: true,
+    detail: { title: 'Restock', breadcrumbs: [{ title: 'Products', href: '/admin/products' }] },
+}));
+```
+
+`options` and `upload` work as they do in React. See [searching for options](custom-components.md#searching-for-options) and [uploading files](custom-components.md#uploading-files).
+
+`@halogenhq/core` has a TypeScript type for each kind, such as `HalogenFieldElement`. The [element contract](../shared/element-contract.md) has the full list of properties and events.
+
+### Writing a layout
+
+A layout is the one kind that needs a shadow root. Add a slot for each name in `slotNames`, and the browser puts the fields there:
+
+```js {title="public/halogen/components/shelf-tag.js"}
+class ShelfTag extends HTMLElement {
+    #root = this.attachShadow({ mode: 'open' });
+
+    set slotNames(names) {
+        this.#root.replaceChildren(...names.map((name) => {
+            const slot = document.createElement('slot');
+            slot.name = name;
+            return slot;
+        }));
+    }
+}
+
+customElements.define('app-shelf-tag', ShelfTag);
+```
+
+## Styling the element
+
+The panel's stylesheet applies to your element. You may use its [design tokens](design-tokens.md), such as `var(--border)`, and they follow dark mode.
+
+If you use Tailwind classes, [compile a stylesheet](themes.md#compiling-your-own-stylesheet) that reads your files. In a plugin, [ship your own CSS](../plugins/build-a-plugin.md#styling-the-plugin) with the module.
