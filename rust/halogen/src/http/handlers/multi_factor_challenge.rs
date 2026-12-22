@@ -9,7 +9,9 @@ use laravel::session::Session;
 use laravel::validation::{InvalidInput, Rule, Rules};
 
 use crate::auth::multi_factor_authentication::{self as mfa, PendingChallenge, PendingState};
-use crate::auth::{Challenge, ChallengeInput, MultiFactorAuthentication, Prepared, attempt_challenge, confirmation};
+use crate::auth::{
+    Challenge, ChallengeInput, MultiFactorAuthentication, Prepared, attempt_challenge, confirmation, impersonation,
+};
 use crate::events::{LoggedIn, dispatch_security};
 use crate::form::Wording;
 use crate::http::handlers::dashboard;
@@ -277,7 +279,7 @@ async fn challenged<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Result<Challenged<U>, Response>> {
     if let Some(user) = request.user::<U>().await? {
         panel_access(panel, &user).await?.authorize()?;
-        if !mfa.is_enabled(&user) || mfa::has_passed(session, &user)? {
+        if !mfa.is_enabled(&user) || impersonation::has_passed_challenge(panel, session, &user)? {
             return Ok(Err(Redirect::intended(dashboard::show::<U, I>, ()).into_response()));
         }
         return Ok(Ok(Challenged::LoggedIn(user)));

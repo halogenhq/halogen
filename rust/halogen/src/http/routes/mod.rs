@@ -119,7 +119,7 @@ pub(crate) use crate::http::handlers::email_changes::{
     links as email_change_links, revert_routes as email_change_revert, verify_routes as email_change_verify,
 };
 pub(crate) use crate::http::handlers::impersonations::{
-    link as impersonation_link, start_routes as impersonation_start, stop_routes as impersonation_stop,
+    impersonator, link as impersonation_link, start_routes as impersonation_start, stop_routes as impersonation_stop,
 };
 pub(crate) use crate::http::handlers::password_resets::routes as password_reset;
 pub(crate) use crate::http::handlers::registrations::routes as registration;

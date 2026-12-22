@@ -8,6 +8,7 @@ use halogen::events::{ImpersonationStarted, ImpersonationStopped};
 use halogen::testing::assert_security_event;
 use halogen::testing::prelude::*;
 use laravel::event;
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
@@ -126,5 +127,106 @@ async fn only_admins_impersonate_and_nobody_impersonates_an_admin(app: Applicati
         .await
         .assert_not_found();
     assert_eq!(User::find_or_fail(writer.id).await?.role, Role::Author);
+    Ok(())
+}
+
+/// The link that `admin`'s "Impersonate" on `writer`'s row leads to.
+async fn link(app: &Application, admin: &User, writer: &User) -> laravel::Result<String> {
+    let run = app
+        .halogen()
+        .tenant(&forge().await?)
+        .call_action::<StaffResource, ImpersonateAction>(writer.id, ())
+        .acting_as_past_challenge(admin)
+        .header("x-inertia", "true")
+        .await;
+    Ok(run.impersonation_url())
+}
+
+/// `writer`'s session, which `admin` acts in.
+async fn impersonate(app: &Application, admin: &User, writer: &User) -> laravel::Result<TestResponse> {
+    let started = app
+        .get(link(app, admin, writer).await?.as_str())
+        .acting_as_past_challenge(admin)
+        .await;
+    started.assert_redirect_to("/admin").assert_impersonated_by(admin);
+    Ok(started)
+}
+
+#[laravel::test]
+async fn an_impersonation_ends_with_its_admins_own_sessions(app: Application) -> laravel::Result<()> {
+    let writer = staff(Role::Author).await?;
+
+    let mut admin = staff(Role::Admin).await?;
+    let started = impersonate(&app, &admin, &writer).await?;
+    admin.update().password("another-password").await?;
+    app.get("/admin/forge")
+        .with_cookies_from(&started)
+        .await
+        .assert_redirect_to("/admin/login")
+        .assert_guest();
+
+    let mut admin = staff(Role::Admin).await?;
+    let started = impersonate(&app, &admin, &writer).await?;
+    admin.update().role(Role::Viewer).await?;
+    let stopped = app.delete("/admin/impersonation").with_cookies_from(&started).await;
+    stopped.assert_guest();
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_impersonation_that_an_earlier_release_started_logs_out(app: Application) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    let writer = staff(Role::Author).await?;
+    app.delete("/admin/impersonation")
+        .acting_as(&writer)
+        .with_session(json!({ "halogen.impersonator": admin.id }))
+        .await
+        .assert_guest();
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_impersonation_link_works_for_the_admin_who_asked_for_it(app: Application) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    let other = staff(Role::Admin).await?;
+    let writer = staff(Role::Author).await?;
+    let link = link(&app, &admin, &writer).await?;
+    app.get(link.as_str())
+        .acting_as_past_challenge(&other)
+        .await
+        .assert_forbidden();
+    app.get(link.as_str())
+        .acting_as_past_challenge(&admin)
+        .await
+        .assert_impersonated_by(&admin);
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_impersonation_stops_for_the_user_acted_as_alone(app: Application) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    let writer = staff(Role::Author).await?;
+    let started = impersonate(&app, &admin, &writer).await?;
+
+    // The session went on as another user, whom nobody acts as.
+    let colleague = staff(Role::Author).await?;
+    app.delete("/admin/impersonation")
+        .with_cookies_from(&started)
+        .acting_as(&colleague)
+        .await
+        .assert_not_found();
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_impersonation_keeps_the_second_factor_that_its_admin_passed(app: Application) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    let mut writer = staff(Role::Author).await?;
+    writer.update().has_email_authentication(true).await?;
+    let started = impersonate(&app, &admin, &writer).await?;
+    app.get("/admin/forge").with_cookies_from(&started).await.assert_ok();
+    let stopped = app.delete("/admin/impersonation").with_cookies_from(&started).await;
+    // The admin panel asks its admins for one too, which this one passed.
+    app.get("/admin/forge").with_cookies_from(&stopped).await.assert_ok();
     Ok(())
 }

@@ -31,7 +31,7 @@ pub(crate) struct Auth<U> {
     pub(crate) registration: Option<AuthRoutes>,
     pub(crate) email_change: Option<EmailChangeRoutes>,
     pub(crate) social_login: Option<SocialLogin>,
-    pub(crate) impersonation: Option<ImpersonationRoutes>,
+    pub(crate) impersonation: Option<ImpersonationRoutes<U>>,
     pub(crate) guest_access: bool,
     pub(crate) password_confirmation_timeout: i64,
     pub(crate) timebox: Duration,
@@ -270,6 +270,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
             start: routes::impersonation_start::<U, I>,
             stop: routes::impersonation_stop::<U, I>,
             link: routes::impersonation_link::<U, I>,
+            impersonator: routes::impersonator::<U>,
         });
         self.bind("its impersonation");
         self

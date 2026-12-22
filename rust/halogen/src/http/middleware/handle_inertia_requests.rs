@@ -6,6 +6,7 @@ use laravel::inertia::{self, Config, IntoProp, LiveListener, Props, RootPage, pr
 use laravel::view::Html;
 use serde_json::Value;
 
+use crate::auth::impersonation::Impersonation;
 use crate::database_notifications::store::UserNotifications;
 use crate::http::middleware::share_navigation::Viewer;
 use crate::http::middleware::{appearance, is_dark, is_held, request_user};
@@ -274,12 +275,13 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
             }
         });
         // The banner that stops another user's acting as this one.
-        let impersonation = (self.0.auth.impersonation.is_some()
-            && member.is_some()
-            && crate::auth::impersonation::is_impersonating(request.session()?))
-        .then(|| schema::props::Impersonation {
-            stop_url: self.0.root_url("/impersonation"),
-        });
+        let stop_url = match (member.as_ref(), Impersonation::of(request.session()?)) {
+            (Some(user), Some(impersonation)) if self.0.auth.impersonation.is_some() => {
+                impersonation.stop_url(&self.0, user).await?
+            }
+            _ => None,
+        };
+        let impersonation = stop_url.map(|stop_url| schema::props::Impersonation { stop_url });
         let notifications = self.0.notifications.database.clone().zip(member);
         let mut props = props! {
             panel => panel,

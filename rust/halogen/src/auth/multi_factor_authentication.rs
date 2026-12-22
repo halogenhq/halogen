@@ -520,6 +520,11 @@ pub(crate) fn pass<U: Authenticatable>(session: &Session, user: &U) -> laravel::
     Ok(())
 }
 
+pub(crate) fn forget_passed(session: &Session) {
+    forget(session);
+    session.forget(PASSED);
+}
+
 pub(crate) fn has_passed<U: Authenticatable>(session: &Session, user: &U) -> laravel::Result<bool> {
     Ok(session.get::<Value>(PASSED) == Some(serde_json::to_value(user.auth_id())?))
 }
