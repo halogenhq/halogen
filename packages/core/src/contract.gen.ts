@@ -4396,6 +4396,10 @@ export type ResourcesIndexProps = SharedProps & {
      */
     allSummaries?: ColumnSummaries | null;
     /**
+     * The columns of the table's board, in order, when the query lays the list out as one, whose `records` hold the first ones of each column.
+     */
+    boardColumns?: BoardColumnRecords[] | null;
+    /**
      * The bulk actions that each record of the page allows.
      */
     bulkActions?: BulkActionNames | null;
@@ -6336,6 +6340,13 @@ export type FilterValue =
  */
 export type GroupParam = string;
 /**
+ * A layout of a list's records in place of its rows.
+ *
+ * This interface was referenced by `HalogenContractV1Query`'s JSON-Schema
+ * via the `definition` "ListLayout".
+ */
+export type ListLayout = 'board';
+/**
  * A rule of a query builder, `filter[builder][i]`: a constraint's operator over its value, where an operator's name that ends in `.inverse` keeps the records the operator doesn't; or an "or" block, whose groups are rules of their own, joined by "and". A builder takes at most 100 rules, nested at most five deep.
  *
  * This interface was referenced by `HalogenContractV1Query`'s JSON-Schema
@@ -6555,6 +6566,18 @@ export interface TableQuery {
      */
     group: SortLevel | null;
     /**
+     * The layout in place of the rows, `?layout=board`, which the table must offer.
+     */
+    layout?: ListLayout;
+    /**
+     * How many records each column of the board shows, by its value, `?limits[draft]=50`: one page of the
+     * table's page size for a column without one. The column of the records without a value has the empty
+     * key.
+     */
+    limits?: {
+        [k: string]: number;
+    };
+    /**
      * The content locale that the table's translatable columns show, `?locale=..`: one of the
      * table's `locales`, or else their `active`. A table without translatable columns has none.
      */
@@ -6632,6 +6655,13 @@ export interface TableQueryString {
      * The content locale that the table's translatable columns show.
      */
     locale?: string;
+    layout?: ListLayout;
+    /**
+     * How many records each column of the board shows, by its value, at most the table's `maxSelectableRecords`.
+     */
+    limits?: {
+        [k: string]: string;
+    };
     /**
      * The filters' values, by filter name, and a query builder's rules under its name, `builder` unless it sets another.
      */
@@ -6647,6 +6677,7 @@ export interface TableQueryString {
         | {
               [k: string]: string;
           }
+        | ListLayout
         | {
               builder?: QueryBuilderRule[];
               [k: string]: FilterParam | QueryBuilderRule[] | undefined;
@@ -6729,6 +6760,26 @@ export type RecordVersion = number | string;
  */
 export interface HalogenContractV1Records {
     [k: string]: unknown;
+}
+/**
+ * A column of a board as the list's query fills it.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "BoardColumnRecords".
+ */
+export interface BoardColumnRecords {
+    /**
+     * The title of the related record that a board by a relation has as the column.
+     */
+    label?: string;
+    /**
+     * How many of the matching records the column holds, of which the page has the first ones.
+     */
+    total: number;
+    /**
+     * The column's value as text, or none for the records without a value.
+     */
+    value: string | null;
 }
 /**
  * The names of the bulk actions that each record of the list's page allows, by route key. A
@@ -12714,6 +12765,46 @@ export interface OptionLabels {
     [k: string]: OptionLabel;
 }
 /**
+ * A layout that groups a table's records into the columns of a board, by the value of a column. A move of a card writes the column through `PATCH {panel}/{resource}/{key}/columns/{column}`, as a select column's cell does, and the page's `boardColumns` counts the records of each column.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Board".
+ */
+export interface Board {
+    /**
+     * The model's column that a move writes, whose value each record carries.
+     */
+    column: string;
+    /**
+     * The columns of a board by an enum, in order. A board by a relation has none: its columns are related records, which the page's `boardColumns` labels.
+     */
+    columns?: BoardColumn[];
+}
+/**
+ * A column of a board: a value of the board's column.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "BoardColumn".
+ */
+export interface BoardColumn {
+    /**
+     * The value's color.
+     */
+    color?: Color;
+    /**
+     * The value's icon.
+     */
+    icon?: Icon;
+    /**
+     * The value's label.
+     */
+    label: string;
+    /**
+     * The value, as text.
+     */
+    value: string;
+}
+/**
  * A link of a page's breadcrumbs: the page above it that it names, such as a record's list.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -14083,6 +14174,10 @@ export interface Table {
      * `paginationPageOptions` then holds.
      */
     allPaginationPageOption?: boolean;
+    /**
+     * The board that the list offers beside its rows, which `?layout=board` shows.
+     */
+    board?: Board;
     /**
      * Whether the browser sorts and searches the records, which the list receives all at once, up
      * to `maxSelectableRecords`, while its filters and tabs still ask the server. The browser sums up

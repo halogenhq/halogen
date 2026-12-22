@@ -144,6 +144,15 @@ async fn editable_column<U: PanelUser>(
                 _ => None,
             }
         })
+        // A board's column, which a card's move writes whether or not a cell shows it.
+        .or_else(|| {
+            let declared = resource.schema().board_column()?;
+            table
+                .board
+                .as_ref()
+                .filter(|board| board.column == name)
+                .map(|_| BuiltinColumn::SelectColumn(declared))
+        })
         .ok_or_else(|| laravel::abort(404))?;
     Ok((column, table.infinite_scroll))
 }

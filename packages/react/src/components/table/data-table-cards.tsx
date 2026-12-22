@@ -56,9 +56,14 @@ type CardProps = {
     linkColumn: string | undefined;
     // Whether the cards take checkboxes, whose room a card that can't be selected keeps.
     selectable: boolean;
+    // `li` by default, as an item of the cards' list.
+    as?: 'li' | 'div';
+    // Puts the checkbox and the actions under the content, after what it gives, for a card as narrow as a board's column.
+    // The same function on each render keeps the card as it is.
+    footer?: (state: RowState) => ReactNode;
 };
 
-type Props = Omit<CardProps, 'state'> & {
+type Props = Omit<CardProps, 'state' | 'as' | 'footer'> & {
     label: string;
     cards: RowState[];
     grid?: ResponsiveCount | null;
@@ -88,8 +93,8 @@ export function DataTableCards({ label, cards, grid, loading, ...card }: Props) 
 // The actions float at the end of the first line, a line high and centred on it, so the lines below take the card's
 // width. As a table's row does, a card renders again only when what it shows changes, and the selection renders the
 // card's box and its checkbox alone.
-const RecordCard = memo(
-    function RecordCard({ state, columns, layout, linkColumn, selectable }: CardProps) {
+export const RecordCard = memo(
+    function RecordCard({ state, columns, layout, linkColumn, selectable, as: Box = 'li', footer }: CardProps) {
         const rows = use(RowsContext)!;
         const { record } = state;
         const byName = new Map(columns.map((column) => [column.name, column]));
@@ -98,22 +103,30 @@ const RecordCard = memo(
             : columns.find(
                   (column): column is ImageColumn => column.card === 'image' && column.component === 'ImageColumn',
               );
-        const click = (event: ReactMouseEvent<HTMLLIElement>) => rows.click(event, state);
+        const click = (event: ReactMouseEvent<HTMLElement>) => rows.click(event, state);
+        const checkbox = state.canSelect ? (
+            <SelectRowCheckbox />
+        ) : (
+            selectable && !footer && <span aria-hidden="true" className="size-4 shrink-0" />
+        );
+        const actions = (
+            <>
+                {rows.expands && rows.expandToggle(state, true)}
+                {rows.actions(state, true)}
+            </>
+        );
         const content = (
             <>
                 <div className="flex min-w-0 items-start gap-2">
                     {/* As a row keeps its checkbox's cell, so that the card's image and lines start where the others' do. */}
-                    {state.canSelect ? (
-                        <SelectRowCheckbox />
-                    ) : (
-                        selectable && <span aria-hidden="true" className="size-4 shrink-0" />
-                    )}
+                    {!footer && checkbox}
                     {image && <CardImage column={image} value={record[image.name]} />}
                     <div className="min-w-0 flex-1 flow-root">
-                        <div className="float-end -my-0.5 ms-2 flex items-center gap-1 empty:hidden pointer-coarse:gap-2.5">
-                            {rows.expands && rows.expandToggle(state, true)}
-                            {rows.actions(state, true)}
-                        </div>
+                        {!footer && (
+                            <div className="float-end -my-0.5 ms-2 flex items-center gap-1 empty:hidden pointer-coarse:gap-2.5">
+                                {actions}
+                            </div>
+                        )}
                         {/* Blocks rather than a flex column, which would keep beside the actions all the way down. */}
                         <div className="space-y-1">
                             {layout?.length ? (
@@ -126,6 +139,15 @@ const RecordCard = memo(
                         </div>
                     </div>
                 </div>
+                {footer && (
+                    <div className="flex items-center gap-2 empty:hidden">
+                        {footer(state)}
+                        {checkbox}
+                        <div className="ms-auto flex items-center gap-1 empty:hidden pointer-coarse:gap-2.5">
+                            {actions}
+                        </div>
+                    </div>
+                )}
                 {rows.expansion(state)}
             </>
         );
@@ -135,7 +157,7 @@ const RecordCard = memo(
                     {(selected) => (
                         // The click only widens the target of the card's own link and checkbox, which take the keys.
                         // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
-                        <li
+                        <Box
                             data-record-row={state.key}
                             data-state={selected ? 'selected' : undefined}
                             onMouseDown={click}
@@ -148,7 +170,7 @@ const RecordCard = memo(
                             )}
                         >
                             {content}
-                        </li>
+                        </Box>
                     )}
                 </WithSnapshot>
             </RowContext>
@@ -159,6 +181,7 @@ const RecordCard = memo(
         previous.layout === next.layout &&
         previous.linkColumn === next.linkColumn &&
         previous.selectable === next.selectable &&
+        previous.footer === next.footer &&
         sameRow(previous.state, next.state),
 );
 
@@ -255,7 +278,7 @@ function Placed({
             )}
             {meta.length > 0 && (
                 // On the values' first lines, which a value of two lines would leave if its label were centred on it.
-                <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 text-small">
+                <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-small">
                     {meta.map((column) => (
                         <div
                             key={column.name}

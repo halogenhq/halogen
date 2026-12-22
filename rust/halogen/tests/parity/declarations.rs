@@ -37,19 +37,20 @@ use halogen::schema::{
     SelectPosition,
 };
 use halogen::table::{
-    Average, CheckboxColumn, CollapsiblePanel, ColorColumn, ColumnGroup, ColumnManagerLayout, Count, CustomSummary,
-    DateFilter, DateStyle, FiltersGrid, FiltersSection, FontFamily, FontWeight, IconColumn, IconSize, ImageColumn,
-    ProgressColumn, QueryBuilder, QueryFilter, Range, RecordActionsPosition, RecordClick, RelationKey, RelationValue,
-    SelectColumn, SelectConstraint, SelectFilter, Split, Stack, Sum, Table, TableDensity, TernaryFilter, TextColumn,
-    TextConstraint, TextInputColumn, TextSize, ToggleColumn, TrashedFilter,
+    Average, Board, CheckboxColumn, CollapsiblePanel, ColorColumn, ColumnGroup, ColumnManagerLayout, Count,
+    CustomSummary, DateFilter, DateStyle, FiltersGrid, FiltersSection, FontFamily, FontWeight, IconColumn, IconSize,
+    ImageColumn, ProgressColumn, QueryBuilder, QueryFilter, Range, RecordActionsPosition, RecordClick, RelationKey,
+    RelationValue, SelectColumn, SelectConstraint, SelectFilter, Split, Stack, Sum, Table, TableDensity, TernaryFilter,
+    TextColumn, TextConstraint, TextInputColumn, TextSize, ToggleColumn, TrashedFilter,
 };
 use halogen::testing::dashboard_schema;
 use halogen::widgets::{
     ChartWidget, Curve, Dataset, EmptyState as WidgetEmptyState, Formatted, Interval, Stat, TrendValue, Widgets,
 };
 use halogen::{
-    ActionDefinition, ActionResult, Badge, BulkAction, Color, Dashboard, ErasedRecord, HasLabel, HasOptions,
-    HasRelation, Icon, ModelResource, PanelPage, RecordAbility, ResourcePage, RowPatch, SoftDeletes, Status, Width,
+    ActionDefinition, ActionResult, Badge, BulkAction, Color, Dashboard, ErasedRecord, HasColor, HasIcon, HasLabel,
+    HasOptions, HasRelation, Icon, ModelResource, PanelPage, RecordAbility, ResourcePage, RowPatch, SoftDeletes,
+    Status, Width,
 };
 use laravel::auth::{Access, Authenticatable};
 use laravel::db::Json;
@@ -90,6 +91,27 @@ pub enum ContentBlock {
     Figure(Figure),
 }
 
+#[derive(
+    Clone,
+    Copy,
+    PartialEq,
+    Serialize,
+    Deserialize,
+    halogen::HasLabel,
+    halogen::HasColor,
+    halogen::HasIcon,
+    halogen::HasOptions,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Stage {
+    #[color(Gray)]
+    #[icon(PencilLine)]
+    Draft,
+    #[color(Success)]
+    #[icon(CircleCheck)]
+    Ready,
+}
+
 support::model!(Post {
     id: i64,
     title: String,
@@ -97,6 +119,7 @@ support::model!(Post {
     excerpt: Option<String>,
     content: Option<String>,
     status: String,
+    stage: Stage,
     published: bool,
     featured: bool,
     published_at: Option<Timestamp>,
@@ -2583,6 +2606,22 @@ fn reordering() -> Vec<Built> {
     vec![Built::table(table()), Built::table(table())]
 }
 
+fn board() -> Vec<Built> {
+    let table = || Table::<Post>::new().columns((TextColumn::new(Post::title),));
+    vec![
+        Built::table(
+            table()
+                .board(Board::new(Post::stage).colors(Stage::colors()).icons(Stage::icons()))
+                .to_schema(),
+        ),
+        Built::table(
+            table()
+                .board(Board::relationship(Post::author_id, Staff::name))
+                .to_schema(),
+        ),
+    ]
+}
+
 fn custom_colors() -> Vec<Built> {
     const TEAL: Color = Color::custom("teal");
     vec![Built::table(
@@ -3425,6 +3464,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("record-navigation", record_navigation),
         ("optimistic-actions", optimistic_actions),
         ("reordering", reordering),
+        ("board", board),
         ("custom-colors", custom_colors),
         ("select-column-relationship", select_column_relationship),
         ("cell-links", cell_links),

@@ -1,6 +1,6 @@
 import { mergeDataIntoQueryString, router, type RequestPayload } from '@inertiajs/core';
 import { announce } from '@ui-sdk/core';
-import type { FilterValue, Records, Resource, SortLevel, Table, TableQuery } from './contract.gen';
+import type { FilterValue, ListLayout, Records, Resource, SortLevel, Table, TableQuery } from './contract.gen';
 import type { Translator } from './i18n';
 import { RECORD_PROPS } from './record-props';
 import { arrivalQuery, rememberedQuery, rememberQuery } from './remembered-query';
@@ -14,6 +14,7 @@ import {
     querySearches,
     sameSearches,
     searchParams,
+    withoutLimits,
     withoutNamespace,
     type ListParams,
 } from './table-query';
@@ -68,6 +69,8 @@ export type ListSession = {
     // Such as `-published_at,title`, or none for the default order.
     sort: (sort: string | undefined) => void;
     group: (group: SortLevel | null) => void;
+    // None for the rows.
+    showLayout: (layout: ListLayout | undefined) => void;
     showTab: (tab: string) => void;
     // The content locale that the translatable columns show, which the server reads their values in.
     showLocale: (locale: string) => void;
@@ -215,6 +218,7 @@ export function createListSession(initial: ListSessionOptions): ListSession {
         sort: (sort) =>
             inBrowser() ? showQuery({ sort }, { sort: sortLevels(sort) }) : visit({ sort, page: undefined }),
         group: (group) => visit({ [GROUP]: groupParam(options.resource.table, group), page: undefined }),
+        showLayout: (layout) => visit({ layout, page: undefined, ...withoutLimits(options.query) }),
         showTab: (tab) => visit({ tab, page: undefined }),
         showLocale: (locale) => visit({ locale, page: undefined }),
         filter,
@@ -263,7 +267,7 @@ function isDocumentLoad() {
 export function carriedList(resource: Resource, query: TableQuery): string | undefined {
     if (resource.withoutRecordNavigation) return undefined;
     const { table, lens } = resource;
-    const changes = { page: undefined, per_page: undefined, lens };
+    const changes = { page: undefined, per_page: undefined, ...withoutLimits(query), lens };
     const params = listParams(table, query, shownTab(table, query), query.filters, changes);
     const [url] = mergeDataIntoQueryString('get', '/', params as RequestPayload);
     return url.slice('/?'.length);

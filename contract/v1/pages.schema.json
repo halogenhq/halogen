@@ -2874,6 +2874,16 @@
                             ],
                             "description": "The summaries of all the records that the list's search, filters and tab match, which load after\nthe page: none for a table without any, for a client-side table, whose records the browser sums\nup, and for a table over a source whose page holds only some of them."
                         },
+                        "boardColumns": {
+                            "description": "The columns of the table's board, in order, when the query lays the list out as one, whose `records` hold the first ones of each column.",
+                            "items": {
+                                "$ref": "./records.schema.json#/$defs/BoardColumnRecords"
+                            },
+                            "type": [
+                                "array",
+                                "null"
+                            ]
+                        },
                         "bulkActions": {
                             "anyOf": [
                                 {

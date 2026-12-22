@@ -560,6 +560,8 @@ type Table struct {
 	NamedSorts map[string]NamedSort
 	// Editable are the columns whose cells write their column, by name.
 	Editable map[string]Editable
+	// Board, when set, lays the list out in columns by the value of one of its columns.
+	Board *Board
 	// Reorder, when set, is the column that keeps the order that the user
 	// puts the records in.
 	Reorder *Reorder
@@ -768,6 +770,9 @@ func (t *Table) ForClient(ctx context.Context, without *KeptOut) (*Table, []stri
 	narrowed.RelatedLinks = slices.DeleteFunc(slices.Clone(t.RelatedLinks), func(link RelatedLink) bool { return out(link.Name) })
 	narrowed.Images = slices.DeleteFunc(slices.Clone(t.Images), func(image ImageColumn) bool { return out(image.Name) })
 	narrowed.Editable = maps.Clone(t.Editable)
+	if t.Board != nil && out(t.Board.Column) {
+		narrowed.Board = nil
+	}
 	narrowed.Summaries = maps.Clone(t.Summaries)
 	for _, name := range withheld {
 		delete(narrowed.Editable, name)
@@ -861,6 +866,9 @@ func (w Withheld) Table(declared schema.Table) schema.Table {
 		return !slices.Contains(w.Groups, group.Name)
 	})
 	declared.DefaultGroup = w.DefaultGroup
+	if declared.Board != nil && !shown(declared.Board.Column) {
+		declared.Board = nil
+	}
 	if w.Unsearchable {
 		declared.Searchable, declared.SearchLabels = nil, nil
 	}

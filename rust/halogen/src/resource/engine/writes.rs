@@ -737,6 +737,13 @@ async fn update_or_preview(
         {
             return Err(laravel::abort(403));
         }
+        if let WriteKind::Cell(column) = &write.kind
+            && let Some(board) = engine.table().board.as_deref().filter(|board| board.column() == column)
+            && let Some(to) = write.values.get(column)
+        {
+            let from = edit.record.attribute(&record, column)?;
+            board.access(&record, from, to, engine.viewer().user())?.authorize()?;
+        }
         let stored = edit.stored_values(&record).await?;
         let validated = validate(
             engine,

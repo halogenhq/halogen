@@ -1,0 +1,195 @@
+// `@halogenhq/core/board`: a list's board, whose cards the user moves between columns, on UI SDK's `createTransfer`. Only
+// the board's chunk imports it.
+
+import {
+    createChange,
+    createTransfer,
+    definePrimitive,
+    elements,
+    transferMessage,
+    type TransferDraft,
+    type TransferLists,
+    type TransferMessage,
+} from '@ui-sdk/core';
+import type { Board, BoardColumn, BoardColumnRecords, ResourceRecord } from './contract.gen';
+import type { MessageKey, Translator } from './i18n';
+
+// A card's move: the keys of the columns it left and entered, and its place in the last.
+export type BoardMove = { key: string; from: string; to: string; index: number; value: TransferLists };
+
+export type BoardOptions = {
+    // Each column's cards by the column's key, in order.
+    value?: TransferLists;
+    // Runs once per move, as the card drops.
+    onMove?: (move: BoardMove) => void;
+    // Whether the cards of one column change places. A card that stays in its column goes back to its place otherwise.
+    ordered?: boolean;
+    message?: (message: TransferMessage) => string;
+};
+
+type ColumnProps = { value: string; label?: string };
+// A `fixed` card keeps to its column, where it may still change its place.
+type ItemProps = { value: string; label?: string; disabled?: boolean; fixed?: boolean };
+
+type BoardState = { value: TransferLists; moving: TransferDraft | null };
+
+// A mouse drags the whole card. A finger scrolls the column with it, so it drags the handle, which also takes the keys. A
+// renderer gives the handle `touch-action: none`.
+export const board = definePrimitive({
+    name: 'board',
+    options: { value: 'value', onMove: 'callback', ordered: 'boolean', message: 'value' },
+    controlled: ['value'],
+    state: (options: BoardOptions): BoardState => ({ value: options.value ?? {}, moving: null }),
+    sync: (options) => (options.value === undefined ? {} : { value: options.value }),
+    api: (context) => {
+        const change = createChange(context);
+        const item = (key: string) =>
+            elements<ItemProps>(context, 'item').find(({ props }) => props.value === key)?.props;
+        return {
+            transfer: createTransfer<BoardState>(context, {
+                key: 'value',
+                draft: 'moving',
+                set: (value, details) => {
+                    const { key, from, to, index } = details;
+                    if (from === to && !context.options().ordered) return false;
+                    context.options().onMove?.({ key, from, to, index, value });
+                    return change('value', value, details);
+                },
+                accepts: (key) => item(key)?.fixed !== true,
+                disabled: (key) => item(key)?.disabled === true,
+                label: (key) => item(key)?.label,
+                listLabel: (list) =>
+                    elements<ColumnProps>(context, 'column').find(({ props }) => props.value === list)?.props.label,
+                message: (message) => context.options().message?.(message) ?? transferMessage(message),
+            }),
+        };
+    },
+    slots: (slot) => ({
+        root: slot<{}, { lists: TransferLists }>({
+            keys: { none: 'Each handle takes the keys that move its card.' },
+            state: (state, { api }) => ({ lists: api.transfer.lists(state) }),
+        }),
+        column: slot<ColumnProps>({
+            props: { value: 'string', label: 'string' },
+            keys: { none: "Each card's handle takes the keys that move it." },
+            attrs: (state, { api, key }) => ({
+                'data-over': state.moving?.keys.some((moving) => api.transfer.lists(state)[key]?.includes(moving))
+                    ? ''
+                    : undefined,
+            }),
+            bind: (el, { api, key }) => api.transfer.bindList(el, key),
+        }),
+        item: slot<ItemProps>({
+            props: { value: 'string', label: 'string', disabled: 'boolean', fixed: 'boolean' },
+            keys: { none: "The card's handle takes the keys that move it." },
+            attrs: (state, { api, key }) => ({
+                'data-dragging': api.transfer.dragging(state, key) ? '' : undefined,
+                'data-moving': api.transfer.moving(state, key) ? '' : undefined,
+            }),
+            on: {
+                pointerdown: (event, { api, key }) => {
+                    const press = event as PointerEvent;
+                    if (press.pointerType === 'mouse' && !(press.target as Element).closest(CONTROLS))
+                        api.transfer.pointerdown(press, key);
+                },
+                // A link in the card would drag its address in place of the card.
+                dragstart: (event) => event.preventDefault(),
+            },
+            bind: (el, { api, key }) => api.transfer.bindItem(el, key),
+        }),
+        handle: slot<{ value: string }>({
+            role: 'button',
+            focus: 'native',
+            press: { none: "createTransfer's keydown picks the card up and drops it on Space and Enter." },
+            props: { value: 'string' },
+            attrs: (state, { api, key }) => ({
+                type: 'button',
+                'aria-pressed': String(api.transfer.moving(state, key)),
+            }),
+            on: {
+                keydown: (event, { api, key }) => {
+                    if (api.transfer.keydown(event as KeyboardEvent, key)) event.stopPropagation();
+                },
+                pointerdown: (event, { api, key }) => api.transfer.pointerdown(event as PointerEvent, key),
+            },
+        }),
+    }),
+    agent: { actions: [] },
+});
+
+// A press on one of them is its own.
+const CONTROLS = 'button, input, select, textarea, label, [role=button], [role=checkbox], [contenteditable]';
+
+const MESSAGES: Record<TransferMessage['type'], MessageKey> = {
+    grab: 'table.board.grab',
+    move: 'table.board.move',
+    drop: 'table.board.drop',
+    cancel: 'table.board.cancel',
+};
+
+export function boardMessage(t: Translator): (message: TransferMessage) => string {
+    return ({ type, label, list, position, total }) => t(MESSAGES[type], { label, column: list, position, total });
+}
+
+// A column of the board as the list shows it. `key` is its value, or empty for the records without one, as the query's
+// `limits[key]` names it.
+export type BoardLane = Pick<BoardColumn, 'color' | 'icon'> & {
+    key: string;
+    value: string | null;
+    // None for the records without a value.
+    label: string | null;
+    total: number;
+};
+
+export function boardLanes(board: Board, columns: BoardColumnRecords[]): BoardLane[] {
+    return columns.map(({ value, label, total }) => {
+        const declared = board.columns?.find((column) => column.value === value);
+        return {
+            key: value ?? '',
+            value,
+            label: label ?? declared?.label ?? value,
+            color: declared?.color,
+            icon: declared?.icon,
+            total,
+        };
+    });
+}
+
+export function laneOf(board: Board, record: ResourceRecord): string {
+    const value = record[board.column];
+    return value === null || value === undefined ? '' : String(value);
+}
+
+type ListProps = { records: { data: ResourceRecord[] }; boardColumns?: BoardColumnRecords[] | null };
+
+// The list's props with `move` made, before the server answers: the card in its place, and one more record in the column
+// it enters.
+export function withMovedCard<P extends ListProps>(props: P, board: Board, keyName: string, move: BoardMove): P {
+    const moved = props.records.data.find((record) => String(record[keyName]) === move.key);
+    if (!moved) return props;
+    const count = (key: string) => (key === move.to ? 1 : 0) - (key === move.from ? 1 : 0);
+    const data = props.records.data.filter((record) => record !== moved);
+    data.splice(placeIn(data, keyName, move), 0, { ...moved, [board.column]: move.to === '' ? null : move.to });
+    return {
+        ...props,
+        records: { ...props.records, data },
+        boardColumns: props.boardColumns?.map((column) => ({
+            ...column,
+            total: column.total + count(column.value ?? ''),
+        })),
+    };
+}
+
+// Every record's key once `move` changed places in its column: beside the card that it dropped next to.
+export function movedOrder(records: ResourceRecord[], keyName: string, move: BoardMove): string[] {
+    const data = records.filter((record) => String(record[keyName]) !== move.key);
+    const keys = data.map((record) => String(record[keyName]));
+    keys.splice(placeIn(data, keyName, move), 0, move.key);
+    return keys;
+}
+
+function placeIn(data: ResourceRecord[], keyName: string, { value, to, index }: BoardMove): number {
+    const at = (key: string | undefined) => data.findIndex((record) => String(record[keyName]) === key);
+    const next = at(value[to][index + 1]);
+    return next >= 0 ? next : at(value[to][index - 1]) + 1 || data.length;
+}

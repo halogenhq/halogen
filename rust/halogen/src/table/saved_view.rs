@@ -5,7 +5,8 @@ use std::collections::BTreeSet;
 
 use super::{Table, sort_param};
 use crate::resource::TableQuery;
-use crate::schema::{self, props::TableLayout};
+use crate::schema;
+use crate::schema::props::{ListLayout, TableLayout};
 
 const MIN_COLUMN_WIDTH: u32 = 48;
 const MAX_COLUMN_WIDTH: u32 = 960;
@@ -45,6 +46,9 @@ pub(crate) fn view_query(raw: &str, query: &TableQuery, table: &schema::Table) -
             pairs.append_pair("group", "");
         }
         None => {}
+    }
+    if query.layout == Some(ListLayout::Board) {
+        pairs.append_pair("layout", "board");
     }
     if let Some(per_page) = query.per_page {
         pairs.append_pair("per_page", &per_page.to_string());

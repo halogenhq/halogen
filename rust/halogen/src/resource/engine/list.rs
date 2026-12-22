@@ -5,6 +5,7 @@ use laravel::pagination::{Paginator, SimplePaginator};
 use serde_json::{Map, Value};
 
 use super::ResourceEngine;
+use super::board::{self, lanes};
 use super::cursor::CursorPage;
 use super::finders::find;
 use super::model::ModelFacts;
@@ -18,7 +19,7 @@ use super::source::ModelSource;
 use crate::form::translatable;
 use crate::macro_support::validate_filters;
 use crate::resource::{Abilities, BoxFuture, ErasedRecord, IndexRecords, Narrowing, TableQuery};
-use crate::schema::props::{ColumnSummaries, RecordGroup};
+use crate::schema::props::{BoardColumnRecords, ColumnSummaries, RecordGroup};
 use crate::schema::{self, CELL_STATES, SelectOption};
 use crate::table::columns::image_column::resolve_image_urls;
 use crate::table::source::source_page;
@@ -80,6 +81,7 @@ async fn paginate(
         bulk_actions: rows.bulk_actions,
         record_versions: rows.record_versions,
         groups: listed.groups,
+        board_columns: listed.board_columns,
         page_summaries: listed.page_summaries,
         all_summaries: listed.all_summaries,
         lazy_states: (narrowing.lazy_states() == LazyStates::Loaded && table.has_lazy_columns())
@@ -99,6 +101,7 @@ pub struct Listed {
     // Whether the search engine found more records than the list reads of it.
     pub(crate) search_capped: bool,
     pub(crate) groups: Option<Vec<RecordGroup>>,
+    pub(crate) board_columns: Option<Vec<BoardColumnRecords>>,
     pub(crate) page_summaries: Option<ColumnSummaries>,
     // A table widget's summaries of all its records, which a list's page reads after the page instead.
     pub(crate) all_summaries: Option<ColumnSummaries>,
@@ -148,7 +151,17 @@ pub(super) async fn model_page(
         reachable: model.with_relations(source.scoped(), &loaded, &trash),
         sort: Sort::of(model, table, query, trash)?,
     };
-    let (records, page) = read_page(engine.slug(), table, query, narrowing, &listing).await?;
+    let (records, page, board_columns) = match table.board_of(query).filter(|_| narrowing.is_of_page()) {
+        Some(board) => {
+            let lanes = lanes(engine, board).await?;
+            let (records, page, columns) = board::read(table, query, board, lanes, &listing).await?;
+            (records, Page::Numbered(page), Some(columns))
+        }
+        None => {
+            let (records, page) = read_page(engine.slug(), table, query, narrowing, &listing).await?;
+            (records, page, None)
+        }
+    };
     let matching = listing.matching;
     let (mut groups, sampled) = record_groups(engine.slug(), model, table, query, &records)?;
     let (mut page_summaries, mut all_summaries) = (None, None);
@@ -176,6 +189,7 @@ pub(super) async fn model_page(
         page,
         search_capped,
         groups,
+        board_columns,
         page_summaries,
         all_summaries,
         options,
@@ -339,6 +353,7 @@ fn row_attributes(
             || table
                 .iter_columns()
                 .any(|column| column.name() == name || (column.description() == Some(name) && !table.is_withheld(name)))
+            || table.shown_board().is_some_and(|board| board.column() == name)
     };
     names.iter().copied().filter(|name| is_shown(name)).collect()
 }

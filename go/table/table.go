@@ -138,6 +138,7 @@ type Table struct {
 	defaultGroup   *Group
 	problems       []error
 	reorder        reorder
+	board          *Board
 	countLimit     int
 	searchMode     schema.SearchMode
 	searchLanguage string
@@ -856,7 +857,7 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 			Options: options, Labels: labels, Summaries: summaries, HostProps: props,
 		})
 	}
-	problems = append(problems, t.reorder.bind(probe, &table, t.defaultSort), settled(&table), t.searchProblem(), t.cursorProblem(&table))
+	problems = append(problems, t.reorder.bind(probe, &table, t.defaultSort), t.board.bind(probe, &table), settled(&table), t.searchProblem(), t.cursorProblem(&table))
 	problems = append(problems, t.searching(&table, slices.DeleteFunc(hidden, func(name string) bool { return slices.Contains(named, name) })))
 
 	return table, errors.Join(problems...)

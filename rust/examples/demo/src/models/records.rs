@@ -120,6 +120,10 @@ pub enum Records {
     PitchCommissioned,
     #[key("refusals.already_reviewed")]
     AlreadyReviewed,
+    #[key("refusals.editors_review")]
+    EditorsReview,
+    #[key("refusals.ready_needs_excerpt")]
+    ReadyNeedsExcerpt,
     #[key("refusals.community_organises_meetups")]
     CommunityOrganisesMeetups,
     #[key("refusals.editors_change_settings")]

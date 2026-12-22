@@ -201,6 +201,8 @@ pub struct Table {
     /// `POST {panel}/{resource}/reorderings` as the route keys of every record in their new order.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub reorderable: bool,
+    /// The board that the list offers beside its rows, which `?layout=board` shows.
+    pub board: Option<Board>,
     /// The names of the list page's header actions that the empty state offers.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub empty_state_actions: Vec<String>,
@@ -358,6 +360,35 @@ impl SearchMode {
     pub fn orders_by_relevance(self) -> bool {
         self == Self::FullText
     }
+}
+
+/// A layout that groups a table's records into the columns of a board, by the value of a column. A
+/// move of a card writes the column through `PATCH {panel}/{resource}/{key}/columns/{column}`, as a
+/// select column's cell does, and the page's `boardColumns` counts the records of each column.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Board {
+    /// The model's column that a move writes, whose value each record carries.
+    pub column: String,
+    /// The columns of a board by an enum, in order. A board by a relation has none: its columns are
+    /// related records, which the page's `boardColumns` labels.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub columns: Vec<BoardColumn>,
+}
+
+/// A column of a board: a value of the board's column.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BoardColumn {
+    /// The value, as text.
+    pub value: String,
+    /// The value's label.
+    pub label: String,
+    /// The value's color.
+    pub color: Option<Color>,
+    /// The value's icon.
+    pub icon: Option<Icon>,
 }
 
 /// How much room a table's rows take.

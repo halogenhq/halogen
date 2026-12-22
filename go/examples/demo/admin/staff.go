@@ -420,6 +420,15 @@ func stageLabels() []i18n.ValueLabel {
 	return labels
 }
 
+func stageValueIcons() []schema.ValueIcon {
+	icons := make([]schema.ValueIcon, len(workflow))
+	for i, stage := range workflow {
+		icons[i] = table.ValueIcon(string(stage), stage.Icon())
+	}
+
+	return icons
+}
+
 func stageValueColors() []schema.ValueColor {
 	colors := make([]schema.ValueColor, len(workflow))
 	for i, stage := range workflow {

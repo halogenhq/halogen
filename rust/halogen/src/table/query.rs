@@ -82,10 +82,10 @@ impl TableSpec {
         self.shown_columns().map(|column| column.column())
     }
 
-    /// Whether a column's cells write the record, as a `ToggleColumn`'s do, so that each row carries
-    /// its version, which the write sends.
+    /// Whether a column's cells write the record, as a `ToggleColumn`'s do, or a card's move does, so
+    /// that each row carries its version, which the write sends.
     pub fn has_editable_columns(&self) -> bool {
-        self.iter_columns().any(Column::is_editable)
+        self.shown_board().is_some() || self.iter_columns().any(Column::is_editable)
     }
 
     /// Whether the table withholds the model column `name`: whether a column of it is hidden, or
@@ -708,7 +708,14 @@ impl TableSpec {
             .lens_query
             .as_ref()
             .and_then(|(_, closure)| closure.user_problem::<U>(&format!("{owner}'s `query_with`")));
-        options.chain(filters).chain(tabs).chain(search).chain(lens).collect()
+        let board = self.board_user_problem::<U>(owner);
+        options
+            .chain(filters)
+            .chain(tabs)
+            .chain(search)
+            .chain(lens)
+            .chain(board)
+            .collect()
     }
 
     // A custom filter's value goes when its input refuses it, and a filter whose options the server finds keeps
@@ -978,6 +985,12 @@ impl TableQuery {
                 };
                 self.filters.insert(filter.name.clone(), default);
             }
+        }
+        // A layout groups and pages the records its own way.
+        if self.layout.is_some() {
+            self.group = None;
+            self.page = None;
+            self.cursor = None;
         }
         self
     }

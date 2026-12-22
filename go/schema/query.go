@@ -51,6 +51,15 @@ type SortLevel struct {
 	Name string `json:"name"`
 }
 
+// ListLayout is a layout of a list's records in place of its rows.
+type ListLayout string
+
+// The values of ListLayout.
+const (
+	// The columns of the table's Board.
+	ListLayoutBoard ListLayout = "board"
+)
+
 // TableDensity is how much room a table's rows take.
 type TableDensity string
 
@@ -89,6 +98,12 @@ type TableQuery struct {
 	// Group is the group that keeps the records together, which orders them before the sort,
 	// `?group=stage` or `?group=-stage` for the groups from the highest value down.
 	Group *SortLevel `json:"group"`
+	// Layout is the layout in place of the rows, `?layout=board`, which the table must offer.
+	Layout ListLayout `json:"layout,omitzero"`
+	// Limits is how many records each column of the board shows, by its value, `?limits[draft]=50`:
+	// one page of the table's page size for a column without one. The column of the records without a
+	// value has the empty key.
+	Limits map[string]int64 `json:"limits,omitempty"`
 	// Locale is the content locale that the table's translatable columns show, `?locale=..`: one of
 	// the table's `locales`, or else their `active`. A table without translatable columns has none.
 	Locale string `json:"locale,omitzero"`

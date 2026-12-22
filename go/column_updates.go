@@ -30,6 +30,10 @@ func (r *resource) editableColumn(ctx context.Context, name string) (bind.Editab
 		return bind.Editable{}, false, err
 	}
 	column, ok := table.list.Editable[name]
+	// A card's move writes the board's column whether or not a cell shows it.
+	if board := table.list.Board; !ok && board != nil && board.Column == name {
+		column, ok = board.Editable, true
+	}
 	column.InfiniteScroll = optional.Value(table.settings.InfiniteScroll)
 
 	return column, ok, nil
@@ -43,6 +47,12 @@ func (r *resource) editableProblems() []error {
 		}) {
 			problems = append(problems, fmt.Errorf("its table's %s column writes through the form's field of the same column, which the form must have and its edit page write: add the field, or show the column with a column that doesn't edit", name))
 		}
+	}
+
+	if board := r.resolved.list.Board; board != nil && !slices.ContainsFunc(r.resolved.inputs, func(input bind.Input) bool {
+		return input.Field.Column == board.Column && input.Writes(schema.OperationEdit) && writesChoice(board.Editable, input)
+	}) {
+		problems = append(problems, fmt.Errorf("its table's Board writes %s through the form's field of the same column, which the form must have and its edit page write: add the field, or remove the Board", board.Column))
 	}
 
 	return problems
@@ -111,6 +121,11 @@ func (pg *resourcePages) updateColumn(r *web.Request) *web.Response {
 		}
 		if column.Disabled != nil && column.Disabled(current) {
 			return web.Errorf(http.StatusForbidden, "Forbidden")
+		}
+		if board := pg.resource.resolved.list.Board; board != nil && board.Column == name && board.CanMove != nil {
+			if err := board.CanMove(r, current, value); err != nil {
+				return err
+			}
 		}
 		return writes.update(r, current, sent)
 	}

@@ -80,6 +80,14 @@ pub struct ResourcesIndexProps {
         with = "serde_with::rust::double_option"
     )]
     pub groups: Option<Option<Vec<RecordGroup>>>,
+    /// The columns of the table's board, in order, when the query lays the list out as one, whose
+    /// `records` hold the first ones of each column.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub board_columns: Option<Option<Vec<BoardColumnRecords>>>,
     /// The summaries of the page's records, for the columns that summarize their values: none for a table
     /// without any, and for a list with one page or one that scrolls on without pages.
     #[serde(
@@ -660,6 +668,14 @@ pub struct TableQuery {
     /// The content locale that a table with translatable columns shows, the page's `?locale=..`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub locale: Option<String>,
+    /// The layout in place of the rows, `?layout=board`, which the table must offer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout: Option<ListLayout>,
+    /// How many records each column of the board shows, by its value, `?limits[draft]=50`: one page
+    /// of the table's page size for a column without one. The column of the records without a value
+    /// has the empty key.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub limits: BTreeMap<String, u64>,
 }
 
 /// The views of a list that a user may apply: their own, then those that others share with the
@@ -732,6 +748,28 @@ pub struct SortLevel {
     pub name: String,
     /// Whether it runs from the highest value down.
     pub descending: bool,
+}
+
+/// A column of a board as the list's query fills it.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BoardColumnRecords {
+    /// The column's value as text, or none for the records without a value.
+    #[serialize_always]
+    pub value: Option<String>,
+    /// The title of the related record that a board by a relation has as the column.
+    pub label: Option<String>,
+    /// How many of the matching records the column holds, of which the page has the first ones.
+    pub total: u64,
+}
+
+/// A layout of a list's records in place of its rows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ListLayout {
+    /// The columns of the table's [`Board`](crate::Board).
+    Board,
 }
 
 /// The records of one group on a page of a grouped list: they follow each other from `start`, and a

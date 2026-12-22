@@ -39,6 +39,11 @@ pub fn table_problems(
     }
     problems.extend(cursor_problems(owner, table, model));
     problems.extend(table.list_problems(owner));
+    if is_manager && table.board.is_some() {
+        problems.push(format!(
+            "{owner} can't show a board: a resource's list and its lenses offer one. Remove `board(..)`"
+        ));
+    }
     if !is_manager {
         for column in table.iter_columns().filter(|column| column.join_row_type().is_some()) {
             problems.push(format!(

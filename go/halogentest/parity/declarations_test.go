@@ -42,6 +42,21 @@ type staff struct {
 	Password string  `json:"password"`
 }
 
+type stage string
+
+const (
+	stageDraft stage = "draft"
+	stageReady stage = "ready"
+)
+
+func (s stage) Label() string {
+	if s == stageReady {
+		return "Ready"
+	}
+
+	return "Draft"
+}
+
 type post struct {
 	DeletedAt   *time.Time        `json:"deleted_at"`
 	Position    int64             `json:"position"`
@@ -51,6 +66,7 @@ type post struct {
 	Excerpt     *string           `json:"excerpt"`
 	Content     *string           `json:"content"`
 	Status      string            `json:"status"`
+	Stage       stage             `json:"stage"`
 	Published   bool              `json:"published"`
 	Featured    bool              `json:"featured"`
 	Sponsored   bool              `json:"sponsored"`

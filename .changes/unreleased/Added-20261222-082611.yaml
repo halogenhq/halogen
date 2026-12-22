@@ -1,0 +1,3 @@
+kind: Added
+body: 'A list shows its records on a board, in Rust and Go: `Table::board(Board::new(Post::stage))` (`table.NewBoard(&p.Stage)` in Go) adds a column for each value of an enum or for each related record, and a card dragged to another column, by the pointer or the keyboard, writes the value. `can_move_with` (`CanMoveFunc`) refuses a move with a reason. [Board](https://halogenhq.dev/rust/docs/0.x/tables/board).'
+time: 2026-12-22T08:26:11.371799+07:00

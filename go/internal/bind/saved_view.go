@@ -68,6 +68,9 @@ func ViewQuery(raw string, table *Table, locales []string) string {
 	case setsGroup && !groupNamed(raw):
 		add("group", "")
 	}
+	if query.Layout != "" {
+		add("layout", string(query.Layout))
+	}
 	if setsPerPage {
 		add("per_page", strconv.FormatInt(*query.PerPage, 10))
 	}

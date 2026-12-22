@@ -35,6 +35,7 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 		Sort:          []schema.SortLevel{},
 	}
 	setsFilters, setsGroup := false, false
+	limits := map[string]int64{}
 	var tab, page, perPage, total string
 	for pair := range strings.SplitSeq(rawQuery, "&") {
 		escapedKey, escapedValue, _ := strings.Cut(pair, "=")
@@ -73,9 +74,17 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 			total = value
 		case "tab":
 			tab = value
+		case "layout":
+			if layout := schema.ListLayout(value); layout == schema.ListLayoutBoard && table.Board != nil {
+				query.Layout = layout
+			}
 		default:
 			if brackets, ok := strings.CutPrefix(key, "filter"); ok {
 				readFilterKey(query.Filters, brackets, value)
+			} else if name, ok := strings.CutPrefix(key, "limits["); ok {
+				if limit, err := strconv.ParseInt(value, 10, 64); err == nil && limit > 0 && len(limits) < maxFilterValues {
+					limits[strings.TrimSuffix(name, "]")] = limit
+				}
 			} else if name, ok := strings.CutPrefix(key, "search_columns["); ok {
 				name = strings.TrimSuffix(name, "]")
 				if _, individual := table.Individual[name]; individual {
@@ -131,6 +140,13 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 		size = table.PageSizes[0]
 	}
 	query.PerPage = new(int64(size))
+	// A layout groups and pages the records its own way.
+	if query.Layout != "" {
+		query.Group, query.Page, query.Total, query.Cursor = nil, nil, nil, nil
+		if len(limits) > 0 {
+			query.Limits = limits
+		}
+	}
 
 	return query
 }

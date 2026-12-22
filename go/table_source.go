@@ -121,6 +121,7 @@ func (t *sourceTable) check(c SourceCapabilities) error {
 	}{
 		{len(list.Tabs) > 0, "tabs, which narrow a model's query"},
 		{len(list.Groups) > 0, "groups, which order a model's query"},
+		{list.Board != nil, "a Board, which groups a model's query"},
 		{list.Reorder != nil, "Reorderable, which writes the positions through a model's query"},
 	} {
 		if modelOnly.has {

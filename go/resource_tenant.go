@@ -255,6 +255,9 @@ func (r *resource) ownershipFieldProblems(tenants reflect.Type) []error {
 	if _, ok := r.resolved.list.Editable[owning]; ok {
 		problems = append(problems, fmt.Errorf("its column %s writes %s, which holds the record's tenant: the list already keeps to the request's tenant, so drop the column's editing", owning, owner.describe()))
 	}
+	if board := r.resolved.list.Board; board != nil && board.Column == owning {
+		problems = append(problems, fmt.Errorf("its table's Board moves records by %s, %s, which holds the record's tenant: group it by another column", owning, owner.describe()))
+	}
 	searched := slices.Contains(r.resolved.list.Searchable, owning)
 	for name, individual := range r.resolved.list.Individual {
 		if name == owning || slices.Contains(individual.Columns, owning) {

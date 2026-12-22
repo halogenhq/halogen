@@ -1,5 +1,6 @@
 //! The list page of a resource, built from columns and filters bound to typed model columns.
 
+pub(crate) mod board;
 mod builder;
 pub(crate) mod callback;
 mod cards;
@@ -24,6 +25,7 @@ mod tab;
 mod tests;
 mod to_schema;
 
+pub use board::Board;
 pub use callback::{KeysCallback, QueryCallback, SortCallback};
 pub(crate) use column::column;
 pub use column::{Collation, Column, Nulls};

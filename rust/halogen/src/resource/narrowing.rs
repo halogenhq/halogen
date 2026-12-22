@@ -75,6 +75,15 @@ impl Narrowing {
         self.choices.as_ref()
     }
 
+    /// Whether it reads the page of a list as the list lays it out, rather than some records for another use.
+    pub(crate) fn is_of_page(&self) -> bool {
+        !self.of_widget
+            && self.limit.is_none()
+            && self.keys.is_none()
+            && self.choices.is_none()
+            && self.interface.is_none()
+    }
+
     pub(crate) fn of_list(lazy_states: LazyStates) -> Self {
         Self {
             lazy_states,

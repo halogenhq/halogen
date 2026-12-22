@@ -7,7 +7,7 @@ use crate::action::{ActionsSpec, BulkActionsSpec};
 use crate::form::FieldAccess;
 use crate::panel::AnyPanel;
 use crate::resource::{PageAnswer, PageForm, RunsOn, SavedRecord, TableAnswer, TableQuery, key_segment};
-use crate::schema::props::RecordAbility;
+use crate::schema::props::{ListLayout, RecordAbility};
 use crate::schema::{self, Status};
 use crate::table::{EMPTY_OPTION, FilterValue};
 use crate::{ActionResult, Notification, NotificationAction, PanelUser, RedirectPage, Resource, ResourcePage};
@@ -46,6 +46,12 @@ pub(crate) fn applied(mut query: TableQuery, table: &schema::Table) -> TableQuer
             table.default_pagination_page_option
         }
     });
+    query.layout = query.layout.filter(|layout| match layout {
+        ListLayout::Board => table.board.is_some(),
+    });
+    if query.layout != Some(ListLayout::Board) {
+        query.limits.clear();
+    }
     if !table.searchable {
         query.search = None;
     }

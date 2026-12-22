@@ -27,6 +27,17 @@ type BulkSelection struct {
 	Versions RecordVersions `json:"versions,omitzero"`
 }
 
+// BoardColumnRecords is a column of a board as the list's query fills it.
+type BoardColumnRecords struct {
+	// Label is the title of the related record that a board by a relation has as the column.
+	Label *string `json:"label,omitzero"`
+	// Total is how many of the matching records the column holds, of which the page has the first
+	// ones.
+	Total int64 `json:"total"`
+	// Value is the column's value as text, or none for the records without a value.
+	Value *string `json:"value"`
+}
+
 // BulkActionNames is the names of the bulk actions that each record of the list's page allows, by
 // route key. A record without any can't be selected.
 type BulkActionNames map[string][]string

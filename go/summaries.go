@@ -142,6 +142,9 @@ func (r *resource) summaryRows(ctx context.Context, scoped rows.Rows, list *bind
 	if err != nil {
 		return nil, err
 	}
+	if matched, err = r.onBoard(ctx, matched, list, query); err != nil {
+		return nil, err
+	}
 	return bind.Narrow(ctx, matched, list, query)
 }
 

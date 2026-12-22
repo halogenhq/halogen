@@ -107,6 +107,28 @@
             }
         },
         {
+            "field": "boardColumns",
+            "state": "absent"
+        },
+        {
+            "field": "boardColumns",
+            "state": "null"
+        },
+        {
+            "field": "boardColumns",
+            "state": "value",
+            "value": [
+                {
+                    "value": "draft",
+                    "total": 12
+                },
+                {
+                    "value": null,
+                    "total": 0
+                }
+            ]
+        },
+        {
             "field": "bulkActions",
             "state": "absent"
         },

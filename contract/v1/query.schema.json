@@ -55,6 +55,15 @@
             "type": "string",
             "pattern": "^(-?[^,\\s][^,]*)?$"
         },
+        "ListLayout": {
+            "description": "A layout of a list's records in place of its rows.",
+            "oneOf": [
+                {
+                    "const": "board",
+                    "description": "The columns of the table's `board`."
+                }
+            ]
+        },
         "QueryBuilderRule": {
             "description": "A rule of a query builder, `filter[builder][i]`: a constraint's operator over its value, where an operator's name that ends in `.inverse` keeps the records the operator doesn't; or an \"or\" block, whose groups are rules of their own, joined by \"and\". A builder takes at most 100 rules, nested at most five deep.",
             "anyOf": [
@@ -329,6 +338,19 @@
                     ],
                     "description": "The group that keeps the records together, which orders them before the sort, `?group=stage`\nor `?group=-stage` for the groups from the highest value down."
                 },
+                "layout": {
+                    "$ref": "#/$defs/ListLayout",
+                    "description": "The layout in place of the rows, `?layout=board`, which the table must offer."
+                },
+                "limits": {
+                    "additionalProperties": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                    },
+                    "description": "How many records each column of the board shows, by its value, `?limits[draft]=50`: one page of the\ntable's page size for a column without one. The column of the records without a value has the empty\nkey.",
+                    "type": "object"
+                },
                 "locale": {
                     "description": "The content locale that the table's translatable columns show, `?locale=..`: one of the\ntable's `locales`, or else their `active`. A table without translatable columns has none.",
                     "type": "string"
@@ -441,6 +463,17 @@
                 "locale": {
                     "type": "string",
                     "description": "The content locale that the table's translatable columns show."
+                },
+                "layout": {
+                    "$ref": "#/$defs/ListLayout"
+                },
+                "limits": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string",
+                        "pattern": "^[0-9]+$"
+                    },
+                    "description": "How many records each column of the board shows, by its value, at most the table's `maxSelectableRecords`."
                 },
                 "filter": {
                     "anyOf": [

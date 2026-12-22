@@ -45,6 +45,24 @@ const EDITABLE: [&str; 4] = ["ToggleColumn", "CheckboxColumn", "SelectColumn", "
 
 // A cell writes the record through the form's field of its column's name.
 pub(crate) fn editable_problems(name: &str, table: &schema::Table, fields: &[&Field]) -> Vec<String> {
+    let board = table.board.iter().filter_map(|board| {
+        let field = fields
+            .iter()
+            .find(|field| field.name() == board.column && field.is_writable_on(Operation::Edit));
+        match field {
+            Some(field) if !board.columns.is_empty() || field.relationship().is_some() => None,
+            Some(_) => Some(format!(
+                "{name}'s board moves records by the related record of `{}`, so the form's field of its name must be a \
+                 `Select::relationship` over the same column",
+                board.column,
+            )),
+            None => Some(format!(
+                "{name}'s board writes `{}` through the form's field of its name, which the form must have and its \
+                 edit page write",
+                board.column,
+            )),
+        }
+    });
     table
         .columns
         .iter()
@@ -69,6 +87,7 @@ pub(crate) fn editable_problems(name: &str, table: &schema::Table, fields: &[&Fi
                 Some(_) => None,
             }
         })
+        .chain(board)
         .collect()
 }
 
