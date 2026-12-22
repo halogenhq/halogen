@@ -17,7 +17,7 @@ export function DataTableLoading({ resource }: { resource: Resource }) {
             {Array.from({ length: SKELETON_ROWS + 1 }, (_, row) => (
                 <div key={row} aria-hidden className="flex gap-4 px-3 py-3">
                     {Array.from({ length: columns }, (_, column) => (
-                        <Skeleton key={column} className="h-4 flex-1 motion-reduce:animate-none" />
+                        <Skeleton key={column} className="h-4 flex-1" />
                     ))}
                 </div>
             ))}

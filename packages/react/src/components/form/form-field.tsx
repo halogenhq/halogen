@@ -502,7 +502,7 @@ function TextareaPlaceholder({ rows }: { rows: number }) {
     return (
         <div
             aria-hidden="true"
-            className="animate-pulse rounded-lg border border-input bg-muted/40 text-base motion-reduce:animate-none md:text-sm"
+            className="animate-pulse rounded-lg border border-input bg-muted/40 text-base md:text-sm"
             style={{ height: `calc(${rows}lh + 1rem + 2px)` }}
         />
     );
