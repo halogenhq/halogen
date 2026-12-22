@@ -108,6 +108,34 @@ func TestAChoiceTakesOnlyItsEnabledOptions(t *testing.T) {
 	}
 }
 
+func TestABooleanChoiceTakesOnlyItsEnabledAnswer(t *testing.T) {
+	isTrue := func(value string) bool { return value == "true" }
+	for name, test := range map[string]struct {
+		build     func(i *issue) *form.Form
+		takesTrue bool
+	}{
+		"radio": {build: func(i *issue) *form.Form {
+			return form.New(form.NewRadio(&i.TrackOpens).Boolean().DisabledOptionsFunc(isTrue))
+		}},
+		"toggle buttons": {build: func(i *issue) *form.Form {
+			return form.New(form.NewToggleButtons(&i.TrackOpens).Boolean().DisabledOptionsFunc(isTrue))
+		}},
+		"nothing disabled": {takesTrue: true, build: func(i *issue) *form.Form {
+			return form.New(form.NewRadio(&i.TrackOpens).Boolean())
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			input := mustBindIssue(t, test.build).Inputs[0]
+			if got := messages(t, input, true); (len(got) == 0) != test.takesTrue {
+				t.Errorf("true answers %v", got)
+			}
+			if got := messages(t, input, false); len(got) != 0 {
+				t.Errorf("false is refused: %v", got)
+			}
+		})
+	}
+}
+
 // A reader who isn't an editor may not choose print.
 type editorKey struct{}
 

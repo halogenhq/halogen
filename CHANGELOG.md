@@ -55,6 +55,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The OpenAPI document names the panel's own address, and documents the `402`.
 - In Rust, the two links of an email change opened at once run one after the other.
 - In Go, a save counts the version from the row's, and an export reports the number of rows that its file holds.
+- In Go, a Yes or No `Radio` or `ToggleButtons` refuses the answer that `DisabledOptionsFunc` disables, as the other choices do.
 
 ## [0.5.0] - 2026-12-21
 
