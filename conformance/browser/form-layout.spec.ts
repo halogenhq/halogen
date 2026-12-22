@@ -38,10 +38,12 @@ test("the settings' inline labels keep hint actions and the toggle with their ow
     const send = page.getByRole('button', { name: 'Send a test email' });
     const label = page.getByText('Contact email', { exact: true });
     const [emailBox, sendBox, labelBox] = await Promise.all([box(email), box(send), box(label)]);
-    expect(sendBox.x, 'the hint action sits over the control, not in the label column').toBeGreaterThanOrEqual(
+    expect(sendBox.x, 'the hint action sits under the control, not in the label column').toBeGreaterThanOrEqual(
         emailBox.x,
     );
-    expect(sendBox.y + sendBox.height, 'and above it, not on it').toBeLessThanOrEqual(emailBox.y + 1);
+    expect(sendBox.y, 'and below it, not on it').toBeGreaterThanOrEqual(emailBox.y + emailBox.height - 1);
+    expect(labelBox.y, "and the control stays on its label's line").toBeGreaterThanOrEqual(emailBox.y);
+    expect(labelBox.y + labelBox.height).toBeLessThanOrEqual(emailBox.y + emailBox.height);
     expect(labelBox.x + labelBox.width, 'the label stays in its column').toBeLessThanOrEqual(emailBox.x);
 
     const toggle = page.getByRole('switch', { name: 'Open new posts for comments' });
