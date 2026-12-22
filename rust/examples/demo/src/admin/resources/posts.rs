@@ -526,6 +526,7 @@ impl halogen::ResourceHooks for PostResource {
             // signed URL.
             TextEntry::new(Post::content)
                 .html()
+                .custom_block::<MeetupCard>()
                 .file_attachments_disk("local")
                 .label(Newsroom::Article)
                 .placeholder(Newsroom::NotWritten)

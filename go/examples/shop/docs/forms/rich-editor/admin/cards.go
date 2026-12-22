@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 
@@ -22,3 +23,14 @@ func CardsForm(p *models.Product) *form.Form {
 }
 
 //#endregion forms/rich-editor/11
+
+// DescriptionInfolist shows the description with its cards.
+func DescriptionInfolist(p *models.Product) *entries.Infolist {
+	return entries.New(
+		//#region forms/rich-editor/block-entry
+		entries.NewTextEntry(&p.Description).
+			HTML().
+			CustomBlock(ProductCardBlock),
+		//#endregion forms/rich-editor/block-entry
+	)
+}

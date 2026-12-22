@@ -203,7 +203,9 @@ function Control({ component, field, context }: BuiltinFieldProps) {
     const optionLabel = chosenOptionLabel(optionLabels[path], field.value, context.fieldPath !== undefined, parent);
     // A View page without an infolist shows each field's value as an entry would, with no control.
     if (operation === 'view' && isPresented(component)) {
-        return <FieldValue component={component} value={field.value} optionLabel={optionLabel} />;
+        return (
+            <FieldValue component={component} value={field.value} optionLabel={optionLabel} resourceUrl={resourceUrl} />
+        );
     }
     // A control with a read-only state shows the value as it is, and any other control disabled.
     const props = controlProps(component, field, context, !showsReadOnly(component));

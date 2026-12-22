@@ -257,6 +257,23 @@ pub mod custom_block_toolbar {
     }
 }
 
+pub mod custom_block_entry {
+    use halogen::entries::*;
+
+    use super::custom_block::ProductCard;
+    use crate::models::Product;
+
+    pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
+        infolist.components((
+            //#region forms/rich-editor/block-entry
+            TextEntry::new(Product::description)
+                .html()
+                .custom_block::<ProductCard>(),
+            //#endregion forms/rich-editor/block-entry
+        ))
+    }
+}
+
 pub mod custom_block_preview {
     use crate::models::Product;
     use halogen::form::*;
