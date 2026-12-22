@@ -1,0 +1,75 @@
+{
+    "actions": [
+        {
+            "name": "cancel-unpaid-orders",
+            "label": "Cancel unpaid orders",
+            "icon": "circle-x",
+            "requiresConfirmation": true,
+            "modalDescription": "Orders still pending after 7 days are cancelled.",
+            "modalWidth": "md"
+        }
+    ],
+    "open": "cancel-unpaid-orders",
+    "resource": {
+        "v": 1,
+        "slug": "reports",
+        "modelLabel": "report",
+        "pluralModelLabel": "reports",
+        "navigationLabel": "Reports",
+        "recordRouteKeyName": "number",
+        "recordTitleAttribute": "number",
+        "formActionsAreSticky": true,
+        "form": {
+            "columns": {
+                "default": 1
+            },
+            "components": []
+        },
+        "table": {
+            "columns": [
+                {
+                    "component": "TextColumn",
+                    "name": "number",
+                    "label": "Order",
+                    "sortable": true,
+                    "searchable": true,
+                    "toggleable": false,
+                    "prefix": "#",
+                    "card": "title",
+                    "summarizers": [
+                        {
+                            "kind": "count",
+                            "label": "Orders"
+                        }
+                    ]
+                }
+            ],
+            "filters": [],
+            "filtersLayout": "dropdown",
+            "filtersFormColumns": {
+                "default": 1
+            },
+            "filtersFormWidth": "sm",
+            "groups": [],
+            "headerActions": [],
+            "toolbarActions": [],
+            "recordActions": [],
+            "maxSelectableRecords": 1000,
+            "createAnother": true,
+            "defaultPaginationPageOption": 10,
+            "paginationPageOptions": [
+                10,
+                25,
+                50,
+                100
+            ],
+            "defaultSort": {
+                "column": "placed_at",
+                "descending": true
+            },
+            "searchable": true,
+            "searchPlaceholder": "Search by order number or customer",
+            "tabs": []
+        }
+    }
+}

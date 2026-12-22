@@ -1,4 +1,6 @@
-package widgets
+// Package admin holds the samples of the page "Stats" (docs/widgets/stats.md)
+// that read the panel's resources.
+package admin
 
 //#region widgets/stats/3
 import (
@@ -11,7 +13,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/widgets"
 
-	"shop/admin"
 	"shop/models"
 )
 
@@ -29,7 +30,7 @@ func (CustomerSpend) Content(ctx context.Context, c *widgets.Context[models.User
 		return nil, err
 	}
 	if count == 0 {
-		create, err := admin.Orders().CreateURL(ctx)
+		create, err := Orders().CreateURL(ctx)
 		if err != nil {
 			return nil, err
 		}

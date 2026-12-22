@@ -1,163 +1,306 @@
 ---
 title: Stats
-description: Show a value or a scoped aggregate with a comparison, range picker, sparkline, target or link to the underlying records.
+description: Show single figures side by side, with a comparison, a small line, a goal or a link to the records.
 type: reference
 related:
   - widgets
   - widgets/charts
   - widgets/dashboards
-  - test-and-deploy/test-resources
+  - testing/resources
 filament: StatsOverviewWidget
 api:
   rust: halogen::widgets::StatsOverviewWidget
   go: halogenhq.dev/halogen/widgets.StatsOverview
 ---
 
-A stats overview shows labelled figures side by side.
+## Introduction
+
+A stats overview shows a few figures side by side, each on a card of its own. You may pass the cards to :rust[`StatsOverviewWidget::new`]:go[`widgets.NewStatsOverview`]:
 
 ::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/2]{meta='preview="Two stat cards, Warehouses showing 2 and Carrier showing Parcelway."'}
 
 ::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/2]{meta='title="admin/widgets/stats.go"'}
 
-## Options
+Each stat has a label and a value. They appear in the order you pass them.
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Overview | `StatsOverviewWidget::new` | `widgets.NewStatsOverview` | Sets card order. |
-| Value | `Stat::new` | `widgets.NewStat` | Shows text, a number or a formatted value. |
-| Query | `Stat::of`, `Context::scope` | `widgets.NewStatAggregate`, `Context.Scope` | Selects [scoped records](index.md#write-a-widget). |
-| Count | `count` | `Count` | Counts records. |
-| Aggregate | `sum`, `avg`, `min`, `max` | `Sum`, `Avg`, `Min`, `Max` | Aggregates a numeric column. |
-| Label | `label` | `Label` | Overrides the plural model or column label. |
-| Comparison | `compare_previous` | `ComparePrevious` | Compares consecutive periods on a date column. |
-| Range picker | `ranges` | `Ranges` | Offers [periods](#ranges). |
-| Currency | `money` | `Money` | Uses an ISO 4217 code. |
-| Locale | `locale` | `Locale` | Overrides number formatting with a BCP 47 tag. |
-| Moments | `Formatted::date`, `date_time`, `time`, `since` | `widgets.Date`, `DateTime`, `Time`, `Since` | Shows local or relative time. |
-| Size and duration | `Formatted::bytes`, `duration` | `widgets.Bytes`, `Duration` | Formats bytes or elapsed time. |
-| Icon | `icon` | `Icon` | Marks the label. |
-| Description | `description`, `description_icon` | `Description`, `DescriptionIcon` | Adds context below the figure. |
-| Placeholder | `description_value` | `DescriptionValue` | Replaces `:name` with a formatted value. |
-| Sparkline | `chart` | `Chart` | Connects two or more points. |
-| Color | `color` | `Color` | Colors the description, sparkline and target bar. |
-| Overrides | `description_color`, `chart_color` | `DescriptionColor`, `ChartColor` | Colors the description or line separately. |
-| Goal | `target` | `Target` | Fills a bar toward a positive target. |
-| Thresholds | `thresholds`, `lower_is_better` | `Thresholds`, `LowerIsBetter` | Colors the bar by percentage. |
-| Link | `url` | `URL` | Makes the card a link. |
-| Empty overview | `empty_state` | `EmptyState` | Replaces an overview without cards. |
-
-## Format supplied values [#values]
-
-Use currency and locale settings only on numbers. The browser formats moments, sizes and durations in the viewer's locale.
-
-::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/4]{meta='preview="A stat card labelled Carrier that shows Parcelway."'}
-
-::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/4]{meta='title="admin/widgets/stats.go"'}
-
-::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/9]{meta='preview="A stat card labelled Shipping, this month that shows $1,250.50."'}
-
-::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/9]{meta='title="admin/widgets/stats.go"'}
-
-::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/formatted-values]{meta='preview="Two stat cards, Product images showing 1.3 GB and Time to ship showing 1 day, 7 hr."'}
-
-::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/formatted-values]{meta='title="admin/widgets/stats.go"'}
-
-### Explain a figure
-
-Include the reporting period or last order time.
-
-::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/10]{meta='preview="A stat card labelled Customers with a people icon, showing 60."'}
-
-::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/10]{meta='title="admin/widgets/stats.go"'}
-
-::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/11]{meta='preview="A stat card labelled Returns showing 4, with Last 30 days under the figure."'}
-
-::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/11]{meta='title="admin/widgets/stats.go"'}
-
-::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/description-values]
-
-::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/description-values]{meta='title="admin/widgets/stats.go"'}
-
-::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/13]{meta='preview="A stat card labelled Returns showing 4, with Up from 1 under the figure."'}
-
-::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/13]{meta='title="admin/widgets/stats.go"'}
-
-## Calculate totals and averages [#numeric-aggregates]
-
-Set the label and comparison before running the aggregate. Format the returned stat.
-
-::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/5]
-
-::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/5]{meta='title="admin/widgets/stats.go"'}
-
-::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/7]
-
-::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/7]{meta='title="admin/widgets/stats.go"'}
-
-::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/6]
-
-::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/6]{meta='title="admin/widgets/stats.go"'}
-
-With no records, sums return zero. Other numeric aggregates show a dash. Decimal averages round ties away from zero at the sum's scale. At two decimal places, `10.00` and `10.25` average to `10.13`.
-
-## Compare periods [#ranges]
-
-A zero or missing baseline hides the percentage change.
-
-::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/8]
-
-::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/8]{meta='title="admin/widgets/stats.go"'}
-
-Offer :rust[`StatRange::days`, `StatRange::MonthToDate` and `StatRange::YearToDate`]:go[`schema.StatRangeDays`, `schema.StatRangeMonthToDate` and `schema.StatRangeYearToDate`]. Ranges require a comparison and must include its day count. Month and year comparisons start at midnight UTC and cover the same stretch of the preceding month or year.
-
-::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/ranges]
-
-::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/ranges]{meta='title="admin/widgets/stats.go"'}
-
-The selection (`shop-overview[range]=mtd`) reloads this widget alone. Stats share it and ignore unsupported ranges.
-
-### Show the trend
-
-A [trend](charts.md#trends) supplies one point per day. By default a compared stat's line follows the direction of change.
-
-::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/12]
-
-::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/12]{meta='title="admin/widgets/stats.go"'}
+An overview is what a [widget](index.md) returns, so it lives in the widget's :rust[`content`]:go[`Content`] method. Here is a whole widget, which compares the last 30 days with the 30 days before:
 
 ::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/1]{meta='title="src/admin/widgets/shop_overview.rs"'}
 
 ::include[../../go/examples/shop/docs/widgets/stats/widgets/shop_overview.go#widgets/stats/1]{meta='title="admin/widgets/shop_overview.go"'}
 
-## Track a goal or limit [#targets]
+The figure covers the last 30 days up to this minute, and the line has a point for each of the last 30 dates. The sum of the points may therefore differ a little from the figure.
 
-The bar stops at the target while the figure keeps its actual value.
+The rest of this page explains each part of it.
 
-::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/targets]
+## Counting records [#numeric-aggregates]
+
+You don't need to count the records yourself. :rust[`Stat::of`]:go[`widgets.NewStatAggregate`] takes a query, and :rust[`count`]:go[`Count`] runs it:
+
+::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/5]{meta='preview="A stat card labelled Customers showing 60."'}
+
+::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/5]{meta='title="admin/widgets/stats.go"'}
+
+The label comes from the model, so a count of the `Customer` model says "Customers". You may set your own using the :rust[`label`]:go[`Label`] method, which goes before the count:
+
+::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/7]{meta='preview="A stat card labelled Out of stock showing 3."'}
+
+::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/7]{meta='title="admin/widgets/stats.go"'}
+
+These examples use :rust[`context.scope`]:go[`c.Scope`], so each user only counts the [records they may reach](index.md#reading-the-right-records).
+
+### Totals and averages
+
+For a numeric column, you may use :rust[`sum`, `avg`, `min` or `max`]:go[`Sum`, `Avg`, `Min` or `Max`]. In this example, the team sees the size of an order:
+
+::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/6]{meta='preview="Two stat cards, Average order showing $222.00 and Largest order showing $882.00."'}
+
+::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/6]{meta='title="admin/widgets/stats.go"'}
+
+If you don't set a label, the stat uses the label of the column. When there are no records, a sum shows 0, and the others show a dash.
+
+For a decimal column, the average keeps the same number of decimal places as the sum. Halogen rounds ties away from zero. For example, the average of 10.00 and 10.25 is 10.13.
+
+## Formatting a value [#values]
+
+### Text and numbers
+
+If you already have the value, pass it to :rust[`Stat::new`]:go[`widgets.NewStat`]. It may be text or a number:
+
+::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/4]{meta='preview="A stat card labelled Carrier showing Parcelway."'}
+
+::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/4]{meta='title="admin/widgets/stats.go"'}
+
+Numbers follow the language of the person using the panel. For example, `1250` appears as "1,250" in English.
+
+### Money
+
+The :rust[`money`]:go[`Money`] method shows a number as an amount. Pass the code of the currency, such as `USD`:
+
+::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/9]{meta='preview="A stat card labelled Shipping, this month showing $1,250.50."'}
+
+::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/9]{meta='title="admin/widgets/stats.go"'}
+
+If a figure should always follow the rules of one place, set it using the :rust[`locale`]:go[`Locale`] method:
+
+::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/locale]{meta='preview="A stat card labelled Shipping, Germany showing 1.250,50 €."'}
+
+::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/locale]{meta='title="admin/widgets/stats.go"'}
+
+Both methods also accept a number written as text, such as `"1250.50"`. A currency is a code of three letters, and a locale is a language tag such as `de-DE`. If you pass something else, the widget fails when it loads.
+
+### Dates
+
+You may show a date or a time. Halogen writes it in the language and time zone of the user:
+
+::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/dates]{meta='preview="Two stat cards, Last stocktake showing Dec 1, 2026 and Next pickup showing a date and a time."'}
+
+::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/dates]{meta='title="admin/widgets/stats.go"'}
+
+There are four ways to show a moment:
+
+- :rust[`Formatted::date`]:go[`widgets.Date`] shows the day.
+- :rust[`Formatted::date_time`]:go[`widgets.DateTime`] shows the day and the time.
+- :rust[`Formatted::time`]:go[`widgets.Time`] shows only the time.
+- :rust[`Formatted::since`]:go[`widgets.Since`] shows how long ago it was, such as "2 hours ago".
+
+For example, you may show when the last order came in:
+
+::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/since]{meta='preview="A stat card labelled Last order showing how long ago the order was placed."'}
+
+::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/since]{meta='title="admin/widgets/stats.go"'}
+
+### Sizes and durations
+
+For the size of a file or the length of a task, use :rust[`Formatted::bytes`]:go[`widgets.Bytes`] and :rust[`Formatted::duration`]:go[`widgets.Duration`]. The user sees units that are easy to read:
+
+::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/formatted-values]{meta='preview="Two stat cards, Product images showing 1.3 GB and Time to ship showing 1 day, 7 hr."'}
+
+::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/formatted-values]{meta='title="admin/widgets/stats.go"'}
+
+## Explaining a figure
+
+### Adding an icon
+
+You may put an icon beside the label using the :rust[`icon`]:go[`Icon`] method:
+
+::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/10]{meta='preview="A stat card labelled Customers with a people icon, showing 60."'}
+
+::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/10]{meta='title="admin/widgets/stats.go"'}
+
+### Adding a description
+
+A number says little on its own. The :rust[`description`]:go[`Description`] method adds a line below it, such as the days it covers:
+
+::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/11]{meta='preview="A stat card labelled Returns showing 4, with Last 30 days under the figure."'}
+
+::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/11]{meta='title="admin/widgets/stats.go"'}
+
+The description may have an icon too. Set it using the :rust[`description_icon`]:go[`DescriptionIcon`] method:
+
+::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/description-icon]{meta='preview="A stat card labelled Orders showing 318, with 12 more than last month in green beside a rising arrow."'}
+
+::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/description-icon]{meta='title="admin/widgets/stats.go"'}
+
+If the description holds a moment, a size or a duration, write a placeholder and fill it using :rust[`description_value`]:go[`DescriptionValue`]. It takes the values from [the sections above](#dates), and Halogen formats them for each user:
+
+::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/description-values]{meta='preview="A stat card labelled Orders today showing 18, with the time of the last one below it."'}
+
+::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/description-values]{meta='title="admin/widgets/stats.go"'}
+
+### Choosing colors
+
+The :rust[`color`]:go[`Color`] method sets the color of the description, the line and the bar of a goal. In this example, more returns are bad news:
+
+::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/13]{meta='preview="A stat card labelled Returns showing 4, with Up from 1 in red under the figure."'}
+
+::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/13]{meta='title="admin/widgets/stats.go"'}
+
+To give only the description or only the line another color, use :rust[`description_color`]:go[`DescriptionColor`] and :rust[`chart_color`]:go[`ChartColor`].
+
+## Comparing with the days before [#comparing-periods]
+
+You may show how a figure has changed using the :rust[`compare_previous`]:go[`ComparePrevious`] method. It takes a date column and a number of days. In this example, the stat counts the customers of the last 30 days, and compares them with the 30 days before:
+
+::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/8]{meta='preview="A stat card labelled New customers showing 9, with +12.5% vs the previous 30 days."'}
+
+::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/8]{meta='title="admin/widgets/stats.go"'}
+
+Set the comparison before you count. The query only needs to select the records, because Halogen adds the dates. It runs twice, once for each period.
+
+If the days before gave zero or no value, there is nothing to compare with, and the change doesn't appear. The shortest period is one day.:go[ A negative number makes the widget fail when it loads.]
+
+### Letting the user choose the days [#ranges]
+
+You may offer several periods using the :rust[`ranges`]:go[`Ranges`] method. Use :rust[`StatRange::days`]:go[`schema.StatRangeDays`] for a number of days, :rust[`StatRange::MonthToDate`]:go[`schema.StatRangeMonthToDate`] for the month so far, and :rust[`StatRange::YearToDate`]:go[`schema.StatRangeYearToDate`] for the year so far. The user picks one in the corner of the card:
+
+::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/ranges]{meta='preview="A stat card labelled New customers showing 9, with a select set to Last 30 days."'}
+
+::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/ranges]{meta='title="admin/widgets/stats.go"'}
+
+The ranges need :rust[`compare_previous`]:go[`ComparePrevious`], and its number of days must be one of them. That one is chosen at first.
+
+The month and the year start at midnight UTC, and Halogen compares them with the same part of the last month or year.
+
+The choice goes into the address, such as `shop-overview[range]=mtd`, and only this widget reloads. If several stats of an overview have ranges, they share the choice. A stat that doesn't offer the chosen range keeps its own.
+
+## Showing a line of recent values [#sparklines]
+
+A small line below the figure shows where it is going. Pass the values to the :rust[`chart`]:go[`Chart`] method, oldest first:
+
+::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/sparkline]{meta='preview="A stat card labelled Orders, last 7 days showing 318 above a rising green line."'}
+
+::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/sparkline]{meta='title="admin/widgets/stats.go"'}
+
+The line needs at least two values. If the stat has a comparison, the line takes the color of the change, unless you set :rust[`chart_color`]:go[`ChartColor`].
+
+To read the values from your database, use a [trend](charts.md#trends), which gives you one value for each day:
+
+::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/12]
+
+::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/12]{meta='title="admin/widgets/stats.go"'}
+
+## Showing a goal [#targets]
+
+If your team works toward a number, pass it to the :rust[`target`]:go[`Target`] method. A bar then shows how far they are:
+
+::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/targets]{meta='preview="A stat card labelled Revenue, last 30 days showing $21,100.00 of $25,000.00 above a bar that is mostly full."'}
 
 ::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/targets]{meta='title="admin/widgets/stats.go"'}
 
-For a limit, the preset warns at 75% and signals danger at 100%.
+The bar stops when the goal is reached, but the figure keeps counting. A goal of zero or less shows no bar.
 
-::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/target-colors]{meta='preview="A stat card labelled Shelves in use showing 88 of 100 above a nearly full bar."'}
+### Changing the color on the way
+
+The :rust[`thresholds`]:go[`Thresholds`] method changes the color of the bar at each percentage you name. In this example, the bar starts red, turns orange at 50% and green at 90%:
+
+::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/thresholds]{meta='preview="A stat card labelled Packed today showing 34 of 60 above an orange bar that is just over half full."'}
+
+::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/thresholds]{meta='title="admin/widgets/stats.go"'}
+
+Below the first threshold, the bar uses the color of the stat.
+
+Sometimes the number is a limit rather than a goal, such as the space in your warehouse. The :rust[`lower_is_better`]:go[`LowerIsBetter`] method warns at 75% and turns red at 100%:
+
+::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/target-colors]{meta='preview="A stat card labelled Shelves in use showing 88 of 100 above a nearly full orange bar."'}
 
 ::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/target-colors]{meta='title="admin/widgets/stats.go"'}
 
-## Open the matching records
+## Linking to the records
 
-Use a fixed link or build one with :rust[`ListUrl`]:go[`widgets.NewListURL`]. Choose :rust[`tab`, `filter` or `filter_named`]:go[`Tab`, `Filter` or `FilterNamed`] for a tab, column filter or named filter.
+You may turn a card into a link using the :rust[`url`]:go[`URL`] method, so the user can open the records behind a figure:
 
-::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/14]{meta='preview="A Pending stat card showing 12 and linking to the pending orders list."'}
+::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/14]{meta='preview="A Pending stat card showing 12, which links to the pending orders."'}
 
-::include[../../go/examples/shop/docs/widgets/stats/widgets/pending.go#widgets/stats/14]{meta='title="admin/widgets/pending.go"'}
+::include[../../go/examples/shop/docs/widgets/stats/widgets/pending.go#widgets/stats/14]{meta='title="admin/widgets/stats.go"'}
+
+You don't need to write the address by hand. :rust[`ListUrl`]:go[`widgets.NewListURL`] builds the URL of a resource's list with a tab or filter already selected:
 
 ::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/15]
 
-::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/15]{meta='title="admin/widgets/stats.go"'}
+::include[../../go/examples/shop/docs/widgets/stats/admin/list_links.go#widgets/stats/15]{meta='title="admin/list_links.go"'}
 
-### Offer a first order
+Use :rust[`tab`]:go[`Tab`] for a [tab](../tables/tabs-and-saved-views.md) and :rust[`filter`]:go[`Filter`] for the filter of a column. If a filter has a name of its own, use :rust[`filter_named`]:go[`FilterNamed`]. End with :rust[`url()`]:go[`URL(ctx)`], which returns the address. It fails if :rust[no panel has the resource]:go[the panel doesn't have the resource, or a filter's column can't be found], so return that error from your widget.
 
-Zero counts as content. With no cards, give :rust[`EmptyState::new`]:go[`widgets.NewEmptyState`] a heading and add :rust[`description`, `icon` and `action`]:go[`Description`, `Icon` and `Action`].
+## Showing something when there are no figures [#empty-state]
+
+An overview without stats draws nothing at all. You may tell your team why it is empty, and what to do next, using the :rust[`empty_state`]:go[`EmptyState`] method:
+
+::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/empty-state]{meta='preview="An empty card with a cart icon, the heading No orders yet, a line of text and a New order button."'}
+
+::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/empty-state]{meta='title="admin/widgets/stats.go"'}
+
+You pass the heading to :rust[`EmptyState::new`]:go[`widgets.NewEmptyState`]. The :rust[`description`, `icon` and `action`]:go[`Description`, `Icon` and `Action`] methods add the rest.
+
+A stat that shows 0 is still a figure. If you would rather show the empty state, return an overview without stats, as this widget does for a customer who has no orders:
 
 ::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/3]{meta='title="src/admin/widgets/customer_spend.rs"'}
 
-::include[../../go/examples/shop/docs/widgets/stats/widgets/customer_spend.go#widgets/stats/3]{meta='title="admin/widgets/customer_spend.go"'}
+::include[../../go/examples/shop/docs/widgets/stats/admin/customer_spend.go#widgets/stats/3]{meta='title="admin/customer_spend.go"'}
+
+## Available methods
+
+:::go
+In a test, `Schema(ctx)` returns the overview as the browser receives it.
+:::
+
+### Overview
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Overview | `StatsOverviewWidget::new` | `NewStatsOverview` | Shows the stats, in order. |
+| Empty state | `empty_state` | `EmptyState` | Takes the place of an overview without stats. |
+| Schema | None | `Schema` | Returns the overview as the browser receives it, for a test. |
+| Empty state's parts | `EmptyState::new`, `description`, `icon`, `action` | `NewEmptyState`, `Description`, `Icon`, `Action` | Set its heading, text, icon and button. |
+
+### Reading a figure
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Query | `Stat::of` | `NewStatAggregate` | Starts from the records of a query. |
+| Label | `label` | `Label` | Replaces the label of the model or column. |
+| Comparison | `compare_previous` | `ComparePrevious` | Compares with the same number of days before. |
+| Ranges | `ranges` | `Ranges` | Lets the user choose the period. |
+| Range choices | `StatRange::days`, `MonthToDate`, `YearToDate` | `schema.StatRangeDays`, `StatRangeMonthToDate`, `StatRangeYearToDate` | Name a period. |
+| Count | `count` | `Count` | Counts the records. |
+| Aggregates | `sum`, `avg`, `min`, `max` | `Sum`, `Avg`, `Min`, `Max` | Calculate over a numeric column. |
+
+### Stat
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Value | `Stat::new` | `NewStat` | Shows a value you already have. |
+| Money | `money` | `Money` | Shows an amount in a currency. |
+| Locale | `locale` | `Locale` | Formats the number for one place. |
+| Moments | `Formatted::date`, `date_time`, `time`, `since` | `Date`, `DateTime`, `Time`, `Since` | Show a date, a time or how long ago. |
+| Size and duration | `Formatted::bytes`, `duration` | `Bytes`, `Duration` | Show a size or a length of time. |
+| Icon | `icon` | `Icon` | Puts an icon beside the label. |
+| Description | `description`, `description_icon` | `Description`, `DescriptionIcon` | Add a line and its icon below the figure. |
+| Description's values | `description_value` | `DescriptionValue` | Fills a placeholder with a formatted value. |
+| Color | `color` | `Color` | Colors the description, the line and the bar. |
+| Separate colors | `description_color`, `chart_color` | `DescriptionColor`, `ChartColor` | Color only the description or the line. |
+| Line | `chart` | `Chart` | Draws recent values. |
+| Goal | `target` | `Target` | Fills a bar toward a number. |
+| Bar colors | `thresholds`, `lower_is_better` | `Thresholds`, `LowerIsBetter` | Change the bar's color by percentage. |
+| Link | `url` | `URL` | Opens an address on a click. |
+| List address | `ListUrl::new`, `tab`, `filter`, `filter_named`, `url` | `NewListURL`, `Tab`, `Filter`, `FilterNamed`, `URL` | Builds the address of a resource's list. |

@@ -1,0 +1,339 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "TableWidget",
+            "columnSpan": {
+                "default": "full"
+            },
+            "heading": "Latest orders"
+        }
+    ],
+    "data": {
+        "preview": {
+            "resource": {
+                "v": 1,
+                "slug": "orders",
+                "modelLabel": "order",
+                "pluralModelLabel": "orders",
+                "navigationLabel": "Orders",
+                "recordRouteKeyName": "number",
+                "recordTitleAttribute": "number",
+                "formActionsAreSticky": true,
+                "form": {
+                    "columns": {
+                        "default": 1
+                    },
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "number",
+                            "label": "Order",
+                            "sortable": true,
+                            "searchable": true,
+                            "toggleable": false,
+                            "prefix": "#",
+                            "card": "title",
+                            "summarizers": [
+                                {
+                                    "kind": "count",
+                                    "label": "Orders"
+                                }
+                            ]
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "customer__name",
+                            "label": "Customer",
+                            "sortable": true,
+                            "searchable": true,
+                            "toggleable": false,
+                            "description": "shipping_country",
+                            "card": "meta"
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "status",
+                            "label": "Status",
+                            "sortable": true,
+                            "searchable": false,
+                            "toggleable": false,
+                            "badge": true,
+                            "card": "badge",
+                            "labels": [
+                                {
+                                    "value": "pending",
+                                    "label": "Pending"
+                                },
+                                {
+                                    "value": "processing",
+                                    "label": "Processing"
+                                },
+                                {
+                                    "value": "shipped",
+                                    "label": "Shipped"
+                                },
+                                {
+                                    "value": "delivered",
+                                    "label": "Delivered"
+                                },
+                                {
+                                    "value": "cancelled",
+                                    "label": "Cancelled"
+                                }
+                            ],
+                            "colors": [
+                                {
+                                    "value": "pending",
+                                    "color": "warning"
+                                },
+                                {
+                                    "value": "processing",
+                                    "color": "info"
+                                },
+                                {
+                                    "value": "shipped",
+                                    "color": "primary"
+                                },
+                                {
+                                    "value": "delivered",
+                                    "color": "success"
+                                },
+                                {
+                                    "value": "cancelled",
+                                    "color": "danger"
+                                }
+                            ]
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "items_count",
+                            "label": "Items",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "meta"
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "total",
+                            "label": "Total",
+                            "sortable": true,
+                            "searchable": false,
+                            "toggleable": false,
+                            "numeric": {
+                                "currency": "USD"
+                            },
+                            "alignment": "end"
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "placed_at",
+                            "label": "Placed",
+                            "sortable": true,
+                            "searchable": false,
+                            "toggleable": false,
+                            "format": "dateTime"
+                        }
+                    ],
+                    "filters": [
+                        {
+                            "component": "DateFilter",
+                            "label": "Placed",
+                            "name": "placed_at"
+                        }
+                    ],
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1
+                    },
+                    "filtersFormWidth": "sm",
+                    "groups": [],
+                    "headerActions": [],
+                    "toolbarActions": [],
+                    "recordActions": [],
+                    "maxSelectableRecords": 1000,
+                    "createAnother": true,
+                    "defaultPaginationPageOption": 10,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultSort": {
+                        "column": "placed_at",
+                        "descending": true
+                    },
+                    "searchable": true,
+                    "searchPlaceholder": "Search by order number or customer",
+                    "tabs": [
+                        {
+                            "name": "all",
+                            "label": "All"
+                        },
+                        {
+                            "name": "pending",
+                            "label": "Pending",
+                            "icon": "clock",
+                            "badgeColor": "warning",
+                            "badgeCount": true
+                        },
+                        {
+                            "name": "processing",
+                            "label": "Processing",
+                            "icon": "package",
+                            "badgeColor": "info",
+                            "badgeCount": true
+                        },
+                        {
+                            "name": "shipped",
+                            "label": "Shipped",
+                            "icon": "truck"
+                        },
+                        {
+                            "name": "delivered",
+                            "label": "Delivered",
+                            "icon": "package-check"
+                        },
+                        {
+                            "name": "cancelled",
+                            "label": "Cancelled",
+                            "icon": "circle-x"
+                        }
+                    ]
+                }
+            },
+            "records": {
+                "current_page": 1,
+                "data": [
+                    {
+                        "number": "10320",
+                        "customer__name": "Mateo López",
+                        "shipping_country": "Mexico",
+                        "status": "pending",
+                        "items_count": 1,
+                        "total": "45.00",
+                        "placed_at": "2026-12-22T08:45:00Z",
+                        "$cells": {
+                            "status": {
+                                "icon": "clock"
+                            }
+                        }
+                    },
+                    {
+                        "number": "10319",
+                        "customer__name": "Grace Kim",
+                        "shipping_country": "South Korea",
+                        "status": "pending",
+                        "items_count": 2,
+                        "total": "232.00",
+                        "placed_at": "2026-12-22T02:06:00Z",
+                        "$cells": {
+                            "status": {
+                                "icon": "clock"
+                            }
+                        }
+                    },
+                    {
+                        "number": "10318",
+                        "customer__name": "Hugo Fontaine",
+                        "shipping_country": "France",
+                        "status": "pending",
+                        "items_count": 1,
+                        "total": "89.00",
+                        "placed_at": "2026-12-21T19:27:00Z",
+                        "$cells": {
+                            "status": {
+                                "icon": "clock"
+                            }
+                        }
+                    },
+                    {
+                        "number": "10317",
+                        "customer__name": "Zoe Anderson",
+                        "shipping_country": "Canada",
+                        "status": "pending",
+                        "items_count": 3,
+                        "total": "571.00",
+                        "placed_at": "2026-12-21T12:47:00Z",
+                        "$cells": {
+                            "status": {
+                                "icon": "clock"
+                            }
+                        }
+                    },
+                    {
+                        "number": "10316",
+                        "customer__name": "Kenji Watanabe",
+                        "shipping_country": "Japan",
+                        "status": "pending",
+                        "items_count": 2,
+                        "total": "138.00",
+                        "placed_at": "2026-12-21T06:07:00Z",
+                        "$cells": {
+                            "status": {
+                                "icon": "clock"
+                            }
+                        }
+                    }
+                ],
+                "first_page_url": "/admin/packing",
+                "from": 1,
+                "next_page_url": null,
+                "path": "/admin/packing",
+                "per_page": 5,
+                "prev_page_url": null,
+                "to": 5
+            },
+            "can": {
+                "10320": [
+                    "view",
+                    "update",
+                    "delete"
+                ],
+                "10319": [
+                    "view",
+                    "update",
+                    "delete"
+                ],
+                "10318": [
+                    "view",
+                    "update",
+                    "delete"
+                ],
+                "10317": [
+                    "view",
+                    "update",
+                    "delete"
+                ],
+                "10316": [
+                    "view",
+                    "update",
+                    "delete"
+                ]
+            },
+            "recordActions": {},
+            "query": {
+                "search": null,
+                "searchColumns": {},
+                "sort": [
+                    {
+                        "name": "placed_at",
+                        "descending": true
+                    }
+                ],
+                "group": null,
+                "page": 1,
+                "cursor": null,
+                "perPage": 10,
+                "filters": {},
+                "tab": "all"
+            },
+            "paginated": false
+        }
+    }
+}

@@ -16,7 +16,9 @@ var panels = halogen.For[models.User]()
 
 func TestTheWidgetsLoadAsTheySay(t *testing.T) {
 	halogentest.AssertPanelBoots(t, shop.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
-		Dashboards(panels.NewDashboard[struct{}]("").Widgets(ordersToShip(), revenuePerWeek())).
+		Dashboards(
+			panels.NewDashboard[struct{}]("").Widgets(ordersToShip(), revenuePerWeek()),
+			panels.NewDashboard[struct{}]("revenue").Title("Revenue").Widgets(tallRevenue())).
 		DatabaseNotifications(shop.Notifications).
 		Resources(shop.Orders(), shop.Customers(), shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags()))
 }

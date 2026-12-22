@@ -1,5 +1,3 @@
-// Package admin holds the widgets that keep current and cache their figures,
-// of the page "Dashboards and widgets" (docs/widgets/index.md).
 package admin
 
 import (
@@ -7,7 +5,7 @@ import (
 
 	halogenwidgets "halogenhq.dev/halogen/widgets"
 
-	"shop/docs/widgets/index/widgets"
+	"shop/admin/widgets"
 	"shop/models"
 )
 
@@ -16,7 +14,7 @@ import (
 // ordersToShip refreshes as orders change, and every minute without a
 // broadcast server.
 func ordersToShip() *halogenwidgets.Item {
-	return halogenwidgets.New(widgets.OrdersToShip{}).Live[models.Order]().Poll(time.Minute)
+	return halogenwidgets.New(OrdersToShip{}).Live[models.Order]().Poll(time.Minute)
 }
 
 //#endregion widgets/index/write-a-widget-7
@@ -30,3 +28,12 @@ func revenuePerWeek() *halogenwidgets.Item {
 }
 
 //#endregion widgets/index/write-a-widget-8
+
+//#region widgets/index/placeholder-height
+
+// tallRevenue holds 400 pixels for the chart while it loads.
+func tallRevenue() *halogenwidgets.Item {
+	return halogenwidgets.New(widgets.RevenuePerWeek{}).PlaceholderHeight(400)
+}
+
+//#endregion widgets/index/placeholder-height

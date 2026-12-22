@@ -1,134 +1,326 @@
 ---
 title: Charts
-description: Plot categories, coordinates, time series and grouped totals, and let the viewer change a chart’s period.
+description: Draw lines, bars, shares and points, from your own numbers or straight from your records.
 type: reference
 related:
   - widgets
   - widgets/stats
   - widgets/dashboards
-  - test-and-deploy/test-resources
+  - testing/resources
 filament: ChartWidget
 api:
   rust: halogen::widgets::ChartWidget
   go: halogenhq.dev/halogen/widgets.Chart
 ---
 
-A chart plots labelled values or coordinates and offers the same figures in a table under **Show the data**.
+## Introduction
+
+A chart draws your figures, so a change or a difference is easy to see. You may pass the names below the bars to :rust[`labels`]:go[`Labels`], and the values to :rust[`dataset`]:go[`Dataset`]:
 
 ::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/2]{meta='preview="A bar chart of orders on Mon, Tue and Wed, at 12, 9 and 15."'}
 
 ::include[../../go/examples/shop/docs/widgets/charts/widgets/charts.go#widgets/charts/2]{meta='title="admin/widgets/charts.go"'}
 
-## Options
+A dataset has a name and one value for each label. You create it with :rust[`Dataset::new`]:go[`widgets.NewDataset`].
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Chart type | `ChartWidget::new` | `widgets.NewChart` | Takes a `ChartType`. |
-| Categories | `line`, `bar`, `area` | `NewLineChart`, `NewBarChart`, `NewAreaChart` | Plots one value per label for each series. |
-| Slices | `pie`, `doughnut`, `polar_area` | `NewPieChart`, `NewDoughnutChart`, `NewPolarAreaChart` | Draws only the first dataset. |
-| Radar | `radar` | `NewRadarChart` | Draws one spoke per label. |
-| Points | `scatter`, `Dataset::points` | `NewScatterChart`, `NewPointsDataset` | Plots pairs of coordinates. |
-| Bubbles | `bubble`, `Dataset::bubbles` | `NewBubbleChart`, `NewBubblesDataset` | Adds size as a third value. |
-| Categories and series | `labels`, `dataset`, `Dataset::new` | `Labels`, `Dataset`, `NewDataset` | Matches values to labels in order. |
-| Series color | `color` | `Color` | Overrides the palette for one dataset. |
-| Time series | `trend` | `Trend` | Adds a dataset over [time intervals](#trends). |
-| Groups | `partition` | `Partition` | Adds a dataset over [groups](#partitions). |
-| Layout | `stacked`, `horizontal` | `Stacked`, `Horizontal` | Stacks series or turns bars sideways. |
-| Line shape | `curve` | `Curve` | Selects linear (default), smooth or stepped lines. |
-| Values | `y_axis` | `YAxis` | Formats ticks, tooltips and table values. |
-| Locale | `locale` | `Locale` | Sets a BCP 47 locale for dates and numbers. |
-| Height | `max_height` | `MaxHeight` | Caps the drawing in pixels. |
-| Collapse | `collapsible` | `Collapsible` | Lets users hide the drawing and table. |
-| Empty chart | `empty_state` | `EmptyState` | Replaces **No data to show.** Zero counts as data. |
-| Filter | `filter` | `Filter` | Offers a choice above this chart. |
+A chart is what a [widget](index.md) returns from its :rust[`content`]:go[`Content`] method. Most charts don't need their numbers written out like this. Halogen can count your records [over time](#trends) or [by group](#partitions).
 
-## Compare series or plot coordinates
+Below each drawing, the user may open **Show the data** to read the same figures in a table. This also makes the chart usable with a screen reader.
 
-Align orders and returns by month.
+## Choosing the kind of chart
+
+Each kind has a constructor of its own, such as :rust[`ChartWidget::bar`]:go[`widgets.NewBarChart`] in the last example. If the kind comes from a variable, pass it to :rust[`ChartWidget::new`]:go[`widgets.NewChart`] instead:
+
+::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/chart-type]
+
+::include[../../go/examples/shop/docs/widgets/charts/widgets/charts.go#widgets/charts/chart-type]{meta='title="admin/widgets/charts.go"'}
+
+### Lines and areas
+
+A :rust[`line`]:go[`NewLineChart`] chart shows how values change. In this example, two datasets share the same labels, and the chart adds a legend:
 
 ::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/5]{meta='preview="A line chart with a legend. From October to December, orders rise from 210 to 244 to 301. Returns are 9, 12 and 11."'}
 
 ::include[../../go/examples/shop/docs/widgets/charts/widgets/charts.go#widgets/charts/5]{meta='title="admin/widgets/charts.go"'}
 
-For price against units sold, supply points without category labels.
+Halogen gives each dataset its own color. The :rust[`color`]:go[`Color`] method sets another one, as the example does for the returns.
+
+To fill the area below the line, use :rust[`area`]:go[`NewAreaChart`]:
+
+::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/area]{meta='preview="An area chart of orders rising from 210 in October to 301 in December."'}
+
+::include[../../go/examples/shop/docs/widgets/charts/widgets/charts.go#widgets/charts/area]{meta='title="admin/widgets/charts.go"'}
+
+### Shares of a whole
+
+When the values add up to a whole, you may draw them as slices using :rust[`pie`]:go[`NewPieChart`]. A :rust[`doughnut`]:go[`NewDoughnutChart`] is the same with a hole in the middle:
+
+::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/slices]{meta='preview="A pie chart of orders by shipping method, with Standard the largest slice, then Express and Pickup."'}
+
+::include[../../go/examples/shop/docs/widgets/charts/widgets/charts.go#widgets/charts/slices]{meta='title="admin/widgets/charts.go"'}
+
+A :rust[`polar_area`]:go[`NewPolarAreaChart`] chart gives every slice the same angle, and a larger value reaches further out:
+
+::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/polar-area]{meta='preview="A polar area chart of the same three shipping methods, with Standard reaching furthest."'}
+
+::include[../../go/examples/shop/docs/widgets/charts/widgets/charts.go#widgets/charts/polar-area]{meta='title="admin/widgets/charts.go"'}
+
+These three kinds draw one dataset. If you pass more, only the first appears.
+
+### Several scores at once
+
+A :rust[`radar`]:go[`NewRadarChart`] chart has one axis for each label. It works well when you compare two things on the same scores:
+
+::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/radar]{meta='preview="A radar chart of five customer ratings, this year against last year."'}
+
+::include[../../go/examples/shop/docs/widgets/charts/widgets/charts.go#widgets/charts/radar]{meta='title="admin/widgets/charts.go"'}
+
+### Points and bubbles
+
+To see how two values vary together, use a :rust[`scatter`]:go[`NewScatterChart`] chart. It has no labels. Its dataset comes from :rust[`Dataset::points`]:go[`widgets.NewPointsDataset`], and each point has two numbers, here a price and the units sold:
 
 ::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/4]{meta='preview="A scatter chart of two products, one priced at 49 with 120 units sold and one at 199 with 31."'}
 
 ::include[../../go/examples/shop/docs/widgets/charts/widgets/charts.go#widgets/charts/4]{meta='title="admin/widgets/charts.go"'}
 
-### Format the values and set the height
+A :rust[`bubble`]:go[`NewBubbleChart`] chart adds a third number, which sets the size of the bubble. Its dataset comes from :rust[`Dataset::bubbles`]:go[`widgets.NewBubblesDataset`]:
 
-:rust[`NumberFormat`]:go[`schema.NumberFormat`] accepts currency, decimal places, a divisor and compact notation. Its locale overrides the chart's for numbers.
+::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/bubbles]{meta='preview="A bubble chart of three categories by price, units sold and size."'}
 
-::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/9]
+::include[../../go/examples/shop/docs/widgets/charts/widgets/charts.go#widgets/charts/bubbles]{meta='title="admin/widgets/charts.go"'}
+
+### Stacking the bars
+
+If the datasets are parts of one total, you may stack them using the :rust[`stacked`]:go[`Stacked`] method. The height of each bar is then the total:
+
+::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/stacked]{meta='preview="A stacked bar chart of Standard and Express orders from October to December."'}
+
+::include[../../go/examples/shop/docs/widgets/charts/widgets/charts.go#widgets/charts/stacked]{meta='title="admin/widgets/charts.go"'}
+
+### Turning the bars
+
+Long labels need room. The :rust[`horizontal`]:go[`Horizontal`] method turns the bars on their side, so each label has a line of its own:
+
+::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/horizontal]{meta='preview="A horizontal bar chart of units sold for three products with long names."'}
+
+::include[../../go/examples/shop/docs/widgets/charts/widgets/charts.go#widgets/charts/horizontal]{meta='title="admin/widgets/charts.go"'}
+
+This method only works on a bar chart.
+
+## Showing change over time [#trends]
+
+You don't need to group your records by date. A trend does it for you. In this example, the chart shows the new customers of the last 12 months:
+
+::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/6]{meta='preview="A bar chart of new customers for each month from January to December."'}
+
+::include[../../go/examples/shop/docs/widgets/charts/widgets/charts.go#widgets/charts/6]{meta='title="admin/widgets/charts.go"'}
+
+You pass a query and a date column to :rust[`Trend::of`]:go[`widgets.NewTrend`], and choose the length of a step using :rust[`per`]:go[`Per`]. A step may be a minute, an hour, a day, a week, a month or a year. By default, it is a day.
+
+The :rust[`last`]:go[`Last`] method sets how many steps to show, with the current one included. By default, there are 30.
+
+Pass your query through :rust[`context.scope`]:go[`c.Scope`] first, so each user only sees [their own records](index.md#reading-the-right-records). A trend runs one query, however many steps it has.
+
+Then, choose what to calculate. Use :rust[`count`]:go[`Count`] for the number of records, or :rust[`sum`, `avg`, `min` or `max`]:go[`Sum`, `Avg`, `Min` or `Max`] for a numeric column. Here is a whole widget, which adds up the revenue of each week:
+
+::include[../../rust/examples/shop/src/admin/widgets/revenue_per_week.rs#widgets/charts/1]{meta='title="src/admin/widgets/revenue_per_week.rs" preview="An area chart of revenue per week over 16 weeks, with a smooth line and dollar amounts on the axis."'}
+
+::include[../../go/examples/shop/admin/widgets/revenue_per_week.go#widgets/charts/1]{meta='title="admin/widgets/revenue_per_week.go"'}
+
+The :rust[`trend`]:go[`Trend`] method takes a name and the result, and sets both the labels and the values of the chart. A step without records shows 0. The current step isn't over yet, so the chart draws it lighter or with an open dot, and the table adds "(so far)" to its label.
+
+You may also use the result without a chart. Each item has its value in :rust[`aggregate`]:go[`Aggregate`], and its :rust[`label()`]:go[`Label()`] method returns the date, such as `2026-12-03`. For an hour or a minute, it returns the time in UTC, such as `2026-12-03T10:00:00Z`.
+
+Halogen groups the records by UTC time. For steps of an hour or a minute, the user sees the labels in their own time zone.
+
+### Choosing the dates
+
+To show a fixed period, use the :rust[`between`]:go[`Between`] method in place of :rust[`last`]:go[`Last`]. Both days are included, and you may pass them in either order:
+
+::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/between]
+
+::include[../../go/examples/shop/docs/widgets/charts/widgets/charts.go#widgets/charts/between]{meta='title="admin/widgets/charts.go"'}
+
+If the first day falls inside a step, the chart starts at the beginning of that step. A week starts on Monday, unless you choose another day using :rust[`first_day_of_week`]:go[`FirstDayOfWeek`].
+
+### Drawing several trends
+
+You may add more than one trend to a chart. Give them the same steps and the same period, because each one replaces the labels of the last:
+
+::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/7]{meta='preview="A stacked bar chart of new customers per week, in Germany and in France."'}
+
+::include[../../go/examples/shop/docs/widgets/charts/widgets/charts.go#widgets/charts/7]{meta='title="admin/widgets/charts.go"'}
+
+## Comparing groups [#partitions]
+
+A partition counts your records by the value of a column. In this example, the chart shows how many orders are in each status:
+
+::include[../../rust/examples/shop/src/admin/widgets/orders_by_status.rs#widgets/charts/3]{meta='title="src/admin/widgets/orders_by_status.rs" preview="A doughnut of orders by status with a legend, with Delivered the largest slice."'}
+
+::include[../../go/examples/shop/admin/widgets/orders_by_status.go#widgets/charts/3]{meta='title="admin/widgets/orders_by_status.go"'}
+
+:::rust
+Pass the query and the column to `Partition::of`. If the column is an enum, it must implement `HasOptions`, which gives each group its label. You usually derive it.
+:::
+
+:::go
+Pass the query and the column to `widgets.NewValuesPartition`. Then, name the groups using `EnumOptions` for an enum, or `Options` for other values.
+:::
+
+The :rust[`partition`]:go[`Partition`] method takes a name and the result. Like a trend, it replaces the labels of the chart.
+
+The groups follow the order of your options, and a value that no record has shows 0. Records with another value, or with none, are counted together under **Other**, which only appears when it isn't 0. A chart shows up to 49 groups besides **Other**, and further options go there too.
+
+Like a trend, a partition ends with :rust[`count`, `sum`, `avg`, `min` or `max`]:go[`Count`, `Sum`, `Avg`, `Min` or `Max`].
+
+:rust[Any enum with options works, such as the shipping method of the orders:]:go[You may also write the names yourself with `Options`, as here for the shipping method of the orders:]
+
+::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/options]
+
+::include[../../go/examples/shop/docs/widgets/charts/widgets/charts.go#widgets/charts/options]{meta='title="admin/widgets/charts.go"'}
+
+A boolean column has two groups, "Yes" and "No", so you don't need to name them:
+
+::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/booleans]
+
+::include[../../go/examples/shop/docs/widgets/charts/widgets/charts.go#widgets/charts/booleans]{meta='title="admin/widgets/charts.go"'}
+
+### Grouping by a related record
+
+You may also group by a relationship, such as the product of each order line. :rust[Pass the foreign key to `Partition::of`, and the column to show to `labels`.]:go[Pass the relationship to `widgets.NewPartition`, and the column to show to `Labels`.] In this example, the bars carry the names of the products:
+
+::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/8]{meta='title="src/admin/widgets/units_by_product.rs" preview="A horizontal bar chart of the units sold of 16 products, sorted by name."'}
+
+::include[../../go/examples/shop/docs/widgets/charts/widgets/units_by_product.go#widgets/charts/8]{meta='title="admin/widgets/units_by_product.go"'}
+
+The column to show must hold text.:go[ The relationship must be a belongs-to.] These groups are sorted by name, and there is no limit to their number, so narrow the query if there are many. Records without a related record are left out.
+
+## Filtering one chart
+
+You may let the user choose what a single chart shows, such as the period:
+
+::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/12]{meta='title="src/admin/widgets/revenue.rs" preview="A line chart of revenue with a select set to Last 13 weeks above it."'}
+
+::include[../../go/examples/shop/docs/widgets/charts/widgets/revenue.go#widgets/charts/12]{meta='title="admin/widgets/revenue.go"'}
+
+:::rust
+The choices are an enum. Read the current one using `context.chart_filter`, then pass it to the `filter` method. If the user hasn't chosen yet, or the address holds an unknown choice, you receive the default variant.
+:::
+
+:::go
+Pass the choices to `c.ChartFilter`, which returns the current one. Then, pass it to the `Filter` method with the same choices. If the user hasn't chosen yet, or the address holds an unknown choice, you receive the first one.
+:::
+
+Only this chart reloads when the choice changes. The choice goes into the address, such as `revenue[filter]=year`, so your team may share it. To filter several widgets at once, use the [filters of the dashboard](dashboards.md#sharing-filters-between-widgets).
+
+## Customizing the chart
+
+### Formatting the values
+
+You may format the values on the axis using the :rust[`y_axis`]:go[`YAxis`] method. The same format applies when the user points at a value, and in the table:
+
+::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/9]{meta='preview="A bar chart of revenue whose axis reads in short dollar amounts, such as $10K."'}
 
 ::include[../../go/examples/shop/docs/widgets/charts/widgets/charts.go#widgets/charts/9]{meta='title="admin/widgets/charts.go"'}
 
-::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/10]
+The format has these settings, and you may leave any of them out:
+
+- :rust[`currency`]:go[`Currency`] shows amounts in a currency, such as `USD`.
+- :rust[`decimal_places`]:go[`DecimalPlaces`] sets the number of decimals.
+- :rust[`divide_by`]:go[`DivideBy`] divides each value first, for example by 100 if you store cents.
+- :rust[`compact`]:go[`Compact`] shortens large numbers, such as "10K".
+- :rust[`locale`]:go[`Locale`] writes the numbers by the rules of one place, such as `de-DE`.
+
+### Choosing the language
+
+A chart writes dates and numbers in the language of the person using the panel. To keep one language for everyone, pass a language tag to the :rust[`locale`]:go[`Locale`] method:
+
+::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/locale]{meta='preview="A bar chart of Umsatz whose axis and values use German number formatting."'}
+
+::include[../../go/examples/shop/docs/widgets/charts/widgets/charts.go#widgets/charts/locale]{meta='title="admin/widgets/charts.go"'}
+
+If the format of the values has a locale of its own, the numbers follow that one.
+
+### Changing the line
+
+The points of a line or an area are joined by straight lines. You may draw a smooth curve using the :rust[`curve`]:go[`Curve`] method:
+
+::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/curve]{meta='preview="A smooth line of visitors from Monday to Friday."'}
+
+::include[../../go/examples/shop/docs/widgets/charts/widgets/charts.go#widgets/charts/curve]{meta='title="admin/widgets/charts.go"'}
+
+Use :rust[`Curve::Step`]:go[`schema.CurveStep`] for a value that stays the same until it changes, such as a price.
+
+### Limiting the height
+
+If a chart takes too much of the page, set the most pixels it may use with the :rust[`max_height`]:go[`MaxHeight`] method:
+
+::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/10]{meta='preview="A low line chart of orders from October to December."'}
 
 ::include[../../go/examples/shop/docs/widgets/charts/widgets/charts.go#widgets/charts/10]{meta='title="admin/widgets/charts.go"'}
 
-### Explain an empty chart
+This only makes a chart smaller. A height above the usual one has no effect.
 
-Use a [custom empty state](stats.md#offer-a-first-order) when the viewer can supply the missing data.
+### Letting the user hide the chart
+
+The :rust[`collapsible`]:go[`Collapsible`] method adds a button that hides the drawing and its table:
+
+::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/collapsible]{meta='preview="A bar chart headed Orders with a button in its header that hides it."'}
+
+::include[../../go/examples/shop/docs/widgets/charts/widgets/charts.go#widgets/charts/collapsible]{meta='title="admin/widgets/charts.go"'}
+
+### Changing the empty message
+
+A chart without values says "No data to show." You may say more using the :rust[`empty_state`]:go[`EmptyState`] method:
 
 ::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/11]{meta='preview="An empty chart card with a box icon, the heading Nothing sold yet and the line Units show here once an order holds the product."'}
 
 ::include[../../go/examples/shop/docs/widgets/charts/widgets/charts.go#widgets/charts/11]{meta='title="admin/widgets/charts.go"'}
 
-## Trends
+It has the same parts as the [empty state of stats](stats.md#empty-state), so you may add a button too. A chart whose values are all 0 still counts as a chart with data.
 
-Start :rust[`Trend::of`]:go[`widgets.NewTrend`] with a [scoped query](index.md#write-a-widget) and date column. Trends and partitions finish with :rust[`count` or a numeric column aggregate (`sum`, `avg`, `min`, `max`).]:go[`Count` or a numeric column aggregate (`Sum`, `Avg`, `Min`, `Max`).]
+## Available methods
 
-::include[../../rust/examples/shop/src/admin/widgets/revenue_per_week.rs#widgets/charts/1]{meta='title="src/admin/widgets/revenue_per_week.rs"'}
+:::go
+In a test, `Schema(ctx)` returns the chart as the browser receives it.
+:::
 
-::include[../../go/examples/shop/admin/widgets/revenue_per_week.go#widgets/charts/1]{meta='title="admin/widgets/revenue_per_week.go"'}
+### Chart
 
 | Option | Rust | Go | Does |
 |---|---|---|---|
-| Interval | `per` | `Per` | Groups by minute, hour, day (default), week, month or year. |
-| Recent intervals | `last` | `Last` | Includes the current interval. Defaults to 30. |
-| Dates | `between` | `Between` | Includes both dates in either order. |
-| Week start | `first_day_of_week` | `FirstDayOfWeek` | Changes the Monday default. |
+| Kind | `ChartWidget::new` | `NewChart` | Takes the kind of chart from a value. |
+| Lines and bars | `line`, `area`, `bar` | `NewLineChart`, `NewAreaChart`, `NewBarChart` | Draw one value for each label. |
+| Slices | `pie`, `doughnut`, `polar_area` | `NewPieChart`, `NewDoughnutChart`, `NewPolarAreaChart` | Draw the shares of one dataset. |
+| Radar | `radar` | `NewRadarChart` | Draws one axis for each label. |
+| Points | `scatter`, `bubble` | `NewScatterChart`, `NewBubbleChart` | Place points by their own numbers. |
+| Labels | `labels` | `Labels` | Name the values of the datasets. |
+| Data | `dataset` | `Dataset` | Adds a dataset. |
+| Trend | `trend` | `Trend` | Adds a dataset over time, with its labels. |
+| Partition | `partition` | `Partition` | Adds a dataset by group, with its labels. |
+| Stacked | `stacked` | `Stacked` | Puts the datasets on top of each other. |
+| Horizontal | `horizontal` | `Horizontal` | Turns the bars on their side. |
+| Filter | `filter` | `Filter` | Adds a choice above the chart. |
+| Values | `y_axis` | `YAxis` | Formats the values. |
+| Locale | `locale` | `Locale` | Writes dates and numbers in one language. |
+| Line | `curve` | `Curve` | Draws straight, smooth or stepped lines. |
+| Height | `max_height` | `MaxHeight` | Limits the height, in pixels. |
+| Hiding | `collapsible` | `Collapsible` | Lets the user hide the chart. |
+| Empty state | `empty_state` | `EmptyState` | Replaces the message of a chart without values. |
+| Schema | None | `Schema` | Returns the chart as the browser receives it, for a test. |
 
-Each trend runs one aggregate query. Missing intervals yield zero. The table marks an unfinished interval **so far**. Timestamps group in UTC. Hour and minute labels use the viewer's time zone.
+### Data
 
-::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/6]
-
-::include[../../go/examples/shop/docs/widgets/charts/widgets/charts.go#widgets/charts/6]{meta='title="admin/widgets/charts.go"'}
-
-Each trend or partition replaces the labels. Use matching periods when stacking countries.
-
-::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/7]
-
-::include[../../go/examples/shop/docs/widgets/charts/widgets/charts.go#widgets/charts/7]{meta='title="admin/widgets/charts.go"'}
-
-## Partitions
-
-:::rust
-`Partition::of` groups booleans or values with `HasOptions`.
-:::
-
-:::go
-`widgets.NewValuesPartition` groups booleans directly. Supply `Options` or `EnumOptions` for other values.
-:::
-
-Absent choices keep their position with zero. **Other** combines unmatched values and those beyond the first 49 when their aggregate is nonzero.
-
-::include[../../rust/examples/shop/src/admin/widgets/orders_by_status.rs#widgets/charts/3]{meta='title="src/admin/widgets/orders_by_status.rs"'}
-
-::include[../../go/examples/shop/admin/widgets/orders_by_status.go#widgets/charts/3]{meta='title="admin/widgets/orders_by_status.go"'}
-
-For product names, use :rust[`Partition::of` on the foreign key and `labels`]:go[`widgets.NewPartition` on the belongs-to relationship and `Labels`] with a related text column. Groups sort by label and omit unmatched records.
-
-::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/8]{meta='title="src/admin/widgets/units_by_product.rs"'}
-
-::include[../../go/examples/shop/docs/widgets/charts/widgets/units_by_product.go#widgets/charts/8]{meta='title="admin/widgets/units_by_product.go"'}
-
-## Filter one chart
-
-Read the selection with :rust[`context.chart_filter` on a `ChartFilter` enum]:go[`c.ChartFilter` on labelled options]. Missing or unknown choices use :rust[the enum’s default]:go[the first option]. Pass the selection to :rust[`filter`]:go[`Filter` along with all options]. Changing it reloads only this chart and keeps the choice in the URL, such as `revenue[filter]=year`.
-
-::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/12]{meta='title="src/admin/widgets/revenue.rs"'}
-
-::include[../../go/examples/shop/docs/widgets/charts/widgets/revenue.go#widgets/charts/12]{meta='title="admin/widgets/revenue.go"'}
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Dataset | `Dataset::new` | `NewDataset` | Holds a name and one value for each label. |
+| Points | `Dataset::points`, `Dataset::bubbles` | `NewPointsDataset`, `NewBubblesDataset` | Hold two or three numbers for each point. |
+| Color | `color` | `Color` | Sets the color of a dataset. |
+| Trend's query | `Trend::of` | `NewTrend` | Groups records by a date column. |
+| Step | `per` | `Per` | Sets the length of each step. |
+| Period | `last`, `between` | `Last`, `Between` | Show the last steps or a fixed period. |
+| Week | `first_day_of_week` | `FirstDayOfWeek` | Sets the day a week starts on. |
+| Partition's query | `Partition::of` | `NewValuesPartition`, `NewPartition` | Groups records by a column or a relationship. |
+| Group names | `labels` | `Labels`, `Options`, `EnumOptions` | Name the groups. |
+| Result | `count`, `sum`, `avg`, `min`, `max` | `Count`, `Sum`, `Avg`, `Min`, `Max` | Calculates a value for each step or group. |
+| Step's label | `TrendValue::label` | `TrendValue.Label` | Returns the date or time that a step starts. |

@@ -1,0 +1,36 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "ChartWidget"
+        }
+    ],
+    "data": {
+        "preview": {
+            "type": "bubble",
+            "labels": [],
+            "datasets": [
+                {
+                    "label": "Categories",
+                    "points": [
+                        {
+                            "x": 49.0,
+                            "y": 120.0,
+                            "r": 6.0
+                        },
+                        {
+                            "x": 89.0,
+                            "y": 74.0,
+                            "r": 3.0
+                        },
+                        {
+                            "x": 199.0,
+                            "y": 31.0,
+                            "r": 9.0
+                        }
+                    ]
+                }
+            ]
+        }
+    }
+}

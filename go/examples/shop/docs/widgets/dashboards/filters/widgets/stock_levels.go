@@ -15,10 +15,12 @@ import (
 type StockLevels struct{}
 
 func (StockLevels) Content(ctx context.Context, c *widgets.Context[models.User, ReportFilters]) (*widgets.StatsOverview, error) {
+	//#region widgets/dashboards/filtered-stock
 	products := c.Scope(model.Query[models.Product]())
 	if id := c.Filters().CategoryID; id != nil {
 		products = products.WhereEq("category_id", *id)
 	}
+	//#endregion widgets/dashboards/filtered-stock
 	units, err := widgets.NewStatAggregate(products).Label("Units in stock").Sum(ctx, func(p *models.Product) *int { return &p.Stock })
 	if err != nil {
 		return nil, err

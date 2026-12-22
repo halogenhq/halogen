@@ -1,6 +1,6 @@
-// Package widgets holds the orders that wait to leave the warehouse, of the
-// page "Dashboards and widgets" (docs/widgets/index.md).
-package widgets
+// Package admin holds the orders that wait to leave the warehouse, and how
+// widgets load and refresh, of docs/widgets/index.md.
+package admin
 
 //#region widgets/index/write-a-widget-2
 import (
@@ -11,7 +11,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/widgets"
 
-	"shop/admin"
 	"shop/models"
 )
 
@@ -24,7 +23,7 @@ func (OrdersToShip) Heading(context.Context, *widgets.Context[models.User, struc
 }
 
 func (OrdersToShip) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.StatsOverview, error) {
-	orders := admin.Orders()
+	orders := Orders()
 	figure := func(status models.OrderStatus, label string, icon schema.Icon, tab string) (*widgets.Stat, error) {
 		stat, err := widgets.NewStatAggregate(c.Scope(model.Query[models.Order]()).WhereEq("status", status)).
 			Label(label).

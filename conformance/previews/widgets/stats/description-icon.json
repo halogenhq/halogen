@@ -1,0 +1,21 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "StatsOverviewWidget"
+        }
+    ],
+    "data": {
+        "preview": {
+            "stats": [
+                {
+                    "label": "Orders",
+                    "value": 318,
+                    "description": "12 more than last month",
+                    "descriptionIcon": "trending-up",
+                    "descriptionColor": "success"
+                }
+            ]
+        }
+    }
+}
