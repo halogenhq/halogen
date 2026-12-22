@@ -1,152 +1,250 @@
 ---
 title: Languages & Time Zones
-description: Choose the interface language, translate application labels and display timestamps and amounts in the reader's conventions.
+description: Translate the panel, let users choose their language, and show dates and numbers the way they expect.
 type: how-to
 related:
-  - shared/catalog
-  - panels/navigation
   - forms/translatable-fields
-  - forms/date-time-picker
-filament: Localization
+  - panels/navigation
+  - panels/notifications
+  - shared/catalog-and-icons
+filament: Panel
 api:
-  rust: halogen::Panel
-  go: halogenhq.dev/halogen.Panel
+  rust: halogen::i18n
+  go: halogenhq.dev/halogen/i18n
 ---
 
-Set the panel's language to `vi` for Vietnamese or supply a catalog for another language, such as Spanish.
+## Introduction
+
+A panel speaks English unless you choose another language using the :rust[`locale`]:go[`Locale`] method. Vietnamese is included as well, so you only have to name it:
+
+::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/vietnamese]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/panels/languages/options/panel.go#panels/languages/vietnamese]{meta='title="admin/panel.go"'}
+
+For any other language, you [supply the translations](#translations). Each person on your team may also have a language, a time zone and a number format of their own. This page explains how to set each of them.
+
+Translating the panel is different from translating your records. If your store describes its products in several languages, read about [translatable fields](../forms/translatable-fields.md).
+
+## Translating the panel [#translations]
+
+You may add a language using the :rust[`translations`]:go[`Translations`] method. It takes the language and the messages as JSON:
 
 ::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/1]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/languages/spanish/panel.go#panels/languages/1]{meta='title="admin/panel.go"'}
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Interface | `locale`, `locale_with` | `Locale`, `LocaleFunc` | Chooses a default or resolves each request. |
-| Messages | `translations` | `Translations` | Adds or overrides interface messages. |
-| Menu | `locales` | `Locales` | Lists languages in display order. |
-| Preference | `on_locale_changed` | `OnLocaleChanged` | Saves a signed-in user's choice. |
-| Recipient | `preferred_locale_with` | `PreferredLocaleFunc` | Selects a recipient's notification language. |
-| Application labels | `catalog`, `catalog_translations` | `Catalog`, `CatalogTranslations` | Registers typed labels and overrides. |
-| Record content | `content_locale`, `translation_driver` | `ContentLocale`, `TranslationDriver` | Names editable languages and selects [translation storage](../forms/translatable-fields.md). |
-| Display zone | `timezone`, `timezone_with` | `Timezone`, `TimezoneFunc` | Chooses a fixed zone or a user's preference. |
-| Number and date formats | `formatting_locale`, `formatting_locale_with` | `FormattingLocale`, `FormattingLocaleFunc` | Sets regional conventions independently of the interface. |
+Each message has a key. The [list of messages](../shared/catalog-and-icons.md) shows all keys with their English text. Words that start with a colon, such as `:count`, stay as they are, because Halogen replaces them with a value.
 
-## Load an interface catalog
+A message that contains a number has one form for each case of the language. English and Spanish have `one` and `other`. Other languages may have more.
 
-English is the default. Both `en` and `vi` ship with the panel. Use [catalog keys](../shared/catalog.md) and preserve placeholders such as `:count`. Supply the plural forms your language uses. Boot rejects an unknown key or a default language without messages. Missing translations fall back to English.
+If a message is missing, the user sees it in English. If a key doesn't exist, the application doesn't start, so a typing mistake never goes unnoticed. It also doesn't start if the panel's own language has no messages at all.
 
-Set `layout.direction` to `rtl` for right-to-left text. Direction applies to the whole shell.
+### Languages written from right to left
+
+For a language such as Arabic, set `layout.direction` to `rtl`. The whole panel then turns around, with the sidebar on the right:
 
 ::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/3]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/languages/arabic/panel.go#panels/languages/3]{meta='title="admin/panel.go"'}
 
-### Override individual messages [#reword-english-messages]
+### Changing single messages [#reword-english-messages]
 
-Override only the keys whose wording changes.
+You may use the same method to change the wording of a language that the panel has already. Only list the messages you want to change:
 
 ::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/4]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/languages/english/panel.go#panels/languages/4]{meta='title="admin/panel.go"'}
 
-### Name your columns
+### Naming your columns [#name-your-columns]
 
-Use `validation.attributes.<column>` to give a column the same label throughout the panel.
+Halogen names a field after its column, such as **Stock** for `stock`. To translate these names, use the key `validation.attributes` followed by the column:
 
 ::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/12]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/languages/columns/panel.go#panels/languages/12]{meta='title="admin/panel.go"'}
 
-## Select the request language
+The name then appears everywhere: on fields, in tables and filters, and in validation messages.
 
-The resolver receives the request and a user who may be absent. Try the saved preference before the browser header. Halogen looks for the exact tag, then the base language, then the panel default. For example, `vi-VN` can use `vi`.
+## Letting users choose their language [#choosing]
 
-::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/6]{meta='title="src/admin/mod.rs"'}
-
-::include[../../go/examples/shop/docs/panels/languages/request/panel.go#panels/languages/6]{meta='title="admin/panel.go"'}
-
-List at least two languages to show the switcher. Include the default and provide messages for every choice. Switching preserves unsaved input.
+If your team speaks more than one language, list them using :rust[`locales`]:go[`Locales`]. The user menu then offers them in this order:
 
 ::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/7]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/languages/choice/panel.go#panels/languages/7]{meta='title="admin/panel.go"'}
 
-Without a resolver the panel reads its language cookie before the default. In your resolver, call :rust[`chosen_locale`]:go[`i18n.ChosenLocale`] where you want that choice to take precedence.
+The choice appears when you list at least two. Each needs messages, and the panel's own language must be one of them. A user may switch at any time without losing what they typed.
 
-## Translate application labels [#label-your-own-fields-from-a-catalog]
+The browser remembers the choice in a cookie. To keep it with the user instead, so that it follows them to another computer, save it in :rust[`on_locale_changed`]:go[`OnLocaleChanged`] as this example does.
 
-Supply typed keys for words that belong to Shop. Pass labels to builders so the request can resolve their text.
+### Deciding the language yourself
 
-:::rust
-Use `Label::with` for substitutions or `Label::count` for a plural that resolves when the page renders.
-:::
+The :rust[`locale_with`]:go[`LocaleFunc`] method decides the language of each request. It receives the request and the user, who may be missing on the login page. In this example, a user's saved language comes first, and the language of their browser second:
 
-:::go
-Use `Label`, `LabelWith` or `LabelCount` on the catalog to defer translation until the request.
-:::
+::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/6]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/panels/languages/request/panel.go#panels/languages/6]{meta='title="admin/panel.go"'}
+
+Halogen looks for the language you return. If the panel doesn't have `vi-VN`, it tries `vi`, and then the panel's own language. In your own code, read the language of the request from :rust[`halogen::i18n::locale()`]:go[`i18n.Locale(ctx)`].
+
+Your function replaces the cookie. If the menu's choice should still count, read it with :rust[`chosen_locale`]:go[`i18n.ChosenLocale`], as the first example does.
+
+### Choosing the language of a notification [#notifications]
+
+A notification often goes to someone other than the person who caused it. You may write it in the reader's language using :rust[`preferred_locale_with`]:go[`PreferredLocaleFunc`]:
+
+::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/preferred-locale]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/panels/languages/options/panel.go#panels/languages/preferred-locale]{meta='title="admin/panel.go"'}
+
+If a user has no language, the message is in the language of the person who caused it.
+
+## Translating your own texts [#label-your-own-fields-from-a-catalog]
+
+Your panel also has texts that you wrote, such as the label of a column. You may keep their translations in a catalog, which has a name for each text:
 
 ::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/9]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/languages/catalog/products.go#panels/languages/9]{meta='title="admin/products.go"'}
 
-For a message in application code, use :rust[`message`, `message_with` or `message_count`]:go[`Message`, `MessageWith` or `MessageCount`] for plain text, substitutions or a plural.
+:::go
+`NewCatalog` lists the names, and `Messages` adds the texts of one language. `Label` then gives a text to Halogen.
+:::
 
-::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/10]{meta='title="src/admin/widgets/low_stock.rs"'}
+You use a name from the catalog wherever Halogen takes a text. The page then shows it in the user's language. :rust[A misspelt name doesn't compile.]:go[Use the constants, so that a misspelt name doesn't compile.]
 
-::include[../../go/examples/shop/docs/panels/languages/catalog/low_stock.go#panels/languages/10]{meta='title="admin/widgets/low_stock.go"'}
-
-### Register every used catalog
-
-Register each catalog on the panel. Give a translated model label an explicit plural and navigation label with :rust[`plural_model_label` and `navigation_label`]:go[`PluralModelLabel` and `NavigationLabel`]. Boot checks the keys of each language a catalog supplies.
-
-### Translate a plugin’s catalog [#translate-a-plugins-catalog]
-
-A plugin needs English. Other languages can fall back to it. Use :rust[`catalog_translations`]:go[`CatalogTranslations`] to override the plugin’s wording.
+Register the catalog on the panel using :rust[`catalog`]:go[`Catalog`], so that Halogen can check it:
 
 ::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/11]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/languages/catalog/panel.go#panels/languages/11]{meta='title="admin/panel.go"'}
 
-## Time zones
+Your catalog needs English and every language of the panel. If a language or one of its texts is missing, the application doesn't start.
 
-Timestamps use UTC unless you supply an IANA zone. Boot rejects an invalid fixed zone.
+If you translate the name of a model, also translate its plural with :rust[`plural_model_label`]:go[`PluralModelLabel`] and its menu item with :rust[`navigation_label`]:go[`NavigationLabel`]. Halogen can only form a plural in English.
+
+### Filling in a value
+
+A text may contain a value or a number. You give them together with the name, using :rust[`Label::with`]:go[`LabelWith`] and :rust[`Label::count`]:go[`LabelCount`]:
+
+::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/catalog-label-with]{meta='title="src/admin/texts.rs"'}
+
+::include[../../go/examples/shop/docs/panels/languages/catalog/placeholders.go#panels/languages/catalog-label-with]{meta='title="admin/texts.go"'}
+
+### Reading a text in your code
+
+The labels above are translated when the page is shown. If you need the text itself, such as for a notification or a file, use :rust[`message`]:go[`Message`]. For a text with a number, use :rust[`message_count`]:go[`MessageCount`]:
+
+::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/10]{meta='title="src/admin/widgets/low_stock.rs"'}
+
+::include[../../go/examples/shop/docs/panels/languages/catalog/low_stock.go#panels/languages/10]{meta='title="admin/widgets/low_stock.go"'}
+
+And for one with a value, use :rust[`message_with`]:go[`MessageWith`]:
+
+::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/catalog-message-with]{meta='title="src/admin/texts.rs"'}
+
+::include[../../go/examples/shop/docs/panels/languages/catalog/placeholders.go#panels/languages/catalog-message-with]{meta='title="admin/texts.go"'}
+
+### Changing the texts of a plugin [#translate-a-plugins-catalog]
+
+A plugin may have a catalog of its own, which often only has English. Users see the English text where a language is missing. You may add a language or change its wording using :rust[`catalog_translations`]:go[`CatalogTranslations`]:
+
+::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/catalog-translations]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/panels/languages/translations/panel.go#panels/languages/catalog-translations]{meta='title="admin/panel.go"'}
+
+## Naming the languages of your content
+
+Your records may be in other languages than the panel. If you use [translatable fields](../forms/translatable-fields.md), name the languages that your team writes in using :rust[`content_locale`]:go[`ContentLocale`]:
+
+::include[../../rust/examples/shop/src/admin/mod.rs#forms/translatable-fields/panel]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/admin/panel.go#forms/translatable-fields/panel]{meta='title="admin/panel.go"'}
+
+The first one is the main language. A :rust[`translation_driver`]:go[`TranslationDriver`] decides where the translations are stored, and the page about translatable fields explains how to write one.
+
+## Setting the time zone [#time-zones]
+
+Your database should store times in UTC, and Halogen shows them in UTC unless you choose a zone. You may set one for the whole panel using :rust[`timezone`]:go[`Timezone`]. Write its IANA name, such as `Europe/Madrid`:
 
 ::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/time-zones-1]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/languages/time-zones/admin/panel.go#panels/languages/time-zones-1]{meta='title="admin/panel.go"'}
 
-A guest or a user without a valid preference gets the panel zone.
+Tables, forms, filters and exports then use this zone. What you store doesn't change. A date without a time, such as a birthday, isn't converted.
+
+If your team works from several places, you may use the zone of each user with :rust[`timezone_with`]:go[`TimezoneFunc`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/time-zones-2]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/languages/time-zones/preference/panel.go#panels/languages/time-zones-2]{meta='title="admin/panel.go"'}
 
-Set the zone on a picker and its matching column when everyone should read the same store time. This leaves the stored instant unchanged. Date-only and time-only values keep their own types.
+A user without a zone, or with a name that doesn't exist, gets the panel's. If the panel's own zone doesn't exist, the application doesn't start.
+
+### Using one zone for a field
+
+Sometimes everyone should read the same time, wherever they are. For example, an order is placed at the time of the store. You may set the zone on the column:
+
+::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/time-zones-4]{meta='title="src/admin/resources/orders.rs" preview="A table of orders with a Placed at column, whose dates and times are those of New York."'}
+
+::include[../../go/examples/shop/docs/panels/languages/time-zones/column/orders.go#panels/languages/time-zones-4]{meta='title="admin/orders.go"'}
+
+Do the same on the field, so that the form and the table agree:
 
 ::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/time-zones-3]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/languages/time-zones/picker/orders.go#panels/languages/time-zones-3]{meta='title="admin/orders.go"'}
 
-::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/time-zones-4]{meta='title="src/admin/resources/orders.rs"'}
+### Reading the zone in your code
 
-::include[../../go/examples/shop/docs/panels/languages/time-zones/column/orders.go#panels/languages/time-zones-4]{meta='title="admin/orders.go"'}
-
-Read the request’s zone with :rust[`halogen::i18n::timezone()`]:go[`i18n.Timezone(ctx)`] when grouping orders by local day.
+Your own code may need the zone too, such as to say on which day an order was placed. You get the zone of the current request from :rust[`halogen::i18n::timezone()`]:go[`i18n.Timezone(ctx)`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/time-zones-5]{meta='title="src/admin/widgets/orders_by_day.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/languages/time-zones/widgets/orders_by_day.go#panels/languages/time-zones-5]{meta='title="widgets/orders_by_day.go"'}
 
-## Format amounts [#write-numbers-in-the-readers-locale]
+## Setting the number format [#write-numbers-in-the-readers-locale]
 
-Use a BCP 47 tag such as `es-ES` for the formatting locale. An invalid or missing resolver result falls back to the fixed formatting locale, then the interface language. Read the result with :rust[`halogen::i18n::formatting_locale()`]:go[`i18n.FormattingLocale(ctx)`].
+Numbers, prices and dates follow the language of the panel. English writes `1,234.50`, and Spanish writes `1.234,50`. If your team reads the panel in English but writes numbers as in Spain, you may choose the format on its own using :rust[`formatting_locale`]:go[`FormattingLocale`]. It takes a language tag with a hyphen, such as `es-ES`:
 
 ::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/time-zones-6]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/languages/time-zones/formatting/panel.go#panels/languages/time-zones-6]{meta='title="admin/panel.go"'}
 
-Keep the currency explicit. A Spanish number format can still display an order in US dollars.
+If your team is spread over several countries, you may choose a format for each request with :rust[`formatting_locale_with`]:go[`FormattingLocaleFunc`]. In this example, it follows the user's browser:
+
+::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/browser-format]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/panels/languages/time-zones/formatting/panel.go#panels/languages/browser-format]{meta='title="admin/panel.go"'}
+
+If your function returns nothing, or something that isn't a language tag, Halogen uses the format of the panel, and then the language of the page. In your own code, read it from :rust[`halogen::i18n::formatting_locale()`]:go[`i18n.FormattingLocale(ctx)`].
+
+The format never changes the currency. An order in dollars stays in dollars, because the field names its currency:
 
 ::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/time-zones-7]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/languages/time-zones/money/orders.go#panels/languages/time-zones-7]{meta='title="admin/orders.go"'}
+
+## Available methods
+
+These methods belong to the panel:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| Language | `locale`, `locale_with` | `Locale`, `LocaleFunc` | Set the panel's language, or decide for each request. |
+| Messages | `translations` | `Translations` | Add a language or change its messages. |
+| Choice | `locales`, `on_locale_changed` | `Locales`, `OnLocaleChanged` | Offer languages in the user menu and save the choice. |
+| Notifications | `preferred_locale_with` | `PreferredLocaleFunc` | Choose the language of the person who receives one. |
+| Catalog | `catalog`, `catalog_translations` | `Catalog`, `CatalogTranslations` | Register your texts, and change those of a plugin. |
+| Content | `content_locale`, `translation_driver` | `ContentLocale`, `TranslationDriver` | Name the languages of your records and where they are stored. |
+| Time zone | `timezone`, `timezone_with` | `Timezone`, `TimezoneFunc` | Set the zone for everyone or for each user. |
+| Number format | `formatting_locale`, `formatting_locale_with` | `FormattingLocale`, `FormattingLocaleFunc` | Set the format for everyone or for each user. |
+
+These are for your own code:
+
+| Option | Rust | Go | Does |
+|---|---|---|---|
+| A catalog | `#[derive(Catalog)]` | `NewCatalog`, `Messages` | Declare your texts and their translations. |
+| Labels | the catalog's names, `Label::with`, `Label::count` | `Label`, `LabelWith`, `LabelCount` | Give Halogen a text to translate. |
+| Texts | `message`, `message_with`, `message_count` | `Message`, `MessageWith`, `MessageCount` | Translate a text at once. |
+| Current values | `locale`, `timezone`, `formatting_locale`, `chosen_locale` | `Locale`, `Timezone`, `FormattingLocale`, `ChosenLocale` | Read what applies to the request. |

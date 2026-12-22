@@ -21,4 +21,6 @@ func Customers() *halogen.Resource[models.Customer, models.User] { return shop.C
 
 func Products() *halogen.Resource[models.Product, models.User] { return shop.Products() }
 
-func Categories() *halogen.Resource[models.Category, models.User] { return shop.Categories() }
+func Categories(products *halogen.Resource[models.Product, models.User]) *halogen.Resource[models.Category, models.User] {
+	return shop.Categories().NavigationParentItem(products)
+}

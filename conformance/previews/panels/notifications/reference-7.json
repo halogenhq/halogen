@@ -1,9 +1,0 @@
-{
-    "toasts": [
-        {
-            "title": "Order #10263 shipped",
-            "status": "info",
-            "icon": "truck"
-        }
-    ]
-}

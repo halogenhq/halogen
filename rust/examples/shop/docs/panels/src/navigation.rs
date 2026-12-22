@@ -317,24 +317,62 @@ pub mod add_custom_page_dashboard {
     //#endregion panels/navigation/clusters-3
 }
 
-pub mod file_registration_cluster {
-    //#region panels/navigation/clusters-4
-    use halogen::ResourceConfiguration;
-    use halogen::cluster::ClusterInfo;
+pub mod place_plugin {
+    use halogen::form::Form;
 
-    /// Where the application files the plugin's resource: the cluster that it gives the
-    /// plugin.
-    #[derive(Default)]
-    pub struct Placement {
-        cluster: Option<ClusterInfo>,
+    use crate::models::ProductPolicy;
+
+    #[halogen::page(policy = ProductPolicy::view_any)]
+    impl halogen::Page for LowStockPage {
+        fn components(form: Form<()>) -> Form<()> {
+            form
+        }
     }
 
-    impl ResourceConfiguration for Placement {
-        fn cluster(&self) -> Option<ClusterInfo> {
-            self.cluster
+    //#region panels/navigation/clusters-4
+    use halogen::{Cluster, Panel, Placement, Plugin};
+
+    use crate::models::User;
+
+    /// Lists the products that run low, in the cluster that the application chooses.
+    #[derive(Default)]
+    pub struct LowStock {
+        placement: Placement,
+    }
+
+    impl LowStock {
+        pub fn cluster<C: Cluster>(mut self) -> Self {
+            self.placement = self.placement.cluster::<C>();
+            self
+        }
+    }
+
+    impl Plugin<User> for LowStock {
+        const ID: &'static str = "low-stock";
+        const SCHEMA: u32 = 1;
+        type Config = ();
+
+        fn register(&self, panel: Panel<User>, _config: &()) -> Panel<User> {
+            panel.page_with::<LowStockPage>(|page| page.placement(&self.placement))
         }
     }
     //#endregion panels/navigation/clusters-4
+}
+
+pub mod choose_plugin_cluster {
+    use super::place_plugin::LowStock;
+    use crate::admin::clusters::CatalogCluster;
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+    use halogen::Panel;
+    use halogen_react::React;
+    pub fn panel() -> Panel<User> {
+        //#region panels/navigation/plugin-cluster
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .plugin_with(LowStock::default().cluster::<CatalogCluster>())
+        //#endregion panels/navigation/plugin-cluster
+    }
 }
 
 pub mod order_sub_navigation {
@@ -501,4 +539,93 @@ pub mod choose_displayed_identity {
             .user_avatar_with(|user: &User| Some(format!("/avatars/{}.png", user.id)))
     }
     //#endregion panels/navigation/user-menu-3
+}
+
+pub mod option_collapsed_group {
+    use crate::admin::Department;
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+    use halogen::{Icon, NavigationGroup, Panel};
+    use halogen_react::React;
+    pub fn panel() -> Panel<User> {
+        //#region panels/navigation/collapsed-group
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .navigation_groups([NavigationGroup::new(Department::Catalog)
+                .icon(Icon::Store)
+                .collapsed()])
+        //#endregion panels/navigation/collapsed-group
+    }
+}
+
+pub mod option_top_navigation {
+    use crate::admin::resources::OrderResource;
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+    use halogen::Panel;
+    use halogen_react::React;
+    pub fn panel() -> Panel<User> {
+        //#region panels/navigation/top-navigation
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .resource::<OrderResource>()
+            .top_navigation()
+        //#endregion panels/navigation/top-navigation
+    }
+}
+
+pub mod option_without_topbar {
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+    use halogen::Panel;
+    use halogen_react::React;
+    pub fn panel() -> Panel<User> {
+        //#region panels/navigation/without-topbar
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .without_topbar()
+        //#endregion panels/navigation/without-topbar
+    }
+}
+
+pub mod option_without_navigation {
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+    use halogen::Panel;
+    use halogen_react::React;
+    pub fn panel() -> Panel<User> {
+        //#region panels/navigation/without-navigation
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .without_navigation()
+        //#endregion panels/navigation/without-navigation
+    }
+}
+
+pub mod option_user_menu_position {
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+    use halogen::{Panel, UserMenuPosition};
+    use halogen_react::React;
+    pub fn panel() -> Panel<User> {
+        //#region panels/navigation/user-menu-position
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .user_menu_position(UserMenuPosition::Sidebar)
+        //#endregion panels/navigation/user-menu-position
+    }
+}
+
+pub mod option_without_user_menu {
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+    use halogen::Panel;
+    use halogen_react::React;
+    pub fn panel() -> Panel<User> {
+        //#region panels/navigation/without-user-menu
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .without_user_menu()
+        //#endregion panels/navigation/without-user-menu
+    }
 }

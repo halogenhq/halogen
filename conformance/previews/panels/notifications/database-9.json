@@ -1,8 +1,0 @@
-{
-    "toasts": [
-        {
-            "title": "Order #10263 was cancelled",
-            "status": "danger"
-        }
-    ]
-}

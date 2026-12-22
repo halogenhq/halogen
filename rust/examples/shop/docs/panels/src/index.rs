@@ -156,6 +156,7 @@ pub mod configure_shared_page_per {
         Panel::new(WarehousePolicy::view_panel)
             .renderer::<React>()
             .id::<Warehouse>()
+            .path("/warehouse")
             .page_with::<ShippingRatesPage>(|page| {
                 page.slug("rates")
                     .navigation_label("Rates")
@@ -168,18 +169,12 @@ pub mod configure_shared_page_per {
 
 pub mod use_active_panel_application {
     //#region panels/index/multiple-panels-8
-    use halogen::{PanelId, is_panel};
+    use halogen::is_panel;
 
     use crate::models::Order;
+    use crate::warehouse::Warehouse;
 
-    /// The warehouse's panel.
-    pub struct Warehouse;
-
-    impl PanelId for Warehouse {
-        const ID: &'static str = "warehouse";
-    }
-
-    /// The packer reads where the parcel goes; the office reads who it's for.
+    /// The packer reads where the parcel goes, and the office reads its number.
     pub fn shipped_message(order: &Order) -> String {
         let number = &order.number;
         if is_panel::<Warehouse>() {
@@ -232,4 +227,129 @@ pub mod customize_failed_visits {
             )
         //#endregion panels/index/errors-3
     }
+}
+
+pub mod option_register {
+    use crate::admin::dashboard::ShopDashboard;
+    use crate::admin::resources::OrderResource;
+    use crate::models::User;
+    use crate::pages::write_settings_page::SettingsPage;
+    use crate::policies::AdminPolicy;
+    use halogen::Panel;
+    use halogen_react::React;
+    pub fn panel() -> Panel<User> {
+        //#region panels/index/register
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .dashboard::<ShopDashboard>()
+            .resource::<OrderResource>()
+            .page::<SettingsPage>()
+        //#endregion panels/index/register
+    }
+}
+
+pub mod option_path {
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+    use halogen::Panel;
+    use halogen_react::React;
+    pub fn panel() -> Panel<User> {
+        //#region panels/index/path
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .path("/staff")
+        //#endregion panels/index/path
+    }
+}
+
+pub mod option_home_url {
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+    use halogen::Panel;
+    use halogen_react::React;
+    pub fn panel() -> Panel<User> {
+        //#region panels/index/home-url
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .home_url("https://shop.example.com")
+        //#endregion panels/index/home-url
+    }
+}
+
+pub mod option_on_boot {
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+    use halogen::Panel;
+    use halogen_react::React;
+    pub fn panel() -> Panel<User> {
+        //#region panels/index/on-boot
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .on_boot(|panel| {
+                Box::pin(async move {
+                    println!("The panel is ready at {}", panel.path());
+                    Ok(())
+                })
+            })
+        //#endregion panels/index/on-boot
+    }
+}
+
+pub mod option_without_error_notifications {
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+    use halogen::Panel;
+    use halogen_react::React;
+    pub fn panel() -> Panel<User> {
+        //#region panels/index/without-error-notifications
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .without_error_notifications()
+        //#endregion panels/index/without-error-notifications
+    }
+}
+
+pub mod add_authenticated_route {
+    //#region panels/index/authenticated-routes
+    use halogen::Panel;
+    use halogen_react::React;
+
+    use crate::models::{Order, OrderStatus, User};
+    use crate::policies::AdminPolicy;
+
+    /// `GET /admin/pending-orders`: how many orders wait for their payment.
+    async fn pending_orders() -> laravel::Result<String> {
+        let pending = Order::query()
+            .filter(Order::status.eq(OrderStatus::Pending))
+            .count()
+            .await?;
+        Ok(pending.to_string())
+    }
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .authenticated_routes(|route| {
+                route.get("/pending-orders", pending_orders);
+            })
+    }
+    //#endregion panels/index/authenticated-routes
+}
+
+pub mod write_session {
+    //#region panels/index/session-read-only
+    use halogen::is_session_read_only;
+    use laravel::http::{Next, Request, Response, middleware};
+
+    #[middleware]
+    pub async fn remember_last_page(
+        request: Request,
+        next: Next,
+    ) -> laravel::Result<Response> {
+        if !is_session_read_only(&request) {
+            request.session()?.put("last_page", request.full_url());
+        }
+        Ok(next.run(request).await)
+    }
+    //#endregion panels/index/session-read-only
 }
