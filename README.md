@@ -7,7 +7,16 @@ Roles and permissions in a [Halogen](https://github.com/halogenhq/halogen) panel
 | [Laravel Rust](rust/README.md) | `halogen-permissions` |
 | [Laravel Go](go/README.md) | `github.com/halogenhq/halogen-permissions/go` |
 
-Neither package has a release yet. Each language's README has its installation from this repository, its settings, its compatibility and its tests.
+## Installation
+
+The plugin requires Halogen 0.6 on Laravel 0.5.
+
+```shell
+cargo add halogen-permissions
+go get github.com/halogenhq/halogen-permissions/go
+```
+
+Each language's README has its setup, its settings, its compatibility and its tests.
 
 ## What it does
 
@@ -41,14 +50,14 @@ What no role holds is denied, so a panel that adds the plugin lets nobody throug
 
 ## Requires
 
-Halogen 0.5.0, whose two additions the plugin stands on:
+The plugin stands on two parts of Halogen 0.6:
 
 - A checkbox list over a plugin's own rows, whose options come for each request and each record, grouped, with options that the user can't check. The roles form's matrix is one.
 - In Rust, `halogen::tenancy::key_as`, the request's tenant's key without its model's type, which Spatie's team column holds. Go has `tenancy.Key`.
 
 ## Releases
 
-A tag `vX.Y.Z` releases the crate and the Go module at that version, once `CHANGELOG.md` has a section of it, the manifest is at it and both build. The first one follows Halogen 0.5.0, which the crate requires.
+A tag `vX.Y.Z` releases the crate at that version and tags the Go module `go/vX.Y.Z`, once `CHANGELOG.md` has a section of it, the manifest is at it and both build.
 
 ## Reporting a vulnerability
 
