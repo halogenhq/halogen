@@ -1,4 +1,4 @@
-import { listUrl, type ActionGroup } from '@halogenhq/core';
+import { listUrl, resolveUrl, type ActionGroup } from '@halogenhq/core';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { carriedList, listsTableOrder, opensDefaultView, RECORD_PROPS, shownTab } from '@halogenhq/core/table';
 import { memo, useMemo, useRef, useState } from 'react';
@@ -123,6 +123,9 @@ export function ListTable({
     const infinite = !!resource.table.infiniteScroll && !embedded;
     const expansion = useRowExpansion({ resource, base: listBase, embedded: !!embedded, renderExpansion });
     const { expands } = expansion;
+    // The server names the view that a calendar shows, which the address holds only when the user chose it.
+    const choseView = query.calendar === undefined || resolveUrl(url).searchParams.has('calendar');
+    const chosen = useMemo(() => (choseView ? query : { ...query, calendar: undefined }), [choseView, query]);
     const carried = useMemo(() => (embedded ? undefined : carriedList(resource, query)), [embedded, resource, query]);
     const rules = useRowTarget({
         resource,
@@ -179,7 +182,7 @@ export function ListTable({
     const session = useListSession({
         resource,
         base: listBase,
-        query,
+        query: chosen,
         records,
         searchCapped,
         hasDefaultView: !!views && opensDefaultView(views.views),
@@ -339,7 +342,7 @@ export function ListTable({
                 can={can}
                 recordUrls={recordUrls}
                 list={carried}
-                query={query}
+                query={chosen}
                 rows={shownRows.map(stateOf)}
                 loading={loading}
                 createUrl={canCreate && !embedded && !editInModal ? `${base}/create` : null}
