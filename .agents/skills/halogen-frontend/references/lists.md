@@ -124,7 +124,7 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 ## Selection, groups, pages
 
 - A selection outlives a page and ends with the search, the filters or the tab. It is a list of keys, or everything that matches but the keys left out. Shift selects a range, and the session keeps the version that each row showed, for a bulk action that requires them.
-- The selection bar takes the toolbar's row at its height, so selecting a row never moves the rows.
+- The selection bar takes the toolbar's row at its height, so selecting a row never moves the rows. It stays under the top bar as the page scrolls, with the table's header below it.
 - **A list's selection is a chip of the assistant's** while it holds records, off until the user turns it on. The bulk bar offers it with `offerContext` from `@halogenhq/core/assistant-context`, and the message reads it as a bulk action sends it, with the list's query. A table on another page or on no page offers none.
 - The server orders the groups and counts them. `joinGroups` joins those that span pages of an infinite list.
 - The pager follows the paginator that the server sent: with a total, without one, or with a cursor. A capped count reads as `1,000+`, with no last page.

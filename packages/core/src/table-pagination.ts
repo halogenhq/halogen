@@ -1,7 +1,7 @@
 import { plainNumber } from './format';
 import { trim } from './whitespace';
 import type { Translator } from './i18n';
-import type { CursorPaginator, PaginatorLink, Records, ResourceRecord } from './contract.gen';
+import type { CursorPaginator, PaginatorLink, Records, Resource, ResourceRecord } from './contract.gen';
 
 // `undefined` drops a parameter. The visit carries the `total` that the list counted, which the server then doesn't
 // count again.
@@ -37,10 +37,24 @@ export function isCursorPaginator(records: Records): records is CursorPaginator 
     return 'next_cursor' in records;
 }
 
-// The table also announces it after a visit that changes its records. A `capped` total reads as that many and more.
-export function paginationSummary(records: Records, t: Translator, capped: number | null = null): string {
+// Whether these are every record of the list, which a `capped` total never says.
+function isOnlyPage(records: Records): boolean {
+    if ('next_cursor' in records) return !records.next_cursor && !records.prev_cursor;
+    return records.current_page === 1 && !('last_page' in records ? records.last_page > 1 : records.next_page_url);
+}
+
+// The table also announces it after a visit that changes its records. A list on one page says how many it has, as "4
+// venues". A `capped` total reads as that many and more.
+export function paginationSummary(
+    records: Records,
+    { modelLabel, pluralModelLabel }: Pick<Resource, 'modelLabel' | 'pluralModelLabel'>,
+    t: Translator,
+    capped: number | null = null,
+): string {
+    const count = records.data.length;
+    if (count > 0 && capped === null && isOnlyPage(records))
+        return t('table.records', { count, label: count === 1 ? modelLabel : pluralModelLabel });
     if (isCursorPaginator(records)) {
-        const count = records.data.length;
         return count ? t('table.pagination.results', { count }) : t('table.pagination.empty');
     }
     if (capped !== null)

@@ -110,6 +110,7 @@ describe('the page heading', () => {
     it('focuses the heading once a slow visit removes the skeleton', async () => {
         const { page } = renderLayout('/admin/categories');
         const visit = {
+            id: 'visit-1',
             url: new URL('/admin/categories', location.href),
             method: 'get',
             only: [],
@@ -117,7 +118,7 @@ describe('the page heading', () => {
             reset: [],
         };
         act(() => {
-            document.dispatchEvent(new CustomEvent('inertia:start', { detail: { visit } }));
+            document.dispatchEvent(new CustomEvent('inertia:before', { detail: { visit } }));
         });
         await waitFor(() => expect(screen.queryByRole('heading', { level: 1 })).toBeNull());
         act(() => {
@@ -157,6 +158,19 @@ describe('the sidebar', () => {
         expect(posts.closest('li')?.contains(categories)).toBe(true);
         expect(categories.getAttribute('aria-current')).toBe('page');
         expect(posts.hasAttribute('aria-current')).toBe(false);
+    });
+
+    it('marks the item of a visit from the click until it lands or fails', async () => {
+        renderLayout('/admin/posts');
+        const nav = screen.getByRole('navigation', { name: 'Navigation' });
+        const current = () => nav.querySelector('[aria-current="page"]')?.textContent;
+        const visit = { id: 'visit-1', url: new URL('/admin/categories', location.href), method: 'get' };
+        const detail = { visit: { ...visit, only: [], except: [], reset: [] } };
+        expect(current()).toContain('Posts');
+        await act(async () => void document.dispatchEvent(new CustomEvent('inertia:before', { detail })));
+        expect(current()).toContain('Categories');
+        act(() => void document.dispatchEvent(new CustomEvent('inertia:finish', { detail })));
+        expect(current()).toContain('Posts');
     });
 
     it('is a landmark that holds the navigation and that its toggle controls', () => {

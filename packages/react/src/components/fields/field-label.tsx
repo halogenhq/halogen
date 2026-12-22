@@ -165,7 +165,7 @@ export function RequiredMark() {
     );
 }
 
-// Under the id that `descriptionId` gives, so that the control is described by it.
+// Under the id that `descriptionId` gives, so that the control is described by it. The character count ends its row.
 export function FieldHelperText({
     component,
     id,
@@ -175,17 +175,27 @@ export function FieldHelperText({
     id: string;
     value?: FormDataConvertible;
 }) {
-    const { helperText, helperTextHtml, belowContent } = component;
+    const { helperText, helperTextHtml, belowContent = [] } = component;
+    const helper = hasHelperText(component) && (
+        <FieldDescription id={descriptionId(id)} className="min-w-0 flex-1 nth-last-2:mt-0">
+            {helperTextHtml ? <Html html={helperTextHtml} /> : helperText}
+        </FieldDescription>
+    );
+    const counts = belowContent?.some((slot) => slot.type === 'characterCount');
+    const below = helper ? belowContent?.filter((slot) => slot.type !== 'characterCount') : belowContent;
     return (
         <>
-            {(helperText || helperTextHtml) && (
-                <FieldDescription id={descriptionId(id)}>
-                    {helperTextHtml ? <Html html={helperTextHtml} /> : helperText}
-                </FieldDescription>
+            {helper && counts ? (
+                <div className="flex items-baseline gap-3 text-xs text-muted-foreground">
+                    {helper}
+                    <CharacterCount value={value} max={component.maxLength} />
+                </div>
+            ) : (
+                helper
             )}
-            {!!belowContent?.length && (
+            {!!below?.length && (
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                    {belowContent.map((slot, index) =>
+                    {below.map((slot, index) =>
                         slot.type === 'characterCount' ? (
                             <CharacterCount key={index} value={value} max={component.maxLength} />
                         ) : (
@@ -225,7 +235,7 @@ function CharacterCount({ value, max }: { value?: FormDataConvertible; max?: num
     const t = useTranslator();
     const count = characterCount(value);
     return (
-        <span className={cn('ms-auto tabular-nums', max != null && count > max && 'text-danger-text')}>
+        <span className={cn('ms-auto shrink-0 tabular-nums', max != null && count > max && 'text-danger-text')}>
             {max == null
                 ? t('forms.fields.character_count', { count })
                 : t('forms.fields.character_count_max', { count, max })}

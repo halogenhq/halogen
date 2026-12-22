@@ -41,7 +41,9 @@ import {
     SidebarMenuSubItem,
 } from '@/components/ui/sidebar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { useCurrentItemInView } from '@/hooks/use-current-item-in-view';
 import { useBrowserState } from '@/hooks/use-hydrated';
+import { usePendingPage } from '@/hooks/use-pending-page';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -86,9 +88,11 @@ function useBadges(): Record<string, NavigationBadge> {
     return loaded ?? last ?? {};
 }
 
-// `home` is the Dashboard's link, which leads the items without a group unless the panel's home is elsewhere.
+// `home` is the Dashboard's link, which leads the items without a group unless the panel's home is elsewhere. The item of
+// the page that a visit is on its way to is current from the click.
 export function useNavLinks() {
-    const { url } = usePage();
+    const page = usePage();
+    const url = usePendingPage() ?? page.url;
     const { path, navigation, homeUrl } = usePanel();
     const badges = useBadges();
     const t = useTranslator();
@@ -117,6 +121,7 @@ export function useNavLinks() {
     };
 
     return {
+        url,
         path,
         link,
         home: homeUrl ? [] : [dashboard],
@@ -155,11 +160,12 @@ function useGroupState(path: string): [(group: NavigationGroup) => boolean, (lab
 // Every item shows its own icon, in groups too, so a group's icon stands for it only on the rail, as one menu of its
 // items.
 export function NavMain() {
-    const { path, link, home, ungrouped, grouped } = useNavLinks();
+    const { url, path, link, home, ungrouped, grouped } = useNavLinks();
     const { collapsed } = useShellSidebar();
     const [isOpen, setOpen] = useGroupState(path);
     const t = useTranslator();
-    const here = pathOf(usePage().url);
+    const here = pathOf(url);
+    const nav = useCurrentItemInView(here);
     // The group of the current page shows it, whatever the browser kept, until the user closes the group on that page.
     const [closedOn, setClosedOn] = useState<string | null>(null);
     const changeOpen = useCallback(
@@ -174,7 +180,7 @@ export function NavMain() {
     );
 
     return (
-        <nav aria-label={t('layout.navigation')} data-halogen-navigation="">
+        <nav ref={nav} aria-label={t('layout.navigation')} data-halogen-navigation="">
             <SidebarGroup>
                 <NavLinks
                     path={path}
