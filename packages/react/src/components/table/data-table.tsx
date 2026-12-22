@@ -254,6 +254,10 @@ export function ListTable({
         shown === shownTab(resource.table, { ...query, tab: null })
             ? undefined
             : tabs?.find((tab) => tab.name === shown);
+    // The chips stay mounted once a filter filters the list, since one may be open as its last value goes.
+    const isFiltered = resource.table.filters.some((filter) => filters[filter.name] !== undefined);
+    const [filtered, setFiltered] = useState(isFiltered);
+    if (isFiltered && !filtered) setFiltered(true);
     const filtersLayout = resource.table.filtersLayout;
     const { beside, ...listed } = listFilters(
         {
@@ -401,13 +405,14 @@ export function ListTable({
 
             {beside === '3xl' && filtersLayout !== 'belowContent' && listed.inline}
 
-            {toolbar && resource.table.filters.some((filter) => filters[filter.name] !== undefined) && (
+            {toolbar && filtered && (
                 <Suspense fallback={<Skeleton aria-hidden="true" className="h-6 w-32" />}>
                     <FilterIndicators
                         filters={resource.table.filters}
                         values={filters}
                         labels={labels}
                         indicators={filterIndicators ?? undefined}
+                        optionsUrl={listBase}
                         onChange={session.changeFilter}
                         onReset={session.reset}
                     />

@@ -22,7 +22,7 @@ import {
 } from '@halogenhq/core/filters';
 import { gridColumns } from '@halogenhq/core/grid';
 import { ChevronDownIcon, FilterIcon } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Suspense } from '@/components/suspense';
 import { controlSurface, disclosureToggle, outlineDisclosureToggle } from '@/components/fields/control-state';
 import { GridLayout } from '@/components/fields/grid';
@@ -101,9 +101,10 @@ type FormProps = FiltersProps & {
     // A change waits for Apply, which then runs one list query for every change.
     deferred: boolean;
     onApplied?: () => void;
+    ref?: Ref<HTMLFormElement>;
 };
 
-export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferred, onApplied }: FormProps) {
+export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferred, onApplied, ref }: FormProps) {
     const t = useTranslator();
     const [draft, setDraft] = useState(values);
     const [added, setAdded] = useState<string[]>([]);
@@ -114,6 +115,17 @@ export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferr
     }
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
     useEffect(() => () => clearTimeout(timer.current), []);
+    // What the list filters by, or is about to.
+    const applied = useRef(values);
+    useEffect(() => {
+        applied.current = values;
+    }, [values]);
+    const apply = (next: Record<string, FilterValue>) => {
+        clearTimeout(timer.current);
+        if (changedFilters(applied.current, next) === 0) return;
+        applied.current = next;
+        onApply(next);
+    };
 
     const change = (filter: Filter, value: FilterValue | undefined) => {
         const next = { ...draft };
@@ -122,8 +134,8 @@ export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferr
         setDraft(next);
         if (deferred) return;
         clearTimeout(timer.current);
-        if (isWritten(filter)) timer.current = setTimeout(() => onApply(next), WRITING_DELAY);
-        else onApply(next);
+        if (isWritten(filter)) timer.current = setTimeout(() => apply(next), WRITING_DELAY);
+        else apply(next);
     };
     const shown = shownFilters(table.filters, draft, added);
     const addable = table.filters.filter((filter) => !shown.includes(filter));
@@ -142,12 +154,12 @@ export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferr
 
     return (
         <form
+            ref={ref}
             noValidate
             className="flex flex-col gap-3"
             onSubmit={(event) => {
                 event.preventDefault();
-                clearTimeout(timer.current);
-                onApply(draft);
+                apply(draft);
                 onApplied?.();
             }}
         >
@@ -171,7 +183,18 @@ export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferr
                 <div className="flex flex-wrap items-center gap-2">
                     {addable.length > 0 && (
                         <Suspense fallback={<Skeleton aria-hidden="true" className="h-control-sm w-28" />}>
-                            <AddFilterMenu filters={addable} onAdd={(name) => setAdded([...added, name])} />
+                            <AddFilterMenu
+                                filters={addable}
+                                onAdd={(name) => setAdded([...added, name])}
+                                trigger={
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className={cn('h-control-sm', controlSurface)}
+                                    />
+                                }
+                            />
                         </Suspense>
                     )}
                     {deferred && (
@@ -179,7 +202,6 @@ export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferr
                             type="submit"
                             size="sm"
                             className={cn('h-control-sm ms-auto', colorClass('primary', 'solid'))}
-                            disabled={changes === 0}
                         >
                             {t('table.filters.apply')}
                             {changes > 0 && (

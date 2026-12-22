@@ -25,9 +25,19 @@ export function FilterButton({ count, className, ...props }: ComponentProps<type
     );
 }
 
+// The next chip's button, or the one before it, takes the focus of one that leaves with its chip.
+function focusNeighbour(remove: HTMLElement) {
+    const chip = remove.closest('li');
+    const button = (item: Element | null | undefined) =>
+        item?.querySelector<HTMLElement>('[data-filter-chip-remove]') ?? undefined;
+    (button(chip?.nextElementSibling) ?? button(chip?.previousElementSibling))?.focus();
+}
+
 export interface FilterChip {
     key: string;
     label: string;
+    // A button that opens what the chip says, in the label's place.
+    editor?: ReactNode;
     // Removes what the chip says, or `null` for a chip that stays, as a fixed filter's.
     onRemove?: (() => void) | null;
 }
@@ -40,14 +50,18 @@ export function FilterChips({ chips, children }: { chips: FilterChip[]; children
         <ul className="flex min-w-0 flex-wrap items-center gap-1.5" aria-label={t('table.filters.label')}>
             {chips.map((chip) => (
                 <li key={chip.key} className="filter-chip">
-                    <span data-filter-chip-label="">{chip.label}</span>
+                    {chip.editor ?? <span data-filter-chip-label="">{chip.label}</span>}
                     {chip.onRemove && (
                         <Button
                             variant="ghost"
                             size="icon-xs"
                             className="relative hit-area"
                             aria-label={t('table.filters.remove', { indicator: chip.label })}
-                            onClick={chip.onRemove}
+                            data-filter-chip-remove=""
+                            onClick={(event) => {
+                                focusNeighbour(event.currentTarget);
+                                chip.onRemove?.();
+                            }}
                         >
                             <XIcon aria-hidden="true" />
                         </Button>

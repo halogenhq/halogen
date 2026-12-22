@@ -1,27 +1,32 @@
 import type { Filter } from '@halogenhq/core';
-import { controlSurface } from '@/components/fields/control-state';
-import { Button } from '@/components/ui/button';
+import type { ReactElement, ReactNode } from 'react';
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-export function AddFilterMenu({ filters, onAdd }: { filters: Filter[]; onAdd: (name: string) => void }) {
+type Props = {
+    filters: Filter[];
+    onAdd: (name: string) => void;
+    // What the filter opens takes the focus, rather than the button.
+    movesFocus?: boolean;
+    trigger: ReactElement;
+    // An icon before the button's words.
+    children?: ReactNode;
+};
+
+export function AddFilterMenu({ filters, onAdd, movesFocus = false, trigger, children }: Props) {
     const t = useTranslator();
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger
-                render={
-                    <Button type="button" variant="outline" size="sm" className={cn('h-control-sm', controlSurface)} />
-                }
-            >
+            <DropdownMenuTrigger render={trigger}>
+                {children}
                 {t('table.filters.add')}
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
+            <DropdownMenuContent align="start" finalFocus={movesFocus ? 'none' : undefined}>
                 {filters.map((filter) => (
                     <DropdownMenuItem key={filter.name} onClick={() => onAdd(filter.name)}>
                         {filter.label}

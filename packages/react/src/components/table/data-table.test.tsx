@@ -745,7 +745,6 @@ describe('filters', () => {
         } as Partial<Resource['table']>);
         const dialog = await openFilters();
         const apply = within(dialog).getByRole('button', { name: new RegExp(`^${t('table.filters.apply')}`) });
-        expect(apply.hasAttribute('disabled')).toBe(true);
         for (const label of ['Mine', 'Long reads', 'Old']) fireEvent.click(within(dialog).getByLabelText(label));
         expect(router.get).not.toHaveBeenCalled();
         expect(apply.textContent).toContain('3');
@@ -809,6 +808,49 @@ describe('filters', () => {
         expect(screen.queryByRole('button', { name: 'Remove Up to 10 min' })).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Remove From 5 min' }));
         expect(vi.mocked(router.get).mock.calls[0][1]).toMatchObject({ 'filter[reading_time]': { max: '10' } });
+    });
+
+    it('opens a filter from its chip, and applies what it chooses at once', async () => {
+        const filtered = { query: { ...query, filters: { stage: ['pitch'] } } };
+        renderTable(undefined, { filters: [stage, featured] } as Partial<Resource['table']>, filtered);
+        fireEvent.click(await screen.findByRole('combobox', { name: 'Stage: Pitch' }));
+        fireEvent.click(await screen.findByRole('option', { name: 'Ready' }));
+        expect(vi.mocked(router.get).mock.lastCall?.[1]).toMatchObject({ 'filter[stage]': ['pitch', 'ready'] });
+    });
+
+    it('adds a filter at the end of the chips, which opens by itself', async () => {
+        const filters = [stage, featured, toggle('mine', 'Mine')];
+        const filtered = { query: { ...query, filters: { stage: ['pitch'] } } };
+        renderTable(undefined, { filters } as Partial<Resource['table']>, filtered);
+        const add = async (name: string) => {
+            fireEvent.click(await screen.findByRole('button', { name: t('table.filters.add') }));
+            fireEvent.click(await screen.findByRole('menuitem', { name }));
+        };
+        await add('Featured');
+        fireEvent.click(await screen.findByRole('option', { name: 'Yes' }));
+        expect(vi.mocked(router.get).mock.lastCall?.[1]).toMatchObject({ 'filter[featured]': '1' });
+        await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Featured' })).toBeNull());
+        await add('Mine');
+        expect(vi.mocked(router.get).mock.lastCall?.[1]).toMatchObject({ 'filter[mine]': '1' });
+    });
+
+    it('sends what a chip’s popover still waits for as it closes', async () => {
+        const text = { component: 'TextInput', name: 'min', label: 'From' };
+        const reading = {
+            component: 'QueryFilter',
+            name: 'reading',
+            label: 'Reading time',
+            form: { components: [text] },
+        };
+        const filtered = { query: { ...query, filters: { reading: { min: '5' } } } };
+        renderTable(undefined, { filters: [reading] } as unknown as Partial<Resource['table']>, filtered);
+        const chip = await screen.findByRole('button', { name: 'Reading time' });
+        fireEvent.click(chip);
+        fireEvent.input(await screen.findByLabelText('From'), { target: { value: '7' } });
+        fireEvent.click(chip);
+        await waitFor(() =>
+            expect(vi.mocked(router.get).mock.lastCall?.[1]).toMatchObject({ 'filter[reading]': { min: '7' } }),
+        );
     });
 
     it('shows no pagination under an empty first page', () => {
