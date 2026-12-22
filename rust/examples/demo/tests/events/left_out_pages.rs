@@ -50,10 +50,7 @@ impl halogen::ResourceHooks for RoomResource {
     }
 
     fn table(table: Table<Venue>) -> Table<Venue> {
-        table.columns((
-            TextColumn::new(Venue::name),
-            TextInputColumn::new(Venue::city).required(),
-        ))
+        table.columns((TextColumn::new(Venue::name), TextInputColumn::new(Venue::city)))
     }
 }
 

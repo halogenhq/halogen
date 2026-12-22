@@ -294,7 +294,7 @@ impl<U: PanelUser> AnyPanel<U> {
             slug: resource.identity().slug().to_owned(),
             model: development.model_name(),
             label: resource.navigation().navigation_label(),
-            pages: pages(resource, development),
+            pages: pages(resource),
             parent: self
                 .parent_of(resource)
                 .map(|parent| parent.identity().slug().to_owned()),
@@ -322,7 +322,7 @@ impl<U: PanelUser> AnyPanel<U> {
         self.enter();
         let id = self.id.id;
         let (resource, development) = self.developed(slug)?;
-        let pages = pages(resource, development);
+        let pages = pages(resource);
         if !pages.contains(&page) {
             let pages: Vec<_> = pages.into_iter().map(ResourcePageName::as_str).collect();
             return Err(Failure::Refused(format!(
@@ -401,7 +401,7 @@ impl<U: PanelUser> AnyPanel<U> {
     }
 }
 
-fn pages<U>(resource: &dyn Resource<U>, development: &dyn ResourceDevelopment<U>) -> Vec<ResourcePageName> {
+fn pages<U>(resource: &dyn Resource<U>) -> Vec<ResourcePageName> {
     let is_simple = resource.identity().is_simple();
     let pages = [
         (ResourcePageName::Index, resource.identity().has_pages()),

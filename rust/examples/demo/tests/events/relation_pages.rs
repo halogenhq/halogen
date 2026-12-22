@@ -33,6 +33,10 @@ impl halogen::RelationManagerHooks for SlotsRelationManager {
         owner.kind != MeetupKind::Social
     }
 
+    fn form(form: Form<AgendaItem>) -> Form<AgendaItem> {
+        form.components((TextInput::new(AgendaItem::title).required(),))
+    }
+
     fn table(table: Table<AgendaItem>) -> Table<AgendaItem> {
         table.columns((TextColumn::new(AgendaItem::title),))
     }

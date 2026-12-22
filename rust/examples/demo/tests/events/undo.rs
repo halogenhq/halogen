@@ -78,6 +78,10 @@ struct Lengthen;
 impl Action<LeafletResource> for Lengthen {
     type Input = ();
 
+    fn definition(definition: ActionDefinition<Meetup, ()>) -> ActionDefinition<Meetup, ()> {
+        definition
+    }
+
     async fn authorize(_user: &User, _meetup: &Meetup) -> laravel::Result<Access> {
         Ok(Access::allow())
     }
