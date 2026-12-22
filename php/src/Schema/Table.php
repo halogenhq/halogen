@@ -73,7 +73,6 @@ final readonly class Table extends WireObject
         public bool|Absent $lazyLoaded = Absent::Property,
         public Live|Absent $live = Absent::Property,
         public FormLocales|Absent $locales = Absent::Property,
-        public bool|Absent $openRecordUrlInNewTab = Absent::Property,
         public int|Absent $pollingInterval = Absent::Property,
         public bool|Absent $pollingToggle = Absent::Property,
         public bool|Absent $readOnly = Absent::Property,

@@ -21,7 +21,6 @@ final readonly class Repeater extends WireObject implements BuiltinComponent
         public FieldBase $fieldBase,
         public array $children,
         public Map $columns,
-        public Alignment|Absent $addActionAlignment = Absent::Property,
         public string|Absent $addActionLabel = Absent::Property,
         public bool|Absent $addBetween = Absent::Property,
         public bool|Absent $cloneable = Absent::Property,
@@ -41,7 +40,6 @@ final readonly class Repeater extends WireObject implements BuiltinComponent
         public array|Absent $table = Absent::Property,
         public bool|Absent $withoutAdding = Absent::Property,
         public bool|Absent $withoutDeleting = Absent::Property,
-        public bool|Absent $withoutItemLabelTruncation = Absent::Property,
         public bool|Absent $withoutReordering = Absent::Property,
     ) {}
 }

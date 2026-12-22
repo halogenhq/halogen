@@ -13,7 +13,6 @@ final readonly class ActionGroup extends WireObject implements ActionItem
         public bool|Absent $buttonGroup = Absent::Property,
         public Color|CustomColor|Absent $color = Absent::Property,
         public DropdownPlacement|Absent $dropdownPlacement = Absent::Property,
-        public Width|Absent $dropdownWidth = Absent::Property,
         public CustomIcon|Icon|Absent $icon = Absent::Property,
         public IconPosition|Absent $iconPosition = Absent::Property,
         public string|Absent $label = Absent::Property,
