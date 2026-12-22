@@ -73,6 +73,10 @@
     & [data-slot='select-trigger'] {
         @apply min-w-full;
     }
+    /* A toggle or a checkbox sits on the middle of the inputs beside it. */
+    & [data-slot='field'][data-orientation='horizontal'] {
+        @apply min-h-control items-center;
+    }
 }
 
 /*

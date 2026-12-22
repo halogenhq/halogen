@@ -193,6 +193,13 @@ describe('EntryView', () => {
         expect(await screen.findByRole('img', { name: 'Graduation cap' })).toBeTruthy();
     });
 
+    it('shows the placeholder for each blank item of a list of icons', async () => {
+        const icons = { component: 'IconEntry', name: 'icons', label: 'Icons', placeholder: 'No icon' } as const;
+        render(<EntryView component={icons} value={['graduation-cap', null]} />);
+        expect(await screen.findByRole('img', { name: 'Graduation cap' })).toBeTruthy();
+        expect(screen.getByText('No icon')).toBeTruthy();
+    });
+
     it('shows a map as a table of keys and values', () => {
         render(
             <EntryView

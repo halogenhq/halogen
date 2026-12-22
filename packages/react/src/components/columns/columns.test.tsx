@@ -74,6 +74,8 @@ describe('TextColumnCell', () => {
     it('lists items, the first ones when limited', () => {
         expect(text({}, ['rust', 'react'])).toBe('rust, react');
         cleanup();
+        expect(text({ limitList: 2, wrap: true }, ['rust', 'react', 'laravel'])).toBe('rust, react and 1 more');
+        cleanup();
         expect(text({ list: true, limitList: 1 }, ['rust', 'react', 'laravel'])).toBe('rustand 2 more');
     });
 
@@ -413,13 +415,13 @@ describe('IconColumnCell', () => {
         expect(screen.queryByRole('img'), 'the mapping has no icon for it').toBeNull();
     });
 
-    it('draws false as a gray cross, and true as a success check, unless the column names their colors', () => {
-        const color = (column: Partial<IconColumn>, value: boolean) => {
     it('shows a dash for a value that names no icon', async () => {
         render(<IconColumnCell column={base} value="no-such-icon" record={{}} />);
         expect(await screen.findByText('—')).toBeTruthy();
     });
 
+    it('draws false as a gray cross, and true as a success check, unless the column names their colors', () => {
+        const color = (column: Partial<IconColumn>, value: boolean) => {
             render(<IconColumnCell column={{ ...base, boolean: true, ...column }} value={value} record={{}} />);
             const classes = [...screen.getByRole('img').classList];
             cleanup();
@@ -499,6 +501,11 @@ describe('TextInputColumnCell', () => {
         fireEvent.change(input, { target: { value: '9' } });
         fireEvent.keyDown(input, { key: 'Escape' });
         expect(input.value).toBe('5');
+    });
+
+    it('fills a column that sets a width', () => {
+        const { container } = render(<TextInputColumnCell column={base} value="a" record={{}} write={vi.fn()} />);
+        expect(container.firstElementChild!.classList).toContain('group-[:not([data-fluid])]/cell:w-full');
     });
 });
 
