@@ -750,7 +750,7 @@ fn run_on_keys<'a>(
             for record in records.iter(slug) {
                 let key = source.record().route_key_of(&record)?;
                 if !together {
-                    queued::record_started(&key);
+                    queued::record_started(&key).await;
                 }
                 let title = match title_of(engine, &record) {
                     Ok(title) => title,
@@ -758,7 +758,7 @@ fn run_on_keys<'a>(
                     Err(error) => {
                         laravel::report(error);
                         outcome.set(&key, None, RecordOutcome::Failed(None));
-                        queued::record_ended(&outcome, &key).await;
+                        queued::record_ended(&outcome, &key);
                         continue;
                     }
                 };
@@ -780,13 +780,14 @@ fn run_on_keys<'a>(
                     Ok(Attempt::Ran(ran)) => outcome.record(&key, title, ran),
                 }
                 if !together {
-                    queued::record_ended(&outcome, &key).await;
+                    queued::record_ended(&outcome, &key);
                 }
             }
         }
         if allowed.is_empty() {
             return Ok(outcome);
         }
+        queued::records_started();
         if run.is_all_records() {
             run_all(running, run, &allowed, database_transactions, &mut outcome).await;
             queued::records_ended(&outcome).await;

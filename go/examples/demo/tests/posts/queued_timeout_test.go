@@ -153,6 +153,9 @@ func TestAKilledRunTellsWhichPostsItPublished(t *testing.T) {
 		options.Packages = append(options.Packages, publishing(publishUntilKilled{}))
 	}))
 	ctx := client.Context()
+	if _, err := model.Query[models.Post]().WhereIn("id", []int64{5, 6, 7}).Update(ctx, db.Values{"published": false}); err != nil {
+		t.Fatal(err)
+	}
 	queue := queuetest.New(client)
 	notifications := notificationtest.New(client)
 	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
@@ -168,6 +171,9 @@ func TestAKilledRunTellsWhichPostsItPublished(t *testing.T) {
 	halogentest.RunBatchFinally(t, ctx, batch, false)
 	client.Attempt(halogentest.QueuedRunFinish(t, queue, "posts")).AssertSucceeded()
 
+	if !client.Find[models.Post](5).Published || client.Find[models.Post](6).Published || client.Find[models.Post](7).Published {
+		t.Errorf("the run published %t, %t and %t", client.Find[models.Post](5).Published, client.Find[models.Post](6).Published, client.Find[models.Post](7).Published)
+	}
 	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, tests.Staff(t, ctx, models.RoleEditor), func(n schema.Notification) bool {
 		return n.Title == "Publish: done for 1, skipped 2." && n.Body != nil && *n.Body == "1 failed: out of time. 1 not attempted: out of time."
 	})
@@ -181,10 +187,10 @@ func (publishUntilKilled) Definition(d *action.Definition[models.Post, struct{}]
 
 func (publishUntilKilled) Authorize(context.Context, *models.User, *models.Post) error { return nil }
 
-func (publishUntilKilled) Handle(_ context.Context, post *models.Post, _ *models.User, _ struct{}) error {
+func (publishUntilKilled) Handle(ctx context.Context, post *models.Post, _ *models.User, _ struct{}) error {
 	if post.ID == 6 {
 		runtime.Goexit()
 	}
 
-	return nil
+	return model.Update(ctx, post, db.Values{"published": true})
 }

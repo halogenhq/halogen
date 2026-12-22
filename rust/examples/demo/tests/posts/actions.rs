@@ -1311,7 +1311,7 @@ async fn a_queued_run_whose_worker_died_reports_the_records_that_it_wrote(app: A
             && notification
                 .body
                 .as_deref()
-                .is_some_and(|body| body.contains("2 not attempted"))
+                .is_some_and(|body| body.contains("1 failed: out of time.") && body.contains("1 not attempted"))
     });
     Ok(())
 }

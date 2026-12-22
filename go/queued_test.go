@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -183,6 +185,37 @@ func TestAQueuedRunKeepsWhatProductionTellsOfItsError(t *testing.T) {
 			if outcomes.Toast == nil || outcomes.Toast.Title != test.want {
 				t.Errorf("%s, with APP_DEBUG=%s: the run's notification is %+v, not %q", name, debug, outcomes.Toast, test.want)
 			}
+		}
+	}
+}
+
+func TestABulkRunOutOfTimeBeforeItsFirstRecordAttemptedNone(t *testing.T) {
+	translator, err := messages.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &panel{}
+	p.languages.translator = translator
+	ctx := laraveltest.New(t, laravel.Options{}).Context()
+	failed, left := schema.OutcomeFailed, schema.OutcomeNotAttempted
+	for _, c := range []struct {
+		name     string
+		kind     queuedKind
+		kept     queuedOutcomes
+		together bool
+		want     []schema.Outcome
+	}{
+		{"a run that began no record", queuedBulk, queuedOutcomes{}, false, []schema.Outcome{left, left}},
+		{"a run on its second record", queuedBulk, queuedOutcomes{Records: []schema.RecordOutcome{{Key: "1", Outcome: schema.OutcomeSucceeded}}, Running: "2"}, false, []schema.Outcome{schema.OutcomeSucceeded, failed}},
+		{"an atomic run", queuedBulk, queuedOutcomes{}, true, []schema.Outcome{failed, failed}},
+	} {
+		run := &queuedRun{Kind: c.kind, Keys: []string{"1", "2"}}
+		var got []schema.Outcome
+		for _, record := range run.outOfTime(ctx, p, c.kept, c.together).Records {
+			got = append(got, record.Outcome)
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s reports %v, not %v", c.name, got, c.want)
 		}
 	}
 }

@@ -129,6 +129,8 @@ type queuedOutcomes struct {
 	Running string `json:"running,omitzero"`
 	// settled is whether Records tell what the job wrote, though it ran out of time.
 	settled bool
+	// together is whether the job began to write its records in one transaction.
+	together bool
 }
 
 // isTimedOut reports whether the worker stopped the job of ctx at its timeout.
@@ -368,8 +370,10 @@ func (run *queuedRun) runChunk(ctx context.Context, chunk int, user auth.Authent
 	defer tell()
 	storing := req.WithContext(context.WithoutCancel(req))
 	// A killed worker leaves what its records came to so far.
+	var kept queuedOutcomes
 	keep := func(ended []schema.RecordOutcome, running string) {
-		if err := cache.Put(storing, run.outcomeKey(chunk), queuedOutcomes{Records: ended, Running: running}, queuedRunLifetime); err != nil {
+		kept = queuedOutcomes{Records: slices.Clone(ended), Running: running}
+		if err := cache.Put(storing, run.outcomeKey(chunk), kept, queuedRunLifetime); err != nil {
 			req.Report(err)
 		}
 	}
@@ -377,7 +381,7 @@ func (run *queuedRun) runChunk(ctx context.Context, chunk int, user auth.Authent
 	switch {
 	case isTimedOut(ctx):
 		if err != nil || !outcomes.settled {
-			outcomes = run.outOfTime(req, pg.panel)
+			outcomes = run.outOfTime(req, pg.panel, kept, outcomes.together)
 		}
 		req, err = storing, context.Cause(ctx)
 	case err != nil:
@@ -391,12 +395,20 @@ func (run *queuedRun) runChunk(ctx context.Context, chunk int, user auth.Authent
 	return err
 }
 
-// The job's run holds its chunk's keys alone, which failed, and a toast says that a run on no record or on one
-// didn't finish.
-func (run *queuedRun) outOfTime(ctx context.Context, p *panel) queuedOutcomes {
-	outcomes := queuedOutcomes{Records: []schema.RecordOutcome{}}
-	for _, key := range run.Keys {
-		outcomes.Records = append(outcomes.Records, p.outOfTime(ctx, key))
+// The job's run holds its chunk's keys alone. Those that ended keep their outcome, and the record that was running
+// failed, or all of them in the transaction of a run that writes them together. A toast says that a run on no record or
+// on one didn't finish.
+func (run *queuedRun) outOfTime(ctx context.Context, p *panel, kept queuedOutcomes, together bool) queuedOutcomes {
+	outcomes := queuedOutcomes{Records: slices.Clip(kept.Records)}
+	for _, key := range run.Keys[min(len(kept.Records), len(run.Keys)):] {
+		outcome := p.outOfTime(ctx, key)
+		if run.Kind == queuedBulk && !together && key != kept.Running {
+			outcome.Outcome = schema.OutcomeNotAttempted
+		}
+		outcomes.Records = append(outcomes.Records, outcome)
+	}
+	if outcomes.Records == nil {
+		outcomes.Records = []schema.RecordOutcome{}
 	}
 	if run.Kind != queuedBulk {
 		outcomes.Toast = &NewNotification(p.trans(ctx, "actions.queued.not_finished", map[string]string{"label": run.Label})).
@@ -490,18 +502,18 @@ func (pg *resourcePages) runQueued(r *web.Request, queued *queuedRun, keep func(
 	if run, err = pg.prepare(r, run); err != nil {
 		return queuedOutcomes{}, err
 	}
-	ran, err := pg.run(r, run.onKeys(queued.Keys))
-	if err != nil {
-		return queuedOutcomes{}, err
-	}
-
 	// An atomic run and a collection's write every record or none.
 	together := run.action.Atomic || run.action.HandleCollection != nil
+	ran, err := pg.run(r, run.onKeys(queued.Keys))
+	if err != nil {
+		return queuedOutcomes{together: together}, err
+	}
+
 	settled := !together || slices.ContainsFunc(ran.outcomes, func(outcome schema.RecordOutcome) bool {
 		return outcome.Outcome == schema.OutcomeSucceeded
 	})
 
-	return queuedOutcomes{Records: ran.outcomes, Toast: pg.queuedToast(r, ran.result), settled: settled}, nil
+	return queuedOutcomes{Records: ran.outcomes, Toast: pg.queuedToast(r, ran.result), settled: settled, together: together}, nil
 }
 
 func (pg *resourcePages) runQueuedRecord(r *web.Request, run actionRun, key string) (queuedOutcomes, error) {
