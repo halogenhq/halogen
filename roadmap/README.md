@@ -1,6 +1,6 @@
 # Halogen roadmap
 
-Halogen for Laravel Rust and Laravel Go is out, at 0.5.1, with eight official plugins in both languages. The panel's planned features are built. What is left is keeping up with Laravel, adding Laravel PHP, and getting Halogen used and trusted by people who didn't write it.
+Halogen for Laravel Rust and Laravel Go is out, at 0.6.0, with eight official plugins in both languages. The panel's planned features are built. What is left is keeping up with Laravel, adding Laravel PHP, and getting Halogen used and trusted by people who didn't write it.
 
 | Page | Contents |
 |---|---|
@@ -14,24 +14,16 @@ Halogen for Laravel Rust and Laravel Go is out, at 0.5.1, with eight official pl
 
 | Step | What | Starts |
 |---|---|---|
-| 1 | [Halogen 0.6.0](#1-halogen-060-on-laravel-05), on Laravel 0.5 | in progress |
-| 2 | [Halogen for Laravel PHP](#2-halogen-for-laravel-php) | once 0.6.0 is out |
+| 1 | [The plugins](#1-the-plugins-on-halogen-06) on Halogen 0.6 | in progress |
+| 2 | [Halogen for Laravel PHP](#2-halogen-for-laravel-php) | in progress |
 | 3 | [Halogen 0.7.0](#3-halogen-070-on-laravel-10), on Laravel 1.0 | the day Laravel tags it |
 | 4 | [Halogen 1.0](#4-halogen-10) | after a release candidate that others have used |
 
 Two lanes run beside every step: [the first hour and trust](#the-first-hour-and-trust), and [bugs and features](#bugs-and-features). Step 3 interrupts step 2, because a Rust application on Laravel 1.0 can't use a Halogen built for 0.5.
 
-### 1. Halogen 0.6.0, on Laravel 0.5
+### 1. The plugins on Halogen 0.6
 
-Laravel 0.5.0 shipped on 2026-12-22 in both languages. 0.6.0 waits only for the work below, and then for the maintainer's word.
-
-| Task | What | Size |
-|---|---|---|
-| P35 T35.12 to T35.15 | An application's texts in Laravel's `lang` files in place of typed catalogs, and the setters that go (#1042) | in review |
-| [P82](phases/p82-laravel-0-5-and-1-0.md) T82.3 | Go's previous and next record on MySQL and MariaDB | S |
-| P82 T82.5, T82.6 | Halogen's own mails in the reader's language, and no `Locale` of our own on Go's queue | S |
-| P36 T36.10, T36.11 | One green full round, and the security review of what is left | M |
-| P82 T82.7, T82.8 | The upgrade guide as one account, the release, and the eight plugins after it | M |
+Halogen 0.6.0 shipped on 2026-12-23, on Laravel 0.5. What is left of [P82](phases/p82-laravel-0-5-and-1-0.md) T82.8 is a 0.2.0 of each official plugin. Backup waits for [spatie/laravel-backup-go#8](https://github.com/spatie/laravel-backup-go/pull/8).
 
 API resources, MCP and `RequirePassword` aren't in Laravel 0.5. Halogen keeps its own until a release has them.
 
@@ -91,7 +83,7 @@ Taylor Otwell is [targeting January 4](https://x.com/taylorotwell/status/2130756
 | 0.4.1 | 0.4 | Security fixes | 2026-12-17 |
 | 0.5.0 | 0.4 | Laravel Go's first release, the assistant and the plugins | 2026-12-21 |
 | 0.5.1 | 0.4 | Security fixes, with six advisories | 2026-12-22 |
-| 0.6.0 | 0.5 | Step 1 | |
+| 0.6.0 | 0.5 | Boards, calendars and more, on Laravel's language files | 2026-12-23 |
 | 0.7.0 | 1.0 | Step 3 | |
 | 1.0.0 | 1.x | Step 4 | |
 

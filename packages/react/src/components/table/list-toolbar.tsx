@@ -191,18 +191,21 @@ export function ListToolbar({
     return (
         <>
             {embedded?.actions && <div className="@xl/list:hidden">{embedded.actions}</div>}
-            {/* The selection bar takes the row's place at the row's own height, so nothing under it moves. On a phone it
-                sticks under the top bar, since picking more records scrolls the list a long way from it. */}
+            {/* The selection bar takes the row's place at the row's own height, so nothing under it moves. It sticks
+                under the top bar, since picking more records scrolls the list a long way from it, but in a dialog, whose
+                rows scroll under its own heading. */}
             <WithSnapshot source={selection} select={({ keys, allMatching }) => allMatching || keys.size > 0}>
                 {(selected) => {
                     const selecting = !!bulkBar && selected;
                     return (
                         <div
+                            data-list-selection={selecting && !embedded?.choosing ? '' : undefined}
                             className={cn(
                                 'flex min-h-control min-w-0 items-center gap-2',
                                 !showsControls && !selecting && 'hidden',
                                 selecting &&
-                                    'max-sm:sticky max-sm:top-(--sticky-offset) max-sm:z-sticky max-sm:-my-2 max-sm:bg-background max-sm:py-2',
+                                    !embedded?.choosing &&
+                                    'sticky top-(--sticky-offset) z-sticky -my-2 bg-background py-2',
                             )}
                         >
                             {!selecting && <RenderHook hook="tableToolbarStart" />}

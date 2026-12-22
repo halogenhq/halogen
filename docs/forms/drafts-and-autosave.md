@@ -33,7 +33,7 @@ The rest is encrypted in the browser's history. If you call :rust[`without_histo
 
 ## Warning before leaving a form
 
-If someone opens another page while their form has changes, the panel asks “Leave this page? Your changes aren't saved.” It also asks when they reload the page, close the tab or close a [modal](../actions/modals.md) with a form.
+If someone opens another page while their form has changes, the panel asks “Discard your changes?”. It also asks when they close a [modal](../actions/modals.md) with a form. When they reload the page or close the tab, the browser asks in its own words.
 
 Drafts already keep what people typed on create and edit pages. If the question gets in the way of your team, turn it off using :rust[`without_unsaved_changes_alerts`]:go[`WithoutUnsavedChangesAlerts`] on the panel:
 

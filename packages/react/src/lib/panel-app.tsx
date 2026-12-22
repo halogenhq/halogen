@@ -1,5 +1,6 @@
 import { hasToasts, subscribeToToasts, visitOptions } from '@halogenhq/core';
 import { useSyncExternalStore, type ComponentType, type ReactElement } from 'react';
+import { LeavePrompt } from '@/components/leave-prompt';
 import { Suspense } from '@/components/suspense';
 import { lazyExport, loadParts } from '@/lib/lazy';
 import { isHalogenPage, pages } from '@/lib/pages';
@@ -61,6 +62,7 @@ export const appOptions = {
         <>
             {app}
             <Toasts />
+            <LeavePrompt />
         </>
     ),
 };

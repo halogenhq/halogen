@@ -78,4 +78,17 @@ describe("a field's label and helper text", () => {
         const count = screen.getByText('16 / 10');
         expect(count.className).toContain('text-danger-text');
     });
+
+    it("ends the helper text's row with the character count", () => {
+        const component = {
+            ...base,
+            maxLength: 10,
+            helperText: 'Shown in search results.',
+            belowContent: [{ type: 'characterCount' as const }],
+        };
+        controlled('Rust', (props) => <TextInputField component={component} {...props} />);
+        const helper = screen.getByText('Shown in search results.');
+        expect(helper.nextElementSibling!.textContent).toBe('4 / 10');
+        expect(screen.getAllByText('4 / 10')).toHaveLength(1);
+    });
 });

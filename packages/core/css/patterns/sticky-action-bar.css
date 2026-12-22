@@ -1,21 +1,18 @@
 /*
  * The sticky action bar: a form's actions, held at the bottom of the window while the form scrolls, above the safe
  * area. At rest it is the form's last row, which starts where the form's cards do. While the window holds it, which
- * core's `watchStuck` marks with `data-stuck` since not every engine has scroll-state queries, it takes the chrome's
- * tone under a hairline, from one side of its frame to the other. While one is on the page, the document scrolls a
+ * core's `watchStuck` marks with `data-stuck` since not every engine has scroll-state queries, it takes the page's
+ * colour under a hairline, from one side of its frame to the other. While one is on the page, the document scrolls a
  * focused control clear of it (`--sticky-offset-bottom`, which `tokens.css` reads), and toasts rise above it by
- * `--toast-offset-bottom`, so that neither the focus nor a toast hides under the form's actions. Its tone mixes the
- * page's colour in Oklab, where every engine keeps a near-grey's hue: a polar space's mix with `transparent` loses it
- * in Chromium.
+ * `--toast-offset-bottom`, so that neither the focus nor a toast hides under the form's actions.
  */
 
 @utility sticky-action-bar {
-    --sticky-action-bar-tone: color-mix(in oklab, var(--background) 92%, transparent);
     @apply sticky bottom-0 z-sticky flex flex-wrap items-center justify-end gap-2;
     padding-block: --spacing(3) calc(--spacing(3) + env(safe-area-inset-bottom));
 
     &[data-stuck]::before {
-        @apply absolute inset-y-0 -z-1 border-t border-t-border bg-(--sticky-action-bar-tone) backdrop-blur-sm;
+        @apply absolute inset-y-0 -z-1 border-t border-t-border bg-background;
         content: '';
         inset-inline: calc(var(--sticky-action-bar-bleed-start, var(--page-padding)) * -1)
             calc(var(--sticky-action-bar-bleed-end, var(--page-padding)) * -1);

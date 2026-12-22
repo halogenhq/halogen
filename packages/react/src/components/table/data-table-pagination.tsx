@@ -1,4 +1,4 @@
-import type { Paginator, PaginatorLink, Records, Table } from '@halogenhq/core';
+import type { Paginator, PaginatorLink, Records, Resource } from '@halogenhq/core';
 import {
     cappedTotal,
     extremePages,
@@ -20,15 +20,7 @@ import { controlSurface, fieldSurface } from '@/components/fields/control-state'
 
 type Props = {
     records: Records;
-    table: Pick<
-        Table,
-        | 'paginationPageOptions'
-        | 'allPaginationPageOption'
-        | 'maxSelectableRecords'
-        | 'withoutPagination'
-        | 'extremePaginationLinks'
-        | 'countLimit'
-    >;
+    resource: Pick<Resource, 'modelLabel' | 'pluralModelLabel' | 'table'>;
     // The search engine found more records than the list reads, so its total is approximate.
     searchCapped?: boolean;
     // The landmark's name, unique on the page, as a table that another page embeds needs.
@@ -39,7 +31,8 @@ type Props = {
 // The pager is a band of its own at the density's small control height. Its buttons keep its muted text, as its page
 // links do, so that the current page alone reads in the foreground. A page turned brings the table's top into view and
 // the focus to its caption, so that a long page doesn't open at its bottom.
-export function DataTablePagination({ records, table, searchCapped = false, label, onChange }: Props) {
+export function DataTablePagination({ records, resource, searchCapped = false, label, onChange }: Props) {
+    const { table } = resource;
     const t = useTranslator();
     const items = table.paginationPageOptions.map((size) => ({
         value: String(size),
@@ -92,7 +85,9 @@ export function DataTablePagination({ records, table, searchCapped = false, labe
     return (
         <div ref={root} className="@container">
             <div className="flex min-w-0 items-center gap-2 text-sm whitespace-nowrap text-muted-foreground">
-                <span className="hidden min-w-0 truncate @xl:block">{paginationSummary(records, t, capped)}</span>
+                <span className="hidden min-w-0 truncate @xl:block">
+                    {paginationSummary(records, resource, t, capped)}
+                </span>
                 <div className="ms-auto flex items-center gap-2">
                     {!table.withoutPagination && items.length > 1 && (
                         <div className="hidden items-center gap-2 @lg:flex">

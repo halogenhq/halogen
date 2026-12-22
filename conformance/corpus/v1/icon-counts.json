@@ -151,7 +151,7 @@
             }
         },
         {
-            "name": "a group's row that counts its posts by the icon of their status, under its label",
+            "name": "a group that counts its posts by the icon of their status, under its label",
             "resource": {
                 "v": 1,
                 "slug": "posts",
@@ -281,8 +281,7 @@
             ],
             "expect": [
                 {
-                    "role": "rowheader",
-                    "name": "Published"
+                    "text": "Published"
                 },
                 {
                     "text": "Posts"

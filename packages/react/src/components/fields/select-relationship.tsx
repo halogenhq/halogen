@@ -52,7 +52,6 @@ export function RelationshipSingle({
         value === null ? [] : [{ value, label: label ?? value }],
     );
     const related = useRelatedSearch(search, known);
-    const t = useTranslator();
     const announcement = useListAnnouncement();
     const isDisabled = (key: string) => choice.disabledOptions.includes(key);
     const forms = useOptionForms(search.optionForm, (option) => {
@@ -90,7 +89,7 @@ export function RelationshipSingle({
             >
                 <SearchInput
                     choice={choice}
-                    placeholder={choice.placeholder ?? t('forms.fields.select.search')}
+                    placeholder={choice.placeholder}
                     actions={
                         <>
                             {value !== null && forms.editButton(value)}
@@ -124,7 +123,6 @@ export function RelationshipMultiple({
     // The chosen records keep their labels while the options show the results of another search.
     const [known, setKnown] = useState(labels);
     const related = useRelatedSearch(search, []);
-    const t = useTranslator();
     const announcement = useListAnnouncement();
     const anchor = useComboboxAnchor();
     const isDisabled = (key: string) => choice.disabledOptions.includes(key);
@@ -171,7 +169,7 @@ export function RelationshipMultiple({
                     choice={choice}
                     anchor={anchor}
                     label={label}
-                    placeholder={choice.placeholder ?? t('forms.fields.select.search')}
+                    placeholder={choice.placeholder}
                     actions={table.button}
                 />
                 <Options

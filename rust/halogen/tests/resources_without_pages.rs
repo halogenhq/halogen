@@ -265,7 +265,7 @@ async fn the_api_s_document_names_no_version_of_a_resource_that_checks_none(app:
     );
     assert_eq!(
         names("/stock-counts/{key}", "patch"),
-        ["key", "200", "204", "401", "403", "404", "422", "429"]
+        ["key", "200", "204", "401", "403", "404", "409", "422", "429"]
     );
     assert!(!has_tag("/stock-counts/{key}"));
     assert_eq!(

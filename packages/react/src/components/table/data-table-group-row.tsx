@@ -3,6 +3,7 @@ import { disclosureToggle } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import { TableCell, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/cn';
+import type { ReactNode } from 'react';
 
 type GroupProps = {
     title: string;
@@ -34,20 +35,34 @@ function GroupTitle({ title, collapsible, collapsed, onToggle }: GroupProps) {
     );
 }
 
-export function DataTableGroupRow({ columns, ...group }: GroupProps & { columns: number }) {
+type HeadingProps = GroupProps & {
+    // At the heading's end, for a group that sums up a single column.
+    summary?: ReactNode;
+};
+
+export function DataTableGroupRow({ columns, summary, ...group }: HeadingProps & { columns: number }) {
     return (
         <TableRow data-group-row="" className="bg-inset hover:bg-inset">
             <TableCell colSpan={columns} className="py-1">
-                <GroupTitle {...group} />
+                <div className="sticky start-2 flex w-fit max-w-full min-w-0 items-center gap-3">
+                    <GroupTitle {...group} />
+                    {summary}
+                </div>
             </TableCell>
         </TableRow>
     );
 }
 
-export function DataTableGroupHeading(group: GroupProps) {
+export function DataTableGroupHeading({ summary, ...group }: HeadingProps) {
     return (
-        <h3 data-group-row="" className="flex min-h-control items-center rounded-md bg-inset px-3 text-sm">
-            <GroupTitle {...group} />
-        </h3>
+        <div
+            data-group-row=""
+            className="flex min-h-control flex-wrap items-center gap-x-3 rounded-md bg-inset px-3 text-sm"
+        >
+            <h3 className="min-w-0">
+                <GroupTitle {...group} />
+            </h3>
+            {summary}
+        </div>
     );
 }

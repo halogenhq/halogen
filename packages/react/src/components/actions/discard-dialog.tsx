@@ -14,7 +14,7 @@ import { useTranslator } from '@/lib/i18n';
 
 type Props = { open: boolean; onKeep: () => void; onDiscard: () => void };
 
-// Asks before a modal closes with the changes of its form.
+// Asks before a modal closes, or a visit leaves the page, with the changes of a form.
 export function DiscardDialog({ open, onKeep, onDiscard }: Props) {
     const t = useTranslator();
     return (

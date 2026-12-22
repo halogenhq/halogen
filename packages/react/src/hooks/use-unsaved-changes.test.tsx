@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { followSession, type Panel } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
-import { cleanup, renderHook } from '@testing-library/react';
+import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LeavePrompt } from '@/components/leave-prompt';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import { PanelProvider } from '@/lib/panel-context';
 import { english } from '@/test/catalog';
 
 vi.mock('@inertiajs/react', async (original) => ({
@@ -49,42 +51,50 @@ function leave(visit: object = {}) {
 const closeTab = () => window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
 
 describe('useUnsavedChanges', () => {
-    it('asks before a visit elsewhere and before the tab closes, once the form has changed', () => {
-        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-        const { rerender } = renderHook((isDirty: boolean) => useUnsavedChanges(isDirty), { initialProps: false });
+    it('asks before a visit elsewhere and before the tab closes, once the form has changed', async () => {
+        render(<LeavePrompt />);
+        const { rerender } = renderHook((isDirty: boolean) => useUnsavedChanges(isDirty), {
+            initialProps: false,
+            wrapper: PanelProvider,
+        });
         expect([leave(), closeTab()]).toEqual([true, true]);
 
         rerender(true);
-        expect([leave(), closeTab()]).toEqual([false, false]);
-        expect(confirm).toHaveBeenCalledExactlyOnceWith("Leave this page? Your changes aren't saved.");
         expect([leave({ method: 'patch' }), leave({ prefetch: true }), leave({ only: ['can'] })]).toEqual([
             true,
             true,
             true,
         ]);
-
-        confirm.mockReturnValue(true);
-        expect(leave()).toBe(true);
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        expect([leave(), closeTab()]).toEqual([false, false]);
+        const dialog = await screen.findByRole('alertdialog', { name: 'Discard your changes?' });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
+        await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+        expect(router.visit).not.toHaveBeenCalled();
     });
 
-    it("asks once for a visit that leaves two changed forms, a page's and its modal's", () => {
-        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
-        renderHook(() => useUnsavedChanges(true));
-        renderHook(() => useUnsavedChanges(true));
-        expect(leave()).toBe(true);
-        expect(confirm).toHaveBeenCalledOnce();
-
-        confirm.mockReturnValue(false);
-        expect(leave()).toBe(false);
-        expect(confirm).toHaveBeenCalledTimes(2);
+    it("asks once for two changed forms, a page's and its modal's, and goes on with the same visit", async () => {
+        const passed: boolean[] = [];
+        vi.mocked(router.visit).mockImplementation((url, options) => void passed.push(leave({ url, ...options })));
+        render(<LeavePrompt />);
+        renderHook(() => useUnsavedChanges(true), { wrapper: PanelProvider });
+        renderHook(() => useUnsavedChanges(true), { wrapper: PanelProvider });
+        const url = new URL('/admin/comments', location.href);
+        expect(leave({ id: 'visit-1', url, preserveScroll: true })).toBe(false);
+        fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+        expect(router.visit).toHaveBeenCalledExactlyOnceWith(
+            url,
+            expect.objectContaining({ method: 'get', preserveScroll: true }),
+        );
+        expect(vi.mocked(router.visit).mock.lastCall![1]).not.toHaveProperty('id');
+        expect(passed).toEqual([true]);
+        expect(leave(), 'the next visit asks again').toBe(false);
     });
 
     it('asks nothing on a panel without the alerts', () => {
         mockPanel({ withoutUnsavedChangesAlerts: true });
-        const confirm = vi.spyOn(window, 'confirm');
         renderHook(() => useUnsavedChanges(true));
         expect([leave(), closeTab()]).toEqual([true, true]);
-        expect(confirm).not.toHaveBeenCalled();
     });
 
     it('keeps the page of an ended session while the form holds unsaved values', () => {
