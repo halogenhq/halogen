@@ -309,7 +309,7 @@ Reserve `Panel::assistant` for the host. Register the conversation models with `
 | Files in `assistant/`                      | Responsibilities                                                                     |
 | ------------------------------------------ | ------------------------------------------------------------------------------------ |
 | `mod.rs`                                   | Admission, rate, daily budget, step limit, retention, instructions and panel actions |
-| `settings.rs`, `provider.rs`, `providers/` | `AI_PROVIDER`, provider selection, step types and the Laravel AI SDK adapter         |
+| `settings.rs`, `provider.rs`, `providers/` | `AI_PROVIDER`, provider selection, step types and the three providers' wires         |
 | `conversation.rs`, `store.rs`              | `Assisted`, message checks, persistence, sending, approval, following and stopping   |
 | `run.rs`, `steps.rs`, `calls.rs`           | Background work, model history, tools, proposals and approved calls                  |
 | `stream.rs`, `transcript.rs`               | UI message chunks and replay from the stored answer                                  |
