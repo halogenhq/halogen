@@ -7,9 +7,9 @@ use laravel::rate_limit;
 use laravel::session::Session;
 use laravel::validation::InvalidInput;
 
-use crate::auth::confirmation;
-use crate::auth::multi_factor_authentication::{self as mfa, PasskeyManagement};
-use crate::auth::timebox::Timebox;
+use crate::accounts::confirmation;
+use crate::accounts::multi_factor_authentication::{self as mfa, PasskeyManagement};
+use crate::accounts::timebox::Timebox;
 use crate::events::{Lockout, LoggedIn, LoginFailed, LoginFailure, dispatch_security};
 use crate::http::handlers::auth::{TURN_SECONDS, throttled};
 use crate::http::handlers::dashboard;

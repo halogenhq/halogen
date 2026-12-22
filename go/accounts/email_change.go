@@ -27,12 +27,12 @@ type EmailChanged struct{ Panel, Actor, IP string }
 // EmailChangeReverted records a cancelled or reversed change.
 type EmailChangeReverted struct{ Panel, Actor, IP string }
 
-// EmailChangeLink asks the proposed address to verify itself.
-type EmailChangeLink struct{ URL, Email string }
+// EmailChangeVerification asks the proposed address to verify itself.
+type EmailChangeVerification struct{ URL, Email string }
 
 // Build returns the verification mail.
-func (link EmailChangeLink) Build(context.Context) mail.Message {
-	return mail.Message{Subject: "Verify your new email address", Text: "Verify " + link.Email + " within 60 minutes by opening this link:\n" + link.URL}
+func (verification EmailChangeVerification) Build(context.Context) mail.Message {
+	return mail.Message{Subject: "Verify your new email address", Text: "Verify " + verification.Email + " within 60 minutes by opening this link:\n" + verification.URL}
 }
 
 // EmailChangeNotice lets the original address cancel or undo a change.

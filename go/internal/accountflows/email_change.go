@@ -35,7 +35,7 @@ func (a *Accounts) requestChange(r *web.Request, user accounts.HasEmailChangeVer
 	if err != nil {
 		return err
 	}
-	if err := mail.To(mail.Addr(email)).Queue(r, accounts.EmailChangeLink{URL: verify, Email: email}); err != nil {
+	if err := mail.To(mail.Addr(email)).Queue(r, accounts.EmailChangeVerification{URL: verify, Email: email}); err != nil {
 		return err
 	}
 	if err := mail.To(user).Queue(r, accounts.EmailChangeNotice{URL: revert, Email: email}); err != nil {

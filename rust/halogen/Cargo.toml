@@ -21,7 +21,7 @@ default = ["xlsx", "generators", "passkeys"]
 xlsx = ["dep:rust_xlsxwriter", "dep:calamine", "dep:zip", "dep:tempfile"]
 # `halogen:install`, `halogen:stubs` and the `make:halogen-*` commands.
 generators = ["dep:syn", "dep:proc-macro2"]
-# Passkeys as a second factor (`halogen::auth::PasskeyAuthentication`), on WebAuthn.
+# Passkeys as a second factor (`halogen::accounts::PasskeyAuthentication`), on WebAuthn.
 passkeys = ["dep:webauthn-rs", "dep:uuid"]
 # `halogen:mcp`, the local server that tells a coding agent of Halogen's docs and the application's panels. A developer
 # turns it on for that command alone, `cargo run --features halogen/dev-mcp -- halogen:mcp`.

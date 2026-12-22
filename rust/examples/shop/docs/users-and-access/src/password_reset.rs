@@ -36,7 +36,7 @@ pub mod give_mail_address {
 pub mod customize_request_page {
     //#region users-and-access/password-reset/request-page
     use halogen::Status;
-    use halogen::auth::{RequestPasswordReset, RequestPasswordResetFields};
+    use halogen::accounts::{RequestPasswordReset, RequestPasswordResetFields};
     use halogen::form::{Callout, Form};
 
     use crate::models::User;
@@ -59,7 +59,7 @@ pub mod customize_request_page {
 
 pub mod customize_reset_page {
     //#region users-and-access/password-reset/reset-page
-    use halogen::auth::{ResetPassword, ResetPasswordFields};
+    use halogen::accounts::{ResetPassword, ResetPasswordFields};
     use halogen::form::Form;
 
     use crate::models::User;
@@ -111,7 +111,7 @@ pub mod check_reset_request {
     //#region users-and-access/password-reset/request-check
     use std::net::{IpAddr, Ipv4Addr};
 
-    use halogen::auth::RequestPasswordReset;
+    use halogen::accounts::RequestPasswordReset;
     use laravel::http::Request;
     use laravel::validation::InvalidInput;
 

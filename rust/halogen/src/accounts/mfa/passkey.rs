@@ -18,7 +18,7 @@ use webauthn_rs::prelude::{
     WebauthnBuilder,
 };
 
-use crate::auth::{Challenge, ChallengeInput, MultiFactorAuthenticationProvider, Prepared};
+use crate::accounts::{Challenge, ChallengeInput, MultiFactorAuthenticationProvider, Prepared};
 use crate::hash::sha256_hex;
 use crate::resource::BoxFuture;
 
@@ -53,11 +53,11 @@ impl Passkey {
 /// A user who passes the second factor with a passkey.
 ///
 /// `#[derive(HasPasskeys)]` implements it on a `#[model]` user, which needs
-/// `passkeys: Option<Json<Vec<halogen::auth::Passkey>>>`, `#[serde(skip)]`, and an `email`, which
+/// `passkeys: Option<Json<Vec<halogen::accounts::Passkey>>>`, `#[serde(skip)]`, and an `email`, which
 /// the authenticator shows the passkey under.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` has no passkeys",
-    note = "derive `HasPasskeys` on the `#[model]` user, with `passkeys: Option<Json<Vec<halogen::auth::Passkey>>>`, `#[serde(skip)]`"
+    note = "derive `HasPasskeys` on the `#[model]` user, with `passkeys: Option<Json<Vec<halogen::accounts::Passkey>>>`, `#[serde(skip)]`"
 )]
 pub trait HasPasskeys: Authenticatable + Sized {
     /// The user's passkeys.

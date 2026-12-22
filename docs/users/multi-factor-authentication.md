@@ -151,7 +151,7 @@ This method needs passkeys and the panel's own login page. Password managers may
 
 Turning a factor on or off is sensitive, so the panel first asks the user to [confirm who they are](profile.md). The same is true when they replace their recovery codes. A JSON request without a recent confirmation gets a `423`.
 
-If the panel requires a factor, a user who logged in recently may set up their first one without confirming. Recently means within the panel's [confirmation time](profile.md). The panel's own login pages record the login for this. If your application has its own login page, call :rust[`halogen::auth::record_login(&session, &user)`]:go[`accounts.RecordLogin(r, user)`] after you log the user in.
+If the panel requires a factor, a user who logged in recently may set up their first one without confirming. Recently means within the panel's [confirmation time](profile.md). The panel's own login pages record the login for this. If your application has its own login page, call :rust[`halogen::accounts::record_login(&session, &user)`]:go[`accounts.RecordLogin(r, user)`] after you log the user in.
 
 ## Writing your own factor
 

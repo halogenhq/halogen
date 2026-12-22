@@ -7,8 +7,8 @@ use laravel::rate_limit::{self, Limit};
 use laravel::validation::{InvalidInput, Rule, Rules};
 use serde_json::{Map, Value};
 
-use crate::auth::timebox::Timebox;
-use crate::auth::{
+use crate::accounts::timebox::Timebox;
+use crate::accounts::{
     EMAIL, REQUEST_PASSWORD_RESET_PATH, RESET_PASSWORD_PATH, RequestPasswordReset, RequestPasswordResetFields,
     ResetPassword, ResetPasswordFields, login_key, validate,
 };

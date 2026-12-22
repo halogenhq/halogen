@@ -1,0 +1,3 @@
+kind: Changed
+body: '**Breaking:** Go: `accounts.EmailChangeLink`, the mail that confirms a changed address, is `accounts.EmailChangeVerification`, as in Rust.'
+time: 2026-12-23T00:32:40.983753+07:00

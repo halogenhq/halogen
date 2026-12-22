@@ -3,7 +3,7 @@
 //! Content Security Policy or a widget of the home dashboard keeps the host's own, and one that sets a
 //! setting of one value that the host or another plugin set fails the boot, which names it.
 
-use halogen::auth::{
+use halogen::accounts::{
     Challenge, ChallengeInput, MultiFactorAuthentication, MultiFactorAuthenticationProvider, Prepared,
 };
 use halogen::csp::Directive;

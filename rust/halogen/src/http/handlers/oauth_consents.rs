@@ -9,13 +9,13 @@ use laravel::http::{StatusCode, header};
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
 
+use crate::accounts::{confirmation, impersonation};
 use crate::ai::account::Offer;
 use crate::ai::oauth::servers::{self, Door};
 use crate::ai::oauth::{
     AuthorizationError, AuthorizationRequest, OauthClient, PendingAuthorization, is_redirect_uri, redirect_with,
 };
 use crate::ai::{Grant, Oauth, Scope};
-use crate::auth::{confirmation, impersonation};
 use crate::hash::sha256_hex;
 use crate::panel::AnyPanel;
 use crate::schema::{AiScope, ConsentResource, ConsentScope, OauthClientInfo, OauthServer, PageComponent};

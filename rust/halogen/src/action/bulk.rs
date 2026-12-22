@@ -1249,7 +1249,7 @@ impl<U: PanelUser> BulkRecordAction<U> {
     /// [requires a password confirmation](ActionDefinition::requires_password_confirmation) the user
     /// hasn't given recently is a `423`.
     pub(crate) async fn throttle(&self, user: &U, slug: &str, check: Option<&Precognition>) -> laravel::Result<()> {
-        crate::auth::confirmation::require::<U>(&self.schema, None, check).await?;
+        crate::accounts::confirmation::require::<U>(&self.schema, None, check).await?;
         if self.queued && super::queued::is_running() {
             return Ok(());
         }

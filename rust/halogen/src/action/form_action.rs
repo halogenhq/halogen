@@ -453,7 +453,7 @@ impl<'a> FormActionRunner<'a> {
             return Err(laravel::abort(403));
         }
         // A form action's route takes no Precognition request.
-        crate::auth::confirmation::require::<U>(action, None, None).await?;
+        crate::accounts::confirmation::require::<U>(action, None, None).await?;
         super::run::throttle(server.rate_limit.as_ref(), user, &format!("form:{scope}|{name}"), None).await?;
         let mut state = self.reach.state(input);
         let panel = crate::panel::current::<U>().await?;

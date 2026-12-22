@@ -4,7 +4,7 @@ use laravel::mail::Mailable;
 use serde::Serialize;
 
 /// The code that passes a panel's email authentication, which
-/// [`EmailAuthentication`](crate::auth::EmailAuthentication) queues as the challenge opens and as
+/// [`EmailAuthentication`](crate::accounts::EmailAuthentication) queues as the challenge opens and as
 /// the user asks for another. Its view is `halogen::mail.email-authentication-code`.
 #[derive(Debug, Mailable, Serialize)]
 #[mail(subject = "Your sign-in code", view = "halogen::mail.email-authentication-code")]
@@ -16,7 +16,7 @@ pub struct EmailAuthenticationCode {
 }
 
 /// The link that makes a new email address the user's, which
-/// [`request_email_change`](crate::auth::request_email_change) queues to that address. Its view is
+/// [`request_email_change`](crate::accounts::request_email_change) queues to that address. Its view is
 /// `halogen::mail.email-change-verification`.
 #[derive(Mailable, Serialize)]
 #[mail(
@@ -34,7 +34,7 @@ pub struct EmailChangeVerification {
 }
 
 /// The notice to the old address that a change of the user's email address was asked for, with the
-/// signed link that reverts it, which [`request_email_change`](crate::auth::request_email_change)
+/// signed link that reverts it, which [`request_email_change`](crate::accounts::request_email_change)
 /// queues. Its view is `halogen::mail.email-change-notice`.
 #[derive(Mailable, Serialize)]
 #[mail(

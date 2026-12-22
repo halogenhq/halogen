@@ -1,5 +1,5 @@
 use halogen::HasTenants;
-use halogen::auth::{
+use halogen::accounts::{
     AppAuthentication, HasAccountDeletion, HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication,
     HasEmailChangeVerification, HasImpersonation, HasPasskeys, HasSocialLogin, Passkey,
 };

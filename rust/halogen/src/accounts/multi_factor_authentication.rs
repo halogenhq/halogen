@@ -12,13 +12,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::PanelUser;
-use crate::action::AnyPanelAction;
-use crate::auth::{
+use crate::accounts::{
     AppAuthentication, ChallengeInput, EmailAuthentication, HasAppAuthentication, HasEmailAuthentication,
-    MultiFactorAuthenticationProvider, ProviderActions, marks,
+    MultiFactorAuthenticationProvider, MultiFactorAuthenticationProviderActions, marks,
 };
 #[cfg(feature = "passkeys")]
-use crate::auth::{Challenge, HasPasskeys, PasskeyAuthentication};
+use crate::accounts::{Challenge, HasPasskeys, PasskeyAuthentication};
+use crate::action::AnyPanelAction;
 use crate::resource::{BoxAbility, BoxFuture};
 use crate::schema::props::{
     AppAuthenticationState, EmailAuthenticationState, MultiFactorAuthenticationProviderState,
@@ -154,7 +154,10 @@ impl<U: Authenticatable> MultiFactorAuthentication<U> {
     pub fn provider(mut self, provider: impl MultiFactorAuthenticationProvider<U>) -> Self {
         let provider: Arc<dyn MultiFactorAuthenticationProvider<U>> = Arc::new(provider);
         self.hosted.push(HostedProvider {
-            actions: provider.actions(ProviderActions::new()).actions.into(),
+            actions: provider
+                .actions(MultiFactorAuthenticationProviderActions::new())
+                .actions
+                .into(),
             provider: Arc::clone(&provider),
         });
         self.providers.push(provider);
@@ -568,7 +571,7 @@ pub(crate) fn note_prepared(session: &Session, id: &str, sends_codes: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::auth::{Challenge, ChallengeInput, Prepared};
+    use crate::accounts::{Challenge, ChallengeInput, Prepared};
 
     #[derive(Clone, serde::Serialize)]
     struct User;

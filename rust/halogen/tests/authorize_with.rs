@@ -4,7 +4,7 @@
 //! export and import are its related resource's policy's, listed under the manager's resource. A check
 //! whose `true` restricts the user is its policy's alone, which no hook lifts.
 
-use halogen::auth::MultiFactorAuthentication;
+use halogen::accounts::MultiFactorAuthentication;
 use halogen::custom::CustomPage;
 use halogen::export::ExportAction;
 use halogen::form::{Form, TextInput};

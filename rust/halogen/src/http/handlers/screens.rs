@@ -6,10 +6,10 @@ use laravel::prelude::*;
 use laravel::session::Session;
 use laravel::validation::{InvalidInput, Rule, Rules, Sometimes};
 
+use crate::accounts::impersonation;
 use crate::ai::Grant;
 use crate::ai::Scope;
 use crate::ai::tools::Toolbox;
-use crate::auth::impersonation;
 use crate::form::Wording;
 use crate::http::handlers::screen_calls::called;
 use crate::panel::AnyPanel;

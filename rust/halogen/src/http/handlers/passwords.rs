@@ -3,7 +3,7 @@ use laravel::hash::Password;
 use laravel::prelude::*;
 use laravel::validation::{Rule, Rules};
 
-use crate::auth::current_password::throttle_current_password;
+use crate::accounts::current_password::throttle_current_password;
 use crate::form::Wording;
 use crate::{Notification, Panel, Status};
 use crate::{PanelId, PanelUser};

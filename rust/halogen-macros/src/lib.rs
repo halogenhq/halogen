@@ -489,7 +489,7 @@ pub fn oauth_store(item: TokenStream) -> TokenStream {
         .into()
 }
 
-/// Implements `halogen::auth::HasAppAuthentication` on a `#[model]` user, whose authenticator app
+/// Implements `halogen::accounts::HasAppAuthentication` on a `#[model]` user, whose authenticator app
 /// a panel's app authentication checks codes against. The model needs
 /// `app_authentication_secret: Option<Encrypted<String>>` and `app_authentication_last_step:
 /// Option<i64>`, both `#[serde(skip)]`, and an `email`, which names the account in the app.
@@ -501,7 +501,7 @@ pub fn has_app_authentication(item: TokenStream) -> TokenStream {
         .into()
 }
 
-/// Implements `halogen::auth::HasAppAuthenticationRecovery` on a `#[model]` user, whose recovery
+/// Implements `halogen::accounts::HasAppAuthenticationRecovery` on a `#[model]` user, whose recovery
 /// codes stand in for the authenticator app once each. The model needs
 /// `app_authentication_recovery_codes: Option<Encrypted<Vec<String>>>`, `#[serde(skip)]`.
 #[proc_macro_derive(HasAppAuthenticationRecovery)]
@@ -512,7 +512,7 @@ pub fn has_app_authentication_recovery(item: TokenStream) -> TokenStream {
         .into()
 }
 
-/// Implements `halogen::auth::HasEmailAuthentication` on a `#[model]` user, who receives codes by
+/// Implements `halogen::accounts::HasEmailAuthentication` on a `#[model]` user, who receives codes by
 /// email. The model needs `has_email_authentication: bool`.
 #[proc_macro_derive(HasEmailAuthentication)]
 pub fn has_email_authentication(item: TokenStream) -> TokenStream {
@@ -522,8 +522,8 @@ pub fn has_email_authentication(item: TokenStream) -> TokenStream {
         .into()
 }
 
-/// Implements `halogen::auth::HasPasskeys` on a `#[model]` user, who passes the second factor with
-/// a passkey. The model needs `passkeys: Option<Json<Vec<halogen::auth::Passkey>>>`, `#[serde(skip)]`.
+/// Implements `halogen::accounts::HasPasskeys` on a `#[model]` user, who passes the second factor with
+/// a passkey. The model needs `passkeys: Option<Json<Vec<halogen::accounts::Passkey>>>`, `#[serde(skip)]`.
 #[proc_macro_derive(HasPasskeys)]
 pub fn has_passkeys(item: TokenStream) -> TokenStream {
     syn::parse(item)

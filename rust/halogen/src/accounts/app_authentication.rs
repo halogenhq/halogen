@@ -8,7 +8,7 @@ use laravel::auth::Authenticatable;
 use laravel::hash;
 use totp_rs::{Algorithm, Builder, Secret, Totp};
 
-use crate::auth::{Challenge, ChallengeInput, MultiFactorAuthenticationProvider, Prepared};
+use crate::accounts::{Challenge, ChallengeInput, MultiFactorAuthenticationProvider, Prepared};
 use crate::resource::BoxFuture;
 
 const DIGITS: u8 = 6;

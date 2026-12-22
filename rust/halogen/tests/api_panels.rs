@@ -292,7 +292,7 @@ fn a_panel_without_ui_refuses_what_only_a_browser_opens() {
     let report = boot_report(
         &api_only()
             .renderer::<Fixture>()
-            .login::<halogen::auth::PanelLogin<User>>()
+            .login::<halogen::accounts::PanelLogin<User>>()
             .navigation_item(halogen::NavigationItem::new("Catalog").url("/catalog")),
     );
     for problem in [

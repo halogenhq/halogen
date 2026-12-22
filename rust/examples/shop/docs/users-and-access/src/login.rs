@@ -37,7 +37,7 @@ pub mod make_every_attempt_take {
 pub mod lay_out_login_form {
     //#region users-and-access/login/customize-auth-pages-1
     use halogen::Status;
-    use halogen::auth::{Login, LoginFields};
+    use halogen::accounts::{Login, LoginFields};
     use halogen::form::{Callout, Form};
 
     use crate::models::User;
@@ -79,7 +79,7 @@ pub mod lay_out_login_form_2 {
 
 pub mod arrange_supplied_fields {
     //#region users-and-access/login/customize-auth-pages-3
-    use halogen::auth::{Login, LoginFields};
+    use halogen::accounts::{Login, LoginFields};
     use halogen::form::{Form, Section};
 
     use crate::models::User;
@@ -112,7 +112,7 @@ pub mod check_request_credentials {
     //#region users-and-access/login/customize-auth-pages-4
     use std::net::IpAddr;
 
-    use halogen::auth::Login;
+    use halogen::accounts::Login;
     use laravel::http::Request;
     use laravel::validation::InvalidInput;
 
@@ -145,7 +145,7 @@ pub mod check_request_credentials {
 pub mod collect_extra_input {
     //#region users-and-access/login/customize-auth-pages-5
     use halogen::Input;
-    use halogen::auth::{Login, LoginFields};
+    use halogen::accounts::{Login, LoginFields};
     use halogen::form::{Checkbox, Form};
     use serde::{Deserialize, Serialize};
 
@@ -247,7 +247,7 @@ pub mod record_own_login {
         user: User,
     ) -> laravel::Result<Redirect> {
         auth.login(&user).await?;
-        halogen::auth::record_login(&session, &user)?;
+        halogen::accounts::record_login(&session, &user)?;
 
         Ok(Redirect::intended(home, ()))
     }

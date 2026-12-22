@@ -7,7 +7,7 @@
 
 use std::sync::Mutex;
 
-use halogen::auth::{NewAccount, Registration};
+use halogen::accounts::{NewAccount, Registration};
 use halogen::form::{Form, TextInput};
 use halogen::store::{Capability, RecordStore};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};

@@ -20,7 +20,7 @@ use super::run::{
 };
 use super::url::{UrlAbility, UrlActionSpec, safe_url};
 use super::{Action, Definition, Footer};
-use crate::auth::confirmation;
+use crate::accounts::confirmation;
 use crate::form::{FormSpec, StoredFiles, UploadTarget};
 use crate::http::precognition::Precognition;
 use crate::i18n::Label;

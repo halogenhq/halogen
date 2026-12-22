@@ -20,7 +20,7 @@
 //!
 //! | Task | Start with |
 //! |---|---|
-//! | Decide who can enter and which records they can reach | [`auth`], [`tenancy`], [`PanelUser`] |
+//! | Decide who can enter and which records they can reach | [`accounts`], [`tenancy`], [`PanelUser`] |
 //! | Declare a resource and its relationships | [`ResourceHooks`], [`relation_manager::RelationManagers`], [`store`] |
 //! | Edit, list and display records | [`form`], [`table`], [`entries`] |
 //! | Run actions, transfer data and observe writes | [`action`], [`import`], [`export`], [`events`] |
@@ -34,12 +34,12 @@
 
 #![warn(missing_docs, missing_debug_implementations)]
 
+pub mod accounts;
 pub mod action;
 pub mod activity_log;
 pub mod ai;
 pub mod api;
 pub mod assistant;
-pub mod auth;
 mod boot;
 pub mod broadcast;
 pub mod cluster;

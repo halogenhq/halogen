@@ -8,7 +8,7 @@ related:
   - users/multi-factor-authentication
   - reference/configuration
 api:
-  rust: halogen::auth::social::Provider
+  rust: halogen::accounts::social::Provider
   go: halogenhq.dev/halogen/accounts.NewProvider
 ---
 

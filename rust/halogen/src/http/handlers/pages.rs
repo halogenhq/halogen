@@ -9,7 +9,7 @@ use serde_json::{Map, Value};
 use super::resources::respond;
 use super::{form_action_runs, verification};
 use crate::PanelId;
-use crate::auth::confirmation;
+use crate::accounts::confirmation;
 use crate::events::PageSaved;
 use crate::form::options::{FieldOptions, OptionsQuery, form_option_labels, form_options, has_option_labels};
 use crate::form::{Operation, StoredFiles};

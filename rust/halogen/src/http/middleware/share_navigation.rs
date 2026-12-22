@@ -2,7 +2,7 @@ use laravel::http::Method;
 use laravel::prelude::*;
 
 use crate::PanelUser;
-use crate::auth::impersonation;
+use crate::accounts::impersonation;
 use crate::http::middleware::{is_held, panel_access, request_user};
 use crate::http::partial;
 use crate::panel::AnyPanel;

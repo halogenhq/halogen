@@ -9,7 +9,7 @@ related:
   - users/index
   - testing/actions-and-accounts
 api:
-  rust: halogen::auth::Registration
+  rust: halogen::accounts::Registration
   go: halogenhq.dev/halogen/accounts.NewRegistration
 ---
 

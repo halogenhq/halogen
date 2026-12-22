@@ -1,4 +1,4 @@
-use halogen::auth::{NewAccount, Registration};
+use halogen::accounts::{NewAccount, Registration};
 use halogen::json::{Map, Value};
 use laravel::http::Request;
 use laravel::model::create;

@@ -147,7 +147,7 @@ impl Provider {
 /// ```
 #[diagnostic::on_unimplemented(
     message = "`{Self}` can't log in through a provider",
-    note = "implement `halogen::auth::HasSocialLogin` for `{Self}`, which links the provider's profile to a user"
+    note = "implement `halogen::accounts::HasSocialLogin` for `{Self}`, which links the provider's profile to a user"
 )]
 pub trait HasSocialLogin: PanelUser + Sized {
     /// The user whom `profile` logs in, or `None` to refuse the login.

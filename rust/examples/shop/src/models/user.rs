@@ -1,4 +1,4 @@
-use halogen::auth::{
+use halogen::accounts::{
     HasAccountDeletion, HasAppAuthentication, HasAppAuthenticationRecovery,
     HasEmailAuthentication, HasEmailChangeVerification, HasImpersonation, HasPasskeys,
     HasSocialLogin, Passkey,

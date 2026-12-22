@@ -257,7 +257,7 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
         record: Option<(&str, &str)>,
         check: Option<&Precognition>,
     ) -> laravel::Result<()> {
-        crate::auth::confirmation::require::<U>(&self.action.schema, record, check).await
+        crate::accounts::confirmation::require::<U>(&self.action.schema, record, check).await
     }
 
     pub(crate) fn is_atomic(&self) -> bool {

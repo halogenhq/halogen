@@ -270,7 +270,7 @@ pub(crate) async fn state<U: PanelUser>(
         state.clients_url = Some(panel.url(&format!("{base}{CLIENTS}")));
     }
     if state.is_own && panel.ai.access_tokens.is_some() {
-        let confirm_url = panel.root_url(crate::auth::confirmation::PATH);
+        let confirm_url = panel.root_url(crate::accounts::confirmation::PATH);
         let servers = (panel.ai.mcp.is_some(), panel.ai.api.is_some());
         let offer = Offer::reaching(panel, user, servers, memberships).await?;
         state.new_token = Some(offer.options(confirm_url));

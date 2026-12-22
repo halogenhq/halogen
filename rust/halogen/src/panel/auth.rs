@@ -9,11 +9,11 @@ use laravel::time::ZonedDateTimeArithmetic;
 
 use super::{AnyPanel, LOGIN_PAGE, Panel};
 use crate::PanelUser;
-use crate::auth::account_deletion::AccountDeletion;
-use crate::auth::email_change::EmailChangeRoutes;
-use crate::auth::impersonation::ImpersonationRoutes;
-use crate::auth::social::{Provider, SocialLogin};
-use crate::auth::{
+use crate::accounts::account_deletion::AccountDeletion;
+use crate::accounts::email_change::EmailChangeRoutes;
+use crate::accounts::impersonation::ImpersonationRoutes;
+use crate::accounts::social::{Provider, SocialLogin};
+use crate::accounts::{
     AuthRoutes, EMAIL, HasAccountDeletion, HasEmailChangeVerification, HasImpersonation, HasSocialLogin, Login,
     MultiFactorAuthentication, MultiFactorAuthenticationProvider, PanelLogin, PanelRequestPasswordReset,
     PanelResetPassword, Registration, RequestPasswordReset, ResetPassword, confirmation, timebox,
@@ -113,7 +113,7 @@ impl<U> Clone for Auth<U> {
 
 impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Sends guests to the application's own login page, marked `#[laravel::auth::page(login)]`,
-    /// instead of the panel's. That page calls [`record_login`](crate::auth::record_login) once it
+    /// instead of the panel's. That page calls [`record_login`](crate::accounts::record_login) once it
     /// logged a user in.
     pub fn without_login(mut self) -> Self {
         self.checks.sets("login");
@@ -186,7 +186,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
 
     /// Changes a user's email address only once the new one is verified, as Filament's
     /// `emailChangeVerification()`: the profile's `submit` calls
-    /// [`request_email_change`](crate::auth::request_email_change) instead of writing the address,
+    /// [`request_email_change`](crate::accounts::request_email_change) instead of writing the address,
     /// which mails the new address a link that works for an hour, and the old one a notice with a link
     /// that reverts the change for a day, even without a login. The user type implements
     /// [`HasEmailChangeVerification`] and converts into a mail [`Address`]. Each link dispatches its
@@ -263,7 +263,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     #[cfg(feature = "passkeys")]
     pub fn passkey_login(mut self) -> Self
     where
-        U: crate::auth::HasPasskeys,
+        U: crate::accounts::HasPasskeys,
     {
         self.checks.sets("passkey_login");
         self.auth.passkey_login = Some(routes::passkey_login::<U, I>);

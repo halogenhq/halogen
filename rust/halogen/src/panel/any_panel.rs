@@ -7,8 +7,8 @@ use serde_json::Value;
 
 use super::mounted::current_name;
 use super::{AnyPanel, HomeUrl, RowsPlace};
+use crate::accounts::LOGIN_PATH;
 use crate::action::PageActions;
-use crate::auth::LOGIN_PATH;
 use crate::console::PanelSsr;
 use crate::form::{Field, item_form_fields};
 use crate::global_search::SearchText;

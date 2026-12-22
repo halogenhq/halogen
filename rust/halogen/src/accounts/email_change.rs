@@ -9,7 +9,7 @@ use laravel::mail::{self, Address};
 use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 
-use crate::auth::user_param;
+use crate::accounts::user_param;
 use crate::events::{EmailChangeRequested, dispatch_security};
 use crate::hash::cache_key;
 use crate::http::throttle;
@@ -43,7 +43,7 @@ const REQUEST_LIMIT: Limit = Limit::per_minute(2);
 /// ```
 #[diagnostic::on_unimplemented(
     message = "`{Self}` has no email change verification",
-    note = "implement `halogen::auth::HasEmailChangeVerification` for `{Self}`"
+    note = "implement `halogen::accounts::HasEmailChangeVerification` for `{Self}`"
 )]
 pub trait HasEmailChangeVerification: MustVerifyEmail + Sized {
     /// Makes `email` the user's address, verified, since its owner opened a link mailed to it. A
@@ -62,8 +62,8 @@ pub trait HasEmailChangeVerification: MustVerifyEmail + Sized {
 /// ```ignore
 /// async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> {
 ///     if profile.email != user.email {
-///         halogen::auth::check_current_password(user, &profile.current_password.unwrap_or_default()).await?;
-///         halogen::auth::request_email_change(user, &profile.email).await?;
+///         halogen::accounts::check_current_password(user, &profile.current_password.unwrap_or_default()).await?;
+///         halogen::accounts::request_email_change(user, &profile.email).await?;
 ///     }
 ///     user.clone().update().name(profile.name).await?;
 ///     Ok(ActionResult::none())

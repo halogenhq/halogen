@@ -215,8 +215,8 @@ You use these on the form, on an action, on your user model or in your own code:
 | Option | Rust | Go | Does |
 |---|---|---|---|
 | Password field | `current_password` | `CurrentPassword` | Compare a field with the user's password. |
-| Password check | `halogen::auth::check_current_password` | None | Check a password in your own code. |
-| Address request | `halogen::auth::request_email_change` | `accounts.RequestEmailChange` | Send the two links. |
+| Password check | `halogen::accounts::check_current_password` | None | Check a password in your own code. |
+| Address request | `halogen::accounts::request_email_change` | `accounts.RequestEmailChange` | Send the two links. |
 | Address change | `change_email`, `find_for_email_change` | `ChangeEmail` | Save the confirmed address. |
 | Action | `requires_password_confirmation` | `RequiresPasswordConfirmation` | Ask for the password before an action. |
 | Own code | None | `accounts.RequirePasswordConfirmation` | Ask for the password in a page or a handler. |

@@ -1,4 +1,4 @@
-use halogen::auth::{HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication, HasPasskeys};
+use halogen::accounts::{HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication, HasPasskeys};
 use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
 use laravel::auth::Access;
 use laravel::lang;

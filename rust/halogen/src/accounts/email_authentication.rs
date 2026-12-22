@@ -11,7 +11,7 @@ use laravel::time::{Timestamp, ZonedDateTimeArithmetic};
 use laravel::{cache, hash};
 use serde::{Deserialize, Serialize};
 
-use crate::auth::{Challenge, ChallengeInput, MultiFactorAuthenticationProvider, Prepared};
+use crate::accounts::{Challenge, ChallengeInput, MultiFactorAuthenticationProvider, Prepared};
 use crate::mail::EmailAuthenticationCode;
 use crate::resource::BoxFuture;
 

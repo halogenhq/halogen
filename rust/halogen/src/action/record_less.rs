@@ -457,7 +457,7 @@ impl<U: PanelUser> RecordLessAction<U> {
         if self.schema.queued && super::queued::is_running() {
             return Ok(());
         }
-        crate::auth::confirmation::require::<U>(&self.schema, None, check).await?;
+        crate::accounts::confirmation::require::<U>(&self.schema, None, check).await?;
         throttle(
             self.rate_limit.as_ref(),
             user,

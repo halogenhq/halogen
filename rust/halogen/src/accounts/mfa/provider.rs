@@ -64,11 +64,14 @@ pub trait MultiFactorAuthenticationProvider<U: Authenticatable>: Send + Sync + '
     /// management of their own.
     ///
     /// ```ignore
-    /// fn actions(&self, actions: ProviderActions<User>) -> ProviderActions<User> {
+    /// fn actions(&self, actions: MultiFactorAuthenticationProviderActions<User>) -> MultiFactorAuthenticationProviderActions<User> {
     ///     actions.add::<SetUpSmsAuthentication>().add::<DisableSmsAuthentication>()
     /// }
     /// ```
-    fn actions(&self, actions: ProviderActions<U>) -> ProviderActions<U> {
+    fn actions(
+        &self,
+        actions: MultiFactorAuthenticationProviderActions<U>,
+    ) -> MultiFactorAuthenticationProviderActions<U> {
         actions
     }
 }
@@ -82,11 +85,11 @@ pub trait MultiFactorAuthenticationProvider<U: Authenticatable>: Send + Sync + '
 /// that runs an action that `authorize` denies gets a `403`. Each
 /// [requires a password confirmation](crate::ActionDefinition::requires_password_confirmation), as
 /// changing a built-in factor does.
-pub struct ProviderActions<U> {
+pub struct MultiFactorAuthenticationProviderActions<U> {
     pub(crate) actions: Vec<AnyPanelAction<U>>,
 }
 
-impl<U: PanelUser> std::fmt::Debug for ProviderActions<U> {
+impl<U: PanelUser> std::fmt::Debug for MultiFactorAuthenticationProviderActions<U> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_list()
@@ -95,13 +98,13 @@ impl<U: PanelUser> std::fmt::Debug for ProviderActions<U> {
     }
 }
 
-impl<U> ProviderActions<U> {
+impl<U> MultiFactorAuthenticationProviderActions<U> {
     pub(crate) fn new() -> Self {
         Self { actions: Vec::new() }
     }
 }
 
-impl<U: PanelUser> ProviderActions<U> {
+impl<U: PanelUser> MultiFactorAuthenticationProviderActions<U> {
     /// Adds the action `A`.
     ///
     /// # Panics

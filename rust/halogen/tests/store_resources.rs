@@ -12,12 +12,12 @@
 use std::sync::Mutex;
 use std::time::Duration;
 
+use halogen::accounts::HasImpersonation;
 use halogen::action::{
     Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ImpersonateAction, ViewAction,
 };
 use halogen::ai::Scope;
 use halogen::api::{Api, ApiAccess};
-use halogen::auth::HasImpersonation;
 use halogen::entries::{Infolist, TextEntry};
 use halogen::events::RecordUpdated;
 use halogen::form::{FileUpload, Form, Section, Select, TextInput};

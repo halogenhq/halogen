@@ -1,4 +1,4 @@
-use halogen::auth::{HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication};
+use halogen::accounts::{HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication};
 use serde::Serialize;
 
 // The secret's column is missing.

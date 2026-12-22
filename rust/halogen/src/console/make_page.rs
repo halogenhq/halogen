@@ -22,7 +22,7 @@ pub(crate) enum Kind {
     Custom,
     /// The user's profile: a schema page of their name and email, and their AI access.
     Profile,
-    /// The sign-up page: a [`Registration`](crate::auth::Registration) that creates the user.
+    /// The sign-up page: a [`Registration`](crate::accounts::Registration) that creates the user.
     Registration,
     /// A schema page that registers a new tenant, with the user as its first member.
     TenantRegistration,
@@ -725,7 +725,7 @@ mod tests {
         assert!(page.contains("impl halogen::Page for EditProfilePage {"));
         assert!(page.contains("TextInput::new(Profile::current_password)"));
         assert!(
-            without_layout(&page).contains("halogen::auth::check_current_password(user,"),
+            without_layout(&page).contains("halogen::accounts::check_current_password(user,"),
             "{page}"
         );
         assert!(page.contains("Rule::unique(User::email).ignore(user.id)"));

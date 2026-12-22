@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::PanelUser;
-use crate::auth::marks;
+use crate::accounts::marks;
 use crate::http::precognition::Precognition;
 use crate::panel::AnyPanel;
 use crate::schema;
@@ -92,7 +92,7 @@ pub(crate) fn confirm<U: Authenticatable>(session: &Session, user: &U) -> larave
 ///
 /// ```ignore
 /// auth.login(&user).await?;
-/// halogen::auth::record_login(&session, &user)?;
+/// halogen::accounts::record_login(&session, &user)?;
 /// ```
 ///
 /// Until [`Panel::password_confirmation`](crate::Panel::password_confirmation)'s timeout passes, the

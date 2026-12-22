@@ -13,7 +13,7 @@ use serde_json::{Map, Value};
 
 use super::{BlockSession, is_held, request_user};
 use crate::PanelUser;
-use crate::auth::impersonation;
+use crate::accounts::impersonation;
 use crate::macro_support::boxed;
 
 // The renderer sends it with a write and with a visit that the user starts on the page, such as a filter's. The browser

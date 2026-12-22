@@ -8,7 +8,7 @@ use app::admin::profile::ProfilePage;
 use app::admin::resources::StaffResource;
 use app::models::{Role, User};
 use app::policies::AdminPolicy;
-use halogen::auth::{
+use halogen::accounts::{
     AppAuthentication, HasAppAuthentication, HasEmailAuthentication, HasPasskeys, MultiFactorAuthentication,
     PasskeyAuthentication,
 };

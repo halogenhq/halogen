@@ -70,7 +70,7 @@ func TestAccountsEmailChangeWaitsForVerificationAndCanBeReverted(t *testing.T) {
 	author.PatchJSON(page, profile).AssertUnprocessable().AssertInvalid("current_password")
 	profile["current_password"] = "wrong"
 	author.PatchJSON(page, profile).AssertUnprocessable().AssertInvalid("current_password")
-	emails.AssertQueuedTimes[accounts.EmailChangeLink](0)
+	emails.AssertQueuedTimes[accounts.EmailChangeVerification](0)
 	profile["current_password"] = "password"
 	author.WithHeader("Referer", page).PatchJSON(page, profile).AssertRedirect(page)
 	verify, revert := halogentest.EmailChangeLinks(t, emails, "author@example.com", "other@example.test")
