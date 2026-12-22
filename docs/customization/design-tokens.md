@@ -53,7 +53,7 @@ Some tokens change with the [density](#density) or the width of the window. If y
 | `--row-hover` | A table row under the pointer |
 | `--overlay` | The shade over the page behind a dialog |
 | `--foreground`, `--muted-foreground` | Text, and less important text |
-| `--border`, `--border-strong` | Lines between parts of the page |
+| `--border`, `--border-strong` | Lines between parts of the page. `--border` is also the edge of a button and of a field that can't change. |
 | `--input`, `--ring` | The edge of a field, and the ring around the focused control |
 | `--chart-1` to `--chart-5` | The series of a chart |
 
