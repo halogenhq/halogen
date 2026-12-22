@@ -248,7 +248,7 @@ var topics = [][2]string{
 // The meetups' topics, then five meetups past and three upcoming, the first two with their photos, and the newsroom's
 // latest post invites its readers to the next.
 func events(ctx context.Context) error {
-	if err := store(ctx, "public", slides); err != nil {
+	if err := EventFiles(ctx); err != nil {
 		return err
 	}
 	topicIDs := make(map[string]int64, len(topics))
@@ -261,9 +261,6 @@ func events(ctx context.Context) error {
 	}
 	venueIDs := make([]int64, len(venues))
 	for i, p := range venues {
-		if err := store(ctx, "public", p.photos...); err != nil {
-			return err
-		}
 		venue := models.Venue{
 			Name:        p.name,
 			Address:     p.address,
@@ -316,6 +313,17 @@ type photo struct{ name, file string }
 var meetupPhotos = map[int][]photo{
 	0: {{"Lan Phan on stage", "stage.jpg"}, {"A full house", "audience.jpg"}},
 	1: {{"Tuning at the tables", "workshop.jpg"}},
+}
+
+// EventFiles puts the venues' photos and the past meetup's slides on the
+// public disk.
+func EventFiles(ctx context.Context) error {
+	for _, p := range venues {
+		if err := store(ctx, "public", p.photos...); err != nil {
+			return err
+		}
+	}
+	return store(ctx, "public", slides)
 }
 
 // MeetupPhotos puts the meetups' photos on their disk, where their rows

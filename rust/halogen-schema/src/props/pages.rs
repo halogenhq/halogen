@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::{FileUrls, OptionLabels, ResourceRecord, SharedProps, WidgetData};
+use super::{FileDetailsByPath, FileUrls, OptionLabels, ResourceRecord, SharedProps, WidgetData};
 use crate::{
     Breadcrumb, Dashboard, NavigationBadge, Page, RecordActionState, SubNavigationItem, TableWidgetData, Widget,
 };
@@ -123,6 +123,10 @@ pub struct PagesShowProps {
     /// original names where the field keeps them.
     #[serde(default)]
     pub download_urls: FileUrls,
+    /// The files of the mounted data's `openable` fields that the user may open, for the renderer to show
+    /// over the page. Absent where no field is `openable`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_details: Option<FileDetailsByPath>,
     /// The URLs that the entries link to, by name.
     #[serde(default)]
     pub entry_urls: BTreeMap<String, String>,

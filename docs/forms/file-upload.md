@@ -233,13 +233,15 @@ If the names are enough, you may leave out the previews using :rust[`without_pre
 
 ### Opening and downloading files
 
-You may add a link that opens the file in another tab using :rust[`openable`]:go[`Openable`]. The :rust[`downloadable`]:go[`Downloadable`] method adds one that downloads it:
+You may let your team look at a stored file over the form using :rust[`openable`]:go[`Openable`]. The :rust[`downloadable`]:go[`Downloadable`] method adds a button that downloads it:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/links]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/links]{meta='title="src/admin/resources/products.rs" preview="A Manual field holding aria-manual.pdf, with buttons to open, download and remove it."'}
 
 ::include[../../go/examples/shop/docs/forms/file-upload/admin/products.go#forms/file-upload/links]{meta='title="admin/products.go"'}
 
-For a private file, the links are signed. They only appear if the user is allowed to view the record.
+Images, PDFs, audio and video open in the [viewer that a file entry uses](../infolists/file-entry.md#opening-a-file), so nobody loses what they have typed. The server checks each file's first bytes, and any other type of file has a download button in place of the one that opens it.
+
+For a private file, the URLs are signed. The buttons only appear if the user is allowed to view the record.
 
 ## Limiting what the form offers
 
@@ -316,7 +318,7 @@ A file upload also has the [methods fields share](fields.md).
 | Avatar | `avatar` | `Avatar` | Take one square image and show it round. |
 | Layout | `panel_layout` | `PanelLayout` | Show files in rows or a grid. |
 | Previews | `without_previews` | `WithoutPreviews` | Show names without previews. |
-| Links | `openable`, `downloadable` | `Openable`, `Downloadable` | Open or download a stored file. |
+| Viewing | `openable`, `downloadable` | `Openable`, `Downloadable` | Open a stored file over the form, or download it. |
 | Removing | `without_deleting` | `WithoutDeleting` | Hide the delete button. |
 | Pasting | `without_pasting` | `WithoutPasting` | Ignore pasted files. |
 | Original name | `store_file_names_in` | `StoreFileNamesIn` | Save the name in another column. |

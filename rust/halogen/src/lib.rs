@@ -59,6 +59,7 @@ pub mod entries;
 mod errors;
 pub mod events;
 pub mod export;
+mod file_details;
 pub mod form;
 pub mod global_search;
 mod hash;

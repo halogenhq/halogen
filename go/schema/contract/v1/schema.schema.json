@@ -2106,6 +2106,27 @@
                         }
                     ],
                     "unevaluatedProperties": false
+                },
+                {
+                    "description": "A `FileEntry`.",
+                    "type": "object",
+                    "allOf": [
+                        {
+                            "type": "object",
+                            "properties": {
+                                "component": {
+                                    "const": "FileEntry"
+                                }
+                            },
+                            "required": [
+                                "component"
+                            ]
+                        },
+                        {
+                            "$ref": "#/$defs/FileEntry"
+                        }
+                    ],
+                    "unevaluatedProperties": false
                 }
             ]
         },
@@ -2163,7 +2184,8 @@
                 "CodeEntry",
                 "OneTimeCodeInput",
                 "ProgressEntry",
-                "SparklineEntry"
+                "SparklineEntry",
+                "FileEntry"
             ]
         },
         "BuiltinFilter": {
@@ -4912,6 +4934,15 @@
                 }
             ]
         },
+        "FileEntry": {
+            "description": "An entry that lists the files whose paths its value holds, each with its name, type and size. The value is a list of `FileDetails`. A file with a `viewer` opens over the page, and any other downloads.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "#/$defs/EntryBase"
+                }
+            ]
+        },
         "FileUpload": {
             "description": "A drop zone that uploads files as they are chosen. Each upload answers an opaque token, which the\nfield submits in the file's place; a file the record already holds is submitted as its stored\npath. The value is a path or a token, or `null`, or with `multiple`, a list of them.\n\nAn image may pass through the browser before it uploads: turned upright by its EXIF orientation,\ncropped by the user in the image editor or to `automaticallyCropTo`, and scaled down to\n`automaticallyResizeToWidth`.",
             "type": "object",
@@ -5011,7 +5042,7 @@
                             "type": "boolean"
                         },
                         "openable": {
-                            "description": "Whether each stored file offers a link that opens it in a new tab.",
+                            "description": "Whether each stored file offers a button that opens it over the page, or downloads one that has no `viewer` in the page's `fileDetails`.",
                             "type": "boolean"
                         },
                         "panelLayout": {
@@ -6037,6 +6068,10 @@
                             "minimum": 0,
                             "type": "integer"
                         },
+                        "openable": {
+                            "description": "Whether an image opens over the page, where the user zooms it and goes on to the others. Each image that the server checked is a `FileDetails` in the value in place of its URL.",
+                            "type": "boolean"
+                        },
                         "overlap": {
                             "description": "How far each stacked image overlaps the one before it, in CSS pixels. It defaults to 8.",
                             "maximum": 255,
@@ -6134,6 +6169,10 @@
                             "description": "How many images of a list show, followed by how many more there are.",
                             "minimum": 0,
                             "type": "integer"
+                        },
+                        "openable": {
+                            "description": "Whether an image opens over the page, where the user zooms it and goes on to the others. Each image that the server checked is a `FileDetails` in the value in place of its URL.",
+                            "type": "boolean"
                         },
                         "overlap": {
                             "description": "How far each stacked image overlaps the one before it, in CSS pixels.",
@@ -7032,6 +7071,10 @@
                     "$ref": "./records.schema.json#/$defs/FileUrls",
                     "description": "The signed URLs that download the files of the edited record's `downloadable` fields, under their original names where the field keeps them."
                 },
+                "fileDetails": {
+                    "$ref": "./records.schema.json#/$defs/FileDetailsByPath",
+                    "description": "The files of the edited record's `openable` fields that the user may open, for the renderer to show over the page. Absent where no field is `openable`."
+                },
                 "fileUrls": {
                     "$ref": "./records.schema.json#/$defs/FileUrls",
                     "description": "The URLs of the files that the edited record's file fields hold."
@@ -7861,6 +7904,10 @@
                 "downloadUrls": {
                     "$ref": "./records.schema.json#/$defs/FileUrls",
                     "description": "The signed URLs that download the files of the record's `downloadable` fields, under their original names where the field keeps them."
+                },
+                "fileDetails": {
+                    "$ref": "./records.schema.json#/$defs/FileDetailsByPath",
+                    "description": "The files of the record's `openable` fields that the user may open, for the renderer to show over the page. Absent where no field is `openable`."
                 },
                 "fileUrls": {
                     "$ref": "./records.schema.json#/$defs/FileUrls",

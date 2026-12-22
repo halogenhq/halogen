@@ -198,6 +198,74 @@
                 "additionalProperties": false
             }
         },
+        "FileDetails": {
+            "additionalProperties": false,
+            "description": "A stored file as an entry, a column or a file field shows it. The server tells an image, a PDF, audio and video by the file's first bytes, never by its name or the type that its disk reports, and only such a file has a `viewer`. HTML, SVG and XML are none of them, so a renderer offers every other file as a download. A file that its disk no longer has carries its `name` alone.",
+            "properties": {
+                "downloadUrl": {
+                    "description": "The signed URL that downloads the file under its name.",
+                    "type": "string"
+                },
+                "expiresAt": {
+                    "description": "When `url` and `downloadUrl` expire, in seconds since the Unix epoch. A renderer asks for the prop that holds the file again rather than use them past it.",
+                    "type": "integer",
+                    "maximum": 9007199254740991,
+                    "minimum": 0
+                },
+                "name": {
+                    "description": "The name that the file had on the computer it came from, where the record keeps it, or the last segment of its path.",
+                    "type": "string"
+                },
+                "size": {
+                    "description": "The file's size, in bytes.",
+                    "type": "integer",
+                    "maximum": 9007199254740991,
+                    "minimum": 0
+                },
+                "type": {
+                    "description": "The MIME type that the file's first bytes show, such as `application/pdf`, which `url` serves it as.",
+                    "type": "string"
+                },
+                "url": {
+                    "description": "The URL that shows the file in the page: signed, for an image, audio and video, or the panel's own for a PDF, which it serves without the sandbox that keeps some browsers from drawing one.",
+                    "type": "string"
+                },
+                "viewer": {
+                    "$ref": "#/$defs/FileViewer",
+                    "description": "How a renderer shows the file over the page. Absent for one that it only downloads."
+                }
+            },
+            "required": [
+                "name"
+            ],
+            "dependentRequired": {
+                "viewer": [
+                    "type",
+                    "url"
+                ],
+                "type": [
+                    "viewer"
+                ],
+                "url": [
+                    "viewer",
+                    "expiresAt"
+                ],
+                "downloadUrl": [
+                    "expiresAt"
+                ]
+            },
+            "type": "object"
+        },
+        "FileDetailsByPath": {
+            "additionalProperties": {
+                "additionalProperties": {
+                    "$ref": "#/$defs/FileDetails"
+                },
+                "type": "object"
+            },
+            "description": "The files that a record's `openable` file fields hold, by field and then by path, as `FileUrls` keys its URLs.",
+            "type": "object"
+        },
         "FileUrls": {
             "additionalProperties": {
                 "additionalProperties": {
@@ -207,6 +275,16 @@
             },
             "description": "URLs of the files that a record's file fields hold, by field and then by path, which preview or\ndownload them. A signed URL expires.",
             "type": "object"
+        },
+        "FileViewer": {
+            "description": "How a renderer shows a file over the page.",
+            "enum": [
+                "image",
+                "pdf",
+                "audio",
+                "video"
+            ],
+            "type": "string"
         },
         "Outcome": {
             "description": "What a bulk action's run did with one selected record.",

@@ -1,0 +1,97 @@
+{
+    "description": "FileEntry.",
+    "cases": [
+        {
+            "name": "a list's PDF and recording that open over the page, a document that only downloads and a file that the disk no longer has, and one file on its own",
+            "infolist": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "FileEntry",
+                        "name": "gallery",
+                        "label": "Slides"
+                    },
+                    {
+                        "component": "FileEntry",
+                        "name": "cover",
+                        "label": "Poster",
+                        "placeholder": "No poster"
+                    }
+                ]
+            },
+            "record": {
+                "gallery": [
+                    {
+                        "name": "Shipping Rust.pdf",
+                        "type": "application/pdf",
+                        "viewer": "pdf",
+                        "size": 1258291,
+                        "url": "/admin/uploads/pdf?file=a",
+                        "downloadUrl": "/storage/slides/shipping-rust.pdf?signature=a",
+                        "expiresAt": 4102444800
+                    },
+                    {
+                        "name": "Q&A.mp3",
+                        "type": "audio/mpeg",
+                        "viewer": "audio",
+                        "size": 7340032,
+                        "url": "/storage/slides/qa.mp3",
+                        "downloadUrl": "/storage/slides/qa.mp3?download",
+                        "expiresAt": 4102444800
+                    },
+                    {
+                        "name": "Speaker notes.docx",
+                        "size": 24576,
+                        "downloadUrl": "/storage/slides/notes.docx?download",
+                        "expiresAt": 4102444800
+                    },
+                    {
+                        "name": "handout.pdf"
+                    }
+                ],
+                "cover": []
+            },
+            "expect": [
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "files.open",
+                        "replace": {
+                            "name": "Shipping Rust.pdf"
+                        }
+                    }
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "files.open",
+                        "replace": {
+                            "name": "Q&A.mp3"
+                        }
+                    }
+                },
+                {
+                    "role": "link",
+                    "name": {
+                        "message": "files.download",
+                        "replace": {
+                            "name": "Speaker notes.docx"
+                        }
+                    }
+                },
+                {
+                    "text": "handout.pdf"
+                },
+                {
+                    "text": { "message": "files.missing" }
+                },
+                {
+                    "text": "No poster"
+                }
+            ]
+        }
+    ]
+}

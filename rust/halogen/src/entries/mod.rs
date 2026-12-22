@@ -9,6 +9,7 @@ pub use crate::schema::Alignment;
 
 mod code_entry;
 mod color_entry;
+mod file_entry;
 mod icon_entry;
 mod image_entry;
 pub(crate) mod infolist;
@@ -23,6 +24,7 @@ mod text_entry;
 
 pub use code_entry::CodeEntry;
 pub use color_entry::ColorEntry;
+pub use file_entry::FileEntry;
 pub use icon_entry::IconEntry;
 pub use image_entry::ImageEntry;
 pub use infolist::{Infolist, InfolistAccess, InfolistComponent};

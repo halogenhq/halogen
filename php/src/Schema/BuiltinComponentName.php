@@ -59,4 +59,5 @@ enum BuiltinComponentName: string
     case OneTimeCodeInput = 'OneTimeCodeInput';
     case ProgressEntry = 'ProgressEntry';
     case SparklineEntry = 'SparklineEntry';
+    case FileEntry = 'FileEntry';
 }

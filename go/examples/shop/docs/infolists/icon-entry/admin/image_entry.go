@@ -159,3 +159,15 @@ func WrappedPhotosInfolist(p *models.Product) *entries.Infolist {
 		//#endregion infolists/image-entry/wrap
 	)
 }
+
+// OpenablePhotosInfolist opens each photo over the page.
+func OpenablePhotosInfolist(p *models.Product) *entries.Infolist {
+	return entries.New(
+		//#region infolists/image-entry/openable
+		entries.NewImageEntry(&p.Images).
+			Alt("Photo of the product").
+			Disk("public").
+			Openable(),
+		//#endregion infolists/image-entry/openable
+	)
+}

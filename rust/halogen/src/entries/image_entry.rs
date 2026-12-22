@@ -3,6 +3,7 @@ use std::marker::PhantomData;
 use serde_json::Value;
 
 use super::{EntryBase, EntrySpec, entry, entry_component};
+use crate::file_details::openable_images;
 use crate::form::{FileStorage, FileVisibility, List};
 use crate::i18n::Label;
 use crate::model_column::{FilePath, Marker, ModelColumn};
@@ -125,6 +126,16 @@ impl<M, V, A> ImageEntry<M, V, A> {
         self
     }
 
+    /// Opens each image over the page, where the user zooms, walks through a
+    /// list's images and downloads them. The server reads the first bytes of each file that shows, and
+    /// one that is no PNG, JPEG, GIF, WebP or AVIF, such as an SVG, shows without opening. The panel
+    /// refuses to boot when the entry names neither a [`disk`](Self::disk) nor a
+    /// [`visibility`](Self::visibility).
+    pub fn openable(mut self) -> Self {
+        self.spec.builtin.openable = true;
+        self
+    }
+
     /// Checks that each image's file is on the entry's [`disk`](Self::disk) before the View page
     /// shows it: a missing file shows as no image, which the [`default_url`](Self::default_url) or the
     /// placeholder stands in for, rather than as a broken one. Each check is a request to the disk. The
@@ -212,14 +223,20 @@ impl EntrySpec for ImageEntrySpec {
     }
 
     fn problems(&self) -> Vec<String> {
-        let reads_none = self.checks_file_existence && self.storage.is_none();
         let name = self.entry.name();
-        reads_none
-            .then(|| {
-                format!("the `{name}` entry checks its images' files, which it reads from no disk: add `disk(..)`")
-            })
+        let reads_none = |does: &str| {
+            format!("the `{name}` entry {does} its images' files, which it reads from no disk: add `disk(..)`")
+        };
+        [(self.checks_file_existence, "checks"), (self.builtin.openable, "opens")]
             .into_iter()
+            .filter(|(does, _)| *does && self.storage.is_none())
+            .map(|(_, does)| reads_none(does))
+            .chain(self.builtin.openable.then(|| self.entry.link_problem()).flatten())
             .collect()
+    }
+
+    fn opens_files(&self) -> bool {
+        self.builtin.openable
     }
 
     /// Puts the URLs of the images on the entry's disk in place of their paths, without the images
@@ -229,6 +246,10 @@ impl EntrySpec for ImageEntrySpec {
             let Some(storage) = &self.storage else {
                 return Ok(());
             };
+            if self.builtin.openable {
+                *state = openable_images(storage, state.take(), self.checks_file_existence).await?;
+                return Ok(());
+            }
             match state {
                 Value::String(path) => {
                     *state = if self.checks_file_existence && !storage.exists(path).await? {

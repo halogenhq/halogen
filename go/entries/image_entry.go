@@ -147,6 +147,17 @@ func (e *ImageEntry) Visibility(visibility schema.FileVisibility) *ImageEntry {
 	return e
 }
 
+// Openable opens each image over the page, where the user zooms, walks
+// through a list's images and downloads them. The server reads the first
+// bytes of each file, and one that is no PNG, JPEG, GIF, WebP or AVIF, such
+// as an SVG, shows without opening. The panel fails to boot without a Disk or
+// a Visibility to read the files from.
+func (e *ImageEntry) Openable() *ImageEntry {
+	e.image.Openable = new(true)
+
+	return e
+}
+
 // CheckFileExistence checks that each image's file is on the entry's disk
 // before the View page shows it: a missing file shows as no image, which
 // the DefaultURL or the placeholder stands in for, rather than as a broken
@@ -171,8 +182,10 @@ func (e *ImageEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema
 	if err != nil && b.entry.Name == "" {
 		return schema.Component{}, nil, err
 	}
+	opens := e.image.Openable != nil
+	b.entry.OpensFiles = opens
 	if e.storage != nil && b.entry.State != nil {
-		b.entry.State = urls(*e.storage, e.checksFiles, b.entry.State)
+		b.entry.State = urls(*e.storage, e.checksFiles, opens, b.entry.State)
 	}
 	image := e.image
 	image.EntryBase = b.base
@@ -186,12 +199,18 @@ func (e *ImageEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema
 	if e.checksFiles && e.storage == nil {
 		problems = append(problems, fmt.Errorf("the %s entry checks its images' files, which it reads from no disk: call Disk", b.entry.Name))
 	}
+	if opens {
+		problems = append(problems, e.linkProblem(b.entry.Name))
+		if e.storage == nil {
+			problems = append(problems, fmt.Errorf("the %s entry opens its images' files, which it reads from no disk: call Disk", b.entry.Name))
+		}
+	}
 
 	return e.finish(probe, b, schema.BuiltinComponent{ImageEntry: &image}, joinErrors(problems))
 }
 
 // A missing file's path is left out when the entry checks its files.
-func urls(storage files.Storage, checks bool, state func(context.Context, any, schema.ResourceRecord) (any, error)) func(context.Context, any, schema.ResourceRecord) (any, error) {
+func urls(storage files.Storage, checks, opens bool, state func(context.Context, any, schema.ResourceRecord) (any, error)) func(context.Context, any, schema.ResourceRecord) (any, error) {
 	missing := func(ctx context.Context, path string) (bool, error) {
 		if !checks {
 			return false, nil
@@ -203,12 +222,11 @@ func urls(storage files.Storage, checks bool, state func(context.Context, any, s
 		if err != nil {
 			return nil, err
 		}
-		if encoded, ok := value.(jsontext.Value); ok {
-			var decoded any
-			if err := json.Unmarshal(encoded, &decoded); err != nil {
-				return nil, err
-			}
-			value = decoded
+		if value, err = decoded(value); err != nil {
+			return nil, err
+		}
+		if opens {
+			return openable(ctx, storage, value, checks)
 		}
 		switch value := value.(type) {
 		case string:
@@ -242,4 +260,42 @@ func urls(storage files.Storage, checks bool, state func(context.Context, any, s
 
 		return value, nil
 	}
+}
+
+func decoded(value any) (any, error) {
+	encoded, ok := value.(jsontext.Value)
+	if !ok {
+		return value, nil
+	}
+	var held any
+	err := json.Unmarshal(encoded, &held)
+
+	return held, err
+}
+
+func openable(ctx context.Context, storage files.Storage, value any, checks bool) (any, error) {
+	images, err := storage.OpenableImages(ctx, pathsOf(value), checks)
+	if _, isList := value.([]any); err != nil || isList {
+		return images, err
+	}
+	if len(images) == 0 {
+		return nil, nil
+	}
+
+	return images[0], nil
+}
+
+func pathsOf(value any) []string {
+	list, isList := value.([]any)
+	if !isList {
+		list = []any{value}
+	}
+	var paths []string
+	for _, path := range list {
+		if path, ok := path.(string); ok && path != "" {
+			paths = append(paths, path)
+		}
+	}
+
+	return paths
 }

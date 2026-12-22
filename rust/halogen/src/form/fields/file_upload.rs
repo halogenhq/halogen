@@ -21,18 +21,19 @@ use super::repeater_relationship::ItemKeys;
 use super::rich_editor::Content;
 use crate::broadcast::key_text;
 use crate::collaboration::sync::Attachment;
+use crate::file_details::all_file_details;
 use crate::form::with_attribute;
 use crate::form::{Field, FieldAccess, FormSpec, FormValue, List, Operation, RuleKind, Wording, field};
 use crate::model_column::{FileNames, FilePath, ModelColumn};
 use crate::resource::BoxFuture;
-use crate::schema::props::FileUrls;
+use crate::schema::props::{FileDetailsByPath, FileUrls};
 use crate::schema::{self, AspectRatio, ImageDimensions, PanelLayout};
 
 pub(crate) const TEMPORARY_DIRECTORY: &str = "halogen-tmp";
 
 pub(crate) const UPLOAD_LIFETIME_HOURS: i64 = 24;
 
-const LINK_LIFETIME_MINUTES: i64 = 30;
+pub(crate) const LINK_LIFETIME_MINUTES: i64 = 30;
 
 const AVATAR_SIZE: u32 = 500;
 
@@ -70,7 +71,12 @@ impl FileStorage {
         }
     }
 
-    fn disk(&self) -> laravel::Result<Disk> {
+    /// The name of the disk, or none for the application's default.
+    pub(crate) fn named(&self) -> Option<&str> {
+        self.disk.as_deref()
+    }
+
+    pub(crate) fn disk(&self) -> laravel::Result<Disk> {
         disk(self.disk.as_deref())
     }
 
@@ -144,6 +150,7 @@ pub(crate) struct Upload {
     pub(super) content: Option<Content>,
     pub(super) names: Option<&'static str>,
     pub(super) downloadable: bool,
+    pub(super) openable: bool,
     pub(super) file_name: Option<FileNameFn>,
     // Whether the column holds a JSON list of paths.
     pub(super) list: bool,
@@ -490,7 +497,6 @@ struct Display {
     automatically_resize_to_width: Option<u32>,
     min_files: Option<u32>,
     max_files: Option<u32>,
-    openable: bool,
     without_previews: bool,
     without_deleting: bool,
     without_pasting: bool,
@@ -754,10 +760,12 @@ impl<M, V> FileUpload<M, V> {
         self
     }
 
-    /// Offers a link that opens each stored file in a new tab. A private file's link is signed, and
-    /// shows as its download does.
+    /// Offers a button that opens each stored file over the page: an image, a PDF, audio or video, which
+    /// the server tells by the file's first bytes. Any other file downloads. The buttons show for the
+    /// files that a [`downloadable`](Self::downloadable) field's links do, and each shown file costs a
+    /// read of its disk.
     pub fn openable(mut self) -> Self {
-        self.spec.display.openable = true;
+        self.spec.upload_mut().openable = true;
         self
     }
 
@@ -860,7 +868,7 @@ impl FileUploadSpec {
             automatically_crop_to: display.automatically_crop_to,
             automatically_resize_to_width: display.automatically_resize_to_width,
             downloadable: upload.is_some_and(|upload| upload.downloadable),
-            openable: display.openable,
+            openable: upload.is_some_and(|upload| upload.openable),
             without_previews: display.without_previews,
             without_deleting: display.without_deleting,
             without_pasting: display.without_pasting,
@@ -1725,6 +1733,37 @@ pub(crate) async fn download_urls<'a>(
         }
     }
     Ok(urls)
+}
+
+pub(crate) fn opens_files(field: &Field) -> bool {
+    field.upload().is_some_and(|upload| upload.openable)
+        || field
+            .items()
+            .is_some_and(|items| items.kinds().iter().any(|kind| kind.form.fields().any(opens_files)))
+}
+
+/// What the browser may open of the files that the `openable` fields of `record` hold, as [`file_urls`] gives the URLs,
+/// or none without such a field.
+pub(crate) async fn file_details<'a>(
+    fields: impl IntoIterator<Item = &'a Field>,
+    record: &'a Value,
+    can_view: bool,
+) -> laravel::Result<Option<FileDetailsByPath>> {
+    let fields: Vec<&Field> = fields.into_iter().collect();
+    if !fields.iter().copied().any(opens_files) {
+        return Ok(None);
+    }
+    let mut details = FileDetailsByPath::default();
+    for (field, files) in held_files(fields, record, can_view).await? {
+        if !files.upload.openable {
+            continue;
+        }
+        let name = |path: &String| files.names.get(path).and_then(Value::as_str);
+        let named = files.paths.iter().map(|path| (path.as_str(), name(path)));
+        let read = all_file_details(&files.upload.storage, named).await?;
+        details.0.insert(field, files.paths.iter().cloned().zip(read).collect());
+    }
+    Ok(Some(details))
 }
 
 #[cfg(test)]

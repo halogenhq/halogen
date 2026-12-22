@@ -105,6 +105,8 @@ type Upload struct {
 	Names string
 	// Downloadable is whether the field offers its files as downloads.
 	Downloadable bool
+	// Openable is whether the field opens its files over the page.
+	Openable bool
 	// FileName, when set, names a stored file after the name it had on the
 	// user's computer, in a random directory of its own.
 	FileName func(name string) string

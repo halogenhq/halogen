@@ -79,6 +79,7 @@ type BuiltinComponent struct {
 
 	CodeEntry       *CodeEntry
 	ColorEntry      *ColorEntry
+	FileEntry       *FileEntry
 	IconEntry       *IconEntry
 	ImageEntry      *ImageEntry
 	KeyValueEntry   *KeyValueEntry
@@ -192,6 +193,8 @@ func (b BuiltinComponent) MarshalJSONTo(enc *jsontext.Encoder) error {
 		return encodeTagged(enc, "CodeEntry", b.CodeEntry)
 	case b.ColorEntry != nil:
 		return encodeTagged(enc, "ColorEntry", b.ColorEntry)
+	case b.FileEntry != nil:
+		return encodeTagged(enc, "FileEntry", b.FileEntry)
 	case b.IconEntry != nil:
 		return encodeTagged(enc, "IconEntry", b.IconEntry)
 	case b.ImageEntry != nil:
@@ -353,6 +356,9 @@ func (b *BuiltinComponent) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "ColorEntry":
 		*b = BuiltinComponent{ColorEntry: new(ColorEntry)}
 		return decodeTagged(value, b.ColorEntry)
+	case "FileEntry":
+		*b = BuiltinComponent{FileEntry: new(FileEntry)}
+		return decodeTagged(value, b.FileEntry)
 	case "IconEntry":
 		*b = BuiltinComponent{IconEntry: new(IconEntry)}
 		return decodeTagged(value, b.IconEntry)

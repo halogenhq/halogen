@@ -18,6 +18,7 @@ use crate::cluster::InCluster;
 use crate::collaboration;
 use crate::custom::CustomPage;
 use crate::dashboard::Dashboard;
+use crate::file_details::{PDF_PATH, show_pdf};
 use crate::http::handlers::modal_forms::transfer_options::{self, Exports, Imports};
 use crate::http::handlers::{
     access_tokens, action_runs, activity, activity_restores, ai_clients, app_authentication, assets, auth,
@@ -439,9 +440,10 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         return;
     }
 
-    // The messages are the same for everyone, so the route has no session and none of its cookies. A tenant's page asks
-    // for them on the host that it answers on.
-    let catalog = |route: &mut Router| {
+    // The messages are the same for everyone, and a PDF's URL holds its own authorization, so the routes have no session
+    // and none of its cookies. A tenant's page asks for them on the host that it answers on.
+    let sessionless = |route: &mut Router| {
+        route.get(&format!("{}{PDF_PATH}", panel.url_prefix()), show_pdf);
         route
             .get(
                 &format!("{}/lang/{{file}}", panel.url_prefix()),
@@ -449,9 +451,9 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
             )
             .middleware(compression());
     };
-    catalog(route);
+    sessionless(route);
     if let Some(domain) = &panel.tenancy.domain {
-        route.domain(domain).group(catalog);
+        route.domain(domain).group(sessionless);
     }
 
     // Browsers send the reports without the page's cookies or CSRF token, so the route has no session.

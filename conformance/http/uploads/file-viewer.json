@@ -1,0 +1,104 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A moderator opens a meetup's deck over its page: the panel lists it by its checked type, under its speaker's name for it, and serves the PDF itself, without a session, to whoever holds its link. A link that the panel didn't write leads nowhere. A venue's photos open from its list.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/1" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "resource": {
+                        "infolist": {
+                            "components": {
+                                "$contains": [
+                                    {
+                                        "component": "FileEntry",
+                                        "name": "slides",
+                                        "label": "$any",
+                                        "placeholder": "$any",
+                                        "columnSpan": "$any"
+                                    }
+                                ]
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "record": {
+                        "slides": [
+                            {
+                                "name": "Shipping Rust - Rust in production.pdf",
+                                "size": 651,
+                                "type": "application/pdf",
+                                "viewer": "pdf",
+                                "url": { "$capture": "pdf" },
+                                "downloadUrl": "$any",
+                                "expiresAt": "$any"
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "{pdf}" },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/pdf",
+                    "content-disposition": "inline; filename*=UTF-8''Shipping%20Rust%20-%20Rust%20in%20production.pdf",
+                    "x-content-type-options": "nosniff",
+                    "content-security-policy": "default-src 'none'; base-uri 'none'; form-action 'none'",
+                    "referrer-policy": "no-referrer",
+                    "cache-control": "private, no-store",
+                    "set-cookie": null
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/uploads/pdf", "query": { "file": "slides/shipping-rust.pdf" } },
+            "response": { "status": 404 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/uploads/pdf" },
+            "response": { "status": 404 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/venues" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "id": 1,
+                                    "photos": [
+                                        {
+                                            "name": "hanoi-1.jpg",
+                                            "size": 8718,
+                                            "type": "image/jpeg",
+                                            "viewer": "image",
+                                            "url": "$any",
+                                            "downloadUrl": "$any",
+                                            "expiresAt": "$any"
+                                        },
+                                        { "name": "hanoi-2.jpg", "viewer": "image", "$etc": true }
+                                    ],
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

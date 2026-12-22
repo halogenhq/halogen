@@ -407,6 +407,35 @@ describe('cards', () => {
         expect(card.querySelector('a[data-row-link] img')).not.toBeNull();
     });
 
+    it("opens a card's image beside its title, which goes on leading to the record", async () => {
+        onPhone();
+        const photo = { name: 'a.png', type: 'image/png', viewer: 'image', url: '/a.png' };
+        renderTable(
+            undefined,
+            {
+                columns: [
+                    {
+                        ...column('cover', 'Cover'),
+                        component: 'ImageColumn',
+                        alt: 'Hall',
+                        openable: true,
+                        card: 'image',
+                    },
+                    { ...column('title', 'Title'), card: 'title' },
+                ],
+            } as Partial<Resource['table']>,
+            { records: { ...records, data: [{ ...data[0], cover: photo }] } as unknown as Records },
+        );
+        const card = within(await screen.findByRole('list', { name: 'Posts' })).getByRole('listitem');
+        const opener = within(card).getByRole('button', { name: 'Open Hall' });
+        expect(opener.closest('a')).toBeNull();
+        expect(card.querySelector('a[data-row-link]')).not.toBeNull();
+        fireEvent.click(opener);
+        await act(() => vi.dynamicImportSettled());
+        // The card's styles cap an image, which a zoomed one passes.
+        expect(card.contains(screen.getByRole('dialog', { name: 'a.png' }))).toBe(false);
+    });
+
     it("keeps the checkbox's room on a card that can't be selected, so that its lines start where the others' do", async () => {
         onPhone();
         renderTable(

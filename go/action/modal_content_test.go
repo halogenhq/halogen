@@ -115,6 +115,9 @@ func TestAModalsContentLoadsWithTheRecordAlone(t *testing.T) {
 		"so its body entry is in no lazy section": func(c *comment) *entries.Infolist {
 			return entries.New(form.NewSection("Comment").Lazy().Schema(entries.NewTextEntry(&c.Body)))
 		},
+		"action's modal opens the files of its body entry": func(c *comment) *entries.Infolist {
+			return entries.New(entries.NewFileEntry(&c.Body).Disk("local"))
+		},
 		"but its writer__name entry reads the writer relationship": func(c *comment) *entries.Infolist {
 			return entries.New(entries.NewRelationshipTextEntry(&c.Writer, "name"))
 		},

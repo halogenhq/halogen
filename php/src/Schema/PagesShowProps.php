@@ -15,6 +15,7 @@ final readonly class PagesShowProps extends WireObject
      * @param  list<Breadcrumb>|Absent  $breadcrumbs
      * @param  Map<Map<string>>  $downloadUrls
      * @param  Map<string>  $entryUrls
+     * @param  Map<Map<FileDetails>>|Absent  $fileDetails
      * @param  Map<Map<string>>  $fileUrls
      * @param  list<Widget>  $footerWidgets
      * @param  Map<RecordActionState>  $formActions
@@ -40,6 +41,7 @@ final readonly class PagesShowProps extends WireObject
         public AiAccessState|Absent|null $aiAccess = Absent::Property,
         public array|Absent $breadcrumbs = Absent::Property,
         public Discussion|Absent|null $discussion = Absent::Property,
+        public Map|Absent $fileDetails = Absent::Property,
         public MultiFactorAuthenticationState|Absent|null $multiFactorAuthentication = Absent::Property,
         public Map|Absent|null $optionLabels = Absent::Property,
         public ResourceRecord|Absent|null $record = Absent::Property,

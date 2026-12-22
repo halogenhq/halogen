@@ -59,7 +59,6 @@ type FileUpload struct {
 	reorderableWithButtons  bool
 	appendFiles             bool
 	maxParallelUploads      int64
-	openable                bool
 	withoutPreviews         bool
 	withoutDeleting         bool
 	withoutPasting          bool
@@ -262,10 +261,12 @@ func (f *FileUpload) Downloadable() *FileUpload {
 	return f
 }
 
-// Openable offers a link that opens each stored file in a new tab, signed as
-// a download's is.
+// Openable offers a button that opens each stored file over the page: an
+// image, a PDF, audio or video, which the server tells by the file's first
+// bytes. Any other file downloads. A private file's shows as a Downloadable
+// field's link does, and each shown file costs a read of its disk.
 func (f *FileUpload) Openable() *FileUpload {
-	f.openable = true
+	f.upload.Openable = true
 
 	return f
 }
@@ -362,7 +363,7 @@ func (f *FileUpload) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 			problems = append(problems, fmt.Errorf("the %s file upload's names: %w", column.Column, err))
 		case !multiple && valueType(names.Type).Kind() != reflect.String:
 			problems = append(problems, fmt.Errorf("the %s file upload keeps its file's name in %s, whose type %s isn't a string: use a string or *string column", column.Column, names.Column, names.Type))
-		case multiple && !isNameMap(names.Type):
+		case multiple && !bind.IsNames(names.Type):
 			problems = append(problems, fmt.Errorf("the %s file upload keeps its files' names by path in %s, whose type %s isn't a map of strings: use a map[string]string column, or a db.JSON of one", column.Column, names.Column, names.Type))
 		default:
 			upload.Names = names.Column
@@ -407,7 +408,7 @@ func (f *FileUpload) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 		&field.Image:                  rules.Image,
 		&field.ImageEditor:            f.imageEditor,
 		&field.Multiple:               multiple,
-		&field.Openable:               f.openable,
+		&field.Openable:               upload.Openable,
 		&field.Reorderable:            f.reorderable,
 		&field.ReorderableWithButtons: f.reorderableWithButtons,
 		&field.WithoutDeleting:        f.withoutDeleting,
@@ -430,15 +431,6 @@ func positive(n int64) *int64 {
 	}
 
 	return &n
-}
-
-func isNameMap(t reflect.Type) bool {
-	t = valueType(t)
-	if inner, ok := bind.JSONValue(t); ok {
-		t = inner
-	}
-
-	return t.Kind() == reflect.Map && t.Key().Kind() == reflect.String && t.Elem().Kind() == reflect.String
 }
 
 // A column that no field of the form writes would lose the names.

@@ -62,7 +62,21 @@ If `recordUrls` has a value for the row, use it. If the value is `null`, the row
 
 A file field holds the path of a stored file. The links are in separate props, grouped by the field and then by the path: `fileUrls` to show a file, and `downloadUrls` to download it. A download may have the name that the user gave the file.
 
-The links stop working after a while. Use them for display only, and send the path when you save.
+A field, an entry or a column that opens its files also has their details. A field has them in `fileDetails`, grouped like the links. An entry or a column has a list of them, or a single one, as its value in the record.
+
+| Key | What it holds |
+|---|---|
+| `name` | The name to show. |
+| `size` | The size in bytes. |
+| `type` | The type that the server read from the file's first bytes. |
+| `viewer` | What shows the file: `image`, `pdf`, `audio` or `video`. |
+| `url` | The address that the viewer loads. |
+| `downloadUrl` | The address that downloads the file. |
+| `expiresAt` | When the two addresses stop working, in Unix seconds. |
+
+Open a file only if it has a `viewer`, and never choose one from its name. If there is no `viewer`, offer the download. If there is no `downloadUrl` either, the file is missing from its disk. An image column or entry may also hold a plain URL, which shows without opening.
+
+The links stop working after a while. If a file's `expiresAt` is near, reload the prop that it came from before you open it. Use the links for display only, and send the path when you save.
 
 ## Turning pages
 

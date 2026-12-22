@@ -477,7 +477,10 @@ func (pg *resourcePages) recordModal(r *web.Request) *inertia.Prop {
 		if blank.FileURLs, err = upload.FileURLs(r, pg.resource.formInputs(), attributes, canView); err != nil {
 			return blank, err
 		}
-		blank.DownloadURLs, err = upload.DownloadURLs(r, pg.resource.formInputs(), attributes, canView)
+		if blank.DownloadURLs, err = upload.DownloadURLs(r, pg.resource.formInputs(), attributes, canView); err != nil {
+			return blank, err
+		}
+		blank.FileDetails, err = upload.FileDetails(r, pg.resource.formInputs(), attributes, canView)
 
 		return blank, err
 	}
@@ -657,6 +660,7 @@ func (pg *resourcePages) show(r *web.Request) *web.Response {
 		DownloadURLs: inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) {
 			return upload.DownloadURLs(ctx, pg.resource.formInputs(), attributes, true)
 		}),
+		FileDetails: pg.fileDetailsProp(attributes, func() (bool, error) { return true, nil }),
 	}
 	if page.ActionBadges, err = recordPageBadges(pg.placed(placeViewHeader), actionStates); err != nil {
 		return web.Fail(err)
@@ -763,6 +767,7 @@ func (pg *resourcePages) edit(r *web.Request) *web.Response {
 			}
 			return upload.DownloadURLs(ctx, pg.resource.formInputs(), attributes, viewer)
 		}),
+		FileDetails: pg.fileDetailsProp(attributes, mayRead),
 	}
 	if page.ActionBadges, err = recordPageBadges(pg.placed(placeEditHeader), actionStates); err != nil {
 		return web.Fail(err)

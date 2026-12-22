@@ -118,3 +118,14 @@ func ProductCards(p *models.Product) *table.Table {
 	//#endregion tables/image-column/card
 	)
 }
+
+// OpenablePhotos opens each photo over the list.
+func OpenablePhotos(p *models.Product) *table.Table {
+	return table.New(
+		//#region tables/image-column/openable
+		table.NewImageColumn(&p.Images).Alt("Product photo").
+			Disk("public").
+			Openable(),
+	//#endregion tables/image-column/openable
+	)
+}

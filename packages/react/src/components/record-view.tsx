@@ -9,6 +9,7 @@ import {
 import { usePage } from '@inertiajs/react';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { RecordActions } from '@/components/actions/record-actions';
+import { FileProps, FORM_FILES, RECORD_FILES } from '@/components/files/file-refresh';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { Suspense } from '@/components/suspense';
@@ -26,10 +27,16 @@ type Place = { fillsPage?: boolean };
 
 // Without an infolist, the form shows read-only, each field's value as an entry would, and nothing submits.
 export function RecordView({ resource, fillsPage = true, ...props }: View & Place) {
-    if (resource.infolist) {
-        return <RecordInfolist resource={resource} infolist={resource.infolist} fillsPage={fillsPage} {...props} />;
-    }
-    return <ReadOnlyForm resource={resource} fillsPage={fillsPage} {...props} />;
+    const { infolist } = resource;
+    return (
+        <FileProps value={fillsPage ? (infolist ? RECORD_FILES : FORM_FILES) : null}>
+            {infolist ? (
+                <RecordInfolist resource={resource} infolist={infolist} fillsPage={fillsPage} {...props} />
+            ) : (
+                <ReadOnlyForm resource={resource} fillsPage={fillsPage} {...props} />
+            )}
+        </FileProps>
+    );
 }
 
 // The entries' suffix actions and the sections' header actions run on the record as its page's header actions do.
@@ -82,7 +89,16 @@ function RecordInfolist({
     );
 }
 
-function ReadOnlyForm({ resource, record, optionLabels, fileUrls, downloadUrls, entryUrls, fillsPage }: View & Place) {
+function ReadOnlyForm({
+    resource,
+    record,
+    optionLabels,
+    fileUrls,
+    downloadUrls,
+    fileDetails,
+    entryUrls,
+    fillsPage,
+}: View & Place) {
     const panel = usePanel();
     const { url } = usePage();
     const store = useFormStore({
@@ -103,6 +119,7 @@ function ReadOnlyForm({ resource, record, optionLabels, fileUrls, downloadUrls, 
                 target: { resource: resource.slug, record: recordKey(resource, record) },
                 urls: fileUrls,
                 downloadUrls,
+                details: fileDetails,
             }}
             tableOfContents={resource.form.tableOfContents}
             fillsPage={fillsPage}

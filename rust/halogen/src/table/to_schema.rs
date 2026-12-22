@@ -129,7 +129,7 @@ impl TableSpec {
     /// named sort without its `query_with`, a count limit on a table that doesn't count, a search
     /// mode that the table's `search_with` or paging leaves unused, a polling toggle on a table that
     /// doesn't poll, an order kept across pages or groups, a filter's form that its check refuses,
-    /// and an entry of the row expansion that can't show.
+    /// and an entry of the row expansion that can't show there.
     pub fn list_problems(&self, owner: &str) -> Vec<String> {
         let mut problems = self.pagination_problems(owner);
         for (index, tab) in self.tabs.iter().enumerate() {
@@ -159,6 +159,14 @@ impl TableSpec {
                 ));
             }
         }
+        for column in self.columns.iter().map(|column| column.column()) {
+            if column.opens_images() && column.storage().is_none() {
+                problems.push(format!(
+                    "{owner}'s `{}` column opens its images' files, which it reads from no disk: add `disk(..)`",
+                    column.name()
+                ));
+            }
+        }
         if self.poll_toggle && self.poll.is_none() {
             problems.push(format!(
                 "{owner}'s `polling_toggle()` toggles nothing: add `poll(..)` to the table"
@@ -171,6 +179,12 @@ impl TableSpec {
         }
         let expansion = self.expansion.iter().flat_map(|expansion| expansion.problems());
         problems.extend(expansion.map(|problem| format!("{owner}'s row expansion: {problem}")));
+        let place = format!("{owner}'s row expansion");
+        problems.extend(
+            self.expansion
+                .iter()
+                .flat_map(|expansion| expansion.file_problems(&place)),
+        );
         problems
     }
 
