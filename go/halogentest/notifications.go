@@ -77,7 +77,9 @@ func AssertNotificationBroadcast(t testing.TB, fake *broadcasttest.Fake, user au
 	channels := []string{channel}
 	short, whole := registry.TypeNames(kind)
 	for _, name := range []string{short, whole} {
-		channels = append(channels, "private-halogen-user."+name+"."+user.AuthIdentifier())
+		if name != "" {
+			channels = append(channels, "private-halogen-user."+name+"."+user.AuthIdentifier())
+		}
 	}
 	var heard []string
 	for _, sent := range fake.Named("halogen.notification") {

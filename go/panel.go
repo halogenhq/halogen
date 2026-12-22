@@ -21,6 +21,7 @@ import (
 	"go.laravel.com/routing"
 
 	"halogenhq.dev/halogen/accounts"
+	"halogenhq.dev/halogen/databasenotifications"
 	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/layout"
@@ -408,6 +409,15 @@ func (p *panel) registerWithoutUI(app *laravel.Registrar) error {
 	return p.bootExtensions(app)
 }
 
+// Halogen's own store is a value that tells its table, and a host's is itself alone.
+func notificationRows(store DatabaseNotificationStore) any {
+	if kept, ok := store.(*databasenotifications.Notifications); ok {
+		return *kept
+	}
+
+	return store
+}
+
 // An application lists its panels alone, so each one adds what it is drawn and kept with.
 func (p *panel) registerPackages(app *laravel.Registrar) error {
 	if p.renderer != nil {
@@ -415,7 +425,7 @@ func (p *panel) registerPackages(app *laravel.Registrar) error {
 	}
 	p.notifications.others = nil
 	if store := p.notifications.store; store != nil {
-		if users := registry.For(app).Bell(store, p.users.Type()); users != p.users.Type() {
+		if users := registry.For(app).Bell(notificationRows(store), p.users.Type()); users != p.users.Type() {
 			p.notifications.others = users
 			slog.Warn(p.bellFinding())
 		}

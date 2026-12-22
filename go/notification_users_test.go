@@ -68,15 +68,15 @@ func TestAStoreKeepsTheNotificationsOfItsFirstPanelsUsers(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	panels.Bell(store, reflect.TypeFor[member]())
-	if users := panels.Bell(databasenotifications.New("notifications"), reflect.TypeFor[colleague]()); users != reflect.TypeFor[member]() {
+	panels.Bell(*store, reflect.TypeFor[member]())
+	if users := panels.Bell(*databasenotifications.New("notifications"), reflect.TypeFor[colleague]()); users != reflect.TypeFor[member]() {
 		t.Errorf("the store keeps the notifications of %s", users)
 	}
 	type contact struct{}
 	kept := []bool{
-		panels.Notifies(store, reflect.TypeFor[*member]()),
-		panels.Notifies(store, reflect.TypeFor[*colleague]()),
-		panels.Notifies(store, reflect.TypeFor[contact]()),
+		panels.Notifies(*store, reflect.TypeFor[*member]()),
+		panels.Notifies(*store, reflect.TypeFor[*colleague]()),
+		panels.Notifies(*store, reflect.TypeFor[contact]()),
 	}
 	if !slices.Equal(kept, []bool{true, false, true}) {
 		t.Errorf("the store keeps those of the panels' users and of another type %v", kept)
@@ -90,3 +90,14 @@ type listed struct {
 
 func (l listed) ID() string             { return l.id }
 func (l listed) UserType() reflect.Type { return l.users }
+
+// Two stores that hold the same rows, as two empty ones do, are two.
+func TestTheBellOfAStoreOfItsOwnStaysOn(t *testing.T) {
+	renderer := halogentest.NewFixtureRenderer()
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{
+		halogen.NewPanel("admin", letIn[member]).Renderer(renderer).DatabaseNotifications(&keptNotifications{titles: map[string][]string{}}),
+		halogen.NewPanel("portal", letIn[colleague]).Renderer(renderer).DatabaseNotifications(&keptNotifications{titles: map[string][]string{}}),
+	}})
+
+	client.ActingAs(newColleague(1, "ada")).Get("/portal").AssertOK().AssertProp("unreadDatabaseNotificationsCount", 0)
+}

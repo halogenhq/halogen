@@ -65,13 +65,17 @@ func (p *panel) channelPath() string {
 }
 
 // rowsPath names the panel in the rows of its saved views, discussions, drafts and activity: by its path, which the rows
-// of every version hold, with the domain only where another panel has the same path.
+// of every version hold, with the domain only where another panel has the same path. No panel there may read the rows
+// that they shared, so the one without a domain takes a star, which no domain has.
 func (p *panel) rowsPath() string {
-	if p.sharesPath {
-		return p.channelPath()
+	switch {
+	case !p.sharesPath:
+		return p.path
+	case p.serving.domain == "":
+		return "*" + p.path
 	}
 
-	return p.path
+	return p.channelPath()
 }
 
 // tellsApart notes the panels, among others, whose rows only their domains tell from p's.

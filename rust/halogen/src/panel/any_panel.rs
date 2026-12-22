@@ -36,7 +36,10 @@ impl<U> AnyPanel<U> {
     pub(crate) fn rows_place(&self) -> RowsPlace {
         RowsPlace {
             path: self.path.to_string(),
-            channel_path: self.channel_path(),
+            shared_key: match &self.domain {
+                Some(_) => self.channel_path(),
+                None => format!("*{}", self.path),
+            },
             shares_path: Arc::clone(&self.shares_path),
         }
     }

@@ -75,7 +75,7 @@ func (n *Notifications) Register(app *laravel.Registrar) error {
 	panels := registry.For(app)
 	app.NotificationChannels(notification.NewChannel(Channel, func(user auth.Authenticatable) string {
 		// The row would show to the user of another type who has the key.
-		if !panels.Notifies(n, reflect.TypeOf(user)) {
+		if !panels.Notifies(*n, reflect.TypeOf(user)) {
 			return ""
 		}
 		return user.AuthIdentifier()

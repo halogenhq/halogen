@@ -225,10 +225,27 @@ pub(crate) async fn translator() -> laravel::Result<Arc<Translator>> {
         .map_or_else(|| Arc::clone(&HALOGEN), |panel| Arc::clone(&panel.translator)))
 }
 
-// A user type's name by the contract's naming rule, as `customer`, and its whole path, since a channel's name takes no
-// colon.
-pub(crate) fn type_names(declared: &str) -> (String, String) {
-    (names::words(short(declared)).join("-"), declared.replace("::", ";"))
+const TYPE_NAME_LENGTH: usize = 64;
+
+// A user type's name by the contract's naming rule, as `customer`, and one that no other type has. A channel's name takes
+// ASCII alone and is short.
+fn type_names(declared: &str) -> (String, String) {
+    let hash = &crate::hash::sha256_hex(declared)[..16];
+    let name = names::words(short(declared)).join("-");
+    if name.is_empty() || !name.is_ascii() || name.len() > TYPE_NAME_LENGTH {
+        return (hash.to_owned(), hash.to_owned());
+    }
+    let whole = format!("{name}-{hash}");
+    (name, whole)
+}
+
+// As `user_type`, for an assertion, which awaits nothing. The container holds the panels from the start.
+pub(crate) fn user_type_now<U: 'static>() -> Option<String> {
+    let resolving = std::pin::pin!(user_type::<U>());
+    match resolving.poll(&mut std::task::Context::from_waker(std::task::Waker::noop())) {
+        std::task::Poll::Ready(user_type) => user_type,
+        std::task::Poll::Pending => None,
+    }
 }
 
 pub(crate) async fn user_type<U: 'static>() -> Option<String> {

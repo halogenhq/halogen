@@ -5,6 +5,8 @@ package registry
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"reflect"
 	"slices"
@@ -114,6 +116,9 @@ func (p *Panels) UserType(kind reflect.Type) string {
 		return ""
 	}
 	short, whole := TypeNames(kind)
+	if short == "" {
+		return whole
+	}
 	for other := range others {
 		if name, _ := TypeNames(other); name == short {
 			return whole
@@ -123,10 +128,28 @@ func (p *Panels) UserType(kind reflect.Type) string {
 	return short
 }
 
+// The longest type's name that a channel's name takes whole.
+const typeNameLength = 64
+
 // TypeNames returns what UserType calls kind: its own name, such as
-// customer, or with its package's path where another type has the name.
+// customer, or with a hash of its identity where another type has the name.
+// Short is empty for a name that a channel's name can't hold, and whole is
+// then the hash alone.
 func TypeNames(kind reflect.Type) (short, whole string) {
-	return names.Kebab(kind.Name()), strings.NewReplacer("/", ";", ".", ";").Replace(kind.PkgPath() + "." + kind.Name())
+	sum := sha256.Sum256([]byte(TypeIdentity(kind)))
+	hash := hex.EncodeToString(sum[:8])
+	declared, _, _ := strings.Cut(kind.Name(), "[")
+	name := names.Kebab(declared)
+	if !names.IsKebab(name) || len(name) > typeNameLength {
+		return "", hash
+	}
+
+	return name, name + "-" + hash
+}
+
+// TypeIdentity is the name that no other type has, with its package's path.
+func TypeIdentity(kind reflect.Type) string {
+	return kind.PkgPath() + "." + kind.Name()
 }
 
 // Install reports whether the plugin whose ID is id is still to install, which
@@ -181,10 +204,11 @@ func (p *Panels) Credentials(owner, table string, users reflect.Type) error {
 // Bell returns the type of the users whose notifications store keeps, which
 // the first panel that shows them sets. A row names its user by the key
 // alone, so a user of another type would read those of the one with the same
-// key.
+// key. A store is a pointer, which another is only when it's the same one, or
+// a value that tells its rows, as a table's.
 func (p *Panels) Bell(store any, users reflect.Type) reflect.Type {
 	for _, bell := range p.bells {
-		if reflect.DeepEqual(bell.store, store) {
+		if isSame(bell.store, store) {
 			return bell.users
 		}
 	}
@@ -202,6 +226,11 @@ func (p *Panels) Notifies(store any, kind reflect.Type) bool {
 	isPanels := slices.ContainsFunc(p.panels, func(panel Panel) bool { return panel.UserType() == kind })
 
 	return !isPanels || !slices.ContainsFunc(p.bells, func(bell bell) bool {
-		return bell.users != kind && reflect.DeepEqual(bell.store, store)
+		return bell.users != kind && isSame(bell.store, store)
 	})
+}
+
+// A host's store may be a value that holds a map, which nothing compares.
+func isSame(store, other any) bool {
+	return reflect.ValueOf(store).Comparable() && reflect.ValueOf(other).Comparable() && store == other
 }

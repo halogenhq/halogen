@@ -24,7 +24,7 @@ The table omits the transport's `private-` prefix. Trim surrounding slashes from
 | `halogen-user.{key}`, `halogen-user.{type}.{key}` | Notifications and queued runs |
 | `halogen-collaboration.{panel}.{resource}.{key}.{field}` | Collaborative draft |
 
-The user's channel includes the type, as in `halogen-user.customer.1`, when the application's panels have several user types.
+The user's channel includes the type, as in `halogen-user.customer.1`, when the application's panels have several user types. Where two of the types share a name, a hash follows it.
 
 For example, subscribe to `halogen.admin.orders` for the list under `/admin/orders`. Use `halogen.admin.orders.42` for the record with primary key 42, even when its route uses an order number.
 

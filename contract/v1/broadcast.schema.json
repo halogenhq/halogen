@@ -23,8 +23,8 @@
                 },
                 {
                     "type": "string",
-                    "pattern": "^halogen-user\\.[^.]+$",
-                    "description": "A user's own, `halogen-user.{key}`, private: the events `halogen.notification` and `halogen.queued-run`."
+                    "pattern": "^halogen-user\\.([^.]+\\.)?[^.]+$",
+                    "description": "A user's own, `halogen-user.{key}`, or `halogen-user.{type}.{key}` where the application's panels have several user types, private: the events `halogen.notification` and `halogen.queued-run`."
                 },
                 {
                     "type": "string",

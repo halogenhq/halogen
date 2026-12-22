@@ -6,7 +6,7 @@ use crate::Resource;
 use crate::broadcast::{
     NOTIFICATION_EVENT, RecordsChanged, key_text, record_channel, resource_channel, user_channel_of,
 };
-use crate::panel::type_names;
+use crate::panel::user_type_now;
 
 /// Assertions on what a panel that [broadcasts](crate::Panel::broadcasting) sent, as the framework's
 /// broadcast fake recorded it:
@@ -74,17 +74,15 @@ impl AssertsHalogenBroadcasts for BroadcastFake {
     #[track_caller]
     fn assert_notification_broadcast<N: Authenticatable>(&self, user: &N, title: &str) -> &Self {
         let key = serde_json::to_value(user.auth_id()).expect("the user's key serializes to JSON");
-        let (name, whole) = type_names(std::any::type_name::<N>());
-        let names = [None, Some(&*name), Some(&*whole)].map(|name| format!("private-{}", user_channel_of(name, &key)));
+        let channel = format!("private-{}", user_channel_of(user_type_now::<N>().as_deref(), &key));
         let recorded: Vec<Broadcasted> = self
             .broadcast_named(NOTIFICATION_EVENT)
             .into_iter()
-            .filter(|broadcast| names.iter().any(|name| broadcast.channels.contains(name)))
+            .filter(|broadcast| broadcast.channels.contains(&channel))
             .collect();
         assert!(
             recorded.iter().any(|broadcast| broadcast.payload["title"] == title),
-            "expected a notification titled {title:?} on `{}`; recorded: {:#?}",
-            names[0],
+            "expected a notification titled {title:?} on `{channel}`; recorded: {:#?}",
             recorded.iter().map(|broadcast| &broadcast.payload).collect::<Vec<_>>(),
         );
         self
