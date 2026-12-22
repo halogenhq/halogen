@@ -1,58 +1,101 @@
 ---
 title: Support Policy
-description: Check release coverage, framework requirements and compatibility for renderers, plugins and themes.
+description: Find out which releases receive fixes, which Laravel version each one needs and what your plugins and themes may rely on.
 type: reference
 related:
+  - prologue/release-notes
+  - prologue/upgrade/index
   - shared/schema
-  - shared/contributing
-  - shared/design-tokens
+  - customization/design-tokens
 ---
 
-Use the same Halogen release for the backend, renderer and frontend packages. Before 1.0 only the latest minor receives features, bug fixes and security fixes.
+## Introduction
+
+Before 1.0, only the latest minor release of Halogen receives features, bug fixes and security fixes. To receive them, move to each minor release with its [upgrade guide](upgrade/index.md).
+
+From 1.0, features go to the latest major release. The major release before it receives bug fixes until the next one comes out. It receives security fixes for one year after its successor came out.
 
 ## Laravel versions [#laravel-versions]
 
-| Halogen | Laravel | Coverage |
+Each minor release of Halogen runs on one minor release of Laravel:
+
+| Halogen | Laravel | Support |
 |---|---|---|
 | 0.5 | 0.4 | Supported |
 | 0.4 | 0.4 | Ended |
 | 0.3 and 0.2 | 0.3 | Ended |
 | 0.1 | 0.2 | Ended |
 
-Each Halogen minor targets one Laravel minor. Check the version your application resolves. Moving to Laravel 0.5 requires Halogen 0.6. A compatible Laravel patch needs no Halogen release.
+Check which version of Laravel your application installs. Laravel 0.5 needs Halogen 0.6. A patch release of Laravel works without a release of Halogen.
 
-A Halogen patch can add compatible features and optional fields to types that supply defaults. Use named fields and defaults when constructing them. A pre-1.0 minor can change public APIs without aliases. Read the upgrade guide before switching lines.
+## What a release may change
 
-From 1.0, features target the latest major. Its predecessor receives bug fixes until the next major ships and security fixes for one year after its successor ships.
+A patch release may add features, as long as your code still works. It may also add optional fields to types that have defaults. When you build such a type, name its fields and use the defaults for the rest.
 
-## What plugins and themes rely on
+Before 1.0, a minor release may rename or remove public methods, and the old names stop working. The upgrade guide lists them.
 
-Compatibility covers plugin registration and boot, configuration, builders, write events, asset declarations, [registry and package exports](javascript-core.md), [element properties and events](element-contract.md), [shared imports](renderer-contract.md#the-import-map), render hook places, icon aliases and drawings, tokens and CSS hooks. Internal markup and default colors can change.
+From 1.0, a minor release only adds things. Something is renamed or removed in a major release only. The minor release before it tells you the replacement, and accepts both names.
 
-From 1.0, minor releases can extend these interfaces. Renames and removals wait for a major. The preceding minor names replacements and carries both names for a rename.
+## Matching the versions of packages
 
-Match the panel's [schema version](schema.md#versioning) at boot. Renderers test the current and preceding frozen formats. A plugin's prebuilt module targets only its declared version.
+Halogen consists of several packages, which are released together with one version. Use the same version for all the ones you have:
 
-### The theme contract's version [#the-theme-contracts-version]
+| Where | Packages |
+|---|---|
+| Laravel Rust | `halogen`, `halogen-schema`, `halogen-macros` and `halogen-react` |
+| Laravel Go | `halogenhq.dev/halogen`, which includes `halogenhq.dev/halogen/react` |
+| npm | `@halogenhq/core`, `@halogenhq/react` and `@halogenhq/conformance` |
 
-Packaged themes target version 2 independently of the schema. A different version fails boot. Adding tokens, hooks, values or states preserves the contract. Removing, renaming or changing their meaning increments its version. Application stylesheets declare no version.
+The Go module has tags since 0.5.0. The tag `go/vX.Y.Z` is the same commit as `vX.Y.Z`, and you ask for `vX.Y.Z` in your `go.mod`.
 
-## Changelog [#changelog]
+A tag never changes. If a release is broken, a later version corrects it, and that version also retracts the broken one for Go. To use a development version from `main`, take all packages from the same commit.
 
-Read `0.x` for releases and `main` for development. The [changelog](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md) supplies the [release notes](https://github.com/halogenhq/halogen/releases).
+## What plugins and themes may rely on
 
-| Line | Changes |
+A plugin or a theme may rely on these parts, which follow the rules above:
+
+- how a plugin is registered and started, its configuration, and the builders
+- the events that a write sends
+- the assets that a plugin declares, and the [imports](../shared/renderer-contract.md#the-import-map) it shares with the panel
+- the [registry and the exports](../shared/javascript-packages.md) of the JavaScript packages
+- the [properties and events](../shared/element-contract.md) of custom elements
+- the places of [render hooks](../customization/render-hooks.md)
+- the names and drawings of icons
+- the [design tokens](../customization/design-tokens.md) and the CSS hooks
+
+The HTML inside the panel and the default colors aren't part of this list, so they may change in any release.
+
+A panel and its renderer agree on a [version of the schema](../shared/schema.md#versioning), which is checked when the application starts. A renderer is tested with the current version and the one before it. The JavaScript that a plugin ships works with the version it declares, and with no other.
+
+### The version of the theme contract [#the-theme-contracts-version]
+
+A theme in a package names the version of the theme contract that it follows. The current version is 2, and it has nothing to do with the version of the schema. The application doesn't start with a theme for another version.
+
+The version stays the same when Halogen adds tokens, hooks, values or states. It goes up when one of them is removed, is renamed or means something else. The stylesheet of your own application has no version.
+
+## Reading the changelog [#changelog]
+
+The [changelog](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md) lists every change of a release. The same text is on the page of the [releases](https://github.com/halogenhq/halogen/releases):
+
+| Release | Changes |
 |---|---|
 | 0.5 | [0.5.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#050---2026-12-21) |
 | 0.4 | [0.4.1](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#041---2026-12-17), [0.4.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#040---2026-12-17) |
-| Earlier previews | [0.3.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#030---2026-12-15), [0.2.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#020---2026-12-10), [0.1.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#010---2026-12-08) |
+| 0.3 | [0.3.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#030---2026-12-15) |
+| 0.2 | [0.2.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#020---2026-12-10) |
+| 0.1 | [0.1.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#010---2026-12-08) |
 
-From 0.5.0 the module tag `go/vX.Y.Z` shares the commit of `vX.Y.Z`. Request `vX.Y.Z` in the module file. Tags stay fixed. Correct a broken release in a later version and retract the affected module version there. Development versions on `main` need a matching source checkout.
+This documentation has two versions. Read `0.x` for the latest release, and `main` for what is in development.
 
-Coordinate `halogen`, `halogen-schema`, `halogen-macros`, `halogen-react`, `@halogenhq/core`, `@halogenhq/react`, `@halogenhq/conformance` and `halogenhq.dev/halogen`. The module includes `halogenhq.dev/halogen/react`.
+## Reporting a vulnerability [#security-policy]
 
-## Report a vulnerability [#security-policy]
+If you find a security problem, [report it privately on GitHub](https://github.com/halogenhq/halogen/security/advisories/new). Don't describe it in an issue, a discussion or a pull request. Include:
 
-[Report privately on GitHub](https://github.com/halogenhq/halogen/security/advisories/new). Include the package, version or commit, reproduction steps, required access and impact. Keep details out of public discussions. Report dependency defects upstream. If ownership is unclear, Halogen maintainers can forward the report.
+- the package, with its version or commit
+- the steps to reproduce the problem
+- the access that an attacker needs
+- what the attacker can do with it
 
-Maintainers confirm the report and publish an advisory with the fix. They credit reporters unless they decline. Read the [security policy](https://github.com/halogenhq/halogen/blob/main/.github/SECURITY.md) for coverage.
+If the problem is in a dependency, report it to that project. If you aren't sure where it belongs, report it to us and we may forward it.
+
+We confirm your report, and publish an advisory together with the fix. The advisory names you, unless you don't want that. The [security policy](https://github.com/halogenhq/halogen/blob/main/.github/SECURITY.md) lists the releases it covers.

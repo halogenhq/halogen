@@ -1,35 +1,71 @@
 ---
 title: Upgrade Guide
-description: Choose a guide from your deployed version, update the panel and renderer together, and verify the result before admitting traffic.
+description: Choose the guides you need, prepare your application and check each step before your users return.
 type: how-to
 related:
-  - getting-started/installation
-  - test-and-deploy/set-up-tests
-  - test-and-deploy/deployment
-  - shared/support-policy
+  - prologue/upgrade/0-5
+  - prologue/upgrade/0-4
+  - prologue/support-policy
+  - testing/index
+  - production/deployment
 ---
 
-Before 1.0, each minor release can change public APIs. Record the deployed revision, commit your dependency files and back up the database.
+## Introduction
+
+Before 1.0, each minor release of Halogen may rename or remove public methods. There is one guide for each minor release, with the code before and after. This page has the steps that are the same for all of them.
 
 :::go
-Halogen 0.5.0 is the first tagged release for Laravel Go. For a first [installation](../getting-started/installation.md), skip these guides. For a development build, run `go list -m halogenhq.dev/halogen go.laravel.com`. Match the commit at the end of the pseudo-version to the changelog. The 0.3 and 0.4 lines refer to source revisions.
+The first release for Laravel Go is 0.5.0. If you [install Halogen](../../getting-started/installation.md) for the first time, you don't need these guides. They are for you if you used a development build, where 0.3 and 0.4 stand for commits and not for releases.
+
+To find out which commit you have, run this command. The commit is at the end of the version:
+
+```shell
+go list -m halogenhq.dev/halogen go.laravel.com
+```
+
+Compare it with the [changelog](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md).
 :::
 
-## Choose a starting point
+## Choosing the guides
 
-| Starting line | Steps in order |
+Upgrade one minor release at a time, and test your application after each one:
+
+| You have | Follow |
 |---|---|
 | 0.4 | [Upgrade to 0.5](0-5.md) |
-| 0.3 | [Upgrade to 0.4](0-4.md), test, then [upgrade to 0.5](0-5.md) |
+| 0.3 | [Upgrade to 0.4](0-4.md), test, then [Upgrade to 0.5](0-5.md) |
 
-For an intermediate commit, apply only the changes since that commit. Older guides are in the [versioned docs](https://github.com/halogenhq/halogen/tree/v0.5.0/docs/rust/upgrade) and [CHANGELOG.md](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md).
+If you use a commit between two releases, you only need the changes that came after it. For older versions, read the [guides of 0.5.0](https://github.com/halogenhq/halogen/tree/v0.5.0/docs/rust/upgrade) and the [changelog](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md).
 
-## Verify each step
+## Preparing the upgrade
 
-1. Match :rust[`halogen` and `halogen-react`]:go[the Halogen module] with compatible plugins. Keep :rust[your database driver feature]:go[`laravel.Options.Drivers`]. Match any `@halogenhq/core` and `@halogenhq/react` dependencies to the release. Refresh lock files and rebuild assets and the binary.
-2. Review generated files. :rust[Fix compiler errors and enable `contract-checks` in test dependencies.]:go[Run `go mod tidy`, `go build ./...` and `go vet ./...`. Review `go.mod` and `go.sum`.]
-3. Apply migrations to a test database. Resolve boot errors. Run [smoke tests](../test-and-deploy/set-up-tests.md) and check each role's snapshots, allowed and denied writes, actions and custom components.
+Make sure that you can go back before you change anything:
 
-## Deploy
+1. Write down the commit that runs in production.
+2. Commit your dependency files, such as :rust[`Cargo.toml` and `Cargo.lock`]:go[`go.mod` and `go.sum`].
+3. Back up the database.
 
-Drain incompatible jobs on the outgoing build. Hold traffic, preserve the encryption key and migrate once. Run `laravel halogen:doctor --strict` with production settings. Resolve findings, admit traffic and restart workers. Verify a queued task and a file download.
+## Upgrading your application
+
+Do these steps for each guide, on your own machine:
+
+1. Update :rust[`halogen` and `halogen-react` together]:go[the module `halogenhq.dev/halogen`], and update your plugins to releases that support it. Keep :rust[the feature of your database]:go[the drivers in `laravel.Options.Drivers`].
+2. If you use `@halogenhq/core` or `@halogenhq/react`, install the same version. Then update the lock files.
+3. Change your code as the guide says. :rust[Fix the errors of the compiler, and turn on the feature `contract-checks` of `halogen` in your test dependencies.]:go[Run `go mod tidy`, `go build ./...` and `go vet ./...`, and read what changed in `go.mod` and `go.sum`.]
+4. Build your assets and the application again, and look at the files that a command generated.
+5. Run the migrations on a test database, and start the application. Fix the errors that it reports.
+6. Run your [tests](../../testing/index.md). As each role, check which pages open and which changes are refused. Also try your actions and your custom components.
+
+## Deploying the upgrade
+
+An upgrade may change the database and the queued jobs, so deploy it in this order:
+
+1. If the guide says that old jobs can't run on the next version, let the old workers finish them.
+2. Stop the traffic to the application.
+3. Deploy the build with the same application key. With another key, encrypted data can't be read.
+4. Run the migrations once.
+5. Run `laravel halogen:doctor --strict` with the settings of production, and fix what it reports.
+6. Allow the traffic again, and restart the workers.
+7. Check one queued action and one file download.
+
+[Deployment](../../production/deployment.md) describes a normal deployment, and [Health Checks](../../production/health-checks.md) explains the messages of the command.

@@ -1,54 +1,132 @@
 ---
 title: Broadcasts
-description: Subscribe to panel changes, refresh authorized data and synchronize collaborative fields.
+description: Listen to the changes that others make, reload what they affect, and edit a text together.
 type: reference
 related:
-  - shared/pages
-  - shared/records
+  - shared/page-props
   - shared/routes
+  - panels/realtime
+  - panels/collaboration
 ---
 
-Use `panel.broadcasting` for the public `key`, `wsHost`, `wsPort`, `forceTls` and `authEndpoint`. POST to that endpoint for channel authorization.
+## Introduction
+
+A panel may tell open pages that something changed. A page then loads the affected props again, and the user sees the change without reloading. [Realtime](../panels/realtime.md) shows how to turn this on.
+
+An event doesn't hold the values of a record. It only says which records changed. The page asks the server for them, and the server checks what this user may see.
+
+In a renderer, you rarely handle an event yourself. `createRealtime` from `@halogenhq/core/realtime` opens the connection, and Inertia reloads the props that belong to an event.
+
+## Connecting
+
+Events travel over a socket that speaks the Pusher protocol. `panel.broadcasting` holds what you need, and it is missing if the panel doesn't broadcast:
+
+```json
+{
+  "key": "shop-key",
+  "wsHost": "ws.example.com",
+  "wsPort": 443,
+  "forceTls": true,
+  "authEndpoint": "/admin/broadcasting/auth"
+}
+```
+
+Before a page may listen to a channel, send the channel's name to `authEndpoint` with a `POST` request. The server refuses a channel that the user may not hear.
 
 ## Channels
 
-The table omits the transport's `private-` prefix. Trim surrounding slashes from the panel path, use `root` for an empty path and replace internal slashes with semicolons. Include the domain when configured. Append `.{tenant}` for tenant pages. Replace slashes in resource slugs too.
+All channels are private or presence channels. The protocol adds `private-` to the name of a private one, which the table leaves out:
 
-| Channel | Scope |
+| Channel | Carries |
 |---|---|
-| `halogen.{panel}.{resource}` | List |
-| `halogen.{panel}.{resource}.{key}` | Record and discussion |
-| `halogen.{panel}.{page}` | Page discussion |
-| `presence-halogen.{panel}.{resource}.{key}` | Members and focus |
-| `halogen-navigation.{panel}` | Navigation badges |
-| `halogen-user.{key}` | Notifications and queued runs |
-| `halogen-collaboration.{panel}.{resource}.{key}.{field}` | Collaborative draft |
+| `halogen.{panel}.{resource}` | Changes to the records of a list. |
+| `halogen.{panel}.{resource}.{key}` | Changes to one record, and to its discussion. |
+| `halogen.{panel}.{page}` | Changes to the discussion of a page. |
+| `presence-halogen.{panel}.{resource}.{key}` | Who has the record open, and which field they are in. |
+| `halogen-navigation.{panel}` | Changes to the counts in the menu. |
+| `halogen-user.{key}` | Notifications and queued actions of one user. |
+| `halogen-collaboration.{panel}.{resource}.{key}.{field}` | A text that several people edit. |
 
-For example, subscribe to `halogen.admin.orders` for the list under `/admin/orders`. Use `halogen.admin.orders.42` for the record with primary key 42, even when its route uses an order number.
+For a panel at `/admin`, the list of orders listens to `halogen.admin.orders`. The order with the ID 42 has `halogen.admin.orders.42`. This is its primary key, even if the URL shows its number.
 
-A record with a dot or an invalid channel character in its primary key has no individual channel.
+### Building a name
+
+A few characters can't be in a channel's name, so the parts change a little:
+
+- `{panel}` is the path without the slashes around it. A panel at `/` is `root`.
+- If the panel has a domain, the domain comes first, followed by a semicolon.
+- Under a tenant, `{panel}` ends with a dot and the tenant.
+- A slash inside a path or a slug becomes a semicolon.
+
+A record whose primary key has a dot, or another character that a channel can't have, has no channel of its own. Its list still hears about it.
+
+### Your application's own events
+
+An application may let a page follow [an event of its own](../panels/realtime.md#live-data). It uses a private channel whose name doesn't start with `halogen.` or `halogen-`. If the name has `{tenant}`, put the tenant in its place. When the event arrives, reload the props that the page connects to it.
 
 ## Events
 
-[RecordsChanged](https://github.com/halogenhq/halogen/blob/main/contract/v1/broadcast.schema.json) names one to 100 primary keys. Reload affected props under the viewer's policy.
+Each event has a name and a small payload:
+
+| Event | Payload | What to do |
+|---|---|---|
+| `RecordsChanged` | Which records changed | Reload the list or the record. |
+| `DiscussionChanged` | The ID of a `message` | Reload the discussion. |
+| `halogen.notification` | A notification | Show it as a toast. |
+| `halogen.queued-run` | The `id` of a queued action | Reload its progress. |
+| `halogen.navigation-badges` | An empty object | Reload the counts in the menu. |
+| `halogen.collaboration` | An `update`, or `null` | Apply it to the [text](#collaboration). |
+
+When a user posts or edits a message, the answer of the request holds the `message`. It also holds `unnotified`, the people they mentioned who may not read the discussion.
+
+### Changed records
+
+This event says that Olivia changed two orders:
 
 ```json
-{"panel":"/admin","tenant":null,"resource":"orders","keys":[42,43],"actor":1,"deleted":false}
+{
+  "panel": "/admin",
+  "tenant": null,
+  "resource": "orders",
+  "keys": [42, 43],
+  "actor": 1,
+  "deleted": false
+}
 ```
 
-The `actor` is the writer's key. Outside tenancy, `tenant` is explicitly null. Single writes publish at commit. Bulk writes, imports and reorders batch distinct keys. Long keys can shorten a batch. Deletions travel separately. Self-refreshing lists and badges throttle repeat reloads to once every two seconds.
+- `keys` holds between one and 100 primary keys.
+- `actor` is the key of the user who made the change.
+- `tenant` is `null` in a panel without tenants.
+- `deleted` is `true` when the records are gone. Deleted records never share an event with changed ones.
 
-| Event | Browser response |
-|---|---|
-| `DiscussionChanged` | Reload the discussion for the changed `message` ID. A post or edit separately returns `message` and `unnotified` mention IDs. |
-| `halogen.navigation-badges` | On `{}`, reload all badges. |
-| `halogen.notification`, `halogen.queued-run` | Show the notification or refresh progress for `id`. |
-| `client-focus`, `client-awareness` | Mark the member's `path` until null, or apply caret `update`. Presence shares `id`, `name` and nullable `avatarUrl` without locking. |
+The server sends the event when the change is saved for good. An import or a bulk action sends its records in groups, so a large one doesn't send an event for each row. If the keys are long, a group may hold fewer than 100.
 
-[Application events](../panels/realtime.md#live-data) use private channels outside `halogen.` and `halogen-`. Substitute `{tenant}` and reload live props on receipt.
+A list that reloads by itself does so at most once every two seconds. So do the counts in the menu.
 
-## Collaboration
+### Who has a record open
 
-GET `fields/{name}/collaboration` under the record for a base64 Yjs v1 `update`. Supply `state_vector` for a difference. Null means no draft.
+The presence channel says who else has the record open. Each member has an `id`, a `name` and an `avatarUrl`, which may be `null`.
 
-POST `update` with `initial: true` only to seed from saved content. Resynchronize on `accepted: false`. Apply `halogen.collaboration` updates directly. A null broadcast update means the payload was too large. Fetch the difference.
+Browsers also send events to each other, without the server:
+
+| Event | Channel | Payload |
+|---|---|---|
+| `client-focus` | The presence channel | The `path` of the field that the user is in, or `null` when they leave it. |
+| `client-awareness` | The channel of a shared text | An `update` with the position of their cursor. |
+
+They show who works where. They don't lock a field, so two people may still change the same one.
+
+## Editing a text together [#collaboration]
+
+A rich text may accept [several authors at once](../panels/collaboration.md). Their changes are [Yjs](https://yjs.dev) updates, which merge in any order. The server keeps the draft until someone saves the record.
+
+If you use `@halogenhq/core/collaboration`, all of this is done for you. Otherwise, follow these steps:
+
+1. Send `GET {record}/fields/{name}/collaboration`. The answer has the draft in `update`, in base64, or `null` if there is none.
+2. If there is no draft, start one from the saved text. Send your first update with a `POST` to the same path, with `initial: true`.
+3. Send every later change as an `update`. The answer says whether the draft `accepted` it.
+4. Apply the updates that arrive as `halogen.collaboration` events.
+
+If `accepted` is `false`, someone else started the draft first, or the draft is gone. Read it again from the server.
+
+An update may be too large for an event, and then the event has `null`. Ask for what you are missing: send the state of your own document as `state_vector` in the query, and the server answers with the difference.

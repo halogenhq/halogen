@@ -1,69 +1,97 @@
 ---
 title: Contributing
-description: Trace a change to its source, update shared cases and run focused checks before submitting a pull request.
+description: Report a bug, suggest a feature or change Halogen's code, and run the checks before you open a pull request.
 type: how-to
 related:
-  - shared/support-policy
+  - prologue/support-policy
   - shared/schema
-  - shared/write-a-renderer
+  - shared/index
 ---
 
-Start with a behavior another developer can reproduce. Search existing issues and pull requests. For a bug, give the smallest failing case. For a feature, describe the task and where it belongs in the panel. [Report vulnerabilities privately](support-policy.md#security-policy).
+## Introduction
 
-## Find the implementation
+You may help Halogen with a bug report, an idea, a better page of this documentation or a change to the code. Search the existing [issues and pull requests](https://github.com/halogenhq/halogen/issues) first.
 
-Read the [repository guide](https://github.com/halogenhq/halogen/blob/main/AGENTS.md), the skill for the area and the [design decisions](https://github.com/halogenhq/halogen/blob/main/roadmap/decisions.md). Follow a value from the builder through its serialized form to the control that displays it.
+- **For a bug**, include the smallest example that fails, so that another developer can see it too.
+- **For a feature**, describe what the user wants to do, and where it belongs in the panel.
+- **For a security problem**, don't open an issue. [Report it privately](support-policy.md#security-policy).
 
-| Directory | Responsibility |
+The rest of this page is for changes to the code.
+
+## Finding the code
+
+Halogen's repository holds both languages, the renderer and this documentation. Before you start, read the [guide to the repository](https://github.com/halogenhq/halogen/blob/main/AGENTS.md) and the [design decisions](https://github.com/halogenhq/halogen/blob/main/roadmap/decisions.md). The folder `.agents/skills` has instructions for each area.
+
+A good way to learn an area is to follow one value. Start at the builder that a developer calls, then find the JSON it becomes, and then the control that draws it:
+
+| Folder | What is in it |
 |---|---|
-| `contract/v1` | JSON Schema definitions and extension points |
-| `conformance` | Builder output, presence, parity, shared logic, HTTP cases, preview scenes and browser scenarios |
-| `rust/halogen`, `go/` | Panel, resources, builders, requests and test helpers |
-| `rust/halogen-schema`, `go/schema` | Wire types |
-| `rust/halogen-macros` | Declaration macros and derives |
-| `packages/core` | Generated types, browser logic, registry, catalog and tokens |
-| `packages/react` | Renderer, styles and generator templates |
-| `packages/conformance` | Renderer and element suites |
-| `rust/halogen-react`, `go/react` | Embedded renderer packages |
-| `examples/demo` in each implementation | The Forge, its seeded magazine and the Redirects plugin |
-| `examples/shop` in each implementation | Shop, its store and the documentation samples |
+| `contract/v1` | The JSON Schema files that describe what the server sends to the browser |
+| `conformance` | The cases that every language and renderer must pass, such as HTTP requests, the output of builders, previews and browser tests |
+| `rust/halogen`, `go/` | The panel, the resources, the builders, the requests and the test helpers |
+| `rust/halogen-schema`, `go/schema` | The types of the JSON |
+| `rust/halogen-macros` | The macros and derives |
+| `packages/core` | The generated types, the logic in the browser, the registry, the messages and the design tokens |
+| `packages/react` | The React renderer, its styles and the templates of the generators |
+| `packages/conformance` | The tests for renderers and custom elements |
+| `rust/halogen-react`, `go/react` | The packages that contain the built renderer |
+| `examples/demo` in `rust` and `go` | The Forge, the demo of a magazine, with its Redirects plugin |
+| `examples/shop` in `rust` and `go` | Shop, the store that the samples of this documentation come from |
 
-## Develop and check a change [#develop]
+## Making a change [#develop]
 
-Work on a lowercase branch. Write the case first. Derive expected results from the [contract rules](https://github.com/halogenhq/halogen/blob/main/contract/README.md). A shared request belongs in `conformance/http`. Use a vector for pure logic and a focused feature test for implementation-specific behavior.
+Create a branch with a name in lowercase, and write a test that fails first. Take the expected result from the [rules of the contract](https://github.com/halogenhq/halogen/blob/main/contract/README.md), and not from what one language does today.
 
-For a wire change, update the schema, both backend copies, their types and the renderer together. Cover absence and explicit null separately. Add corpus cases and checksums for built-ins. Explain intentional differences in `conformance/parity/accepted.json`.
+The right place for the test depends on what you change:
 
-Regenerate types from the root when definitions change. For icon changes also run `go generate ./schema` in `go/`.
+| What you change | Where the test goes |
+|---|---|
+| A request that both languages answer | A case in `conformance/http` |
+| Logic without a request | A case in `conformance/vectors` |
+| Something in one language only | A test in that language, next to the feature in The Forge |
+
+If you change the JSON, change all its parts together: the schema, its copy in both languages, their types and the renderer. Test a field that is missing and a field that is null as two cases. For a built-in component, add its output to the corpus and update the checksums. If the two languages should differ, write the reason into `conformance/parity/accepted.json`.
+
+After a change to the schema, generate the TypeScript types again from the root of the repository:
 
 ```sh
 npm run contract:types --workspace @halogenhq/core
 ```
 
-### Frontend and embedded files
+If you changed the icons, also run `go generate ./schema` in `go/`.
 
-Run the relevant checks at the repository root. Use `npm run copies` when local backend tests need rebuilt assets.
+## Checking your change
+
+You only need to run the checks for the parts that you changed. CI runs the others on your pull request.
+
+### Checking the frontend
+
+Run these commands at the root of the repository:
 
 ```sh
 npm ci
 npm run check
 npm run types:check
-npm run test:docs
-npm run copies
-npm run copies:check
 ```
 
-Run a focused workspace test for changed behavior. For example, the renderer's corpus exercises its production components.
+To run the tests of one package, name its workspace. For example, this draws every built-in component with the React renderer:
 
 ```sh
 npm test --workspace @halogenhq/react -- corpus
 ```
 
-After local checks, run `npm run copies:restore` to restore CI-managed files. Keep bundles, embedded catalogs, generated documentation indexes and demo build output out of the pull request. Keep manually maintained contract copies in it.
+Both languages contain a copy of the built renderer. If your local tests need your changes to it, build the copies, and compare them with their sources:
 
-### Workspace checks
+```sh
+npm run copies
+npm run copies:check
+```
 
-In `rust/`, select the affected crate and test target. The builder parity check uses the shared corpus.
+Before you commit, run `npm run copies:restore`. CI writes the built files, the messages, the index of the documentation and the build of the demo after a merge, so leave them out of your pull request. The copies of `contract/v1` are different: you write them yourself, and they belong in it.
+
+### Checking Rust
+
+Run these commands in `rust/`, with the crate and the test that you changed:
 
 ```sh
 cargo fmt --all
@@ -71,11 +99,11 @@ cargo clippy -p halogen --all-targets -- -D warnings
 cargo test -p halogen --test parity
 ```
 
-Use `cargo test -p halogen-schema --test contract` for wire types. CI also checks documentation, dependency usage with `cargo machete`, and dependency policy with `cargo deny check`.
+The test `parity` compares the builders with the shared corpus. For the types of the JSON, run `cargo test -p halogen-schema --test contract`. CI also builds the documentation of the crates, and runs `cargo machete` and `cargo deny check` for the dependencies.
 
-### Module checks
+### Checking Go
 
-In `go/`, use the pinned tools in `tools/go.mod`. For example, check the form package with these commands.
+Run these commands in `go/`, with the package that you changed. The tools have a fixed version in `tools/go.mod`:
 
 ```sh
 gofmt -l ./form
@@ -85,18 +113,38 @@ go test ./form/...
 go mod tidy -diff
 ```
 
-Run checks from the module owning the change. Shop and The Forge use `../../tools/go.mod` and the Redirects plugin uses `../../../../tools/go.mod`. Keep local `go.work` files uncommitted. Use a dedicated test database for application cases.
+Shop, The Forge and the Redirects plugin are modules of their own, so run the commands in their folders. For Shop and The Forge, the file is `../../tools/go.mod`. For the plugin, it is `../../../../tools/go.mod`. Don't commit a `go.work` file.
 
-## Show the result
+The tests of the applications write to a database, so give them one that you use for nothing else.
 
-Place the feature where the magazine needs it. Keep seed data deterministic and identify each persona by role. Update the [coverage map](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/README.md#coverage-map) with declarations and tests in both implementations. If the feature has no place in the magazine, record it under **Not placed**.
+## Showing the feature
 
-Rewrite each affected page from a blank file. Keep common text together in `docs/<section>`. Give matching Shop regions the same ID. Register each preview in both scene maps and compare against one frozen scene. Run `npm run test:docs` after editing links or sidebar entries.
+A feature also needs a place in the demo, where others can try it. Put it where a magazine would use it. The demo data must be the same each time, and a test picks its user by role.
 
-## Submit the change
+Then add a row to the [coverage map](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/README.md#coverage-map), with the code and the tests in both languages. If the magazine has no use for the feature, add it to the list **Not placed**.
 
-Use one logical change per commit with an imperative subject. Include the docs and the example. Describe the behavior, compatibility impact and checks in the pull request. The `e2e` label adds browser coverage.
+## Writing the documentation
 
-Run `npx changie new` for each change that a user notices. Pick its section, write one line and commit the file it adds to `.changes/unreleased`. A pull request can hold several entries in different sections. A release writes `CHANGELOG.md` from them, so leave that file alone.
+Change the page of the feature in the same pull request. Rewrite the page as a whole, so that it reads as one text, and don't add a paragraph at its end.
 
-Maintainers [prepare and publish](https://github.com/halogenhq/halogen/blob/main/.github/workflows/release.yml) from one changelog section, which Changie gathers from the entries. Preparation checks copies and writes versions on the release branch. Publication waits for the release checks and approval.
+The pages are in `docs/`, and one page serves both languages. The samples come from Shop, where the same sample has the same name in both languages. If you add a preview, register it in both languages, because both are compared with the same stored result.
+
+After you change a link or the menu, run this check:
+
+```sh
+npm run test:docs
+```
+
+## Opening a pull request
+
+Make one commit for each change, and start its message with a verb, as in "Add a filter for dates". Include the documentation and the demo. In the description, write what the feature does, whether it breaks existing code and what you checked. The label `e2e` also runs the tests in a browser.
+
+If users notice your change, add an entry for the changelog:
+
+```sh
+npx changie new
+```
+
+Choose a section, write one line and commit the file that appears in `.changes/unreleased`. You may add several entries. Don't edit `CHANGELOG.md`, because a release writes it from these files.
+
+The maintainers [prepare the release](https://github.com/halogenhq/halogen/blob/main/.github/workflows/release.yml). It sets the versions on a release branch, checks the copies, and is published after the checks pass and a maintainer approves it.

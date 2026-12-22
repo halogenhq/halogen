@@ -1,93 +1,192 @@
 ---
 title: Records & Queries
-description: Keep route keys intact, read permissions and pagination, and encode list controls, record navigation and saved views.
+description: Read the rows of a list, turn its pages, and read or write the search, filters and order in its URL.
 type: reference
 related:
-  - shared/pages
+  - shared/page-props
   - shared/routes
   - shared/broadcasts
+  - resources/listing-records
 ---
 
-A [record](https://github.com/halogenhq/halogen/blob/main/contract/v1/records.schema.json) contains the attributes this user can read in this projection. Preserve column spelling. An absent attribute may appear on Edit. An explicit `null` clears its value.
+## Introduction
 
-## Record values and keys
+A list has two halves. `records` holds the rows of the page, and `query` says how they were found. Both come together, and so does `can`, which says what the user may do with each row.
 
-Keep route keys separate from primary keys. `RecordKey` accepts strings and integers within ±9007199254740991. Preserve UUIDs, ULIDs and larger integers as strings.
+The search, the filters, the order and the page are all in the URL. A user may therefore bookmark a list or send it to a colleague, and you may link to one from anywhere.
 
-| Map by route key | Use |
+## Reading a record
+
+A record is an object with the columns of the model, spelled as they are in the database:
+
+```json
+{ "id": 42, "number": "10320", "status": "pending", "notes": null }
+```
+
+The server only sends what this page shows and what this user may see. If an attribute is missing, it may still appear on the Edit page. If it is `null`, it is empty.
+
+A record may also have a few keys that start with a dollar sign. The server worked out their values for this record:
+
+| Key | Holds |
 |---|---|
-| `can` | Offer `view`, `update` and `delete` as listed. `canCreate` applies to the page. |
-| `bulkActions` | Allow selection for the listed action IDs. |
-| `recordVersions` | Return the opaque integer or string for versioned writes. |
-| `recordUrls` | Follow the custom link, leave a null row unlinked or use the record page without an override. |
+| `$title` | The title of the record, if the resource sets one. |
+| `$cells` | What a function gave a cell, such as its tooltip or its color, by column. |
+| `$locales` | The language that a translated text came from, when the one shown had none. |
+| `$maxValues` | The number that fills a progress bar, if it differs for each record. |
 
-`fileUrls` and `downloadUrls` group preview and attachment URLs by field, then by stored path. Submit the stored path. Signed URLs expire. A downloadable field can preserve the original filename.
+### Keys
 
-## Paginators
+Each record has a route key, which is the one in its URL. It may differ from the primary key: the order with the ID 42 may live at `/admin/orders/10320`.
 
-Every [paginator](https://github.com/halogenhq/halogen/blob/main/contract/v1/paginator.schema.json) carries `data`, `per_page`, `next_page_url` and `prev_page_url`. Missing destinations have value `null`.
+A key is text or a whole number. JavaScript can't hold every large number exactly, so a number is never above 9007199254740991 or below -9007199254740991. Larger keys arrive as text, and so do UUIDs and ULIDs. Send every key back as you received it.
 
-| Shape | Other metadata |
+### What the user may do
+
+These props have one entry for each row, by its route key:
+
+| Prop | Holds |
 |---|---|
-| Simple | `current_page` from 1, nullable `from` and `to`. `path`, `first_page_url` and `current_page_url` can be absent. |
-| Length-aware | Numbered positions plus `path`, `total`, `last_page`, `first_page_url`, `last_page_url` and `links`. Each link has `url`, `label`, `active` and optional nullable `page`. |
-| Cursor | `path`, nullable `next_cursor` and `prev_cursor` |
+| `can` | Any of `view`, `update` and `delete`. Offer only what is listed. |
+| `recordActions` | The state of each action on the row. |
+| `bulkActions` | The bulk actions that accept the row. |
+| `recordVersions` | The version of the row. Send it back with a bulk action, so that nobody overwrites a change they haven't seen. |
+| `recordUrls` | Where the row leads, if the table sets its own links. If the value is `null`, the row isn't a link. |
 
-A gap in `links` omits `page`. An unavailable direction sets it to `null`.
+`canCreate` is a single value, because it belongs to the list.
 
-Group `start` and `count` refer to this page. A group can continue across pages. Read nullable `key` and `title` and optional `summaries`.
+### Files
 
-## Query strings [#query]
+A file field holds the path of a stored file. The links are in separate props, grouped by the field and then by the path: `fileUrls` to show a file, and `downloadUrls` to download it. A download may have the name that the user gave the file.
 
-### Query grammar
+The links stop working after a while. Use them for display only, and send the path when you save.
+
+## Turning pages
+
+`records` is a page of rows in Laravel's format. Every kind has `data`, `per_page`, `next_page_url` and `prev_page_url`. The two links are `null` when there is no such page.
+
+There are three kinds, and the table decides which one you receive:
+
+| Kind | Also has |
+|---|---|
+| With a total | `current_page`, `last_page`, `total`, `from`, `to`, `path`, `first_page_url`, `last_page_url` and `links` |
+| Simple | `current_page`, `from` and `to`. It may have `path`, `first_page_url` and `current_page_url`. |
+| Cursor | `path`, `next_cursor` and `prev_cursor` |
+
+Pages start at 1. `from` and `to` are the positions of the first and the last row, or `null` on an empty page.
+
+Each of the `links` has a `url`, a `label`, a `page` and `active`. If `page` is missing, the link stands for a gap, which you show as three dots. If it is `null`, the link leads to a previous or next page that doesn't exist.
+
+### Groups of rows
+
+When the user groups a list, `groups` says where each group begins on this page and how many of its rows are here. A group may go on to the next page. Its `key` and `title` may be `null`, for rows without a value. It may have `summaries` as well.
+
+## Reading and writing the URL [#query]
+
+This URL shows the pending orders, with the latest first:
 
 ```text
 /admin/orders?tab=pending&sort=-placed_at,number&filter[status][]=pending&per_page=25
 ```
 
+These are the parameters:
+
 | Parameter | Meaning |
 |---|---|
-| `search`, `search_columns[email]` | Search globally or by column. |
-| `group`, `sort` | Group first. Sort by up to five comma-separated names. Prefix either with `-` to reverse. Empty `group` clears grouping. |
-| `page`, `cursor`, `per_page`, `total` | Position, size and reusable count. |
-| `tab`, `locale` | List tab and page-wide content locale. |
-| `filter[name]` | Scalar, `[]` list or `[key]` fields. Limit each to 1,000 values and 16 levels. `filter[]=` clears defaults. |
+| `search` | The text in the search field. |
+| `search_columns[email]` | The text in the search field of one column. |
+| `sort` | Up to five columns, separated by commas. A minus reverses the order. |
+| `group` | The column to group by, which may have a minus too. An empty value removes the group. |
+| `tab` | The tab of the list. |
+| `filter[status]` | The value of a filter. |
+| `page`, `cursor`, `per_page` | The page and its size. |
+| `total` | The total that you already know, so the server doesn't count again. |
+| `locale` | The language of the content, in a list with translations. |
 
-Prefix embedded queries as `items[search]` or `table[search]`. Keep `locale` outside. Builder rules use `filter[builder][i][constraint]`, `operator` and optional `value`. Append `.inverse` to negate. `[or][g][i]` groups alternatives of AND rules. Limit builders to 100 rules and five levels.
+If a page has more than one table, each has a prefix. The table of a relation manager may use `items[search]`, and the table of a custom page `table[search]`. `locale` never has a prefix, because it belongs to the page.
 
-### Links to actions
+### Filters
 
-Open the modal named by `action`. Ask for confirmation even when the trigger normally runs immediately. Add `record` and optional `version`, or `records[]` and `versions[key]` for bulk selection. Remove these parameters when opening. Never execute on navigation.
+A filter with one value is `filter[status]=pending`. A list uses `filter[status][]`, and a filter with several fields names each one, as in `filter[total][min]`. To remove the filters that a table starts with, send an empty `filter[]=`.
 
-### Links to a list's records
+A filter accepts up to 1,000 values, 16 levels deep.
 
-A link from a list to a record's page carries the list's query in `list`, such as `list=tab%3Dpending%26sort%3Dplaced_at`: the query without its page, as one value, empty for the list as it opens. A lens's list holds `lens`. The server reads it as the list's own URL, for the request's user, and a save sends it on so that its redirect keeps it.
+### The query builder
 
-The page asks for `recordNavigation` after it shows:
+The query builder lets a user combine rules. Each rule has a number, a `constraint`, an `operator` and in most cases a `value`:
 
-```json
-{ "previous": "10262", "next": "10264", "position": 2, "total": 40 }
+```text
+filter[builder][0][constraint]=total&filter[builder][0][operator]=is_min&filter[builder][0][value]=100
 ```
 
-`previous` and `next` are route keys, `null` at the ends. `position` is `null` when the list doesn't match the record, and both counts are `null` past what the server counts. The prop is `null` for a list the user can't open and absent without `list`.
+To turn a rule around, add `.inverse` to its operator. All rules must match. For alternatives, use an `or` rule, as in `filter[builder][0][or][1][0][constraint]`. The first number is the rule, the second the alternative, and the third a rule inside it.
 
-### Returned state
+A builder accepts up to 100 rules, five levels deep.
 
-Display the applied [TableQuery](https://github.com/halogenhq/halogen/blob/main/contract/v1/query.schema.json). Keep nullable keys present. Only `locale` is optional.
+### What the server read
+
+`query` is what the server understood from the URL. Show this and not the URL, because the server leaves out what it doesn't know and fills in the defaults:
 
 ```json
 {
-  "search": null, "searchColumns": {}, "group": null,
-  "sort": [{"name":"placed_at","descending":true}],
-  "page": 1, "cursor": null, "perPage": 25,
-  "filters": {"status":["pending"]}, "tab": "pending"
+  "search": null,
+  "searchColumns": {},
+  "group": null,
+  "sort": [{ "name": "placed_at", "descending": true }],
+  "page": 1,
+  "cursor": null,
+  "perPage": 25,
+  "filters": { "status": ["pending"] },
+  "tab": "pending"
 }
 ```
 
-`tab` falls back to the default or first tab and stays null without tabs. `filter[tab]` names an independent filter.
+Every key is there, except for `locale`, which only appears in a list with translations. If the URL names no tab, `tab` is the default one, or the first. It is `null` in a list without tabs. A filter may also be called `tab`, and it has nothing to do with the tabs.
 
-### Saved views
+## Links to actions
 
-`SavedViews` returns `canShare` and `views`, owned first. Each has `id`, `name`, `shared`, `isOwn`, `isDefault` and `state`. Owners can edit. Other users can apply or copy shared views.
+A link may open the page with the modal of an action. Name the action in `action`, and the record in `record`:
 
-Store `state.query` without `?` or page. A null `layout` preserves current settings. Otherwise apply `columnVisibility`, `columnOrder`, `pinned`, pixel `columnSizing` and `compact` or `comfortable` density to known columns.
+```text
+/admin/orders?action=mark-as-shipped&record=10320
+```
+
+For a bulk action, name the rows in `records[]`. You may add their versions, as `version` for one record or `versions[10320]` for several.
+
+Never run the action when the page opens. Always ask first, even if its button would run it at once. Otherwise a link in an email could change data. Remove the parameters from the URL when the modal opens, so a reload doesn't open it again.
+
+## Links to a list's records [#links-to-a-lists-records]
+
+A user who works through a list wants to go from one record to the next. For this, the link of each row carries the query of the list, in `list`:
+
+```text
+/admin/orders/10320/edit?list=tab%3Dpending%26sort%3Dplaced_at
+```
+
+The value is the whole query as one text, without the page. It is empty for a list as it opens. In a [lens](../resources/lenses.md), it also names the `lens`. Keep `list` when you save, so that the page keeps it as well.
+
+Once the page shows, ask for `recordNavigation`:
+
+```json
+{ "previous": "10319", "next": "10321", "position": 2, "total": 40 }
+```
+
+- `previous` and `next` are route keys. They are `null` at the ends of the list.
+- `position` is `null` when the record isn't in the list any more, for example because it was shipped.
+- `position` and `total` are `null` when the list has more rows than the server counts.
+
+The prop itself is `null` if the user can't open that list. It is missing if the URL has no `list`.
+
+## Saved views
+
+A user may save the state of a list and give it a name. `savedViews` holds the views that they may use, with their own first. `canShare` says whether they may share one with others.
+
+Each view has an `id`, a `name`, `isOwn`, `isDefault`, `shared` and a `state`. Only the owner may change a view. Others may use a shared one, or save a copy.
+
+The `state` has two parts:
+
+| Part | Holds |
+|---|---|
+| `query` | The query of the list, without the question mark and the page. |
+| `layout` | How the table looks, or `null` to keep what the user has. |
+
+A layout holds `columnVisibility`, `columnOrder`, `pinned`, `columnSizing` in pixels and `density`. A column may be gone since the view was saved, so ignore names that the table doesn't have.

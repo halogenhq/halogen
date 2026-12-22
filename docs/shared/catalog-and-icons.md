@@ -1,59 +1,133 @@
 ---
 title: Catalog & Icons
-description: Load translated messages, replace placeholders and resolve icon names to SVG drawings.
+description: Load the translated messages of a panel, fill in their placeholders, and draw the icons that the server names.
 type: reference
 related:
-  - shared/pages
-  - shared/javascript-core
+  - shared/page-props
+  - shared/javascript-packages
   - shared/renderer-contract
+  - panels/languages
 ---
 
-Use `panel.locale` for interface text, `panel.formattingLocale` for formatted values and `panel.timezone` for dates and times.
+## Introduction
 
-## The catalog's module [#the-catalogs-module]
+The server doesn't send the words of the buttons with each page. It sends the address of a file that holds them, called the catalog. In the same way it sends the name of an icon, with its drawing the first time you need it.
 
-`panel.catalogUrl` points to a public ES module such as `/admin/lang/vi.js?id=3f2a9c41d07be586`. Its default export maps dotted keys to strings. The server layers host overrides and locale messages over [English](https://github.com/halogenhq/halogen/blob/main/packages/core/lang/en.json). Core also ships [Vietnamese](https://github.com/halogenhq/halogen/blob/main/packages/core/lang/vi.json).
+Three props say how to write for this user:
 
-| Request | Response |
+| Prop | Use it for |
 |---|---|
-| Matching content hash in `id` | `200`, public and immutable for one year |
-| Missing or stale hash | `200`, current catalog with `no-cache` |
-| Matching `If-None-Match` | `304` |
-| Unknown locale | `404` |
+| `panel.locale` | The language of the text. |
+| `panel.formattingLocale` | How numbers, money and dates look. |
+| `panel.timezone` | The time zone of dates and times. |
 
-Both successful bodies carry a weak `ETag` and `Vary: Accept-Encoding`. Preload the catalog first. Await `loadCatalog` before drawing. Concurrent loads share a promise and a later visit can retry a failure.
+## Loading the catalog [#the-catalogs-module]
 
-## Browser translation
+`panel.catalogUrl` is the address of a JavaScript module, such as `/admin/lang/vi.js?id=3f2a9c41d07be586`. It exports one object with a message for each key.
 
-Use `translator` with the page props. Give it the base key and named replacements. The exact key wins. A numeric `count` then selects the locale's plural category, followed by `.other`. A missing message displays its key. For example, `t('controls.results', { count: 1 })` reads `controls.results.one` in English and returns **1 result**.
+Load it before you draw the page. Otherwise the user sees the keys for a moment:
 
-Replace `:name` placeholders in one pass. Leave unknown placeholders intact. Set document direction from `layout.direction` with `directionOf`. Use `localeName` for language choices.
+```ts {title="src/prepare.ts"}
+import { loadCatalog } from '@halogenhq/core'
+
+await loadCatalog(page.props.panel.catalogUrl)
+```
+
+You may call `loadCatalog` on every visit. It loads each address once, and tries again on the next visit if the network failed.
+
+Halogen has messages in [English](https://github.com/halogenhq/halogen/blob/main/packages/core/lang/en.json) and [Vietnamese](https://github.com/halogenhq/halogen/blob/main/packages/core/lang/vi.json). An application may [change them or add a language](../panels/languages.md). The server puts these together, so the catalog always has every key.
+
+### Caching
+
+The `id` in the address changes when a message changes, so a browser may keep the file:
+
+| Request | Answer |
+|---|---|
+| With the current `id` | The catalog. The browser may keep it for a year. |
+| Without an `id`, or with an old one | The current catalog. The browser must ask again next time. |
+| With an `If-None-Match` that still matches | `304`, without a body. |
+| For a language that the panel doesn't have | `404` |
+
+A catalog has a weak `ETag` and `Vary: Accept-Encoding`. Anyone may read it, since it holds no data of a user.
+
+## Showing a message
+
+`translator` returns a function that reads the catalog of a page. Give it a key, and a value for each placeholder:
+
+```ts
+import { translator } from '@halogenhq/core'
+
+const t = translator(page.props)
+
+t('controls.results', { count: 1 }) // 1 result
+```
+
+A placeholder starts with a colon, such as `:name`. If you leave a value out, the placeholder stays in the text. If the key doesn't exist, you see the key itself.
+
+### Singular and plural
+
+A message may have a form for each number. In English, `controls.results` has `controls.results.one` and `controls.results.other`. Use the key without the ending, and pass the number as `count`. The function picks the form that the language needs, or `other` if that form is missing.
+
+### Other languages
+
+These functions help with the rest of the page:
+
+- `directionOf(t)` returns `ltr` or `rtl`. Set it on the document, because it comes from the message `layout.direction`.
+- `localeName` returns the name of a language in that language, such as "Tiếng Việt". Use it in a menu of languages.
+
+If a visit changes the language, change the `lang` and `dir` attributes of the document too.
 
 ## Icons [#icons]
 
-Read [IconAlias](https://github.com/halogenhq/halogen/blob/main/contract/v1/icons.schema.json) for the keys of `panel.icons`. Values are Lucide names in kebab-case or `custom:<name>`. Prefix an icon set's names with its ID and a hyphen.
+The server names an icon in one of two ways. A name such as `truck` is a [Lucide](https://lucide.dev/icons) icon. A name that starts with `custom:` belongs to the application, to a plugin or to an icon set. An icon set starts its names with its own ID, as in `custom:brands-github`.
 
-| Place | Alias |
+The contract lists every Lucide name of the release that Halogen uses, and `LUCIDE_VERSION` in core has its number.
+
+### Finding the drawing
+
+An answer that names icons also holds their drawings, in `iconNodes`. The rows of a table have theirs in `recordIconNodes`. Each drawing comes once, so keep them for the pages that follow. `keepPageIconNodes` does this for a page, and `keepIconNodes` for a toast or a JSON answer.
+
+To draw an icon, look for it in this order:
+
+1. The drawings that you kept, with `iconNode(name)`.
+2. For a `custom:` name, the icons that a module registered with `registerHalogenIcon`. Look for the name without `custom:`, after the page is ready in the browser.
+3. For a Lucide name, the Lucide package of your framework. Load the icon only when you need it.
+
+An icon beside a text needs no name of its own, so hide it from screen readers. A button with only an icon needs a label.
+
+### Changing the panel's own icons
+
+The panel draws some icons itself, such as the bell. An application may choose another icon for each of these places, and `panel.icons` holds its choices:
+
+| Place | Keys |
 |---|---|
-| Navigation and bell | `dashboardNavigationItem`, `sidebarGroupCollapseButton`, `topbarOpenDatabaseNotificationsButton` |
+| Menu | `dashboardNavigationItem`, `sidebarGroupCollapseButton` |
+| Bell | `topbarOpenDatabaseNotificationsButton` |
 | User menu | `themeSwitcherLightButton`, `themeSwitcherDarkButton`, `themeSwitcherSystemButton`, `userMenuLogoutButton` |
 | Table | `tablesSearchField`, `tablesFiltersTriggerButton` |
-| Records | `createAction`, `viewAction`, `editAction`, `deleteAction`, `restoreAction`, `forceDeleteAction` |
-| Relationships | `attachAction`, `detachAction`, `associateAction`, `dissociateAction` |
-| Transfers | `exportAction`, `importAction` |
+| Actions on records | `createAction`, `viewAction`, `editAction`, `deleteAction`, `restoreAction`, `forceDeleteAction` |
+| Actions on related records | `attachAction`, `detachAction`, `associateAction`, `dissociateAction` |
+| Files | `exportAction`, `importAction` |
 
-### Drawings
-
-Cache `iconNodes` by full wire name as each prop arrives. The page, panel, menus, navigation groups, resource, widgets, notifications, JSON responses and flashed toasts can each carry drawings. Rows use `recordIconNodes`.
-
-Prefer a supplied drawing. For a missing custom drawing, look up the name registered without `custom:` through `registerHalogenIcon` after hydration. Load missing Lucide drawings dynamically. Hide decorative icons from assistive technology and label icon-only controls.
+If a place isn't in `panel.icons`, use your own icon for it.
 
 ### What a drawing holds
 
-Each node lists tag and attribute pairs on a 24 by 24 grid.
+A drawing is a list of SVG elements on a grid of 24 by 24. Each one has a tag and its attributes. This is a circle:
 
 ```json
-[["circle",{"cx":"12","cy":"12","r":"8"}]]
+[["circle", { "cx": "12", "cy": "12", "r": "8" }]]
 ```
 
-Use `circle`, `ellipse`, `line`, `path`, `polygon`, `polyline` or `rect`. Pass only [IconElement geometry and paint attributes](https://github.com/halogenhq/halogen/blob/main/contract/v1/icons.schema.json) as strings under their SVG names. Geometry includes `cx`, `cy`, `d`, `height`, `pathLength`, `points`, `r`, `rx`, `ry`, `transform`, `width`, `x`, `x1`, `x2`, `y`, `y1` and `y2`. Paint accepts `clip-rule`, `fill`, `fill-opacity`, `fill-rule`, `opacity`, `stroke`, `stroke-dasharray`, `stroke-dashoffset`, `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit`, `stroke-opacity` and `stroke-width`. Defaults are no fill, a two-unit `currentColor` stroke and round joins and caps. Reject scripts, links, event handlers and styles.
+It follows the style of Lucide unless its attributes say otherwise: no fill, a line two units wide in the color of the text, and round ends and corners.
+
+These are the only tags and attributes that a drawing may have:
+
+| Part | Allowed |
+|---|---|
+| Tags | `circle`, `ellipse`, `line`, `path`, `polygon`, `polyline`, `rect` |
+| Shape | `cx`, `cy`, `d`, `height`, `pathLength`, `points`, `r`, `rx`, `ry`, `transform`, `width`, `x`, `x1`, `x2`, `y`, `y1`, `y2` |
+| Fill | `fill`, `fill-opacity`, `fill-rule`, `clip-rule`, `opacity` |
+| Line | `stroke`, `stroke-width`, `stroke-opacity`, `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit`, `stroke-dasharray`, `stroke-dashoffset` |
+
+Every value is text. Refuse anything else, such as a script, a link, an event handler or a style.
