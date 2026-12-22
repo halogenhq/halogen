@@ -31,16 +31,17 @@ export type FilterPopup = {
 };
 
 // The checkbox at the option's start takes the place of the check at its end.
-export const CHECKBOX_ITEM =
-    'ps-2 pe-2 [&>[data-slot=combobox-item-indicator]]:hidden [&>[data-slot=select-item-indicator]]:hidden';
+export const CHECKBOX_ITEM = 'ps-2 pe-2 [&>.absolute]:hidden!';
 
+// The option's own state, since the list may show inside a selected tab's panel.
 export function CheckboxMark() {
     return (
         <span
             aria-hidden="true"
-            className="flex size-4 shrink-0 items-center justify-center rounded-sm border border-input bg-transparent text-primary-foreground in-data-[selected]:border-primary in-data-[selected]:bg-primary"
+            className="flex size-4 shrink-0 items-center justify-center rounded-sm border border-input bg-transparent in-[[role=option][data-selected]]:border-primary in-[[role=option][data-selected]]:bg-primary"
         >
-            <CheckIcon className="hidden size-3.5 in-data-[selected]:block" />
+            {/* A highlighted option gives all that it holds its own text colour. */}
+            <CheckIcon className="hidden size-3.5 stroke-primary-foreground in-[[role=option][data-selected]]:block" />
         </span>
     );
 }

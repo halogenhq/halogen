@@ -1,0 +1,3 @@
+kind: Fixed
+body: A filter that takes several values checks only the ones you chose. In a list with tabs, each of its options looked checked.
+time: 2026-12-23T04:24:00.000000+07:00

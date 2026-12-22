@@ -97,7 +97,8 @@ describe('FilterSelect, multiple', () => {
         const draft = await screen.findByRole('option', { name: 'Draft' });
         expect(draft.getAttribute('data-selected')).toBe('');
         const mark = draft.querySelector('[aria-hidden="true"]')!;
-        expect(mark.className).toMatch(/(^|\s)in-data-\[selected\]:bg-primary(\s|$)/);
+        // The option's own, since a list in a selected tab's panel has another `data-selected` above it.
+        expect(mark.classList).toContain('in-[[role=option][data-selected]]:bg-primary');
         // P72 audits 2 and 18: the select and an unchecked mark show the surface under them in dark mode.
         expect(mark.className).not.toContain('dark:bg-input/30');
         expect(screen.getByRole('combobox').className.split(' ')).toContain('dark:bg-transparent');
