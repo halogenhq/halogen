@@ -21,7 +21,10 @@
             "request": { "method": "PATCH", "path": "/admin/forge/meetups/6", "json": { "level": null } },
             "response": {
                 "status": 422,
-                "json": { "message": "$any", "errors": { "level": ["The level field is required."] } }
+                "json": {
+                    "message": "$any",
+                    "errors": { "level": ["The level field is required."], "$etc": true }
+                }
             }
         }
     ]
