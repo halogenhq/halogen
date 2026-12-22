@@ -185,6 +185,9 @@ pub fn is_reserved_slug(slug: &str) -> bool {
 pub(crate) struct Current {
     pub(crate) model: String,
     pub(crate) segment: String,
+    // What the model's route finds it by, which a slug attribute's segment isn't. None in a job that 0.5.0 queued.
+    #[serde(default)]
+    pub(crate) route_key: Option<String>,
     pub(crate) name: String,
     pub(crate) avatar_url: Option<String>,
     pub(crate) label: Option<String>,
@@ -203,6 +206,7 @@ impl Identified {
             current: Current {
                 model: type_name::<T>().to_owned(),
                 segment: segment(tenant, attribute)?,
+                route_key: Some(tenant.to_route_param()),
                 name: tenant.name(),
                 avatar_url: tenant.avatar_url(),
                 label: tenant.current_tenant_label(),

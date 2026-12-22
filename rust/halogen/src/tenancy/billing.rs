@@ -143,9 +143,9 @@ impl<T: Tenant, B: BillingProvider<T>> AnyBilling for Provided<T, B> {
 
     fn is_current_subscribed(&self) -> BoxFuture<'_, bool> {
         Box::pin(async move {
-            // Found as its route finds it.
-            let segment = super::current_segment().ok_or_else(|| laravel::abort(404))?;
-            let tenant = <T as RouteModel>::find(parse_key(&segment)?)
+            let current = super::current().ok_or_else(|| laravel::abort(404))?;
+            let route_key = current.route_key.unwrap_or(current.segment);
+            let tenant = <T as RouteModel>::find(parse_key(&route_key)?)
                 .await?
                 .ok_or_else(|| laravel::abort(404))?;
             self.0.is_subscribed(&tenant).await

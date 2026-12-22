@@ -243,7 +243,7 @@ func (p *panel) relatedBy(of *resource, relation string) *resource {
 
 type subscriptionDecision struct {
 	panel  *panel
-	tenant any
+	tenant string
 }
 
 // unsubscribed is the 402 of ctx's tenant without a subscription, or nil. The provider answers once for each request.
@@ -257,7 +257,7 @@ func (p *panel) unsubscribed(ctx context.Context) error {
 		return err
 	}
 
-	return decisions.of(subscriptionDecision{p, current.Key}, "subscribed", func() error {
+	return decisions.of(subscriptionDecision{p, current.ID()}, "subscribed", func() error {
 		subscribed, err := p.tenantOptions.billing.isSubscribed(ctx)
 		if err != nil || subscribed {
 			return err
