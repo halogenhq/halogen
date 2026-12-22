@@ -839,12 +839,15 @@ func (pg *resourcePages) runEach(r *web.Request, trace trace, run actionRun, key
 	outcomes := make([]schema.RecordOutcome, 0, len(keys))
 	deadline := time.Now().Add(inRequestBudget)
 	for at, key := range keys {
-		if !run.queued && time.Now().After(deadline) {
+		if run.queued && isTimedOut(r) || !run.queued && time.Now().After(deadline) {
 			reason := pg.panel.trans(r, "actions.queued.out_of_time", nil)
 			for _, key := range keys[at:] {
 				outcomes = append(outcomes, schema.RecordOutcome{Key: key, Outcome: schema.OutcomeNotAttempted, Reason: &reason})
 			}
 			break
+		}
+		if run.keep != nil {
+			run.keep(outcomes, key)
 		}
 		var record any
 		err := trace.write(r, func(r *web.Request) error {
@@ -853,6 +856,10 @@ func (pg *resourcePages) runEach(r *web.Request, trace trace, run actionRun, key
 				return err
 			})
 		})
+		if err != nil && run.queued && isTimedOut(r) {
+			outcomes = append(outcomes, pg.panel.outOfTime(r, key))
+			continue
+		}
 		outcomes = append(outcomes, pg.outcomeOf(r, key, record, err))
 	}
 
