@@ -229,14 +229,14 @@ impl<C: LayoutChild + ?Sized> std::fmt::Debug for Step<C> {
 }
 
 impl<C: LayoutChild + ?Sized> Step<C> {
-    /// A step labelled `label`, words or a catalog's key, which reads in the request's locale. Its
+    /// A step labelled `label`, which reads in the request's locale. Its
     /// key in the `step` query string is the label in `en` in kebab case, as `Event details` is
     /// `event-details`.
     pub fn new(label: impl Into<Label>) -> Self {
         let label = label.into();
         Self {
             spec: StepSpec {
-                name: label.text_in(crate::i18n::FALLBACK),
+                name: label.english(),
                 label,
                 description: None,
                 icon: None,

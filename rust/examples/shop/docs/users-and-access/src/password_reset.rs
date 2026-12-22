@@ -33,24 +33,6 @@ pub mod give_mail_address {
     //#endregion users-and-access/password-reset/mail-address
 }
 
-pub mod choose_recovery_paths {
-    //#region users-and-access/password-reset/route-slugs
-    use halogen::Panel;
-    use halogen_react::React;
-
-    use crate::models::User;
-    use crate::policies::AdminPolicy;
-
-    pub fn panel() -> Panel<User> {
-        Panel::new(AdminPolicy::view_panel)
-            .renderer::<React>()
-            .password_reset()
-            .request_password_reset_route_slug("lost-password")
-            .reset_password_route_slug("new-password")
-    }
-    //#endregion users-and-access/password-reset/route-slugs
-}
-
 pub mod customize_request_page {
     //#region users-and-access/password-reset/request-page
     use halogen::Status;

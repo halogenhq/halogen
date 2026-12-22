@@ -152,25 +152,13 @@ func QuarterHourSaleForm(p *models.Product) *form.Form {
 
 //#endregion forms/date-time-picker/date-range-picker-minutes-step
 
-//#region forms/date-time-picker/date-range-picker-11
-
-// SteppedSaleForm steps the hours and the seconds.
-func SteppedSaleForm(p *models.Product) *form.Form {
-	return form.New(
-		form.NewDateRangePicker(&p.SaleStartsAt, &p.SaleEndsAt).HoursStep(6).SecondsStep(15),
-	)
-}
-
-//#endregion forms/date-time-picker/date-range-picker-11
-
 //#region forms/date-time-picker/date-range-picker-calendar
 
-// SaleCalendarForm opens the calendar on Valentine's Day.
+// SaleCalendarForm starts the calendar's weeks on Monday.
 func SaleCalendarForm(p *models.Product) *form.Form {
 	return form.New(
 		form.NewDateRangePicker(&p.SaleStartsAt, &p.SaleEndsAt).
-			FirstDayOfWeek(time.Monday).
-			DefaultFocusedDate(date.Date{Year: 2027, Month: time.February, Day: 14}),
+			FirstDayOfWeek(time.Monday),
 	)
 }
 

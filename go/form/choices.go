@@ -36,7 +36,7 @@ type choices struct {
 }
 
 // enumOption returns value's option, which writes its text and shows its
-// label, and keeps a catalog's label in keys for each request to read in its
+// label, and keeps the labels in keys for each request to read in its
 // locale.
 func enumOption[E i18n.Labeled[T], T i18n.Words](value E, keys *messages.Labels) schema.SelectOption {
 	return keys.Option(fmt.Sprint(value), i18n.LabelOf(value.Label()))
@@ -263,8 +263,8 @@ func (c itemsCap) Validate(ctx context.Context, field validation.Field) error {
 }
 
 // optionTexts are texts of options by value, such as the lines under their
-// labels: words, with the catalog's labels among them, which each request
-// reads in its locale, in the prop that names them.
+// labels, which each request reads in its language, in the prop that names
+// them.
 type optionTexts struct {
 	prop  string
 	words map[string]string
@@ -288,8 +288,7 @@ func (o optionTexts) in(ctx context.Context) map[string]string {
 	return words
 }
 
-// requestOwnProps returns the texts in the request's locale, where a catalog
-// gives some.
+// requestOwnProps returns the texts in the request's language.
 func (o optionTexts) requestOwnProps() func(ctx context.Context) (map[string]any, error) {
 	if len(o.keys) == 0 {
 		return nil

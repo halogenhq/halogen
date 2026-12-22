@@ -269,8 +269,8 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// a plugin's, whose place the browser fills. A page that the server can't render falls back to the
     /// shell, which the browser draws the page over.
     ///
-    /// The panel fails to boot when its renderer has no `ssr.js`
-    /// ([`Renderer::ASSETS`](crate::Renderer::ASSETS)).
+    /// The renderer keeps the module that Node runs behind a Cargo feature, `ssr` in `halogen-react`,
+    /// and the panel fails to boot without it ([`Renderer::SSR`](crate::Renderer::SSR)).
     pub fn ssr(mut self) -> Self {
         self.http.ssr = true;
         self

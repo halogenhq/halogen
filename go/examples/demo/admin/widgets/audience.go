@@ -6,14 +6,13 @@ import (
 	"time"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/widgets"
 
-	"demo/admin/newsroom"
 	"demo/models"
 )
 
@@ -25,7 +24,7 @@ type NewSubscribers struct{}
 
 // Heading titles the chart, whose days the dashboard's filters show.
 func (NewSubscribers) Heading(ctx context.Context, _ *widgets.Context[models.User, DashboardFilters]) string {
-	return newsroom.Words.Message(ctx, "widgets.new_subscribers")
+	return lang.Get(ctx, "New subscribers")
 }
 
 // Content counts the readers per day, over the trend's own days unless the
@@ -40,7 +39,7 @@ func (NewSubscribers) Content(ctx context.Context, c *widgets.Context[models.Use
 		return nil, err
 	}
 
-	return widgets.NewLineChart().Trend(newsroom.Words.Message(ctx, "widgets.subscribers"), trend), nil
+	return widgets.NewLineChart().Trend(lang.Get(ctx, "Subscribers"), trend), nil
 }
 
 // GrowthPeriod is the period that the audience's growth covers, which its
@@ -57,12 +56,12 @@ const (
 var growthPeriods = []GrowthPeriod{GrowthPeriodLastYear, GrowthPeriodYearly}
 
 // Label returns the period's label.
-func (p GrowthPeriod) Label() i18n.Label {
+func (p GrowthPeriod) Label() string {
 	if p == GrowthPeriodYearly {
-		return newsroom.Words.Label("widgets.by_year")
+		return "By year"
 	}
 
-	return newsroom.Words.Label("widgets.last_12_months")
+	return "Last 12 months"
 }
 
 // AudienceGrowth is above the subscribers list: the readers who subscribed
@@ -71,7 +70,7 @@ type AudienceGrowth struct{}
 
 // Heading leaves the period to the chart filter beside it.
 func (AudienceGrowth) Heading(ctx context.Context, _ *widgets.Context[models.User, struct{}]) string {
-	return newsroom.Words.Message(ctx, "widgets.audience_growth")
+	return lang.Get(ctx, "Audience growth")
 }
 
 // Content counts the readers per month, or per year when the chart filter
@@ -89,7 +88,7 @@ func (AudienceGrowth) Content(ctx context.Context, c *widgets.Context[models.Use
 		return nil, err
 	}
 
-	return widgets.NewAreaChart().Trend(newsroom.Words.Message(ctx, "widgets.subscribers"), buckets).Filter(period, growthPeriods...), nil
+	return widgets.NewAreaChart().Trend(lang.Get(ctx, "Subscribers"), buckets).Filter(period, growthPeriods...), nil
 }
 
 // SubscribersByStatus is above the subscribers list: the readers at each
@@ -100,7 +99,7 @@ type SubscribersByStatus struct {
 
 // Heading titles the pie above the subscribers list.
 func (SubscribersByStatus) Heading(ctx context.Context, _ *widgets.Context[models.User, struct{}]) string {
-	return newsroom.Words.Message(ctx, "widgets.subscribers_by_status")
+	return lang.Get(ctx, "Subscribers by status")
 }
 
 // Content counts the readers of each status in one query, with 0 for a status
@@ -117,7 +116,7 @@ func (w SubscribersByStatus) Content(ctx context.Context, c *widgets.Context[mod
 		return nil, err
 	}
 
-	return widgets.NewPieChart().Partition(newsroom.Words.Message(ctx, "widgets.subscribers"), groups), nil
+	return widgets.NewPieChart().Partition(lang.Get(ctx, "Subscribers"), groups), nil
 }
 
 // IssueReach is how a sent issue does above its page: the readers whom its
@@ -142,14 +141,14 @@ func (IssueReach) Content(ctx context.Context, c *widgets.Context[models.User, s
 	if issue.Reached == nil || issue.Readers == nil {
 		return widgets.NewStatsOverview(), nil
 	}
-	stats := []*widgets.Stat{widgets.NewStat(newsroom.Words.Message(ctx, "issues.reached"), *issue.Reached).Target(*issue.Readers)}
+	stats := []*widgets.Stat{widgets.NewStat(lang.Get(ctx, "Readers reached"), *issue.Reached).Target(*issue.Readers)}
 	if issue.TrackOpens != nil && *issue.TrackOpens {
 		delivery, err := model.Query[models.Delivery]().WhereEq("issue_id", issue.ID).First(ctx)
 		if err != nil && !db.IsNotFound(err) {
 			return nil, err
 		}
 		if err == nil {
-			stats = append(stats, widgets.NewStat(newsroom.Words.Message(ctx, "issues.opened"), delivery.Opened).Target(delivery.Delivered))
+			stats = append(stats, widgets.NewStat(lang.Get(ctx, "Opened"), delivery.Opened).Target(delivery.Delivered))
 		}
 	}
 

@@ -176,7 +176,7 @@ mod tests {
         let tokens = expanded(quote!(
             #[cluster(
                 slug = "website",
-                title = Forge::Website,
+                title = "Website",
                 navigation_icon = Icon::Globe,
                 navigation_group = Desk::Administration,
                 navigation_sort = 2,
@@ -194,7 +194,7 @@ mod tests {
         );
         assert!(tokens.contains("const NAVIGATION_SORT"), "{tokens}");
         assert!(
-            tokens.contains(":: core :: convert :: Into :: into (Forge :: Website)"),
+            tokens.contains(":: core :: convert :: Into :: into (\"Website\")"),
             "{tokens}"
         );
         assert!(

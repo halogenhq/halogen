@@ -654,7 +654,6 @@ pub mod show_denied_user_may {
 
 pub mod appearance {
     //#region actions/modals/appearance
-    use halogen::schema::Alignment;
     use halogen::{ActionDefinition, Color, Icon, Width};
 
     use crate::models::Order;
@@ -669,7 +668,6 @@ pub mod appearance {
             .modal_icon(Icon::PackageCheck)
             .modal_icon_color(Color::Success)
             .modal_width(Width::Small)
-            .modal_alignment(Alignment::Center)
     }
     //#endregion actions/modals/appearance
 }
@@ -683,10 +681,7 @@ pub mod long_form {
 
     fn record_actions(actions: Actions<CustomerResource>) -> Actions<CustomerResource> {
         actions.add_with::<TakePhoneOrder>(|action| {
-            action
-                .sticky_modal_header()
-                .sticky_modal_footer()
-                .without_closing_by_clicking_away()
+            action.without_closing_by_clicking_away()
         })
     }
     //#endregion actions/modals/long-form
@@ -695,17 +690,12 @@ pub mod long_form {
 pub mod slide_over {
     //#region actions/modals/slide-over
     use halogen::action::Actions;
-    use halogen::schema::SlideOverPosition;
 
     use crate::admin::actions::Restock;
     use crate::admin::resources::ProductResource;
 
     pub fn record_actions(actions: Actions<ProductResource>) -> Actions<ProductResource> {
-        actions.add_with::<Restock>(|action| {
-            action
-                .slide_over()
-                .slide_over_position(SlideOverPosition::Start)
-        })
+        actions.add_with::<Restock>(|action| action.slide_over())
     }
     //#endregion actions/modals/slide-over
 }

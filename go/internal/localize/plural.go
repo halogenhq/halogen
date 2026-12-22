@@ -8,9 +8,9 @@ import (
 	"golang.org/x/text/language"
 )
 
-// pluralCategories are the CLDR plural categories, which the keys of a
+// PluralCategoryNames are the CLDR plural categories, in its order, which the keys of a
 // counted message's forms end in.
-var pluralCategories = []string{"zero", "one", "two", "few", "many", "other"}
+var PluralCategoryNames = []string{"zero", "one", "two", "few", "many", "other"}
 
 var categoryOf = map[plural.Form]string{
 	plural.Zero: "zero",
@@ -48,21 +48,22 @@ func Counted(messages map[string]string, locale, key string, count int) (string,
 	return "", false
 }
 
-// HasMessage reports whether messages hold key's message, or its other form
-// as a counted message's.
-func HasMessage(messages map[string]string, key string) bool {
-	_, ok := messages[key]
-	if !ok {
-		_, ok = messages[key+".other"]
-	}
-
-	return ok
-}
-
 // IsPluralForm reports whether key is a plural form of a key that declared
 // holds, such as rows.few of rows.
 func IsPluralForm(key string, declared func(string) bool) bool {
 	i := strings.LastIndexByte(key, '.')
 
-	return i >= 0 && slices.Contains(pluralCategories, key[i+1:]) && declared(key[:i])
+	return i >= 0 && slices.Contains(PluralCategoryNames, key[i+1:]) && declared(key[:i])
+}
+
+// PluralCategories returns the CLDR plural categories that locale counts in,
+// in the order of CLDR.
+func PluralCategories(locale string) []string {
+	used := map[string]bool{"other": true}
+	for count := range 201 {
+		used[PluralCategory(locale, count)] = true
+	}
+	used[PluralCategory(locale, 1_000_000)] = true
+
+	return slices.DeleteFunc(slices.Clone(PluralCategoryNames), func(category string) bool { return !used[category] })
 }

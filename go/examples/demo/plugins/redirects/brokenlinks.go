@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/lang"
 	"go.laravel.com/model"
 	"go.laravel.com/urls"
 	"go.laravel.com/web"
@@ -69,8 +70,8 @@ func (p *Plugin[U]) brokenLinksNotice(ctx context.Context) (BrokenLinksNoticePro
 	return BrokenLinksNoticeProps{
 		Count:    len(broken),
 		URL:      url,
-		Lead:     Text.MessageCount(ctx, "broken.lead", len(broken), nil),
-		Download: Text.Message(ctx, "broken.download"),
+		Lead:     lang.Choice(ctx, len(broken), ":count redirect leads nowhere.", ":count redirects lead nowhere."),
+		Download: lang.Get(ctx, "Download the list"),
 	}, err
 }
 

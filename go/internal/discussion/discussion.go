@@ -65,7 +65,7 @@ type Notification struct {
 }
 
 // Messages returns the delivery, the discussions' channel's message.
-func (n Notification) Messages(any) (notification.Messages, error) {
+func (n Notification) Messages(context.Context, any) (notification.Messages, error) {
 	return notification.Messages{Channels: []any{n.Delivery}}, nil
 }
 

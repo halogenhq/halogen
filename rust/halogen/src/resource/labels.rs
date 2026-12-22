@@ -6,9 +6,8 @@ use crate::schema::names;
 /// "Blog Posts", and each is a "blog post". A run of capitals is one word, so `HttpLog` and `HTTPLog`
 /// both list at `http-logs` as "http log": a name with an acronym declares its labels.
 ///
-/// A label may be a key of a [`Catalog`](crate::i18n::Catalog), which resolves in the request's
-/// locale. Halogen derives no plural or navigation label from a key, since a translation is
-/// never pluralized or recased: they follow the key unless they are set too.
+/// Each label is a [`Label`], which reads in the request's locale. The labels that follow from another derive from
+/// its English words, and each has a translation of its own, as "article", "articles" and "Articles".
 #[derive(Debug, Clone)]
 pub struct Labels {
     /// The URL segment, as in `blog-posts`.
@@ -46,25 +45,13 @@ impl Labels {
 
     /// Sets the name of one record. The plural and the navigation label follow from it.
     pub fn model_label(self, label: impl Into<Label>) -> Self {
-        let label = label.into();
-        match label.words() {
-            Some(words) => Self::derived(self.slug, words),
-            None => Self {
-                plural_model_label: label.clone(),
-                navigation_label: label.clone(),
-                model_label: label,
-                ..self
-            },
-        }
+        Self::derived(self.slug, &label.into().english())
     }
 
     /// Sets the name of many records. The navigation label follows from it.
     pub fn plural_model_label(mut self, label: impl Into<Label>) -> Self {
-        let label = label.into();
-        self.navigation_label = label
-            .words()
-            .map_or_else(|| label.clone(), |words| names::title(words).into());
-        self.plural_model_label = label;
+        self.plural_model_label = label.into();
+        self.navigation_label = names::title(&self.plural_model_label.english()).into();
         self
     }
 
@@ -134,45 +121,5 @@ mod tests {
         assert_eq!(labels.model_label.text(), "person");
         assert_eq!(labels.plural_model_label.text(), "staff");
         assert_eq!(labels.navigation_label.text(), "Team");
-    }
-
-    #[derive(Clone, Copy)]
-    enum Words {
-        Draft,
-        Drafts,
-    }
-
-    impl crate::i18n::Catalog for Words {
-        const KEYS: &'static [Self] = &[Self::Draft, Self::Drafts];
-        const LOCALES: &'static [(&'static str, &'static str)] =
-            &[("en", r#"{ "draft": "draft", "drafts": "drafts" }"#)];
-
-        fn key(self) -> &'static str {
-            match self {
-                Self::Draft => "draft",
-                Self::Drafts => "drafts",
-            }
-        }
-
-        fn messages() -> &'static crate::i18n::Messages {
-            static MESSAGES: std::sync::LazyLock<crate::i18n::Messages> =
-                std::sync::LazyLock::new(|| crate::i18n::Messages::new(Words::LOCALES));
-            &MESSAGES
-        }
-    }
-
-    #[test]
-    fn labels_from_a_catalog_derive_nothing_from_its_messages() {
-        let labels = Labels::new("Post").model_label(Words::Draft);
-        assert_eq!(labels.slug, "posts");
-        assert_eq!(labels.model_label.text(), "draft");
-        assert_eq!(labels.plural_model_label.text(), "draft");
-        assert_eq!(labels.navigation_label.text(), "draft");
-
-        let labels = Labels::new("Post")
-            .model_label(Words::Draft)
-            .plural_model_label(Words::Drafts);
-        assert_eq!(labels.plural_model_label.text(), "drafts");
-        assert_eq!(labels.navigation_label.text(), "drafts");
     }
 }

@@ -35,7 +35,7 @@ async fn the_sign_up_speaks_the_portals_words(app: Application) -> laravel::Resu
         .equals("form.components.0.heading", "Cộng tác viết bài")
         .equals("form.components.1.name", "name")
         .equals("form.components.1.label", "Họ và tên")
-        .equals("form.components.1.helperText", "Tên in dưới các bài viết của bạn.")
+        .equals("form.components.1.helperText", "In dưới các bài viết của bạn.")
         .equals("form.components.2.name", "email")
         .equals("loginUrl", "http://localhost/write");
     Ok(())

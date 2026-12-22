@@ -1,11 +1,4 @@
-import {
-    changeField,
-    hasError,
-    type Alignment,
-    type FormAction,
-    type FormSnapshot,
-    type FormStore,
-} from '@halogenhq/core';
+import { changeField, hasError, type FormAction, type FormSnapshot, type FormStore } from '@halogenhq/core';
 import { inOrder } from '@halogenhq/core/sortable';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { renderElement, type PartProps } from '@ui-sdk/react/primitive';
@@ -281,33 +274,13 @@ function DeleteButton({ heading, confirm, onDelete }: { heading: string; confirm
     );
 }
 
-const ADD_ALIGNMENTS: Record<Alignment, string> = {
-    start: 'justify-self-start',
-    center: 'justify-self-center',
-    end: 'justify-self-end',
-};
-
-export function addAlignment(alignment?: Alignment | null) {
-    return ADD_ALIGNMENTS[alignment ?? 'start'];
-}
-
-export function AddButton({
-    id,
-    alignment,
-    onClick,
-    children,
-}: {
-    id?: string;
-    alignment?: Alignment | null;
-    onClick: () => void;
-    children: ReactNode;
-}) {
+export function AddButton({ id, onClick, children }: { id?: string; onClick: () => void; children: ReactNode }) {
     return (
         <Button
             type="button"
             variant="outline"
             size="sm"
-            className={cn('h-control-sm w-fit', addAlignment(alignment), controlSurface)}
+            className={cn('h-control-sm w-fit', controlSurface)}
             id={id}
             onClick={onClick}
         >

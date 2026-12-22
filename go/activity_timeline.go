@@ -13,7 +13,6 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/pagination"
 	"go.laravel.com/web"
-	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
@@ -507,7 +506,7 @@ func (p *panel) activityEntry(ctx context.Context, stored storedActivity, pr *ac
 			e.Label = pr.actions[stored.Event]
 		}
 		if e.Label == "" {
-			e.Label, _ = p.languages.translator.Lookup(i18n.Locale(ctx), messages.ActivityEvent+stored.Event)
+			e.Label, _ = p.languages.translator.Lookup(ctx, messages.ActivityEvent+stored.Event)
 		}
 		if e.Label == "" {
 			e.Label = bind.Field{Column: strings.ReplaceAll(stored.Event, "-", "_")}.Label()

@@ -4,6 +4,7 @@ use laravel::rate_limit::Limit;
 use laravel::validation::InvalidInput;
 
 use crate::PanelUser;
+use crate::form::word;
 use crate::http::throttle;
 use crate::panel::AnyPanel;
 use crate::resource::BoxFuture;
@@ -27,8 +28,7 @@ pub async fn check_current_password<U: PanelUser>(user: &U, password: &str) -> l
         return Ok(());
     }
     let mut errors = InvalidInput::new();
-    // laravel-rust's own wording of its `current_password` rule, until its messages translate (U7).
-    errors.add("current_password", "The password is incorrect.");
+    errors.add("current_password", word("validation.current_password").await);
     Err(errors.into())
 }
 

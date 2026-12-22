@@ -22,9 +22,9 @@ type NavigationTarget struct {
 // NavigationItem is an item of the sidebar, as package navigation binds it.
 type NavigationItem struct {
 	Label string
-	// CatalogLabel is the catalog's label that Label is the en message of.
-	CatalogLabel *i18n.Label
-	URL          string
+	// LabelKey reads Label in a request's language.
+	LabelKey *i18n.Label
+	URL      string
 	// URLFunc gives the URL of the user on ctx.
 	URLFunc func(ctx context.Context) (string, error)
 	// Target is the resource or the page that the item stands for, and Parent
@@ -80,7 +80,7 @@ func (i *NavigationItem) Overlay(target schema.NavigationItem, group i18n.Label)
 		target.Sort = i.Sort
 	}
 	target.OpenURLInNewTab = optional.Of(i.NewTab)
-	if i.Group.Key() != "" {
+	if i.Group.English() != "" {
 		group = i.Group
 	}
 
@@ -100,8 +100,8 @@ func (i *NavigationItem) Resolve(ctx context.Context) (schema.NavigationItem, i1
 	}
 
 	label := i.Label
-	if i.CatalogLabel != nil {
-		label = i.CatalogLabel.Message(ctx)
+	if i.LabelKey != nil {
+		label = i.LabelKey.Message(ctx)
 	}
 
 	return schema.NavigationItem{
@@ -120,14 +120,14 @@ func (i *NavigationItem) Resolve(ctx context.Context) (schema.NavigationItem, i1
 // MenuItem is an item of the user menu or the tenant menu, as package
 // navigation binds it.
 type MenuItem struct {
-	Label        string
-	CatalogLabel *i18n.Label
-	URL          string
-	URLFunc      func(ctx context.Context) (string, error)
-	Icon         schema.Icon
-	Color        schema.Color
-	NewTab       bool
-	Visible      *users.Named
+	Label    string
+	LabelKey *i18n.Label
+	URL      string
+	URLFunc  func(ctx context.Context) (string, error)
+	Icon     schema.Icon
+	Color    schema.Color
+	NewTab   bool
+	Visible  *users.Named
 	// Users is what URLFunc and Visible take.
 	Users users.Taken
 	// Action is the action that the item runs, or nil for a link.
@@ -170,8 +170,8 @@ func (m *MenuItem) Resolve(ctx context.Context) (schema.MenuItem, bool, error) {
 	}
 
 	label := m.Label
-	if m.CatalogLabel != nil {
-		label = m.CatalogLabel.Message(ctx)
+	if m.LabelKey != nil {
+		label = m.LabelKey.Message(ctx)
 	}
 
 	return schema.MenuItem{Label: label, URL: &url, Icon: m.Icon, Color: m.Color, OpenURLInNewTab: optional.Of(m.NewTab)}, true, nil

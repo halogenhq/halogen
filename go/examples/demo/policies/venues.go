@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/lang"
 
 	"demo/models"
 
@@ -43,5 +44,5 @@ func books(ctx context.Context, user *models.User) error {
 		return nil
 	}
 
-	return auth.Deny(models.Records.Message(ctx, "refusals.community_books_venues"))
+	return auth.Deny(lang.Get(ctx, "The community team books venues."))
 }

@@ -2,7 +2,6 @@ use halogen::widgets::{Context, EmptyState, Formatted, Stat, StatsOverviewWidget
 use halogen::{Icon, ModelResource, ResourcePage};
 use laravel::time::Timestamp;
 
-use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::MeetupResource;
 use crate::models::{Meetup, User};
 
@@ -26,11 +25,11 @@ impl Widget for VenueActivity {
                 .filter(Meetup::starts_at.lt(Timestamp::now()))
         };
         let Some(last) = held().order_by(Meetup::starts_at.desc()).first().await? else {
-            let empty = EmptyState::new(Newsroom::NoMeetupsHeld)
-                .description(Newsroom::NoMeetupsHeldDescription)
+            let empty = EmptyState::new("No meetups held yet")
+                .description("The meetups that the venue hosts show here once they have taken place.")
                 .icon(Icon::CalendarDays);
             let empty = if MeetupResource::check_create(context.user()).await?.allowed() {
-                empty.action(Newsroom::PlanMeetup, MeetupResource::url(ResourcePage::Create)?)
+                empty.action("Plan a meetup", MeetupResource::url(ResourcePage::Create)?)
             } else {
                 empty
             };
@@ -38,13 +37,13 @@ impl Widget for VenueActivity {
         };
         Ok(StatsOverviewWidget::new([
             Stat::of(held())
-                .label(Newsroom::MeetupsHeld)
+                .label("Meetups held")
                 .count()
                 .await?
-                .description(Newsroom::LastMeetup)
+                .description("The last one :last")
                 .description_value("last", Formatted::since(last.starts_at)),
             Stat::of(held())
-                .label(Newsroom::SeatsReserved)
+                .label("Seats reserved")
                 .sum(Meetup::reserved_seats)
                 .await?
                 // A meetup without a limit reserves no seat.

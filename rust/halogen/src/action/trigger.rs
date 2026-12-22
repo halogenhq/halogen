@@ -101,8 +101,7 @@ macro_rules! trigger_methods {
             self
         }
 
-        /// The text that shows when the pointer or the focus rests on the trigger, words or a
-        /// catalog's key.
+        /// The text that shows when the pointer or the focus rests on the trigger.
         pub fn tooltip(mut self, tooltip: impl Into<$crate::i18n::Label>) -> Self {
             self.$($trigger).+.tooltip = Some(tooltip.into());
             self

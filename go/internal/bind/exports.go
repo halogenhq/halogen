@@ -228,14 +228,14 @@ func (s Sheet) InLocales(translatable []string, locales []schema.ContentLocale) 
 type Sheet []SheetColumn
 
 // Labels returns the headers of the export's own columns in the locale of
-// ctx: what a catalog or the export calls each, or else what the panel's
+// ctx: what the export calls each, or else what the panel's
 // attribute map calls its column, which a column of the table's name keeps
 // the table's header over.
 func (e *Exporter) Labels(ctx context.Context) []string {
 	labels := make([]string, len(e.Columns))
 	for i, column := range e.Columns {
 		labels[i] = column.Label.Message(ctx)
-		if column.Label.Key() == "" {
+		if column.Label.English() == "" {
 			labels[i] = i18n.AttributeLabel(column.Name).Message(ctx)
 		}
 	}
@@ -289,7 +289,7 @@ func (e *Exporter) Sheet(columns []schema.Column, labels, withheld []string) She
 			sheet = append(sheet, SheetColumn{Name: column.Name, Label: cmp.Or(labels[i], Field{Column: column.Name}.Label()), Selected: selected})
 			at = len(sheet) - 1
 		}
-		if column.Label.Key() != "" && labels[i] != "" {
+		if column.Label.English() != "" && labels[i] != "" {
 			sheet[at].Label = labels[i]
 		}
 		sheet[at].Protected, sheet[at].own = !column.Unprotected, column

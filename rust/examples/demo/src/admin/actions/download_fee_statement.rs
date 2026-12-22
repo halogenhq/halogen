@@ -1,12 +1,11 @@
-use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, ActionResult, Icon};
 use laravel::auth::Access;
 use laravel::http::Download;
+use laravel::lang;
 use laravel::stream::{self, StreamExt};
 
-use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::StaffResource;
-use crate::models::{Post, PostPolicy, Records, User};
+use crate::models::{Post, PostPolicy, User};
 
 /// Downloads what the magazine owes a freelance writer: a CSV file of their posts that carry a fee,
 /// newest first, which accounts reconciles with the writer's invoice. The rows stream as they are
@@ -20,7 +19,7 @@ impl Action<StaffResource> for DownloadFeeStatement {
 
     fn definition(definition: ActionDefinition<User>) -> ActionDefinition<User> {
         definition
-            .label(Newsroom::StaffDownloadFeeStatement)
+            .label("Download fee statement")
             .icon(Icon::Download)
             .downloads()
     }
@@ -29,15 +28,15 @@ impl Action<StaffResource> for DownloadFeeStatement {
         Ok(if PostPolicy::view_fee(user) {
             Access::allow()
         } else {
-            Access::deny(Records::AdminsSeeFees.message())
+            Access::deny(lang::get!("Only admins see what the magazine pays."))
         })
     }
 
     async fn handle(member: &mut User, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
         let header = stream::iter([line([
-            Newsroom::StaffFeeStatementTitle.message(),
-            Newsroom::StaffFeeStatementPublishedAt.message(),
-            Newsroom::StaffFeeStatementFee.message(),
+            lang::get!("Title"),
+            lang::get!("Published at"),
+            lang::get!("Fee (VND)"),
         ])]);
         let posts = Post::query()
             .filter(Post::user_id.eq(member.id))
@@ -50,10 +49,7 @@ impl Action<StaffResource> for DownloadFeeStatement {
                 let fee = post.fee.unwrap_or_default().to_string();
                 line([post.title, published_at, fee])
             });
-        let name = format!(
-            "{}.csv",
-            Newsroom::StaffFeeStatementFile.message_with(&[("name", &member.name)])
-        );
+        let name = format!("{}.csv", lang::get!(":name fee statement", name = member.name));
         Ok(ActionResult::download(Download::try_stream(name, header.chain(posts))))
     }
 }

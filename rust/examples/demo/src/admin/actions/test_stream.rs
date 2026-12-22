@@ -1,13 +1,12 @@
 use halogen::action::FormAction;
 use halogen::form::FormState;
-use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, ActionResult, Notification, Status};
 use laravel::auth::Access;
 use laravel::http::client;
+use laravel::lang;
 use laravel::rate_limit::Limit;
 use laravel::time::ToSpan;
 
-use crate::admin::newsroom::Newsroom;
 use crate::models::{Meetup, MeetupPolicy, User};
 
 /// Checks that an online meetup's stream answers at its address before the organiser shares it,
@@ -19,9 +18,7 @@ impl FormAction<Meetup> for TestStream {
     type User = User;
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
-        definition
-            .label(Newsroom::MeetupsTestStream)
-            .rate_limit(Limit::per_minute(10))
+        definition.label("Test stream").rate_limit(Limit::per_minute(10))
     }
 
     async fn authorize(user: &User, meetup: Option<&Meetup>) -> laravel::Result<Access> {
@@ -37,7 +34,10 @@ impl FormAction<Meetup> for TestStream {
             .flatten()
             .filter(|url| url.starts_with("https://"))
         else {
-            return Err(laravel::abort_with(422, Newsroom::MeetupsStreamAddressFirst.message()));
+            return Err(laravel::abort_with(
+                422,
+                lang::get!("Enter the stream's https:// address first."),
+            ));
         };
         let answers = client::head(url)
             .timeout(5.seconds())
@@ -45,9 +45,12 @@ impl FormAction<Meetup> for TestStream {
             .await
             .is_ok_and(|response| response.successful());
         let notification = if answers {
-            Notification::new(Newsroom::MeetupsStreamAnswers.message()).status(Status::Success)
+            Notification::new(lang::get!("The stream answers.")).status(Status::Success)
         } else {
-            Notification::new(Newsroom::MeetupsStreamSilent.message()).status(Status::Warning)
+            Notification::new(lang::get!(
+                "The stream doesn't answer. Check its address, or start the broadcast."
+            ))
+            .status(Status::Warning)
         };
         Ok(ActionResult::notify(notification))
     }

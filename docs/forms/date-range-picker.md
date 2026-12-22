@@ -118,19 +118,13 @@ You may turn each time into a list using :rust[`minutes_step`]:go[`MinutesStep`]
 
 ::include[../../go/examples/shop/docs/forms/date-time-picker/date-range-picker/admin/products.go#forms/date-time-picker/date-range-picker-minutes-step]{meta='title="admin/products.go"'}
 
-The :rust[`hours_step`]:go[`HoursStep`] and :rust[`seconds_step`]:go[`SecondsStep`] methods limit the hours and seconds. With a step for the seconds, the user types the times and the server checks them:
-
-::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker/date_range_picker.rs#forms/date-time-picker/date-range-picker-11]{meta='title="src/admin/resources/products.rs"'}
-
-::include[../../go/examples/shop/docs/forms/date-time-picker/date-range-picker/admin/products.go#forms/date-time-picker/date-range-picker-11]{meta='title="admin/products.go"'}
-
-Steps follow the same limits as those of a [date and time picker](date-time-picker.md#choosing-times-at-intervals).
+The step follows the same limits as that of a [date and time picker](date-time-picker.md#choosing-times-at-intervals).
 
 ## Adjusting the calendar
 
-The weeks start on the day that is usual in your panel's [date format](../panels/languages.md#write-numbers-in-the-readers-locale), and an empty calendar opens on the current month. You may change both using :rust[`first_day_of_week` and `default_focused_date`]:go[`FirstDayOfWeek` and `DefaultFocusedDate`]:
+The weeks start on the day that is usual in your panel's [date format](../panels/languages.md#write-numbers-in-the-readers-locale). You may choose another day using :rust[`first_day_of_week`]:go[`FirstDayOfWeek`]:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker/date_range_picker.rs#forms/date-time-picker/date-range-picker-calendar]{meta='title="src/admin/resources/products.rs" preview="An empty range whose calendar opens on February 2027, with weeks starting on Monday."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker/date_range_picker.rs#forms/date-time-picker/date-range-picker-calendar]{meta='title="src/admin/resources/products.rs" preview="An empty range whose calendar has weeks starting on Monday."'}
 
 ::include[../../go/examples/shop/docs/forms/date-time-picker/date-range-picker/admin/products.go#forms/date-time-picker/date-range-picker-calendar]{meta='title="admin/products.go"'}
 
@@ -166,8 +160,8 @@ The range only has the methods in this table.
 | Time zone | `timezone` | `Timezone` | Show both times on another clock. |
 | Dates | `min_date`, `max_date`, `disabled_dates` | `MinDate`, `MaxDate`, `DisabledDates` | Limit the dates on offer. |
 | Relative start | `after_date` | `AfterDate` | Require a start after today or now. |
-| Intervals | `hours_step`, `minutes_step`, `seconds_step` | `HoursStep`, `MinutesStep`, `SecondsStep` | Accept only multiples of a step. |
-| Calendar | `first_day_of_week`, `default_focused_date` | `FirstDayOfWeek`, `DefaultFocusedDate` | Choose the first weekday and opening month. |
+| Intervals | `minutes_step` | `MinutesStep` | Offer the times at a step of minutes. |
+| Calendar | `first_day_of_week` | `FirstDayOfWeek` | Choose the first weekday. |
 | Conditions | `visible_when`, `hidden_when` | `VisibleWhen`, `HiddenWhen` | Follow another field's value. |
 | Pages | `hidden_on` | `HiddenOn` | Leave the range out of a page. |
 | Width | `column_span`, `column_span_full` | `ColumnSpan`, `ColumnSpanFull`, `ResponsiveColumnSpan` | Span more of the form's columns. |

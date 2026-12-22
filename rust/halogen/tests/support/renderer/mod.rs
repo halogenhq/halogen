@@ -16,6 +16,7 @@ impl Renderer for Fixture {
     const STYLESHEET: &'static str = "@halogenhq/fixture/app.css";
     const ASSETS: Embedded = laravel::embed!("tests/support/renderer/dist");
     const DIST: &'static str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/renderer/dist");
+    const SSR: Option<&'static [u8]> = Some(include_bytes!("ssr.js"));
     const SHARED_MODULES: &'static [(&'static str, &'static str)] = &[("@halogenhq/fixture", "runtime/fixture.js")];
     const EXTENSION: &'static str = "js";
     const PAGES: &'static str = "src/pages";

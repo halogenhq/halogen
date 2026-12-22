@@ -1,0 +1,3 @@
+kind: Changed
+body: A panel's request sets the framework's locale, so `lang::get!` (`lang.Get` in Go), a mail and a job that an action dispatches follow the panel's language rather than `APP_LOCALE`.
+time: 2026-12-22T17:15:37.376123+07:00

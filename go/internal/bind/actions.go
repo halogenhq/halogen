@@ -64,7 +64,7 @@ type ActionGroup struct {
 	Schema schema.ActionGroup
 	Items  []ActionItem
 	// LabelFunc and TooltipFunc, when set, word the trigger's label and
-	// tooltip from a catalog in the locale of the request on ctx.
+	// tooltip in the language of the request on ctx.
 	LabelFunc   func(ctx context.Context) string
 	TooltipFunc func(ctx context.Context) string
 }
@@ -186,11 +186,10 @@ type Action struct {
 	LabelKey string
 	// LabelReplace is the values of the label's :placeholders.
 	LabelReplace map[string]string
-	// LabelFunc, when set, returns the label that an application's catalog
-	// gives, in the locale of ctx.
+	// LabelFunc, when set, returns the label in the language of ctx.
 	LabelFunc func(ctx context.Context) string
-	// Texts return, by their schema's key, the action's words that an
-	// application's catalog gives, in the locale of ctx: tooltip,
+	// Texts return, by their schema's key, the action's words
+	// in the language of ctx: tooltip,
 	// modalHeading, modalDescription, modalSubmitActionLabel,
 	// deniedMessage, successTitle and failureTitle.
 	Texts   map[string]func(ctx context.Context) string
@@ -434,8 +433,8 @@ type FormAction struct {
 	// Section is the built-in that the action is in a section's footer, the
 	// one that saves the section alone.
 	Section schema.SectionAction
-	// Words, when set, words the texts of the action's schema that a catalog
-	// gives, in the locale of ctx.
+	// Words, when set, words the texts of the action's schema in
+	// the language of ctx.
 	Words func(ctx context.Context, action *schema.Action)
 }
 
@@ -531,8 +530,8 @@ type RateLimit struct {
 	Notification func(ctx context.Context, wait time.Duration) schema.Notification
 }
 
-// Text returns the action's words of key in the locale of ctx, or words when
-// no catalog gives them.
+// Text returns the action's words of key in the language of ctx, or words
+// when it has none.
 func (a *Action) Text(ctx context.Context, key, words string) string {
 	if text, ok := a.Texts[key]; ok {
 		return text(ctx)
@@ -541,9 +540,9 @@ func (a *Action) Text(ctx context.Context, key, words string) string {
 	return words
 }
 
-// Wording returns what words the texts of the action's schema that a
-// catalog gives, in the locale of ctx: its label, tooltip and modal's. It is
-// nil when no catalog gives any.
+// Wording returns what words the texts of the action's schema in
+// the language of ctx: its label, tooltip and modal's. It is nil when it has
+// none.
 func (a *Action) Wording() func(ctx context.Context, action *schema.Action) {
 	label, texts := a.LabelFunc, maps.Clone(a.Texts)
 	if label == nil && len(texts) == 0 {

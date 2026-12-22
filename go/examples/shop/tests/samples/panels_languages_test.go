@@ -6,13 +6,11 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
-	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/react"
 
 	"shop/admin"
 	"shop/database/factories"
 	arabic "shop/docs/panels/languages/arabic"
-	catalog "shop/docs/panels/languages/catalog"
 	choice "shop/docs/panels/languages/choice"
 	columns "shop/docs/panels/languages/columns"
 	english "shop/docs/panels/languages/english"
@@ -59,21 +57,16 @@ func TestAMembersChoiceIsSavedWithTheirSettings(t *testing.T) {
 	c.ActingAs(&saved).Get("/admin").AssertOK().AssertProp("panel.locale", "es")
 }
 
-func TestTheBootRefusesMissingMessages(t *testing.T) {
+func TestTheBootRefusesMisspeltMessagesAndAMissingLocale(t *testing.T) {
 	panel := func() *halogen.Panel[models.User] {
 		return halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New())
 	}
-	partial := i18n.NewCatalog("shop", catalog.ShopTextInStock, catalog.ShopTextLowStock).
-		Messages("en", []byte(`{"in_stock": "In stock", "low_stock": ":count left"}`)).
-		Messages("es", []byte(`{"in_stock": "En existencias"}`))
 	for _, tc := range []struct {
 		panel *halogen.Panel[models.User]
 		want  string
 	}{
 		{panel().Translations("es", []byte(`{"resources.creado": "Creado."}`)), "resources.creado"},
-		{panel().Locale("es"), "es"},
-		{panel().Translations("es", []byte(`{"resources.created": "Creado."}`)).Locale("es").Locales("en", "fr"), "fr"},
-		{panel().Translations("es", []byte(`{"resources.created": "Creado."}`)).Locales("en", "es").Catalog(partial), "lack"},
+		{panel().Translations("es", []byte(`{"resources.created": "Creado."}`)).Locale("es").Locales("en", "fr"), "leave out its own locale"},
 	} {
 		err := tc.panel.Check()
 		if err == nil || !strings.Contains(err.Error(), tc.want) {

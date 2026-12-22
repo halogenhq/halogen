@@ -124,16 +124,13 @@ These methods change the login page and the pages around it:
 |---|---|---|---|
 | [Login form](../users/login.md#changing-the-login-form) | `login` | `Login` | Use a login page of your own. |
 | [No login page](../users/login.md#using-your-applications-login-page) | `without_login` | `WithoutLogin` | Send users to your application's login page. |
-| [Login address](../users/login.md#changing-the-address) | `login_route_slug` | `LoginRouteSlug` | Rename `/login`. |
 | [Username](../users/login.md#logging-in-with-a-username) | The user model | `LoginField` | Log in with something else than an email address. |
 | [Failed logins](../users/login.md#limit-failed-logins) | `login_rate_limit` | `LoginRateLimit` | Limit the attempts. |
 | [Least time](../users/login.md#make-every-attempt-take-as-long) | `timebox` | `Timebox` | Set how long a password login or a request for a reset link takes at least. The default is 500 ms. |
 | [Show password](../users/login.md#hiding-what-is-typed) | `without_revealable_passwords` | `WithoutRevealablePasswords` | Remove the button that shows a password. |
 | [Password reset](../users/password-reset.md) | `password_reset` | `PasswordReset` | Send a link to users who forgot theirs. |
 | [Reset forms](../users/password-reset.md#changing-the-forms) | `password_reset_pages` | `PasswordResetPages` | Use forms of your own. |
-| [Reset addresses](../users/password-reset.md#changing-the-addresses) | `request_password_reset_route_slug`, `reset_password_route_slug` | `RequestPasswordResetRouteSlug`, `ResetPasswordRouteSlug` | Rename both pages. |
 | [Sign-up](../users/registration.md) | `registration` | `Registration` | Let people create an account. |
-| [Sign-up address](../users/registration.md#changing-the-address) | `registration_route_slug` | `RegistrationRouteSlug` | Rename `/register`. |
 | [Email check](../users/registration.md#email-verification) | `email_verification` | `EmailVerification` | Ask users to confirm their address. |
 | [Social login](../users/social-login.md) | `social_login` | `SocialLogin` | Log in with Google, GitHub and others. |
 | [Passkeys](../users/multi-factor-authentication.md#sign-in-with-a-passkey) | `passkey_login` | `PasskeyLogin` | Log in without a password. |
@@ -217,8 +214,7 @@ These methods give the panel your own look:
 | [Fonts](../panels/appearance.md#changing-the-fonts) | `font`, `mono_font`, `serif_font` | `Font`, `MonoFont`, `SerifFont` | Use other fonts. |
 | [Spacing](../panels/appearance.md#changing-the-spacing) | `density` | `Density` | Fit more on the screen. |
 | [First mode](../panels/appearance.md#light-and-dark-mode) | `default_theme_mode` | `DefaultThemeMode` | Start in light or dark mode. |
-| [One mode](../panels/appearance.md#light-and-dark-mode) | `without_dark_mode`, `force_dark_mode` | `WithoutDarkMode`, `ForceDarkMode` | Keep the panel light, or dark. |
-| [No choice](../panels/appearance.md#light-and-dark-mode) | `without_theme_switcher` | `WithoutThemeSwitcher` | Hide the choice of mode from the user menu. |
+| [No choice](../panels/appearance.md#light-and-dark-mode) | `without_theme_switcher` | `WithoutThemeSwitcher` | Take the choice of mode out of the user menu, for a panel in one mode. |
 | [Environment](../panels/appearance.md#mark-the-environment) | `environment_indicator`, `environment_indicator_with` | `EnvironmentIndicator`, `EnvironmentIndicatorFunc` | Show that this isn't production. |
 | [Icons](../panels/appearance.md#changing-icons) | `icons` | `Icons` | Replace the panel's own icons. |
 | [Icon sets](../panels/appearance.md#icon-sets) | `icon_set` | `IconSet` | Add drawings of your own. |
@@ -258,8 +254,6 @@ These methods choose the words and the formats:
 | [For each user](../panels/languages.md#deciding-the-language-yourself) | `locale_with` | `LocaleFunc` | Decide the language in your code. |
 | [Choice](../panels/languages.md#choosing) | `locales`, `on_locale_changed` | `Locales`, `OnLocaleChanged` | Let users choose, and remember what they chose. |
 | [Translations](../panels/languages.md#translations) | `translations` | `Translations` | Add a language or change single messages. |
-| [Your own texts](../panels/languages.md#label-your-own-fields-from-a-catalog) | `catalog` | `Catalog` | Translate your labels. |
-| [Texts of a plugin](../panels/languages.md#translate-a-plugins-catalog) | `catalog_translations` | `CatalogTranslations` | Change what a plugin says. |
 | [Notifications](../panels/languages.md#notifications) | `preferred_locale_with` | `PreferredLocaleFunc` | Write to each user in their language. |
 | [Time zone](../panels/languages.md#time-zones) | `timezone`, `timezone_with` | `Timezone`, `TimezoneFunc` | Show times in another zone. |
 | [Numbers](../panels/languages.md#write-numbers-in-the-readers-locale) | `formatting_locale`, `formatting_locale_with` | `FormattingLocale`, `FormattingLocaleFunc` | Write numbers the way another country does. |

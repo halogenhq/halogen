@@ -16,6 +16,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -37,7 +38,7 @@ type RepeatableEntry struct {
 	grid      *schema.Responsive[int]
 	table     []*TableColumn
 	contained bool
-	maxItems  *int
+	maxItems  int
 }
 
 // NewRepeatableEntry returns an entry that repeats its Schema for each item
@@ -72,7 +73,7 @@ type itemSchema struct {
 }
 
 func newRepeatableEntry() *RepeatableEntry {
-	return &RepeatableEntry{columns: grid.Columns(1), contained: true, maxItems: new(MaxItemsForProcessing)}
+	return &RepeatableEntry{columns: grid.Columns(1), contained: true, maxItems: MaxItemsForProcessing}
 }
 
 // Schema adds what each item shows, entries and layouts of them, which
@@ -136,15 +137,7 @@ func (e *RepeatableEntry) WithoutContainer() *RepeatableEntry {
 // MaxItemsForProcessing shows at most items items: a record with more
 // answers 413.
 func (e *RepeatableEntry) MaxItemsForProcessing(items int) *RepeatableEntry {
-	e.maxItems = new(items)
-
-	return e
-}
-
-// WithoutMaxItemsForProcessing shows every item, however many the record
-// has.
-func (e *RepeatableEntry) WithoutMaxItemsForProcessing() *RepeatableEntry {
-	e.maxItems = nil
+	e.maxItems = items
 
 	return e
 }
@@ -232,8 +225,8 @@ func (e *RepeatableEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (s
 		if err != nil {
 			return nil, err
 		}
-		if maxItems != nil && len(list) > *maxItems {
-			return nil, web.Errorf(http.StatusRequestEntityTooLarge, "The %s entry processes at most %d items.", name, *maxItems)
+		if len(list) > maxItems {
+			return nil, web.Errorf(http.StatusRequestEntityTooLarge, "The %s entry processes at most %d items.", name, maxItems)
 		}
 		denied, err := deniedEntries(ctx, items.Entries)
 		if err != nil {
@@ -377,14 +370,11 @@ type TableColumn struct {
 	labelKey *i18n.Label
 }
 
-// NewTableColumn returns a column headed by label, words or a catalog's key,
-// which reads in the request's locale.
+// NewTableColumn returns a column headed by label.
 func NewTableColumn[T i18n.Words](label T) *TableColumn {
-	if key, ok := any(label).(i18n.Label); ok {
-		return &TableColumn{column: schema.RepeatableEntryColumn{Label: key.Message(context.Background())}, labelKey: &key}
-	}
+	words, key := messages.WordsOf(label)
 
-	return &TableColumn{column: schema.RepeatableEntryColumn{Label: any(label).(string)}}
+	return &TableColumn{column: schema.RepeatableEntryColumn{Label: words}, labelKey: key}
 }
 
 func (c *TableColumn) schema(ctx context.Context) schema.RepeatableEntryColumn {

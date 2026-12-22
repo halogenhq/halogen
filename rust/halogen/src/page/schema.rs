@@ -481,6 +481,10 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
         &self.path
     }
 
+    fn read_labels(&self) {
+        drop(self.schema());
+    }
+
     fn navigation(&self) -> Option<Navigation> {
         navigation::<P>().map(|navigation| self.options.navigation(navigation))
     }

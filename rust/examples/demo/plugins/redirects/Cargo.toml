@@ -13,6 +13,7 @@ include = [
     "/src",
     "/dist",
     "/database",
+    "/lang",
     "/resources",
     "/build.rs",
     "/README.md",

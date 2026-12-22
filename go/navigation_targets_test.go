@@ -2,7 +2,6 @@ package halogen_test
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -17,6 +16,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -47,12 +47,18 @@ func admin(u *staffer) bool { return u.ID == 1 }
 
 func sidebar(t *testing.T, configure func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer]) func(id int64) *webtest.Client {
 	t.Helper()
+
+	return translatedSidebar(t, langtest.Words{}, configure)
+}
+
+func translatedSidebar(t *testing.T, words langtest.Words, configure func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer]) func(id int64) *webtest.Client {
+	t.Helper()
 	renderer := halogentest.NewFixtureRenderer()
 	allowed := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
 	page := halogen.NewPage[preferences]("Preferences", allowed).
 		Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme)) })
 	panel := configure(halogen.NewPanel("admin", allowed).Renderer(renderer), page)
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}, Translations: words.Files(t)})
 
 	return func(id int64) *webtest.Client {
 		return client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: id}) })
@@ -222,18 +228,12 @@ func TestAGroupDeclaredTwiceMergesItsSettings(t *testing.T) {
 	}
 }
 
-type desk string
-
-const deskNewsroom desk = "desk.newsroom"
-
-func TestAGroupIsMatchedByItsKeyAndHeadedInTheRequestsLocale(t *testing.T) {
-	desks := i18n.NewCatalog("desks", deskNewsroom).
-		Messages("en", []byte(`{"desk.newsroom": "Newsroom"}`)).
-		Messages("vi", []byte(`{"desk.newsroom": "Tòa soạn"}`))
-	newsroom := desks.Label(deskNewsroom)
+func TestAGroupIsMatchedByItsEnglishAndHeadedInTheRequestsLanguage(t *testing.T) {
+	words := langtest.Words{"Newsroom": "Tòa soạn"}
+	newsroom := i18n.LabelOf("Newsroom")
 	headings := func(declared bool) []string {
-		as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
-			panel = panel.Locale("vi").Catalog(desks).
+		as := translatedSidebar(t, words, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
+			panel = panel.Locale("vi").
 				Resources(lister("articles", anyone).NavigationGroup(newsroom)).Pages(preferences).
 				NavigationItems(navigation.NewItem("Style guide").URL("/style").Group(newsroom))
 			if declared {
@@ -255,30 +255,6 @@ func TestAGroupIsMatchedByItsKeyAndHeadedInTheRequestsLocale(t *testing.T) {
 	}
 	if got := headings(false); !slices.Equal(got, []string{"Tòa soạn/"}) {
 		t.Errorf("a group that the panel doesn't declare is headed %q", got)
-	}
-}
-
-func TestGroupsOfTwoCatalogsWithOneKeyAndOfItsWordsStayApart(t *testing.T) {
-	catalog := func(name, newsroom string) *i18n.Catalog[desk] {
-		return i18n.NewCatalog(name, deskNewsroom).Messages("en", []byte(`{"desk.newsroom": "`+newsroom+`"}`))
-	}
-	desks, rooms := catalog("desks", "Newsroom"), catalog("rooms", "The newsroom")
-	newsroom := desks.Label(deskNewsroom)
-	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
-		return panel.Catalog(desks).Catalog(rooms).Pages(preferences).
-			Resources(lister("articles", anyone).NavigationGroup(newsroom), lister("drafts", anyone).NavigationGroup(rooms.Label(deskNewsroom))).
-			NavigationItems(navigation.NewItem("Style guide").URL("/style").Group("desk.newsroom")).
-			NavigationGroups(navigation.NewGroup(newsroom).Icon("newspaper"))
-	})
-	groups := as(1).Get("/admin/preferences").AssertOK().Prop[[]schema.NavigationGroup]("panel.navigation")
-	var got []string
-	for _, group := range groups {
-		if group.Label != nil {
-			got = append(got, fmt.Sprintf("%s/%s/%d", *group.Label, group.Icon, len(group.Items)))
-		}
-	}
-	if !slices.Equal(got, []string{"Newsroom/newspaper/1", "The newsroom//1", "desk.newsroom//1"}) {
-		t.Errorf("the sidebar's groups are %q", got)
 	}
 }
 

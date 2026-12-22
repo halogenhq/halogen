@@ -5,10 +5,10 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/lang"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/ability"
-	"halogenhq.dev/halogen/i18n"
 )
 
 // Status is the HTTP status that the website answers an old link with.
@@ -42,15 +42,15 @@ func (s Status) Code() int {
 }
 
 // Label returns the status as the panel shows it, such as
-// "301 Moved Permanently", in the request's locale.
-func (s Status) Label() i18n.Label {
+// "301 Moved Permanently", in English.
+func (s Status) Label() string {
 	switch s {
 	case StatusPermanentRedirect:
-		return Text.Label("redirects.status_308")
+		return "308 Permanent Redirect"
 	case StatusFound:
-		return Text.Label("redirects.status_302")
+		return "302 Found"
 	default:
-		return Text.Label("redirects.status_301")
+		return "301 Moved Permanently"
 	}
 }
 
@@ -96,7 +96,7 @@ func newPolicy[U User]() policy[U] {
 // link leads.
 func readsLinks[U User](ctx context.Context, user *U) error {
 	if !(*user).CanReadLinks() {
-		return auth.Deny(Text.Message(ctx, "redirects.kept_by_editors"))
+		return auth.Deny(lang.Get(ctx, "The editors keep the website's links."))
 	}
 	return nil
 }
@@ -105,7 +105,7 @@ func readsLinks[U User](ctx context.Context, user *U) error {
 // the ones that lead nowhere and open Search Console.
 func keepsLinks[U User](ctx context.Context, user *U) error {
 	if !(*user).CanKeepLinks() {
-		return auth.Deny(Text.Message(ctx, "redirects.kept_by_editors"))
+		return auth.Deny(lang.Get(ctx, "The editors keep the website's links."))
 	}
 	return nil
 }

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/lang"
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen/i18n"
@@ -47,14 +48,13 @@ func TestACachedWidgetOnAListKeepsItsDataForEachOfTheListsQueries(t *testing.T) 
 }
 
 func TestACachedWidgetKeepsItsDataForEachLocale(t *testing.T) {
-	client := laraveltest.New(t, laravel.Options{})
-	ctx := client.Context()
+	ctx := laraveltest.New(t, laravel.Options{}).Context()
 	panel := &panel{id: "admin"}
 	widget := bind.Widget{Name: "searched", Type: reflect.TypeFor[searched](), Fresh: time.Minute, Stale: time.Hour,
 		Content: func(ctx context.Context, _ bind.WidgetRun) (any, error) { return i18n.Locale(ctx), nil }}
 	data := func(locale string) string {
 		t.Helper()
-		encoded, err := panel.widgetData(i18n.WithLocale(ctx, locale), widget, bind.WidgetRun{})
+		encoded, err := panel.widgetData(lang.WithLocale(ctx, locale), widget, bind.WidgetRun{})
 		if err != nil {
 			t.Fatal(err)
 		}

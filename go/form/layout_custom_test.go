@@ -1,7 +1,6 @@
 package form_test
 
 import (
-	"context"
 	"encoding/json/v2"
 	"reflect"
 	"testing"
@@ -10,6 +9,7 @@ import (
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -53,11 +53,9 @@ type tagProps struct {
 }
 
 func TestACustomComponentsPropsReadACatalogsLabelsInEachRequest(t *testing.T) {
-	catalog := i18n.NewCatalog("tags", "heading", "count").
-		Messages("en", []byte(`{"heading": "Tags", "count": ":count of :max tags"}`)).
-		Messages("vi", []byte(`{"heading": "Thẻ", "count": ":count trên :max thẻ"}`))
-	count := catalog.Label("count")
-	props := tagProps{Heading: catalog.Label("heading"), Count: &count, Max: 5}
+	catalog := langtest.Words{"Tags": "Thẻ", ":count of :max tags": ":count trên :max thẻ"}
+	count := i18n.LabelOf(":count of :max tags")
+	props := tagProps{Heading: i18n.LabelOf("Tags"), Count: &count, Max: 5}
 	bound, err := bindForm(t, func(s *story) *form.Form {
 		return form.New(
 			form.NewCustomField(&s.Title, "TagsInput").Props(props),
@@ -72,7 +70,7 @@ func TestACustomComponentsPropsReadACatalogsLabelsInEachRequest(t *testing.T) {
 		"en": {"heading": "Tags", "count": ":count of :max tags", "max": 5.0},
 		"vi": {"heading": "Thẻ", "count": ":count trên :max thẻ", "max": 5.0},
 	} {
-		adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), locale), bound.Adjustments, bound.Schema)
+		adjusted, err := bind.Adjust(catalog.In(t, locale), bound.Adjustments, bound.Schema)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -58,7 +58,7 @@ struct RepeatableEntrySpec {
     grid: Responsive<u8>,
     table: Vec<TableColumn>,
     contained: bool,
-    max_items: Option<usize>,
+    max_items: usize,
 }
 
 impl<M, N> std::fmt::Debug for RepeatableEntry<M, N> {
@@ -101,8 +101,7 @@ pub struct TableColumn {
 }
 
 impl TableColumn {
-    /// A column headed `label`, as words or a key of the application's
-    /// [`Catalog`](crate::i18n::Catalog).
+    /// A column headed `label`.
     pub fn new(label: impl Into<Label>) -> Self {
         Self {
             label: label.into(),
@@ -154,7 +153,7 @@ impl<M, N: Serialize + Send + Sync + 'static> RepeatableEntry<M, N> {
                 grid: Responsive::default(),
                 table: Vec::new(),
                 contained: true,
-                max_items: Some(MAX_ITEMS_FOR_PROCESSING),
+                max_items: MAX_ITEMS_FOR_PROCESSING,
             },
             model: PhantomData,
         }
@@ -229,13 +228,7 @@ impl<M: 'static, N: 'static> RepeatableEntry<M, N> {
 
     /// Sets how many items the entry processes, rather than [`MAX_ITEMS_FOR_PROCESSING`].
     pub fn max_items_for_processing(mut self, items: usize) -> Self {
-        self.spec.max_items = Some(items);
-        self
-    }
-
-    /// Processes every item, however many there are.
-    pub fn without_max_items_for_processing(mut self) -> Self {
-        self.spec.max_items = None;
+        self.spec.max_items = items;
         self
     }
 }
@@ -257,13 +250,13 @@ impl RepeatableEntrySpec {
     }
 
     fn states(&self, items: &dyn Items, access: &InfolistAccess) -> laravel::Result<Value> {
-        if self.max_items.is_some_and(|max| items.len() > max) {
+        if items.len() > self.max_items {
             return Err(laravel::abort_with(
                 413,
                 format!(
                     "The `{}` entry processes at most {} items.",
                     self.entry.name(),
-                    self.max_items.unwrap_or_default()
+                    self.max_items
                 ),
             ));
         }
@@ -496,12 +489,8 @@ mod tests {
         let over = infolist(comments().max_items_for_processing(2));
         let error = states(&over, &Map::new()).expect_err("three comments are over the limit");
         assert_eq!(error.status().as_u16(), 413);
-        let unlimited = infolist(
-            comments()
-                .max_items_for_processing(2)
-                .without_max_items_for_processing(),
-        );
-        assert!(states(&unlimited, &Map::new()).is_ok());
+        let raised = infolist(comments().max_items_for_processing(3));
+        assert!(states(&raised, &Map::new()).is_ok());
     }
 
     #[test]

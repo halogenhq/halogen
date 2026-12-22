@@ -16,7 +16,7 @@
 | T82.4 | **The Rust assistant on Halogen's own clients,** as 0.5 has them, while laravel/rust-framework#1304 and #1339 are open. Both are in 0.5.0, and [the SDK's public API avoids neither whole](p56-generative-ui-and-assistant.md#the-provider-layer). | `rust/halogen/src/assistant` | done |
 | T82.5 | **Halogen's own mails in the reader's language:** the sign-in code, the email change and a discussion's notice, whose title is worded on delivery. | the mails and notifications of both languages | todo |
 | T82.6 | **Go's queue carries the language.** `Locale` in `go/origin.go` goes once an empty language no longer stands for something else. | `go/origin.go` | todo |
-| T82.7 | **The 0.6 upgrade guide as one account,** in the order in which a reader meets each change. | `docs/prologue/upgrade/0-6.md` | todo: last |
+| T82.7 | **The 0.6 upgrade guide as one account,** in the order in which a reader meets each change. | `docs/prologue/upgrade/0-6.md` | done |
 | T82.8 | **0.6.0, then the eight plugins on it.** | the release workflow, the plugins' repositories | todo: on the maintainer's word |
 | T82.9 | **What Laravel merges next:** API resources and OpenAPI, MCP, `RequirePassword`. Each replaces Halogen's own only where it covers what a host uses. | the API, `ai`, accounts | todo: once released |
 | T82.10 | **0.7.0 on Laravel 1.0,** in both languages, with the plugins. | both implementations | todo: when Laravel tags it |

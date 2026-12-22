@@ -1,4 +1,3 @@
-use std::borrow::Cow;
 use std::future::Future;
 use std::marker::PhantomData;
 
@@ -264,26 +263,12 @@ impl<U: PanelUser> ResetPassword for PanelResetPassword<U> {
 // Laravel finds the user of a password reset by their address, whatever they log in with.
 pub(crate) const EMAIL: &str = "email";
 
-#[derive(Debug, Clone)]
-pub(crate) struct AuthSlugs {
-    pub(crate) login: Cow<'static, str>,
-    pub(crate) request_password_reset: Cow<'static, str>,
-    pub(crate) reset_password: Cow<'static, str>,
-    pub(crate) registration: Cow<'static, str>,
-}
+pub(crate) const LOGIN_PATH: &str = "/login";
+pub(crate) const REQUEST_PASSWORD_RESET_PATH: &str = "/forgot-password";
+pub(crate) const RESET_PASSWORD_PATH: &str = "/reset-password";
+pub(crate) const REGISTRATION_PATH: &str = "/register";
 
-impl Default for AuthSlugs {
-    fn default() -> Self {
-        Self {
-            login: Cow::Borrowed("login"),
-            request_password_reset: Cow::Borrowed("forgot-password"),
-            reset_password: Cow::Borrowed("reset-password"),
-            registration: Cow::Borrowed("register"),
-        }
-    }
-}
-
-pub(crate) type AuthRoutes = fn(&mut Router, &AuthSlugs);
+pub(crate) type AuthRoutes = fn(&mut Router);
 
 pub(crate) async fn validate<D: Input>(form: &FormSpec, write: Write) -> laravel::Result<(D, Map<String, Value>)> {
     if let Some(field) = form.fields().find(|field| field.is_unique() && !field.has_unique_in()) {

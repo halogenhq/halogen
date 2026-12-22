@@ -49,7 +49,7 @@ func TestAPostsCommentsBadgeTheirStatusInTheReadersLanguage(t *testing.T) {
 	const status = "relationManager:comments.resource.table.columns.2."
 	tests.As(t, client, models.RoleModerator).Get(page).AssertOK().
 		AssertProp(status+"name", "status").
-		AssertProp(status+"labels.0.label", "Chờ duyệt").
+		AssertProp(status+"labels.0.label", "Đang chờ").
 		AssertProp(status+"colors.0.color", "warning")
 	tests.As(t, client, models.RoleAdmin).Get(page).AssertOK().AssertProp(status+"labels.0.label", "Pending")
 }

@@ -66,8 +66,7 @@ pub trait CustomBlock: Input + Sync {
     /// What the content stores as the block's type, unique among an editor's blocks.
     const ID: &'static str;
 
-    /// What the custom blocks tool and the block's modal call it: words, or a catalog's key, which reads in the
-    /// request's locale, as `Forge::MeetupCard.into()`.
+    /// What the custom blocks tool and the block's modal call it, as `"Meetup card".into()`.
     fn label() -> Label;
 
     /// The icon beside its label in the custom blocks tool.

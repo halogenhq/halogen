@@ -4,7 +4,6 @@ use laravel::model::Fill;
 use laravel::validation::{self, DatabaseRules, Validate};
 use serde::{Deserialize, Serialize};
 
-use crate::admin::newsroom::Newsroom;
 use crate::models::{Delivery, DeliveryPolicy, Issue, Publication, User};
 
 /// What a script reads of an issue's delivery.
@@ -46,9 +45,9 @@ pub struct ReportedDelivery {
 #[halogen::resource(
     model = Delivery,
     policy = DeliveryPolicy,
-    model_label = Newsroom::DeliveriesModel,
-    plural_model_label = Newsroom::DeliveriesPlural,
-    navigation_label = Newsroom::DeliveriesNavigation,
+    model_label = "delivery",
+    plural_model_label = "deliveries",
+    navigation_label = "Deliveries",
     tenant = Publication,
     tenant_ownership_relationship = Delivery::issue,
     representation = DeliveryStats,

@@ -118,7 +118,7 @@ func (f *field[F]) finish(component *schema.Component, input *bind.Input, outer 
 	return errors.Join(problems...)
 }
 
-// The label that the request words: the field's own catalog label, or the
+// The label that the request words: the field's own label, or the
 // one that its column's name gives.
 func (f *field[F]) shownLabel() *i18n.Label {
 	if f.labelKey != nil {
@@ -319,7 +319,7 @@ func (f *field[F]) requestProps(component *schema.Component) (func(ctx context.C
 }
 
 // requestOptions returns the bound options of a field whose EnumOptions take
-// a catalog's labels, in the locale of a request, or nil for none.
+// the labels, in the locale of a request, or nil for none.
 func requestOptions(self any, component *schema.Component) (func(ctx context.Context) []schema.SelectOption, error) {
 	var keys, descriptions messages.Labels
 	if own, ok := self.(interface{ optionLabels() messages.Labels }); ok {

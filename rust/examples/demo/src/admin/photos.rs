@@ -8,7 +8,6 @@ use laravel::container::Registrar;
 use laravel::model::Model;
 
 use crate::admin::navigation::Desk;
-use crate::admin::newsroom::Newsroom;
 use crate::models::{Meetup, User};
 
 /// The community team sees the photos that it adds to the meetups, and the editors rename and delete them.
@@ -55,7 +54,7 @@ pub fn register(app: &mut Registrar) {
 pub fn plugin() -> MediaLibraryPlugin {
     MediaLibraryPlugin::default()
         .navigation_group(Desk::Events)
-        .navigation_label(Newsroom::MeetupsPhotos)
+        .navigation_label("Photos")
         .preview("thumb")
         .across_tenants()
 }

@@ -27,7 +27,6 @@ mod broken_links;
 mod model;
 mod page;
 mod resource;
-mod text;
 
 use std::any::TypeId;
 use std::collections::{BTreeMap, HashMap};
@@ -35,7 +34,7 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use halogen::events::{RecordCreated, RecordUpdated};
-use halogen::i18n::{Catalog, Label};
+use halogen::i18n::Label;
 use halogen::schema::PageComponent;
 use halogen::{
     AnyPanel, AssetModule, Cluster, CustomElements, HookComponent, HookPage, Icon, NavigationItem, Panel, PanelColumn,
@@ -46,6 +45,7 @@ use laravel::container::Registrar;
 use laravel::embed::Embedded;
 use laravel::event::Event;
 use laravel::foundation::{Providers, ServiceProvider};
+use laravel::lang;
 use laravel::model::{create, update};
 use laravel::str::Str;
 use serde::Serialize;
@@ -55,7 +55,6 @@ pub use self::broken_links::{BrokenLinksNotice, BrokenLinksNoticeProps, broken_l
 pub use self::model::{Redirect, RedirectFactory, RedirectPolicy, RedirectStatus};
 pub use self::page::{CheckLinkPage, LinksOverview, path_of};
 pub use self::resource::RedirectResource;
-pub use self::text::RedirectsText;
 
 /// What the plugin needs from the application's user: who keeps the website's links and who reads
 /// them. The application implements it for its user, as `impl RedirectsUser for User`.
@@ -116,6 +115,7 @@ impl<R: PostLinks> ServiceProvider for RedirectsServiceProvider<R> {
 
     fn register(&self, app: &mut Registrar) {
         app.migrations().add(migrations());
+        app.translations(laravel::embed!("lang"));
         let (renamed, created) = (self.posts.clone(), self.posts.clone());
         app.events()
             .listen_at_dispatch(move |event: Event<RecordUpdated>| keep_old_post_links::<R>(renamed.clone(), event))
@@ -194,7 +194,6 @@ where
         };
         let placement = self.placement.clone();
         panel
-            .catalog::<RedirectsText>()
             .configured_resource(RedirectResource::<U>::with_configuration(self.placement.clone()))
             // Only the application reads its posts' titles, so the list gets their column here.
             .resources_with(|resource, additions| {
@@ -203,8 +202,8 @@ where
                 }
                 additions.add_column(
                     PanelColumn::new("post", post_titles::<U, R>)
-                        .label(RedirectsText::Post)
-                        .placeholder(RedirectsText::AddedByAnEditor)
+                        .label("Post")
+                        .placeholder("Added by an editor")
                         .toggled_hidden_by_default(),
                 )
             })
@@ -287,8 +286,8 @@ async fn notice(post_path: String, page: HookPage) -> laravel::Result<RedirectsN
     Ok(RedirectsNoticeProps {
         post_path,
         old_links,
-        kept: RedirectsText::KeptLinks.message(),
-        old_links_lead: RedirectsText::OldLinksLead.message(),
+        kept: lang::get!("Renamed posts keep their old :path links."),
+        old_links_lead: lang::get!("This post's old links lead here: :links."),
     })
 }
 
@@ -383,7 +382,11 @@ async fn claim(post_id: Option<i64>, path: &str) -> laravel::Result<()> {
     if redirect.post_id.is_none() || redirect.post_id != post_id {
         return Err(laravel::abort_with(
             409,
-            RedirectsText::OldLinkTaken.message_with(&[("path", &path), ("to", &redirect.to_path)]),
+            lang::get!(
+                "The address \":path\" is an old link that leads to :to. Choose another title.",
+                path = path,
+                to = redirect.to_path
+            ),
         ));
     }
     Redirect::query().filter(Redirect::id.eq(redirect.id)).delete().await?;

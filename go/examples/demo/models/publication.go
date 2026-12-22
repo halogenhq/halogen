@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"go.laravel.com/lang"
 	"go.laravel.com/model"
 )
 
@@ -53,5 +54,5 @@ func (p Publication) TenantAvatarURL() *string {
 // from the panel's brand, the magazine's name too, in the staff member's
 // language.
 func (Publication) CurrentTenantLabel(ctx context.Context) string {
-	return Records.Message(ctx, "publications.current")
+	return lang.Get(ctx, "Current publication")
 }

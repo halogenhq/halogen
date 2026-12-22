@@ -4,33 +4,33 @@ import (
 	"context"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/schema"
 
-	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
 
 // The magazine's desks, which group the panel's sidebar, each headed in the staff member's language.
 var (
-	deskNewsroom       = newsroom.Words.Label("desks.newsroom")
-	deskEvents         = newsroom.Words.Label("desks.events")
-	deskAudience       = newsroom.Words.Label("desks.audience")
-	deskAdministration = newsroom.Words.Label("desks.administration")
+	deskNewsroom       = i18n.LabelOf("Newsroom")
+	deskEvents         = i18n.LabelOf("Events")
+	deskAudience       = i18n.LabelOf("Audience")
+	deskAdministration = i18n.LabelOf("Administration")
 )
 
 // Website is what keeps the magazine's website working, under one item of
 // the Administration desk and a sub-navigation, at /admin/{title}/website:
 // the publication's settings, and the Redirects plugin's redirects and
 // Check a link.
-var Website = halogen.NewCluster(newsroom.Words.Label("desks.website")).NavigationIcon(schema.IconGlobe).NavigationGroup(deskAdministration)
+var Website = halogen.NewCluster("Website").NavigationIcon(schema.IconGlobe).NavigationGroup(deskAdministration)
 
 // Operations is the work that the website and the newsletter do outside a
 // request, under one item of the Administration desk and a sub-navigation, at
 // /admin/{title}/operations: the Operations plugin's queues, failed jobs,
 // batches, workflows' runs and the schedule's tasks.
-var Operations = halogen.NewCluster(newsroom.Words.Label("desks.operations")).NavigationIcon(schema.IconServerCog).NavigationGroup(deskAdministration)
+var Operations = halogen.NewCluster("Operations").NavigationIcon(schema.IconServerCog).NavigationGroup(deskAdministration)
 
 // Each role works at one or two desks, and most at the first ones, so Administration starts collapsed.
 func desks() []*navigation.Group {
@@ -44,13 +44,13 @@ func desks() []*navigation.Group {
 
 func sidebarItems(posts *Resource[models.Post]) []*navigation.Item {
 	return []*navigation.Item{
-		navigation.NewItem(newsroom.Words.Label("desks.new_post")).
+		navigation.NewItem("New post").
 			URLFunc(func(ctx context.Context, _ *models.User) (string, error) { return posts.CreateURL(ctx) }).
 			Icon(schema.IconFilePlus).
 			Group(deskNewsroom).
 			Sort(1).
 			VisibleFor(policies.CreatePost),
-		navigation.NewItem(newsroom.Words.Label("desks.analytics")).
+		navigation.NewItem("Analytics").
 			URL("https://analytics.google.com/").
 			OpenURLInNewTab().
 			Icon(schema.IconChartLine).
@@ -63,12 +63,12 @@ func sidebarItems(posts *Resource[models.Post]) []*navigation.Item {
 // The contributors' portal opens as it is, on the staff member's session.
 func userMenuLinks() []*navigation.MenuItem {
 	return []*navigation.MenuItem{
-		navigation.NewMenuItem(newsroom.Words.Label("menu.style_guide")).
+		navigation.NewMenuItem("Style guide").
 			URL("/style-guide").
 			OpenURLInNewTab().
 			Icon(schema.IconBookOpen).
 			VisibleFor(policies.ViewStyleGuide),
-		navigation.NewMenuItem(newsroom.Words.Label("menu.contributor_portal")).
+		navigation.NewMenuItem("Contributor portal").
 			URL("/write").
 			Icon(schema.IconPenLine).
 			VisibleFor(policies.ViewPortal),

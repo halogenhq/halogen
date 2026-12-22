@@ -301,7 +301,7 @@ func group(ctx context.Context, declared []*navigation.Group, entries []navigati
 		labels = append(labels, group.Label())
 	}
 	for _, entry := range nest(entries) {
-		index := slices.IndexFunc(labels, entry.group.Equal)
+		index := slices.IndexFunc(labels, func(label i18n.Label) bool { return label.English() == entry.group.English() })
 		if index < 0 {
 			groups = append(groups, schema.NavigationGroup{Label: new(entry.group.Message(ctx)), Items: []schema.NavigationItem{}})
 			labels = append(labels, entry.group)
@@ -325,7 +325,7 @@ func nest(entries []navigationEntry) []navigationEntry {
 		parents[index] = -1
 		if entry.parent != nil {
 			parents[index] = slices.IndexFunc(entries, func(other navigationEntry) bool {
-				return other.parent == nil && other.group.Equal(entry.group) && sameTarget(other.target, entry.parent)
+				return other.parent == nil && other.group.English() == entry.group.English() && sameTarget(other.target, entry.parent)
 			})
 		}
 	}

@@ -17,8 +17,8 @@ import (
 
 // Adjustment is what one component of a bound form changes for each
 // request: whether the user sees it at all, as a layout's VisibleFor
-// decides, and the props that the request gives it, such as a label from a
-// catalog in the request's locale or a picker's seconds by the panel's
+// decides, and the props that the request gives it, such as a label in
+// the request's language or a picker's seconds by the panel's
 // FormDefaults. Path is the component's place in the form: its index among
 // the form's components, then among its parent's children, and so on down.
 type Adjustment struct {
@@ -163,7 +163,7 @@ const (
 
 // TableAdjustment is what one of a table's columns, filters, tabs or groups, the
 // one at Index among the table's of its Part, changes for each request: its
-// label from a catalog in the request's locale, and a filter's form's
+// label in the request's language, and a filter's form's
 // adjustments, as a resource's form takes its own.
 type TableAdjustment struct {
 	Part  TablePart
@@ -171,26 +171,26 @@ type TableAdjustment struct {
 	// Label, when set, returns the label for the request on ctx.
 	Label func(ctx context.Context) string
 	// Texts, when set, return the column's, the filter's or the table's
-	// words by their prop, such as a placeholder from a catalog, for the
+	// words by their prop, such as a placeholder, for the
 	// request on ctx.
 	Texts map[string]func(ctx context.Context) string
-	// Summaries are the column's that a catalog labels.
+	// Summaries are the column's summaries with a label.
 	Summaries []Summary
-	// Constraints, when set, return the labels that a catalog gives the
+	// Constraints, when set, return the labels of the
 	// constraints of a query builder, by their name.
 	Constraints map[string]func(ctx context.Context) string
-	// ConstraintOptions, when set, return the labels that a catalog gives the
+	// ConstraintOptions, when set, return the labels of the
 	// options of a query builder's select constraints, by the constraint's
 	// name and the option's value.
 	ConstraintOptions map[string]map[string]func(ctx context.Context) string
-	// Options, when set, return the labels that a catalog gives a select
+	// Options, when set, return the labels of a select
 	// column's or a select filter's options, by their value.
 	Options map[string]func(ctx context.Context) string
-	// Labels, when set, return the labels that a catalog gives a column's
+	// Labels, when set, return the labels of a column's
 	// values, by the value's JSON.
 	Labels map[string]func(ctx context.Context) string
 	// HostProps, when set, returns a custom column's or filter's own props
-	// for the request on ctx, whose catalog's labels read in its locale.
+	// for the request on ctx, whose labels read in its language.
 	HostProps func(ctx context.Context) (jsontext.Value, error)
 	// Form are what the components of the filter's form change.
 	Form []Adjustment
@@ -585,8 +585,8 @@ func (a Access) LockAll(inputs []Input) Access {
 }
 
 // AttributeIn returns what the validation messages of the request on ctx
-// name the field by: its AttributeFunc's, for a field labelled from a
-// catalog, or else its Attribute.
+// name the field by: its AttributeFunc's, or else its
+// Attribute.
 func (i Input) AttributeIn(ctx context.Context) string {
 	if i.AttributeFunc != nil {
 		return i.AttributeFunc(ctx)

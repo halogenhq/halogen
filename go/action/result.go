@@ -97,8 +97,7 @@ type Step struct {
 	label, reason i18n.Label
 }
 
-// NewStep returns the step labelled label, words or a catalog's label, such
-// as "Emailed the readers".
+// NewStep returns the step labelled label, such as "Emailed the readers".
 func NewStep[L i18n.Words](label L) *Step {
 	return &Step{label: i18n.LabelOf(label)}
 }

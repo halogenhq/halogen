@@ -103,7 +103,6 @@ Use `form.NewTextInput(&p.Name)` for the name. Go can't check everything when it
 | `two panels` … `have the ID` | Give each panel an ID of its own. |
 | `are both at` | Give one of the panels another path or domain. |
 | `domain` … `isn't a host` | Write only the host, without `https://` or a path. |
-| `login page's slug` … `isn't one path segment` | Remove the slash. Use `sign-in` rather than `sign/in`. |
 | `both claim the panel's own path` | Give the home dashboard a slug, or remove the home URL. |
 
 :::rust
@@ -123,7 +122,7 @@ Use `form.NewTextInput(&p.Name)` for the name. Go can't check everything when it
 | `renderer` … `was built for schema version` | Use the version of the renderer that belongs to your version of Halogen. |
 | `version.json` … `isn't` | Build the renderer again, with the matching version of `@halogenhq/core`. |
 | `bundle has no` … `app.css` | Embed everything the build wrote, with the styles and fonts. |
-| `bundle has no` … `ssr.js` | Build the file for the server too, or turn off :rust[`ssr`]:go[`SSR`]. |
+| :rust[`has no module to render the pages on the server with`]:go[`SSR has no module`] | :rust[Turn on the `ssr` feature of `halogen-react`, or turn off `ssr`]:go[Pass `ssr.Module()` to `SSR`, or remove the call]. |
 | `but the panel's renderer is` | Build the module for the renderer you use, or write it with custom elements. |
 | :rust[`whose ID isn't a plain name`]:go[`isn't a renderer's ID`] | Give the renderer's ID, not the name of its package. |
 | `asset module` … `lists schema version` | Build the module again, with the matching version of `@halogenhq/core`. |
@@ -209,9 +208,6 @@ Use `form.NewTextInput(&p.Name)` for the name. Go can't check everything when it
 | `a public disk` | Choose a private disk. If anyone may download the files, call :rust[`allow_public_files_disk`]:go[`AllowPublicFilesDisk`]. |
 | `locale` … `has no messages` | Add the language with :rust[`translations`]:go[`Translations`]. |
 | `translations name messages` | Remove or correct the keys that Halogen doesn't have. |
-| `catalog has no` … `messages` | Translate your catalog into that language too. |
-| `messages lack` | Translate the missing keys. |
-| `messages name keys` | Remove the keys that the first language doesn't have. |
 | `isn't a time zone` | Use a name such as `Asia/Ho_Chi_Minh`. |
 | `isn't a BCP 47 language tag` | Use a dash, as in `vi-VN`. |
 | `ISO 4217` | Use the three letters of a currency, such as `EUR`. |
@@ -260,7 +256,6 @@ Use `form.NewTextInput(&p.Name)` for the name. Go can't check everything when it
 | Message | What to do |
 |---|---|
 | `so only one would be reachable` | Give the page or the resource another slug. |
-| `model label from a catalog derives no plural` | Add `PluralModelLabel` as well. |
 :::
 
 ### Pages that a resource leaves out

@@ -8,7 +8,6 @@ use halogen::{Icon, Notification, Status};
 use laravel::queue::{Queueable, job};
 use serde_json::Value;
 
-use crate::admin::newsroom::Newsroom;
 use crate::models::{ActivityEntry, Publication, User};
 
 /// Updates the website's search index of the post's title with a saved post, and notes in the activity log who
@@ -64,8 +63,11 @@ impl WarnOfGuesses {
         else {
             return Ok(());
         };
-        let body = Label::with(Newsroom::LoginHeldOffBody, &[("ip", &self.ip)]);
-        Notification::new(Newsroom::LoginHeldOff)
+        let body = Label::with(
+            "Too many wrong passwords came from :ip. If that wasn't you, change your password.",
+            &[("ip", &self.ip)],
+        );
+        Notification::new("Your login was held off")
             .body(body)
             .status(Status::Warning)
             .icon(Icon::KeyRound)

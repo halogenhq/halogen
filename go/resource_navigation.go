@@ -40,8 +40,7 @@ func (r *Resource[M, U]) NavigationActiveIcon(icon schema.Icon) *Resource[M, U] 
 }
 
 // NavigationGroup puts the resource's item in the sidebar's group labeled
-// label, words or a catalog's label, matched by its key, which the panel's
-// NavigationGroups declares.
+// label, matched by its English, which the panel's NavigationGroups declares.
 func (r *Resource[M, U]) NavigationGroup[T i18n.Words](label T) *Resource[M, U] {
 	r.engine.navigation.group = i18n.LabelOf(label)
 

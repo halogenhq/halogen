@@ -398,6 +398,10 @@ impl<D: Dashboard> AnyPage<D::User> for RegisteredDashboard<D> {
         &self.path
     }
 
+    fn read_labels(&self) {
+        drop(self.schema());
+    }
+
     fn navigation(&self) -> Option<Navigation> {
         // The home dashboard is the panel's own Dashboard item.
         navigation::<D>().filter(|_| !Self::is_home())

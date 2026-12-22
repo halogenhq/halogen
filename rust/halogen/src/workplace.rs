@@ -38,7 +38,7 @@ impl Workplace {
             routing: Routing::current().map(Box::new),
             tenant: Identified::current().map(Box::new),
             origin: Origin::current(),
-            locale: crate::i18n::current_locale(),
+            locale: Context::current().map(|_| crate::i18n::locale()),
         }
     }
 
@@ -53,7 +53,7 @@ impl Workplace {
             panel_url: Some(root),
             tenant: tenant.map(Box::new),
             origin: Origin::current(),
-            locale: crate::i18n::current_locale(),
+            locale: Context::current().map(|_| crate::i18n::locale()),
         }
     }
 
@@ -158,9 +158,8 @@ impl Workplace {
             Origin::Panel => context::forget_hidden(ORIGIN),
             origin => origin.enter(),
         }
-        match &self.locale {
-            Some(locale) => crate::i18n::set_locale(locale),
-            None => crate::i18n::forget_locale(),
+        if let Some(locale) = &self.locale {
+            crate::i18n::set_locale(locale);
         }
     }
 }

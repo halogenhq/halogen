@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
@@ -12,7 +13,6 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 
-	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -30,22 +30,22 @@ type CancelMeetup struct{}
 // Definition asks for the reason in a slide-over, which keeps the venue's
 // page in view, on the meetups still to come.
 func (CancelMeetup) Definition(d *action.Definition[models.Meetup, CancelMeetupInput]) *action.Definition[models.Meetup, CancelMeetupInput] {
-	return d.Label(newsroom.Words.Label("meetups.cancel")).
+	return d.Label("Cancel meetup").
 		Color(schema.ColorDanger).
 		SlideOver().
 		ModalDescriptionFunc(func(ctx context.Context, meetup *models.Meetup) string {
-			return newsroom.Words.MessageWith(ctx, "meetups.cancel_description", map[string]string{"title": meetup.Title})
+			return lang.Get(ctx, "“:title” comes off the calendar.", "title", meetup.Title)
 		}).
 		Schema(func(in *CancelMeetupInput) []form.Component {
 			return []form.Component{
 				form.NewTextarea(&in.Reason).
-					HelperText(newsroom.Words.Label("meetups.cancel_reason_help")).
+					HelperText("The event page tells the registrants.").
 					Required().
 					MaxLength(500).
 					Rows(4),
 			}
 		}).
-		ModalSubmitActionLabel(newsroom.Words.Label("meetups.cancel")).
+		ModalSubmitActionLabel("Cancel meetup").
 		VisibleFunc(func(meetup *models.Meetup) bool {
 			return meetup.CancelledAt == nil && meetup.StartsAt.After(time.Now())
 		})
@@ -62,5 +62,5 @@ func (CancelMeetup) Handle(ctx context.Context, meetup *models.Meetup, _ *models
 		return nil, err
 	}
 
-	return action.Notify(halogen.NewNotification(newsroom.Words.Message(ctx, "meetups.cancelled")).Body(meetup.Title).Status(schema.StatusSuccess)), nil
+	return action.Notify(halogen.NewNotification(lang.Get(ctx, "Meetup cancelled.")).Body(meetup.Title).Status(schema.StatusSuccess)), nil
 }

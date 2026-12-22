@@ -352,9 +352,7 @@ fn schema_counts_and_picker_steps_include_both_ends_of_their_ranges() {
     let registry = registry();
     for (definition, property, min, max) in [
         ("DateTimePicker", "firstDayOfWeek", 0, 6),
-        ("DateTimePicker", "hoursStep", 1, 23),
         ("DateTimePicker", "minutesStep", 1, 59),
-        ("DateTimePicker", "secondsStep", 1, 59),
         ("TimePicker", "minutesStep", 1, 59),
         ("OneTimeCodeInput", "length", 1, 255),
     ] {

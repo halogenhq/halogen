@@ -1,9 +1,9 @@
-use halogen::i18n::Catalog;
 use laravel::auth::{Access, policy};
+use laravel::lang;
 use laravel::model::{BelongsTo, BelongsToMany, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
-use crate::models::{Post, Publication, Records, Role, User};
+use crate::models::{Post, Publication, Role, User};
 
 /// A topic that posts are tagged with, through the `post_tag` join table, curated by the editors
 /// from a post. Its table leaves `tags` to the meetups' topics, which are Spatie's.
@@ -33,7 +33,7 @@ pub struct PostTagPolicy;
 impl PostTagPolicy {
     pub fn view_any(user: &User) -> Access {
         match user.role {
-            Role::Contributor => Access::deny(Records::EditorTagsPosts.message()),
+            Role::Contributor => Access::deny(lang::get!("An editor tags your posts.")),
             _ => Access::allow(),
         }
     }
@@ -56,7 +56,7 @@ fn curates(user: &User) -> Access {
     if user.role.can_edit() {
         Access::allow()
     } else {
-        Access::deny(Records::EditorsCurateTags.message())
+        Access::deny(lang::get!("The editors curate the tags."))
     }
 }
 

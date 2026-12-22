@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -50,13 +51,11 @@ func TestAQueuedExportKeepsTheColumnsThatItsRequestChose(t *testing.T) {
 }
 
 func TestAnExportsAndAnImportsLabelsReadInTheLocaleOfTheirRequest(t *testing.T) {
-	catalog := i18n.NewCatalog("newsroom", "fee").
-		Messages("en", []byte(`{"fee": "Fee"}`)).
-		Messages("vi", []byte(`{"fee": "Nhuận bút"}`))
-	exporter := Exporter{Columns: []ExportColumn{{Name: "fee", Label: catalog.Label("fee")}, {Name: "reading_time"}}}
-	importer := Importer{Columns: []ImportColumn{{Name: "amount", Label: catalog.Label("fee"), Required: true}}}
+	catalog := langtest.Words{"Fee": "Nhuận bút"}
+	exporter := Exporter{Columns: []ExportColumn{{Name: "fee", Label: i18n.LabelOf("Fee")}, {Name: "reading_time"}}}
+	importer := Importer{Columns: []ImportColumn{{Name: "amount", Label: i18n.LabelOf("Fee"), Required: true}}}
 	for locale, want := range map[string]string{"en": "Fee", "vi": "Nhuận bút"} {
-		ctx := i18n.WithLocale(context.Background(), locale)
+		ctx := catalog.In(t, locale)
 		sheet := exporter.Sheet(nil, exporter.Labels(ctx), nil)
 		if sheet[0].Label != want || sheet[1].Label != "Reading time" {
 			t.Errorf("the headers in %s are %q and %q", locale, sheet[0].Label, sheet[1].Label)

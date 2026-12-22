@@ -20,6 +20,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
@@ -585,18 +586,16 @@ func TestAnEntrysLocaleIsALanguageTag(t *testing.T) {
 }
 
 func TestARepeatableEntrysChildrenAndHeadersReadInTheRequestsLocale(t *testing.T) {
-	catalog := i18n.NewCatalog("forge", "comment").
-		Messages("en", []byte(`{"comment": "Comment"}`)).
-		Messages("vi", []byte(`{"comment": "Bình luận"}`))
+	catalog := langtest.Words{"Comment": "Bình luận"}
 	shown := bound(t, func(p *post) *entries.Infolist {
 		return entries.New(entries.NewRelationshipRepeatableEntry(&p.Comments).
 			Schema(func(c *comment) []form.Component {
-				return []form.Component{entries.NewTextEntry(&c.Body).Label(catalog.Label("comment"))}
+				return []form.Component{entries.NewTextEntry(&c.Body).Label("Comment")}
 			}).
-			Table(entries.NewTableColumn(catalog.Label("comment"))))
+			Table(entries.NewTableColumn("Comment")))
 	})
 
-	adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), "vi"), shown.Adjustments, schema.Form{Columns: shown.Schema.Columns, Components: shown.Schema.Components})
+	adjusted, err := bind.Adjust(catalog.In(t, "vi"), shown.Adjustments, schema.Form{Columns: shown.Schema.Columns, Components: shown.Schema.Components})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -616,17 +615,15 @@ func TestARepeatableEntrysChildrenAndHeadersReadInTheRequestsLocale(t *testing.T
 }
 
 func TestAnEntrysValueLabelsFromACatalogReadInTheRequestsLocale(t *testing.T) {
-	catalog := i18n.NewCatalog("forge", "draft").
-		Messages("en", []byte(`{"draft": "Draft"}`)).
-		Messages("vi", []byte(`{"draft": "Bản nháp"}`))
+	catalog := langtest.Words{"Draft": "Bản nháp"}
 	shown := bound(t, func(p *post) *entries.Infolist {
 		return entries.New(
-			entries.NewTextEntry(&p.Slug).Badge().Labels(table.ValueLabel("draft", catalog.Label("draft")), table.ValueLabel("live", "Live")),
-			entries.NewIconEntry(&p.Title).Labels(table.ValueLabel("draft", catalog.Label("draft"))),
+			entries.NewTextEntry(&p.Slug).Badge().Labels(table.ValueLabel("draft", i18n.LabelOf("Draft")), table.ValueLabel("live", "Live")),
+			entries.NewIconEntry(&p.Title).Labels(table.ValueLabel("draft", i18n.LabelOf("Draft"))),
 		)
 	})
 	labels := func(locale string) []string {
-		adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), locale), shown.Adjustments, schema.Form{Columns: shown.Schema.Columns, Components: shown.Schema.Components})
+		adjusted, err := bind.Adjust(catalog.In(t, locale), shown.Adjustments, schema.Form{Columns: shown.Schema.Columns, Components: shown.Schema.Components})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -785,17 +782,15 @@ func TestALayoutShownByTheRecordHidesItsEntriesOnTheOthers(t *testing.T) {
 }
 
 func TestACustomEntrysPropsReadACatalogsLabelsInEachRequest(t *testing.T) {
-	catalog := i18n.NewCatalog("tags", "heading", "count").
-		Messages("en", []byte(`{"heading": "Tags", "count": ":count tags"}`)).
-		Messages("vi", []byte(`{"heading": "Thẻ", "count": ":count thẻ"}`))
+	catalog := langtest.Words{"Tags": "Thẻ", ":count tags": ":count thẻ"}
 	shown := bound(t, func(p *post) *entries.Infolist {
 		return entries.New(
-			entries.NewCustomEntry(&p.Title, "TagsList").Label(catalog.Label("heading")).
-				Props(map[string]any{"heading": catalog.Label("heading"), "count": catalog.Label("count")}),
+			entries.NewCustomEntry(&p.Title, "TagsList").Label("Tags").
+				Props(map[string]any{"heading": i18n.LabelOf("Tags"), "count": i18n.LabelOf(":count tags")}),
 		)
 	})
 	for locale, want := range map[string]string{"en": "Tags", "vi": "Thẻ"} {
-		adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), locale), shown.Adjustments, schema.Form{Columns: shown.Schema.Columns, Components: shown.Schema.Components})
+		adjusted, err := bind.Adjust(catalog.In(t, locale), shown.Adjustments, schema.Form{Columns: shown.Schema.Columns, Components: shown.Schema.Components})
 		if err != nil {
 			t.Fatal(err)
 		}

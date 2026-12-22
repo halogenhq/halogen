@@ -19,7 +19,8 @@ import (
 // each resource against its model's table and its
 // policy, and the panel against the defaults that are unsafe outside local
 // development and the tables that its stores and imports need, and lists
-// its plugins, themes and icon sets. With --advisories it fetches the plugin
+// its plugins, themes and icon sets, and the words that each of its languages
+// lacks a translation of. With --advisories it fetches the plugin
 // directory's advisories, and warns about each plugin whose version one
 // names. It reports, and fails only with --strict, or when the advisories
 // can't be fetched.
@@ -139,6 +140,13 @@ func printReports(c *console.Console, reports []doctor.PanelReport) {
 			}
 			c.Table([]string{"Ability", "Policy method"}, rows)
 			findings(c, resource.Findings)
+		}
+		for _, untranslated := range report.Untranslated {
+			c.NewLine()
+			c.Infof("Words without a translation in `lang/%s.json`", strings.ReplaceAll(untranslated.Locale, "-", "_"))
+			for _, words := range untranslated.Words {
+				c.Line(words)
+			}
 		}
 		c.NewLine()
 	}

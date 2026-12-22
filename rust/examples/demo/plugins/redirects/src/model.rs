@@ -1,10 +1,10 @@
-use halogen::i18n::Catalog;
 use laravel::auth::Access;
+use laravel::lang;
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::{RedirectsText, RedirectsUser};
+use crate::RedirectsUser;
 
 /// The HTTP status that the website answers an old link with.
 #[derive(
@@ -13,13 +13,13 @@ use crate::{RedirectsText, RedirectsUser};
 #[serde(rename_all = "snake_case")]
 pub enum RedirectStatus {
     /// 301: search engines move the old link's ranking to the new one.
-    #[label(RedirectsText::MovedPermanently)]
+    #[label("301 Moved Permanently")]
     MovedPermanently,
     /// 308: as 301, and a form posted to the old link is posted again.
-    #[label(RedirectsText::PermanentRedirect)]
+    #[label("308 Permanent Redirect")]
     PermanentRedirect,
     /// 302: the old link comes back, such as a campaign's.
-    #[label(RedirectsText::Found)]
+    #[label("302 Found")]
     Found,
 }
 
@@ -61,7 +61,7 @@ impl RedirectPolicy {
         if user.can_read_links() {
             Access::allow()
         } else {
-            Access::deny(RedirectsText::KeptByEditors.message())
+            Access::deny(lang::get!("The editors keep the website's links."))
         }
     }
 
@@ -82,7 +82,7 @@ fn keeps_links<U: RedirectsUser>(user: &U) -> Access {
     if user.can_keep_links() {
         Access::allow()
     } else {
-        Access::deny(RedirectsText::KeptByEditors.message())
+        Access::deny(lang::get!("The editors keep the website's links."))
     }
 }
 

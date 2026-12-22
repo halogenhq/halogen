@@ -22,8 +22,7 @@ func (MarkAsShipped) Definition(d *action.Definition[models.Order, struct{}]) *a
 		ModalDescription("The carrier collects it this afternoon.").
 		ModalIcon(schema.IconPackageCheck).
 		ModalIconColor(schema.ColorSuccess).
-		ModalWidth(schema.WidthSM).
-		ModalAlignment(schema.AlignmentCenter)
+		ModalWidth(schema.WidthSM)
 }
 
 //#endregion actions/modals/appearance

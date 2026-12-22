@@ -176,22 +176,6 @@ pub mod collect_extra_input {
     //#endregion users-and-access/login/customize-auth-pages-5
 }
 
-pub mod choose_login_path {
-    //#region users-and-access/login/login-route-slug
-    use halogen::Panel;
-    use halogen_react::React;
-
-    use crate::models::User;
-    use crate::policies::AdminPolicy;
-
-    pub fn panel() -> Panel<User> {
-        Panel::new(AdminPolicy::view_panel)
-            .renderer::<React>()
-            .login_route_slug("sign-in")
-    }
-    //#endregion users-and-access/login/login-route-slug
-}
-
 pub mod hide_reveal_button {
     //#region users-and-access/login/without-revealable-passwords
     use halogen::Panel;

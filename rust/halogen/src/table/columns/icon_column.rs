@@ -5,7 +5,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::CellStates;
-use crate::i18n::{CatalogLabels, Label};
+use crate::i18n::{KeyLabels, Label};
 use crate::model_column::{Boolean, HasRelation, Marker, ModelColumn, RelationSource, RelationValue};
 use crate::resource::{ErasedRecord, RecordFn};
 use crate::schema::{self, CellState, Color, Icon, IconSize, ValueColor, ValueIcon, ValueLabel};
@@ -39,7 +39,7 @@ pub struct IconColumn<M, V, S = Stored> {
 struct IconColumnSpec {
     column: Column,
     builtin: schema::IconColumn,
-    labels: CatalogLabels<Value>,
+    labels: KeyLabels<Value>,
     cells: CellStates,
     summaries: Vec<Summary>,
 }
@@ -166,7 +166,7 @@ impl<M, V, S> IconColumn<M, V, S> {
             spec: IconColumnSpec {
                 column,
                 builtin: schema::IconColumn::default(),
-                labels: CatalogLabels::default(),
+                labels: KeyLabels::default(),
                 cells: CellStates::default(),
                 summaries: Vec::new(),
             },
@@ -322,10 +322,10 @@ impl<M, V, S> IconColumn<M, V, S> {
         self
     }
 
-    /// Names each value's icon, as in `[(true, "Streamed"), (false, "In the room only")]`: the label
-    /// shows beside the icon, or on hover and focus of it with [`icon_only`](Self::icon_only), and
-    /// assistive technology reads it. A catalog's key reads in the request's locale. A later label for
-    /// the same value replaces the earlier one.
+    /// Names each value's icon, as in `[(true, "Streamed"), (false, "In the room only")]`: the
+    /// label shows beside the icon, or on hover and focus of it with
+    /// [`icon_only`](Self::icon_only), and assistive technology reads it. A later label for the
+    /// same value replaces the earlier one.
     ///
     /// # Panics
     ///

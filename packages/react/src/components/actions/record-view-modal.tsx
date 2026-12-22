@@ -42,7 +42,7 @@ export function RecordViewModal({ view, action, open, onOpenChange, finalFocus, 
 
     if (action?.slideOver) {
         const rtl = document.documentElement.dir === 'rtl';
-        const side = (action.slideOverPosition === 'start') !== rtl ? 'left' : 'right';
+        const side = rtl ? 'left' : 'right';
         return (
             <Sheet {...root}>
                 <SheetContent

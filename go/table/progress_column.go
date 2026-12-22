@@ -117,8 +117,7 @@ func (c *ProgressColumn) LowerIsBetter() *ProgressColumn {
 	return c.Thresholds(progress.LowerIsBetter...)
 }
 
-// Placeholder sets the text of a cell without a value: words, or a
-// catalog's label, which reads in the request's locale.
+// Placeholder sets the text of a cell without a value.
 func (c *ProgressColumn) Placeholder[T i18n.Words](placeholder T) *ProgressColumn {
 	var key *i18n.Label
 	c.placeholder, key = messages.WordsOf(placeholder)

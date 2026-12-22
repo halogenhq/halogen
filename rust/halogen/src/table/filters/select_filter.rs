@@ -9,7 +9,7 @@ use serde_json::{Map, Value, json};
 
 use crate::form::json_schema::{self, array_of, one_of};
 use crate::form::{FormValue, OPTIONS_LIMIT, relation_name};
-use crate::i18n::{CatalogLabels, Label};
+use crate::i18n::{KeyLabels, Label};
 use crate::model_column::{HasQuery, HasRelation, Marker, ModelColumn, Searchable};
 use crate::options::{EnumColumn, enum_options};
 use crate::resource::engine::viewer::ErasedUser;
@@ -54,7 +54,7 @@ struct SelectFilterSpec {
     decode: fn(&str) -> Option<Value>,
     value_json_schema: fn() -> Schema,
     options: Vec<String>,
-    option_labels: CatalogLabels<String>,
+    option_labels: KeyLabels<String>,
     relationship: Option<RecordOptions>,
     loader: Option<OptionsLoader>,
     search: Option<Arc<SearchFn>>,
@@ -310,7 +310,7 @@ impl<M, V, R> SelectFilter<M, V, R> {
                 decode,
                 value_json_schema,
                 options: Vec::new(),
-                option_labels: CatalogLabels::default(),
+                option_labels: KeyLabels::default(),
                 relationship: None,
                 loader: None,
                 search: None,
@@ -322,8 +322,7 @@ impl<M, V, R> SelectFilter<M, V, R> {
     }
 
     /// Sets the choices, as `(value, label)` pairs in the order they are shown, each value one of
-    /// the column's, such as `[(Stage::Draft, "Draft")]` or `[(1, "Low"), (2, "High")]`. A label is
-    /// words or a catalog's key, which reads in the request's locale. Only these values filter the
+    /// the column's, such as `[(Stage::Draft, "Draft")]` or `[(1, "Low"), (2, "High")]`. A label reads in the request's locale. Only these values filter the
     /// table then; any other value is ignored.
     ///
     /// # Panics
@@ -344,7 +343,7 @@ impl<M, V, R> SelectFilter<M, V, R> {
         );
         let mut labels = Map::new();
         self.spec.options.clear();
-        self.spec.option_labels = CatalogLabels::default();
+        self.spec.option_labels = KeyLabels::default();
         for (value, label) in options {
             let value = serde_json::to_value(value)
                 .ok()

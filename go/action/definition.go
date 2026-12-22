@@ -230,19 +230,17 @@ func (d *Definition[M, I]) KeyBindings(bindings ...KeyBinding) *Definition[M, I]
 	return d
 }
 
-// ModalHeadingFunc sets the modal's heading to the one that heading gives
-// the record that the modal opens on, which the page loads as it opens:
-// words, or a catalog's label, which reads in the request's locale.
+// ModalHeadingFunc sets the modal's heading to the one that heading gives the
+// record that the modal opens on, which the page loads as it opens.
 func (d *Definition[M, I]) ModalHeadingFunc[L i18n.Words](heading func(ctx context.Context, record *M) L) *Definition[M, I] {
 	d.modalHeading = func(ctx context.Context, record *M) string { return i18n.LabelOf(heading(ctx, record)).Message(ctx) }
 
 	return d
 }
 
-// ModalDescriptionFunc sets the text under the modal's heading to the one
-// that description gives the record that the modal opens on, such as the
-// headline that readers will see: words, or a catalog's label, which reads
-// in the request's locale.
+// ModalDescriptionFunc sets the text under the modal's heading to the one that
+// description gives the record that the modal opens on, such as the headline
+// that readers will see.
 //
 //	d.ModalDescriptionFunc(func(_ context.Context, post *models.Post) string {
 //		return "Readers see “" + post.Title + "” on the website."

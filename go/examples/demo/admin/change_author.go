@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/model"
 	"go.laravel.com/rate"
 	"go.laravel.com/web"
@@ -14,7 +15,6 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 
-	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -36,17 +36,17 @@ type ChangeAuthor struct {
 
 // Definition asks for the new author, starting from the current one.
 func (ChangeAuthor) Definition(d *action.Definition[models.Post, ChangeAuthorInput]) *action.Definition[models.Post, ChangeAuthorInput] {
-	return d.Label(newsroom.Words.Label("posts.change_author")).
+	return d.Label("Change author").
 		Icon(schema.IconUserPen).
 		Schema(func(in *ChangeAuthorInput) []form.Component {
-			return []form.Component{form.NewSelect(&in.UserID).Relationship(&in.User, "name").Label(newsroom.Words.Label("posts.new_author")).Required()}
+			return []form.Component{form.NewSelect(&in.UserID).Relationship(&in.User, "name").Label("New author").Required()}
 		}).
 		FillFunc(func(_ context.Context, post *models.Post) (ChangeAuthorInput, error) {
 			return ChangeAuthorInput{UserID: post.UserID}, nil
 		}).
-		ModalHeading(newsroom.Words.Label("posts.change_author_heading")).
-		ModalDescription(newsroom.Words.Label("posts.change_author_description")).
-		ModalSubmitActionLabel(newsroom.Words.Label("posts.change_author")).
+		ModalHeading("Hand the post over").
+		ModalDescription("The new author can edit, publish and delete it.").
+		ModalSubmitActionLabel("Change author").
 		ModalIcon(schema.IconUserPen).
 		ModalWidth(schema.WidthMD).
 		RateLimit(rate.PerMinute(5))
@@ -65,13 +65,13 @@ func (c ChangeAuthor) Handle(ctx context.Context, post *models.Post, user *model
 		return nil, err
 	}
 	if post.UserID == author.ID {
-		return nil, web.Errorf(http.StatusConflict, "%s", newsroom.Words.MessageWith(ctx, "posts.already_writes", map[string]string{"name": author.Name}))
+		return nil, web.Errorf(http.StatusConflict, "%s", lang.Get(ctx, ":name already writes this post.", "name", author.Name))
 	}
 	if err := model.Update(ctx, post, db.Values{"user_id": author.ID}); err != nil {
 		return nil, err
 	}
 	if author.ID != user.ID {
-		yours, err := openThePost(ctx, c.posts, halogen.NewNotification(newsroom.Words.Label("posts.notifications.yours")), post)
+		yours, err := openThePost(ctx, c.posts, halogen.NewNotification("A post is yours"), post)
 		if err != nil {
 			return nil, err
 		}
@@ -80,5 +80,5 @@ func (c ChangeAuthor) Handle(ctx context.Context, post *models.Post, user *model
 		}
 	}
 
-	return action.Success(newsroom.Words.Message(ctx, "posts.author_changed")), nil
+	return action.Success(lang.Get(ctx, "Author changed.")), nil
 }

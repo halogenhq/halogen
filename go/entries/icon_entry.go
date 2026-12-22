@@ -97,8 +97,7 @@ func (e *IconEntry) EnumColors[E schema.Colored](values ...E) *IconEntry {
 
 // Labels sets the words of each value, as table.ValueLabel gives them,
 // which show beside its icon and name it to assistive technology. A
-// catalog's label reads in the request's locale. A later label of a value
-// replaces the earlier one.
+// later label of a value replaces the earlier one.
 func (e *IconEntry) Labels(labels ...i18n.ValueLabel) *IconEntry {
 	e.icon.Labels = bind.AddLabels(e.icon.Labels, &e.labelKeys, labels)
 

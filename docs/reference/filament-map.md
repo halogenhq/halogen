@@ -90,7 +90,7 @@ These methods change how the panel looks and what its menu shows:
 | In Filament | In Halogen |
 |---|---|
 | `colors` | :rust[`colors`, `primary`]:go[`Colors`, `Primary`] |
-| `darkMode(false)`, `defaultThemeMode` | :rust[`without_dark_mode`, `default_theme_mode`]:go[`WithoutDarkMode`, `DefaultThemeMode`] |
+| `darkMode(false)`, `defaultThemeMode` | :rust[`default_theme_mode`, `without_theme_switcher`]:go[`DefaultThemeMode`, `WithoutThemeSwitcher`] |
 | `brandName`, `brandLogo`, `brandLogoHeight` | :rust[`brand_name`, `brand_logo`, `brand_logo_height`]:go[`BrandName`, `BrandLogo`, `BrandLogoHeight`] |
 | `darkModeBrandLogo`, `favicon` | :rust[`dark_mode_brand_logo`, `favicon`]:go[`DarkModeBrandLogo`, `Favicon`] |
 | `font` | :rust[`font`, `Font::new`, `url`]:go[`Font`, `NewFont`, `URL`] |

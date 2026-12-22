@@ -561,8 +561,8 @@ mod tests {
         let form = Form::<Post>::new().components((capped,));
         let three = Map::from_iter([("tags".to_owned(), json!(["1", "2", "3"]))]);
         assert!(form.spec.dehydrate(Operation::Edit, three.clone(), None).is_err());
-        let uncapped = Select::belongs_to_many(Post::tags, Tag::NAME).without_max_items_for_processing();
-        let form = Form::<Post>::new().components((uncapped,));
+        let raised = Select::belongs_to_many(Post::tags, Tag::NAME).max_items_for_processing(3);
+        let form = Form::<Post>::new().components((raised,));
         assert!(form.spec.dehydrate(Operation::Edit, three, None).is_ok());
     }
 }

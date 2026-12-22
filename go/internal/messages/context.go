@@ -6,8 +6,6 @@ import (
 	"sync"
 	"unicode"
 	"unicode/utf8"
-
-	"halogenhq.dev/halogen/i18n"
 )
 
 type translatorKey struct{}
@@ -19,13 +17,13 @@ func With(ctx context.Context, t *Translator) context.Context {
 }
 
 // Message returns key's message in the locale of ctx, from the translator
-// that With gave ctx, or else Halogen's en.
+// that With gave ctx, or else from Halogen's own messages.
 func Message(ctx context.Context, key string) string {
 	if t, ok := ctx.Value(translatorKey{}).(*Translator); ok {
-		return t.Message(i18n.Locale(ctx), key)
+		return t.Message(ctx, key)
 	}
 	if t, err := english(); err == nil {
-		return t.Message(i18n.English, key)
+		return t.Message(ctx, key)
 	}
 
 	return key
@@ -48,10 +46,10 @@ func Attribute(message, attribute string) string {
 // the locale of ctx give count, as Message reads it.
 func Choice(ctx context.Context, key string, count int) string {
 	if t, ok := ctx.Value(translatorKey{}).(*Translator); ok {
-		return t.Choice(i18n.Locale(ctx), key, count)
+		return t.Choice(ctx, key, count)
 	}
 	if t, err := english(); err == nil {
-		return t.Choice(i18n.English, key, count)
+		return t.Choice(ctx, key, count)
 	}
 
 	return key

@@ -104,8 +104,7 @@ type ColumnGroup struct {
 	wrapHeader bool
 }
 
-// NewColumnGroup returns a group of columns headed by label, words or a
-// catalog's label, which reads in the request's locale.
+// NewColumnGroup returns a group of columns headed by label,.
 func NewColumnGroup[T i18n.Words](label T, columns ...Column) *ColumnGroup {
 	words, key := messages.WordsOf(label)
 

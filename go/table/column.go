@@ -110,11 +110,10 @@ func newColumn[C any](self C, ptr any) column[C] {
 	return column[C]{self: self, ptr: ptr}
 }
 
-// Label sets the column's header in place of the one its column's name
-// gives, "Created at" for created_at: words, or a catalog's label, which
-// reads in the request's locale:
+// Label sets the column's header in place of the one its column's name gives,
+// "Created at" for created_at:
 //
-//	table.NewTextColumn(&p.Stock).Label(shop.Label(ShopStock))
+//	table.NewTextColumn(&p.Stock).Label("In stock")
 func (c *column[C]) Label[T i18n.Words](label T) C {
 	c.label, c.labelKey = messages.WordsOf(label)
 
@@ -168,9 +167,8 @@ func (c *column[C]) VisibleFrom(size schema.ContainerSize) C {
 	return c.self
 }
 
-// HeaderTooltip sets a tooltip on the column's header, which says more of
-// what it shows: words, or a catalog's label, which reads in the request's
-// locale.
+// HeaderTooltip sets a tooltip on the column's header, which says more of what
+// it shows.
 func (c *column[C]) HeaderTooltip[T i18n.Words](tooltip T) C {
 	var key *i18n.Label
 	c.headerTooltip, key = messages.WordsOf(tooltip)
@@ -346,7 +344,7 @@ func (c *column[C]) SortNulls(nulls Nulls) C {
 	return c.self
 }
 
-// The label that the request words: the column's own catalog label, or the
+// The label that the request words: the column's own label, or the
 // one that its column's name gives.
 func (c *column[C]) shownLabel() *i18n.Label {
 	if c.labelKey != nil {
@@ -593,9 +591,9 @@ type bound struct {
 	source  source
 	builtin schema.BuiltinColumn
 	custom  *schema.CustomColumn
-	// A custom column's own props for a request, when a catalog's label in them reads in its locale.
+	// A custom column's own props for a request, when the labels in them read in its language.
 	hostProps func(ctx context.Context) (jsontext.Value, error)
-	// A catalog's labels of a select column's options, by their value, and of a column's values, by their JSON.
+	// The labels of a select column's options, by their value, and of a column's values, by their JSON.
 	options, labels messages.Labels
 	// An image stays off the card's meta.
 	image   bool
@@ -628,8 +626,7 @@ func ValueColor(value any, color schema.Color) schema.ValueColor {
 	return schema.ValueColor{Value: encoded, Color: color}
 }
 
-// ValueLabel returns what the cells whose value is value show: words, or a
-// catalog's label, which reads in the request's locale.
+// ValueLabel returns what the cells whose value is value show.
 func ValueLabel[T i18n.Words](value any, label T) i18n.ValueLabel {
 	encoded, _ := json.Marshal(value)
 

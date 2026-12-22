@@ -465,8 +465,7 @@ impl Column {
 macro_rules! column {
     ($ty:ident<$($param:ident),*>) => {
         impl<M, $($param),*> $ty<M, $($param),*> {
-            /// Sets the header, as words or a key of the application's
-            /// [`Catalog`]($crate::i18n::Catalog). It defaults to the column's name, as in "Created at".
+            /// Sets the header. It defaults to the column's name, as in "Created at".
             pub fn label(mut self, label: impl Into<$crate::i18n::Label>) -> Self {
                 self.spec.column.set_label(label.into());
                 self

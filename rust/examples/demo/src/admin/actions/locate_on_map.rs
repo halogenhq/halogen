@@ -1,13 +1,12 @@
 use halogen::action::FormAction;
 use halogen::form::FormState;
-use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, ActionResult, Notification, Status};
 use laravel::auth::Access;
 use laravel::http::client;
+use laravel::lang;
 use laravel::rate_limit::Limit;
 use serde::{Deserialize, Serialize};
 
-use crate::admin::newsroom::Newsroom;
 use crate::models::{Location, User, Venue, VenuePolicy};
 
 /// OpenStreetMap's geocoder, whose usage policy asks each app to name itself and to send one search a
@@ -41,9 +40,7 @@ impl FormAction<Venue> for LocateOnMap {
     type User = User;
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
-        definition
-            .label(Newsroom::VenuesLocateOnMap)
-            .rate_limit(Limit::per_minute(10))
+        definition.label("Locate on map").rate_limit(Limit::per_minute(10))
     }
 
     async fn authorize(user: &User, venue: Option<&Venue>) -> laravel::Result<Access> {
@@ -58,7 +55,10 @@ impl FormAction<Venue> for LocateOnMap {
             state.get(Venue::address).filter(|street| !street.trim().is_empty()),
             state.get(Venue::city).filter(|city| !city.trim().is_empty()),
         ) else {
-            return Err(laravel::abort_with(422, Newsroom::VenuesAddressFirst.message()));
+            return Err(laravel::abort_with(
+                422,
+                lang::get!("Enter the address and the city first."),
+            ));
         };
         let app = &laravel::config().app;
         let places: Vec<Place> = client::get(NOMINATIM)
@@ -74,15 +74,21 @@ impl FormAction<Venue> for LocateOnMap {
             })
             .ensure_successful()
             .await
-            .map_err(|_| laravel::abort_with(503, Newsroom::VenuesMapUnreachable.message()))?
+            .map_err(|_| {
+                laravel::abort_with(
+                    503,
+                    lang::get!("OpenStreetMap can't be reached. Try again in a moment."),
+                )
+            })?
             .json()
-            .map_err(|_| laravel::abort_with(502, Newsroom::VenuesMapUnexpected.message()))?;
+            .map_err(|_| laravel::abort_with(502, lang::get!("OpenStreetMap answered with something unexpected.")))?;
         let Some((lat, lng)) = places
             .first()
             .and_then(|place| Some((place.lat.parse::<f64>().ok()?, place.lon.parse::<f64>().ok()?)))
         else {
             return Ok(ActionResult::notify(
-                Notification::new(Newsroom::VenuesAddressUnknown).status(Status::Warning),
+                Notification::new("OpenStreetMap doesn't know this address. Place the pin by hand.")
+                    .status(Status::Warning),
             ));
         };
         state.set(Venue::location, Some(Location { lat, lng }));

@@ -1,9 +1,8 @@
 use halogen::form::{ColorPicker, FileUpload, FileVisibility, Form, TextInput};
-use halogen::i18n::Catalog;
 use halogen::{ActionResult, Input};
+use laravel::lang;
 use serde::{Deserialize, Serialize};
 
-use crate::admin::newsroom::Newsroom;
 use crate::models::{Publication, User};
 use crate::policies::PublicationPolicy;
 
@@ -23,14 +22,14 @@ pub struct PublicationProfile {
 /// The current title's profile, at `{publication}/publication` beside the user's own `profile`, which the publication
 /// menu links to for the admins, whom the policy's `update` lets edit it: its name, its tagline, its logo and its
 /// accent.
-#[halogen::page(slug = "publication", title = Newsroom::PublicationsProfile, policy = PublicationPolicy::update)]
+#[halogen::page(slug = "publication", title = "Publication profile", policy = PublicationPolicy::update)]
 impl halogen::Page for EditPublicationProfilePage {
     fn components(form: Form<PublicationProfile>) -> Form<PublicationProfile> {
         form.components((
             TextInput::new(PublicationProfile::name).required().max_length(255),
             TextInput::new(PublicationProfile::tagline)
                 .max_length(255)
-                .helper_text(Newsroom::PublicationsTaglineHelp),
+                .helper_text("The line under the title on the website's masthead."),
             FileUpload::new(PublicationProfile::logo)
                 .image()
                 .disk("public")
@@ -38,8 +37,8 @@ impl halogen::Page for EditPublicationProfilePage {
                 .visibility(FileVisibility::Public)
                 .max_size(512),
             ColorPicker::new(PublicationProfile::color)
-                .label(Newsroom::PublicationsAccent)
-                .helper_text(Newsroom::PublicationsAccentHelp),
+                .label("Accent")
+                .helper_text("The title's accent on the website."),
         ))
     }
 
@@ -62,7 +61,7 @@ impl halogen::Page for EditPublicationProfilePage {
             .logo(profile.logo)
             .color(profile.color)
             .await?;
-        Ok(ActionResult::success(Newsroom::PublicationsSaved.message()))
+        Ok(ActionResult::success(lang::get!("Publication saved.")))
     }
 }
 

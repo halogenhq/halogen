@@ -40,10 +40,8 @@ type DateTimePicker struct {
 	maxDate       *date.Date
 	firstDay      *time.Weekday
 	disabledDates []date.Date
-	focusedDate   *date.Date
-	keepOpen      bool
 	wallTime      bool
-	steps         steps
+	minutesStep   int
 	relative      []relative
 }
 
@@ -93,9 +91,9 @@ func (d *DateTimePicker) Seconds() *DateTimePicker {
 	return d
 }
 
-// The panel's FormDefaults decide when neither the picker nor its steps say.
+// The panel's FormDefaults decide when neither the picker nor its step says.
 func (d *DateTimePicker) followsSeconds() bool {
-	return !d.withoutTime && d.seconds == nil && !d.steps.isSet()
+	return !d.withoutTime && d.seconds == nil && d.minutesStep == 0
 }
 
 // Timezone shows the instant in the IANA time zone zone, such as
@@ -167,22 +165,6 @@ func (d *DateTimePicker) DisabledDates(days ...date.Date) *DateTimePicker {
 	return d
 }
 
-// DefaultFocusedDate opens the calendar on day while the input is empty,
-// rather than on today.
-func (d *DateTimePicker) DefaultFocusedDate(day date.Date) *DateTimePicker {
-	d.focusedDate = &day
-
-	return d
-}
-
-// WithoutClosingOnDateSelection keeps the calendar open when the user picks
-// a date, as for a time to pick next.
-func (d *DateTimePicker) WithoutClosingOnDateSelection() *DateTimePicker {
-	d.keepOpen = true
-
-	return d
-}
-
 // WithoutTimezone picks a wall time, a date and a time of day that no time
 // zone shifts, such as a party at 19:30 wherever it takes place: the browser
 // sends it as 2026-11-02T19:30:00, and the column holds it as that time in
@@ -193,32 +175,13 @@ func (d *DateTimePicker) WithoutTimezone() *DateTimePicker {
 	return d
 }
 
-// HoursStep makes the time's hour a multiple of step, from 1 to 23, on
-// whole minutes, which the panel checks too.
-func (d *DateTimePicker) HoursStep(step int) *DateTimePicker {
-	if err := d.steps.set(&d.steps.hours, "hours", step, 23); err != nil {
-		d.problems = append(d.problems, err)
-	}
-
-	return d
-}
-
 // MinutesStep makes the time's minute a multiple of step, from 1 to 59, on
 // whole minutes, which the panel checks too.
 func (d *DateTimePicker) MinutesStep(step int) *DateTimePicker {
-	if err := d.steps.set(&d.steps.minutes, "minutes", step, 59); err != nil {
+	if err := checkMinutesStep(step); err != nil {
 		d.problems = append(d.problems, err)
 	}
-
-	return d
-}
-
-// SecondsStep makes the time's second a multiple of step, from 1 to 59,
-// which the panel checks too, and shows the seconds.
-func (d *DateTimePicker) SecondsStep(step int) *DateTimePicker {
-	if err := d.steps.set(&d.steps.seconds, "seconds", step, 59); err != nil {
-		d.problems = append(d.problems, err)
-	}
+	d.minutesStep = step
 
 	return d
 }
@@ -331,8 +294,8 @@ func (d *DateTimePicker) bind(probe *bind.Probe) (schema.Component, []bind.Input
 	if len(d.disabledDates) > 0 {
 		own = append(own, unavailable{days: d.disabledDates, zone: zone})
 	}
-	if d.steps.isSet() && !d.withoutTime {
-		own = append(own, onSteps{steps: d.steps, zone: zone})
+	if d.minutesStep > 0 && !d.withoutTime {
+		own = append(own, onMinutes{step: d.minutesStep, zone: zone})
 	}
 	var shown *time.Location
 	if d.timezone != "" {
@@ -361,25 +324,17 @@ func (d *DateTimePicker) bind(probe *bind.Probe) (schema.Component, []bind.Input
 	if d.withoutTime {
 		picker.WithoutTime = new(true)
 	}
-	if !d.withoutTime && !d.steps.showsSeconds(d.seconds != nil && !*d.seconds) {
+	if !d.withoutTime && (d.minutesStep > 0 || d.seconds != nil && !*d.seconds) {
 		picker.WithoutSeconds = new(true)
 	}
 	if d.wallTime {
 		picker.WithoutTimezone = new(true)
 	}
-	for value, step := range map[**int]int{&picker.HoursStep: d.steps.hours, &picker.MinutesStep: d.steps.minutes, &picker.SecondsStep: d.steps.seconds} {
-		if step > 0 {
-			*value = new(step)
-		}
+	if d.minutesStep > 0 {
+		picker.MinutesStep = new(d.minutesStep)
 	}
 	for _, day := range d.disabledDates {
 		picker.DisabledDates = append(picker.DisabledDates, day.String())
-	}
-	if d.focusedDate != nil {
-		picker.DefaultFocusedDate = new(d.focusedDate.String())
-	}
-	if d.keepOpen {
-		picker.WithoutClosingOnDateSelection = new(true)
 	}
 	if d.native {
 		picker.Native = new(true)

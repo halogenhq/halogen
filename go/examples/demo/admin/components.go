@@ -2,8 +2,6 @@ package admin
 
 import (
 	"halogenhq.dev/halogen/i18n"
-
-	"demo/admin/newsroom"
 )
 
 // MapPickerProps is what the MapPicker control receives besides its field's
@@ -33,12 +31,12 @@ func MapPickerAt(center [2]float64, zoom uint8) MapPickerProps {
 	return MapPickerProps{
 		Center:    center,
 		Zoom:      zoom,
-		Map:       newsroom.Words.Label("places.map"),
-		Latitude:  newsroom.Words.Label("places.latitude"),
-		Lat:       newsroom.Words.Label("places.lat"),
-		Longitude: newsroom.Words.Label("places.longitude"),
-		Lng:       newsroom.Words.Label("places.lng"),
-		UseCenter: newsroom.Words.Label("places.use_center"),
+		Map:       i18n.LabelOf("Map: click to place the pin"),
+		Latitude:  i18n.LabelOf("Latitude"),
+		Lat:       i18n.LabelOf("Lat"),
+		Longitude: i18n.LabelOf("Longitude"),
+		Lng:       i18n.LabelOf("Lng"),
+		UseCenter: i18n.LabelOf("Use the center"),
 	}
 }
 
@@ -58,5 +56,5 @@ type LocationProps struct {
 // LocationAt returns the props of a link to the map at zoom, in the
 // reader's words.
 func LocationAt(zoom uint8) LocationProps {
-	return LocationProps{Zoom: zoom, OpenMap: newsroom.Words.Label("places.open_map"), NoLocation: newsroom.Words.Label("places.none")}
+	return LocationProps{Zoom: zoom, OpenMap: i18n.LabelOf("Open the map at :place"), NoLocation: i18n.LabelOf("No location")}
 }

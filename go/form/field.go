@@ -109,10 +109,9 @@ func newField[F any](self F, ptr any) field[F] {
 }
 
 // Label sets the field's label in place of the one its column's name gives,
-// "Created at" for created_at: words, or a catalog's label, which reads in
-// the request's locale:
+// "Created at" for created_at:
 //
-//	form.NewTextInput(&p.Title).Label(portal.Label(PortalTitle))
+//	form.NewTextInput(&p.Title).Label("Headline")
 func (f *field[F]) Label[T i18n.Words](label T) F {
 	f.label, f.labelKey = messages.WordsOf(label)
 
@@ -280,8 +279,7 @@ func (f *field[F]) EditableFor[U any, A ~func() auth.Ability[U]](ability A) F {
 	return f.self
 }
 
-// Placeholder sets the text that the empty field shows: words, or a
-// catalog's label, which reads in the request's locale.
+// Placeholder sets the text that the empty field shows.
 func (f *field[F]) Placeholder[T i18n.Words](placeholder T) F {
 	f.placeholder, f.placeholderKey = messages.WordsOf(placeholder)
 
@@ -289,8 +287,7 @@ func (f *field[F]) Placeholder[T i18n.Words](placeholder T) F {
 }
 
 // HelperText sets the text below the field that says what it holds, as
-// words, as form.Markdown, or as a catalog's label, which reads in the
-// request's locale:
+// words or as form.Markdown:
 //
 //	form.NewTextInput(&p.Title).HelperText(form.Markdown("Read [the style guide](https://theforge.test/style)."))
 func (f *field[F]) HelperText[T interface{ TextOrMarkdown | i18n.Label }](text T) F {
@@ -299,8 +296,8 @@ func (f *field[F]) HelperText[T interface{ TextOrMarkdown | i18n.Label }](text T
 	return f.self
 }
 
-// Hint sets a short note beside the label, as words, as form.Markdown, or as
-// a catalog's label, which reads in the request's locale.
+// Hint sets a short note beside the label, as words or as
+// form.Markdown.
 func (f *field[F]) Hint[T interface{ TextOrMarkdown | i18n.Label }](hint T) F {
 	f.hint, f.hintHTML, f.hintKey, f.hintHTMLKey = labelledTextOf(hint)
 
@@ -315,7 +312,7 @@ func (f *field[F]) HintIcon(icon schema.Icon) F {
 }
 
 // HintIconTooltip sets the tooltip of the hint's icon, which then shows as a
-// button that the keyboard reaches: words, or a catalog's label.
+// button that the keyboard reaches.
 func (f *field[F]) HintIconTooltip[T i18n.Words](tooltip T) F {
 	f.hintIconTooltip, f.hintIconTooltipKey = messages.WordsOf(tooltip)
 

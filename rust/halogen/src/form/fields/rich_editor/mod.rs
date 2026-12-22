@@ -797,7 +797,7 @@ impl<M, V> RichEditor<M, V> {
 
     /// Lets the user insert `tags` by typing `{{` or from the merge tags tool
     /// ([`RichEditorTool::MergeTags`]), each a value of a type whose serde form is its name, with its
-    /// label, words or a catalog's key, which reads in the request's locale, as
+    /// label, as
     /// `merge_tags(SubscriberTag::options())` gives them. The content stores a tag by its name, and
     /// keeps only these; the renderer replaces each with its value (see
     /// [`RichContentRenderer::merge_tags_with`](crate::rich_content::RichContentRenderer::merge_tags_with)).

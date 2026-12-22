@@ -4,7 +4,6 @@
 
 mod drafts;
 mod meetups;
-mod portal;
 mod profile;
 mod sign_up;
 
@@ -17,7 +16,6 @@ use laravel::http::middleware::CacheHeaders;
 
 pub use self::drafts::DraftResource;
 pub use self::meetups::MeetupResource;
-pub use self::portal::Portal;
 pub use self::profile::PortalProfilePage;
 pub use self::sign_up::SignUpPage;
 use crate::models::{AccessToken, Publication, User};
@@ -35,7 +33,7 @@ impl PanelId for Write {
 pub const PATH: &str = "/write";
 
 /// The portal, in Vietnamese, or in English for a writer who chooses it in the user menu, which keeps the choice on
-/// their account, with its own words from the [`Portal`] catalog. It has no login page of its own:
+/// their account, with its own words from the Forge's `lang` files. It has no login page of its own:
 /// writers log in on the magazine's login page, `/login`, which links new freelance writers to the portal's sign-up,
 /// whose own link to log in leads back there. A writer works under each publication they write for and starts on
 /// their drafts, as `/write/forge/drafts`, and a freelance writer whom no editor added to one yet reads that they
@@ -79,7 +77,6 @@ pub fn panel() -> Panel<User, Write> {
                 Ok(())
             })
         })
-        .catalog::<Portal>()
         .timezone("Asia/Ho_Chi_Minh")
         // The portal's few pages fit in a row of the topbar.
         .top_navigation()

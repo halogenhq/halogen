@@ -1,15 +1,15 @@
 use std::collections::BTreeMap;
 
-use halogen::i18n::Catalog;
 use halogen_tags::spatie_tags::{HasTags, Tag};
 use laravel::auth::{Access, policy};
 use laravel::db::Json;
+use laravel::lang;
 use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, MorphMany, create, factory, model};
 use laravel::time::{Dates, Timestamp, ToSpan, Unit};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::models::{AgendaItem, Issue, Records, User, Venue};
+use crate::models::{AgendaItem, Issue, User, Venue};
 
 /// What happens at a meetup, with the color and icon of its button in the form, named from the staff's catalog.
 #[derive(
@@ -28,15 +28,15 @@ use crate::models::{AgendaItem, Issue, Records, User, Venue};
 )]
 #[serde(rename_all = "snake_case")]
 pub enum MeetupKind {
-    #[label(Records::Talk)]
+    #[label("Talk")]
     #[color(Primary)]
     #[icon(Presentation)]
     Talk,
-    #[label(Records::Workshop)]
+    #[label("Workshop")]
     #[color(Warning)]
     #[icon(Hammer)]
     Workshop,
-    #[label(Records::Social)]
+    #[label("Social")]
     #[color(Success)]
     #[icon(Coffee)]
     Social,
@@ -49,16 +49,16 @@ pub enum MeetupKind {
 #[serde(rename_all = "snake_case")]
 pub enum Level {
     /// Anyone.
-    #[label(Records::OpenToAll)]
+    #[label("Open to all")]
     Open,
-    #[label(Records::Beginner)]
+    #[label("Beginner")]
     Beginner,
-    #[label(Records::Intermediate)]
+    #[label("Intermediate")]
     Intermediate,
-    #[label(Records::Advanced)]
+    #[label("Advanced")]
     Advanced,
     /// By invitation only.
-    #[label(Records::Masterclass)]
+    #[label("Masterclass")]
     Masterclass,
 }
 
@@ -78,17 +78,17 @@ pub enum Level {
 )]
 #[serde(rename_all = "snake_case")]
 pub enum Audience {
-    #[label(Records::AudienceBeginners)]
-    #[description(Records::AudienceBeginnersDescription)]
+    #[label("Beginners")]
+    #[description("New to the meetup's stack.")]
     Beginners,
-    #[label(Records::AudienceExperts)]
-    #[description(Records::AudienceExpertsDescription)]
+    #[label("Experts")]
+    #[description("Shipping it in production.")]
     Experts,
-    #[label(Records::AudienceStudents)]
-    #[description(Records::AudienceStudentsDescription)]
+    #[label("Students")]
+    #[description("At university or a bootcamp.")]
     Students,
-    #[label(Records::AudienceTeams)]
-    #[description(Records::AudienceTeamsDescription)]
+    #[label("Teams")]
+    #[description("Companies that send a group.")]
     Teams,
 }
 
@@ -243,7 +243,7 @@ fn organises(user: &User) -> Access {
     if user.role.can_moderate() {
         Access::allow()
     } else {
-        Access::deny(Records::CommunityOrganisesMeetups.message())
+        Access::deny(lang::get!("The community team organises meetups."))
     }
 }
 

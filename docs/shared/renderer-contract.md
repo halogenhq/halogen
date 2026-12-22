@@ -31,7 +31,7 @@ These files must be in it:
 
 Take the number in `version.json` from `VERSION` in `@halogenhq/core`. If it isn't the version of the server, the application doesn't start. It doesn't start either when one of these files or a [shared module](#the-import-map) is missing.
 
-If your renderer also [draws on the server](#render-on-the-server), add `ssr.js`.
+If your renderer also [draws on the server](#render-on-the-server), build that script into another folder.
 
 ### Page files
 
@@ -89,7 +89,9 @@ The map is only on a page when the panel has modules. It must come before every 
 
 ## Rendering on the server [#render-on-the-server]
 
-By default, the browser draws every page. A panel may also draw the first page on the server, if your bundle has an `ssr.js`. This is one file for Node, which needs no other package. It exports two functions, `serve` and `render`.
+By default, the browser draws every page. A panel may also draw the first page on the server, if your renderer has a script for it. This is one file for Node, such as `ssr.js`, which needs no other package. It exports two functions, `serve` and `render`.
+
+The file is large, and most panels don't use it. Keep it out of the folder that the server embeds. An application that wants it then asks for it, through a feature or a package of its own.
 
 `serve` starts Inertia's server, which the application asks for each page:
 

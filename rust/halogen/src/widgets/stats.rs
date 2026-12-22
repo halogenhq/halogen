@@ -175,7 +175,7 @@ impl Stat {
         self
     }
 
-    /// The text under the figure, such as "32k increase": words or a catalog's key, in the request's
+    /// The text under the figure, such as "32k increase", in the request's
     /// locale.
     pub fn description(mut self, description: impl Into<Label>) -> Self {
         self.0.description = Some(description.into().text());
@@ -188,9 +188,8 @@ impl Stat {
         self
     }
 
-    /// Writes `value` in place of `:name` in the description, in the reader's locale and a moment in
-    /// their time zone, as `:newest` in "Newest :newest". A catalog's message keeps a `:name` that
-    /// its own replacements don't give.
+    /// Writes `value` in place of `:name` in the description, in the reader's locale and a moment
+    /// in their time zone, as `:newest` in "Newest :newest".
     pub fn description_value(mut self, name: &str, value: Formatted) -> Self {
         self.0.description_values.insert(name.to_owned(), value.0);
         self
@@ -381,7 +380,7 @@ impl<R: ModelResource> Default for ListUrl<R> {
 pub struct EmptyState(schema::WidgetEmptyState);
 
 impl EmptyState {
-    /// An empty state headed `heading`: words or a catalog's key, in the request's locale.
+    /// An empty state headed `heading`, in the request's locale.
     pub fn new(heading: impl Into<Label>) -> Self {
         Self(schema::WidgetEmptyState {
             heading: heading.into().text(),
@@ -389,7 +388,7 @@ impl EmptyState {
         })
     }
 
-    /// The text under the heading, such as what to do next: words or a catalog's key, in the
+    /// The text under the heading, such as what to do next, in the
     /// request's locale.
     pub fn description(mut self, description: impl Into<Label>) -> Self {
         self.0.description = Some(description.into().text());
@@ -422,7 +421,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::i18n::TestCatalog;
+    use crate::i18n::tests::localized as application;
     use crate::widgets::widget::DataKind;
 
     fn data(content: impl WidgetContent) -> Value {
@@ -493,18 +492,12 @@ mod tests {
         );
     }
 
-    fn application() -> laravel::Application {
-        laravel::Application::configure()
-            .for_testing(env!("CARGO_MANIFEST_DIR"))
-            .create()
-    }
-
     #[laravel::test(app = application)]
     fn an_empty_states_words_read_in_the_requests_locale(_app: laravel::Application) {
         crate::i18n::set_locale("vi");
-        let empty = EmptyState::new(TestCatalog::Calendar)
-            .description(TestCatalog::Calendar)
-            .action(TestCatalog::Calendar, "/admin/meetups/create");
+        let empty = EmptyState::new("Calendar")
+            .description("Calendar")
+            .action("Calendar", "/admin/meetups/create");
         assert_eq!(
             serde_json::to_value(empty.into_schema()).unwrap(),
             json!({

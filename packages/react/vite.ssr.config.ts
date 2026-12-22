@@ -15,9 +15,9 @@ const browserOnly = [
     'components/widgets/chart-drawing',
 ];
 
-// `ssr.js`, the panel's pages for Inertia's server-side rendering: one file beside the panel's bundle, with every
-// package it needs, which `halogen:ssr` writes into the application and Node runs there. `npm run build` adds it to what
-// `vite build` wrote.
+// `ssr.js`, the panel's pages for Inertia's server-side rendering: one file with every package it needs, which
+// `halogen:ssr` writes into the application and Node runs there. It has a directory of its own, since only an application
+// that renders on the server embeds it.
 export default defineConfig({
     publicDir: false,
     plugins: [react()],
@@ -37,8 +37,7 @@ export default defineConfig({
     },
     build: {
         ssr: 'src/ssr.ts',
-        outDir: 'dist/panel',
-        emptyOutDir: false,
+        outDir: 'dist/ssr',
         minify: true,
         rolldownOptions: { output: { entryFileNames: 'ssr.js', codeSplitting: false } },
     },

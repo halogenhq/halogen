@@ -8,6 +8,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -138,17 +139,10 @@ func TestABulkActionHeadsItsSummaryWithItsTitles(t *testing.T) {
 	}
 }
 
-type moderation string
-
-const moderationConfirm moderation = "moderation.confirm"
-
 type confirmed struct{ runs }
 
 func (confirmed) Definition(d *Definition[comment, struct{}]) *Definition[comment, struct{}] {
-	label := i18n.NewCatalog("moderation", moderationConfirm).
-		Messages("en", []byte(`{"moderation.confirm": "Hide the comment?"}`)).
-		Messages("vi", []byte(`{"moderation.confirm": "Ẩn bình luận?"}`)).
-		Label(moderationConfirm)
+	label := "Hide the comment?"
 	return d.Tooltip(label).ModalHeading(label).ModalDescription("Readers stop seeing it.").ModalSubmitActionLabel(label)
 }
 
@@ -165,29 +159,26 @@ func TestAnActionsWordsReadInTheRequestsLocale(t *testing.T) {
 	if *action.Schema.ModalHeading != "Hide the comment?" || *action.Schema.ModalDescription != "Readers stop seeing it." {
 		t.Errorf("the bound modal is %+v", action.Schema)
 	}
-	vi := i18n.WithLocale(t.Context(), "vi")
+	vi := langtest.Words{"Hide the comment?": "Ẩn bình luận?"}.In(t, "vi")
 	for _, key := range []string{"tooltip", "modalHeading", "modalSubmitActionLabel"} {
 		if got := action.Text(vi, key, ""); got != "Ẩn bình luận?" {
 			t.Errorf("the %s reads %q in vi", key, got)
 		}
 	}
-	if _, ok := action.Texts["modalDescription"]; ok {
-		t.Error("words read as they are, in every locale")
+	if got := action.Text(vi, "modalDescription", ""); got != "Readers stop seeing it." {
+		t.Errorf("words without a translation read %q in vi", got)
 	}
 }
 
 type decided struct{ runs }
 
 func (decided) Definition(d *Definition[comment, struct{}]) *Definition[comment, struct{}] {
-	words := i18n.NewCatalog("decisions", "pin", "unpin", "pin_heading").
-		Messages("en", []byte(`{"pin": "Pin", "unpin": "Unpin", "pin_heading": "Pin :status comment?"}`)).
-		Messages("vi", []byte(`{"pin": "Ghim", "unpin": "Bỏ ghim", "pin_heading": "Ghim bình luận :status?"}`))
 	return d.
 		LabelFunc(func(_ context.Context, c *comment) i18n.Label {
-			return words.Label(map[bool]string{true: "unpin", false: "pin"}[c.Pinned])
+			return i18n.LabelOf(map[bool]string{true: "Unpin", false: "Pin"}[c.Pinned])
 		}).
 		ModalHeadingFunc(func(_ context.Context, c *comment) i18n.Label {
-			return words.LabelWith("pin_heading", map[string]string{"status": c.Status})
+			return i18n.LabelWith("Pin :status comment?", "status", c.Status)
 		}).
 		ModalDescriptionFunc(func(_ context.Context, c *comment) string { return c.Status })
 }
@@ -201,7 +192,7 @@ func TestAnActionsWordsForEachRecordReadInTheRequestsLocale(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	vi := i18n.WithLocale(t.Context(), "vi")
+	vi := langtest.Words{"Pin": "Ghim", "Unpin": "Bỏ ghim", "Pin :status comment?": "Ghim bình luận :status?"}.In(t, "vi")
 	if label := bound.Action.Style(vi, &comment{Pinned: true}).Label; *label != "Bỏ ghim" {
 		t.Errorf("a pinned comment's trigger reads %q in vi", *label)
 	}

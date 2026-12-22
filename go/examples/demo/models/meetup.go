@@ -6,7 +6,6 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
-	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 
 	medialibrary "github.com/halogenhq/halogen-media-library/go"
@@ -27,8 +26,17 @@ const (
 var MeetupKinds = []MeetupKind{MeetupKindTalk, MeetupKindWorkshop, MeetupKindSocial}
 
 // Label names the kind in the staff member's language.
-func (k MeetupKind) Label() i18n.Label {
-	return Records.Label("meetups.kinds." + string(k))
+func (k MeetupKind) Label() string {
+	switch k {
+	case MeetupKindTalk:
+		return "Talk"
+	case MeetupKindWorkshop:
+		return "Workshop"
+	case MeetupKindSocial:
+		return "Social"
+	}
+
+	return string(k)
 }
 
 // Color is the color of the kind's button in the meetup form.
@@ -77,8 +85,21 @@ const (
 var Levels = []Level{LevelOpen, LevelBeginner, LevelIntermediate, LevelAdvanced, LevelMasterclass}
 
 // Label names the level in the staff member's language.
-func (l Level) Label() i18n.Label {
-	return Records.Label("meetups.levels." + string(l))
+func (l Level) Label() string {
+	switch l {
+	case LevelOpen:
+		return "Open to all"
+	case LevelBeginner:
+		return "Beginner"
+	case LevelIntermediate:
+		return "Intermediate"
+	case LevelAdvanced:
+		return "Advanced"
+	case LevelMasterclass:
+		return "Masterclass"
+	}
+
+	return string(l)
 }
 
 // Audience is whom a meetup is for.
@@ -100,14 +121,36 @@ const (
 var Audiences = []Audience{AudienceBeginners, AudienceExperts, AudienceStudents, AudienceTeams}
 
 // Label names the audience in the staff member's language.
-func (a Audience) Label() i18n.Label {
-	return Records.Label("meetups.audiences." + string(a))
+func (a Audience) Label() string {
+	switch a {
+	case AudienceBeginners:
+		return "Beginners"
+	case AudienceExperts:
+		return "Experts"
+	case AudienceStudents:
+		return "Students"
+	case AudienceTeams:
+		return "Teams"
+	}
+
+	return string(a)
 }
 
 // Description says whom the audience means, under its checkbox, in the
 // staff member's language.
-func (a Audience) Description() i18n.Label {
-	return Records.Label("meetups.audience_descriptions." + string(a))
+func (a Audience) Description() string {
+	switch a {
+	case AudienceBeginners:
+		return "New to the meetup's stack."
+	case AudienceExperts:
+		return "Shipping it in production."
+	case AudienceStudents:
+		return "At university or a bootcamp."
+	case AudienceTeams:
+		return "Companies that send a group."
+	}
+
+	return ""
 }
 
 // Speaker is a guest speaker at a meetup, who has no account.

@@ -48,7 +48,7 @@ impl<M> std::fmt::Debug for Callout<M> {
 }
 
 impl<M> Callout<M> {
-    /// A callout headed `heading`, words or a catalog's key.
+    /// A callout headed `heading`.
     pub fn new(heading: impl Into<Label>) -> Self {
         Self {
             spec: CalloutSpec {

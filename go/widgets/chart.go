@@ -73,9 +73,8 @@ func (c *Chart) Dataset(dataset *Dataset) *Chart {
 	return c
 }
 
-// Trend adds trend's values as the dataset labelled label, words or a
-// catalog's label, over its buckets' labels, with its interval and whether
-// its last bucket is still in progress.
+// Trend adds trend's values as the dataset labelled label, over its buckets'
+// labels, with its interval and whether its last bucket is still in progress.
 func (c *Chart) Trend[T i18n.Words](label T, trend []TrendValue) *Chart {
 	labels := make([]string, len(trend))
 	data := make([]float64, len(trend))
@@ -90,8 +89,8 @@ func (c *Chart) Trend[T i18n.Words](label T, trend []TrendValue) *Chart {
 	return c.Labels(labels...).Dataset(NewDataset(label, data...))
 }
 
-// Partition adds partition's values as the dataset labelled label, words or
-// a catalog's label, over its groups' labels.
+// Partition adds partition's values as the dataset labelled label, over its
+// groups' labels.
 func (c *Chart) Partition[T i18n.Words](label T, partition []PartitionValue) *Chart {
 	labels := make([]string, len(partition))
 	data := make([]float64, len(partition))
@@ -229,15 +228,14 @@ type Dataset struct {
 	label   i18n.Label
 }
 
-// NewDataset returns the dataset labelled label, words or a catalog's
-// label, which reads in the request's locale, of data, a value for each of
+// NewDataset returns the dataset labelled label,, of data, a value for each of
 // the chart's labels.
 func NewDataset[T i18n.Words](label T, data ...float64) *Dataset {
 	return &Dataset{dataset: schema.ChartDataset{Data: data}, label: i18n.LabelOf(label)}
 }
 
-// NewPointsDataset returns the dataset labelled label, words or a catalog's
-// label, of a scatter chart's points, each x and y.
+// NewPointsDataset returns the dataset labelled label, of a scatter chart's
+// points, each x and y.
 func NewPointsDataset[T i18n.Words](label T, points ...[2]float64) *Dataset {
 	dataset := &Dataset{dataset: schema.ChartDataset{Points: make([]schema.ChartPoint, 0, len(points))}, label: i18n.LabelOf(label)}
 	for _, point := range points {
@@ -247,8 +245,8 @@ func NewPointsDataset[T i18n.Words](label T, points ...[2]float64) *Dataset {
 	return dataset
 }
 
-// NewBubblesDataset returns the dataset labelled label, words or a catalog's
-// label, of a bubble chart's bubbles, each x, y and radius.
+// NewBubblesDataset returns the dataset labelled label, of a bubble chart's
+// bubbles, each x, y and radius.
 func NewBubblesDataset[T i18n.Words](label T, bubbles ...[3]float64) *Dataset {
 	dataset := &Dataset{dataset: schema.ChartDataset{Points: make([]schema.ChartPoint, 0, len(bubbles))}, label: i18n.LabelOf(label)}
 	for _, bubble := range bubbles {

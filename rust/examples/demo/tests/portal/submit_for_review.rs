@@ -1,6 +1,6 @@
 //! `SubmitForReview` (T16.9), one action of both panels: a writer sends their draft to the editors from its row on
 //! Posts in `/admin`, and a contributor from the primary button of its edit page in the portal, which words it in
-//! Vietnamese from the `Portal` catalog. Its rule turns away a post that the editors already have in both, and a
+//! Vietnamese from `lang/vi.json`. Its rule turns away a post that the editors already have in both, and a
 //! panel that lists it nowhere doesn't run it.
 
 use app::admin::actions::SubmitForReview;

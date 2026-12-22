@@ -6,8 +6,7 @@ use serde_json::{Map, Value};
 use crate::components::is_false;
 use crate::props::OptionLabels;
 use crate::{
-    Alignment, Color, Component, ContainerSize, EntryStates, Icon, IconNodes, Infolist, KeyBinding, NavigationBadge,
-    Width,
+    Color, Component, ContainerSize, EntryStates, Icon, IconNodes, Infolist, KeyBinding, NavigationBadge, Width,
 };
 
 /// An action a user can run, on a record, on the selected records or on a page. `name` is its wire
@@ -88,23 +87,12 @@ pub struct Action {
     pub modal_width: Option<Width>,
     /// The color of the icon beside the heading, which defaults to the action's own.
     pub modal_icon_color: Option<Color>,
-    /// How the modal aligns its heading, description and content: at the start, or for a modal of
-    /// `sm` width or less, in its center.
-    pub modal_alignment: Option<Alignment>,
-    /// Whether the modal's heading stays in view while its content scrolls, as a slide-over's does.
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub sticky_modal_header: bool,
-    /// Whether the modal's buttons stay in view while its content scrolls, as a slide-over's do.
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub sticky_modal_footer: bool,
     /// Whether a click outside the modal leaves it open, rather than closing it.
     #[serde(default, skip_serializing_if = "is_false")]
     pub without_closing_by_clicking_away: bool,
     /// Whether the modal slides over from the side of the page, rather than opening in its middle.
     #[serde(default, skip_serializing_if = "is_false")]
     pub slide_over: bool,
-    /// The side of the page that a slide-over enters from, which defaults to its end.
-    pub slide_over_position: Option<SlideOverPosition>,
     /// The entries that the modal shows of the record, above its fields, with their states in the
     /// record's [`ActionModal`].
     pub modal_content: Option<Infolist>,
@@ -170,17 +158,6 @@ impl Action {
             None
         }
     }
-}
-
-/// The side of the page that a slide-over enters from: its start, the left in a left-to-right
-/// language, or its end.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum SlideOverPosition {
-    /// The start of the page.
-    Start,
-    /// The end of the page.
-    End,
 }
 
 /// What an action's modal shows of one record, which the modal reads as it opens, under the run's
@@ -393,8 +370,6 @@ pub struct ActionGroup {
     pub badge: Option<NavigationBadge>,
     /// Where the menu opens beside its trigger, which defaults to below it, up to its end.
     pub dropdown_placement: Option<DropdownPlacement>,
-    /// How wide the menu is, which defaults to its longest label.
-    pub dropdown_width: Option<Width>,
     /// How tall the menu grows, in pixels, before it scrolls, which defaults to the room that the
     /// page leaves it.
     pub max_height: Option<u32>,
@@ -572,22 +547,14 @@ mod tests {
     fn an_action_carries_how_its_modal_shows_and_what_it_loads() {
         let action = round_trip(ActionItem::from(Action {
             modal_icon_color: Some(Color::Warning),
-            modal_alignment: Some(Alignment::Center),
-            sticky_modal_header: true,
-            sticky_modal_footer: true,
             without_closing_by_clicking_away: true,
-            slide_over_position: Some(SlideOverPosition::Start),
             modal_content: Some(Infolist::default()),
             record_modal: true,
             extra_footer_actions: vec![publish()],
             ..publish()
         }));
         assert_eq!(action["modalIconColor"], json!("warning"));
-        assert_eq!(action["modalAlignment"], json!("center"));
-        assert_eq!(action["stickyModalHeader"], json!(true));
-        assert_eq!(action["stickyModalFooter"], json!(true));
         assert_eq!(action["withoutClosingByClickingAway"], json!(true));
-        assert_eq!(action["slideOverPosition"], json!("start"));
         assert_eq!(action["modalContent"], json!({ "columns": {}, "components": [] }));
         assert_eq!(action["recordModal"], json!(true));
         assert_eq!(action["extraFooterActions"][0]["name"], json!("publish"));
@@ -664,7 +631,6 @@ mod tests {
             view: Some(ActionView::Button),
             outlined: true,
             dropdown_placement: Some(DropdownPlacement::TopStart),
-            dropdown_width: Some(Width::Small),
             max_height: Some(320),
             button_group: true,
             ..ActionGroup::default()
@@ -683,7 +649,6 @@ mod tests {
         assert_eq!(json["view"], json!("button"));
         assert_eq!(json["outlined"], json!(true));
         assert_eq!(json["dropdownPlacement"], json!("top-start"));
-        assert_eq!(json["dropdownWidth"], json!("sm"));
         assert_eq!(json["maxHeight"], json!(320));
         assert_eq!(json["buttonGroup"], json!(true));
         assert_eq!(json["group"][1]["group"][0]["label"], json!("Delete"));

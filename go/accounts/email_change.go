@@ -31,7 +31,7 @@ type EmailChangeReverted struct{ Panel, Actor, IP string }
 type EmailChangeLink struct{ URL, Email string }
 
 // Build returns the verification mail.
-func (link EmailChangeLink) Build() mail.Message {
+func (link EmailChangeLink) Build(context.Context) mail.Message {
 	return mail.Message{Subject: "Verify your new email address", Text: "Verify " + link.Email + " within 60 minutes by opening this link:\n" + link.URL}
 }
 
@@ -39,7 +39,7 @@ func (link EmailChangeLink) Build() mail.Message {
 type EmailChangeNotice struct{ URL, Email string }
 
 // Build returns the security notice.
-func (notice EmailChangeNotice) Build() mail.Message {
+func (notice EmailChangeNotice) Build(context.Context) mail.Message {
 	return mail.Message{Subject: "Your email address is changing", Text: "A change to " + notice.Email + " was requested. Keep your original address by opening this link within 24 hours:\n" + notice.URL}
 }
 

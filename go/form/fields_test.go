@@ -443,24 +443,19 @@ func TestOneTimeCodeLengthAtBoot(t *testing.T) {
 
 func TestPickerBoundsAtBoot(t *testing.T) {
 	for _, test := range []struct {
-		day                     time.Weekday
-		hours, minutes, seconds int
-		valid                   bool
+		day     time.Weekday
+		minutes int
+		valid   bool
 	}{
-		{time.Sunday, 1, 1, 1, true},
-		{time.Saturday, 23, 59, 59, true},
-		{-1, 1, 1, 1, false},
-		{7, 1, 1, 1, false},
-		{0, 0, 1, 1, false},
-		{0, 24, 1, 1, false},
-		{0, 1, 0, 1, false},
-		{0, 1, 60, 1, false},
-		{0, 1, 1, 0, false},
-		{0, 1, 1, 60, false},
+		{time.Sunday, 1, true},
+		{time.Saturday, 59, true},
+		{-1, 1, false},
+		{7, 1, false},
+		{0, 0, false},
+		{0, 60, false},
 	} {
 		_, err := bindForm(t, func(s *story) *form.Form {
-			return form.New(form.NewDateTimePicker(&s.PublishedAt).
-				FirstDayOfWeek(test.day).HoursStep(test.hours).MinutesStep(test.minutes).SecondsStep(test.seconds))
+			return form.New(form.NewDateTimePicker(&s.PublishedAt).FirstDayOfWeek(test.day).MinutesStep(test.minutes))
 		})
 		if (err == nil) != test.valid {
 			t.Errorf("picker %+v returned %v", test, err)

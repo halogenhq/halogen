@@ -7,9 +7,6 @@ package schema
 type Repeater struct {
 	FieldBase
 
-	// AddActionAlignment is where the button that adds an item sits under the list: at its start
-	// unless set.
-	AddActionAlignment Alignment `json:"addActionAlignment,omitzero"`
 	// AddActionLabel is the label of the button that adds an item. The renderer's default is the
 	// catalog's.
 	AddActionLabel *string `json:"addActionLabel,omitzero"`
@@ -57,8 +54,6 @@ type Repeater struct {
 	// Table is the columns of the table whose rows are the items, each heading the cell of the
 	// component of Children in the same place. Empty for cards.
 	Table []RepeaterColumn `json:"table,omitzero"`
-	// WithoutItemLabelTruncation lets long item headings wrap.
-	WithoutItemLabelTruncation *bool `json:"withoutItemLabelTruncation,omitzero"`
 }
 
 // RepeaterColumn is a column of a [Repeater]'s table, which heads the cells of one of its components.
@@ -84,9 +79,6 @@ type RepeaterColumn struct {
 type Builder struct {
 	FieldBase
 
-	// AddActionAlignment is where the button that adds a block sits under the list: at its start
-	// unless set.
-	AddActionAlignment Alignment `json:"addActionAlignment,omitzero"`
 	// AddActionLabel is the label of the button that adds a block. The renderer's default is the
 	// catalog's.
 	AddActionLabel *string `json:"addActionLabel,omitzero"`
@@ -97,13 +89,6 @@ type Builder struct {
 	// BlockIcons is whether each block's heading carries its type's icon, which the picker shows
 	// anyway.
 	BlockIcons *bool `json:"blockIcons,omitzero"`
-	// WithoutBlockNumbers omits the block number from each heading.
-	WithoutBlockNumbers *bool `json:"withoutBlockNumbers,omitzero"`
-	// BlockPickerColumns is the columns that the picker of the types of block lays them out in, one
-	// when unset.
-	BlockPickerColumns *Responsive[int] `json:"blockPickerColumns,omitzero"`
-	// BlockPickerWidth is how wide the picker of the types of block is at most.
-	BlockPickerWidth Width `json:"blockPickerWidth,omitzero"`
 	// BlockPreviews is whether each block shows its values as a View page would, and its form only
 	// once the user edits it.
 	BlockPreviews *bool `json:"blockPreviews,omitzero"`
@@ -129,8 +114,6 @@ type Builder struct {
 	RequiresDeleteConfirmation *bool `json:"requiresDeleteConfirmation,omitzero"`
 	// Searchable is whether the picker filters the types of block by label as the user types.
 	Searchable *bool `json:"searchable,omitzero"`
-	// WithoutBlockLabelTruncation lets long block headings wrap.
-	WithoutBlockLabelTruncation *bool `json:"withoutBlockLabelTruncation,omitzero"`
 }
 
 // BuilderBlock is a type of block of a [Builder]: the type its blocks carry, and the form of its

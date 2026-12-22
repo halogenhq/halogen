@@ -439,7 +439,6 @@ fn run<'a, P: PanelPage>(
 
 pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = Vec::new();
-    let auth = &panel.auth.slugs;
     // The Activity page's route, which the panel registers before its resources'.
     let activity = panel
         .features
@@ -447,16 +446,10 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
         .as_ref()
         .and_then(|log| log.page.as_ref())
         .map(|_| "activity");
-    let own: Vec<&str> = [
-        &auth.login,
-        &auth.request_password_reset,
-        &auth.reset_password,
-        &auth.registration,
-    ]
-    .into_iter()
-    .map(|slug| slug.as_ref())
-    .chain(activity)
-    .collect();
+    let own: Vec<&str> = ["login", "forgot-password", "reset-password", "register"]
+        .into_iter()
+        .chain(activity)
+        .collect();
     problems.extend(panel.checks.slug_problems(&own));
     if let Some(dashboard) = &panel.dashboard {
         problems.extend(dashboard.panel_widget_problems(&panel.widgets));

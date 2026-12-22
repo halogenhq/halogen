@@ -1,10 +1,4 @@
-import {
-    colorClass,
-    type Action,
-    type ActionModal as RecordModal,
-    type Alignment,
-    type Translator,
-} from '@halogenhq/core';
+import { colorClass, type Action, type ActionModal as RecordModal, type Translator } from '@halogenhq/core';
 import { postRun, type RunOptions } from '@halogenhq/core/action-run';
 import { TriangleExclamationPointIcon } from 'lucide-react';
 import type { ActionModalProps } from '@/components/actions/action-modal';
@@ -13,19 +7,11 @@ import { Icon } from '@/components/icon';
 import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
 
-// Without a `modalAlignment`, a small modal is centred, and any other keeps its header at the start and its buttons at
-// the end.
-const ALIGNMENTS: Record<Alignment, { header: string; footer: string }> = {
-    start: { header: 'items-start text-start', footer: 'justify-start' },
-    center: { header: 'items-center text-center', footer: 'justify-center' },
-    end: { header: 'items-end text-end', footer: 'justify-end' },
-};
-
-const UNALIGNED = { header: '', footer: 'justify-end' };
-
+// A small modal is centred, and any other keeps its header at the start and its buttons at the end.
 export function alignmentOf(action: Action) {
-    if (action.modalAlignment) return ALIGNMENTS[action.modalAlignment];
-    return action.modalWidth === 'sm' ? ALIGNMENTS.center : UNALIGNED;
+    return action.modalWidth === 'sm'
+        ? { header: 'items-center text-center', footer: 'justify-center' }
+        : { header: '', footer: 'justify-end' };
 }
 
 // Inline in the heading's first line, so it travels with the text whether the header centres it or not: only a

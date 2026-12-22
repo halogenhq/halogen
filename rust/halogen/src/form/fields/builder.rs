@@ -8,11 +8,10 @@ use serde_json::{Map, Value};
 use super::repeater::{ItemForm, ItemKind, Items, ItemsAre, MAX_ITEMS_FOR_PROCESSING, check_item_form};
 use crate::action::Input;
 use crate::form::with_attribute;
-use crate::form::{Field, FieldAccess, Form, FormSpec, FormValue, Operation, Responsive, RuleKind, Width, field};
+use crate::form::{Field, FieldAccess, Form, FormSpec, FormValue, Operation, RuleKind, field};
 use crate::i18n::Label;
 use crate::model_column::ModelColumn;
 use crate::resource::BoxFuture;
-use crate::schema::Alignment;
 use crate::{Icon, schema};
 
 /// A list of blocks of several types, each filling the form of its type, bound to a `Json<Vec<E>>`
@@ -65,11 +64,10 @@ pub struct Builder<M, E> {
 struct BuilderSpec {
     field: Field,
     blocks: Vec<BlockForm>,
-    max_items_for_processing: Option<usize>,
+    max_items_for_processing: usize,
     min_items: Option<u32>,
     max_items: Option<u32>,
     add_action_label: Option<Label>,
-    add_action_alignment: Option<Alignment>,
     add_between: bool,
     without_adding: bool,
     without_deleting: bool,
@@ -79,11 +77,7 @@ struct BuilderSpec {
     cloneable: bool,
     collapsible: bool,
     collapsed: bool,
-    block_picker_columns: Option<Responsive<u8>>,
-    block_picker_width: Option<Width>,
     searchable: bool,
-    without_block_numbers: bool,
-    without_block_label_truncation: bool,
     block_icons: bool,
     block_previews: bool,
 }
@@ -106,11 +100,6 @@ impl<M, E> std::fmt::Debug for Builder<M, E> {
             .field("collapsible", &self.spec.collapsible)
             .field("collapsed", &self.spec.collapsed)
             .field("searchable", &self.spec.searchable)
-            .field("without_block_numbers", &self.spec.without_block_numbers)
-            .field(
-                "without_block_label_truncation",
-                &self.spec.without_block_label_truncation,
-            )
             .field("block_icons", &self.spec.block_icons)
             .field("block_previews", &self.spec.block_previews)
             .finish_non_exhaustive()
@@ -132,11 +121,10 @@ impl<M, E: Blocks> Builder<M, E> {
             spec: BuilderSpec {
                 field,
                 blocks: Vec::new(),
-                max_items_for_processing: Some(MAX_ITEMS_FOR_PROCESSING),
+                max_items_for_processing: MAX_ITEMS_FOR_PROCESSING,
                 min_items: None,
                 max_items: None,
                 add_action_label: None,
-                add_action_alignment: None,
                 add_between: false,
                 without_adding: false,
                 without_deleting: false,
@@ -146,11 +134,7 @@ impl<M, E: Blocks> Builder<M, E> {
                 cloneable: false,
                 collapsible: false,
                 collapsed: false,
-                block_picker_columns: None,
-                block_picker_width: None,
                 searchable: false,
-                without_block_numbers: false,
-                without_block_label_truncation: false,
                 block_icons: false,
                 block_previews: false,
             },
@@ -227,14 +211,7 @@ impl<M, E> Builder<M, E> {
 
     /// Sets how many blocks the field processes, rather than [`MAX_ITEMS_FOR_PROCESSING`].
     pub fn max_items_for_processing(mut self, items: usize) -> Self {
-        self.spec.max_items_for_processing = Some(items);
-        self.spec.settle_items();
-        self
-    }
-
-    /// Processes every block, however many there are.
-    pub fn without_max_items_for_processing(mut self) -> Self {
-        self.spec.max_items_for_processing = None;
+        self.spec.max_items_for_processing = items;
         self.spec.settle_items();
         self
     }
@@ -242,12 +219,6 @@ impl<M, E> Builder<M, E> {
     /// Labels the button that adds a block with `label`, rather than "Add to" and the field's label.
     pub fn add_action_label(mut self, label: impl Into<Label>) -> Self {
         self.spec.add_action_label = Some(label.into());
-        self
-    }
-
-    /// Places the button that adds a block under the list at `alignment`, rather than at its start.
-    pub fn add_action_alignment(mut self, alignment: Alignment) -> Self {
-        self.spec.add_action_alignment = Some(alignment);
         self
     }
 
@@ -310,35 +281,10 @@ impl<M, E> Builder<M, E> {
         self
     }
 
-    /// Lays the picker's types of block out in `columns`, as in `block_picker_columns(2)`, rather
-    /// than one under another. Groups stay whole, each in one column.
-    pub fn block_picker_columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
-        self.spec.block_picker_columns = Some(columns.into().into_responsive());
-        self
-    }
-
-    /// Lets the picker grow as wide as `width`, for its columns.
-    pub fn block_picker_width(mut self, width: Width) -> Self {
-        self.spec.block_picker_width = Some(width);
-        self
-    }
-
     /// Lets the user filter the picker's types of block by label as they type, for a builder of
     /// many types. The browser filters them; no request is made.
     pub fn searchable(mut self) -> Self {
         self.spec.searchable = true;
-        self
-    }
-
-    /// Leaves each block's position out of its heading, which shows its type's label alone.
-    pub fn without_block_numbers(mut self) -> Self {
-        self.spec.without_block_numbers = true;
-        self
-    }
-
-    /// Wraps a long heading of a block onto more lines, rather than cutting it to one.
-    pub fn without_block_label_truncation(mut self) -> Self {
-        self.spec.without_block_label_truncation = true;
         self
     }
 
@@ -371,7 +317,6 @@ impl BuilderSpec {
             min_items: self.min_items,
             max_items: self.max_items,
             add_action_label: self.add_action_label.as_ref().map(Label::text),
-            add_action_alignment: self.add_action_alignment,
             add_between: self.add_between,
             without_adding: self.without_adding,
             without_deleting: self.without_deleting,
@@ -381,11 +326,7 @@ impl BuilderSpec {
             cloneable: self.cloneable,
             collapsible: self.collapsible,
             collapsed: self.collapsed,
-            block_picker_columns: self.block_picker_columns,
-            block_picker_width: self.block_picker_width,
             searchable: self.searchable,
-            without_block_numbers: self.without_block_numbers,
-            without_block_label_truncation: self.without_block_label_truncation,
             block_icons: self.block_icons,
             block_previews: self.block_previews,
         }
@@ -440,7 +381,7 @@ impl<E, B> Block<E, B> {
         self.name
     }
 
-    /// Names the block `label`, words or a catalog's key, in the picker, on its items and in its
+    /// Names the block `label`, in the picker, on its items and in its
     /// errors, rather than the variant's label.
     pub fn label(mut self, label: impl Into<Label>) -> Self {
         self.custom_label = Some(label.into());
@@ -454,7 +395,7 @@ impl<E, B> Block<E, B> {
         self
     }
 
-    /// Offers the block under the heading `group`, words or a catalog's key, in the picker, after
+    /// Offers the block under the heading `group`, in the picker, after
     /// the blocks of no group, with the other blocks of that group, in the order the groups are
     /// first named.
     pub fn group(mut self, group: impl Into<Label>) -> Self {
@@ -630,6 +571,7 @@ mod tests {
     use super::*;
     use crate::action::InputField;
     use crate::form::{FileUpload, FormComponentSpec, Select, TextInput, field};
+    use crate::i18n::tests::localized as application;
     use crate::model_column::fixtures::Post;
 
     fn ready<F: Future>(future: F) -> F::Output {
@@ -800,31 +742,20 @@ mod tests {
     #[test]
     fn its_ordering_and_adding_options_reach_the_schema() {
         let builder = content()
-            .add_action_alignment(Alignment::Center)
             .add_between()
             .reorderable_with_buttons()
-            .requires_delete_confirmation()
-            .without_block_label_truncation();
+            .requires_delete_confirmation();
         let schema = serde_json::to_value(builder.spec.to_schema()).unwrap();
         assert_eq!(
-            (&schema["addActionAlignment"], &schema["addBetween"]),
-            (&json!("center"), &json!(true))
-        );
-        assert_eq!(
             (
+                &schema["addBetween"],
                 &schema["reorderableWithButtons"],
-                &schema["requiresDeleteConfirmation"],
-                &schema["withoutBlockLabelTruncation"]
+                &schema["requiresDeleteConfirmation"]
             ),
             (&json!(true), &json!(true), &json!(true))
         );
         let plain = serde_json::to_value(content().spec.to_schema()).unwrap();
-        for key in [
-            "addActionAlignment",
-            "addBetween",
-            "reorderableWithButtons",
-            "withoutBlockLabelTruncation",
-        ] {
+        for key in ["addBetween", "reorderableWithButtons"] {
             assert!(plain.get(key).is_none(), "{key}");
         }
     }
@@ -837,10 +768,7 @@ mod tests {
                 |block| block,
             )
             .block(ContentBlock::SPACER.max_items(2), |block| block)
-            .block_picker_columns(2)
-            .block_picker_width(Width::TwoExtraLarge)
             .searchable()
-            .without_block_numbers()
             .block_icons()
             .block_previews();
         let schema = serde_json::to_value(builder.spec.to_schema()).unwrap();
@@ -854,54 +782,28 @@ mod tests {
         );
         assert_eq!(schema["blocks"][1]["maxItems"], json!(2));
         assert_eq!(
-            (
-                &schema["blockPickerColumns"],
-                &schema["blockPickerWidth"],
-                &schema["searchable"],
-                &schema["withoutBlockNumbers"],
-                &schema["blockIcons"],
-                &schema["blockPreviews"],
-            ),
-            (
-                &json!({ "default": 1, "md": 2 }),
-                &json!("2xl"),
-                &json!(true),
-                &json!(true),
-                &json!(true),
-                &json!(true)
-            )
+            (&schema["searchable"], &schema["blockIcons"], &schema["blockPreviews"],),
+            (&json!(true), &json!(true), &json!(true))
         );
     }
 
     #[test]
-    fn a_blocks_label_and_group_may_be_a_catalogs_keys() {
-        let builder = Builder::<Post, ContentBlock>::new(Content).block(
-            ContentBlock::HEADING
-                .label(crate::i18n::TestCatalog::Calendar)
-                .group(crate::i18n::TestCatalog::Calendar),
-            |block| block,
-        );
+    fn a_block_takes_a_label_and_a_group() {
+        let builder = Builder::<Post, ContentBlock>::new(Content)
+            .block(ContentBlock::HEADING.label("Calendar").group("Calendar"), |block| block);
         let schema = serde_json::to_value(builder.spec.to_schema()).unwrap();
         assert_eq!(schema["blocks"][0]["label"], json!("Calendar"));
         assert_eq!(schema["blocks"][0]["group"], json!("Calendar"));
     }
 
-    fn application() -> laravel::Application {
-        laravel::Application::configure()
-            .for_testing(env!("CARGO_MANIFEST_DIR"))
-            .create()
-    }
-
     #[laravel::test(app = application)]
     fn a_blocks_fields_resolve_in_the_requests_locale(_app: laravel::Application) {
-        use crate::i18n::TestCatalog;
-
         let builder = Builder::<Post, ContentBlock>::new(Content).block(
-            ContentBlock::HEADING.label(TestCatalog::Calendar).icon(Icon::Calendar),
+            ContentBlock::HEADING.label("Calendar").icon(Icon::Calendar),
             |block| {
                 block.components((TextInput::new(Heading::CONTENT)
-                    .label(TestCatalog::Calendar)
-                    .placeholder(TestCatalog::Calendar),))
+                    .label("Calendar")
+                    .placeholder("Calendar"),))
             },
         );
         let shown = || {
@@ -1023,9 +925,6 @@ mod tests {
         let form = Form::<Post>::new().components((content().max_items_for_processing(1),));
         let record = json!({ "content": [heading("A"), heading("B")] });
         assert_eq!(form.spec.format_states(record).unwrap_err().status().as_u16(), 413);
-
-        let form = Form::<Post>::new().components((content().without_max_items_for_processing(),));
-        assert!(validate(&form, json!({ "content": vec![heading("A"); 600] })).is_ok());
     }
 
     #[test]

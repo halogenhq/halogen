@@ -58,7 +58,7 @@ pub struct ActionStep {
 }
 
 impl ActionStep {
-    /// The step labelled `label`, words or a catalog's key, such as "Emailed the readers".
+    /// The step labelled `label`, such as "Emailed the readers".
     pub fn new(label: impl Into<Label>) -> Self {
         Self {
             label: label.into().text(),

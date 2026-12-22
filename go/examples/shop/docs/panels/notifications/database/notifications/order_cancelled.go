@@ -4,6 +4,8 @@ package notifications
 
 //#region panels/notifications/database-8
 import (
+	"context"
+
 	"go.laravel.com/notification"
 
 	"halogenhq.dev/halogen"
@@ -18,10 +20,10 @@ type OrderCancelled struct {
 }
 
 // Messages returns the message that user's notifications keep.
-func (n OrderCancelled) Messages(user *models.User) (notification.Messages, error) {
-	return halogen.NewNotification("Order #" + n.Order.Number + " was cancelled").
+func (n OrderCancelled) Messages(ctx context.Context, user *models.User) (notification.Messages, error) {
+	return halogen.NewNotification("Order #"+n.Order.Number+" was cancelled").
 		Status(schema.StatusDanger).
-		Messages(user)
+		Messages(ctx, user)
 }
 
 //#endregion panels/notifications/database-8

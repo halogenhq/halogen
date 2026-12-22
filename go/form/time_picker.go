@@ -22,11 +22,11 @@ import (
 type TimePicker struct {
 	field[*TimePicker]
 
-	seconds *bool
-	native  bool
-	minTime string
-	maxTime string
-	steps   steps
+	seconds     *bool
+	native      bool
+	minTime     string
+	maxTime     string
+	minutesStep int
 }
 
 // NewTimePicker returns a picker of the time of day that the column of
@@ -56,9 +56,9 @@ func (t *TimePicker) Seconds() *TimePicker {
 	return t
 }
 
-// The panel's FormDefaults decide when neither the picker nor its steps say.
+// The panel's FormDefaults decide when neither the picker nor its step says.
 func (t *TimePicker) followsSeconds() bool {
-	return t.seconds == nil && !t.steps.isSet()
+	return t.seconds == nil && t.minutesStep == 0
 }
 
 // Native shows the browser's own time input.
@@ -87,9 +87,10 @@ func (t *TimePicker) MaxTime(at string) *TimePicker {
 // whole minutes, and lists only the times it allows, which the panel checks
 // too.
 func (t *TimePicker) MinutesStep(step int) *TimePicker {
-	if err := t.steps.set(&t.steps.minutes, "minutes", step, 59); err != nil {
+	if err := checkMinutesStep(step); err != nil {
 		t.problems = append(t.problems, err)
 	}
+	t.minutesStep = step
 
 	return t
 }
@@ -121,8 +122,8 @@ func (t *TimePicker) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	if t.maxTime != "" {
 		own = append(own, timeBound{at: t.maxTime, max: true})
 	}
-	if t.steps.isSet() {
-		own = append(own, onSteps{steps: t.steps, zone: time.UTC})
+	if t.minutesStep > 0 {
+		own = append(own, onMinutes{step: t.minutesStep, zone: time.UTC})
 	}
 	resolved, err := t.resolve(probe, own...)
 	if err != nil {
@@ -134,10 +135,10 @@ func (t *TimePicker) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 			*value = new(text)
 		}
 	}
-	if t.steps.minutes > 0 {
-		picker.MinutesStep = new(t.steps.minutes)
+	if t.minutesStep > 0 {
+		picker.MinutesStep = new(t.minutesStep)
 	}
-	setFlags(map[**bool]bool{&picker.Native: t.native, &picker.WithoutSeconds: !t.steps.showsSeconds(t.seconds != nil && !*t.seconds)})
+	setFlags(map[**bool]bool{&picker.Native: t.native, &picker.WithoutSeconds: t.minutesStep > 0 || t.seconds != nil && !*t.seconds})
 	component, err := schema.ComponentOf(schema.BuiltinComponent{TimePicker: picker})
 	input := resolved.input
 	input.Format, input.Canonical = formatClock, formatClock

@@ -2,7 +2,6 @@ use halogen::form::{Form, RuleKind, Select, TextInput};
 use halogen::{ActionResult, Icon, Input};
 use serde::{Deserialize, Serialize};
 
-use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::StaffResource;
 use crate::models::User;
 
@@ -18,7 +17,7 @@ pub struct Contact {
 /// colleague's address and working hours current without the profile's role, password and beats. A
 /// colleague who may view the record reads them, and the staff policy's `update` decides who changes
 /// them. No two colleagues share an address, which the member keeps as their own.
-#[halogen::page(resource = StaffResource, title = Newsroom::StaffContactDetails, navigation_icon = Icon::Mail)]
+#[halogen::page(resource = StaffResource, title = "Contact details", navigation_icon = Icon::Mail)]
 impl halogen::RecordPage for ContactDetailsPage {
     fn components(form: Form<Contact>) -> Form<Contact> {
         form.components((
@@ -27,11 +26,11 @@ impl halogen::RecordPage for ContactDetailsPage {
                 .required()
                 .max_length(255)
                 .unique_in(User::email)
-                .validation_message(RuleKind::Unique, Newsroom::StaffAddressTaken),
+                .validation_message(RuleKind::Unique, "A colleague already has this address."),
             Select::time_zone(Contact::timezone)
-                .label(Newsroom::StaffTimeZone)
-                .placeholder(Newsroom::StaffHanoi)
-                .helper_text(Newsroom::StaffTimeZoneHelp),
+                .label("Time zone")
+                .placeholder("Hanoi, the newsroom's")
+                .helper_text("The panel shows them times in this zone."),
         ))
     }
 

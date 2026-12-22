@@ -33,7 +33,7 @@ Every phase with its spec. [The roadmap](../README.md) says what comes next, and
 | [P32](p32-repeater-and-builder.md) | Repeater and Builder | M3, M6 | R4, P22, S5 | done |
 | [P33](p33-infolists.md) | Infolists and View entries | M3, M6 | P22, R4 | done |
 | [P34](p34-custom-pages-and-extensions.md) | Custom pages and host React extensions | M3, M6 | R2, R4 | done |
-| [P35](p35-localization-and-accessibility.md) | Localization and accessibility, locale formatting, right-to-left layouts; on Laravel's own localization with Laravel 0.5 (T35.12–T35.15) | M3, M6 | R2; P48 (T35.6) | in progress |
+| [P35](p35-localization-and-accessibility.md) | Localization and accessibility, locale formatting, right-to-left layouts; on Laravel's own localization with Laravel 0.5 (T35.12–T35.15) | M3, M6 | R2; P48 (T35.6) | done |
 | [P11](p11-dashboard-widgets.md) | Dashboard widgets with typed aggregates | M4, M6 | M3 | done |
 | [P13](p13-database-notifications.md) | Database notifications | M4, M6 | M3 | done |
 | [P14](p14-auth-pages.md) | Auth pages: password reset, email verification, profile | M4, M6 | M3 | blocked on U14 |
@@ -57,10 +57,10 @@ Every phase with its spec. [The roadmap](../README.md) says what comes next, and
 | [P47](p47-request-efficiency.md) | Request efficiency: lazy props, lean queries, keyset exports, a static icon set | M5 | P22, P25, P11, P13 | done |
 | [P48](p48-table-layouts-and-presentation.md) | Table layouts and presentation: sticky chrome, pinned columns, cards on phones, Split and Stack, column options, a board and a calendar | M6 | P23, P24, P44, P8 | done |
 | [P49](p49-table-query-power-and-custom-data.md) | Table query power and custom data: grouping, query builder, custom and deferred filters, per-column search, multi-sort, `TableSource`, lenses, saved views | M6 | P25, P48, P8, P42 | done |
-| [P50](p50-resource-structure-and-navigation.md) | Resource structure and navigation: sub-navigation, relation pages, clusters, nested, simple and configurable resources, record pages | M6 | P8, P9, P22, P23, P34 | in progress |
+| [P50](p50-resource-structure-and-navigation.md) | Resource structure and navigation: sub-navigation, relation pages, clusters, nested, simple and configurable resources, record pages | M6 | P8, P9, P22, P23, P34 | done |
 | [P51](p51-accounts.md) | Accounts: registration, email change verification, step-up confirmation, social login, impersonation, guest panels | M6 | P14, P15, P34, P27 | done, but the invitation page (T51.6) |
 | [P52](p52-type-coverage-and-diagnostics.md) | Type coverage, diagnostics and API ergonomics: every column type, typed rules and relations, boot checks, diagnostics | M5 | P2, P22, P10 | done |
-| [P53](p53-activity-log.md) | Activity log: who did what to which record, a timeline with diffs on View pages, a filterable panel page | M6 | P22, P8, P33, P49, P46 | in progress |
+| [P53](p53-activity-log.md) | Activity log: who did what to which record, a timeline with diffs on View pages, a filterable panel page | M6 | P22, P8, P33, P49, P46 | done |
 | [P58](p58-ui-sdk-base.md) | The renderer on shadcn's UI SDK base: every primitive regenerated on `ui-sdk-nova` in the Precision design, Base UI, cmdk and tinykeys removed | M6 | P8, P22, P42 (wave J merged), P44, P46, P35 | done |
 | [P63](p63-renderer-neutral-core.md) | A renderer-neutral core: `@halogenhq/core` typed from the contract, the `Renderer` trait with `halogen-react` as its first renderer, plugins and generators by renderer, framework-free components on Custom Elements, the renderer conformance suite, a neutrality gate | M6 | P58 (wave J2 merged), P18 (T18.1–T18.3), P34, P41 (T41.3), P44 (T44.5), P46 | done |
 | [P64](p64-design-system-and-responsive-layout.md) | The design system and container-first layout: shadcn's primitives unedited, tokens, patterns, the shell and page templates, columns by container size, cards on phones, filters in a popover, a selection bar, layout checks at six widths and screenshot baselines at 390 and 1440 px | M6 | wave O merged, P58, P63, P44 | done |

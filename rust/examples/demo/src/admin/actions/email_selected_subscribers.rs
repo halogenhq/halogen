@@ -1,11 +1,10 @@
 use halogen::form::{TextInput, Textarea};
-use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, ActionResult, BulkCollectionAction, Input};
 use laravel::auth::Access;
+use laravel::lang;
 use laravel::mail::{self, Message};
 use serde::{Deserialize, Serialize};
 
-use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::SubscriberResource;
 use crate::models::{Subscriber, SubscriberPolicy, User};
 
@@ -29,14 +28,14 @@ impl BulkCollectionAction<SubscriberResource> for EmailSelectedSubscribers {
         definition: ActionDefinition<Subscriber, EmailSubscribersInput>,
     ) -> ActionDefinition<Subscriber, EmailSubscribersInput> {
         definition
-            .label(Newsroom::SubscribersEmailSelected)
+            .label("Email")
             .schema((
                 TextInput::new(EmailSubscribersInput::subject)
                     .required()
                     .max_length(150),
                 Textarea::new(EmailSubscribersInput::message).required().rows(6),
             ))
-            .modal_submit_action_label(Newsroom::SubscribersSend)
+            .modal_submit_action_label("Send")
             .queued()
     }
 
@@ -54,8 +53,10 @@ impl BulkCollectionAction<SubscriberResource> for EmailSelectedSubscribers {
             .subject(input.subject.clone())
             .text(input.message.clone());
         mail::to(user).bcc(readers).queue(message).await?;
-        Ok(ActionResult::success(
-            Newsroom::SubscribersEmailed.message_count(subscribers.len() as u64, &[]),
-        ))
+        Ok(ActionResult::success(lang::choice!(
+            subscribers.len(),
+            "Emailed 1 reader.",
+            "Emailed :count readers."
+        )))
     }
 }
