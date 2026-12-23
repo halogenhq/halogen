@@ -135,7 +135,6 @@
         { "case": "relation-managers/has-many-through", "phase": "T78.30" },
         { "case": "relation-managers/owner-scope", "phase": "T78.22" },
         { "case": "resources/access", "phase": "T78.37" },
-        { "case": "resources/create-fill-labels", "phase": "T78.31" },
         { "case": "resources/peek", "phase": "T78.42" },
         { "case": "resources/posts-as-admin", "phase": "T78.30" },
         { "case": "resources/posts-as-author", "phase": "T78.30" },
@@ -162,12 +161,10 @@
         { "case": "tenancy/registration-page-shell", "phase": "T78.39" },
         { "case": "visits/environment-indicator", "phase": "T78.42" },
         { "case": "visits/kept-navigation", "phase": "T78.22" },
-        { "case": "walks/subscribers", "phase": "T78.31" },
         { "case": "widgets/dashboard-filter-scope", "phase": "T78.21" },
         { "case": "widgets/deferred-reload", "phase": "T78.21" },
         { "case": "widgets/stat-ranges", "phase": "T78.21" },
         { "case": "widgets/table-summaries", "phase": "T78.21" },
-        { "case": "writes/extra-input", "phase": "T78.31" },
         { "case": "writes/translated-preheader", "phase": "T78.39" }
     ]
 }
