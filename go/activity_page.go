@@ -32,6 +32,8 @@ const (
 	activityActor = "user_id"
 	// A check of the tenant may cost a query, so a search asks it of this many of the people whom it finds.
 	memberChecks = 200
+	// As long as it has nobody to offer, it goes on up to this many.
+	maxMemberChecks = 1000
 )
 
 type activityRow struct {
@@ -141,8 +143,8 @@ func (p *panel) foundActors(ctx context.Context, search string) ([]schema.Select
 	})
 	var found []schema.SelectOption
 	members := tenantMembers{}
-	for _, person := range people[:min(len(people), memberChecks)] {
-		if len(found) == optionsLimit {
+	for i, person := range people[:min(len(people), maxMemberChecks)] {
+		if len(found) == optionsLimit || i >= memberChecks && len(found) > 0 {
 			break
 		}
 		if member, err := members.has(ctx, p, person.user); err != nil {

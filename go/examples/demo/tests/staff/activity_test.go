@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/cache"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 	"go.laravel.com/queuetest"
 	"go.laravel.com/webtest"
 
@@ -250,6 +251,39 @@ func TestATitlesActivityPageShowsTheLoginsOfItsOwnStaff(t *testing.T) {
 				t.Errorf("%s has %d entries for %q, not %d", title, len(rows), query, size)
 			}
 		}
+	}
+}
+
+// Two hundred checks without anyone to offer don't end the search.
+func TestTheActivityPagesPeopleAreFoundPastThoseOfOtherTitles(t *testing.T) {
+	c := tests.New(t)
+	ctx := c.Context()
+	hire := func(name string) *models.User {
+		user := models.User{Name: name, Email: name + "@forge.example", Password: "unused", Role: models.RoleAuthor, Locale: "en"}
+		if err := model.Create(ctx, &user); err != nil {
+			t.Fatal(err)
+		}
+		if err := admin.Activity.Record(ctx, halogen.Activity{Actor: user.AuthIdentifier(), Panel: "/admin", Event: "logged_in"}); err != nil {
+			t.Fatal(err)
+		}
+
+		return &user
+	}
+	for number := range 205 {
+		hire(fmt.Sprintf("reporter-%03d", number))
+	}
+	last := hire("reporter-last")
+	anvil, err := model.Query[models.Publication]().WhereEq("slug", "anvil").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Attach(ctx, &anvil, *last); err != nil {
+		t.Fatal(err)
+	}
+
+	offered := tests.As(t, c, models.RoleAdmin).GetJSON("/admin/anvil/activity/filters/user_id/options?search=reporter").AssertOK().JSON[[]schema.SelectOption]()
+	if len(offered) != 1 || offered[0].Value != last.AuthIdentifier() {
+		t.Errorf("the filter offers %+v", offered)
 	}
 }
 
