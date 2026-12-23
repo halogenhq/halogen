@@ -10,13 +10,10 @@ use App\Models\Subscriber;
 use App\Notifications\ConfirmSubscription;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 
 use function Pest\Laravel\from;
 use function Pest\Laravel\get;
-
-beforeEach(fn () => Storage::fake('local'));
 
 /** @param array<string, string> $input */
 function upload(string $list, string $sheet, array $input = []): void
