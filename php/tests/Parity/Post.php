@@ -28,6 +28,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $content
  * @property string|null $icon
  * @property string|null $newsletter_at
+ * @property string|null $cover
+ * @property list<string> $gallery
  * @property array<string, mixed>|null $schema_markup
  * @property list<float>|null $fee_range
  * @property list<string> $tags
@@ -52,6 +54,7 @@ final class Post extends Model
             'fee' => 'float',
             'reading_time' => 'integer',
             'author_id' => 'integer',
+            'gallery' => 'array',
             'schema_markup' => 'array',
             'fee_range' => 'array',
             'tags' => 'array',

@@ -8,12 +8,16 @@ use Carbon\WeekDay;
 use Closure;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
+use Halogen\Entries\FileEntry;
+use Halogen\Entries\ImageEntry;
+use Halogen\Entries\Infolist;
 use Halogen\Form\Checkbox;
 use Halogen\Form\CheckboxList;
 use Halogen\Form\CodeEditor;
 use Halogen\Form\ColorPicker;
 use Halogen\Form\DateRangePicker;
 use Halogen\Form\DateTimePicker;
+use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Form\Hidden;
 use Halogen\Form\IconPicker;
@@ -44,10 +48,12 @@ use Halogen\Schema\GridDirection;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Language;
 use Halogen\Schema\Operation;
+use Halogen\Schema\PanelLayout;
 use Halogen\Schema\PhoneFormat;
 use Halogen\Schema\SelectPosition;
 use Halogen\Schema\SplitKey;
 use Halogen\Table\IconColumn;
+use Halogen\Table\ImageColumn;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Illuminate\Support\Facades\Date;
@@ -65,6 +71,23 @@ final class Declarations
         $article = new Columns(Article::class);
 
         return [
+            'file-upload' => [
+                Form::make([
+                    FileUpload::make($post->cover)->image()->maxSize(2048),
+                    FileUpload::make($post->gallery)->acceptedFileTypes('image/png', 'image/jpeg')->reorderable(),
+                ]),
+            ],
+            'file-upload-handling' => [
+                Form::make([
+                    FileUpload::make($post->cover)->avatar()->circleCropper(),
+                    FileUpload::make($post->gallery)->imageDimensions(minWidth: 1200)->imageAspectRatio('16:9')->minSize(10)->maxFiles(6)
+                        ->imageEditorAspectRatios('16:9', '1:1')->automaticallyResizeToWidth(1920)->maxParallelUploads(2)
+                        ->withoutPasting()->panelLayout(PanelLayout::Grid)->appendFiles(),
+                ]),
+                Form::make([
+                    FileUpload::make($post->gallery)->downloadable()->openable()->withoutPreviews()->withoutDeleting(),
+                ]),
+            ],
             'select' => [
                 Form::make([
                     Select::make($post->status)->options(['draft' => 'Draft', 'review' => 'In review', 'published' => 'Published'])->required()->default('draft'),
@@ -429,7 +452,7 @@ final class Declarations
         ];
     }
 
-    /** @return array<string, list<resource<Post>>> */
+    /** @return array<string, array<int, resource<Post>>> */
     public static function resources(): array
     {
         return [
@@ -451,6 +474,39 @@ final class Declarations
                         ->iconOnly(),
                 ])),
             ],
+            'image-column' => [
+                self::list(fn (Columns $post): Table => Table::make([
+                    TextColumn::make($post->title),
+                    ImageColumn::make($post->cover)->alt('Cover')->circular()->imageHeight(40),
+                    ImageColumn::make($post->gallery)->decorative()->stacked()->limit(2),
+                ])),
+            ],
+            'openable-images' => [
+                1 => self::list(fn (Columns $post): Table => Table::make([
+                    TextColumn::make($post->title),
+                    ImageColumn::make($post->cover)->alt("The post's cover")->openable(),
+                ])),
+            ],
+        ];
+    }
+
+    /** @return array<string, array<int, Infolist>> */
+    public static function infolists(): array
+    {
+        $post = new Columns(Post::class);
+
+        return [
+            'file-entry' => [Infolist::make([
+                FileEntry::make($post->gallery)->label('Slides'),
+                FileEntry::make($post->cover)->label('Poster')->placeholder('No poster'),
+            ])],
+            'image-entry' => [Infolist::make([
+                ImageEntry::make($post->cover)->alt("The post's cover")->size(160),
+                ImageEntry::make($post->gallery)->decorative()->circular()->stacked()->limit(2),
+            ])],
+            'openable-images' => [Infolist::make([
+                ImageEntry::make($post->gallery)->label('Photos')->alt('The meetup')->openable(),
+            ])],
         ];
     }
 
