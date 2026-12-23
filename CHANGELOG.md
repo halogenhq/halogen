@@ -4,6 +4,10 @@ All notable changes to `halogen-tags` are documented in this file. The format is
 
 ## [Unreleased]
 
+### Added
+
+- `halogen/tags` brings the field, the column, the entry, the filters and the page of a type to Laravel PHP, over spatie/laravel-tags.
+
 ### Fixed
 
 - iOS no longer zooms in when the field is tapped.
