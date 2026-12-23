@@ -80,6 +80,11 @@ type runSteps struct {
 	// ProviderIDs are the provider's own IDs of the calls that the panel
 	// names otherwise, by the panel's name.
 	ProviderIDs map[string]string `json:"providerIds,omitzero"`
+	// Undone is what the user's undos did with the calls of the answer to this message, Told the calls that Note tells
+	// the model of, and Note what the panel says beside the user's words.
+	Undone map[string]schema.UndoneRun `json:"undone,omitzero"`
+	Told   []string                    `json:"told,omitzero"`
+	Note   string                      `json:"note,omitzero"`
 }
 
 // sent is the steps' messages as the provider reads them: each call and its
@@ -127,7 +132,9 @@ type run struct {
 	r            *web.Request
 	provider     assistant.TextProvider
 	conversation string
-	answerID     string
+	// question is the user's message that the answer answers.
+	question string
+	answerID string
 	// position is the answer's place in the conversation, which names its
 	// calls.
 	position int
@@ -355,6 +362,9 @@ func (p *panel) storeMessage(r *web.Request) *web.Response {
 	case !admitted:
 		return web.Fail(web.Errorf(http.StatusConflict, "Conflict"))
 	}
+	if err := p.noteUndone(r, opened); err != nil {
+		return web.Fail(err)
+	}
 
 	return p.startRun(r, opened, message.Context)
 }
@@ -375,7 +385,7 @@ func (p *panel) startRun(r *web.Request, opened assistant.Opened, shared []schem
 	if err != nil {
 		return web.Fail(err)
 	}
-	x := &run{panel: p, provider: provider, conversation: opened.ConversationID, answerID: opened.AnswerID, position: opened.Position, history: history, steps: runSteps{Shared: shared}}
+	x := &run{panel: p, provider: provider, conversation: opened.ConversationID, question: opened.MessageID, answerID: opened.AnswerID, position: opened.Position, history: history, steps: runSteps{Shared: shared}}
 	x.begin()
 	metadata := schema.ConversationMessageMetadata{ConversationID: opened.ConversationID, CreatedAt: opened.CreatedAt.UTC().Format(time.RFC3339), Status: schema.MessageStatusRunning}
 	x.emit(runEvent{Event: "start", MessageID: opened.AnswerID, Metadata: &metadata})
@@ -419,7 +429,11 @@ func sentHistory(stored []assistant.StoredMessage, running string) ([]assistant.
 					text.WriteString(part.Text.Text)
 				}
 			}
-			add(assistant.Message{Role: assistant.RoleUser, Content: []assistant.ContentPart{assistant.TextPart{Text: text.String()}}})
+			steps, err := stepsOf(message)
+			if err != nil {
+				return nil, err
+			}
+			add(assistant.Message{Role: assistant.RoleUser, Content: []assistant.ContentPart{assistant.TextPart{Text: withNote(text.String(), steps.Note)}}})
 		case "assistant":
 			var steps runSteps
 			if len(message.Steps) > 0 && json.Unmarshal(message.Steps, &steps) != nil {
@@ -1059,7 +1073,10 @@ func (x *run) replied(call assistant.ToolCall, reply toolReply, err error) assis
 	if err != nil {
 		return x.refused(call, x.refusal(err))
 	}
-	summary := schema.ToolSummary{Summary: x.panel.callSummary(x.r, call.Name, call.Arguments, reply.value), Notification: reply.notification}
+	summary := schema.ToolSummary{Summary: x.panel.callSummary(x.r, call.Name, call.Arguments, reply.value)}
+	if offered := reply.notification; offered != nil {
+		summary.Notification, summary.Undo = &offered.toast, offered.undo
+	}
 	records, err := x.panel.calledRecords(x.r, reply.value)
 	if err != nil {
 		x.r.Report(err)

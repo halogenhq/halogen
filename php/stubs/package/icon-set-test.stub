@@ -1,0 +1,18 @@
+<?php
+
+namespace {{ namespace }}\Tests;
+
+use {{ namespace }}\{{ class }};
+
+class {{ class }}Test extends TestCase
+{
+    public function test_the_icon_set_conforms(): void
+    {
+        $this->assertIconSetConforms({{ class }}::make());
+    }
+
+    public function test_the_panel_shows_the_icons(): void
+    {
+        $this->get('/admin/login')->assertOk()->assertSee('{{ id }}-dashboard', false);
+    }
+}

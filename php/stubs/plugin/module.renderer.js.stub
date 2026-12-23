@@ -1,0 +1,3 @@
+// The {{ title }} plugin's asset module, which the plugin embeds with the files it imports, and which the panel serves
+// at `/vendor/{{ id }}/`. Built for the `{{ renderer_id }}` renderer, it registers each component that the plugin renders with
+// `registerHalogenComponent` from `@halogenhq/core/registry`.

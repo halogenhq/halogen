@@ -46,6 +46,14 @@ type PasswordReset struct {
 	IP    string
 }
 
+// PasswordChanged is a user who changed their password on the profile, which
+// asks for the old one.
+type PasswordChanged struct {
+	Panel string
+	Actor string
+	IP    string
+}
+
 // PasswordReset lets users who forgot their password reset it, from a
 // "Forgot password?" link on the login page: {panel}/forgot-password emails
 // a link to {panel}/reset-password/{token}, with the address in its query

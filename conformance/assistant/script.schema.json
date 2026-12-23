@@ -117,6 +117,10 @@
                             "items": {
                                 "$ref": "#/$defs/Call"
                             }
+                        },
+                        "none": {
+                            "$ref": "#/$defs/Words",
+                            "description": "The closing words in place of the step, and of those after it, once each of its calls is left out by its `when`."
                         }
                     }
                 },
@@ -156,6 +160,11 @@
                     "type": "string",
                     "pattern": "^[a-z][a-z-]*$",
                     "description": "The tool's wire name."
+                },
+                "when": {
+                    "type": "string",
+                    "pattern": "^\\{\\d+(/[^}]*)\\}$",
+                    "description": "The {n/pointer} of a number without which the call is left out: 0, as the `count` of a list that has no record."
                 },
                 "input": {
                     "type": "object",

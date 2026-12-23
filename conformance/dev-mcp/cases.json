@@ -221,6 +221,10 @@
                     },
                     "bulkActions": "$any"
                 }
+            },
+            "php": {
+                "replace": { "/answer/abilities/$contains/3/method": "PostPolicy::file_posts", "/answer/abilities/$contains/6/method": "PostPolicy::file_posts" },
+                "note": "PHP's `editableFor()` and `visibleFor()` name an ability of the resource's own policy, whose `filePosts` asks the sections' policy."
             }
         },
         {

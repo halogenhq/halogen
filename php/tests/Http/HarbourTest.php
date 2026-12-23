@@ -451,7 +451,7 @@ describe('an impersonation', function () {
         delete('/harbour/impersonation')->assertRedirect('/harbour');
         Exceptions::assertReported(RuntimeException::class);
         $log->shouldHaveReceived('warning')->once()->with('Panel impersonation started', ['panel' => 'harbour', 'actor' => $ada->id, 'impersonated' => $bob->id, 'ip' => '127.0.0.1']);
-        $log->shouldHaveReceived('info')->once()->with('Panel impersonation stopped', ['panel' => 'harbour', 'actor' => $ada->id, 'impersonated' => $bob->id]);
+        $log->shouldHaveReceived('info')->once()->with('Panel impersonation stopped', ['panel' => 'harbour', 'actor' => $ada->id, 'impersonated' => $bob->id, 'ip' => '127.0.0.1']);
     });
 
     it('is refused to whom may not, and on whom may not be acted as', function () {

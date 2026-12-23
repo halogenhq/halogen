@@ -98,6 +98,7 @@ pub(crate) async fn destroy<U: HasImpersonation, I: PanelId>(
     auth: Auth<U>,
     Authenticated(user): Authenticated<U>,
     session: Session,
+    request: Request,
 ) -> laravel::Result<Redirect> {
     let Some((id, impersonation)) = impersonation::impersonator::<U>(&session).zip(Impersonation::of(&session)) else {
         return Err(laravel::abort(404));
@@ -112,6 +113,7 @@ pub(crate) async fn destroy<U: HasImpersonation, I: PanelId>(
         panel: panel.path.to_string(),
         actor: serde_json::to_value(impersonator.auth_id())?,
         impersonated: serde_json::to_value(user.auth_id())?,
+        ip: request.ip().to_string(),
     })
     .await;
     Notification::new(panel.trans("auth.impersonation.stopped", &[]))

@@ -10,6 +10,7 @@ pub(super) async fn set_locale<U: PanelUser, P: PanelId>(
 ) -> laravel::Result<()> {
     user_decisions::enter(request.method()).await;
     laravel::context::add_hidden(crate::panel::CURRENT, panel.name());
+    crate::events::enter_ip(request);
     if let Ok(url) = (panel.root)() {
         laravel::context::add_hidden(crate::panel::CURRENT_URL, url);
     }

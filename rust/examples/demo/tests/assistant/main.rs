@@ -11,6 +11,7 @@ mod approvals;
 mod guards;
 mod inputs;
 mod run;
+mod undo;
 
 use app::models::{Post, User};
 use halogen::ai::{Scope, Tool};

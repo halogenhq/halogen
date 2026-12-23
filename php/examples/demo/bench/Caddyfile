@@ -1,0 +1,17 @@
+# Every request to bench/index.php under PHP-FPM, as FrankenPHP's own Caddy serves it.
+{
+	admin off
+	persist_config off
+	auto_https off
+}
+
+http://127.0.0.1:{$FPM_PORT} {
+	rewrite * /bench/index.php?{query}
+	reverse_proxy 127.0.0.1:{$FPM_LISTEN} {
+		transport fastcgi {
+			root {$FORGE}
+			split .php
+			env SCRIPT_NAME /index.php
+		}
+	}
+}

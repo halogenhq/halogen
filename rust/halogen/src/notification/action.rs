@@ -92,6 +92,19 @@ impl NotificationAction {
         }
     }
 
+    pub(crate) fn name(&self) -> &str {
+        &self.name
+    }
+
+    // Adds `query` to the address that the action runs.
+    pub(crate) fn run_query(mut self, query: &str) -> Self {
+        if let Some(url) = &mut self.run_url {
+            url.push('?');
+            url.push_str(query);
+        }
+        self
+    }
+
     pub(crate) fn label_text(&self) -> String {
         self.trigger.label.as_ref().map(Label::text).unwrap_or_default()
     }

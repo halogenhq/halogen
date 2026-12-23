@@ -1,0 +1,146 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\Role;
+use App\Models\Category;
+use App\Models\Post;
+use App\Models\User;
+use Composer\InstalledVersions;
+use Halogen\Accounts\MultiFactor\SecondFactorSession;
+use Halogen\I18n\Catalogs;
+use Halogen\PanelResources;
+use Halogen\Redirects\Redirects;
+use Halogen\Testing\HalogenPage;
+use Illuminate\Auth\Access\Events\GateEvaluated;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Session;
+use Tests\OctaneWorker;
+
+use function Pest\Laravel\actingAs;
+use function Pest\Laravel\get;
+
+/** @return array{sql: string, questions: list<string>} The queries and the abilities behind a reload of the props. */
+function reloadOf(string $path, string $component, string ...$only): array
+{
+    $version = get($path)->inertiaPage()['version'];
+    $asked = ['sql' => '', 'questions' => []];
+    DB::listen(function (QueryExecuted $query) use (&$asked): void {
+        $asked['sql'] .= "{$query->sql}\n";
+    });
+    Event::listen(function (GateEvaluated $event) use (&$asked): void {
+        $asked['questions'][] = $event->ability;
+    });
+    get($path, ['X-Inertia' => 'true', 'X-Inertia-Version' => $version, 'X-Inertia-Partial-Component' => $component, 'X-Inertia-Partial-Data' => implode(',', $only)])
+        ->assertOk()->assertJsonPath('component', $component)->assertJsonMissingPath('props.resource');
+
+    return $asked;
+}
+
+function doctor(): mixed
+{
+    Artisan::call('halogen:doctor', ['--json' => true]);
+
+    return json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR);
+}
+
+it("reads for a reload of the bell neither the page's records nor its form", function (string $page, string $component) {
+    actingAs(User::query()->where('role', Role::Admin)->firstOrFail());
+    $path = str_replace('{post}', (string) Post::query()->whereRelation('publication', 'slug', 'forge')->latest('id')->firstOrFail()->id, $page);
+
+    $asked = reloadOf($path, $component, 'unreadDatabaseNotificationsCount');
+
+    expect($asked['sql'])->toContain('notifications')
+        ->and(str_contains($asked['sql'], 'from "comments"') || str_contains($asked['sql'], 'order by'))->toBeFalse()
+        ->and(array_diff($asked['questions'], ['view-panel', 'viewAny', 'view', 'update']))->toBe([]);
+})->with([
+    ['/admin/forge/posts', 'Halogen/Resources/Index'],
+    ['/admin/forge/posts/{post}/edit', 'Halogen/Resources/Edit'],
+    ['/admin/forge/posts/{post}', 'Halogen/Resources/View'],
+    ['/admin/forge/categories/opinion/comments', 'Halogen/Resources/Related'],
+    ['/admin/forge/staff/3/contact-details', 'Halogen/Pages/Show'],
+    ['/admin/forge', 'Halogen/Dashboard'],
+]);
+
+it('asks a policy once for each answer of a page that only reads', function () {
+    actingAs(User::query()->where('role', Role::Admin)->firstOrFail());
+    $asked = [];
+    Event::listen(function (GateEvaluated $event) use (&$asked): void {
+        $subject = $event->arguments[0] ?? null;
+        $asked[] = $event->ability.' '.($subject instanceof Model ? $subject::class.spl_object_id($subject) : json_encode($subject));
+    });
+    get('/admin/forge/posts')->assertOk();
+
+    // The posts' policy asks the categories' own by itself, and the panel's access is asked again in the tenant.
+    expect($asked)->not->toBeEmpty()->and(array_values(array_diff_assoc($asked, array_unique($asked))))->toBe(['view-panel null', 'viewAny '.json_encode(Category::class)]);
+});
+
+it('finds nothing wrong with The Forge', function () {
+    expect(Artisan::call('halogen:doctor', ['--strict' => true]))->toBe(0);
+    $report = doctor();
+    $admin = data_get($report, 'panels.0');
+
+    expect(data_get($report, 'problems'))->toBe(0)
+        ->and(data_get($admin, 'plugins'))->toBe([['id' => 'redirects', 'name' => Redirects::class, 'version' => InstalledVersions::getPrettyVersion('halogen/redirects'), 'schema' => 1, 'assetModules' => [['module' => '/vendor/redirects/redirects.js', 'renderer' => null]]]])
+        ->and(data_get($admin, 'themes'))->toBe([['id' => 'forge-theme', 'contract' => 3]])
+        ->and(data_get($admin, 'resources.0.policy.0'))->toBe(['ability' => 'view_any', 'method' => 'PostPolicy::view_any'])
+        ->and(data_get($admin, 'untranslated.0.locale'))->toBe('vi');
+});
+
+it('advises an index that the list lacks, which leaves the panel ready', function () {
+    Schema::table('posts', fn (Blueprint $table) => $table->dropIndex(['publication_id', 'title']));
+
+    expect(data_get(doctor(), 'panels.0.resources.0.findings'))->toBe(['[posts.title] sorts the list with no index on it after [publication_id], so each sort reads the whole table.']);
+    get('/admin/ready')->assertNoContent();
+})->skip(fn (): bool => ! in_array(DB::getDriverName(), ['sqlite', 'pgsql'], true), 'The database commits as it alters a table.');
+
+it('advises a production application to cache what it boots', function () {
+    app()->detectEnvironment(fn (): string => 'production');
+
+    expect((string) json_encode(data_get(doctor(), 'panels.0.findings'), JSON_UNESCAPED_SLASHES))->toContain('php artisan optimize')->toContain('is `sync`')->toContain('sends nothing');
+});
+
+it('is ready once the database has what the panel reads', function () {
+    get('/admin/ready')->assertNoContent();
+
+    Schema::table('categories', fn (Blueprint $table) => $table->renameColumn('name', 'title'));
+    get('/admin/ready')->assertStatus(503);
+    expect(Artisan::call('halogen:doctor'))->toBe(0)->and(Artisan::output())->toContain('has no column [name]')
+        ->and(Artisan::call('halogen:doctor', ['--strict' => true]))->toBe(1);
+})->skip(fn (): bool => ! in_array(DB::getDriverName(), ['sqlite', 'pgsql'], true), 'The database commits as it alters a table.');
+
+it('boots without a form, whose words would be those of the boot', function () {
+    expect(app()->resolved(Catalogs::class))->toBeFalse()->and(app()->resolved(PanelResources::class))->toBeFalse();
+});
+
+it('serves two users from one worker, each what is theirs', function () {
+    $worker = new OctaneWorker(app());
+    $admin = User::query()->where('role', Role::Admin)->firstOrFail();
+    $writer = User::query()->where('role', Role::Author)->firstOrFail();
+    $admin->forceFill(['locale' => 'en'])->save();
+    $writer->forceFill(['locale' => 'vi'])->save();
+    $page = function (?User $user, string $path = '/admin/forge/posts') use ($worker): ?HalogenPage {
+        return HalogenPage::read((string) $worker->serve(Request::create($path), $user === null ? null : function () use ($user): void {
+            Auth::setUser($user);
+            Session::put(SecondFactorSession::passed('web', $user));
+        })->getContent());
+    };
+    $seen = fn (?HalogenPage $page): array => [data_get($page, 'props.panel.locale'), data_get($page, 'props.auth.user.name'), data_get($page, 'props.records.total')];
+    $all = Post::query()->whereRelation('publication', 'slug', 'forge')->count();
+
+    $first = $seen($page($admin));
+    $second = $seen($page($writer));
+    expect($first)->toBe(['en', "{$admin->name} (Admin)", $all])
+        ->and($second)->toBe(['vi', $second[1], $writer->posts()->whereRelation('publication', 'slug', 'forge')->count()])
+        ->and($seen($page($admin)))->toBe($first)
+        ->and($worker->serve(Request::create('/admin/forge/posts'))->isRedirect())->toBeTrue()
+        ->and($seen($page($writer)))->toBe($second);
+});

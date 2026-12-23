@@ -284,16 +284,16 @@ func (p *panel) actingAs(r *web.Request, caller *caller) (*web.Request, error) {
 func (p *panel) dispatchAI(r *web.Request, e any) {
 	switch named := e.(type) {
 	case ai.ClientAuthorized:
-		named.Panel = p.path
-		slog.InfoContext(r, "Panel AI client authorized", "panel", named.Panel, "actor", named.Actor, "client", named.Client, "grant", named.Grant.String(), "issuer", named.Issuer)
+		named.Panel, named.IP = p.path, r.IP()
+		slog.InfoContext(r, "Panel AI client authorized", "panel", named.Panel, "actor", named.Actor, "client", named.Client, "grant", named.Grant.String(), "issuer", named.Issuer, "ip", named.IP)
 		e = named
 	case ai.ClientRevoked:
-		named.Panel = p.path
-		slog.InfoContext(r, "Panel AI client revoked", "panel", named.Panel, "actor", named.Actor, "user", named.User, "client", named.Client)
+		named.Panel, named.IP = p.path, r.IP()
+		slog.InfoContext(r, "Panel AI client revoked", "panel", named.Panel, "actor", named.Actor, "user", named.User, "client", named.Client, "ip", named.IP)
 		e = named
 	case ai.ScopeElevated:
-		named.Panel = p.path
-		slog.InfoContext(r, "Panel AI scope elevated", "panel", named.Panel, "actor", named.Actor, "client", named.Client, "added", named.Added.String())
+		named.Panel, named.IP = p.path, r.IP()
+		slog.InfoContext(r, "Panel AI scope elevated", "panel", named.Panel, "actor", named.Actor, "client", named.Client, "added", named.Added.String(), "ip", named.IP)
 		e = named
 	case ai.GrantRefused:
 		named.Panel = p.path

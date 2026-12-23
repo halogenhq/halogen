@@ -220,6 +220,7 @@ impl<U: PanelUser> Calls<'_, U> {
                 self.panel.trans("assistant.did.shared", &[]),
                 Vec::new(),
                 None,
+                None,
             );
         }
         if call.name == SUGGEST_EDITS
@@ -264,12 +265,12 @@ impl<U: PanelUser> Calls<'_, U> {
             Ok(Reply::Answer(answer) | Reply::Queued { answer, .. }) => {
                 let records = self.records(&answer).await;
                 let summary = self.summary(tool, &arguments, &answer, records.len());
-                self.ran(call, answer.value, summary, records, None)
+                self.ran(call, answer.value, summary, records, None, None)
             }
-            Ok(Reply::Ran { answer, toast }) => {
+            Ok(Reply::Ran { answer, toast, undo }) => {
                 let records = self.records(&answer).await;
                 let summary = self.summary(tool, &arguments, &answer, records.len());
-                self.ran(call, answer.value, summary, records, Some(toast))
+                self.ran(call, answer.value, summary, records, Some(toast), undo)
             }
             Ok(Reply::Proposal(proposal)) => self.proposed(call, tool, arguments, proposal),
             Err(refusal) => self.refusal(call, refusal),
@@ -327,6 +328,7 @@ impl<U: PanelUser> Calls<'_, U> {
         summary: String,
         records: Vec<ProposalRecord>,
         toast: Option<schema::Notification>,
+        undo: Option<schema::ToolUndo>,
     ) -> Called {
         Called::Ran {
             result: self.result(call, value.to_string(), false),
@@ -334,6 +336,8 @@ impl<U: PanelUser> Calls<'_, U> {
                 summary,
                 notification: toast.map(Box::new),
                 records,
+                undo,
+                undone: None,
             }),
         }
     }

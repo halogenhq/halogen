@@ -38,10 +38,29 @@ pub(crate) const WRITES: [(&str, ActivityKind, &str); 6] = [
     (PAGE_SAVED, ActivityKind::Updated, "activity.event.page_saved"),
 ];
 
-pub(crate) const SECURITY: [(&str, &str); 10] = [
+pub(crate) const SECURITY: [(&str, &str); 26] = [
     ("logged_in", "activity.event.logged_in"),
     ("logged_out", "activity.event.logged_out"),
     ("password_reset", "activity.event.password_reset"),
+    ("password_changed", "activity.event.password_changed"),
+    ("second_factor_enabled", "activity.event.second_factor_enabled"),
+    ("second_factor_disabled", "activity.event.second_factor_disabled"),
+    (
+        "recovery_codes_regenerated",
+        "activity.event.recovery_codes_regenerated",
+    ),
+    ("passkey_added", "activity.event.passkey_added"),
+    ("passkey_removed", "activity.event.passkey_removed"),
+    ("email_change_requested", "activity.event.email_change_requested"),
+    ("email_changed", "activity.event.email_changed"),
+    ("email_change_reverted", "activity.event.email_change_reverted"),
+    ("impersonation_started", "activity.event.impersonation_started"),
+    ("impersonation_stopped", "activity.event.impersonation_stopped"),
+    ("access_token_created", "activity.event.access_token_created"),
+    ("access_token_revoked", "activity.event.access_token_revoked"),
+    ("ai_client_authorized", "activity.event.ai_client_authorized"),
+    ("ai_client_revoked", "activity.event.ai_client_revoked"),
+    ("ai_scope_elevated", "activity.event.ai_scope_elevated"),
     ("account_deleted", "activity.event.account_deleted"),
     ("authorization_denied", "activity.event.authorization_denied"),
     ("export_downloaded", "activity.event.export_downloaded"),
@@ -51,15 +70,26 @@ pub(crate) const SECURITY: [(&str, &str); 10] = [
     ("import_cancelled", "activity.event.import_cancelled"),
 ];
 
-const DETAILS: [(&str, &str); 8] = [
+const DETAILS: [(&str, &str); 14] = [
     ("ip", "activity.detail.ip"),
     ("account", "activity.detail.account"),
+    ("factor", "activity.detail.factor"),
+    ("token", "activity.detail.token"),
+    ("scopes", "activity.detail.scopes"),
+    ("client", "activity.detail.client"),
+    ("client_id", "activity.detail.client_id"),
+    ("issuer", "activity.detail.issuer"),
     ("method", "activity.detail.method"),
     ("path", "activity.detail.path"),
     ("file", "activity.detail.file"),
     ("rows", "activity.detail.rows"),
     ("written", "activity.detail.written"),
     ("refused", "activity.detail.refused"),
+];
+
+const FACTORS: [(&str, &str); 2] = [
+    ("app", "auth.multi_factor.app.label"),
+    ("email", "auth.multi_factor.email.label"),
 ];
 
 const PER_PAGE: u64 = 20;
@@ -624,6 +654,13 @@ pub(crate) fn actor_name<U: PanelUser>(panel: &AnyPanel<U>, entry: &schema::Acti
     })
 }
 
+fn worded_factor<U: PanelUser>(panel: &AnyPanel<U>, change: &FieldChange) -> Value {
+    FACTORS
+        .iter()
+        .find(|(factor, _)| change.field == "factor" && change.new == *factor)
+        .map_or_else(|| change.new.clone(), |(_, key)| Value::String(panel.trans(key, &[])))
+}
+
 fn details<U: PanelUser>(panel: &AnyPanel<U>, changes: &[FieldChange]) -> Vec<schema::ActivityChange> {
     changes
         .iter()
@@ -634,7 +671,7 @@ fn details<U: PanelUser>(panel: &AnyPanel<U>, changes: &[FieldChange]) -> Vec<sc
                 .find(|(field, _)| *field == change.field)
                 .map_or_else(|| headline(&change.field), |(_, key)| panel.trans(key, &[])),
             old: Value::Null,
-            new: change.new.clone(),
+            new: worded_factor(panel, change),
             masked: false,
             component: None,
             restorable: false,
@@ -656,6 +693,20 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn the_events_beside_a_write_and_their_details_are_the_vectors() {
+        let vectors: Value =
+            serde_json::from_str(include_str!("../../../../conformance/vectors/stored-names.json")).unwrap();
+        assert_eq!(vectors["events"], json!(SECURITY.map(|(event, _)| event)));
+        assert_eq!(vectors["details"], json!(DETAILS.map(|(detail, _)| detail)));
+        for (name, key) in SECURITY {
+            assert_eq!(key, format!("activity.event.{name}"));
+        }
+        for (name, key) in DETAILS {
+            assert_eq!(key, format!("activity.detail.{name}"));
+        }
+    }
 
     fn narrowing() -> Narrowing {
         let form: schema::Component = serde_json::from_value(json!({

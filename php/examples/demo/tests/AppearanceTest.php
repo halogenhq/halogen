@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 use App\Enums\Role;
+use Halogen\React\React;
+use Tests\TestCase;
+use Themes\Forge\ForgeTheme;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
@@ -18,6 +21,10 @@ it("greets staff in the magazine's colors and house style", function () {
         ->and(str_contains($html, '/vendor/halogen-react/app.css'))->toBeFalse()
         ->and((int) strpos($html, '/build/halogen/theme.css?id='))->toBeGreaterThan(0)->toBeLessThan((int) strpos($html, '/vendor/forge-theme/theme.css?id='));
     get('/vendor/forge-theme/theme.css')->assertOk()->assertHeader('Content-Type', 'text/css; charset=utf-8');
+});
+
+it('keeps the house style to the theme contract', function () {
+    TestCase::assertThemeConforms(ForgeTheme::make(), React::class);
 });
 
 it("tells the portal from the staff's panel by its blue", function () {

@@ -27,7 +27,7 @@ Cargo runs in `rust/`, Go in `go/` or the module that the row names, and npm at 
 |---|---|---|
 | Pure logic | `#[cfg(test)]` modules, adjacent `_test.go` files, `*.test.ts` | `cargo test -p <crate> --lib <name>`, `go test ./<package>` |
 | What every implementation answers | `conformance/http/<area>/` | `cargo test -p halogen-demo --test conformance -- <area>/`, `go test ./tests/conformance` in the Go Forge |
-| What the development server answers | `conformance/dev-mcp/cases.json`, and `search.json` for the docs search | `cargo test -p halogen-demo --test panel dev_mcp`, `go test ./tests/panel` in the Go Forge |
+| What the development server answers | `conformance/dev-mcp/cases.json`, and `search.json` for the docs search | `cargo test -p halogen-demo --test panel dev_mcp`, `go test ./tests/panel` in the Go Forge, `vendor/bin/pest tests/DevMcpTest.php` in the PHP Forge |
 | A builder's JSON | `conformance/corpus/v1/` and each language's declarations | `cargo test -p halogen --test parity`, `go test ./halogentest/parity` |
 | The wire types | `contract/v1`, the corpus and `conformance/contract` | `npm test --workspace @halogenhq/conformance`, `cargo test -p halogen-schema --test contract`, `go test ./schema` |
 | Expressions, field states, wire names, stored names, averages, stat ranges, the standards' codes, icon sets | `conformance/vectors/` | Each backend's unit tests, and core's for expressions and field states |
@@ -177,7 +177,7 @@ Write a case from the provider's documented wire, never from what an implementat
 
 ## The development server
 
-`conformance/dev-mcp/cases.json` holds calls of `halogen:mcp`'s tools on The Forge's seed, in the format of `cases.schema.json`. A case has a `tool`, its `arguments`, and the `answer` or the `error`, matched with `$any`, `$absent`, `$etc` and `$contains`. Its `persona` fills the argument `as` with the key of the staff member who first took that role. `halogen::testing::DevMcp` and `halogentest.NewDevMCP` run them, and check every answer against the tool's output schema in `server.json` and against the contract. A policy's method is named as its language spells it, so it differs through `go.replace`.
+`conformance/dev-mcp/cases.json` holds calls of `halogen:mcp`'s tools on The Forge's seed, in the format of `cases.schema.json`. A case has a `tool`, its `arguments`, and the `answer` or the `error`, matched with `$any`, `$absent`, `$etc` and `$contains`. Its `persona` fills the argument `as` with the key of the staff member who first took that role. `halogen::testing::DevMcp`, `halogentest.NewDevMCP` and the PHP Forge's `tests/DevMcpTest.php` run them, and check every answer against the tool's output schema in `server.json` and against the contract. A policy's method is named as its language spells it, so it differs through `go.replace`. PHP's method names are in snake case, as Rust's. `php/examples/demo/tests/dev-mcp-known-missing.json` lists what PHP doesn't answer yet, each with its task.
 
 ## Programs that compile or don't
 

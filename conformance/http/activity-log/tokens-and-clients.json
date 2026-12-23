@@ -1,0 +1,416 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The access token that a writer creates, the client that they let in and later allow more, and the token and the client that an admin revokes for them are in the activity log by their names and scopes, and never by the token. An admin's entry names the account whose token or client it was.",
+    "persona": "author",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "ip": "192.0.2.7",
+                "json": {
+                    "password": "password"
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin"
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "ip": "192.0.2.7",
+                "json": {
+                    "name": "Newsroom notes",
+                    "scopes": [
+                        "read"
+                    ],
+                    "expiresInDays": 30
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "token": {
+                        "id": {
+                            "$capture": "token"
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/register",
+                "ip": "192.0.2.7",
+                "json": {
+                    "client_name": "Claude",
+                    "redirect_uris": [
+                        "http://127.0.0.1:3000/callback"
+                    ]
+                }
+            },
+            "response": {
+                "status": 201,
+                "json": {
+                    "client_id": {
+                        "$capture": "client"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/oauth/authorize?response_type=code&client_id={client}&redirect_uri=http%3A%2F%2F127.0.0.1%3A3000%2Fcallback&state=xyz&scope=read&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&resource=http%3A%2F%2Flocalhost%2Fadmin%2Fmcp",
+                "ip": "192.0.2.7"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/OAuth/Authorize",
+                "props": {
+                    "request": {
+                        "$capture": "request"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/authorize",
+                "ip": "192.0.2.7",
+                "from": "/admin/oauth/authorize?response_type=code&client_id={client}&redirect_uri=http%3A%2F%2F127.0.0.1%3A3000%2Fcallback&state=xyz&scope=read&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&resource=http%3A%2F%2Flocalhost%2Fadmin%2Fmcp",
+                "inertia": true,
+                "json": {
+                    "request": "{request}",
+                    "allow": true,
+                    "scopes": [
+                        "read"
+                    ],
+                    "resources": [],
+                    "tenants": []
+                }
+            },
+            "response": {
+                "status": 409
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/oauth/authorize?response_type=code&client_id={client}&redirect_uri=http%3A%2F%2F127.0.0.1%3A3000%2Fcallback&state=xyz&scope=read%20write&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&resource=http%3A%2F%2Flocalhost%2Fadmin%2Fmcp",
+                "ip": "192.0.2.7"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/OAuth/Authorize",
+                "props": {
+                    "request": {
+                        "$capture": "step_up"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/authorize",
+                "ip": "192.0.2.7",
+                "from": "/admin/oauth/authorize?response_type=code&client_id={client}&redirect_uri=http%3A%2F%2F127.0.0.1%3A3000%2Fcallback&state=xyz&scope=read%20write&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&resource=http%3A%2F%2Flocalhost%2Fadmin%2Fmcp",
+                "inertia": true,
+                "json": {
+                    "request": "{step_up}",
+                    "allow": true,
+                    "scopes": [
+                        "read",
+                        "write"
+                    ],
+                    "resources": [],
+                    "tenants": []
+                }
+            },
+            "response": {
+                "status": 409
+            }
+        },
+        {
+            "request": {
+                "method": "DELETE",
+                "path": "/admin/forge/staff/3/access-tokens/{token}",
+                "ip": "192.0.2.7",
+                "from": "/admin/forge/staff/3",
+                "inertia": true,
+                "persona": "admin",
+                "json": {}
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge/staff/3"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/3",
+                "persona": "admin"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "aiAccess": {
+                        "clients": [
+                            {
+                                "id": {
+                                    "$capture": "connection"
+                                },
+                                "name": "Claude",
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "DELETE",
+                "path": "/admin/forge/staff/3/ai-clients/{connection}",
+                "ip": "192.0.2.7",
+                "from": "/admin/forge/staff/3",
+                "inertia": true,
+                "persona": "admin",
+                "json": {}
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge/staff/3"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/activity",
+                "persona": "admin"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": {
+                    "records": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "entry": {
+                                        "kind": "security",
+                                        "event": "ai_client_revoked",
+                                        "label": "Disconnected a client",
+                                        "actor": {
+                                            "name": "Linh Tran (Admin)",
+                                            "$etc": true
+                                        },
+                                        "resource": "$absent",
+                                        "recordKey": "$absent",
+                                        "changes": [
+                                            {
+                                                "field": "client",
+                                                "label": "Client",
+                                                "old": null,
+                                                "new": "Claude"
+                                            },
+                                            {
+                                                "field": "client_id",
+                                                "label": "Client ID",
+                                                "old": null,
+                                                "new": "$any"
+                                            },
+                                            {
+                                                "field": "account",
+                                                "label": "Account",
+                                                "old": null,
+                                                "new": "3"
+                                            },
+                                            {
+                                                "field": "ip",
+                                                "label": "IP address",
+                                                "old": null,
+                                                "new": "192.0.2.7"
+                                            }
+                                        ],
+                                        "$etc": true
+                                    },
+                                    "$etc": true
+                                },
+                                {
+                                    "entry": {
+                                        "kind": "security",
+                                        "event": "access_token_revoked",
+                                        "label": "Revoked an access token",
+                                        "actor": {
+                                            "name": "Linh Tran (Admin)",
+                                            "$etc": true
+                                        },
+                                        "resource": "$absent",
+                                        "recordKey": "$absent",
+                                        "changes": [
+                                            {
+                                                "field": "token",
+                                                "label": "Token",
+                                                "old": null,
+                                                "new": "Newsroom notes"
+                                            },
+                                            {
+                                                "field": "account",
+                                                "label": "Account",
+                                                "old": null,
+                                                "new": "3"
+                                            },
+                                            {
+                                                "field": "ip",
+                                                "label": "IP address",
+                                                "old": null,
+                                                "new": "192.0.2.7"
+                                            }
+                                        ],
+                                        "$etc": true
+                                    },
+                                    "$etc": true
+                                },
+                                {
+                                    "entry": {
+                                        "kind": "security",
+                                        "event": "ai_scope_elevated",
+                                        "label": "Gave a client more access",
+                                        "actor": {
+                                            "name": "An Pham (Author)",
+                                            "$etc": true
+                                        },
+                                        "resource": "$absent",
+                                        "recordKey": "$absent",
+                                        "changes": [
+                                            {
+                                                "field": "client",
+                                                "label": "Client",
+                                                "old": null,
+                                                "new": "Claude"
+                                            },
+                                            {
+                                                "field": "client_id",
+                                                "label": "Client ID",
+                                                "old": null,
+                                                "new": "$any"
+                                            },
+                                            {
+                                                "field": "scopes",
+                                                "label": "Scopes",
+                                                "old": null,
+                                                "new": "write"
+                                            },
+                                            {
+                                                "field": "ip",
+                                                "label": "IP address",
+                                                "old": null,
+                                                "new": "192.0.2.7"
+                                            }
+                                        ],
+                                        "$etc": true
+                                    },
+                                    "$etc": true
+                                },
+                                {
+                                    "entry": {
+                                        "kind": "security",
+                                        "event": "ai_client_authorized",
+                                        "label": "Connected a client",
+                                        "actor": {
+                                            "name": "An Pham (Author)",
+                                            "$etc": true
+                                        },
+                                        "resource": "$absent",
+                                        "recordKey": "$absent",
+                                        "changes": [
+                                            {
+                                                "field": "client",
+                                                "label": "Client",
+                                                "old": null,
+                                                "new": "Claude"
+                                            },
+                                            {
+                                                "field": "client_id",
+                                                "label": "Client ID",
+                                                "old": null,
+                                                "new": "$any"
+                                            },
+                                            {
+                                                "field": "scopes",
+                                                "label": "Scopes",
+                                                "old": null,
+                                                "new": "read"
+                                            },
+                                            {
+                                                "field": "ip",
+                                                "label": "IP address",
+                                                "old": null,
+                                                "new": "192.0.2.7"
+                                            }
+                                        ],
+                                        "$etc": true
+                                    },
+                                    "$etc": true
+                                },
+                                {
+                                    "entry": {
+                                        "kind": "security",
+                                        "event": "access_token_created",
+                                        "label": "Created an access token",
+                                        "actor": {
+                                            "name": "An Pham (Author)",
+                                            "$etc": true
+                                        },
+                                        "resource": "$absent",
+                                        "recordKey": "$absent",
+                                        "changes": [
+                                            {
+                                                "field": "token",
+                                                "label": "Token",
+                                                "old": null,
+                                                "new": "Newsroom notes"
+                                            },
+                                            {
+                                                "field": "scopes",
+                                                "label": "Scopes",
+                                                "old": null,
+                                                "new": "read"
+                                            },
+                                            {
+                                                "field": "ip",
+                                                "label": "IP address",
+                                                "old": null,
+                                                "new": "192.0.2.7"
+                                            }
+                                        ],
+                                        "$etc": true
+                                    },
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

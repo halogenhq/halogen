@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::provider::{ContentPart, Message, Role, ToolResult};
-use crate::schema::{SharedContext, SharedContextLabel};
+use crate::schema::{SharedContext, SharedContextLabel, UndoneRun};
 
 /// The words that take an emptied result's place, which the model reads as a reason to call again.
 const EMPTIED: &str = "{\"error\":\"emptied\",\"message\":\"This result belongs to an earlier answer and was \
@@ -44,6 +44,12 @@ pub(crate) struct Steps {
     /// The provider's own ID of each call that the panel names otherwise, by the panel's name.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) provider_ids: BTreeMap<String, String>,
+    /// What the user's undos did with the calls of the answer to this message.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) undone: BTreeMap<String, UndoneRun>,
+    /// The undone calls that this message told the model of.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) told: Vec<String>,
 }
 
 /// A call that waits for the user, as it will run once they approve: its arguments, with the

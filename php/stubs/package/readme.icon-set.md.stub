@@ -1,0 +1,3 @@
+Each place where the panel shows an icon of its own takes the set's, unless the panel's own `icon()` gives it another. An icon goes wherever an icon goes, as in `new CustomIcon('{{ id }}-bell')`.
+
+The tests check `icons.json` against the rules of an icon set, with an icon of the set for every place.

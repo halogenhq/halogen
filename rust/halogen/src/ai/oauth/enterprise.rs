@@ -178,6 +178,8 @@ pub struct AssertionRequest<'a> {
     /// The ID of the client that authenticated at the token endpoint, as registered or the URL of
     /// its Client ID Metadata Document.
     pub client_id: &'a str,
+    /// The name that the client gives itself, which the grant's event holds.
+    pub client_name: &'a str,
     /// The issuer identifier of the panel's authorization server, which the ID-JAG's `aud` must be.
     pub issuer: &'a str,
     /// The panel's MCP URL, the one resource that the ID-JAG may name.
@@ -429,6 +431,8 @@ where
                 client: granted.client_id.clone(),
                 grant: granted.grant.clone(),
                 issuer: Some(granted.issuer.clone()),
+                name: request.client_name.to_owned(),
+                ip: Some(ip.to_owned()),
             })
             .await;
         }
@@ -834,6 +838,7 @@ mod tests {
         AssertionRequest {
             assertion,
             client_id: CLIENT,
+            client_name: "Claude",
             issuer: AUTHORIZATION_SERVER,
             resource: MCP,
         }

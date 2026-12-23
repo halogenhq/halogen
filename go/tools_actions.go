@@ -32,6 +32,12 @@ type runArguments struct {
 	Record       *recordKey `json:"record,omitzero" jsonschema:"With relationship, the key of the resource's record whose relation changes."`
 }
 
+// namesNothing is whether the call names the records of a run and names none, where one that leaves them out asks for a
+// run on no record.
+func (a runArguments) namesNothing() bool {
+	return a.Selection != nil && a.Selection.isEmpty() || a.Selection == nil && a.Keys != nil && len(a.Keys) == 0
+}
+
 type selectionArgument struct {
 	Keys    []recordKey               `json:"keys,omitzero"`
 	All     bool                      `json:"all,omitzero"`
@@ -41,7 +47,15 @@ type selectionArgument struct {
 	Except  []recordKey               `json:"except,omitzero"`
 }
 
+// isEmpty is whether the selection names no record, which a model sends of a list that it read as empty.
+func (a selectionArgument) isEmpty() bool {
+	return !a.All && a.Keys != nil && len(a.Keys) == 0 && a.Read == nil && a.Search == nil && len(a.Filters) == 0 && len(a.Except) == 0
+}
+
 func (a selectionArgument) selection() (programSelection, error) {
+	if a.isEmpty() {
+		return programSelection{}, nil
+	}
 	narrows := a.Read != nil || a.Search != nil || len(a.Filters) > 0 || len(a.Except) > 0
 	if a.All == (len(a.Keys) > 0) || !a.All && narrows {
 		return programSelection{}, invalidArguments("A selection is `{ keys }`, or `{ all: true }` with an optional `search`, `filters` and `except`.")
@@ -162,6 +176,66 @@ func (b *toolbox) runsOnOne(slug, name string) bool {
 	})
 }
 
+// nothingSelected refuses a run on no record, in words that the user reads.
+func (b *toolbox) nothingSelected(r *web.Request) error {
+	return newToolError("empty", "%s", b.panel.trans(r, "ai.errors.empty", nil))
+}
+
+// actionOf is the resource and the action of a call that runs on target.
+func (b *toolbox) actionOf(r *web.Request, slug string, asked runArguments, target runTarget) (exposed, *bind.Action, error) {
+	kind := bind.OperationAction
+	if target == runsOnRecords {
+		kind = bind.OperationBulkAction
+	}
+	e, err := b.target(r, slug, asked.Parent, kind, asked.Action)
+	if err != nil {
+		return exposed{}, nil, b.misdirected(r, slug, asked, target, err)
+	}
+	action, err := e.action(asked.Action, target)
+	if err != nil {
+		return exposed{}, nil, b.misdirected(r, slug, asked, target, unknownAction(slug, asked.Action, target))
+	}
+
+	return e, action, nil
+}
+
+// misdirected is what the call of an action that doesn't run on target gets in place of refusal: what the action runs
+// on when describe-resources lists it for the caller, and the same answer for a closed one as for an unknown one.
+func (b *toolbox) misdirected(r *web.Request, slug string, asked runArguments, target runTarget, refusal error) error {
+	if own, ok := errors.AsType[*toolError](refusal); !ok || own.code != "not_found" {
+		return refusal
+	}
+	resources := b.panel.reachable(r)
+	index := slices.IndexFunc(resources, func(resource *resource) bool { return resource.labels.Slug == slug })
+	if index < 0 {
+		return refusal
+	}
+	reached, err := b.reach(r, resources[index])
+	if err != nil {
+		return err
+	}
+	var runsOn *runTarget
+	for _, reached := range reached.actions {
+		if reached.action.Schema.Name == asked.Action && reached.target != target {
+			runsOn = &reached.target
+		}
+	}
+	switch {
+	case runsOn == nil && len(reached.tools) > 0:
+		return unknownAction(slug, asked.Action, target)
+	case runsOn == nil:
+		return refusal
+	case *runsOn == runsOnResource:
+		return invalidArguments(fmt.Sprintf("`%s` runs on no record: send it without `keys` or `selection`.", asked.Action))
+	case asked.namesNothing():
+		return b.nothingSelected(r)
+	case *runsOn == runsOnRecord:
+		return invalidArguments(fmt.Sprintf("`%s` runs on one record at a time: send its key in `keys`.", asked.Action))
+	}
+
+	return invalidArguments(fmt.Sprintf("`%s` runs on a selection of records: send their keys in `keys`, or a `selection`.", asked.Action))
+}
+
 func unknownAction(slug, name string, target runTarget) error {
 	where := map[runTarget]string{runsOnRecord: "on a record", runsOnResource: "on no record", runsOnRecords: "on a selection of records"}[target]
 
@@ -203,19 +277,11 @@ func (b *toolbox) runAction(r *web.Request, asked runArguments, approved approva
 	if err != nil {
 		return toolReply{}, err
 	}
-	kind := bind.OperationAction
-	if run.target == runsOnRecords {
-		kind = bind.OperationBulkAction
-	}
-	e, err := b.target(r, slug, asked.Parent, kind, asked.Action)
+	e, action, err := b.actionOf(r, slug, asked, run.target)
 	if err != nil {
 		return toolReply{}, err
 	}
 	r = e.within(r)
-	action, err := e.action(asked.Action, run.target)
-	if err != nil {
-		return toolReply{}, unknownAction(slug, asked.Action, run.target)
-	}
 	confirmed := !confirmsRun(action) && !b.asksEveryWrite
 	if !confirmed {
 		if confirmed, err = approved(r); err != nil {
@@ -228,7 +294,7 @@ func (b *toolbox) runAction(r *web.Request, asked runArguments, approved approva
 			return toolReply{}, err
 		}
 	}
-	input, sent, err := e.toolInput(kind, action, asked.Input)
+	input, sent, err := e.toolInput(run.target, action, asked.Input)
 	if err != nil {
 		return toolReply{}, err
 	}
@@ -237,16 +303,15 @@ func (b *toolbox) runAction(r *web.Request, asked runArguments, approved approva
 	if err != nil {
 		return toolReply{}, runRefused(run.target, err)
 	}
+	if run.target == runsOnRecords && len(ready.keys) == 0 {
+		return toolReply{}, b.nothingSelected(r)
+	}
 	if !confirmed {
 		keys := ready.keys
 		if b.asksEveryWrite && run.target != runsOnResource {
 			if keys, err = e.runnable(r, action, keys); err != nil {
 				return toolReply{}, err
 			}
-		}
-		// A selection of no record has nothing to ask about.
-		if run.target == runsOnRecords && len(keys) == 0 {
-			return ranReply(&slug, asked.Action, ranAction{outcomes: []schema.RecordOutcome{}, data: jsontext.Value("null")})
 		}
 		message, err := b.runQuestion(r, e, action, run.target, keys, "")
 		if err != nil {
@@ -287,13 +352,13 @@ func (b *toolbox) runAction(r *web.Request, asked runArguments, approved approva
 
 // toolInput is the modal's input of a run, as JSON and by field: what the call sent, or what the action's own tool turns
 // the call's input into.
-func (e exposed) toolInput(kind bind.OperationKind, action *bind.Action, asked map[string]jsontext.Value) (jsontext.Value, map[string]jsontext.Value, error) {
+func (e exposed) toolInput(target runTarget, action *bind.Action, asked map[string]jsontext.Value) (jsontext.Value, map[string]jsontext.Value, error) {
 	input, err := json.Marshal(asked)
 	if err != nil {
 		return nil, nil, err
 	}
 	tool, ok := e.exposure().ActionTool(action.Schema.Name)
-	if kind != bind.OperationAction || !ok || tool.Input == nil {
+	if target == runsOnRecords || !ok || tool.Input == nil {
 		return input, asked, nil
 	}
 	modal, err := tool.Input.Decode(input)

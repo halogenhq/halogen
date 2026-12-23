@@ -18,6 +18,7 @@
 /go/internal/codes/codes.json linguist-generated
 /rust/halogen/resources/dev-mcp/*.json linguist-generated
 /go/internal/devmcp/resources/*.json linguist-generated
+/php/resources/dev-mcp/*.json linguist-generated
 /rust/halogen-react/stubs/** linguist-generated
 /go/react/stubs/** linguist-generated
 /go/examples/demo/lang/vi.json linguist-generated

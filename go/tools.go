@@ -46,7 +46,7 @@ type toolReply struct {
 	// proposal is a call that waits for the user's yes. It is checked, and nothing ran.
 	proposal *proposal
 	// notification is the toast of a run with its Undo, which the assistant's step shows.
-	notification *schema.Notification
+	notification *offeredToast
 }
 
 // proposal is what the user is asked to approve: the question, the URL of the panel's own modal for it, or "", and

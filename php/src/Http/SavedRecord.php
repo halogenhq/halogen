@@ -74,11 +74,11 @@ final readonly class SavedRecord
     /**
      * @param  \Halogen\Resource<Model>  $resource
      * @param  array<string, string>  $query  What the record's page keeps.
-     * @param  bool  $isSection  Whether one section saved on its own, whose user goes on with the others.
+     * @param  bool  $isPartial  Whether one section saved on its own or the page did by itself, whose user goes on with the form.
      */
-    public function savedUrl(Resource $resource, Model $record, array $query, bool $isSection): string
+    public function savedUrl(Resource $resource, Model $record, array $query, bool $isPartial): string
     {
-        return $this->url($resource, $record, $query, $isSection ? RedirectPage::Edit : $resource->editPageRedirect($record) ?? $this->panel->editPageRedirect);
+        return $this->url($resource, $record, $query, $isPartial ? RedirectPage::Edit : $resource->editPageRedirect($record) ?? $this->panel->editPageRedirect);
     }
 
     /**

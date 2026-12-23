@@ -242,6 +242,7 @@ it('leads where the panel says after a create and a save, unless the resource or
     relate('issues', ['title' => 'Winter'])->assertRedirect("{$list}/".Issue::query()->where('title', 'Winter')->sole()->id);
     relate("issues/{$issue->id}", ['title' => 'Summer'], 'patch')->assertRedirect($list);
     relate("issues/{$issue->id}?_section=1&list=page%3D2", ['title' => 'Summer 2'], 'patch')->assertRedirect("{$list}/{$issue->id}/edit?list=page%3D2");
+    relate("issues/{$issue->id}?_autosave=1", ['title' => 'Summer 3'], 'patch')->assertRedirect("{$list}/{$issue->id}/edit");
 
     relate('issues', ['title' => 'Autumn'])->assertRedirect($list);
     relate("issues/{$issue->id}", ['title' => 'Autumn'], 'patch')->assertRedirect("{$list}/{$issue->id}");

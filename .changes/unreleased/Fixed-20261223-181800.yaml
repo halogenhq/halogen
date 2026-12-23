@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'An action that the user undid from the assistant says so in its step, after a reload too, and its Undo leaves once it was used or its ten minutes passed. The model reads of it with the next message.'
+time: 2026-12-23T18:00:00.000000+07:00

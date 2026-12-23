@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Console;
+
+use Halogen\Doctor\Checkup;
+use Halogen\Doctor\Finding;
+use Halogen\Panels;
+use Illuminate\Console\Command;
+
+/**
+ * @phpstan-import-type PanelReport from Checkup
+ * @phpstan-import-type PluginReport from Checkup
+ */
+final class DoctorCommand extends Command
+{
+    protected $signature = 'halogen:doctor
+    {--strict : Fail when there is a finding}
+    {--json : Print the report as JSON}';
+
+    protected $description = 'Check the panels against the database, the disk and the settings of production';
+
+    public function handle(Panels $panels, Checkup $checkup): int
+    {
+        if ($panels->all() === []) {
+            $this->components->error('The application has no panel: create one with [php artisan halogen:install].');
+
+            return self::FAILURE;
+        }
+        $report = $checkup->reports();
+        ['panels' => $panels, 'problems' => $problems] = $report;
+        if ($this->option('json')) {
+            $this->line(json_encode($report, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        } else {
+            array_map($this->print(...), $panels);
+            $problems === 0 ? $this->components->success('No problems found.') : $this->components->warn("{$problems} problems found.");
+        }
+
+        return $problems > 0 && $this->option('strict') ? self::FAILURE : self::SUCCESS;
+    }
+
+    /** @param PanelReport $report */
+    private function print(array $report): void
+    {
+        $this->components->info("Panel [{$report['id']}]");
+        $this->findings($report['findings']);
+        $this->rows('Plugins', array_map($this->plugin(...), $report['plugins']));
+        $this->rows('Themes', array_map(fn (array $theme): array => [$theme['id'], "contract {$theme['contract']}"], $report['themes']));
+        $this->rows('Icon sets', array_map(fn (array $set): array => [$set['id'], ''], $report['iconSets']));
+        foreach ($report['resources'] as $resource) {
+            $this->rows("Resource [{$resource['slug']}]", array_map(fn (array $policy): array => [$policy['ability'], $policy['method']], $resource['policy']));
+            $this->findings($resource['findings']);
+        }
+        foreach ($report['untranslated'] ?? [] as $untranslated) {
+            $this->components->info("Words without a translation in [lang/{$untranslated['locale']}.json]");
+            $this->components->bulletList($untranslated['words']);
+        }
+    }
+
+    /**
+     * @param  PluginReport  $plugin
+     * @return array{string, string}
+     */
+    private function plugin(array $plugin): array
+    {
+        $modules = array_map(fn (array $module): string => "{$module['module']} (".($module['renderer'] ?? 'custom elements').')', $plugin['assetModules']);
+
+        return ["{$plugin['id']} ({$plugin['name']})", implode(', ', [$plugin['version'] ?? 'no version', "schema {$plugin['schema']}", ...$modules])];
+    }
+
+    /** @param list<array{string, string}> $rows */
+    private function rows(string $title, array $rows): void
+    {
+        if ($rows === []) {
+            return;
+        }
+        $this->components->twoColumnDetail("<fg=green;options=bold>{$title}</>");
+        foreach ($rows as [$name, $detail]) {
+            $this->components->twoColumnDetail($name, $detail);
+        }
+        $this->newLine();
+    }
+
+    /** @param list<Finding> $findings */
+    private function findings(array $findings): void
+    {
+        foreach ($findings as $finding) {
+            $this->components->warn($finding->text);
+        }
+    }
+}

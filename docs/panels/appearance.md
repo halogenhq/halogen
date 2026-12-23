@@ -202,13 +202,7 @@ You may add several sets with :rust[`icon_set`]:go[`IconSet`]:php[`iconSet`]. If
 
 If a drawing is only used by your own frontend components, you may register it in the browser with `registerHalogenIcon` from `@halogenhq/core/registry`. It appears once your frontend code has loaded.
 
-:::rust
-If you plan to publish a set that replaces all of the panel's icons, test it with `assert_icon_set_conforms`. The test fails if a place has no icon.
-:::
-
-:::go
-If you plan to publish a set that replaces all of the panel's icons, test it with `halogentest.AssertIconSetConforms`. The test fails if a place has no icon.
-:::
+If you plan to publish a set that replaces all of the panel's icons, the :rust[`laravel make:halogen-icon-set`]:go[`laravel make:halogen-icon-set`]:php[`php artisan make:halogen-icon-set`] command writes a repository for it. Its test uses :rust[`assert_icon_set_conforms`]:go[`halogentest.AssertIconSetConforms`]:php[`assertIconSetConforms`], which fails if a place has no icon.
 
 ## Changing the layout [#layout]
 

@@ -52,7 +52,7 @@ go mod tidy
 A plugin is a Composer package. Add it to your application with `composer require` and the name from its documentation. If the package is a directory on your computer, tell Composer where it is first:
 
 ```shell
-composer config repositories.maintenance-banner path packages/halogen-maintenance-banner/php
+composer config repositories.maintenance-banner path packages/acme-halogen-maintenance-banner
 composer require acme/halogen-maintenance-banner:@dev
 ```
 :::
@@ -179,6 +179,8 @@ composer audit
 ```
 
 A plugin that Composer installs from a directory has no published version, so the command can't check it.
+
+To see which plugins your panels use, with their versions, run `php artisan halogen:doctor`.
 :::
 
 After you install a plugin, log in as users with different roles. Check that each one sees only what they should. With Stock alerts, an admin sees the number of products:rust[ and may download the list]:go[ and may download the list]. The rest of the team sees no number:rust[, and gets a `403` at the address of the download]:go[, and gets a `403` at the address of the download].
