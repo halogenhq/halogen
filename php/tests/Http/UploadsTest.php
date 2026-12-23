@@ -222,7 +222,7 @@ describe('the rules of a file', function () {
         postJson('/archive/papers', ['title' => 'Three', 'scans' => array_slice($tokens, 1)])->assertRedirect();
 
         $paper = Paper::query()->sole();
-        expect(array_values((array) $paper->scan_names))->toBe(['2.pdf', '3.pdf', '4.pdf'])->and(array_keys((array) $paper->scan_names))->toBe($paper->scans);
+        expect($paper->scan_names)->toEqual(array_combine((array) $paper->scans, ['2.pdf', '3.pdf', '4.pdf']));
     });
 });
 
@@ -254,7 +254,7 @@ describe('a write', function () {
 
         $scans = (array) $paper->refresh()->scans;
         expect($scans)->toHaveCount(3)->and([$scans[0], $scans[2]])->toBe([$second, $first])
-            ->and($paper->scan_names)->toBe([$second => 'Second.pdf', $scans[1] => 'Third.pdf', $first => 'First.pdf']);
+            ->and($paper->scan_names)->toEqual([$second => 'Second.pdf', $scans[1] => 'Third.pdf', $first => 'First.pdf']);
         Storage::disk('local')->assertExists($scans);
     });
 

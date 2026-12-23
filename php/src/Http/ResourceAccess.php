@@ -146,7 +146,7 @@ final readonly class ResourceAccess
     {
         $table = $resource->resolveTable();
 
-        return $table->readOnlyAbility !== null && $this->allows($resource, $table->readOnlyAbility) ? $table->readOnly() : $table;
+        return ! $this->isOpen && $table->readOnlyAbility !== null && $this->allows($resource, $table->readOnlyAbility) ? $table->readOnly() : $table;
     }
 
     /**

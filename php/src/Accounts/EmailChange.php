@@ -14,6 +14,7 @@ use Halogen\I18n\Catalogs;
 use Halogen\Notification;
 use Halogen\PanelDefinition;
 use Halogen\Schema\Status;
+use Halogen\Support\Dispatch;
 use Halogen\Support\RecordKey;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -109,7 +110,7 @@ final readonly class EmailChange
                 $catalog->choice('mail.email_change.expiry', self::VERIFICATION_MINUTES),
                 $catalog->message('mail.email_change.unexpected'),
             ))->locale($locale));
-            event(new EmailChangeRequested($this->panel->id, RecordKey::of($user->getAuthIdentifier()), $this->request->ip()));
+            Dispatch::event(new EmailChangeRequested($this->panel->id, RecordKey::of($user->getAuthIdentifier()), $this->request->ip()));
             Notification::make(Catalog::current()->message('auth.email_change.sent', ['email' => $email]))->status(Status::Info)->send();
         });
     }

@@ -12,6 +12,7 @@ use Halogen\Http\Catalog;
 use Halogen\Notification;
 use Halogen\PanelDefinition;
 use Halogen\Schema\Status;
+use Halogen\Support\Dispatch;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -41,7 +42,7 @@ final readonly class ImpersonationController
         $other = $this->impersonation->find($user) ?? abort(404);
         $this->impersonation->inspect($request, $by, $other)->authorize();
         $this->impersonation->begin($request, $by, $other);
-        event(new ImpersonationStarted($this->panel->id, $actor, Auth::id(), $request->ip()));
+        Dispatch::event(new ImpersonationStarted($this->panel->id, $actor, Auth::id(), $request->ip()));
         // The browser's history keeps the impersonator's pages.
         Inertia::clearHistory();
 
@@ -52,7 +53,7 @@ final readonly class ImpersonationController
     {
         $other = Auth::id();
         $this->impersonation->end($request) ?? abort(404);
-        event(new ImpersonationStopped($this->panel->id, Auth::id(), $other));
+        Dispatch::event(new ImpersonationStopped($this->panel->id, Auth::id(), $other));
         Inertia::clearHistory();
         Notification::make(Catalog::current()->message('auth.impersonation.stopped'))->status(Status::Success)->send();
 

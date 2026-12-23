@@ -14,6 +14,7 @@ use Halogen\Tests\Fixtures\Desk\Assign;
 use Halogen\Tests\Fixtures\Desk\Retitle;
 use Halogen\Tests\Fixtures\Desk\StoryResource;
 use Halogen\Tests\Fixtures\Models\User;
+use Halogen\Tests\MigratedTables;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Pagination\Cursor;
 use Illuminate\Support\Facades\Date;
@@ -138,6 +139,7 @@ it('pages through them from the newest, and starts over from a cursor that it di
 it('shows the page where the messages can\'t be read', function () {
     actingAs(user('admin'));
     Schema::drop('notifications');
+    MigratedTables::$paths = [];
     expect(unread())->toBeNull();
 });
 

@@ -19,6 +19,7 @@ use Halogen\Runs\ActionRun;
 use Halogen\Runs\UserRuns;
 use Halogen\Schema\Status;
 use Halogen\Support\Csv;
+use Halogen\Support\Dispatch;
 use Halogen\Support\StoredName;
 use Halogen\Transfers\Origin;
 use Halogen\Transfers\PanelSession;
@@ -58,7 +59,7 @@ final readonly class ImportQueue
                 $files->put($run->chunk($at), json_encode($chunk, JSON_THROW_ON_ERROR));
             }
             Cache::put(self::known($run->origin, $run->id), true, now()->addDays($this->panels->get($run->origin->panel)->exportsRetention * 2));
-            event(new ImportStarted($run->origin->panel, $run->resource, $run->origin->user, $run->rows));
+            Dispatch::event(new ImportStarted($run->origin->panel, $run->resource, $run->origin->user, $run->rows));
             $this->dispatch($run, $label);
         } catch (Throwable $failure) {
             $this->fail($run);
@@ -166,7 +167,7 @@ final readonly class ImportQueue
             $this->tell($user, $message->body($body));
             $this->clear($run);
             $this->release($run);
-            event(new ImportEnded($run->origin->panel, $run->resource, $run->origin->user, $written, count($errors), ImportEnd::Finished, $this->tenantOf($run)));
+            Dispatch::event(new ImportEnded($run->origin->panel, $run->resource, $run->origin->user, $written, count($errors), ImportEnd::Finished, $this->tenantOf($run)));
         });
     }
 
@@ -202,7 +203,7 @@ final readonly class ImportQueue
     private function end(ImportRun $run, ImportEnd $end): void
     {
         $failed = count($this->receipts->errors($run));
-        event(new ImportEnded($run->origin->panel, $run->resource, $run->origin->user, $this->receipts->count($run->id) - $failed, $failed, $end, $this->tenantOf($run)));
+        Dispatch::event(new ImportEnded($run->origin->panel, $run->resource, $run->origin->user, $this->receipts->count($run->id) - $failed, $failed, $end, $this->tenantOf($run)));
     }
 
     private function tenantOf(ImportRun $run): int|string|null
