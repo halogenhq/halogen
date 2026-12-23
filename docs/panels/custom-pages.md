@@ -87,11 +87,13 @@ After a save, the user sees "Saved." and stays on the page. You may show another
 
 ### Leading to another page after a save
 
-You may send the user to another page once they have saved. :rust[Add `redirect` to the result that `submit` returns.]:go[Return its address from `RedirectFunc`, which receives the user and the submitted values.] In this example, they go to the list of products:
+You may send the user to another page once they have saved. :rust[Add `redirect` to the result that `submit` returns.]:go[Return its address from `RedirectFunc`, which receives the user and the submitted values.]:php[Return its address from `redirectUrl`, which receives the submitted values.] In this example, they go to the list of products:
 
 ::include[../../rust/examples/shop/docs/panels/src/pages.rs#panels/pages/redirect]{meta='title="src/admin/pages/receive_stock.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/pages/schema-pages/admin/placement.go#panels/pages/redirect]{meta='title="admin/receive_stock.go"'}
+
+::include[../../php/examples/shop/docs/app/CustomPages/Redirect/ReceiveStockPage.php#panels/pages/redirect]{meta='title="app/Admin/Pages/ReceiveStockPage.php"'}
 
 ### Choosing related records and checking unique values
 
@@ -496,7 +498,7 @@ These belong to a page made of fields, tables and widgets:
 | Form | `components` | `Form` | `form` | List the fields. |
 | Loading | `mount` | `MountFunc` | `mount` | Return the values to start with. |
 | Saving | `submit`, `authorize_submit` | `SubmitFunc`, `SubmitFor` | `submit`, `submitAbility` | Save the values, and decide who may. |
-| After a save | `redirect` | `RedirectFunc` | | Lead to another page. |
+| After a save | `redirect` | `RedirectFunc` | `redirectUrl` | Lead to another page. |
 | Conflicts | `version` | `VersionFunc` | `version` | Notice a save by someone else. |
 | Store | `store` | `Store` | | Load, check and save in one place. |
 | Table | `table`, `PageTable::resource`, `PageTable::source` | `Table`, or a table widget in `FooterWidgets` | `table`, or a table widget in `footerWidgets` | Show rows below the form. |
