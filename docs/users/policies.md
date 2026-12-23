@@ -153,15 +153,15 @@ A page with a discussion names its moderators with `ModerateDiscussionFor`.
 
 ## Access to actions
 
-An [action](../actions/index.md) asks its own :rust[`authorize`]:go[`Authorize`] method, not the resource's policy. The method receives the user and what the action works on:
+An [action](../actions/index.md) :rust[asks its own `authorize` method, not the resource's policy. The method receives the user and what the action works on:]:go[asks its own `Authorize` method, not the resource's policy. The method receives the user and what the action works on:]:php[names an ability in its `ability` method, and Halogen asks the policy for it. The policy's method receives the user and what the action works on:]
 
 - An action on a row, or on a selection, receives each record.
-- An action in a form receives the record, or :rust[`None`]:go[`nil`] on the Create page.
+- An action in a form receives the record:rust[, or `None` on the Create page.]:go[, or `nil` on the Create page.]:php[. On the Create page there is none, so an ability that takes a record keeps the action off that page.]
 - An action of a page, a resource or the panel has no record.
 
-:rust[Which trait you implement decides this:]
-
 :::rust
+Which trait you implement decides this:
+
 | Where the action is | Trait |
 |---|---|
 | A row | `Action` |
@@ -174,11 +174,28 @@ An [action](../actions/index.md) asks its own :rust[`authorize`]:go[`Authorize`]
 | The rows, selections or lists of many resources | `PanelRecordAction`, `PanelBulkAction`, `PanelResourceAction` |
 :::
 
-The built-in actions, such as Edit and Delete, already ask the policy. If your own action needs the same answer, ask the policy too. This one empties the notes of an order, for the users who may edit it:
+:::php
+Which class you extend decides this:
+
+| Where the action is | Class |
+|---|---|
+| A row | `Action` |
+| A selection, one record at a time | `BulkAction` |
+| A selection, all records together | `BulkCollectionAction` |
+| A form | `FormAction` |
+| A list, without a record | `ResourceAction` |
+| A page of your own, or the user menu | `PageAction` |
+
+An action without a record asks the policy of the resource's model. A `PageAction` names the model in `abilityModel`.
+:::
+
+The built-in actions, such as Edit and Delete, already ask the policy. If your own action needs the same answer, :rust[ask the policy too]:go[ask the policy too]:php[name the same ability]. This one empties the notes of an order, for the users who may edit it:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/policies.rs#users-and-access/policies/reuse]{meta='title="src/admin/actions/clear_notes.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/policies/admin/clear_notes.go#users-and-access/policies/reuse]{meta='title="admin/clear_notes.go"'}
+
+::include[../../php/examples/shop/docs/app/Policies/Reuse/ClearNotes.php#users-and-access/policies/reuse]{meta='title="app/Admin/Actions/ClearNotes.php"'}
 
 :::rust
 The `check` method of a resource asks for one record. Use `check_create` to ask whether a user may create one, and `check_export` whether they may export the list.
