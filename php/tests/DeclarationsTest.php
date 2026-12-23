@@ -62,6 +62,7 @@ use Halogen\Resource;
 use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
+use Halogen\Table\ColorColumn;
 use Halogen\Table\QueryFilter;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
@@ -237,6 +238,57 @@ it('takes a column of a list where the text shows its values', function (TextCol
     'with bullets' => fn () => [TextColumn::make((new Columns(Post::class))->settings)->bulleted(), true],
     'cut' => fn () => [TextColumn::make((new Columns(Post::class))->settings)->limitList(2), true],
 ]);
+
+it('reports a date format over what holds no moment, and a search of a list', function () {
+    $meetups = new /** @extends Halogen\Resource<Meetup> */ class extends Resource
+    {
+        protected string $model = Meetup::class;
+
+        public function form(Columns $meetup): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $meetup): Table
+        {
+            return Table::make([
+                TextColumn::make($meetup->time_zone)->dateTime(),
+                TextColumn::make($meetup->opens_at)->time(),
+                ColorColumn::make($meetup->color)->searchable(),
+                ColorColumn::make($meetup->topics)->searchable(),
+            ]);
+        }
+
+        public function infolist(Columns $meetup): Infolist
+        {
+            return Infolist::make([TextEntry::make($meetup->seats)->since()]);
+        }
+    };
+    $members = new /** @extends Halogen\Resource<Member> */ class extends Resource
+    {
+        protected string $model = Member::class;
+
+        public function form(Columns $member): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $member): Table
+        {
+            return Table::make([
+                TextColumn::make($member->joined_at)->dateTime()->timezone('Asia/Tokyo'),
+                TextColumn::make($member->born_on)->date()->timezone('Asia/Tokyo'),
+            ]);
+        }
+    };
+
+    expect(array_map(fn (string $problem): string => (string) preg_replace('/^.*::(?=table|infolist)/s', '', $problem), problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$meetups, $members]))))->toBe([
+        'infolist(): TextEntry [seats] takes a date, and the column holds a number.',
+        'table(): TextColumn [time_zone] takes a date, and the column holds text.',
+        "table(): ColorColumn [topics] can't be searchable(), since it holds a list, which the search finds no text in.",
+        'table(): TextColumn [born_on] shows a date alone, which no time zone shifts: drop `timezone()`.',
+    ]);
+});
 
 it('reports a relation given for a column, and a column of another model', function () {
     $relation = new /** @extends Halogen\Resource<Post> */ class extends Resource

@@ -105,6 +105,12 @@ it('lists what the sidebar and the user menu cannot show', function () {
     ]);
 });
 
+it('refuses to move a navigation that it takes away', function () {
+    $panel = Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin')->topNavigation()->withoutNavigation();
+
+    expect(panelProblems($panel))->toBe(['topNavigation() moves the navigation that withoutNavigation() takes away. Keep one of them.']);
+});
+
 it('lists what keeps the components of the host from loading', function () {
     $panel = Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin')
         ->resources([SketchResource::class])->pages([CalendarPage::class])
