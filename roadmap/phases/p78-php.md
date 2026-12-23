@@ -294,7 +294,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.45 | **The official plugins (P66).** See the notes below. | each plugin's `php/` | todo |
 | T78.46 | **The development server (P57)** on `laravel/mcp`'s `Mcp::local`, with the tools, inputs and outputs of `conformance/dev-mcp/server.json`, and the Boost skill. | `php/src/DevMcp/**`, `php/resources/boost/**` | todo |
 | T78.47 | **PH11's pages.** | `docs/**`'s PHP text | todo |
-| T78.48 | **AI access (P54).** See the notes below. | `php/src/Ai/**` | todo |
+| T78.48 | **AI access (P54).** See the notes below. | `php/src/Ai/**` | done |
 | T78.49 | **The MCP server (P55).** See the notes below. | `php/src/Mcp/**` | todo |
 | T78.50 | **The HTTP API (P59),** with its OpenAPI document and API-only panels. | `php/src/Api/**` | done |
 | T78.51 | **The assistant and its screens (P56).** See the notes below. | `php/src/Assistant/**`, `php/examples/demo/app/Admin/script.json` | todo |
@@ -679,7 +679,13 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 
 **T78.48 notes**
 - **P54 in PHP:** personal access tokens and their scopes, the OAuth 2.1 server with consents and dynamic client registration, Enterprise-Managed Authorization, the challenges, the profile's AI access section, the step-up, the security events and the prune command.
-- **Passport 13** is the candidate for the OAuth server. The task runs P54's HTTP cases against it, and Halogen's own implementation covers what it can't pass (D38). The answer goes in this note.
+- **Passport 13 isn't the server.** Passport 13.14 on `league/oauth2-server` failed each of P54's OAuth cases that the task ran against it. It binds no token to a resource (RFC 8707), sends no `iss` (RFC 9207), reads no Client ID Metadata Document, registers no client and serves no metadata. It takes PKCE's `plain`, and answers errors in its own words. A consent of its own is an active token's scopes, so none is kept for a server or a tenant. Its routes, its key pair and its views are one for the application and not one for a panel. Halogen's own server covers the whole of it (D38).
+- **`oauth(OAuthServer::make())`** serves it in `src/Ai/OAuth`, on four tables. Codes and tokens are opaque, and the tables keep their SHA-256. A consent belongs to a panel, a user, a client and a server, so tables that two panels share mix nothing.
+- **A token works** at the URL that it was asked for alone. `ProgramCredentials` compares it with the URL that the request called.
+- **A client's document** is read over HTTPS from a public address, which `CURLOPT_RESOLVE` pins to the one that was checked. No redirect, no proxy, 5 KB and 5 seconds.
+- **`AiAccess`** places the section on the profile. The View page of the panel's users shows it to whom the policy's `revokeAiAccess` lets, and `accessTokens()` and `oauth()` add its two routes there.
+- **The events:** `AccessTokenCreated`, `AccessTokenRevoked`, `AiClientAuthorized`, `AiClientRevoked` and `AiScopeElevated`. `halogen:prune` deletes what stopped working over a day ago.
+- **Left:** Enterprise-Managed Authorization and `AiGrantRefused` come with the MCP server that they are for (T78.49). The consent page refuses an impersonator once PHP has impersonation (T78.37). No page sends an ability's name yet, so the conversion of camel case waits for the first that does.
 
 **T78.49 notes**
 - **P55 in PHP** on `laravel/mcp` 1.x over Streamable HTTP.
@@ -688,7 +694,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 
 **T78.50 notes**
 - **`api()`** on the panel serves what each resource's own `api()` opens, under the tenant and the parent that its pages have. `withoutUi()` leaves the panel no page, and `ResourceWithoutPages` leaves a resource none.
-- **The tokens** arrive with the API: `accessTokens()`, the `halogen_access_tokens` table and `access-tokens`, where the profile's section makes and revokes one. `AccessToken` extends Sanctum's model over a table of the panel's own, so a token of the host's API opens no panel and a panel's token opens no route of the host's. The profile's section, the admin's revocation, the events and the pruning are T78.48's.
+- **The tokens** arrive with the API: `accessTokens()`, the `halogen_access_tokens` table and `access-tokens`, where the profile's section makes and revokes one. `AccessToken` extends Sanctum's model over a table of the panel's own, so a token of the host's API opens no panel and a panel's token opens no route of the host's.
 - **A request signs in** through the token alone, never a session: its expiry, its user, the panel's `accessFor()`, the verified address and the tenant are asked each time.
 - **One path** reads and writes for a page and for a program: `ListQuery`, `RecordEntries`, `RecordForm`, `RecordWriter`, `ActionRunner` and `RelationLinks`. `src/Records` adds what a program sees of it.
 - **The limits** count a user's calls across their tokens, and an address's before its token is read.

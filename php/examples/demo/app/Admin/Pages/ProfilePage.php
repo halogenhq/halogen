@@ -8,6 +8,7 @@ use App\Models\User;
 use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Files\FileVisibility;
+use Halogen\Form\AiAccess;
 use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Form\Radio;
@@ -74,6 +75,8 @@ final class ProfilePage extends FormPage
                 // A reader finds their language by its own name.
                 Radio::make($profile->locale)->label(__('Language'))->options(['en' => 'English', 'vi' => 'Tiếng Việt'])->required()->inline(),
             ]),
+            // The tokens with which a colleague's scripts work in the newsroom as them, and the apps that they connected.
+            AiAccess::make(),
         ]);
     }
 

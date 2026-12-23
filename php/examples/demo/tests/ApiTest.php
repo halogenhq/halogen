@@ -8,13 +8,16 @@ use App\Models\AgendaItem;
 use App\Models\Delivery;
 use App\Models\Issue;
 use App\Models\User;
+use Halogen\Ai\AccessToken;
 use Halogen\Ai\AccessTokens;
 use Halogen\Ai\Grant;
 use Halogen\Schema\AiScope;
+use Halogen\Testing\HalogenPage;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
 
 use function Pest\Laravel\actingAs;
+use function Pest\Laravel\delete;
 use function Pest\Laravel\get;
 use function Pest\Laravel\json;
 
@@ -80,4 +83,18 @@ it("takes a delivery's report from the newsletter's provider", function () {
 
     actingAs(User::query()->where('role', Role::Admin)->firstOrFail());
     get('/admin/forge/deliveries')->assertNotFound();
+});
+
+it("lets an admin end a colleague's AI access, and nobody else", function () {
+    [$admin, $editor, $author] = array_map(fn (Role $role): User => User::query()->where('role', $role)->oldest('id')->firstOrFail(), [Role::Admin, Role::Editor, Role::Author]);
+    $token = app(AccessTokens::class)->create('admin', $author, 'Drafts', Grant::make(AiScope::Read))->token;
+    $page = "/admin/forge/staff/{$author->id}";
+
+    actingAs($editor);
+    expect(HalogenPage::from(get($page)->assertOk())->props->aiAccess)->toBeNull();
+    delete("{$page}/access-tokens/{$token->id}")->assertForbidden();
+    actingAs($admin);
+    expect(data_get(HalogenPage::from(get($page)->assertOk())->props, 'aiAccess.tokens.0.name'))->toBe('Drafts');
+    delete("{$page}/access-tokens/{$token->id}")->assertRedirect();
+    expect(AccessToken::query()->whereKey($token->id)->exists())->toBeFalse();
 });

@@ -52,6 +52,15 @@ final class UserPolicy
         return $user->isAdmin() && ! $member->is($user);
     }
 
+    public function revokeAiAccess(User $user, User $member): Response
+    {
+        return match (true) {
+            $member->is($user) => Response::deny(__('Manage your own on your profile.')),
+            $user->isAdmin() => Response::allow(),
+            default => Response::deny(__("Only admins revoke a colleague's AI access.")),
+        };
+    }
+
     public function assignRole(User $user): bool
     {
         return $user->isAdmin();

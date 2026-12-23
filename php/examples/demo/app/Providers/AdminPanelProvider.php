@@ -25,6 +25,7 @@ use App\Admin\VenueResource;
 use App\Models\Post;
 use App\Models\Publication;
 use App\Models\User;
+use Halogen\Ai\OAuthServer;
 use Halogen\Api\Api;
 use Halogen\AssetModule;
 use Halogen\Form\FormDefaults;
@@ -75,6 +76,8 @@ final class AdminPanelProvider extends PanelProvider
             ])
             ->pages([AdminDashboard::class, AudienceDashboard::class, SettingsPage::class])
             ->accessTokens()
+            // A script on a colleague's machine has no metadata document.
+            ->oauth(OAuthServer::make()->dynamicClientRegistration())
             ->api(Api::make())
             ->databaseNotifications()
             ->broadcasting()
