@@ -1,3 +1,5 @@
+"use client"
+
 import * as React from "react"
 import * as ComboboxPrimitive from "@ui-sdk/react/combobox"
 import { cn } from "cn"
