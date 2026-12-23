@@ -1,0 +1,62 @@
+<?php
+
+namespace {{ namespace }};
+
+use {{ tenantModel }};
+use Halogen\Action\Input;
+use Halogen\Eloquent\Columns;
+use Halogen\Form\Form;
+use Halogen\Form\TextInput;
+use Halogen\FormPage;
+use Halogen\Notification;
+use Halogen\Tenancy\CurrentTenant;
+use LogicException;
+
+/** @extends FormPage<{{ data }}> */
+class {{ class }} extends FormPage
+{
+    protected string $data = {{ data }}::class;
+
+    public function __construct(private readonly CurrentTenant $tenants) {}
+
+    public function slug(): string
+    {
+        return '{{ tenantSlug }}';
+    }
+
+    public function title(): string
+    {
+        return '{{ title }}';
+    }
+
+    public function ability(): string
+    {
+        return 'update-{{ tenantSlug }}';
+    }
+
+    public function form(Columns $data): Form
+    {
+        return Form::make([
+            TextInput::make($data->name)->required()->maxLength(255),
+        ]);
+    }
+
+    public function mount(): {{ data }}
+    {
+        return new {{ data }}(name: $this->tenant()->name);
+    }
+
+    public function submit(Input $data): ?Notification
+    {
+        $this->tenant()->forceFill(['name' => $data->name])->save();
+
+        return null;
+    }
+
+    private function tenant(): {{ tenant }}
+    {
+        $tenant = $this->tenants->get();
+
+        return $tenant instanceof {{ tenant }} ? $tenant : throw new LogicException('The page belongs to a tenant.');
+    }
+}

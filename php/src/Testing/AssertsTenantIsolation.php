@@ -10,7 +10,7 @@ use Halogen\Form\MorphKey;
 use Halogen\Form\OfferedRecords;
 use Halogen\Http\PageResource;
 use Halogen\Http\ResourceActions;
-use Halogen\PanelPage;
+use Halogen\RecordPage;
 use Halogen\Relations\RelationManagers;
 use Halogen\Table\Lens;
 use Halogen\Table\SelectFilter;
@@ -91,7 +91,7 @@ trait AssertsTenantIsolation
         foreach ($this->resource->recordSubNavigation() as $item) {
             if ($item->own !== null) {
                 $page = app()->make($item->own);
-                assert($page instanceof PanelPage);
+                assert($page instanceof RecordPage);
                 $slug = $page->slug();
                 $this->isMissing("{$key}/{$slug}", $this->read("{$key}/{$slug}"));
             }

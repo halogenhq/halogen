@@ -1,0 +1,68 @@
+<?php
+
+namespace {{ namespace }};
+
+use {{ tenantModel }};
+use Halogen\Action\Input;
+use Halogen\Eloquent\Columns;
+use Halogen\Form\Form;
+use Halogen\Form\TextInput;
+use Halogen\FormPage;
+use Halogen\Notification;
+use Halogen\Tenancy\CurrentTenant;
+use Halogen\Tenancy\ReservedSlug;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+
+/** @extends FormPage<{{ data }}> */
+class {{ class }} extends FormPage
+{
+    protected string $data = {{ data }}::class;
+
+    public function __construct(private readonly CurrentTenant $tenants) {}
+
+    public function slug(): string
+    {
+        return 'new';
+    }
+
+    public function title(): string
+    {
+        return '{{ title }}';
+    }
+
+    public function ability(): string
+    {
+        return 'create-{{ tenantSlug }}';
+    }
+
+    public function form(Columns $data): Form
+    {
+        return Form::make([
+            TextInput::make($data->name)->required()->maxLength(255),
+            TextInput::make($data->slug)
+                ->required()
+                ->alphaDash()
+                ->maxLength(255)
+                ->uniqueIn((new Columns({{ tenant }}::class))->slug)
+                ->rule(new ReservedSlug),
+        ]);
+    }
+
+    public function submit(Input $data): ?Notification
+    {
+        DB::transaction(function () use ($data): void {
+            $tenant = (new {{ tenant }})->forceFill(['name' => $data->name, 'slug' => $data->slug]);
+            $tenant->save();
+            // Without it, the user has no way in.
+            $tenant->users()->attach(Auth::user());
+        });
+
+        return null;
+    }
+
+    public function redirectUrl(Input $data): string
+    {
+        return $this->tenants->url({{ tenant }}::query()->where('slug', $data->slug)->sole());
+    }
+}

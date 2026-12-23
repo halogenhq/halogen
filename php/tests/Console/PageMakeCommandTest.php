@@ -14,10 +14,15 @@ use Halogen\Panels;
 use Halogen\Schema\Icon;
 use Halogen\Tests\Console\ScratchTestCase;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
+use Halogen\Tests\Fixtures\Newsroom\Editor;
+use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
 
+use function Pest\Laravel\actingAs;
 use function Pest\Laravel\assertAuthenticatedAs;
 use function Pest\Laravel\patchJson;
 use function Pest\Laravel\postJson;
@@ -122,4 +127,57 @@ it('writes the profile and the registration, which the panel serves', function (
     patchJson('/admin/profile', ['name' => 'Ada L.', 'email' => 'new@example.com'])->assertJsonValidationErrors('current_password');
     patchJson('/admin/profile', ['name' => 'Ada L.', 'email' => 'new@example.com', 'current_password' => 'correct horse battery'])->assertRedirect();
     expect($user->refresh()->only('name', 'email'))->toBe(['name' => 'Ada L.', 'email' => 'new@example.com']);
+});
+
+it('writes the pages that open a tenant and edit it, which nobody opens before their ability', function () {
+    ScratchTestCase::command('make:halogen-page', ['name' => 'RegisterStore', '--tenant-registration' => true])->expectsOutputToContain('no tenant: name its model with --model');
+    ScratchTestCase::command('make:halogen-page', ['name' => 'RegisterStore', '--tenant-registration' => true, '--model' => Publication::class])
+        ->expectsOutputToContain('Call tenantRegistration(RegisterStorePage::class)')
+        ->expectsOutputToContain('Define the ability [create-publication]')
+        ->assertSuccessful();
+    ScratchTestCase::command('make:halogen-page', ['name' => 'EditStore', '--tenant-profile' => true, '--model' => Publication::class])->expectsOutputToContain('Call tenantProfile(EditStorePage::class)')->assertSuccessful();
+    /** @var class-string<FormPage<*>> $opens */
+    $opens = ScratchTestCase::written('App\Admin\Pages\RegisterStorePage', FormPage::class);
+    /** @var class-string<FormPage<*>> $edits */
+    $edits = ScratchTestCase::written('App\Admin\Pages\EditStorePage', FormPage::class);
+    expect([app($opens)->slug(), app($opens)->ability(), app($edits)->slug(), app($edits)->ability()])->toBe(['new', 'create-publication', 'publication', 'update-publication']);
+
+    Gate::define('open-admin', fn (): bool => true);
+    Gate::define('create-publication', fn (): bool => true);
+    Gate::define('update-publication', fn (): bool => true);
+    config(['auth.providers.users.model' => Editor::class]);
+    Schema::create('publications', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+        $table->string('slug')->unique();
+        $table->timestamps();
+    });
+    Schema::create('publication_user', function (Blueprint $table): void {
+        $table->foreignId('publication_id');
+        $table->foreignId('user_id');
+    });
+    $editor = Editor::query()->forceCreate(['name' => 'Ada', 'email' => 'ada@example.com', 'password' => 'secret']);
+    app()->register(new class(app(), $opens, $edits) extends PanelProvider
+    {
+        /**
+         * @param  class-string<FormPage<*>>  $opens
+         * @param  class-string<FormPage<*>>  $edits
+         */
+        public function __construct(Application $app, private readonly string $opens, private readonly string $edits)
+        {
+            parent::__construct($app);
+        }
+
+        public function panel(): Panel
+        {
+            return Panel::make('admin')->renderer(PlainRenderer::class)->accessFor('open-admin')->tenant(Publication::class)->tenantRegistration($this->opens)->tenantProfile($this->edits);
+        }
+    });
+    ScratchTestCase::assertPanelBoots();
+
+    actingAs($editor);
+    patchJson('/admin/new', ['name' => 'The Anvil', 'slug' => 'login'])->assertJsonValidationErrors('slug');
+    patchJson('/admin/new', ['name' => 'The Anvil', 'slug' => 'anvil'])->assertRedirect('/admin/anvil');
+    patchJson('/admin/anvil/publication', ['name' => 'Anvil Weekly'])->assertRedirect();
+    expect($editor->publications()->sole()->only('name', 'slug'))->toBe(['name' => 'Anvil Weekly', 'slug' => 'anvil']);
 });
