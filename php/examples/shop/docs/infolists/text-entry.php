@@ -271,4 +271,9 @@ return [
             ->visibleFor('viewCost'),
         // #endregion infolists/text-entry/35
     ]),
+    'infolists/text-entry/translated' => Infolist::make([
+        // #region infolists/text-entry/translated
+        TextEntry::make($product->summary)->translatable(),
+        // #endregion infolists/text-entry/translated
+    ]),
 ];

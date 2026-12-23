@@ -559,13 +559,15 @@ By default, text sorts alphabetically, with upper and lower case together. To di
 
 ### Showing translated text
 
-Use :rust[`translatable`]:go[`Translatable`] to show a [translated field](../forms/translatable-fields.md) in the content language your team selects above the table:
+Use :rust[`translatable`]:go[`Translatable`]:php[`translatable`] to show a [translated field](../forms/translatable-fields.md) in the content language your team selects above the table:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/translated]{meta='preview="A Summary column with a Spanish translation and an English fallback marked en."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/translated]{meta='title="admin/columns.go"'}
 
-Configure the panel's content locales and a translation driver that handles the field. Halogen checks both when the panel registers. If the driver falls back to another language, the cell names that language.
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/translated]{meta='title="app/Admin/ProductResource.php"'}
+
+Configure the panel's content locales and a translation driver that handles the field. Halogen checks both :rust[when the panel registers]:go[when the panel registers]:php[in the panel's test]. If the driver falls back to another language, the cell names that language.
 
 If you enable sorting, Halogen sorts by the selected language. A search checks both the selected language and the fallback.
 

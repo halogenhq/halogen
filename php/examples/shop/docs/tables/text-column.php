@@ -246,4 +246,9 @@ return [
         TextColumn::make($product->images)->list()->limitList(2)->expandableLimitedList(),
         // #endregion tables/text-column/text-formatting-21
     ]),
+    'tables/text-column/translated' => Table::make([
+        // #region tables/text-column/translated
+        TextColumn::make($product->summary)->translatable(),
+        // #endregion tables/text-column/translated
+    ]),
 ];

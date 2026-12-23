@@ -13,6 +13,13 @@ return new class extends Migration
             $table->id();
             $table->string('name');
             $table->string('slug')->unique();
+            $table->string('logo')->nullable();
+            $table->timestamps();
+        });
+        Schema::create('subscriptions', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('store_id')->constrained();
+            $table->timestamp('ends_at');
             $table->timestamps();
         });
         Schema::create('store_user', function (Blueprint $table): void {

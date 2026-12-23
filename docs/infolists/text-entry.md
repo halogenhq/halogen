@@ -456,13 +456,15 @@ If the rich editor has [custom blocks](../forms/rich-editor.md#showing-blocks-on
 
 ## Showing translated text
 
-Use :rust[`translatable`]:go[`Translatable`] to show a [translated field](../forms/translatable-fields.md) in the content language your team selects on the page:
+Use :rust[`translatable`]:go[`Translatable`]:php[`translatable`] to show a [translated field](../forms/translatable-fields.md) in the content language your team selects on the page:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/translated]{meta='title="src/admin/resources/products.rs" preview="A product summary in Spanish."'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/translated]{meta='title="admin/products.go"'}
 
-Configure the panel's content languages and a translation driver that handles the field. Halogen checks both when the panel registers. If a translation is missing and the driver falls back to another language, the entry names that language.
+::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/translated]{meta='title="app/Admin/ProductResource.php"'}
+
+Configure the panel's content languages and a translation driver that handles the field. Halogen checks both :rust[when the panel registers]:go[when the panel registers]:php[in the panel's test]. If a translation is missing and the driver falls back to another language, the entry names that language.
 
 ## Reading related records
 

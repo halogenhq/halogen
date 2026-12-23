@@ -19,7 +19,9 @@ final class WarehousePanelProvider extends PanelProvider
             ->brandName('Warehouse')
             ->renderer(React::class)
             ->accessFor('open-warehouse')
-            ->resources([OrderResource::class, ProductResource::class]);
+            ->resources([OrderResource::class, ProductResource::class])
+            ->homeUrlUsing(fn (): string => OrderResource::indexUrl())
+            ->topNavigation();
     }
 }
 // #endregion panels/index/multiple-panels-1

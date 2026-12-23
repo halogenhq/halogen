@@ -330,6 +330,8 @@ If your panel speaks more than one language, users may choose theirs from this m
 
 ::include[../../go/examples/shop/docs/panels/navigation/user-menu/admin/languages.go#panels/navigation/user-menu-2]{meta='title="admin/languages.go"'}
 
+::include[../../php/examples/shop/docs/app/Languages/Snippets.php#panels/navigation/user-menu-2]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
 The [languages page](languages.md) explains how to translate the panel and save the choice.
 
 ### Changing the name and picture
