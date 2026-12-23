@@ -81,9 +81,9 @@ If the items have a few short fields, you may show each one as a row using the :
 
 ::include[../../go/examples/shop/docs/forms/repeater/guides/guides.go#forms/repeater/7]{meta='title="admin/guides.go"'}
 
-::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/7]{meta='title="app/Admin/GuideResource.php"'}
-
 ::include[../../php/examples/shop/docs/app/Items/Link.php#forms/repeater/7]{meta='title="app/Admin/Items/Link.php"'}
+
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/7]{meta='title="app/Admin/GuideResource.php"'}
 
 Pass one :rust[`TableColumn`]:go[`form.NewTableColumn`]:php[`TableColumn`] for each field, in the same order. If you group fields in a [layout](layout.md), the group takes one column. The panel doesn't start if the numbers differ.
 
@@ -111,9 +111,9 @@ If an item has a single field, you may leave out the card using :rust[`simple`]:
 
 ::include[../../go/examples/shop/docs/forms/repeater/guides/guides.go#forms/repeater/9]{meta='title="admin/guides.go"'}
 
-::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/9]{meta='title="app/Admin/GuideResource.php"'}
-
 ::include[../../php/examples/shop/docs/app/Items/Tip.php#forms/repeater/9]{meta='title="app/Admin/Items/Tip.php"'}
+
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/9]{meta='title="app/Admin/GuideResource.php"'}
 
 The column still holds a list of objects, here with a `text` in each.
 
