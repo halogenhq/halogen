@@ -6,6 +6,7 @@ namespace Halogen\Files;
 
 use Closure;
 use Halogen\Action\BoundAction;
+use Halogen\Events\FilesNotDeleted;
 use Halogen\Form\Field;
 use Halogen\Form\FieldAt;
 use Halogen\Form\FileUpload;
@@ -14,6 +15,7 @@ use Halogen\Form\ItemForm;
 use Halogen\Form\ListField;
 use Halogen\Http\Catalog;
 use Halogen\Http\RelatedItems;
+use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
@@ -21,6 +23,7 @@ use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Contracts\Validation\Factory;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use SensitiveParameter;
@@ -34,7 +37,7 @@ use Throwable;
  */
 final readonly class FileSaves
 {
-    public function __construct(private Uploads $uploads, private PanelResources $resources, private RelatedItems $related, private Factory $validator) {}
+    public function __construct(private Uploads $uploads, private PanelResources $resources, private RelatedItems $related, private Factory $validator, private PanelDefinition $panel) {}
 
     /**
      * What is wrong with a value that the browser sent. It may name a file that the record holds in this field, and else
@@ -237,11 +240,16 @@ final readonly class FileSaves
         // A relation manager's form may leave out the fields that hold the record's files.
         $fields = ($resource instanceof ManagedResource ? $resource->related : $resource)->resolveForm()->fields;
         $held = $this->held($fields, $record);
-        $record->getConnection()->afterCommit(function () use ($fields, $held): void {
+        $record->getConnection()->afterCommit(function () use ($resource, $record, $fields, $held): void {
+            $left = [];
             foreach (FormTree::declared($fields) as $place => $field) {
                 if ($field instanceof HoldsFiles && ! $field->keepsFilesOfDeletedRecord) {
-                    $this->forget($field, $held[$place] ?? []);
+                    $left[$place] = $this->forget($field, $held[$place] ?? []);
                 }
+            }
+            $left = array_filter($left);
+            if ($left !== []) {
+                event(new FilesNotDeleted($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), $left));
             }
         });
     }
@@ -250,15 +258,20 @@ final readonly class FileSaves
      * Deletes the files that the field stored and that no record holds any more. One in the trash still holds its own.
      *
      * @param  array<string>  $paths
+     * @return list<string> Those that the disk kept, or that a look-up failed for.
      */
-    private function forget(HoldsFiles $field, array $paths): void
+    private function forget(HoldsFiles $field, array $paths): array
     {
+        $left = [];
         foreach ($paths as $path) {
-            if (FileName::isStored($field->directoryOfFiles(), $path)) {
-                // A look-up that fails keeps the file.
-                rescue(fn () => $this->isHeld($field->storage(), FileName::token($field->directoryOfFiles(), $path)) || $field->storage()->disk()->delete($path));
+            // A look-up that fails keeps the file.
+            if (FileName::isStored($field->directoryOfFiles(), $path)
+                && ! rescue(fn (): bool => $this->isHeld($field->storage(), FileName::token($field->directoryOfFiles(), $path)) || $field->storage()->disk()->delete($path), false)) {
+                $left[] = $path;
             }
         }
+
+        return $left;
     }
 
     // Any record of the panel's, another tenant's too, since a host may copy a path from one to another.

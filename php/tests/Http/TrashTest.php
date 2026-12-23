@@ -5,28 +5,34 @@ declare(strict_types=1);
 use Halogen\Action\DeleteAction;
 use Halogen\Action\RestoreAction;
 use Halogen\Eloquent\Columns;
+use Halogen\Events\FilesNotDeleted;
 use Halogen\Events\RecordDeleted;
 use Halogen\Events\RecordUpdated;
 use Halogen\Table\Table;
 use Halogen\Table\TrashedFilter;
 use Halogen\Tests\AcademyTestCase;
 use Halogen\Tests\Fixtures\Academy\Course;
+use Halogen\Tests\Fixtures\Academy\CourseResource;
 use Halogen\Tests\Fixtures\Academy\Lesson;
+use Halogen\Tests\Fixtures\Academy\Open;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Halogen\Tests\Fixtures\Newsroom\TagResource;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\AssertionFailedError;
 use Symfony\Component\HttpFoundation\Response;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\delete;
 use function Pest\Laravel\from;
 use function Pest\Laravel\get;
+use function Pest\Laravel\post;
 use function Pest\Laravel\travel;
 
 uses(AcademyTestCase::class);
@@ -315,4 +321,40 @@ it('refuses the trash of a model that has none', function () {
     };
 
     expect(substr_count(faults([$tags]), 'keeps no deleted record. Use SoftDeletes on the model.'))->toBe(2);
+});
+
+it('tells of the files that a delete for good left on their disk', function () {
+    Event::fake([FilesNotDeleted::class]);
+    $course = trashed(academy('chief'));
+    $cover = 'covers/'.str_repeat('a', 40).'.png';
+    $course->forceFill(['cover' => $cover])->save();
+    $disk = Storage::disk('local');
+    $disk->put($cover, 'a');
+    Storage::set('local', new class($disk->getDriver(), $disk->getAdapter(), $disk->getConfig()) extends FilesystemAdapter
+    {
+        /** @param string|list<string> $paths */
+        public function delete($paths): bool
+        {
+            return false;
+        }
+    });
+
+    teach("courses/{$course->id}/actions/force-delete");
+
+    expect(Course::withTrashed()->count())->toBe(0);
+    Event::assertDispatchedOnce(FilesNotDeleted::class);
+    Event::assertDispatched(fn (FilesNotDeleted $event): bool => $event->resource === CourseResource::class && $event->record->is($course) && $event->actor === auth()->id() && $event->files === ['cover' => [$cover]]);
+});
+
+it('gives a test the buttons of a toast', function () {
+    /** @var AcademyTestCase $this */
+    $course = course($forge = academy());
+    $courses = $this->panel('academy', tenant: $forge)->resource(CourseResource::class);
+
+    $run = $courses->callAction(Open::class, $course)->assertNoToastAction('restore');
+    expect($course->refresh()->stage)->toBe('open')->and(fn () => $run->toastActionUrl('restore'))->toThrow(AssertionFailedError::class, 'No toast offers [restore] among ["undo"].');
+    post($run->undoUrl())->assertRedirect();
+    expect($course->refresh()->stage)->toBe('draft');
+    post($courses->callAction(DeleteAction::class, $course)->toastActionUrl('restore'))->assertRedirect();
+    expect($course->refresh()->trashed())->toBeFalse();
 });
