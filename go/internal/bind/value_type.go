@@ -40,6 +40,17 @@ func IsList(t reflect.Type) bool {
 	return kind == reflect.Slice || kind == reflect.Array
 }
 
+// IsNames reports whether a column of type t holds the names of a list of
+// files by their paths.
+func IsNames(t reflect.Type) bool {
+	t = ValueType(t)
+	if inner, ok := JSONValue(t); ok {
+		t = inner
+	}
+
+	return t.Kind() == reflect.Map && t.Key().Kind() == reflect.String && t.Elem().Kind() == reflect.String
+}
+
 // IsCode reports whether a column of type t holds codes of a standard, such
 // as a country's: text or a list of it.
 func IsCode(t reflect.Type) bool {

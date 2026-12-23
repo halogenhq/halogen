@@ -287,11 +287,11 @@ async fn the_view_page_shows_the_speakers_as_a_running_order(app: Application) -
         .await
         .assert_halogen();
     view.component("Halogen/Resources/View")
-        .equals("resource.infolist.components.13.component", "RepeatableEntry")
-        .equals("resource.infolist.components.13.name", "speakers")
-        .equals("resource.infolist.components.13.table.0.label", "Speaker")
-        .equals("resource.infolist.components.13.table.3.hiddenHeaderLabel", true)
-        .equals("resource.infolist.components.13.children.3.iconOnly", true)
+        .equals("resource.infolist.components.14.component", "RepeatableEntry")
+        .equals("resource.infolist.components.14.name", "speakers")
+        .equals("resource.infolist.components.14.table.0.label", "Speaker")
+        .equals("resource.infolist.components.14.table.3.hiddenHeaderLabel", true)
+        .equals("resource.infolist.components.14.children.3.iconOnly", true)
         .equals("record.speakers.0.values.name", "Linh")
         .equals("record.speakers.0.values.keynote", true)
         .equals("record.speakers.1.values.name", "Grace")

@@ -45,6 +45,9 @@ func (d *Definition[M, I]) bindContent(action *bind.Action) error {
 		if entry.Lazy != "" {
 			return fmt.Errorf("the %s action's modal shows its content at once, so its %s entry is in no lazy section: remove the section's Lazy", name, entry.Name)
 		}
+		if entry.OpensFiles {
+			return fmt.Errorf("the %s action's modal opens the files of its %s entry: open them on the View page", name, entry.Name)
+		}
 		if len(entry.Relations) > 0 {
 			return fmt.Errorf("the %s action's content shows the record alone, but its %s entry reads the %s relationship: show a column of the record", name, entry.Name, entry.Relations[0].Name)
 		}

@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Tests\Fixtures\Newsroom;
+
+use Halogen\Eloquent\Column;
+use Halogen\Eloquent\Columns;
+use Halogen\Eloquent\Relation;
+use Halogen\Form\Form;
+use Halogen\Form\TextInput;
+use Halogen\Resource;
+use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
+
+/** @extends \Halogen\Resource<Issue> */
+class IssueResource extends Resource
+{
+    protected string $model = Issue::class;
+
+    public function tenantOwnershipRelationship(Columns $issue): Relation
+    {
+        return $issue->publication;
+    }
+
+    public function recordTitle(Columns $issue): Column
+    {
+        return $issue->title;
+    }
+
+    public function version(Columns $issue): Column
+    {
+        return $issue->revision;
+    }
+
+    public function form(Columns $issue): Form
+    {
+        return Form::make([
+            TextInput::make($issue->title)->required()->maxLength(120),
+        ]);
+    }
+
+    public function table(Columns $issue): Table
+    {
+        return Table::make([TextColumn::make($issue->title)]);
+    }
+}

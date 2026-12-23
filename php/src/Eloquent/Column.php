@@ -29,6 +29,12 @@ final readonly class Column
         return $this->name;
     }
 
+    /** @internal The model that has the column. */
+    public function holder(): Model
+    {
+        return new $this->model;
+    }
+
     /**
      * A misspelt relation reads as a column, so this keeps the name for the boot check to report. Analysis refuses it.
      *

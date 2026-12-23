@@ -1,9 +1,10 @@
 ---
 title: Image Entry
-description: Show a record's photos from a disk or a URL, and choose how to size, crop and stack them.
+description: Show a record's photos from a disk or a URL, size, crop and stack them, and open them over the page.
 type: reference
 related:
   - infolists/entries
+  - infolists/file-entry
   - tables/image-column
   - forms/file-upload
 filament: ImageEntry
@@ -134,6 +135,20 @@ By default, photos stay on one line. If you want to see each of them in full, us
 
 ::include[../../go/examples/shop/docs/infolists/icon-entry/admin/image_entry.go#infolists/image-entry/wrap]{meta='title="admin/products.go"'}
 
+## Opening the photos
+
+You may let your team open a photo in full size over the page using :rust[`openable`]:go[`Openable`]:
+
+::include[../../rust/examples/shop/docs/infolists/src/icon_entry/image_entry.rs#infolists/image-entry/openable]{meta='title="src/admin/resources/products.rs" preview="A photo of headphones open in a viewer over the page, with buttons to zoom, download it and go to the next of three photos."'}
+
+::include[../../go/examples/shop/docs/infolists/icon-entry/admin/image_entry.go#infolists/image-entry/openable]{meta='title="admin/products.go"'}
+
+In the viewer, they may zoom in, download the photo and walk through the others with the arrow keys. A stack of photos opens at the first one. If the entry has a limit, the viewer also shows the photos that the entry only counts. The [file entry](file-entry.md#opening-a-file) opens its files in the same viewer.
+
+The server reads the first bytes of each photo, and only a PNG, JPEG, GIF, WebP or AVIF image opens. An SVG shows in the entry as usual, but doesn't open.
+
+This method needs a disk or a visibility, and works on the View page. The panel won't start if you use it in a table row's infolist or an action's modal, or on an entry that is also a link.
+
 ## Available methods
 
 An image entry also has the [methods that entries share](entries.md).
@@ -150,3 +165,4 @@ An image entry also has the [methods that entries share](entries.md).
 | Stack | `stacked`, `overlap`, `ring` | `Stacked`, `Overlap`, `Ring` | Overlap the photos and set the space around each. |
 | Limit | `limit` | `Limit` | Show the first photos and count the others. |
 | Wrapping | `wrap` | `Wrap` | Let the photos continue on another line. |
+| Viewer | `openable` | `Openable` | Open a photo over the page. |

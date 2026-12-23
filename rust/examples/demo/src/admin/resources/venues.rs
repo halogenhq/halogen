@@ -149,6 +149,7 @@ impl halogen::ResourceHooks for VenueResource {
             ImageEntry::new(Venue::photos)
                 .alt("Photo of the venue")
                 .disk("public")
+                .openable()
                 .stacked()
                 .limit(4)
                 .size(96)
@@ -189,8 +190,10 @@ impl halogen::ResourceHooks for VenueResource {
     fn table(table: Table<Venue>) -> Table<Venue> {
         table
             .columns_layout((
+                // An organiser looks around the rooms of several venues without leaving the list.
                 ImageColumn::new(Venue::photos)
-                    .decorative()
+                    .alt("Photo of the venue")
+                    .openable()
                     .disk("public")
                     .visibility(FileVisibility::Public)
                     .stacked()

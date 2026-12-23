@@ -12,7 +12,7 @@ pub fn parse_key<K: DeserializeOwned>(key: &str) -> laravel::Result<K> {
 }
 
 // RFC 3986's unreserved characters.
-const UNRESERVED: &AsciiSet = &NON_ALPHANUMERIC.remove(b'-').remove(b'.').remove(b'_').remove(b'~');
+pub(crate) const UNRESERVED: &AsciiSet = &NON_ALPHANUMERIC.remove(b'-').remove(b'.').remove(b'_').remove(b'~');
 
 // A key such as `a/b?c` stays one segment rather than adding a path, a query or a fragment.
 pub(crate) fn key_segment(key: &str) -> String {

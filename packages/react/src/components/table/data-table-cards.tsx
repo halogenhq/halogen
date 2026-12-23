@@ -19,7 +19,9 @@ import {
     SelectRowCheckbox,
     type RowState,
 } from '@/components/table/data-table-cells';
+import { imagesOf, openLabel, OPENS_IMAGE } from '@/components/columns/image-column';
 import { isBlank } from '@/components/columns/placeholder';
+import { useFileViewer } from '@/components/files/use-file-viewer';
 import { disclosureToggle } from '@/components/fields/control-state';
 import { GridLayout } from '@/components/fields/grid';
 import { Button } from '@/components/patterns/button';
@@ -208,29 +210,42 @@ function cardImage(columns: Column[], linkColumn: string | undefined) {
 // The card's image keeps its box whether its record has one, it loads or it fails, so that the lines of every card
 // start at one place, with no broken image's glyph.
 function CardImage({ column, value }: { column: ImageColumn; value: unknown }) {
+    const t = useTranslator();
     const [failed, setFailed] = useState<string | null>(null);
-    const url =
-        (Array.isArray(value) ? value : [value]).find(
-            (each): each is string => typeof each === 'string' && each !== '',
-        ) ??
-        column.defaultUrl ??
-        null;
+    const images = imagesOf(value);
+    const file = images[0]?.file;
+    const url = images[0]?.url ?? column.defaultUrl ?? null;
+    const files = images.flatMap((image) => image.file ?? []);
+    const { opener, viewer } = useFileViewer(files);
+    const alt = column.decorative ? '' : (column.alt ?? '');
     const height = column.size ?? 40;
+    const picture = (text: string) => (
+        <img
+            src={url ?? undefined}
+            alt={text}
+            loading="lazy"
+            onError={() => setFailed(url)}
+            className="size-full object-cover"
+        />
+    );
     return (
         <span
             data-column={column.name}
             className={cn('flex shrink-0 overflow-hidden bg-muted', column.circular ? 'rounded-full' : 'rounded-md')}
             style={{ width: column.imageWidth ?? height, height }}
         >
-            {url && url !== failed && (
-                <img
-                    src={url}
-                    alt={column.decorative ? '' : (column.alt ?? '')}
-                    loading="lazy"
-                    onError={() => setFailed(url)}
-                    className="size-full object-cover"
-                />
+            {url && url !== failed && file && (
+                <button
+                    type="button"
+                    aria-label={openLabel(t, alt || file.name, 0, files.length)}
+                    className={cn(OPENS_IMAGE, 'size-full focus-visible:ring-inset')}
+                    {...opener(0)}
+                >
+                    {picture('')}
+                </button>
             )}
+            {url && url !== failed && !file && picture(alt)}
+            {viewer}
         </span>
     );
 }

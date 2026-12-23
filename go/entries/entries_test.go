@@ -781,6 +781,29 @@ func TestALayoutShownByTheRecordHidesItsEntriesOnTheOthers(t *testing.T) {
 	wantProblem(t, err, "checks its images' files, which it reads from no disk")
 }
 
+func TestAnEntryThatOpensFilesRefusesWhatItCantDo(t *testing.T) {
+	for problem, build := range map[string]func(p *post) *entries.Infolist{
+		"lists files that it reads from no disk: call Disk": func(p *post) *entries.Infolist {
+			return entries.New(entries.NewFileEntry(&p.Cover))
+		},
+		"the cover entry opens its files and links to a URL": func(p *post) *entries.Infolist {
+			return entries.New(entries.NewFileEntry(&p.Cover).Disk("public").URLFunc(func(*post) string { return "/posts" }))
+		},
+		"FileNames reads the pinned column": func(p *post) *entries.Infolist {
+			return entries.New(entries.NewFileEntry(&p.Cover).Disk("public").FileNames(&p.Pinned))
+		},
+		"opens its images' files, which it reads from no disk": func(p *post) *entries.Infolist {
+			return entries.New(entries.NewImageEntry(&p.Cover).Decorative().Openable())
+		},
+	} {
+		_, err := infolist(t, build)
+		wantProblem(t, err, problem)
+	}
+	probe, p := bind.NewProbe[post]()
+	_, err := form.New(entries.NewFileEntry(&p.Cover).Disk("public")).BindForm(probe)
+	wantProblem(t, err, "the cover entry shows files on the View page: put it in the resource's Infolist")
+}
+
 func TestACustomEntrysPropsReadACatalogsLabelsInEachRequest(t *testing.T) {
 	catalog := langtest.Words{"Tags": "Thẻ", ":count tags": ":count thẻ"}
 	shown := bound(t, func(p *post) *entries.Infolist {

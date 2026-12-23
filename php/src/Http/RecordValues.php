@@ -1,0 +1,151 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Http;
+
+use DateTimeInterface;
+use Halogen\Eloquent\ModelCast;
+use Halogen\Eloquent\RelatedColumn;
+use Halogen\Form\Field;
+use Halogen\Resource;
+use Halogen\Schema\Absent;
+use Halogen\Schema\ResourceRecord;
+use Halogen\Support\RecordKey;
+use Halogen\Table\Column;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Date;
+
+/**
+ * The values of a record that the browser gets: those of the fields or the columns that its page declares, and no other.
+ * An attribute that the model hides, such as a password, stays out even where a field names it.
+ *
+ * @internal
+ */
+final readonly class RecordValues
+{
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<Column>  $columns
+     */
+    public function row(Resource $resource, Model $record, array $columns): ResourceRecord
+    {
+        $values = $this->attributes($record, array_map(
+            fn (Column $column): string => $column->column->name(),
+            array_values(array_filter($columns, fn (Column $column): bool => ! $column->column instanceof RelatedColumn)),
+        ));
+        foreach ($columns as $column) {
+            if ($column->column instanceof RelatedColumn) {
+                $values[$column->name()] = $this->related($record, $column->column);
+            }
+        }
+
+        return $this->record($resource, $record, $values);
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<Field>  $fields
+     */
+    public function form(Resource $resource, Model $record, array $fields): ResourceRecord
+    {
+        $values = $resource->mutateBeforeFill($record, $this->attributes($record, $this->names($fields)));
+
+        return $this->record($resource, $record, [...$this->hydrate($fields, $values), 'version' => RecordVersion::of($resource, $record)]);
+    }
+
+    /**
+     * @param  list<Field>  $fields
+     * @return array<string, mixed>
+     */
+    public function fields(Model $record, array $fields): array
+    {
+        return $this->hydrate($fields, $this->attributes($record, $this->names($fields)));
+    }
+
+    /**
+     * @param  list<string>  $names
+     * @return array<string, mixed>
+     */
+    public function attributes(Model $record, array $names): array
+    {
+        $shown = (clone $record)->setVisible($names)->setAppends([])->unsetRelations();
+
+        /** @var array<string, mixed> $attributes */
+        $attributes = $names === [] ? [] : $shown->attributesToArray();
+
+        // Laravel writes a date in UTC, where the application's midnight may be the day before, or in the cast's own format.
+        foreach ($attributes as $name => $value) {
+            $cast = ModelCast::of($record, $name);
+            $date = $value === null || $cast === null || ! ModelCast::isDate($cast) ? null : $record->getAttribute($name);
+            if ($date instanceof DateTimeInterface) {
+                $attributes[$name] = ModelCast::isDay($cast) ? $date->format('Y-m-d') : Date::instance($date)->toJSON();
+            }
+        }
+
+        return array_map(fn (mixed $value): mixed => is_int($value) ? RecordKey::of($value) : $value, $attributes);
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    public function title(Resource $resource, Model $record): ?string
+    {
+        $name = $resource->resolveRecordTitle()?->name();
+        $title = $name === null ? null : ($this->attributes($record, [$name])[$name] ?? null);
+
+        return is_scalar($title) && $title !== '' ? (string) $title : null;
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<string, mixed>  $values
+     */
+    private function record(Resource $resource, Model $record, array $values): ResourceRecord
+    {
+        $attributes = [$record->getKeyName() => RecordKey::of($record->getKey()), $record->getRouteKeyName() => RecordKey::of($record->getRouteKey()), ...$values];
+        $isShown = array_key_exists((string) $resource->resolveRecordTitle()?->name(), $attributes);
+
+        return new ResourceRecord($attributes, title: $isShown ? Absent::Property : $this->title($resource, $record) ?? Absent::Property);
+    }
+
+    /**
+     * @param  list<Field>  $fields
+     * @return list<string>
+     */
+    private function names(array $fields): array
+    {
+        return array_map(fn (Field $field): string => $field->name(), $fields);
+    }
+
+    /**
+     * What the browser may have of the values, where a hook may have added one for a field that the user doesn't see.
+     *
+     * @param  list<Field>  $fields
+     * @param  array<string, mixed>  $values
+     * @return array<string, mixed>
+     */
+    private function hydrate(array $fields, array $values): array
+    {
+        $hydrated = [];
+        foreach ($fields as $field) {
+            if (! $field->isWriteOnly() && array_key_exists($field->name(), $values)) {
+                $hydrated[$field->name()] = $field->hydrate($values[$field->name()]);
+            }
+        }
+
+        return $hydrated;
+    }
+
+    /** @param RelatedColumn<*, mixed> $column */
+    private function related(Model $record, RelatedColumn $column): mixed
+    {
+        $related = $record->getAttribute($column->relation());
+        $value = fn (Model $one): mixed => $this->attributes($one, [$column->name()])[$column->name()] ?? null;
+
+        return match (true) {
+            $related instanceof Model => $value($related),
+            $related instanceof Collection => $related->map($value)->all(),
+            default => null,
+        };
+    }
+}

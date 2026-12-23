@@ -542,6 +542,15 @@ func withLabels(props func(ctx context.Context) (map[string]any, error), shown [
 	}
 }
 
+// One press can't both open a file and follow a link.
+func (e *entry[C]) linkProblem(name string) error {
+	if e.url == nil {
+		return nil
+	}
+
+	return fmt.Errorf("the %s entry opens its files and links to a URL: remove its URLFunc", name)
+}
+
 func (e *entry[C]) finish(probe *bind.Probe, b bound, component schema.BuiltinComponent, err error) (schema.Component, func(ctx context.Context) (map[string]any, error), error) {
 	converted, convertErr := schema.ComponentOf(component)
 	if err = errors.Join(err, convertErr); err != nil {

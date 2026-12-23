@@ -12,6 +12,7 @@ import { usePage } from '@inertiajs/react';
 import { LockIcon } from 'lucide-react';
 import { useMemo, useRef } from 'react';
 import { chunks as controls } from '@/components/form/form-chunks';
+import { FileProps, FORM_FILES } from '@/components/files/file-refresh';
 import { FormActionsBar, FormStatus } from '@/components/form/form-actions-bar';
 import { FormRenderer, sectionHeadings } from '@/components/form/form-renderer';
 import { TableOfContents } from '@/components/layouts/table-of-contents';
@@ -55,6 +56,7 @@ export default function Show({
     record,
     fileUrls,
     downloadUrls,
+    fileDetails,
     entryUrls,
     optionLabels,
     formActions,
@@ -106,16 +108,18 @@ export default function Show({
     // A profile's form shares the page with the panel's own, so each is a card that holds its button.
     const hasFormCard = isProfile && !!endpoint && !hasWizard(components);
     const fields = (
-        <FormRenderer
-            store={store}
-            resourceUrl={url}
-            entryUrls={entryUrls}
-            optionLabels={optionLabels ?? undefined}
-            columns={page.form.columns}
-            files={{ target: { page: page.slug }, urls: fileUrls, downloadUrls }}
-            tableOfContents={page.form.tableOfContents && !isProfile}
-            fillsPage
-        />
+        <FileProps value={FORM_FILES}>
+            <FormRenderer
+                store={store}
+                resourceUrl={url}
+                entryUrls={entryUrls}
+                optionLabels={optionLabels ?? undefined}
+                columns={page.form.columns}
+                files={{ target: { page: page.slug }, urls: fileUrls, downloadUrls, details: fileDetails }}
+                tableOfContents={page.form.tableOfContents && !isProfile}
+                fillsPage
+            />
+        </FileProps>
     );
     const form = components.length > 0 && (
         <form

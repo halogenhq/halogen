@@ -8,6 +8,7 @@
 use app::{admin, models};
 
 pub mod entry_basics;
+pub mod file_entry;
 pub mod icon_entry;
 pub mod index;
 pub mod repeatable_entry;

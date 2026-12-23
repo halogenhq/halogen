@@ -48,6 +48,6 @@ final class ReactPanelProvider extends PanelProvider
 {
     public function panel(): Panel
     {
-        return Panel::make('admin')->renderer(React::class);
+        return Panel::make('admin')->renderer(React::class)->accessFor('open-admin');
     }
 }

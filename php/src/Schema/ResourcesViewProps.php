@@ -15,6 +15,7 @@ final readonly class ResourcesViewProps extends WireObject
      * @param  Map<RecordActionState>  $actionStates
      * @param  Map<Map<string>>|null|Absent  $downloadUrls
      * @param  Map<string>  $entryUrls
+     * @param  Map<Map<FileDetails>>|Absent  $fileDetails
      * @param  Map<Map<string>>|null|Absent  $fileUrls
      * @param  list<Widget>  $footerWidgets
      * @param  list<ActionItem>  $headerActions
@@ -44,6 +45,7 @@ final readonly class ResourcesViewProps extends WireObject
         public AiAccessState|Absent|null $aiAccess = Absent::Property,
         public Discussion|Absent|null $discussion = Absent::Property,
         public Map|Absent|null $downloadUrls = Absent::Property,
+        public Map|Absent $fileDetails = Absent::Property,
         public Map|Absent|null $fileUrls = Absent::Property,
         public bool|Absent $hasActivity = Absent::Property,
         public PageHeading|Absent $heading = Absent::Property,

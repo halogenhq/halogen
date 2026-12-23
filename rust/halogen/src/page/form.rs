@@ -5,9 +5,9 @@ use laravel::auth::Access;
 use serde_json::{Map, Value};
 
 use crate::action::Input;
-use crate::form::{FieldAccess, FormSpec, Operation, download_urls, file_urls, item_form_fields};
+use crate::form::{FieldAccess, FormSpec, Operation, download_urls, file_details, file_urls, item_form_fields};
 use crate::resource::{ErasedRecord, RecordOptions};
-use crate::schema::props::FileUrls;
+use crate::schema::props::{FileDetailsByPath, FileUrls};
 
 // A page's data has no table, and only a resource's form serves its selects' modals.
 pub(super) fn field_problems(name: &str, form: &FormSpec) -> Vec<String> {
@@ -52,6 +52,7 @@ pub(crate) struct MountedRecord {
     pub(crate) record: Map<String, Value>,
     pub(crate) file_urls: FileUrls,
     pub(crate) download_urls: FileUrls,
+    pub(crate) file_details: Option<FileDetailsByPath>,
     pub(crate) entry_urls: BTreeMap<String, String>,
 }
 
@@ -88,6 +89,7 @@ pub(crate) async fn mounted_record<D: Input + Sync>(
     Ok(MountedRecord {
         file_urls: file_urls(form.fields(), &shown, true).await?,
         download_urls: download_urls(form.fields(), &shown, true).await?,
+        file_details: file_details(form.fields(), &shown, true).await?,
         record,
         entry_urls: entries.urls,
     })

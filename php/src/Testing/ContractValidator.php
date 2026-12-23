@@ -1,0 +1,113 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Testing;
+
+use LogicException;
+use Opis\JsonSchema\CompliantValidator;
+use Opis\JsonSchema\Errors\ErrorFormatter;
+use stdClass;
+
+/**
+ * What `contract/v1` has against what the panel sends.
+ *
+ * @internal
+ */
+final class ContractValidator
+{
+    private const string BASE = 'https://halogen.test/';
+
+    // Laravel's adapter sends them on every page, and the contract describes what is Halogen's.
+    private const array FRAMEWORK_PROPS = ['errors', 'head'];
+
+    private static ?CompliantValidator $validator = null;
+
+    /** @return list<string> */
+    public static function page(HalogenPage $page, bool $isPartial = false): array
+    {
+        $props = clone $page->props;
+        foreach (self::FRAMEWORK_PROPS as $name) {
+            unset($props->{$name});
+        }
+        $definition = str_replace(['Halogen/', '/'], '', $page->component).'Props';
+        $problems = $isPartial
+            ? self::partial($definition, $props)
+            : self::problems("pages.schema.json#/\$defs/{$definition}", $props, 'props');
+
+        return [...$problems, ...self::problems('flash.schema.json#/$defs/Flash', $page->flash, 'flash')];
+    }
+
+    /** @return list<string> */
+    public static function problems(string $definition, mixed $value, string $name): array
+    {
+        $error = self::validator()->uriValidation($value, self::BASE.$definition);
+        if ($error === null) {
+            return [];
+        }
+        $problems = [];
+        /** @var array<string, list<string>> $found */
+        $found = (new ErrorFormatter)->format($error);
+        foreach ($found as $at => $messages) {
+            $problems[] = "the contract refuses {$name}{$at}: ".implode(' ', $messages);
+        }
+
+        return $problems;
+    }
+
+    /**
+     * A partial reload holds the props that it asked for, each as the whole page would.
+     *
+     * @return list<string>
+     */
+    private static function partial(string $definition, stdClass $props): array
+    {
+        $known = self::properties('pages.schema.json', "/\$defs/{$definition}");
+        $problems = [];
+        foreach ((array) $props as $name => $value) {
+            if (isset($known[$name])) {
+                $problems = [...$problems, ...self::problems($known[$name], $value, "props.{$name}")];
+            }
+        }
+
+        return $problems;
+    }
+
+    /** @return array<string, string> Where each property of an object is, through what it is composed of. */
+    private static function properties(string $file, string $pointer): array
+    {
+        $node = data_get(json_decode((string) file_get_contents(self::directory()."/{$file}")), explode('/', ltrim($pointer, '/')));
+        $found = [];
+        foreach (array_keys((array) data_get($node, 'properties', [])) as $name) {
+            $found[(string) $name] = "{$file}#{$pointer}/properties/{$name}";
+        }
+        $ref = data_get($node, '$ref');
+        if (is_string($ref)) {
+            [$other, $at] = explode('#', $ref) + [1 => ''];
+            $found += self::properties($other === '' ? $file : basename($other), $at);
+        }
+        foreach (array_keys((array) data_get($node, 'allOf', [])) as $at) {
+            $found += self::properties($file, "{$pointer}/allOf/{$at}");
+        }
+
+        return $found;
+    }
+
+    private static function validator(): CompliantValidator
+    {
+        if (! class_exists(CompliantValidator::class)) {
+            throw new LogicException('Halogen checks each page against its contract with opis/json-schema: run `composer require --dev opis/json-schema`.');
+        }
+        if (self::$validator === null) {
+            self::$validator = new CompliantValidator;
+            self::$validator->resolver()?->registerPrefix(self::BASE, self::directory());
+        }
+
+        return self::$validator;
+    }
+
+    private static function directory(): string
+    {
+        return dirname(__DIR__, 2).'/resources/contract/v1';
+    }
+}

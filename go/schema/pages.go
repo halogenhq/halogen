@@ -761,6 +761,9 @@ type PagesShowProps struct {
 	DownloadURLs FileURLs `json:"downloadUrls"`
 	// EntryURLs is the URLs that the entries link to, by name.
 	EntryURLs map[string]string `json:"entryUrls"`
+	// FileDetails is the files of the form's `openable` file fields, which open over the page.
+	// Absent when none is `openable`.
+	FileDetails FileDetailsByPath `json:"fileDetails,omitzero"`
 	// FileURLs is the URLs of the files that the mounted data's file fields hold.
 	FileURLs FileURLs `json:"fileUrls"`
 	// FooterWidgets is the widgets below the page's content that the user may see.
@@ -875,6 +878,9 @@ type RecordView struct {
 	DownloadURLs FileURLs `json:"downloadUrls,omitzero"`
 	// EntryURLs is the URLs that the record's entries link to, by name.
 	EntryURLs map[string]string `json:"entryUrls"`
+	// FileDetails is the files of the form's `openable` file fields, which open over the page.
+	// Absent when none is `openable`.
+	FileDetails FileDetailsByPath `json:"fileDetails,omitzero"`
 	// FileURLs is the URLs of the files that the form's file fields hold, which only the form needs.
 	FileURLs FileURLs `json:"fileUrls,omitzero"`
 	// LazyEntries is the states of the entries of the infolist's lazy sections, by section key.
@@ -938,6 +944,9 @@ type ResourcesEditProps struct {
 	DownloadURLs FileURLs `json:"downloadUrls"`
 	// EntryURLs is the URLs that the record's entries link to, by name.
 	EntryURLs map[string]string `json:"entryUrls"`
+	// FileDetails is the files of the form's `openable` file fields, which open over the page.
+	// Absent when none is `openable`.
+	FileDetails FileDetailsByPath `json:"fileDetails,omitzero"`
 	// FileURLs is the URLs of the files that the record's file fields hold.
 	FileURLs FileURLs `json:"fileUrls"`
 	// FooterWidgets is the widgets below the form that the user may see.
@@ -1135,6 +1144,9 @@ type ResourcesViewProps struct {
 	DownloadURLs Nullable[FileURLs] `json:"downloadUrls,omitzero"`
 	// EntryURLs is the URLs that the record's entries link to, by name.
 	EntryURLs map[string]string `json:"entryUrls"`
+	// FileDetails is the files of the form's `openable` file fields, which open over the page.
+	// Absent when none is `openable`.
+	FileDetails FileDetailsByPath `json:"fileDetails,omitzero"`
 	// FileURLs is the URLs of the files that the form's file fields hold, which only the form needs.
 	FileURLs Nullable[FileURLs] `json:"fileUrls,omitzero"`
 	// FooterWidgets is the widgets below the record that the user may see.

@@ -1,0 +1,46 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Http;
+
+use Halogen\Eloquent\Conditions;
+use Halogen\Resource;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+
+/** @internal */
+final class RecordQuery
+{
+    /**
+     * The record of a URL, if the user reaches it.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return Builder<Model>
+     */
+    public static function ofRoute(Resource $resource, string $key): Builder
+    {
+        $query = $resource->scopedQuery();
+        $model = $query->getModel();
+
+        /** @var Builder<Model> */
+        return Conditions::takesKey($model, $model->getRouteKeyName(), $key)
+            ? $model->resolveRouteBindingQuery($query, $key)
+            : $query->whereRaw('1 = 0');
+    }
+
+    /**
+     * Finds nothing by text for a numeric key, which PostgreSQL refuses and MySQL reads as the number that it starts with.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
+    public static function whereKeyIs(Builder $query, string $column, int|string $key): Builder
+    {
+        return Conditions::takesKey($query->getModel(), $column, $key)
+            ? $query->where($query->qualifyColumn($column), $key)
+            : $query->whereRaw('1 = 0');
+    }
+}

@@ -1178,6 +1178,9 @@ type OptionForm struct {
 	// DownloadURLs is the signed URLs that download the files of the edited record's `downloadable` fields,
 	// under their original names where the field keeps them.
 	DownloadURLs FileURLs `json:"downloadUrls"`
+	// FileDetails is the files of the form's `openable` file fields, which open over the page.
+	// Absent when none is `openable`.
+	FileDetails FileDetailsByPath `json:"fileDetails,omitzero"`
 	// FileURLs is the URLs of the files that the edited record's file fields hold.
 	FileURLs FileURLs `json:"fileUrls"`
 	// Form is the form.
@@ -1371,6 +1374,9 @@ type RecordModal struct {
 	// DownloadURLs is the signed URLs that download the files of the record's `downloadable` fields,
 	// under their original names where the field keeps them.
 	DownloadURLs FileURLs `json:"downloadUrls"`
+	// FileDetails is the files of the form's `openable` file fields, which open over the page.
+	// Absent when none is `openable`.
+	FileDetails FileDetailsByPath `json:"fileDetails,omitzero"`
 	// FileURLs is the URLs of the files that the record's file fields hold.
 	FileURLs FileURLs `json:"fileUrls"`
 	// LockedForm is the form of a record that the resource's `form_locked` locks, every field

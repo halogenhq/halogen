@@ -42,6 +42,7 @@ export const BUILTINS = [
     'FileUpload',
     'IconEntry',
     'KeyValueEntry',
+    'FileEntry',
     'ImageEntry',
     'RepeatableEntry',
     'RichEditor',
@@ -133,6 +134,7 @@ const ENTRIES = [
     'TextEntry',
     'IconEntry',
     'KeyValueEntry',
+    'FileEntry',
     'ImageEntry',
     'RepeatableEntry',
     'ColorEntry',
@@ -190,6 +192,7 @@ export function entrySpan(component: EntryComponent): 1 | 'full' {
         case 'KeyValueEntry':
         case 'RepeatableEntry':
         case 'CodeEntry':
+        case 'FileEntry':
             return 'full';
         default:
             return unreachable(component);

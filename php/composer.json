@@ -12,13 +12,14 @@
     "require": {
         "php": "^8.4",
         "brick/math": "^1.0",
+        "doctrine/inflector": "^2.0.5",
         "inertiajs/inertia-laravel": "^3.8",
         "laravel/framework": "^13.47",
         "nesbot/carbon": "^3.8.4"
     },
     "require-dev": {
         "larastan/larastan": "3.16.0",
-        "laravel/pint": "1.32.4",
+        "laravel/pint": "1.33.0",
         "opis/json-schema": "^2.6.3",
         "orchestra/testbench": "^11.4",
         "pestphp/pest": "^5.4",
@@ -26,11 +27,17 @@
         "phpstan/extension-installer": "^1.4.4",
         "phpstan/phpstan": "2.4.0"
     },
+    "suggest": {
+        "opis/json-schema": "Checks the panel's pages against Halogen's contract in your tests (^2.6)."
+    },
     "autoload": {
         "psr-4": {
             "Halogen\\": "src/",
             "Halogen\\React\\": "react/src/"
-        }
+        },
+        "files": [
+            "src/Form/functions.php"
+        ]
     },
     "autoload-dev": {
         "psr-4": {

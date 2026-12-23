@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Policies;
+
+use App\Models\User;
+use App\Models\Venue;
+use Illuminate\Auth\Access\Response;
+
+final class VenuePolicy
+{
+    public function viewAny(User $user): bool
+    {
+        return true;
+    }
+
+    public function view(User $user, Venue $venue): bool
+    {
+        return true;
+    }
+
+    public function create(User $user): Response
+    {
+        return $this->books($user);
+    }
+
+    public function update(User $user, Venue $venue): Response
+    {
+        return $this->books($user);
+    }
+
+    public function delete(User $user, Venue $venue): Response
+    {
+        return $this->books($user);
+    }
+
+    private function books(User $user): Response
+    {
+        return $user->role->canModerate()
+            ? Response::allow()
+            : Response::deny(__('The community team books venues.'));
+    }
+}

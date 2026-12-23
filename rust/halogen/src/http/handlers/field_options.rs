@@ -7,7 +7,9 @@ use serde_json::{Map, Value};
 
 use super::resources::respond_with;
 use crate::form::options::{FieldOptions, OptionsQuery, icon_options};
-use crate::form::{Field, FormSpec, SelectModals, download_urls, file_urls, located, search_results, value_labels};
+use crate::form::{
+    Field, FormSpec, SelectModals, download_urls, file_details, file_urls, located, search_results, value_labels,
+};
 use crate::http::precognition::Precognition;
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
@@ -241,7 +243,8 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
     let labels = option_labels(&panel, Some(&user), related, &record, Operation::Edit).await?;
     let fields = related.schema().form_fields();
     let file_urls = file_urls(fields.iter().copied(), &record, can_view).await?;
-    let download_urls = download_urls(fields, &record, can_view).await?;
+    let download_urls = download_urls(fields.iter().copied(), &record, can_view).await?;
+    let file_details = file_details(fields, &record, can_view).await?;
     Ok(Json(OptionForm {
         heading: panel
             .trans("resources.pages.edit.title", &[("title", &schema.model_label)])
@@ -255,6 +258,7 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
         option_labels: serde_json::from_value(Value::Object(labels))?,
         file_urls,
         download_urls,
+        file_details,
     }))
 }
 

@@ -530,7 +530,33 @@ impl InfolistSpec {
                 ));
             }
         }
+        let mut names = BTreeSet::new();
+        let mut shared = BTreeSet::new();
+        for name in self.all_entries().map(|shown| shown.entry.base().name()) {
+            if !names.insert(name) {
+                shared.insert(name);
+            }
+        }
+        problems.extend(
+            self.all_entries()
+                .filter(|shown| shown.entry.opens_files() && shared.contains(shown.entry.base().name()))
+                .map(|shown| {
+                    let name = shown.entry.base().name();
+                    format!("the infolist has two entries of `{name}`, one of which opens its files: keep one")
+                }),
+        );
         problems
+    }
+
+    /// What it can't show outside the View page, as `place` is.
+    pub(crate) fn file_problems(&self, place: &str) -> Vec<String> {
+        self.all_entries()
+            .filter(|shown| shown.entry.opens_files())
+            .map(|shown| {
+                let name = shown.entry.base().name();
+                format!("{place} opens the files of its `{name}` entry: open them on the View page")
+            })
+            .collect()
     }
 
     /// What keeps its suffix and header actions from running: each names a record action of the

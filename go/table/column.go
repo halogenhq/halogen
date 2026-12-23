@@ -598,6 +598,8 @@ type bound struct {
 	// An image stays off the card's meta.
 	image   bool
 	storage *files.Storage
+	// Whether the images open over the page.
+	opensImages bool
 	// What the column makes of a record's text before the page receives it.
 	render func(text string) string
 	// Gives each record's cell its state.

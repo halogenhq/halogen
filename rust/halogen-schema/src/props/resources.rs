@@ -255,6 +255,10 @@ pub struct ResourcesEditProps {
     /// original names where the field keeps them.
     #[serde(default)]
     pub download_urls: FileUrls,
+    /// The files of the record's `openable` fields that the user may open, for the renderer to show
+    /// over the page. Absent where no field is `openable`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_details: Option<FileDetailsByPath>,
     /// The URLs that the record's entries link to, by name.
     #[serde(default)]
     pub entry_urls: BTreeMap<String, String>,
@@ -373,6 +377,10 @@ pub struct ResourcesViewProps {
         with = "serde_with::rust::double_option"
     )]
     pub download_urls: Option<Option<FileUrls>>,
+    /// The files of the form's `openable` fields that the user may open, for the renderer to show
+    /// over the page. Absent where no field is `openable`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_details: Option<FileDetailsByPath>,
     /// The URLs that the record's entries link to, by name.
     #[serde(default)]
     pub entry_urls: BTreeMap<String, String>,
@@ -955,6 +963,10 @@ pub struct RecordModal {
     /// original names where the field keeps them.
     #[serde(default)]
     pub download_urls: FileUrls,
+    /// The files of the record's `openable` fields that the user may open, for the renderer to show
+    /// over the page. Absent where no field is `openable`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_details: Option<FileDetailsByPath>,
     /// The form of a record that the resource's `form_locked` locks, every field read-only.
     pub locked_form: Option<Form>,
 }
@@ -963,6 +975,54 @@ pub struct RecordModal {
 /// download them. A signed URL expires.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileUrls(pub BTreeMap<String, BTreeMap<String, String>>);
+
+/// The files that a record's `openable` file fields hold, by field and then by path, as [`FileUrls`]
+/// keys its URLs.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileDetailsByPath(pub BTreeMap<String, BTreeMap<String, FileDetails>>);
+
+/// A stored file as an entry, a column or a file field shows it. The server tells an image, a PDF,
+/// audio and video by the file's first bytes, never by its name or the type that its disk reports,
+/// and only such a file has a `viewer`. HTML, SVG and XML are none of them, so a renderer offers every
+/// other file as a download. A file that its disk no longer has carries its `name` alone.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct FileDetails {
+    /// The name that the file had on the computer it came from, where the record keeps it, or the last
+    /// segment of its path.
+    pub name: String,
+    /// The file's size, in bytes.
+    pub size: Option<u64>,
+    /// The MIME type that the file's first bytes show, such as `application/pdf`, which `url` serves
+    /// it as.
+    #[serde(rename = "type")]
+    pub mime_type: Option<String>,
+    /// How a renderer shows the file over the page. Absent for one that it only downloads.
+    pub viewer: Option<FileViewer>,
+    /// The URL that shows the file in the page: signed, for an image, audio and video, or the panel's
+    /// own for a PDF, which it serves without the sandbox that keeps some browsers from drawing one.
+    pub url: Option<String>,
+    /// The signed URL that downloads the file under its name.
+    pub download_url: Option<String>,
+    /// When `url` and `download_url` expire, in seconds since the Unix epoch. A renderer asks for the
+    /// prop that holds the file again rather than use them past it.
+    pub expires_at: Option<i64>,
+}
+
+/// How a renderer shows a file over the page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FileViewer {
+    /// An image, which zooms.
+    Image,
+    /// A PDF, in the browser's own reader.
+    Pdf,
+    /// Audio.
+    Audio,
+    /// Video.
+    Video,
+}
 
 /// What a cell or an entry of a relationship shows of its related record in a card, `GET
 /// {resource}/{key}/peek`, under the policy's `view`: the infolist of the record's View page with the
@@ -998,6 +1058,9 @@ pub struct RecordView {
     /// The signed URLs that download the files of the form's `downloadable` fields, under their
     /// original names where the field keeps them, which only the form needs.
     pub download_urls: Option<FileUrls>,
+    /// The files of the form's `openable` fields that the user may open, for the renderer to show
+    /// over the page. Absent where no field is `openable`.
+    pub file_details: Option<FileDetailsByPath>,
     /// The URLs that the record's entries link to, by name.
     pub entry_urls: BTreeMap<String, String>,
     /// The states of the entries of the infolist's lazy sections, by section key.

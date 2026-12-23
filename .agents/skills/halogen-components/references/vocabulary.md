@@ -231,6 +231,7 @@ Follow [the contract](../../../../contract/README.md) for booleans. Write the se
 | Time of day | `TextColumn::time` and `TextEntry::time` accept `civil::Time`. `time_style` controls precision | `Time` and `TimeStyle` on a text column or entry over a string for a clock reading |
 | Chart groups from column values | `Partition::of` takes a boolean or a column with options | `widgets.NewValuesPartition` takes a boolean or a column with `Options` or `EnumOptions` |
 | Card image | `ImageColumn::card_image()` | `CardImage()` |
+| File viewer | The dialog that shows a stored image, PDF, audio or video over the page. `openable()` turns it on for a `FileUpload`, an `ImageEntry` or an `ImageColumn`, and a `FileEntry` always has it. A file's `viewer` on the wire comes from its first bytes. Not a preview, which is a write's or the docs' | `Openable()` and `entries.NewFileEntry` |
 | Icon counts | `IconColumn::summarize` takes `Count::new().icons()`. `Count::icons` splits the count by boolean value or the column's named icons | `Summarize(table.NewCount().Icons())`. The column's own `Icons` maps values to drawings |
 | Progress bar | `ProgressColumn` and `ProgressEntry` over a number, a `count` or a `sum`. `max` takes the column that fills the bar, `max_value` a number and `max_with` a closure. `Stat::target` is the same bar toward a goal or a limit | `table.NewProgressColumn`, `NewCountProgressColumn` and `NewSumProgressColumn`, with `Max`, `MaxValue` and `MaxFunc`. The entries follow. `Stat.Target` |
 | Progress colors | `thresholds` takes a share of the maximum in percent and its color. `lower_is_better()` is the preset for a bar that is bad when full. `descending` stays the sort's word | `Thresholds(table.ProgressThreshold(50, schema.ColorWarning))` and `LowerIsBetter()` |
@@ -322,8 +323,16 @@ An Eloquent model declares no columns, and PHP has no reference to a property. P
 | Concept | Rust | PHP and reason |
 |---|---|---|
 | Panel registration | `Panel::new` in the application's packages | A provider that extends `PanelProvider`, whose `panel()` returns `Panel::make('admin')`. A Laravel PHP host registers everything through providers |
+| Panel access | A policy's ability, which `Panel::new` takes | `->accessFor('open-admin')`, an ability of Laravel's gate. One that no one defined lets nobody in |
+| Policy abilities | `ability!(ProductPolicy::view_cost)` | `visibleFor('viewCost')`, the policy's method as it is spelled. One that takes the record is asked for each record |
+| A resource's settings and hooks | `ResourceHooks` | Methods of `Resource` that a host overrides, such as `slug()`, `query()` and `beforeSave()` |
+| Tenant ownership | `tenant_ownership_relationship = Tag::publication_id`, a column or a relation | `tenantOwnershipRelationship()` returns the relation, `$tag->publication`, which Eloquent scopes and associates by. `isScopedToTenant()` returns false in place of `without_tenant_scope` |
+| A tenant's and a member's methods | `Tenant::name`, `HasTenants::tenants` | `tenantName()` and `panelTenants()`, since `name()` is an accessor on an Eloquent model and `tenants()` a relation |
+| Simple resource | `#[halogen::resource(simple)]` | `isSimple()` returns true |
 | Constructors | `TextInput::new`, `Select::relationship` | `TextInput::make`, as Laravel's `Validator::make`. A named constructor keeps its name |
 | Model column | `TextInput::new(Product::name)` | `TextInput::make($product->name)`. `form` and `table` take a `Columns` of the model, which reads no record |
 | Related column | `TextColumn::relationship(Order::customer, Customer::name)` | `TextColumn::relationship($order->customer->name)`. One path names both, so the relation and the column can't disagree |
+| A column that takes null | Its type, `Option<String>` | `nullable()` on a text field. A cast doesn't tell |
+| Values by key | `labels([(true, "Live")])` | An array by value, `labels([true => 'Live'])`, whose keys take the column's type |
 | Server closures | `label_with` | `labelUsing`, Laravel PHP's suffix |
 | Enums | `Operation::Edit` | `Operation::Edit`, a backed enum in `Halogen\Schema` |

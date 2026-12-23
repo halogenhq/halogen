@@ -13,7 +13,7 @@ use halogen::action::{
     RestoreBulkAction, SaveSectionAction, UrlAction, ViewAction,
 };
 use halogen::entries::{
-    CodeEntry, ColorEntry, EntryRelation, IconEntry, ImageEntry, Infolist, InfolistActions, KeyValueEntry,
+    CodeEntry, ColorEntry, EntryRelation, FileEntry, IconEntry, ImageEntry, Infolist, InfolistActions, KeyValueEntry,
     ProgressEntry, RepeatableEntry, SparklineEntry, TableColumn, TextEntry,
 };
 use halogen::form::FormState;
@@ -1959,6 +1959,45 @@ fn image_entry() -> Vec<Built> {
     )]
 }
 
+fn file_entry() -> Vec<Built> {
+    vec![Built::infolist(
+        Infolist::<Post>::new()
+            .components((
+                FileEntry::new(Post::gallery).disk("local").label("Slides"),
+                FileEntry::new(Post::cover)
+                    .disk("local")
+                    .label("Poster")
+                    .placeholder("No poster"),
+            ))
+            .to_schema(),
+    )]
+}
+
+fn openable_images() -> Vec<Built> {
+    vec![
+        Built::infolist(
+            Infolist::<Post>::new()
+                .components((ImageEntry::new(Post::gallery)
+                    .disk("local")
+                    .alt("The meetup")
+                    .openable()
+                    .label("Photos"),))
+                .to_schema(),
+        ),
+        Built::table(
+            Table::<Post>::new()
+                .columns((
+                    TextColumn::new(Post::title),
+                    ImageColumn::new(Post::cover)
+                        .disk("local")
+                        .alt("The post's cover")
+                        .openable(),
+                ))
+                .to_schema(),
+        ),
+    ]
+}
+
 fn key_value_entry() -> Vec<Built> {
     vec![
         Built::infolist(
@@ -3633,6 +3672,8 @@ pub fn declarations() -> Vec<Declaration> {
         ("text-entry", text_entry),
         ("icon-entry", icon_entry),
         ("image-entry", image_entry),
+        ("file-entry", file_entry),
+        ("openable-images", openable_images),
         ("progress-entry", progress_entry),
         ("sparkline-entry", sparkline_entry),
         ("key-value-entry", key_value_entry),

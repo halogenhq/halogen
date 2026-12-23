@@ -102,6 +102,7 @@ jobs:
               - 'contract/**'
               - 'conformance/contract/**'
               - 'conformance/corpus/**'
+              - 'conformance/http/**'
               - 'conformance/vectors/**'
               - 'packages/**'
               - 'package.json'
@@ -313,6 +314,7 @@ jobs:
             rust/examples/demo/README.md rust/examples/demo/plugins/redirects/README.md
             rust/examples/demo/themes/forge/README.md rust/examples/shop/README.md
             go/examples/demo/README.md go/examples/demo/plugins/redirects/README.md go/examples/shop/README.md
+            php/examples/demo/README.md
       - uses: ./.github/actions/setup-node
       - run: npm ci --ignore-scripts
       - run: npm run test:docs

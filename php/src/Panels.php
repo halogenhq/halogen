@@ -27,6 +27,12 @@ final class Panels
         return $this->panels[$id] ?? throw new LogicException("No panel has the ID [{$id}]. Is its provider in `bootstrap/providers.php`?");
     }
 
+    /** @return list<PanelDefinition> */
+    public function all(): array
+    {
+        return array_values($this->panels);
+    }
+
     public function renderer(string $id): ?RendererBundle
     {
         return array_find($this->panels, fn (PanelDefinition $panel): bool => $panel->renderer->id === $id)?->renderer;

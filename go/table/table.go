@@ -575,7 +575,7 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		names[declared] = column.base.Name
 		problems = append(problems, matching(&table, column, options), list(&table, column))
 		if column.storage != nil {
-			table.Images = append(table.Images, bind.ImageColumn{Name: column.base.Name, Storage: *column.storage})
+			table.Images = append(table.Images, bind.ImageColumn{Name: column.base.Name, Storage: *column.storage, Openable: column.opensImages})
 		}
 		if column.translatable {
 			table.Translatable = append(table.Translatable, column.base.Name)

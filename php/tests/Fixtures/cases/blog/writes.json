@@ -1,0 +1,309 @@
+{
+    "$schema": "../../../../../conformance/http/case.schema.json",
+    "description": "An editor writes a post, and a save from a version that another save overtook writes nothing.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/posts/create"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/posts",
+                "inertia": true,
+                "from": "/admin/posts/create",
+                "json": {
+                    "title": "",
+                    "author_id": 1
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/posts/create"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/posts/create",
+                "inertia": true,
+                "keepsOnceProps": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create",
+                "errors": {
+                    "title": "$any"
+                },
+                "props": {
+                    "resource": "$absent",
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/posts",
+                "inertia": true,
+                "from": "/admin/posts/create",
+                "json": {
+                    "title": "Hello",
+                    "author_id": 1
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/posts/1/edit"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/posts/1/edit",
+                "partial": {
+                    "component": "Halogen/Resources/Edit",
+                    "only": [
+                        "record"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "headers": {
+                    "set-cookie": null
+                },
+                "flash": {},
+                "props": {
+                    "record": {
+                        "title": "Hello",
+                        "version": {
+                            "$capture": "version"
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/posts/1/edit",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "success",
+                            "title": "Post created",
+                            "$etc": true
+                        }
+                    ]
+                },
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/posts/1",
+                "inertia": true,
+                "from": "/admin/posts/1/edit",
+                "json": {
+                    "title": "First",
+                    "version": "{version}"
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/posts/1/edit"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/posts/1/edit",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "success",
+                            "title": "Post saved",
+                            "$etc": true
+                        }
+                    ]
+                },
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/posts/1",
+                "inertia": true,
+                "from": "/admin/posts/1/edit",
+                "json": {
+                    "title": "Second",
+                    "version": "{version}"
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/posts/1/edit"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/posts/1/edit",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "flash": {
+                    "conflict": {
+                        "version": "$any",
+                        "theirs": {
+                            "title": "First",
+                            "$etc": true
+                        }
+                    }
+                },
+                "props": {
+                    "record": {
+                        "title": "First",
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/posts/1",
+                "inertia": true,
+                "from": "/admin/posts/1/edit",
+                "headers": {
+                    "sec-fetch-site": "cross-site"
+                },
+                "json": {
+                    "title": "Forged"
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/posts/1/edit"
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/posts/1",
+                "headers": {
+                    "sec-fetch-site": "cross-site"
+                },
+                "json": {
+                    "title": "Forged"
+                }
+            },
+            "response": {
+                "status": 403,
+                "headers": {
+                    "x-csrf-error": "token-mismatch"
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/posts/1",
+                "persona": "proofreader",
+                "inertia": true,
+                "from": "/admin/posts/1",
+                "json": {
+                    "title": "Proofread"
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/posts/1"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/posts/1",
+                "persona": "proofreader"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "danger",
+                            "title": "Proofreaders change no posts."
+                        }
+                    ]
+                },
+                "props": {
+                    "record": {
+                        "title": "First",
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/posts"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "total": 1,
+                        "data": {
+                            "$contains": [
+                                {
+                                    "id": 1,
+                                    "title": "First",
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

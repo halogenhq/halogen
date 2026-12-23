@@ -64,7 +64,11 @@
     },
     {
         "source": "contract/v1",
-        "targets": { "rust": "rust/halogen-schema/contract/v1", "go": "go/schema/contract/v1" },
+        "targets": {
+            "rust": "rust/halogen-schema/contract/v1",
+            "go": "go/schema/contract/v1",
+            "php": "php/resources/contract/v1"
+        },
         "writer": "author"
     },
     {

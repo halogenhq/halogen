@@ -89,17 +89,16 @@ Tests embed the bundle, the stubs, the catalogs, Lucide's drawings, The Forge's 
 
 ## A change to the wire
 
-A change to `contract/v1` refreshes both embedded copies and what is generated from them, at the repository's root:
+A change to `contract/v1` refreshes the embedded copies and what is generated from them, at the repository's root:
 
 ```sh
-for copy in rust/halogen-schema/contract/v1 go/schema/contract/v1; do
-    rm -rf "$copy" && cp -R contract/v1 "$copy"
-done
+node scripts/copies.mjs copy contract/v1
 (cd go && go generate ./schema)
+(cd php && composer icons)
 npm run contract:types --workspace @halogenhq/core
 ```
 
-Commit both copies, `go/schema/icons.go` and `packages/core/src/contract.gen.ts` with it. Then change the types in `rust/halogen-schema` and `go/schema`, add the presence cases and the corpus file, and declare the file in both implementations. `npm run copies:check` fails while a copy differs. `contract/README.md` says which changes v1 allows and when the corpus is frozen again.
+Commit the copies, `go/schema/icons.go`, `php/src/Schema/Icon.php` and `packages/core/src/contract.gen.ts` with it. Then change the types in `rust/halogen-schema`, `go/schema` and `php/src/Schema`, add the presence cases and the corpus file, and declare the file in both implementations. `npm run copies:check` fails while a copy differs. `contract/README.md` says which changes v1 allows and when the corpus is frozen again.
 
 ### The contract's suites
 
@@ -130,7 +129,7 @@ A case is `conformance/http/<area>/<name>.json`, in the format of `conformance/h
 - **The case** has a `description`, a `persona` (a value of The Forge's `Role`, or nobody for a guest), an `env` that the application starts with, and ordered `steps`.
 - **A request** has a `method` and a `path`, in which `{renderer}` stands for the ID of the renderer that drew the case's last page, and what it needs of `query`, `headers`, `from`, `ip`, the address that it comes from, `json`, `form` or a raw `body`, `files`, `inertia`, `version`, `keepsOnceProps`, `partial`, `followRedirects`, `passkey` and a `persona` of its own. `keepsOnceProps` names the once props of the case's last page, as the renderer does, and the server leaves out those that are still the same. `passkey`, `create` or `get`, has the case's one fake device answer the WebAuthn options of the step before, and puts its credential in the JSON body's `credential`.
 - **A response** has a `status` and what matters of `headers`, `redirect`, `component`, `props`, `flash`, `errors` and `json`, or of `stream`, the chunks of an answer of the assistant, in order. `"$any"` matches any value, `"$absent"` a key that isn't there, `"$etc": true` allows more keys, and `{"$contains": [..]}` a list that holds an item for each of its own. `{"$capture": "token"}` keeps a header's text, or a text or a number in `json`, `props` or `flash`, which later steps send as `{token}` in their path, headers and JSON body, where `"{token}"` alone is the value itself. A `null` header is absent, and everything else matches exactly.
-- **A difference on purpose** is the response's `rust` or `go`, with `replace` and a `note`.
+- **A difference on purpose** is the response's `rust`, `go` or `php`, with `replace` and a `note`.
 
 The runners keep each persona's cookies, send the asset version of the last page, and validate every page against the contract. An Inertia `GET` therefore comes after a full visit. A request that only reads the session asserts `"headers": { "set-cookie": null }`, one that saves it `"$any"` there, and a page that leaves a toast for another `"flash": {}`.
 
@@ -138,6 +137,7 @@ The runners keep each persona's cookies, send the asset version of the last page
 |---|---|
 | Rust | `HttpCases::read(dir)`, narrowed by `only(area)` or `except(area)`, with `acting_as_first(User::role)`, then `run(app)`. The target sets `harness = false`, and each case is a test named by its path with a database of its own. `known_missing(path)` takes a list as Go's |
 | Go | `conformance.ReadHTTPCases(t, dir)` of `halogentest/conformance`, whose `RunEach(t, names, missing, open)` opens an application for each case with the case's `env`, and acts with `conformance.ActAsFirst` |
+| PHP | `HttpCases::read($dir)` of `Halogen\Testing`, narrowed by `only($area)`, `except($area)` and `knownMissing($path)`, as a Pest dataset of `names()`. `run($name, app(), $persona)` finds the user of a role with `$persona`. An application starts with the case's `env($name)`, as `tests/TestCase.php` of The Forge has it |
 
 - The Forge runs every area but `smoke/` and `samples/`, which each Shop runs: `smoke/` walks each resource, and `samples/` runs the docs' samples that need a database. Rust Shop runs them in `tests/smoke.rs` and `tests/samples.rs`, and Go Shop in `tests/smoke` and `tests/samplecases`, since its `tests/samples` holds the docs' test samples.
 - `walks/` takes one resource at a time through its list, its pages and its writes, and through the refusals of the roles that its policy keeps out. `resources/posts-as-<role>.json` pins what each role sees of a post.

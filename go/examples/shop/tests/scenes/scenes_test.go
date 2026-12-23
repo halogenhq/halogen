@@ -94,6 +94,7 @@ import (
 	checkbox "shop/docs/forms/toggle/checkbox/admin"
 	validation "shop/docs/forms/validation/admin"
 	entrybasics "shop/docs/infolists/entry-basics/admin"
+	fileentry "shop/docs/infolists/file-entry/admin"
 	iconentry "shop/docs/infolists/icon-entry/admin"
 	infolistsindex "shop/docs/infolists/index/admin"
 	repeatableentry "shop/docs/infolists/repeatable-entry/admin"
@@ -336,6 +337,7 @@ var scenes = map[string]func() resource{
 	"forms/file-upload/image-dimensions":                    category(fileupload.SizedImageForm),
 	"forms/file-upload/5":                                   product(fileupload.MovablePhotosForm),
 	"forms/file-upload/grid":                                product(fileupload.PhotoGridForm),
+	"forms/file-upload/links":                               product(fileupload.LinkedManualForm),
 	"forms/file-upload/without-deleting":                    product(fileupload.KeptManualForm),
 	"forms/file-upload/file-names":                          product(fileupload.OriginalNameForm),
 	"forms/text-input/textarea-1":                           order(textarea.OrderNotes),
@@ -533,6 +535,10 @@ var scenes = map[string]func() resource{
 	"infolists/icon-entry/color-entry-1":                        productInfolist(iconentry.ColorsInfolist),
 	"infolists/color-and-progress-entries/copyable":             productInfolist(iconentry.CopyableColorsInfolist),
 	"infolists/icon-entry/stored":                               categoryInfolist(iconentry.ShelfIconInfolist),
+	"infolists/image-entry/openable":                            productInfolist(iconentry.OpenablePhotosInfolist),
+	"infolists/file-entry/manual":                               productInfolist(fileentry.ManualInfolist),
+	"infolists/file-entry/list":                                 productInfolist(fileentry.PhotosInfolist),
+	"infolists/file-entry/file-names":                           productInfolist(fileentry.NamedManualInfolist),
 	"infolists/sparkline-entry/1":                               customerInfolist(iconentry.OrdersPerMonthInfolist),
 	"infolists/sparkline-entry/days":                            customerInfolist(iconentry.OrdersPerDayInfolist),
 	"infolists/sparkline-entry/sum":                             customerInfolist(iconentry.SpentPerMonthInfolist),

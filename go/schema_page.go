@@ -647,6 +647,9 @@ func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 		if props.DownloadURLs, err = upload.DownloadURLs(r, pg.inputs, record, true); err != nil {
 			return web.Fail(err)
 		}
+		if props.FileDetails, err = upload.FileDetails(r, pg.inputs, record, true); err != nil {
+			return web.Fail(err)
+		}
 		if pg.record != nil && page.Submit != nil {
 			version, err := recordVersionOn(r)
 			if err != nil {

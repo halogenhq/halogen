@@ -208,6 +208,7 @@ func Meetups() *Resource[models.Meetup] {
 					MaxSize(20_480).
 					StoreFileNamesIn(&m.SlideNames).
 					Downloadable().
+					Openable().
 					HelperText("The speakers' decks, after the meetup.").
 					ColumnSpanFull(),
 				form.NewHidden(&m.SlideNames),
@@ -285,6 +286,9 @@ func meetupInfolist(m *models.Meetup) *entries.Infolist {
 		entries.NewTextEntry(&m.Keywords).Separator(",").Badge().Color(schema.ColorGray).
 			Placeholder("No keywords"),
 		medialibrary.NewMediaThumbnailsEntry(&m.Photos).Label("Photos").ColumnSpanFull(),
+		// An organiser checks each deck, by its speaker's own name for it,
+		// before the event page links to it.
+		entries.NewFileEntry(&m.Slides).Disk("public").FileNames(&m.SlideNames).Placeholder("No slides").ColumnSpanFull(),
 		entries.NewRepeatableEntry(&m.Speakers).
 			Placeholder("No guest speakers").
 			Schema(func(s *models.Speaker) []form.Component {

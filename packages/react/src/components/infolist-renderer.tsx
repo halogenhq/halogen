@@ -21,8 +21,9 @@ import { fallbackLocale } from '@halogenhq/core/content-locales';
 import { pageCards } from '@halogenhq/core/page-cards';
 import { gridColumns, gridItem, type PerSize } from '@halogenhq/core/grid';
 import { WhenVisible } from '@inertiajs/react';
-import type { CSSProperties, ReactNode } from 'react';
+import { use, useMemo, type CSSProperties, type ReactNode } from 'react';
 import { EntryView, type RenderSuffixAction } from '@/components/entries/entry';
+import { FileProps } from '@/components/files/file-refresh';
 import { GridLayout } from '@/components/fields/grid';
 import { UnknownComponent } from '@/components/host-component';
 import { SectionLayout } from '@/components/fields/section';
@@ -330,11 +331,15 @@ function LazySection({
     const writing = useIsWriting();
     const states = context.lazyEntries[section];
     if (states) {
-        return children({
-            ...context,
-            values: { ...context.values, ...states.values },
-            urls: { ...context.urls, ...states.urls },
-        });
+        return (
+            <LazyFiles section={section}>
+                {children({
+                    ...context,
+                    values: { ...context.values, ...states.values },
+                    urls: { ...context.urls, ...states.urls },
+                })}
+            </LazyFiles>
+        );
     }
     const fallback = <EntriesSkeleton label={heading} />;
     return writing ? (
@@ -344,6 +349,13 @@ function LazySection({
             {fallback}
         </WhenVisible>
     );
+}
+
+// The section's own prop holds its files.
+function LazyFiles({ section, children }: { section: string; children: ReactNode }) {
+    const refreshes = use(FileProps) !== null;
+    const props = useMemo(() => (refreshes ? [`lazyEntries.${section}`] : null), [refreshes, section]);
+    return <FileProps value={props}>{children}</FileProps>;
 }
 
 function EntriesSkeleton({ label }: { label: string }) {

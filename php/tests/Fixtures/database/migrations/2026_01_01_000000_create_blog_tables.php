@@ -11,12 +11,17 @@ return new class extends Migration
         Schema::create('users', function (Blueprint $table) {
             $table->id();
             $table->string('name');
+            $table->string('email')->unique();
+            $table->string('password');
+            $table->string('role')->default('editor');
+            $table->rememberToken();
             $table->timestamps();
         });
         Schema::create('posts', function (Blueprint $table) {
             $table->id();
             $table->foreignId('author_id')->constrained('users');
             $table->string('title');
+            $table->string('status')->default('draft');
             $table->boolean('featured')->default(false);
             $table->json('settings')->nullable();
             $table->decimal('fee')->nullable();
@@ -29,5 +34,12 @@ return new class extends Migration
             $table->text('body');
             $table->timestamps();
         });
+    }
+
+    public function down(): void
+    {
+        Schema::drop('comments');
+        Schema::drop('posts');
+        Schema::drop('users');
     }
 };

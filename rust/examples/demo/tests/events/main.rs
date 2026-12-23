@@ -10,6 +10,7 @@ mod api;
 mod calendar;
 mod deleted_files;
 mod description;
+mod file_viewer;
 mod fill;
 mod form;
 mod hidden_entries;

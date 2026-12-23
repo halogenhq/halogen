@@ -15,6 +15,7 @@ import { SharedMenus, type MenuTarget } from '@/components/actions/action-group-
 import { useActionRunner } from '@/components/actions/action-runner';
 import { ViewModal } from '@/components/actions/view-modal';
 import { RecordsContext } from '@/components/columns/text-column';
+import { FileProps } from '@/components/files/file-refresh';
 import { SharedTips } from '@/components/patterns/tip';
 import { RowsContext, SelectPageCheckbox } from '@/components/table/data-table-cells';
 import { DataTableLoading, showsCards } from '@/components/table/data-table-loading';
@@ -132,6 +133,10 @@ export function ListTable({
     const cards = !!board || showsCards(resource, narrow);
     // A client-side table sorts and searches in the browser, and a list that scrolls infinitely joins its pages.
     const infinite = !!resource.table.infiniteScroll && !embedded;
+    // A reload of a list that joins its pages brings one of them alone, and a table on no page has no prop.
+    const joined = infinite || !!embedded?.source;
+    const prop = embedded?.prop;
+    const fileProps = useMemo(() => (joined ? null : prop ? [prop] : RECORD_PROPS), [joined, prop]);
     const expansion = useRowExpansion({ resource, base: listBase, embedded: !!embedded, renderExpansion });
     const { expands } = expansion;
     // The server names the view that a calendar shows, which the address holds only when the user chose it.
@@ -462,15 +467,21 @@ export function ListTable({
                 </Suspense>
             )}
 
-            <RecordsContext value={records}>
-                <RowsContext value={rowsContext}>
-                    <SharedTips>
-                        <SharedMenus groups={rowsContext.menus} items={menuItems}>
-                            {client ? <SummariesContext value={clientSummaries}>{content}</SummariesContext> : content}
-                        </SharedMenus>
-                    </SharedTips>
-                </RowsContext>
-            </RecordsContext>
+            <FileProps value={fileProps}>
+                <RecordsContext value={records}>
+                    <RowsContext value={rowsContext}>
+                        <SharedTips>
+                            <SharedMenus groups={rowsContext.menus} items={menuItems}>
+                                {client ? (
+                                    <SummariesContext value={clientSummaries}>{content}</SummariesContext>
+                                ) : (
+                                    content
+                                )}
+                            </SharedMenus>
+                        </SharedTips>
+                    </RowsContext>
+                </RecordsContext>
+            </FileProps>
 
             {searchCapped && (
                 <p role="status" className="text-sm text-muted-foreground">

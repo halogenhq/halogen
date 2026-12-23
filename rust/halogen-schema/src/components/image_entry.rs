@@ -29,6 +29,11 @@ pub struct ImageEntry {
     pub stacked: bool,
     /// How many images of a list show, followed by how many more there are.
     pub limit: Option<u32>,
+    /// Whether an image opens over the page, where the user zooms it and goes on to the others. Each
+    /// image that the server checked is a [`FileDetails`](crate::props::FileDetails) in the value in
+    /// place of its URL.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub openable: bool,
     /// The width of each image, in CSS pixels. It follows the image's own proportions by default.
     pub image_width: Option<u16>,
     /// Whether the images are cropped to squares.

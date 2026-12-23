@@ -147,6 +147,16 @@ The backend reads `list` as it reads the list’s own address, with the same lim
 
 The backend writes the address that a cell or an entry carries as its peek, and a renderer sends it as it is.
 
+## Show a stored file
+
+`FileDetails` in `records.schema.json` says what a renderer may do with a stored file. A `FileEntry`'s value is a list of them, an openable image's is one in place of its URL, and an openable file field has them in `fileDetails`, by field and path.
+
+- **A backend decides `viewer` from the file's first bytes.** The name, the extension and the type that a disk reports are the uploader's to choose. `conformance/vectors/file-types.json` holds the types that open and those that never do, such as HTML, SVG and XML.
+- **`url` answers with that type** and `X-Content-Type-Options: nosniff`, inline. A file without a `viewer` has no `url`.
+- **A PDF's `url` is the panel's own**, `{panel}/uploads/pdf`, whose `file` names the file for as long as `expiresAt` says and is the authorization. Any other `file` answers `404`. The response can't carry a `sandbox` policy, in which WebKit draws no PDF.
+- **A missing file has its `name` alone.** One that the disk can't read has its `downloadUrl` and no `viewer`.
+- **The links expire.** A renderer reloads the prop that holds them before it opens a file whose `expiresAt` has passed.
+
 ## Open an action from a link
 
 A page’s address opens the modal of an action that the page shows, as the link of a notification or of an AI client does. Its keys sit beside the table’s.
@@ -204,13 +214,12 @@ The freeze leaves v1 open to additions: optional properties, definitions, built-
 
 For one, copy `v1/` to `v2/`, set `v` to 2 and keep the renderer able to read the version before.
 
-A published package carries only its own directory, so `rust/halogen-schema` and `go/schema` embed copies of `contract/v1`. After a change, refresh both, then generate the Go constants and the TypeScript types. Run this from the repository root.
+A published package carries only its own directory, so `rust/halogen-schema`, `go/schema` and `php/resources` embed copies of `contract/v1`. PHP’s test kit checks a host’s pages against its copy. After a change, refresh all three, then generate the Go constants and the TypeScript types. Run this from the repository root.
 
 ```sh
-for copy in rust/halogen-schema/contract/v1 go/schema/contract/v1; do
-    rm -rf "$copy" && cp -R contract/v1 "$copy"
-done
+node scripts/copies.mjs copy contract/v1
 (cd go && go generate ./schema)
+(cd php && composer icons)
 npm run contract:types --workspace @halogenhq/core
 ```
 
@@ -222,7 +231,9 @@ A change to the corpus before the freeze takes new checksums.
 (cd conformance/corpus/v1 && shasum -a 256 *.json > ../v1.sha256)
 ```
 
-One commit holds the source, both copies, `go/schema/icons.go` and `packages/core/src/contract.gen.ts`. CI checks each: `npm run copies:check` compares the copies with `contract/v1`, core generates its types again and compares them with the index, and `go-lint` fails when `go generate ./schema` changes a file under `go/`.
+`composer icons` writes the cases of [Icon](../php/src/Schema/Icon.php) from the contract. The other types under `php/src/Schema` are written by hand, and `vendor/bin/pest tests/Contract` compares each with its definition.
+
+One commit holds the source, the three copies, `go/schema/icons.go`, `php/src/Schema/Icon.php` and `packages/core/src/contract.gen.ts`. CI checks each: `npm run copies:check` compares the copies with `contract/v1`, core generates its types again and compares them with the index, and `go-lint` fails when `go generate ./schema` changes a file under `go/`.
 
 ## Verify the contract
 

@@ -320,7 +320,8 @@ type FileUpload struct {
 	MinSize *int64 `json:"minSize,omitzero"`
 	// Multiple is whether the field holds a list of files.
 	Multiple *bool `json:"multiple,omitzero"`
-	// Openable is whether each stored file offers a link that opens it in a new tab.
+	// Openable is whether each stored file opens over the page, as `fileDetails` says, or downloads when
+	// it has no viewer.
 	Openable *bool `json:"openable,omitzero"`
 	// PanelLayout is how the field lays out its files.
 	PanelLayout PanelLayout `json:"panelLayout,omitzero"`
@@ -425,6 +426,9 @@ type ImageColumn struct {
 	ImageWidth *int64 `json:"imageWidth,omitzero"`
 	// Limit is how many images of a list show, followed by how many more there are.
 	Limit *int64 `json:"limit,omitzero"`
+	// Openable is whether an image opens over the page. The images whose bytes the server found to be
+	// one are then FileDetails in place of their URLs.
+	Openable *bool `json:"openable,omitzero"`
 	// Overlap is how far each stacked image overlaps the one before it, in CSS pixels.
 	Overlap *int64 `json:"overlap,omitzero"`
 	// Ring is the width of the ring around each stacked image, in CSS pixels.

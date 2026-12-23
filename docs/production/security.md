@@ -97,6 +97,7 @@ The panel sends a strict policy with every page. By default, it allows:
 - Scripts that carry the page's nonce, and the scripts that those load. A nonce is a random value that changes with each page.
 - Stylesheets from your own domain, and `<style>` elements with the nonce. An inline `style` attribute is allowed too.
 - Images from your own domain, and `data:` and `blob:` images, which previews use.
+- Audio, video and frames from your own domain, which the [file viewer](../infolists/file-entry.md#opening-a-file) uses.
 - Fonts from your own domain.
 - Requests to your own domain and to [Reverb](../panels/realtime.md), if you use it.
 - Forms that submit to your own domain, and frames that show your panel on it.
@@ -105,7 +106,7 @@ It refuses `<object>`, `<embed>` and `<base>` elements.
 
 ### Allowing another address
 
-If your images come from a CDN, the browser refuses them until you allow its address. Use the :rust[`content_security_policy`]:go[`ContentSecurityPolicy`] method:
+If your images come from a CDN, the browser refuses them until you allow its address. The same goes for audio and video on a disk with an address of its own, such as an S3 bucket. Use the :rust[`content_security_policy`]:go[`ContentSecurityPolicy`] method:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/src/security.rs#test-and-deploy/security/csp-1]{meta='title="src/admin/mod.rs"'}
 

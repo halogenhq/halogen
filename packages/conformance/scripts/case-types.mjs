@@ -20,6 +20,7 @@ const types = await compile(schema, 'case.schema', {
     BoardColumnRecords,
     ColumnSummaries,
     Dashboard,
+    FileDetailsByPath,
     FileUrls,
     FilterIndicator,
     Form,

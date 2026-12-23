@@ -26,6 +26,7 @@ import (
 	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/compression"
+	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/panelsession"
 	"halogenhq.dev/halogen/internal/tenant"
 	"halogenhq.dev/halogen/internal/users"
@@ -200,6 +201,7 @@ func (p *panel) serves(ctx context.Context) context.Context {
 	ctx = validate.WithChosen(context.WithValue(ctx, panelKey{}, p), chosenIn)
 	ctx = validate.WithOffers(ctx, p.offers)
 	ctx = log.WithHidden(ctx, dispatchedPanel, p.id)
+	ctx = files.WithPDFs(ctx, p.basePath())
 	ctx = bind.WithTenantUnique(ctx, p.tenantUnique)
 	if p.tenancy != nil {
 		ctx = tenant.WithRouting(ctx, p.tenantRouting())

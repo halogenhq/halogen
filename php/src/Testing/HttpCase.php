@@ -1,0 +1,318 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Testing;
+
+use Closure;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Contracts\Routing\ResponseFactory;
+use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Session\ArraySessionHandler;
+use Illuminate\Session\SessionManager;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\Redirect;
+use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
+use stdClass;
+use Symfony\Component\HttpFoundation\Request as SymfonyRequest;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * One run of a conformance case, with a browser of its own for each persona.
+ *
+ * @internal
+ */
+final class HttpCase
+{
+    // The parts of the format whose phases are ahead.
+    private const array UNSUPPORTED = ['passkey', 'stream'];
+
+    private const int REDIRECTS = 10;
+
+    /** @var array<string, array<string, string>> */
+    private array $cookies = [];
+
+    private ?HalogenPage $page = null;
+
+    private ?string $renderer = null;
+
+    private readonly CaseMatcher $matcher;
+
+    /** @param Closure(string): Authenticatable $persona */
+    public function __construct(
+        private readonly string $name,
+        private readonly stdClass $case,
+        private readonly Application $app,
+        private readonly Closure $persona,
+        private readonly ?string $guard,
+    ) {
+        $this->matcher = new CaseMatcher;
+    }
+
+    /** The first step whose answer differs, or null when each is as the case expects. */
+    public function problem(): ?string
+    {
+        // The array driver keeps its sessions in the store that a request ends with.
+        $sessions = $this->app->make(SessionManager::class);
+        $handler = new ArraySessionHandler(120);
+        $sessions->extend('halogen-case', fn () => $handler);
+        config(['session.driver' => 'halogen-case']);
+
+        /** @var list<stdClass> $steps */
+        $steps = $this->case->steps;
+        foreach ($steps as $at => $step) {
+            /** @var stdClass $request */
+            $request = $step->request;
+            /** @var stdClass $expected */
+            $expected = $step->response;
+            $problems = $this->unsupported($request, $expected) ?? $this->check($request, $this->expected($expected), $this->send($request));
+            if ($problems !== []) {
+                return "The case {$this->name}, step ".($at + 1).":\n  ".implode("\n  ", $problems);
+            }
+        }
+
+        return null;
+    }
+
+    /** @return ?list<string> */
+    private function unsupported(stdClass $request, stdClass $expected): ?array
+    {
+        $found = array_filter(self::UNSUPPORTED, fn (string $part): bool => isset($request->{$part}) || isset($expected->{$part}));
+
+        return $found === [] ? null : ["the runner doesn't know ".implode(' and ', $found)];
+    }
+
+    private function expected(stdClass $response): stdClass
+    {
+        $expected = clone $response;
+        $accepted = $response->php ?? null;
+        unset($expected->rust, $expected->go, $expected->php);
+        if ($accepted instanceof stdClass) {
+            /** @var stdClass $expected */
+            $expected = json_decode((string) json_encode($expected));
+            foreach ((array) $accepted->replace as $pointer => $value) {
+                CaseMatcher::replace($expected, (string) $pointer, $value);
+            }
+        }
+
+        return $expected;
+    }
+
+    private function send(stdClass $step): Response
+    {
+        $persona = $this->text($step->persona ?? $this->case->persona ?? '');
+        $path = str_replace('{renderer}', $this->renderer ?? '', $this->matcher->filled($this->text($step->path)));
+        $query = array_map($this->text(...), (array) ($step->query ?? []));
+        $url = $this->absolute($path).($query === [] ? '' : '?'.http_build_query($query));
+        $headers = $this->headers($step);
+        $form = array_map($this->text(...), (array) ($step->form ?? []));
+        $body = isset($step->json) ? (string) json_encode($this->matcher->filledJson($step->json)) : $this->text($step->body ?? '');
+
+        $response = $this->dispatch($persona, $this->text($step->method), $url, $headers, $form, $this->files($step), $body, $this->text($step->ip ?? '127.0.0.1'));
+        for ($followed = 0; ($step->followRedirects ?? false) === true && $response->isRedirect() && $followed < self::REDIRECTS; $followed++) {
+            $location = (string) $response->headers->get('Location');
+            unset($headers['Content-Type']);
+            $response = $this->dispatch($persona, 'GET', $this->absolute($location), $headers, [], [], '', $this->text($step->ip ?? '127.0.0.1'));
+        }
+
+        return $response;
+    }
+
+    /** @return array<string, string> */
+    private function headers(stdClass $step): array
+    {
+        $partial = $step->partial ?? null;
+        $isInertia = ($step->inertia ?? false) === true || $partial instanceof stdClass;
+        $headers = [
+            // What a browser says of a request from the panel's own page, which the forgery check reads.
+            'Sec-Fetch-Site' => 'same-origin',
+            ...(isset($step->json) ? ['Content-Type' => 'application/json', 'Accept' => 'application/json'] : []),
+            ...(isset($step->from) ? ['Referer' => $this->absolute($this->text($step->from))] : []),
+        ];
+        if ($isInertia) {
+            $headers = [
+                ...$headers,
+                'X-Inertia' => 'true',
+                'X-Requested-With' => 'XMLHttpRequest',
+                'Accept' => 'text/html, application/xhtml+xml',
+                'X-Inertia-Version' => $this->text($step->version ?? $this->page->version ?? ''),
+                ...(($step->keepsOnceProps ?? false) === true ? ['X-Inertia-Except-Once-Props' => implode(',', $this->page->onceProps ?? [])] : []),
+            ];
+        }
+        if ($partial instanceof stdClass) {
+            $names = fn (mixed $names): string => implode(',', array_map($this->text(...), (array) $names));
+            $headers = [
+                ...$headers,
+                'X-Inertia-Partial-Component' => $this->text($partial->component),
+                ...(isset($partial->only) ? ['X-Inertia-Partial-Data' => $names($partial->only)] : []),
+                ...(isset($partial->except) ? ['X-Inertia-Partial-Except' => $names($partial->except)] : []),
+            ];
+        }
+        foreach ((array) ($step->headers ?? []) as $name => $value) {
+            $headers = array_filter($headers, fn (string $set): bool => strcasecmp($set, (string) $name) !== 0, ARRAY_FILTER_USE_KEY);
+            $headers[(string) $name] = $this->matcher->filled($this->text($value));
+        }
+
+        return $headers;
+    }
+
+    /** @return array<string, UploadedFile> */
+    private function files(stdClass $step): array
+    {
+        $files = [];
+        foreach ((array) ($step->files ?? []) as $field => $file) {
+            assert($file instanceof stdClass);
+            $name = $this->text($file->name);
+            $files[(string) $field] = is_int($file->width ?? null) && is_int($file->height ?? null)
+                ? UploadedFile::fake()->image($name, $file->width, $file->height)
+                : UploadedFile::fake()->createWithContent($name, $this->text($file->content ?? ''));
+        }
+
+        return $files;
+    }
+
+    /**
+     * @param  array<string, string>  $headers
+     * @param  array<string>  $form
+     * @param  array<string, UploadedFile>  $files
+     */
+    private function dispatch(string $persona, string $method, string $url, array $headers, array $form, array $files, string $body, string $ip): Response
+    {
+        $this->forgetRequest();
+        if ($persona !== '') {
+            // Read again for each request, since the steps before it may have changed the user.
+            Auth::guard($this->guard)->setUser(($this->persona)($persona));
+        }
+        $server = ['REMOTE_ADDR' => $ip];
+        foreach ($headers as $name => $value) {
+            $name = strtoupper(strtr($name, '-', '_'));
+            $server[$name === 'CONTENT_TYPE' ? $name : "HTTP_{$name}"] = $value;
+        }
+        // As a server's front controller does, which reads a JSON body into the input.
+        $request = Request::createFromBase(SymfonyRequest::create($url, $method, $form, $this->cookies[$persona] ?? [], $files, $server, $body));
+
+        // Laravel skips the forgery check in the environment of the tests.
+        $environment = (string) $this->app->environment();
+        $this->app->detectEnvironment(fn (): string => 'conformance');
+        try {
+            $kernel = $this->app->make(Kernel::class);
+            $response = $kernel->handle($request);
+            $kernel->terminate($request, $response);
+        } finally {
+            $this->app->detectEnvironment(fn (): string => $environment);
+        }
+        foreach ($response->headers->getCookies() as $cookie) {
+            if ($cookie->isCleared()) {
+                unset($this->cookies[$persona][$cookie->getName()]);
+            } else {
+                $this->cookies[$persona][$cookie->getName()] = (string) $cookie->getValue();
+            }
+        }
+
+        return $response;
+    }
+
+    // What a worker drops between two requests.
+    private function forgetRequest(): void
+    {
+        $this->app->make(SessionManager::class)->forgetDrivers();
+        $this->app->forgetInstance('session.store');
+        // It holds the session that a redirect flashes to.
+        $this->app->forgetInstance('redirect');
+        $this->app->forgetInstance(ResponseFactory::class);
+        Redirect::clearResolvedInstance('redirect');
+        $this->app->forgetScopedInstances();
+        // Each route keeps the controller that it made, with what the request before gave it.
+        foreach (Route::getRoutes()->getRoutes() as $route) {
+            $route->flushController();
+        }
+        Auth::forgetGuards();
+        Cookie::flushQueuedCookies();
+        Inertia::flushShared();
+    }
+
+    /** @return list<string> */
+    private function check(stdClass $step, stdClass $expected, Response $response): array
+    {
+        $problems = [];
+        $body = (string) $response->getContent();
+        if ($response->getStatusCode() !== $expected->status) {
+            $problems[] = "the status is {$response->getStatusCode()}, not ".$this->text($expected->status).': '.mb_substr($body, 0, 500);
+        }
+        foreach ((array) ($expected->headers ?? []) as $name => $value) {
+            $name = (string) $name;
+            $held = $response->headers->all($name);
+            $problems = [...$problems, ...match (true) {
+                $value === null => $held === [] ? [] : ["the header {$name} is ".implode(', ', array_map(strval(...), $held)).', not absent'],
+                $held === [] => ["the header {$name} is missing"],
+                default => $this->matcher->problems($value, implode(', ', $held), "the header {$name}"),
+            }];
+        }
+        if (isset($expected->redirect)) {
+            $location = (string) $response->headers->get('Location');
+            if ($this->relative($location) !== $expected->redirect && $location !== $expected->redirect) {
+                $problems[] = "the redirect is to {$location}, not ".$this->text($expected->redirect);
+            }
+        }
+        if (isset($expected->json)) {
+            $json = json_decode($body);
+            $problems = [...$problems, ...(json_last_error() === JSON_ERROR_NONE
+                ? $this->matcher->problems($expected->json, $json, 'json')
+                : ["the body isn't JSON: {$body}"])];
+        }
+        if (preg_match('#/vendor/halogen-([^/"]+)/app\.js#', $body, $found) === 1) {
+            $this->renderer = $found[1];
+        }
+        if ($response->isRedirection() || ! $response->headers->has('X-Inertia') && ! isset($expected->component)) {
+            return $problems;
+        }
+        $page = HalogenPage::read($body);
+        if ($page === null) {
+            return [...$problems, 'the response is no page'];
+        }
+
+        return [...$problems, ...$this->checkPage($page, $expected, isset($step->partial))];
+    }
+
+    /** @return list<string> */
+    private function checkPage(HalogenPage $page, stdClass $expected, bool $isPartial): array
+    {
+        $problems = ContractValidator::page($page, $isPartial);
+        if (isset($expected->component) && $page->component !== $expected->component) {
+            $problems[] = "the component is {$page->component}, not ".$this->text($expected->component);
+        }
+        $props = clone $page->props;
+        $errors = $props->errors ?? new stdClass;
+        unset($props->errors);
+        foreach (['props' => $props, 'flash' => $page->flash, 'errors' => $errors] as $part => $held) {
+            if (isset($expected->{$part})) {
+                $problems = [...$problems, ...$this->matcher->problems($expected->{$part}, $held, $part)];
+            }
+        }
+        $this->page = $page;
+
+        return $problems;
+    }
+
+    private function absolute(string $path): string
+    {
+        return str_contains($path, '://') ? $path : rtrim(config()->string('app.url'), '/').$path;
+    }
+
+    private function relative(string $url): string
+    {
+        $root = $this->absolute('');
+
+        return str_starts_with($url, $root) ? (substr($url, strlen($root)) ?: '/') : $url;
+    }
+
+    private function text(mixed $value): string
+    {
+        return is_string($value) ? $value : (string) json_encode($value);
+    }
+}

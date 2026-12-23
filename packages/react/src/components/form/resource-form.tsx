@@ -12,6 +12,7 @@ import {
     withList,
     type ActionsEndpoint,
     type Component,
+    type FileDetailsByPath,
     type FileUrls,
     type FormEndpoint,
     type FormValues,
@@ -57,6 +58,7 @@ type Props = {
     optionLabels?: OptionLabels;
     fileUrls?: FileUrls;
     downloadUrls?: FileUrls;
+    fileDetails?: FileDetailsByPath;
     // By the entry's name.
     entryUrls?: Record<string, string>;
     // What each action that runs on the server is for the user, by name.
@@ -98,6 +100,7 @@ function DraftedForm({
     optionLabels,
     fileUrls,
     downloadUrls,
+    fileDetails,
     entryUrls,
     formActions = {},
     draft,
@@ -323,6 +326,7 @@ function DraftedForm({
                                 },
                                 urls: fileUrls,
                                 downloadUrls,
+                                details: fileDetails,
                             }}
                             tableOfContents={resource.form.tableOfContents}
                             fillsPage

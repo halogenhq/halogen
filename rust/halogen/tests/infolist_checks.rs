@@ -2,9 +2,9 @@
 //! opens the page or saves the record. The Forge has none of these mistakes.
 
 use halogen::Action;
-use halogen::entries::{ImageEntry, Infolist, SparklineEntry, TextEntry};
+use halogen::entries::{FileEntry, ImageEntry, Infolist, SparklineEntry, TextEntry};
 use halogen::form::{Form, Select, TextInput};
-use halogen::table::{Table, TextColumn};
+use halogen::table::{ImageColumn, Table, TextColumn};
 use halogen::{Panel, any_user};
 use laravel::model::{BelongsTo, HasMany, model};
 use laravel::time::Timestamp;
@@ -77,13 +77,19 @@ impl halogen::ResourceHooks for ShelfResource {
     }
 
     fn table(table: Table<Shelf>) -> Table<Shelf> {
-        table.columns((TextColumn::new(Shelf::name),))
+        table
+            .columns((
+                TextColumn::new(Shelf::name),
+                ImageColumn::new(Shelf::photo).alt("The shelf").openable(),
+            ))
+            .expand(Infolist::new().components((FileEntry::new(Shelf::photo).disk("public"),)))
     }
 
     fn infolist(infolist: Infolist<Shelf>) -> Infolist<Shelf> {
         infolist.components((
             TextEntry::new(Shelf::name).suffix_action::<Dust>(),
             ImageEntry::new(Shelf::photo).alt("The shelf").check_file_existence(),
+            FileEntry::new(Shelf::photo).disk("public"),
             SparklineEntry::trend(Shelf::tomes, Tome::bought_at),
             SparklineEntry::trend(Shelf::tomes, Tome::bought_at).max(Tome::id),
         ))
@@ -120,6 +126,9 @@ fn the_boot_refuses_what_would_fail_once_a_user_opens_the_page() {
         "the `name` entry's suffix action `dust` isn't one of the resource's record actions: add it to \
          `record_actions` or `view_header_actions`",
         "the `photo` entry checks its images' files, which it reads from no disk: add `disk(..)`",
+        "the infolist has two entries of `photo`, one of which opens its files: keep one",
+        "`photo` column opens its images' files, which it reads from no disk: add `disk(..)`",
+        "row expansion opens the files of its `photo` entry: open them on the View page",
         "the infolist has two sparklines of `tomes_trend_bought_at`: keep one",
         "it leaves out `photo`, whose column the model requires and the resource's own form fills on a create",
         "table has two columns named `title`: keep one",

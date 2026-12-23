@@ -14,6 +14,7 @@ import (
 	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/csp"
+	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/panelsession"
 	"halogenhq.dev/halogen/schema"
 )
@@ -46,6 +47,11 @@ func (p *panel) routes(route *routing.Router) {
 		if p.tenancy != nil && p.tenantOptions.domain != "" {
 			route.Domain(p.tenantOptions.domain).Get(p.catalogPath(locale), serve)
 		}
+	}
+	// A PDF's URL holds its own authorization, as a disk's signed URL does.
+	route.Get(p.basePath()+files.PDFPath, files.ShowPDF).Name("halogen." + p.id + ".uploads.pdf")
+	if p.tenancy != nil && p.tenantOptions.domain != "" {
+		route.Domain(p.tenantOptions.domain).Get(p.basePath()+files.PDFPath, files.ShowPDF)
 	}
 	// The browser fetches the manifest without the user's cookies.
 	route.Get(p.basePath()+"/manifest.webmanifest", p.showManifest).Name("halogen." + p.id + ".manifest")

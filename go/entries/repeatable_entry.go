@@ -178,6 +178,7 @@ func (e *RepeatableEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (s
 			break
 		}
 	}
+	b.entry.OpensFiles = slices.ContainsFunc(items.Entries, func(child bind.Entry) bool { return child.OpensFiles })
 	// An item's relationships would load past their related resources'
 	// scopes, so the items show their own columns alone.
 	for _, child := range items.Entries {

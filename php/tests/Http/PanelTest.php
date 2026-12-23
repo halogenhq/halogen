@@ -21,9 +21,9 @@ use function Pest\Laravel\withUnencryptedCookies;
 
 uses(PanelTestCase::class);
 
-function version(): string
+function version(string $panel = 'admin'): string
 {
-    return (new Bundle(app(Panels::class)->get('admin')))->version();
+    return (new Bundle(app(Panels::class)->get($panel)))->version();
 }
 
 /** @param TestResponse<Response> $response */
@@ -152,7 +152,7 @@ it('serves the messages of a locale as a module, without a session', function ()
     expect(json_decode($messages))->toEqual(json_decode((string) file_get_contents(Contract::root().'/packages/core/lang/vi.json')));
     get('/admin/lang/fr.js')->assertNotFound();
     get('/admin/lang/vi.json')->assertNotFound();
-    get('/admin/lang/..%2Flang%2Fvi.js')->assertNotFound();
+    get('/admin/lang/..%2Flang%2Fvi.js')->assertRedirect('/admin/login');
 });
 
 it('speaks the locale of the application, or English', function (string $locale, string $page) {
@@ -178,5 +178,7 @@ it('refuses a panel that it can not serve', function (Closure $panel, string $pr
 })->with([
     'an ID in another case' => [fn () => Panel::make('Admin'), "isn't in kebab case"],
     'no renderer' => [fn () => Panel::make('admin')->definition(), 'has no renderer'],
-    'an ID that is taken' => [fn () => app(Panels::class)->add(Panel::make('admin')->renderer(PlainRenderer::class)->definition()), 'Two panels'],
+    'no rule of whom it lets in' => [fn () => Panel::make('admin')->renderer(PlainRenderer::class)->definition(), 'lets nobody in'],
+    'no login that may fail' => [fn () => Panel::make('admin')->loginRateLimit(0), 'at least one login'],
+    'an ID that is taken' => [fn () => app(Panels::class)->add(Panel::make('admin')->renderer(PlainRenderer::class)->accessFor('open-admin')->definition()), 'Two panels'],
 ]);

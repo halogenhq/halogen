@@ -1,27 +1,38 @@
-import { type FileUpload } from '@halogenhq/core';
-import { DownloadIcon, ExternalLinkIcon, FileIcon } from 'lucide-react';
+import { type FileDetails, type FileUpload } from '@halogenhq/core';
+import { DownloadIcon, EyeIcon, FileIcon } from 'lucide-react';
 import { type ReactNode } from 'react';
+import { DownloadLink } from '@/components/files/download-link';
+import type { FileOpeners } from '@/components/files/use-file-viewer';
 import { SortableItem } from '@/components/fields/sortable';
 import { Button } from '@/components/patterns/button';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-export type Item = { value: string; label: string; preview?: string; url?: string; downloadUrl?: string };
+export type Item = { value: string; label: string; preview?: string; downloadUrl?: string; file?: FileDetails };
 
 type ItemProps = {
     item: Item;
     layout: string;
     component: FileUpload;
+    // For a file that the viewer shows.
+    open?: ReturnType<FileOpeners['opener']>;
     handle?: ReactNode;
     children: ReactNode;
 };
 
 // With a `handle`, an item of the field's sortable list.
-export function FileItem({ item, layout, component, handle, children }: ItemProps) {
+export function FileItem({ item, layout, component, open, handle, children }: ItemProps) {
     const t = useTranslator();
+    // An openable file that no viewer shows downloads.
+    const download =
+        component.downloadable && item.downloadUrl ? (
+            <a href={item.downloadUrl} download={item.label} />
+        ) : component.openable && !open && item.file?.downloadUrl ? (
+            <DownloadLink file={item.file} />
+        ) : null;
     const links = (
         <>
-            {component.downloadable && item.downloadUrl && (
+            {download && (
                 <Button
                     variant="ghost"
                     iconOnly
@@ -29,20 +40,21 @@ export function FileItem({ item, layout, component, handle, children }: ItemProp
                     aria-label={t('forms.fields.file_upload.download', {
                         label: item.label,
                     })}
-                    render={<a href={item.downloadUrl} download={item.label} />}
+                    render={download}
                 >
                     <DownloadIcon aria-hidden="true" />
                 </Button>
             )}
-            {component.openable && item.url && (
+            {open && (
                 <Button
+                    type="button"
                     variant="ghost"
                     iconOnly
                     size="sm"
                     aria-label={t('forms.fields.file_upload.open', { label: item.label })}
-                    render={<a href={item.url} target="_blank" rel="noopener noreferrer" />}
+                    {...open}
                 >
-                    <ExternalLinkIcon aria-hidden="true" />
+                    <EyeIcon aria-hidden="true" />
                 </Button>
             )}
         </>

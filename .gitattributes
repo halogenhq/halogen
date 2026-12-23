@@ -24,3 +24,4 @@
 /go/examples/demo/resources/lang/** linguist-generated
 /rust/halogen-schema/contract/v1/** linguist-generated
 /go/schema/contract/v1/** linguist-generated
+/php/resources/contract/v1/** linguist-generated

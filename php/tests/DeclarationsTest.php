@@ -4,17 +4,23 @@ declare(strict_types=1);
 
 use Halogen\Declarations;
 use Halogen\Eloquent\Columns;
+use Halogen\Form\DateTimePicker;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
+use Halogen\Form\Toggle;
 use Halogen\InvalidDeclarations;
 use Halogen\Resource;
+use Halogen\Schema\Operation;
 use Halogen\Table\Table;
 use Halogen\Tests\Fixtures\Admin;
 use Halogen\Tests\Fixtures\Faults;
+use Halogen\Tests\Fixtures\Models\Comment;
+use Halogen\Tests\Fixtures\Models\Member;
 use Halogen\Tests\Fixtures\Models\Post;
 use Halogen\Tests\Fixtures\Models\User;
 use Halogen\Tests\TestCase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 uses(TestCase::class);
 
@@ -37,7 +43,7 @@ function problems(Closure $check): array
 }
 
 it('passes a resource whose columns the models and the tables hold', function () {
-    expect(problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Admin\PostResource])))->toBe([]);
+    expect(problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Admin\PostResource, new Admin\UserResource])))->toBe([]);
 });
 
 it('lists every problem that the models show in PHP, with no query', function () {
@@ -46,18 +52,31 @@ it('lists every problem that the models show in PHP, with no query', function ()
     expect(problems(fn (Declarations $declarations) => $declarations->check([new Faults\PostResource])))->toBe([
         'form(): TextInput [settings] takes text or a number, and the column holds JSON.',
         'form(): Select [comments.body] needs a BelongsTo relation, and comments() is a HasMany.',
+        'form(): Select [author.nmae]: the panel has no resource of User, whose query and policy say which records it offers.',
         'table(): TextColumn [writer.name]: Post declares no relation writer(). A relation is a method with its return type, such as BelongsTo.',
         'table(): TextColumn [fee] asks for the ability [viewFees], which PostPolicy lacks.',
         'table(): IconColumn [published_at] takes a boolean, and the column holds a date.',
+        "table(): TextColumn [comments.body] can't be sortable(), since comments() is a HasMany.",
+        'table(): SelectFilter [title] needs a column that the model casts to a backed enum.',
+        'table(): SelectFilter [title] has no options.',
+        'table(): SelectFilter [comments.body] needs a BelongsTo relation, and comments() is a HasMany.',
+        'table(): SelectFilter [author.password]: the panel has no resource of User, whose query and policy say which records it offers.',
+        'table(): SelectFilter [author.password] would tell what User hides.',
+        "table(): SelectFilter [author.password] can't have an emptyOption() with multiple().",
+        'table(): SelectFilter [status] offers no live for its default().',
+        'table(): two filters are [title]. Give one a name() of its own.',
+        'table(): two filters are [heading]. Give one a name() of its own.',
     ])->and(DB::getQueryLog())->toBe([]);
 });
 
 it('lists the columns that the tables lack too', function () {
     expect(problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Faults\PostResource])))->toBe([
+        'version(): [title] takes a number, and the column holds text.',
         'form(): TextInput [titel]: the table [posts] has no column [titel].',
         'form(): TextInput [settings] takes text or a number, and the column holds JSON.',
         'form(): Toggle [title] takes a boolean, and the column holds text.',
         'form(): Select [comments.body] needs a BelongsTo relation, and comments() is a HasMany.',
+        'form(): Select [author.nmae]: the panel has no resource of User, whose query and policy say which records it offers.',
         'form(): Select [author.nmae]: the table [users] has no column [nmae].',
         'form(): TextInput [exists]: the table [posts] has no column [exists].',
         'form(): TextInput [sub_title]: the table [posts] has no column [sub_title].',
@@ -65,6 +84,18 @@ it('lists the columns that the tables lack too', function () {
         'table(): TextColumn [writer.name]: Post declares no relation writer(). A relation is a method with its return type, such as BelongsTo.',
         'table(): TextColumn [fee] asks for the ability [viewFees], which PostPolicy lacks.',
         'table(): IconColumn [published_at] takes a boolean, and the column holds a date.',
+        "table(): TextColumn [comments.body] can't be sortable(), since comments() is a HasMany.",
+        'table(): TernaryFilter [title] takes a boolean, and the column holds text.',
+        'table(): SelectFilter [title] needs a column that the model casts to a backed enum.',
+        'table(): SelectFilter [title] has no options.',
+        'table(): SelectFilter [comments.body] needs a BelongsTo relation, and comments() is a HasMany.',
+        'table(): SelectFilter [author.password]: the panel has no resource of User, whose query and policy say which records it offers.',
+        'table(): SelectFilter [author.password] would tell what User hides.',
+        "table(): SelectFilter [author.password] can't have an emptyOption() with multiple().",
+        'table(): SelectFilter [status] offers no live for its default().',
+        'table(): two filters are [title]. Give one a name() of its own.',
+        'table(): two filters are [heading]. Give one a name() of its own.',
+        'table(): defaultSort() [rank]: the table [posts] has no column [rank].',
     ]);
 });
 
@@ -104,3 +135,85 @@ it('reports a relation given for a column, and a column of another model', funct
         ->and($problems[0])->toContain('must be of type Halogen\Eloquent\Column, Halogen\Eloquent\Relation given')
         ->and($problems[1])->toEndWith("TextInput [name] names a column of User, but the resource's model is Post.");
 });
+
+it('reports a model without a policy, and a policy that leaves out what the pages ask for', function () {
+    $comments = new /** @extends Halogen\Resource<Comment> */ class extends Resource
+    {
+        protected string $model = Comment::class;
+
+        public function form(Columns $comment): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $comment): Table
+        {
+            return Table::make([]);
+        }
+    };
+    $check = fn (): array => problems(fn (Declarations $declarations) => $declarations->check([$comments]));
+    expect($check())->toHaveCount(1)->and($check()[0])->toEndWith('Comment has no policy, so the panel lets nobody reach it.');
+
+    // Laravel doesn't ask `before()` for an ability that the policy lacks.
+    Gate::policy(Comment::class, (new class
+    {
+        public function before(User $user): bool
+        {
+            return true;
+        }
+
+        public function viewAny(User $user): bool
+        {
+            return true;
+        }
+    })::class);
+    expect($check())->toHaveCount(1)->and($check()[0])->toEndWith('lacks create(), update(), delete().');
+});
+
+it('reports what a field asks for that its column cannot give', function () {
+    $members = new /** @extends Halogen\Resource<Member> */ class extends Resource
+    {
+        protected string $model = Member::class;
+
+        public function form(Columns $member): Form
+        {
+            return Form::make([
+                TextInput::make($member->handle)->maxValue(5),
+                TextInput::make($member->age)->maxLength(5),
+                TextInput::make($member->note)->password()->requiredOn(Operation::Create),
+                TextInput::make($member->password)->password(),
+                TextInput::make($member->plan)->revealable()->nullable(),
+                Toggle::make($member->agreed)->accepted()->declined(),
+                DateTimePicker::make($member->joined_at)->timezone('Mars/Olympus'),
+                DateTimePicker::make($member->born_on)->timezone('Asia/Tokyo'),
+            ]);
+        }
+
+        public function table(Columns $member): Table
+        {
+            return Table::make([]);
+        }
+    };
+
+    expect(array_map(fn (string $problem): string => substr($problem, (int) strpos($problem, 'form(): ')), problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$members]))))->toBe([
+        "form(): TextInput [handle] is text, which `minValue()`, `maxValue()` and `step()` can't bound: use `maxLength()`, or make it `numeric()`.",
+        "form(): TextInput [age] is a number, which `maxLength()` can't bound: use `maxValue()`.",
+        "form(): TextInput [note] would store a password as the user types it: cast it to 'hashed' in the model.",
+        'form(): TextInput [password] may be left blank, and its column takes no null: make the field `required()`, or give it a `default()`.',
+        "form(): TextInput [plan] reveals a password that it doesn't mask: call `password()` too.",
+        'form(): TextInput [plan] may be left blank, and its column takes no null: make the field `required()`, or give it a `default()`.',
+        'form(): Toggle [agreed] asks for both on and off: keep `accepted()` or `declined()`.',
+        "form(): DateTimePicker [joined_at] has the time zone [Mars/Olympus], which isn't in the IANA database.",
+        'form(): DateTimePicker [born_on] picks a date alone, which no time zone shifts: drop `timezone()`.',
+    ]);
+});
+
+it('refuses a template whose fields and braces do not match', function (string $template, string $message) {
+    $member = new Columns(Member::class);
+
+    expect(fn () => TextInput::make($member->note)->deriveFromTemplate($template, $member->handle))->toThrow(InvalidArgumentException::class, $message);
+})->with([
+    ['{} {}', 'more `{}` than fields'],
+    ['none', 'a `{}` for each'],
+    ['{handle}', 'a lone `{`'],
+]);

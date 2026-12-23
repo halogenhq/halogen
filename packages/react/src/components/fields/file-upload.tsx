@@ -1,4 +1,12 @@
-import { errorId, type FieldProps, type FileUpload, type UploadTarget, formatKilobytes } from '@halogenhq/core';
+import {
+    errorId,
+    type FieldProps,
+    type FileDetails,
+    type FileUpload,
+    type UploadTarget,
+    formatKilobytes,
+} from '@halogenhq/core';
+import { canShow } from '@halogenhq/core/files';
 import { createUploadQueue, storedFileName, uploadError, uploadFile } from '@halogenhq/core/upload';
 import { isWritableImage, prepareImage } from '@halogenhq/core/image';
 import type { FormDataConvertible } from '@inertiajs/core';
@@ -9,6 +17,7 @@ import { Suspense } from '@/components/suspense';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { accepted, FileDropZone } from '@/components/fields/file-drop-zone';
 import { FileItem, type Item, PendingItem } from '@/components/fields/file-items';
+import { useFileViewer } from '@/components/files/use-file-viewer';
 import { ProgressBar } from '@/components/patterns/progress-bar';
 import { SortableHandle, SortableInstructions, SortableList } from '@/components/fields/sortable';
 import { Button } from '@/components/patterns/button';
@@ -27,9 +36,11 @@ type Props = FieldProps<FileUpload> & {
     target?: UploadTarget;
     // The field's name, or in a repeater's items, as `speakers.photo`.
     path?: string;
-    // The record's files, by path: the URLs that show them and those that download them.
+    // The record's files, by path: the URLs that show them, those that download them and, of an openable field, what
+    // the viewer shows of each.
     urls?: Record<string, string>;
     downloadUrls?: Record<string, string>;
+    details?: Record<string, FileDetails>;
     // The value of the field that `fileNamesField` names: the names that the stored files had, by path.
     names?: unknown;
     // The form doesn't save until the returned function ends the upload.
@@ -61,7 +72,7 @@ let nextKey = 0;
 // save while a file uploads.
 export function FileUploadField(props: Props) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { target, path, urls, downloadUrls, names, trackUpload } = props;
+    const { target, path, urls, downloadUrls, details, names, trackUpload } = props;
     const { name, readOnly, multiple, reorderable, image, avatar, acceptedFileTypes, minSize, maxSize, maxFiles } =
         component;
     const panel = usePanel();
@@ -91,9 +102,11 @@ export function FileUploadField(props: Props) {
         value: item,
         label: uploaded.get(item)?.name ?? storedFileName(names, item) ?? fileName(item),
         preview: previews ? (uploaded.get(item)?.preview ?? urls?.[item]) : undefined,
-        url: urls?.[item],
         downloadUrl: downloadUrls?.[item],
+        file: details?.[item],
     }));
+    const shown = items.flatMap(({ file }) => (file && canShow(file) ? [file] : []));
+    const { opener, viewer } = useFileViewer(shown);
 
     const write = (next: string[]) => {
         latest.current = next;
@@ -223,6 +236,7 @@ export function FileUploadField(props: Props) {
                         item={item}
                         layout={layout}
                         component={component}
+                        open={item.file && canShow(item.file) ? opener(shown.indexOf(item.file)) : undefined}
                         handle={
                             sortable && (
                                 <SortableHandle value={item.value} label={item.label} instructions={instructions} />
@@ -365,6 +379,7 @@ export function FileUploadField(props: Props) {
                     <ImageEditor key={editing[0].key} file={editing[0].file} component={component} onDone={edited} />
                 </Suspense>
             )}
+            {viewer}
             {sortable && <SortableInstructions id={instructions} />}
             <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>

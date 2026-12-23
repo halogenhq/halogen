@@ -1,9 +1,11 @@
 use std::collections::BTreeMap;
 use std::marker::PhantomData;
 
+use laravel::stream::{StreamExt, TryStreamExt, iter};
 use serde_json::Value;
 
-use crate::form::{FileVisibility, List};
+use crate::file_details::openable_images;
+use crate::form::{FileStorage, FileVisibility, List};
 use crate::i18n::Label;
 use crate::model_column::{FilePath, Marker, ModelColumn};
 use crate::resource::Abilities;
@@ -154,6 +156,17 @@ impl<M, V, A> ImageColumn<M, V, A> {
         self
     }
 
+    /// Opens each image over the page, where the user zooms, walks through a
+    /// list's images and downloads them. The server reads the first bytes of each file that shows, and
+    /// one that is no PNG, JPEG, GIF, WebP or AVIF, such as an SVG, shows without opening. The panel
+    /// refuses to boot when the column names neither a [`disk`](Self::disk) nor a
+    /// [`visibility`](Self::visibility).
+    pub fn openable(mut self) -> Self {
+        self.spec.builtin.openable = true;
+        self.spec.column.set_opens_images();
+        self
+    }
+
     /// Shows the image at `url` when the record has no value.
     pub fn default_url(mut self, url: impl Into<String>) -> Self {
         self.spec.builtin.default_url = Some(url.into());
@@ -239,6 +252,9 @@ impl<M: 'static, V: 'static> TableColumn<M> for ImageColumn<M, V, Described> {
     }
 }
 
+// An openable image costs a read of its disk, so a list reads a few rows at once.
+const CONCURRENT_ROWS: usize = 8;
+
 /// Puts the URLs of the images in place of their paths in `records`, the list's paginator, for each
 /// column of `table` that reads its images from a disk. A private image's URL is signed, and only
 /// for a record whose abilities in `can`, by the route key in its attribute `route_key`, hold `view`:
@@ -251,32 +267,48 @@ pub async fn resolve_image_urls(
 ) -> laravel::Result<()> {
     let columns: Vec<_> = table
         .iter_columns()
-        .filter_map(|column| Some((column.name(), column.storage()?)))
+        .filter_map(|column| Some((column.name(), column.storage()?, column.opens_images())))
         .collect();
     let Some(rows) = records.get_mut("data").and_then(Value::as_array_mut) else {
         return Ok(());
     };
-    for row in rows {
-        let may_view = option_text(&row[route_key])
-            .and_then(|key| can.get(&key))
-            .is_some_and(|abilities| abilities.contains(&schema::props::RecordAbility::View));
-        for (name, storage) in &columns {
-            let Some(value) = row.get_mut(*name) else { continue };
-            if !storage.is_public() && !may_view {
-                *value = Value::Null;
-                continue;
-            }
-            match value {
-                Value::String(path) => *path = storage.url(path).await?,
-                Value::Array(paths) => {
-                    for path in paths {
-                        if let Value::String(path) = path {
-                            *path = storage.url(path).await?;
-                        }
+    let rows: Vec<_> = rows
+        .iter_mut()
+        .map(|row| {
+            let may_view = option_text(&row[route_key])
+                .and_then(|key| can.get(&key))
+                .is_some_and(|abilities| abilities.contains(&schema::props::RecordAbility::View));
+            resolve_row_images(&columns, row, may_view)
+        })
+        .collect();
+    iter(rows).buffered(CONCURRENT_ROWS).try_collect().await
+}
+
+async fn resolve_row_images(
+    columns: &[(&str, &FileStorage, bool)],
+    row: &mut Value,
+    may_view: bool,
+) -> laravel::Result<()> {
+    for (name, storage, opens) in columns {
+        let Some(value) = row.get_mut(*name) else { continue };
+        if !storage.is_public() && !may_view {
+            *value = Value::Null;
+            continue;
+        }
+        if *opens {
+            *value = openable_images(storage, value.take(), false).await?;
+            continue;
+        }
+        match value {
+            Value::String(path) => *path = storage.url(path).await?,
+            Value::Array(paths) => {
+                for path in paths {
+                    if let Value::String(path) = path {
+                        *path = storage.url(path).await?;
                     }
                 }
-                _ => {}
             }
+            _ => {}
         }
     }
     Ok(())

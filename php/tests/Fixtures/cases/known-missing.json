@@ -1,0 +1,9 @@
+{
+    "description": "The runner's own.",
+    "missing": [
+        {
+            "case": "blog/wrong",
+            "phase": "P0"
+        }
+    ]
+}

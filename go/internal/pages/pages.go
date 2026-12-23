@@ -179,6 +179,7 @@ type PagesShow struct {
 	Discussion                *inertia.Prop                                          `json:"discussion,omitzero"`
 	DownloadURLs              schema.FileURLs                                        `json:"downloadUrls"`
 	EntryURLs                 map[string]string                                      `json:"entryUrls"`
+	FileDetails               schema.FileDetailsByPath                               `json:"fileDetails,omitzero"`
 	FileURLs                  schema.FileURLs                                        `json:"fileUrls"`
 	FooterWidgets             []schema.Widget                                        `json:"footerWidgets"`
 	FormActions               map[string]schema.RecordActionState                    `json:"formActions"`
