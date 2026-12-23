@@ -383,6 +383,7 @@ function Sliced({ data, name, legend, marks, format }: Props) {
                     data={slices}
                     dataKey="value"
                     nameKey="slice"
+                    rootTabIndex={-1}
                     innerRadius={data.type === 'doughnut' ? '55%' : 0}
                     startAngle={90}
                     endAngle={-270}

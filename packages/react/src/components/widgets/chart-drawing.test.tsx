@@ -107,6 +107,11 @@ describe('ChartDrawing', () => {
         expect(screen.queryByRole('group')).toBeNull();
     });
 
+    it('leaves a pie, whose values its table lists, out of the tab order', () => {
+        const chart = draw({ type: 'pie', labels: ['Zebra', 'Ant'], datasets: [{ label: 'Posts', data: [3, 5] }] });
+        expect(chart.querySelectorAll('[tabindex="0"]')).toHaveLength(0);
+    });
+
     it("lists a pie's slices in its legend", () => {
         draw({ type: 'pie', labels: ['Zebra', 'Ant'], datasets: [{ label: 'Posts', data: [3, 5] }] });
         expect(screen.getByRole('group', { name: 'Posts legend' }).textContent).toBe('ZebraAnt');
