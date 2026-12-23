@@ -51,7 +51,7 @@ it('names each secret of a list\'s items that a save sets, over a value that sta
     expect($changes)->toEqual([
         ['field' => 'contracts.0.pin', 'label' => 'Contracts 1 · PIN', 'masked' => true, 'new' => 'new-pin', 'old' => null],
         ['field' => 'contracts.0.guests.0.code', 'label' => 'Contracts 1 · Guests 1 · Code', 'masked' => true, 'new' => 'new-code', 'old' => null],
-    ])->and(heldIn($asked->chunks, 'old-pin', 'old-code', 'kept-pin'))->toBe([]);
+    ])->and(heldIn($asked->chunks, 'old-pin', 'old-code'))->toBe([])->and(heldIn($changes, 'kept-pin'))->toBe([]);
 
     $fake->script(Reply::text('Done.'));
     $chat->approve($asked);

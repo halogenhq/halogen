@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use GuzzleHttp\Promise\PromiseInterface;
+use GuzzleHttp\Psr7\PumpStream;
 use Halogen\Assistant\Model\EventStream;
 use Halogen\Assistant\Model\Model;
 use Halogen\Assistant\Model\ModelCall;
@@ -233,4 +234,19 @@ it('hears each second that a provider thinks', function () {
 
     // One beat before the request, and one for each quiet second.
     expect($answer->text)->toBe('Four posts.')->and($heard->beats)->toBeGreaterThanOrEqual(3);
+});
+
+it('hears each read of an answer that comes without a pause, and reads one of a bounded size', function () {
+    $sent = 0;
+    $event = ': '.str_repeat('a', 1 << 19)."\n\n";
+    $body = new PumpStream(function () use (&$sent, $event): ?string {
+        $sent += strlen($event);
+
+        return $sent > 2 * EventStream::STEP_BYTES ? null : $event;
+    });
+    $heard = new HeardStep;
+
+    expect(fn () => iterator_to_array((new EventStream($body, $heard))->events()))->toThrow(ProviderFailed::class, 'more than 32 MB')
+        ->and($sent)->toBeLessThan(EventStream::STEP_BYTES + 2 * strlen($event))
+        ->and($heard->beats)->toBeGreaterThan(1000);
 });

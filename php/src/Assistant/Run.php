@@ -97,6 +97,7 @@ final class Run implements StepListener
 
     public function text(string $delta): void
     {
+        $this->checkTime();
         $this->answers();
         $this->written += strlen($delta);
         ($this->emit)($this->transcript->text($delta));
@@ -117,8 +118,9 @@ final class Run implements StepListener
     public function beat(int $seconds = 0): void
     {
         $this->checkTime();
-        $this->saveSometimes($seconds);
-        ($this->emit)([]);
+        if ($this->saveSometimes($seconds)) {
+            ($this->emit)([]);
+        }
     }
 
     /** @param list<ApprovalAnswer> $answers */
@@ -353,11 +355,15 @@ final class Run implements StepListener
         ($this->emit)($chunks);
     }
 
-    private function saveSometimes(int $seconds = 0): void
+    /** Saves once a second, and each time that the next write may take longer to come. */
+    private function saveSometimes(int $seconds = 0): bool
     {
-        if (microtime(true) - $this->savedAt >= 1) {
+        $isDue = $seconds > 0 || microtime(true) - $this->savedAt >= 1;
+        if ($isDue) {
             $this->save($seconds);
         }
+
+        return $isDue;
     }
 
     /** @param int $seconds How long the next write may take to come. */

@@ -11,7 +11,8 @@ use Psr\Http\Message\StreamInterface;
 use Throwable;
 
 /**
- * Reads the server-sent events of a provider's answer: each one JSON, of a bounded size, and none after a long silence.
+ * Reads the server-sent events of a provider's answer: each one JSON, of a bounded size, no more than a step may take, and none
+ * after a long silence.
  *
  * @internal
  */
@@ -21,7 +22,11 @@ final class EventStream
 
     public const int EVENT_BYTES = 1 << 20;
 
+    public const int STEP_BYTES = 32 << 20;
+
     private string $buffer = '';
+
+    private int $read = 0;
 
     private bool $started = false;
 
@@ -109,7 +114,12 @@ final class EventStream
             }
             if ($read !== '') {
                 $this->buffer .= $read;
+                $this->read += strlen($read);
+                if ($this->read > self::STEP_BYTES) {
+                    throw new ProviderFailed('The AI provider sent more than '.(self::STEP_BYTES >> 20).' MB in one step.');
+                }
                 $this->heard = microtime(true);
+                $this->listener->beat();
 
                 return true;
             }

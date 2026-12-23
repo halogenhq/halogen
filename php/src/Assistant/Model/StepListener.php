@@ -18,6 +18,6 @@ interface StepListener
 
     public function waits(float $seconds): void;
 
-    /** Hears about each second that nothing comes, and that the next one may last up to `$seconds`. */
+    /** Hears about each read of the answer, at least once a second, and that the next one may last up to `$seconds`. */
     public function beat(int $seconds = 0): void;
 }
