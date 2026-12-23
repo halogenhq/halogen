@@ -4,6 +4,10 @@ All notable changes to `halogen-backup` are documented in this file. The format 
 
 ## [Unreleased]
 
+### Added
+
+- `halogen/backup` brings the Backups page to Halogen for Laravel PHP, over spatie/laravel-backup and the settings in `config/backup.php`. The application's gate says who sees the backups, who makes and deletes them and who downloads one, and `timeout()` limits **Back up now**.
+
 ## [0.2.0] - 2026-12-23
 
 ### Changed

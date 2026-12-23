@@ -1,24 +1,26 @@
 # halogen-backup
 
-The application's backups on a page of a [Halogen](https://github.com/halogenhq/halogen) panel, over Spatie's [laravel-backup](https://spatie.be/docs/laravel-backup-rust) for Laravel Rust and [its Go port](https://spatie.be/docs/laravel-backup-go). Each monitored destination has a card that says what is wrong with it, and one list has the archives of all of them, newest first. **Back up now** makes a whole backup on the `backups` queue, and the page follows it to its end. A scheduled run that failed at night shows there in the morning, and the application's log says why.
+The application's backups on a page of a [Halogen](https://github.com/halogenhq/halogen) panel, over Spatie's laravel-backup for each language: [Rust](https://spatie.be/docs/laravel-backup-rust), [Go](https://spatie.be/docs/laravel-backup-go) and [PHP](https://spatie.be/docs/laravel-backup). Each monitored destination has a card that says what is wrong with it, and one list has the archives of all of them, newest first. **Back up now** makes a whole backup on the `backups` queue, and the page follows it to its end. A scheduled run that failed at night shows there in the morning, and the application's log says why.
 
 | Language | Package |
 |---|---|
 | [Laravel Rust](rust/README.md) | `halogen-backup` |
 | [Laravel Go](go/README.md) | `github.com/halogenhq/halogen-backup/go` |
+| [Laravel PHP](php/README.md) | `halogen/backup` |
 
 ## Installation
 
-The plugin requires Halogen 0.6 on Laravel 0.5. The crate takes your database driver's feature.
+The plugin requires Halogen 0.6 on Laravel 0.5. The PHP package waits for the first release of Halogen for Laravel PHP. The crate takes your database driver's feature.
 
 ```shell
 cargo add halogen-backup --features database-postgres
 go get github.com/halogenhq/halogen-backup/go
+composer require halogen/backup
 ```
 
 Each language's README has its settings and its tests.
 
-The plugin draws with Halogen's own list and widgets, so it has no frontend of its own and runs on every renderer. It speaks English and Vietnamese, the same in Rust and Go.
+The plugin draws with Halogen's own list and widgets, so it has no frontend of its own and runs on every renderer. It speaks English and Vietnamese, the same in each language.
 
 ## What the page does
 
@@ -34,7 +36,7 @@ The plugin draws with Halogen's own list and widgets, so it has no frontend of i
 
 A backup holds the whole database, so the page shows every backup whatever the tenant. Answer for the staff who run the application, never for a tenant's administrators.
 
-The panel lists the plugin's checks among its abilities, by the same names in Rust and Go, so a role that a permissions editor stores holds in either. A grant hook, `authorize_with` in Rust and `AuthorizeFunc` in Go, answers them before the user's methods do:
+In Rust and Go the user's model answers. The panel lists the plugin's checks among its abilities, by the same names in both, so a role that a permissions editor stores holds in either. A grant hook, `authorize_with` in Rust and `AuthorizeFunc` in Go, answers them before the user's methods do:
 
 | Ability | What it decides | Who, unless a hook answers |
 |---|---|---|
@@ -46,9 +48,19 @@ The panel lists the plugin's checks among its abilities, by the same names in Ru
 | `DownloadArchive::authorize` | A download | Who downloads the backups |
 | `BackUpNow::authorize` | **Back up now** | Who makes the backups |
 
-The newest archive of a destination stays even for a role granted `BackupPolicy::delete`: the delete reads the disks again and refuses it.
+In PHP the application's gate answers `viewBackups`, `manageBackups` and `downloadBackups`. The last two need the first as well.
+
+The newest archive of a destination stays even for a role that may delete: the delete reads the disks again and refuses it.
 
 In a panel with an [activity log](https://halogenhq.dev/rust/docs/0.x/resources/activity-log), the log keeps who started a backup, who downloaded which archive and who deleted one. The entries of a deleted archive show to whoever may list the backups.
+
+## Where the languages differ
+
+| | Rust and Go | PHP |
+|---|---|---|
+| Who sees, makes, deletes and downloads | The user's model, or the panel's grant hook | The gate |
+| laravel-backup's settings | The plugin takes them and installs the package | `config/backup.php`, as Spatie documents it |
+| **Back up now** | Six hours | Six hours, or what `timeout()` says, which the queue connection's `retry_after` has to exceed |
 
 ## What it leaves out
 
@@ -57,14 +69,14 @@ In a panel with an [activity log](https://halogenhq.dev/rust/docs/0.x/resources/
 
 ## Releases
 
-A tag `vX.Y.Z` releases the crate at that version and tags the Go module `go/vX.Y.Z`, once `CHANGELOG.md` has a section of it, the manifest is at it and both build.
+A tag `vX.Y.Z` releases the crate at that version, tags the Go module `go/vX.Y.Z` and is the PHP package's version on Packagist, once `CHANGELOG.md` has a section of it, the crate's manifest is at it, the crate and the module build and `composer.json` requires a release of Halogen.
 
 ## Reporting a vulnerability
 
 Report a vulnerability privately through the repository's security advisories, not in an issue. Once a release fixes it, the maintainers publish it in:
 
 - Halogen's [plugin directory](https://github.com/halogenhq/plugins), through a pull request that adds it to `advisories.toml`, or an issue. `halogen:doctor --advisories` then warns the applications on an affected version.
-- The database that the language's tools read: [RustSec's](https://github.com/rustsec/advisory-db) for a crate, once it meets [the lower bounds of use](https://github.com/rustsec/advisory-db/blob/main/CONTRIBUTING.md), and [Go's](https://go.dev/doc/security/vuln/) for a module, through an [issue](https://github.com/golang/vulndb/issues/new/choose).
+- The database that the language's tools read: [RustSec's](https://github.com/rustsec/advisory-db) for a crate, once it meets [the lower bounds of use](https://github.com/rustsec/advisory-db/blob/main/CONTRIBUTING.md), [Go's](https://go.dev/doc/security/vuln/) for a module, through an [issue](https://github.com/golang/vulndb/issues/new/choose), and [Packagist's](https://packagist.org/apidoc#list-security-advisories) for a PHP package, which takes the advisory that the repository publishes on GitHub.
 
 ## License
 
