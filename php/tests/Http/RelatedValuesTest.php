@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Halogen\Api\Api;
 use Halogen\Declarations;
 use Halogen\Eloquent\Columns;
 use Halogen\Events\RecordUpdated;
@@ -12,9 +13,14 @@ use Halogen\Form\TextInput;
 use Halogen\Imports\ImportColumn;
 use Halogen\Imports\Importer;
 use Halogen\InvalidDeclarations;
+use Halogen\Panel;
+use Halogen\PanelChecks;
+use Halogen\PanelResources;
 use Halogen\RelatedValues\FileRules;
+use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Gazette\Extra;
 use Halogen\Tests\Fixtures\Gazette\GazetteArticleResource;
+use Halogen\Tests\Fixtures\Gazette\GazetteIssueResource;
 use Halogen\Tests\Fixtures\Gazette\Photos;
 use Halogen\Tests\Fixtures\Gazette\Quota;
 use Halogen\Tests\Fixtures\Gazette\Slots;
@@ -22,6 +28,7 @@ use Halogen\Tests\Fixtures\Gazette\Stickers;
 use Halogen\Tests\Fixtures\Newsroom\Article;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
+use Halogen\Tests\Fixtures\Newsroom\StaffResource;
 use Halogen\Tests\GazetteTestCase;
 use Halogen\Tests\WireTestCase;
 use Illuminate\Http\UploadedFile;
@@ -349,6 +356,13 @@ it('refuses to boot with a value that no form can keep', function (string $case,
     ['uploads', 'uploads files, which only `CustomField::related()`'],
     ['size', 'takes files of a size under one'],
 ]);
+
+it('asks a panel that draws nothing for no component', function () {
+    $of = fn (Panel $panel) => fn () => app(PanelChecks::class)->run($panel->definition(), PanelResources::build($panel->definition(), app()));
+    $panel = fn (): Panel => Panel::make('one')->accessFor('open-admin')->tenant(Publication::class)->accessTokens()->api(Api::make())->databaseNotifications()->resources([GazetteArticleResource::class, GazetteIssueResource::class, StaffResource::class]);
+    expect($of($panel()->withoutUi()))->not->toThrow(InvalidDeclarations::class)
+        ->and($of($panel()->renderer(PlainRenderer::class)))->toThrow(InvalidDeclarations::class, 'shows the component [StickerPicker]');
+});
 
 it('refuses to boot with the name of a column', function () {
     $resource = new class extends GazetteArticleResource
