@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -422,7 +423,7 @@ pub(crate) struct FiltersForm {
     pub defer: Option<bool>,
     pub width: Option<schema::Width>,
     pub max_height: Option<String>,
-    pub parts: Vec<schema::FiltersFormComponent>,
+    pub parts: Vec<Arc<dyn FiltersFormPart>>,
 }
 
 /// A grid of some of a table's filters in its filters form, in columns of its own:
@@ -506,8 +507,8 @@ impl FiltersSection {
 }
 
 /// A part of a table's filters form: a [`FiltersGrid`] or a [`FiltersSection`].
-pub trait FiltersFormPart {
-    /// The part's schema.
+pub trait FiltersFormPart: std::fmt::Debug + Send + Sync + 'static {
+    /// The part's schema, in the request's locale.
     fn to_schema(&self) -> schema::FiltersFormComponent;
 }
 
@@ -540,19 +541,19 @@ impl FiltersFormPart for FiltersSection {
     note = "write the parts as a tuple to mix them: `(FiltersSection::new(\"Audience\").filters([..]), FiltersGrid::new(2).filters([..]))`"
 )]
 pub trait IntoFiltersFormParts {
-    /// The parts' schemas.
-    fn into_parts(self) -> Vec<schema::FiltersFormComponent>;
+    /// The parts, in order.
+    fn into_parts(self) -> Vec<Arc<dyn FiltersFormPart>>;
 }
 
 impl<P: FiltersFormPart, const N: usize> IntoFiltersFormParts for [P; N] {
-    fn into_parts(self) -> Vec<schema::FiltersFormComponent> {
-        self.iter().map(FiltersFormPart::to_schema).collect()
+    fn into_parts(self) -> Vec<Arc<dyn FiltersFormPart>> {
+        self.into_iter().map(|part| Arc::new(part) as _).collect()
     }
 }
 
 impl<P: FiltersFormPart> IntoFiltersFormParts for Vec<P> {
-    fn into_parts(self) -> Vec<schema::FiltersFormComponent> {
-        self.iter().map(FiltersFormPart::to_schema).collect()
+    fn into_parts(self) -> Vec<Arc<dyn FiltersFormPart>> {
+        self.into_iter().map(|part| Arc::new(part) as _).collect()
     }
 }
 
@@ -560,9 +561,9 @@ macro_rules! tuple_parts {
     ($($p:ident),+) => {
         impl<$($p: FiltersFormPart),+> IntoFiltersFormParts for ($($p,)+) {
             #[allow(non_snake_case)]
-            fn into_parts(self) -> Vec<schema::FiltersFormComponent> {
+            fn into_parts(self) -> Vec<Arc<dyn FiltersFormPart>> {
                 let ($($p,)+) = self;
-                vec![$($p.to_schema()),+]
+                vec![$(Arc::new($p)),+]
             }
         }
     };

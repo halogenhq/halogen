@@ -10,6 +10,7 @@ use super::board::BoardSpec;
 use super::calendar::CalendarSpec;
 use super::callback::QueryClosure;
 use super::filters::custom::FilterInput;
+use super::layout::ColumnGroupSpec;
 use super::pagination::Pagination;
 use super::search::SearchEngine;
 use super::sort::DefaultLevel;
@@ -241,7 +242,7 @@ pub struct TableSpec {
     pub(super) record_actions_position: Option<RecordActionsPosition>,
     pub(super) layout: Vec<ColumnLayout>,
     pub(super) content_grid: Option<Responsive<u8>>,
-    pub(super) column_groups: Vec<schema::ColumnGroup>,
+    pub(super) column_groups: Vec<ColumnGroupSpec>,
     pub(super) heading: Option<Label>,
     pub(super) description: Option<Label>,
     pub(super) striped: bool,

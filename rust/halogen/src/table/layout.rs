@@ -345,10 +345,30 @@ impl<M: 'static> ColumnGroup<M> {
         self
     }
 
-    pub(super) fn to_schema(&self, columns: Vec<String>) -> schema::ColumnGroup {
+    pub(super) fn into_spec(self, columns: Vec<String>) -> ColumnGroupSpec {
+        ColumnGroupSpec {
+            label: self.label,
+            columns,
+            alignment: self.alignment,
+            wrap_header: self.wrap_header,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub(super) struct ColumnGroupSpec {
+    label: Label,
+    columns: Vec<String>,
+    alignment: Option<Alignment>,
+    wrap_header: bool,
+}
+
+impl ColumnGroupSpec {
+    /// The group in the request's locale, with those of its columns that `is_shown` keeps.
+    pub(super) fn to_schema(&self, is_shown: &dyn Fn(&str) -> bool) -> schema::ColumnGroup {
         schema::ColumnGroup {
             label: self.label.text(),
-            columns,
+            columns: self.columns.iter().filter(|name| is_shown(name)).cloned().collect(),
             alignment: self.alignment,
             wrap_header: self.wrap_header,
         }
