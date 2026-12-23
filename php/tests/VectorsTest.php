@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Carbon\CarbonImmutable;
+use Halogen\ActivityLog\LoggedEvent;
 use Halogen\Files\FileType;
 use Halogen\Form\Condition;
 use Halogen\Form\FieldStates;
@@ -10,6 +11,7 @@ use Halogen\Form\FormValues;
 use Halogen\Icons\IconSearch;
 use Halogen\Icons\IconSet;
 use Halogen\Schema\Absent;
+use Halogen\Schema\ActivityKind;
 use Halogen\Schema\Expr;
 use Halogen\Schema\FieldBase;
 use Halogen\Support\AbilityName;
@@ -98,6 +100,15 @@ it('hashes the parts of a key', function (array $case) {
     /** @var array{name: string, parts: list<string>, key: string} $case */
     expect(StoredName::key($case['name'], ...$case['parts']))->toBe($case['key']);
 })->with(vectorCases('stored-names', 'keys', 'name'));
+
+it('stores what the activity log keeps beside a write under the vectors\' names', function () {
+    /** @var array{events: list<string>} $vectors */
+    $vectors = vectors('stored-names');
+    $own = array_column(array_filter(LoggedEvent::cases(), fn (LoggedEvent $event): bool => $event->kind() === ActivityKind::Security), 'value');
+
+    expect(array_diff($own, $vectors['events']))->toBe([])
+        ->and(array_values(array_diff($vectors['events'], $own)))->toBe(['access_token_created', 'access_token_revoked', 'ai_client_authorized', 'ai_client_revoked', 'ai_scope_elevated']);
+});
 
 it('averages a decimal column', function (array $case) {
     /** @var array{sum: string, count: int, average: string} $case */

@@ -13,6 +13,7 @@ use Halogen\Accounts\MultiFactor\FactorThrottle;
 use Halogen\Accounts\MultiFactor\PasskeyFactor;
 use Halogen\Accounts\MultiFactor\SecondFactors;
 use Halogen\Accounts\MultiFactor\SecondFactorSession;
+use Halogen\Events\RecoveryCodesRegenerated;
 use Halogen\Events\SecondFactorChanged;
 use Halogen\Http\Catalog;
 use Halogen\Http\PanelValidator;
@@ -98,11 +99,12 @@ final readonly class MultiFactorAuthenticationController
         return $this->changed($request, 'app', false, 'auth.multi_factor.app.disabled');
     }
 
-    public function storeRecoveryCodes(AppFactor $app): RedirectResponse
+    public function storeRecoveryCodes(Request $request, AppFactor $app): RedirectResponse
     {
         $settings = $this->panel->accounts->multiFactor?->app;
         abort_unless($settings?->isRecoverable && $settings->regeneratesRecoveryCodes && $app->isEnabled($this->user()), 403);
         Inertia::flash('recoveryCodes', $app->regenerateRecoveryCodes($this->user()));
+        event(new RecoveryCodesRegenerated($this->panel->id, Auth::id(), $request->ip()));
 
         return $this->told('auth.multi_factor.recovery_codes.regenerated');
     }

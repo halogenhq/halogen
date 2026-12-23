@@ -42,6 +42,7 @@ use function Pest\Laravel\get;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\post;
 use function Pest\Laravel\postJson;
+use function Pest\Laravel\putJson;
 use function Pest\Laravel\travel;
 use function Pest\Laravel\withHeaders;
 use function Pest\Laravel\withSession;
@@ -656,5 +657,25 @@ it('logs who came in and who left, with the address that they came from', functi
     expect(ActivityLogEntry::query()->orderBy('id')->get()->map(fn (ActivityLogEntry $entry): array => [$entry->event, $entry->user_id, $entry->changes])->all())->toBe([
         ['logged_in', (string) $keeper->id, [['field' => 'ip', 'old' => null, 'new' => '127.0.0.1']]],
         ['logged_out', (string) $keeper->id, []],
+    ]);
+});
+
+it('logs what a user changes of their own way in, and none of its secrets', function () {
+    $ada = Keeper::join();
+    actingAs($ada);
+    post('/vault/confirm-password', ['password' => 'secret-password']);
+    $secret = getJson('/vault/multi-factor-authentication/app/create')->json('secret');
+    post('/vault/multi-factor-authentication/app', ['code' => appCode(new Keeper(['app_authentication_secret' => $secret]))])->assertSessionHasNoErrors();
+    post('/vault/multi-factor-authentication/app/recovery-codes')->assertRedirect();
+    putJson('/vault/password', ['current_password' => 'secret-password', 'password' => 'a-new-password', 'password_confirmation' => 'a-new-password'])->assertRedirect();
+    delete('/vault/multi-factor-authentication/app')->assertRedirect();
+    $ip = ['field' => 'ip', 'old' => null, 'new' => '127.0.0.1'];
+    $app = ['field' => 'factor', 'old' => null, 'new' => 'app'];
+
+    expect(ActivityLogEntry::query()->orderBy('id')->get()->map(fn (ActivityLogEntry $entry): array => [$entry->event, $entry->user_id, $entry->changes])->all())->toBe([
+        ['second_factor_enabled', (string) $ada->id, [$app, $ip]],
+        ['recovery_codes_regenerated', (string) $ada->id, [$ip]],
+        ['password_changed', (string) $ada->id, [$ip]],
+        ['second_factor_disabled', (string) $ada->id, [$app, $ip]],
     ]);
 });

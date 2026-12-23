@@ -3,6 +3,7 @@
     "missing": [
         { "case": "actions/every-match-of-a-hidden-filter", "phase": "T78.30" },
         { "case": "activity-log/event-in-the-readers-language", "phase": "T78.30" },
+        { "case": "activity-log/tokens-and-clients", "phase": "T78.49" },
         { "case": "api/every-match-of-an-unread-filter", "phase": "T78.50" },
         { "case": "api/moderation-sweep", "phase": "T78.50" },
         { "case": "api/nested-records", "phase": "T78.50" },
