@@ -129,7 +129,7 @@ final class ExportColumn
     }
 
     /**
-     * Writes the value as the closure words it.
+     * Writes the value as the closure words it, or each of a list's. A record without one writes nothing.
      *
      * @template TValue
      * @template TOptions of Input
