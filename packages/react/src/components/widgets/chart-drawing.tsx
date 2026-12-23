@@ -72,7 +72,7 @@ function Container({ config, children }: { config: ChartConfig; children: ReactE
     return (
         <ChartContainer
             config={config}
-            className="aspect-auto size-full rounded-md has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+            className="aspect-auto size-full rounded-md has-focus-visible:ring-2 has-focus-visible:ring-ring"
         >
             {children}
         </ChartContainer>

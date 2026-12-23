@@ -177,7 +177,7 @@ function Item({ stored, panelPath, onMark, onRemove, onAction, onClose }: ItemPr
                                             panelPath={panelPath}
                                             onAction={onAction}
                                             onClose={onClose}
-                                            className="relative inline-block rounded-sm text-start outline-none hit-area hover:underline hover:underline-offset-4 focus-visible:ring-3 focus-visible:ring-ring/50"
+                                            className="relative inline-block rounded-sm text-start outline-none hit-area hover:underline hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring"
                                         />
                                     }
                                 >

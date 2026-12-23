@@ -44,7 +44,7 @@ export function PageHeader({
                     className={cn(
                         'min-w-0 flex-[1_1_9rem] text-2xl font-semibold tracking-tight wrap-anywhere outline-none sm:flex-initial',
                         // Level with the buttons, which a coarse pointer makes 44 px high.
-                        actions && 'pointer-coarse:pt-1.5',
+                        actions && 'pointer-coarse:mt-1.5',
                         headingProps?.className,
                     )}
                 >

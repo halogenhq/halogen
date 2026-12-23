@@ -159,7 +159,7 @@ export function imagesOf(value: unknown): { url: string; file?: ShownFile }[] {
 }
 
 export const OPENS_IMAGE =
-    'block cursor-zoom-in outline-none focus-visible:relative focus-visible:ring-3 focus-visible:ring-ring/50';
+    'block cursor-zoom-in outline-none focus-visible:relative focus-visible:ring-2 focus-visible:ring-ring';
 
 export function openLabel(t: Translator, label: string, index: number, total: number) {
     return total > 1 ? t('files.open_image', { label, current: index + 1, total }) : t('files.open', { name: label });

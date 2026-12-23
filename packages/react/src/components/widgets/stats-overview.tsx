@@ -119,7 +119,7 @@ function StatCard({ stat, reload, besidePicker }: { stat: Stat; reload?: WidgetR
                     {stat.url ? (
                         <Link
                             href={stat.url}
-                            className="underline-offset-4 outline-none after:absolute after:inset-0 after:rounded-xl hover:underline focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
+                            className="underline-offset-4 outline-none after:absolute after:inset-0 after:rounded-xl hover:underline focus-visible:after:ring-2 focus-visible:after:ring-ring"
                         >
                             {stat.label}
                         </Link>

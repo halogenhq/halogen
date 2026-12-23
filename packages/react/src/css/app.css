@@ -123,6 +123,19 @@
     background: var(--muted);
 }
 
+/*
+ * In the dark the registry's outline button keeps its own boundary in focus, which leaves the ring at half strength
+ * alone, under 3:1.
+ */
+.dark [data-slot='button']:focus-visible:not([aria-invalid='true']) {
+    border-color: var(--ring);
+}
+
+/* The registry's plain toggle has no boundary to take the ring's colour, so its ring takes it in full. */
+[data-slot='toggle']:focus-visible:not([aria-invalid='true']) {
+    --tw-ring-color: var(--ring);
+}
+
 /* A disabled input group fades itself and, in the registry, its control once more, which leaves the value at a quarter. */
 [data-slot='input-group'] [data-slot='input-group-control']:disabled {
     opacity: 1;

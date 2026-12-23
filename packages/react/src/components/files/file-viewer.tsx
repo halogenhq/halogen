@@ -306,7 +306,7 @@ function ZoomedImage({ file, url, zoom, onZoom, onReady, onError }: MediaProps) 
             aria-label={t('files.viewer.image', { zoom: zoom * 100 })}
             // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
             tabIndex={zoom > 1 ? 0 : -1}
-            className="flex size-full overflow-auto rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+            className="flex size-full overflow-auto rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
             onDoubleClick={() => onZoom(zoom === 1 ? 2 : 1)}
         >
             <img
