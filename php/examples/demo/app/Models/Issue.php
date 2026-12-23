@@ -10,10 +10,16 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Facades\DB;
+use Spatie\Translatable\HasTranslations;
 
 /** @property list<array{type: string, data: array<string, string|null>}> $sections */
 final class Issue extends Model
 {
+    use HasTranslations;
+
+    /** @var list<string> */
+    public array $translatable = ['preheader'];
+
     /** @return BelongsTo<Publication, $this> */
     public function publication(): BelongsTo
     {
@@ -45,7 +51,6 @@ final class Issue extends Model
     {
         return [
             'number' => 'integer',
-            'preheader' => 'array',
             'sections' => 'array',
             'track_opens' => 'boolean',
             'status' => IssueStatus::class,

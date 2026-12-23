@@ -27,6 +27,8 @@ final class AppServiceProvider extends ServiceProvider
         Gate::define('view-analytics', [AdminPolicy::class, 'viewAnalytics']);
         Gate::define('view-settings', [AdminPolicy::class, 'viewSettings']);
         Gate::define('update-settings', [AdminPolicy::class, 'updateSettings']);
+        Gate::define('create-publication', [AdminPolicy::class, 'managePublications']);
+        Gate::define('update-publication', [AdminPolicy::class, 'managePublications']);
         Gate::define('clear-drafts', [AdminPolicy::class, 'clearDrafts']);
     }
 }

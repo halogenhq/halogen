@@ -23,6 +23,12 @@ final class AdminPolicy
             : __('An admin closes a staff account from the Staff list.'));
     }
 
+    /** Launching a title, and its profile. */
+    public function managePublications(User $user): Response
+    {
+        return $user->role === Role::Admin ? Response::allow() : Response::deny(__("The publisher's admins look after its titles."));
+    }
+
     public function viewAnalytics(User $user): Response
     {
         return $user->role->canEdit() ? Response::allow() : Response::deny(__('Only editors read the analytics.'));

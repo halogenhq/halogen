@@ -127,9 +127,6 @@
         { "case": "security/oauth-metadata", "phase": "T78.49" },
         { "case": "security/oversized-body", "phase": "T78.26" },
         { "case": "security/tokens-belong-to-their-panel", "phase": "T78.49" },
-        { "case": "tenancy/portal-drafts", "phase": "T78.39" },
-        { "case": "tenancy/registration-page-shell", "phase": "T78.39" },
-        { "case": "widgets/table-summaries", "phase": "T78.30" },
-        { "case": "writes/translated-preheader", "phase": "T78.39" }
+        { "case": "widgets/table-summaries", "phase": "T78.30" }
     ]
 }

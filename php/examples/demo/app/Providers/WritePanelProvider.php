@@ -10,9 +10,11 @@ use App\Write\DraftResource;
 use App\Write\ProfilePage;
 use App\Write\SignUp;
 use Halogen\Colors;
+use Halogen\I18n\ChosenLocale;
 use Halogen\Panel;
 use Halogen\PanelProvider;
 use Halogen\React\React;
+use Illuminate\Http\Request;
 use Themes\Forge\ForgeTheme;
 
 /** The portal where the magazine's writers pitch and draft, staff and freelance, and where a freelance writer signs up. */
@@ -35,7 +37,17 @@ final class WritePanelProvider extends PanelProvider
             ->onAccountDeletion(fn (User $user) => $user->handOverPosts())
             ->tenant(Publication::class)
             ->userAvatarUsing(fn (User $user): ?string => $user->avatarUrl())
+            // The portal has no dashboard: a writer comes to write.
+            ->homeUrlUsing(fn (): string => DraftResource::indexUrl())
             ->locale('vi')
+            ->locales(['vi', 'en'])
+            // A writer's own choice, apart from the staff panel's language.
+            ->localeUsing(fn (Request $request): ?string => $request->user()->portal_locale ?? ChosenLocale::of($request))
+            ->onLocaleChanged(function (User $user, string $locale): void {
+                $user->forceFill(['portal_locale' => $locale])->save();
+            })
+            // Browsers revalidate the portal's pages, and keep no copy of a writer's.
+            ->authMiddleware(['cache.headers:private;no_store'])
             ->timezone('Asia/Ho_Chi_Minh')
             ->translations('en', resource_path('messages/en.json'))
             ->translations('vi', resource_path('messages/vi.json'))
