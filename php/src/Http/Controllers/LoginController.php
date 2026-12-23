@@ -6,6 +6,7 @@ namespace Halogen\Http\Controllers;
 
 use Halogen\Accounts\AccountForm;
 use Halogen\Http\Catalog;
+use Halogen\Http\FirstPaint;
 use Halogen\Http\LoginThrottle;
 use Halogen\Http\PanelGuard;
 use Halogen\PanelDefinition;
@@ -37,9 +38,21 @@ final readonly class LoginController
 
     public function store(Request $request, PanelGuard $guard, LoginThrottle $throttle): RedirectResponse
     {
+        try {
+            return $this->login($request, $guard, $throttle);
+        } catch (ValidationException $refusal) {
+            FirstPaint::keep($request);
+
+            throw $refusal;
+        }
+    }
+
+    /** @throws ValidationException */
+    private function login(Request $request, PanelGuard $guard, LoginThrottle $throttle): RedirectResponse
+    {
         $catalog = Catalog::current();
         $page = $this->form->page($this->panel->accounts->login);
-        $data = $this->form->data($page, $request->request->all());
+        $data = $this->form->data($page, FirstPaint::sent($request));
         $wait = $throttle->attempt($request, $data->email);
         if ($wait !== null) {
             event(new Lockout($request));

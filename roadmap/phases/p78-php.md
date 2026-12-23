@@ -347,7 +347,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The host's `inertia.ssr` and `inertia.pages` settings** are off for a panel's request: its server renders no page of the panel and has no file of one.
 - **The bundle's hash** reads five files on each request and its manifest on each document, about 9 ms for the whole login page on the maintainer's Mac. T78.27 measures it under load.
 - **`Cache-Control`:** Symfony adds a scope, so a revalidated file goes out as `no-cache, public`. The cases in `conformance/http/assets` accept it under `php`.
-- **For the tasks that own them:** the host's sources in the policy and its reports (T78.26), the import map (T78.19), the shell and the login form that the page paints before the bundle runs (T78.42), and `halogen:doctor`'s check of a published copy that is out of date (T78.27).
+- **For the tasks that own them:** the host's sources in the policy and its reports (T78.26), the import map (T78.19), and `halogen:doctor`'s check of a published copy that is out of date (T78.27).
 
 **T78.5 notes**
 - **Done:** the login, the logout, the panel's access, the dashboard's empty page, a resource's index, create, store, show, edit, update and destroy, and the test kit's `HalogenPage`, `HttpCases` and `assertPanelBoots()`. `php/tests/Http` covers them on SQLite, with two cases of `conformance/http/authentication`. The Forge runs the rest (T78.7).
@@ -725,8 +725,9 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A trend** counts the related records that the user reaches, and nothing for a user who may not list them. Its periods follow `app.timezone`, as the widgets' do.
 - **A bar's maximum** stays on the server where the user doesn't see the column that holds it.
 - **`disabledWhen()`** locks the resource's own form over the saved record, as in Rust and Go. An update writes no field, and `formLocked()` is what gives a reason and refuses every write.
+- **The first paint:** `Http\FirstPaint` draws the sidebar, or the login as a plain form, until the bundle runs, with the markup and the rules of the other languages' root views. A refused plain login keeps the address and "Remember me" for the next page alone, never the password. The specs `first-paint` and `login-first-paint` of the browser suite run with T78.43.
 - **An import or an export on the toolbar** sends `resourceAction`, so that the list doesn't wait for a selection.
-- **Left in this task:** a value kept in another table, which takes a field's load, save, check, version, import, copy, search, options and uploads, and the shell and the login form that the page paints before the bundle runs. The first needs the activity log (T78.35), and its case `samples/related-value` needs the MCP server (T78.49). Tags and Media (T78.45) need it. Four sections of the docs wait for it.
+- **Left in this task:** a value kept in another table, which takes a field's load, save, check, version, import, copy, search, options and uploads. It needs the activity log (T78.35), and its case `samples/related-value` needs the MCP server (T78.49). Tags and Media (T78.45) need it. Four sections of the docs wait for it.
 - **For the tasks that own them:** the smoke test passes no second factor yet (T78.35).
 
 **T78.41 notes**
