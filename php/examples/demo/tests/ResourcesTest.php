@@ -324,7 +324,7 @@ it('shows each reader the facts of a post that they may see', function (Role $ro
     actingAs(persona($role));
 
     $record = (array) get("/admin/forge/posts/{$post->id}")->assertOk()->inertiaProps('record');
-    expect([array_key_exists('fee', $record), $record['user__name'], array_key_exists('content', $record)])->toBe([$shown[0], $shown[1] ? $post->user?->name : null, false]);
+    expect([array_key_exists('fee', $record), $record['user__name'], array_key_exists('content', $record)])->toBe([$shown[0], $shown[1] ? $post->user?->name : null, true]);
 })->with([
     'an admin' => [Role::Admin, [true, true]],
     // A moderator has no staff list, which the author's name belongs to.

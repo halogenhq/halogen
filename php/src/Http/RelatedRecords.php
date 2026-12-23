@@ -50,8 +50,8 @@ final readonly class RelatedRecords
             $type = self::type($field, $form->current());
             $offered = $field->relatedRecords($type);
             // The record keeps one that left the user's reach, and the type and the key of a polymorphic relation make one choice.
-            $isKept = $record !== null && $type === self::type($field, $form->stored);
-            $added = $keys === null ? [] : array_values(array_diff($keys, $isKept ? self::keys($form->stored[$attribute] ?? null) ?? [] : []));
+            $kept = array_filter($form->kept, fn (array $held): bool => $type === self::type($field, $held));
+            $added = array_values(array_diff($keys ?? [], ...array_values(array_map(fn (array $held): array => self::keys($held[$field->name()] ?? null) ?? [], $kept))));
             if ($keys === null || is_array($value) !== ($field->link() !== null) || $added !== [] && ($offered === null || ! $this->takes($offered, $added, $record))) {
                 $fail($offered->settings->invalidMessage ?? 'validation.exists')->translate();
             }

@@ -142,6 +142,22 @@ trait HasState
         return array_reduce($this->mutates, fn (mixed $state, Closure $mutate): mixed => $mutate($state), $this->dehydrate($value));
     }
 
+    /**
+     * The valid value as the model takes it, and what a blank one writes.
+     *
+     * @internal
+     */
+    public function storeOrBlank(mixed $value): mixed
+    {
+        return $this->isLeftBlank($value) ? $this->blank() : $this->store($value);
+    }
+
+    /** @internal Laravel's validator runs no rule on a text of spaces alone. */
+    public function isLeftBlank(mixed $value): bool
+    {
+        return $value === null || is_string($value) && trim($value) === '';
+    }
+
     protected function isScalar(mixed $value): bool
     {
         return is_scalar($value);

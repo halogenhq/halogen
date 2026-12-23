@@ -8,7 +8,9 @@ use Closure;
 use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ValueKind;
+use Halogen\Files\AcceptedTypes;
 use Halogen\Files\FileStorage;
+use Halogen\Files\HoldsFiles;
 use Halogen\Files\KeepsFiles;
 use Halogen\Http\Catalog;
 use Halogen\Schema\Absent;
@@ -28,7 +30,7 @@ use InvalidArgumentException;
  * Uploads each file as the user chooses it, and keeps its path once they save. A text column holds one file, and a column
  * that the model casts to an array holds a list.
  */
-final class FileUpload extends Field
+final class FileUpload extends Field implements HoldsFiles
 {
     use KeepsFiles, TakesNull;
 
@@ -386,7 +388,7 @@ final class FileUpload extends Field
     {
         return [
             ...($this->isImage ? ['image'] : []),
-            ...($this->acceptedFileTypes === [] ? [] : [$this->isAccepted(...)]),
+            ...($this->acceptedFileTypes === [] ? [] : [(new AcceptedTypes($this->acceptedFileTypes))(...)]),
             ...($this->minSize === null ? [] : ["min:{$this->minSize}"]),
             ...($this->maxSize === null ? [] : ["max:{$this->maxSize}"]),
             ...($this->dimensions === null && $this->aspectRatio === null ? [] : [$this->hasShape(...)]),
@@ -474,6 +476,23 @@ final class FileUpload extends Field
         return $this->fileName === null ? null : ($this->fileName)($name);
     }
 
+    public function takesFiles(): bool
+    {
+        return true;
+    }
+
+    public function filesIn(mixed $value): array
+    {
+        return self::paths($value);
+    }
+
+    public function withFiles(mixed $value, array $paths): mixed
+    {
+        $kept = array_values(array_unique(array_filter(array_map(fn (string $file): ?string => $paths[$file] ?? null, self::paths($value)), is_string(...))));
+
+        return $this->isList() ? $kept : $kept[0] ?? null;
+    }
+
     /**
      * The paths that a value of the column holds.
      *
@@ -486,18 +505,6 @@ final class FileUpload extends Field
         $value = $value instanceof Arrayable ? $value->toArray() : $value;
 
         return array_values(array_filter(is_array($value) ? $value : [$value], fn (mixed $path): bool => is_string($path) && $path !== ''));
-    }
-
-    private function isAccepted(string $attribute, mixed $file, Closure $fail): void
-    {
-        assert($file instanceof File || $file instanceof UploadedFile);
-        [$type, $extension] = [(string) $file->getMimeType(), $file->guessExtension() === 'jpeg' ? 'jpg' : $file->guessExtension()];
-        $accepts = fn (string $accepted): bool => str_contains($accepted, '/')
-            ? Str::is(strtolower($accepted), $type)
-            : str_replace('jpeg', 'jpg', strtolower(ltrim($accepted, '.'))) === $extension;
-        if (! array_any($this->acceptedFileTypes, $accepts)) {
-            $fail(Catalog::current()->message('validation.mimes', ['values' => implode(', ', $this->acceptedFileTypes)]));
-        }
     }
 
     private function hasShape(string $attribute, mixed $file, Closure $fail): void

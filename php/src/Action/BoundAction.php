@@ -7,9 +7,10 @@ namespace Halogen\Action;
 use Closure;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
+use Halogen\Files\HoldsFiles;
 use Halogen\Form\Field;
-use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
+use Halogen\Form\FormTree;
 use Halogen\Http\Catalog;
 use Halogen\I18n\Words;
 use Halogen\Schema\NavigationBadge;
@@ -150,7 +151,8 @@ final readonly class BoundAction
                 || $asksRecord($own?->disabled) || $asksRecord($this->pageBadge())
                 || $this->definition instanceof UrlAction && $asksRecord($this->definition->url)),
             'can\'t download a file: one record\'s action alone can.' => $own?->isDownload && $this->kind !== ActionKind::Record,
-            'has a FileUpload, which an action on one record or on none can take, and one that downloads can\'t.' => ! $this->takesUploads() && array_any($this->fields, fn (Field $field): bool => $field instanceof FileUpload),
+            'takes files, which an action on one record or on none can, and one that downloads can\'t.' => ! $this->takesUploads()
+                && array_any(iterator_to_array(FormTree::declared($this->fields)), fn (Field $field): bool => $field instanceof HoldsFiles && $field->takesFiles()),
             'can\'t be atomic(): it runs once.' => $own?->isAtomic && ! $this->handler instanceof BulkAction,
             'has requiresVersion(), and runs on no record.' => $isRecordless && $this->isVersioned(),
             'reads its modal from one record, and runs on none, or on many.' => $this->kind !== ActionKind::Record

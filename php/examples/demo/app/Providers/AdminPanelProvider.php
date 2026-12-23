@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Admin\Actions\ClearMyDrafts;
+use App\Admin\AgendaItemResource;
 use App\Admin\CategoryResource;
 use App\Admin\CommentResource;
 use App\Admin\Dashboards\AdminDashboard;
@@ -61,6 +62,7 @@ final class AdminPanelProvider extends PanelProvider
                 CategoryResource::class,
                 TagResource::class,
                 MeetupResource::class,
+                AgendaItemResource::class,
                 VenueResource::class,
                 SubscriberResource::class,
                 IssueResource::class,

@@ -428,11 +428,11 @@ describe('an action that uploads', function () {
 
 it('refuses a file field where an action would never store what it takes', function (ActionKind $kind, bool $isDownload) {
     $attach = app(ResourceActions::class)->onRecord(new PaperResource, 'attach');
-    expect(implode(' ', $attach->problems()))->not->toContain('FileUpload');
+    expect(implode(' ', $attach->problems()))->not->toContain('takes files');
     $definition = $attach->own() ?? throw new LogicException;
     $placed = new BoundAction('attach', $kind, $isDownload ? $definition->downloads() : $definition, $attach->handler, $attach->form);
 
-    expect(implode(' ', $placed->problems()))->toContain('FileUpload');
+    expect(implode(' ', $placed->problems()))->toContain('takes files');
 })->with(['on a selection' => [ActionKind::Bulk, false], 'before a download' => [ActionKind::Record, true]]);
 
 it('copies a record without its files', function () {

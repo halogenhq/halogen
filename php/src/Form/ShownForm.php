@@ -108,9 +108,19 @@ readonly class ShownForm
      */
     public function draw(array $components): array
     {
-        return array_values(array_filter(array_map(
-            fn (Field|FormComponent $component): ?Component => $component instanceof Field ? $this->field($component)?->withActions($this)->toSchema() : $component->toSchema($this),
-            $components,
-        )));
+        return array_merge([], ...array_map(fn (Field|FormComponent $component): array => match (true) {
+            $component instanceof Field => $this->drawn($this->field($component)),
+            default => array_filter([$component->toSchema($this)]),
+        }, $components));
+    }
+
+    /** @return list<Component> The field, or those of the related record that a layout edits. */
+    private function drawn(?Field $field): array
+    {
+        return match (true) {
+            $field === null => [],
+            $field instanceof RelatedRecord => $field->draw(),
+            default => [$field->withActions($this)->toSchema()],
+        };
     }
 }

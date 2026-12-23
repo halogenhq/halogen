@@ -16,10 +16,13 @@ use Halogen\Eloquent\Relation;
 use Halogen\Export\Exporter;
 use Halogen\Form\Field;
 use Halogen\Form\Form;
+use Halogen\Form\Group;
 use Halogen\Form\OfferedRecords;
 use Halogen\Form\RecordsSelect;
+use Halogen\Form\RelatedRecord;
 use Halogen\Imports\Importer;
 use Halogen\Resource;
+use Halogen\Schema\Operation;
 use Halogen\Table\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -72,7 +75,14 @@ final class ManagedResource extends Resource
 
     public function form(Columns $columns): Form
     {
-        return $this->registered->manager->form($columns);
+        $form = $this->registered->manager->form($columns);
+        $row = $this->registered->manager->joinRowForm();
+        $join = $row === null ? null : $this->join();
+        if ($row === null || $join === null || ! $this->owner->exists) {
+            return $form;
+        }
+
+        return $form->with(Group::over(RelatedRecord::ofJoinRow($this, $join->getPivotClass(), $row))->hiddenOn(Operation::Create)->columnsOf($row));
     }
 
     public function table(Columns $columns): Table
@@ -278,6 +288,19 @@ final class ManagedResource extends Resource
         return $this->owner->exists
             ? [RecordsSelect::of($this->linkable($action), $this->pluralModelLabel(), $action->isPreloaded), ...($this->join() === null ? [] : $this->registered->manager->joinRowForm()->fields ?? [])]
             : [];
+    }
+
+    /** The row of the join table that links the record to the owner. */
+    public function joinRow(Model $record, bool $isLocked = false): ?Pivot
+    {
+        $join = $this->join();
+        $key = $record->getAttribute((string) $join?->getRelatedKeyName());
+        if ($join === null || ! $record->exists || $key === null) {
+            return null;
+        }
+        $row = $join->newPivotQuery()->where($join->getQualifiedRelatedPivotKeyName(), $key)->when($isLocked, fn ($query) => $query->lockForUpdate())->first();
+
+        return $row === null ? null : $join->newExistingPivot((array) $row);
     }
 
     /**

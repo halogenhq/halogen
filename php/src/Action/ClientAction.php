@@ -10,7 +10,6 @@ use Halogen\Schema\Absent;
 use Halogen\Schema\Action;
 use Halogen\Schema\Derive;
 use Halogen\Schema\FormAction;
-use Halogen\Schema\FormTransform;
 use Halogen\Schema\FormTransformCopy;
 use Halogen\Schema\FormTransformSet;
 use Halogen\Support\Name;
@@ -19,7 +18,7 @@ use Illuminate\Database\Eloquent\Model;
 /** An action of a form that the browser runs alone. */
 final class ClientAction extends Trigger implements Item
 {
-    private function __construct(private readonly string $name, private readonly FormTransform $transform) {}
+    private function __construct(private readonly string $name, private readonly FormTransformCopy|FormTransformSet $transform) {}
 
     /**
      * Sets a field from another's value, as if the user had typed it.
@@ -59,5 +58,15 @@ final class ClientAction extends Trigger implements Item
             tooltip: $this->tooltip ?? Absent::Property,
             view: $this->view ?? Absent::Property,
         ), $this->transform);
+    }
+
+    /**
+     * @internal
+     *
+     * @return list<string> The fields that it reads or sets.
+     */
+    public function fields(): array
+    {
+        return $this->transform instanceof FormTransformSet ? [$this->transform->field, $this->transform->from] : [$this->transform->field];
     }
 }

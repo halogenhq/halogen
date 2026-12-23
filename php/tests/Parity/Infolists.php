@@ -45,6 +45,33 @@ final class Infolists
         $meetup = new Columns(Meetup::class);
 
         return [
+            'entry-presentation' => [
+                Infolist::make([
+                    TextEntry::make($post->content)->html()->columnSpanFull(),
+                    TextEntry::make($post->title)->size(TextSize::Lg)->weight(FontWeight::Semibold),
+                    TextEntry::make($post->slug)->fontFamily(FontFamily::Mono)->icon(Icon::Link)->iconColor(Color::Primary)->iconPosition(IconPosition::After)->withoutWrap(),
+                    TextEntry::make($post->excerpt)->words(4),
+                    TextEntry::make($post->keywords)->separator()->badge(),
+                    TextEntry::make($post->tags)->badge()->limitList(1)->expandableLimitedList(),
+                    TextEntry::make($post->published_at)->since()->dateTooltip()->timezone('Asia/Ho_Chi_Minh'),
+                    TextEntry::make($post->created_at)->dateTime()->dateStyle(DateStyle::Long)->timeStyle(DateStyle::Short),
+                ]),
+                Infolist::make([
+                    ColorEntry::make($post->accent_color)->copyable(),
+                    CodeEntry::make($post->schema_markup)->language(Language::Json),
+                ]),
+                Infolist::make([
+                    IconEntry::make($post->status)->icons(['draft' => Icon::Pencil, 'published' => Icon::Check])->labels(['draft' => 'Draft', 'published' => 'Published'])->size(IconSize::Md),
+                    IconEntry::boolean($post->featured)->labels([true => 'Featured', false => 'Not featured'])->iconOnly(),
+                ]),
+                Infolist::make([ImageEntry::make($post->gallery)->decorative()->square()->size(64)->imageWidth(64)->stacked()->ring(4)->overlap(12)->wrap()]),
+                Infolist::make([
+                    RepeatableEntry::make($post->credits)
+                        ->schema(Credit::class, fn (Columns $credit): array => [TextEntry::make($credit->name), TextEntry::make($credit->role)])
+                        ->table([TableColumn::make('Name')->width('12rem'), TableColumn::make('Role')->alignment(Alignment::End)])
+                        ->withoutContainer(),
+                ]),
+            ],
             'text-entry' => [
                 Infolist::make([
                     TextEntry::make($post->title)->copyable()->urlUsing(fn (Post $post): string => "/blog/{$post->slug}")->openUrlInNewTab(),
@@ -154,23 +181,6 @@ final class Infolists
                 4 => Infolist::make([
                     TextEntry::make($post->keywords)->label('Phone')->phone(),
                     TextEntry::make($post->slug)->label('Desk')->phone(PhoneFormat::National),
-                ]),
-            ],
-            'entry-presentation' => [
-                3 => Infolist::make([ImageEntry::make($post->gallery)->decorative()->square()->size(64)->imageWidth(64)->stacked()->ring(4)->overlap(12)->wrap()]),
-                1 => Infolist::make([
-                    ColorEntry::make($post->accent_color)->copyable(),
-                    CodeEntry::make($post->schema_markup)->language(Language::Json),
-                ]),
-                2 => Infolist::make([
-                    IconEntry::make($post->status)->icons(['draft' => Icon::Pencil, 'published' => Icon::Check])->labels(['draft' => 'Draft', 'published' => 'Published'])->size(IconSize::Md),
-                    IconEntry::boolean($post->featured)->labels([true => 'Featured', false => 'Not featured'])->iconOnly(),
-                ]),
-                4 => Infolist::make([
-                    RepeatableEntry::make($post->credits)
-                        ->schema(Credit::class, fn (Columns $credit): array => [TextEntry::make($credit->name), TextEntry::make($credit->role)])
-                        ->table([TableColumn::make('Name')->width('12rem'), TableColumn::make('Role')->alignment(Alignment::End)])
-                        ->withoutContainer(),
                 ]),
             ],
         ];

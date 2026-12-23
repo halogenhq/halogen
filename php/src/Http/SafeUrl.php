@@ -13,7 +13,8 @@ use InvalidArgumentException;
  */
 final class SafeUrl
 {
-    public static function isSafe(string $url): bool
+    /** @param list<string> $schemes Those that it takes beside the panel's own, in lowercase. */
+    public static function isSafe(string $url, array $schemes = []): bool
     {
         // A browser skips these, so `java\tscript:` is a script.
         $url = (string) preg_replace('/^[\x00-\x20]+|[\t\r\n]+/', '', $url);
@@ -24,7 +25,7 @@ final class SafeUrl
         return match (strtolower($found[1])) {
             'http', 'https' => preg_match('~^https?://[^/?#]~i', $url) === 1,
             'mailto', 'tel' => true,
-            default => false,
+            default => in_array(strtolower($found[1]), $schemes, true),
         };
     }
 
