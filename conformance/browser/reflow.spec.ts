@@ -425,20 +425,13 @@ test("the top bar stays on screen and an issue's tools fit a phone", async ({ pa
     await expect(breadcrumbs).toBeVisible();
     await expect(back).toBeHidden();
 
-    // The draft issue's three tools, the seed's last issue, fit a phone's header, so none folds into a menu: the
-    // header folds its tools by the room they take, not by their number.
+    // A phone folds the tools of the draft issue, the seed's last one, into one menu, so its title keeps the row.
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto('/admin/forge/issues/6');
-    const actions = page.getByRole('main');
-    const tools = [
-        actions.getByRole('button', { name: 'Send test' }),
-        actions.getByRole('button', { name: 'Send', exact: true }),
-        actions.getByRole('link', { name: 'Edit' }),
-    ];
-    for (const tool of tools) await expect(tool).toBeInViewport({ ratio: 1 });
-    const tops = await Promise.all(tools.map(async (tool) => (await tool.boundingBox())!.y));
-    expect(new Set(tops).size, 'the tools share one row').toBe(1);
-    await expect(actions.getByRole('button', { name: 'More' })).toHaveCount(0);
+    await page.getByRole('group', { name: 'Page actions' }).getByRole('button', { name: 'More' }).click();
+    for (const name of ['Send test', 'Send', 'Edit']) {
+        await expect(page.getByRole('menuitem', { name, exact: true })).toBeInViewport({ ratio: 1 });
+    }
 });
 
 test("the meetups' calendar holds a phone's width with its month and its views", { tag: '@react' }, async ({
@@ -502,9 +495,10 @@ test("a list's main action sits beside a phone's title, and a record's actions f
 
 test("a phone's top bar names the page once its heading has scrolled away", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, 'admin');
     await page.goto('/admin/forge/posts');
     const heading = page.getByRole('heading', { level: 1, name: 'Posts' });
-    const name = page.getByRole('banner').getByText('Posts', { exact: true });
+    const name = page.locator('main > header').getByText('Posts', { exact: true });
     await expect(heading).toBeVisible();
     await expect(name).toHaveCount(0);
     await page.mouse.wheel(0, 600);
@@ -762,7 +756,7 @@ test.describe("the panel's details hold (P72)", () => {
             await expect(tabs).toHaveAttribute('data-variant', 'line');
             expect(await tabs.evaluate(clipsTabs), "the tabs' row clips nothing").toBe(false);
             expect(await style(tabs.getByRole('tab', { selected: true }), 'opacity', '::after'), 'the line shows').toBe('1');
-            // The line starts where the selected tab's label does, at the content's edge, as the search field does.
+            // The line starts where the first tab's label does: at the content's edge, or a gap after the Views button.
             const start = await tabs
                 .getByRole('tab', { selected: true })
                 .evaluate(
@@ -771,8 +765,11 @@ test.describe("the panel's details hold (P72)", () => {
                         Number.parseFloat(getComputedStyle(tab).borderLeftWidth) +
                         Number.parseFloat(getComputedStyle(tab, '::after').left),
                 );
-            const edge = (await main.getByRole('textbox', { name: 'Search', exact: true }).boundingBox())!.x;
-            expect(Math.abs(start - edge), "the selected tab's line starts at the content's edge").toBeLessThan(1);
+            const views = main.getByRole('button', { name: 'Views', exact: true });
+            const hasViews = await views.isVisible();
+            const { x, width } = (await (hasViews ? views : main.getByRole('heading', { level: 1 })).boundingBox())!;
+            const edge = hasViews ? x + width + 12 : x;
+            expect(Math.abs(start - edge), "the selected tab's line starts at the row's edge").toBeLessThan(1);
 
             // Audit 1: the Filters button counts in text, with no primary fill.
             const filters = main.getByRole('button', { name: /^Filters/ });

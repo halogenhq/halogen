@@ -39,7 +39,8 @@ function hiddenFocus(page: Page) {
         ];
         const covered = points.filter(([x, y]) => {
             const top = document.elementFromPoint(x, y);
-            return top !== null && top !== element && !element.contains(top);
+            // The arrow of the control's own tooltip touches its edge.
+            return top !== null && top !== element && !element.contains(top) && !top.closest('[role="tooltip"]');
         });
         return covered.length / points.length;
     });

@@ -19,7 +19,7 @@ import {
     hold,
     openAssistant,
     records,
-    runFoldedAction,
+    runRowAction,
     script,
     signIn,
     test,
@@ -147,7 +147,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
             const draft = records(page.getByRole('table', { name: 'Posts', exact: true }))
                 .filter({ has: page.getByText('Draft', { exact: true }) })
                 .first();
-            await runFoldedAction(draft, 'Publish');
+            await runRowAction(draft, 'Publish');
             await page.getByRole('dialog', { name: 'Publish' }).getByText('The date readers see, now if empty. To publish later, choose Schedule instead.').waitFor();
             await audit(page, 'the Publish modal');
             await page.keyboard.press('Escape');
@@ -251,7 +251,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
             await signIn(page, 'admin');
             await page.goto('/admin/forge/comments');
             await page.getByRole('button', { name: 'Display', exact: true }).click();
-            await page.getByRole('dialog').getByRole('textbox', { name: 'From', exact: true }).waitFor();
+            await page.getByRole('dialog').getByRole('combobox', { name: 'Sort by', exact: true }).waitFor();
             await audit(page, "a phone's Display sheet");
             await context.close();
         });
@@ -269,7 +269,8 @@ const BOUNDED = [
     '[role="checkbox"]',
     '[role="radio"]',
     '[role="switch"]',
-    '[role="combobox"]',
+    // A promoted filter opens from a toolbar's button, whose words name it.
+    '[role="combobox"]:not([data-slot="button-group"] > *)',
 ]
     .map(
         (selector) =>
@@ -373,7 +374,12 @@ function faintIndicators(page: Page, focus = false) {
                  */
                 const ringOf = (node: Element) => {
                     const style = getComputedStyle(node);
-                    if (style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) > 0)
+                    // A transparent outline is for forced colours, beside the ring that shows without them.
+                    if (
+                        style.outlineStyle !== 'none' &&
+                        Number.parseFloat(style.outlineWidth) > 0 &&
+                        rgba(style.outlineColor)[3] > 0
+                    )
                         return style.outlineColor;
                     return style.boxShadow
                         .split(/,(?![^(]*\))/)
@@ -452,7 +458,7 @@ async function walkControls(page: Page, check: (view: string) => Promise<void>) 
     await check("a row's actions menu");
     await page.keyboard.press('Escape');
     await page.getByRole('menu').waitFor({ state: 'detached' });
-    await runFoldedAction(draft, 'Publish');
+    await runRowAction(draft, 'Publish');
     await page.getByRole('dialog').waitFor();
     await check('the Publish dialog');
     await page.keyboard.press('Escape');
@@ -568,8 +574,15 @@ test.describe('with reduced motion', () => {
         await expect
             .poll(
                 () =>
+                    // A scroller's faded edge follows its scroll, not the clock.
                     page.evaluate(
-                        () => document.getAnimations().filter((animation) => animation.playState === 'running').length,
+                        () =>
+                            document
+                                .getAnimations()
+                                .filter(
+                                    (animation) =>
+                                        animation.timeline === document.timeline && animation.playState === 'running',
+                                ).length,
                     ),
                 { message: 'nothing moves on the dashboard' },
             )

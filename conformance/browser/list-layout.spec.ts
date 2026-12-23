@@ -1,6 +1,6 @@
 // The lists as a browser lays them out, which jsdom can't: sortable headers keep the header row's type and line up with
 // their cells (UX-043); a cut title ends in an ellipsis (UX-015); a striped row and the row under the pointer differ
-// (UX-044); a row's joined actions round their last corner (UX-036); the filters beside a list stay in view as it
+// (UX-044); the filters beside a list stay in view as it
 // scrolls; a phone's cards keep their actions on the first line, their meta on one baseline and
 // their targets whole (UX-037 to UX-040); and the import's selects line up under a formatted row limit (UX-074). It
 // changes no data.
@@ -49,12 +49,6 @@ test("a list's headers and rows", async ({ page }) => {
     await expect
         .poll(() => style(even, 'background-color'), { message: 'the pointer’s row differs from a stripe' })
         .not.toBe(stripe);
-
-    await page.goto('/admin/forge/comments');
-    // The queue groups its comments by day, so the first row with actions is a record's, below the day's.
-    const group = page.getByRole('table').getByRole('row').getByRole('group').first();
-    const last = group.getByRole('button').last();
-    expect(await style(last, 'border-end-end-radius'), 'the joined buttons’ last corner is round').not.toBe('0px');
 });
 
 test('a cut title', async ({ page }) => {

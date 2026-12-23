@@ -104,13 +104,13 @@ test("a new staff member's reset, verification and profile", async ({ page, brow
     await passwordForm.getByLabel('Current password').fill('wrong-password');
     await passwordForm.getByLabel('New password').fill('third-password');
     await passwordForm.getByLabel('Confirm password').fill('third-password');
-    await passwordForm.getByRole('button', { name: 'Update password' }).click();
+    await page.getByRole('button', { name: 'Update password' }).click();
     await passwordForm.getByText('The password is incorrect.').waitFor();
     await expect(passwordForm.getByLabel('New password'), 'a failed update clears the passwords').toHaveValue('');
     await passwordForm.getByLabel('Current password').fill('second-password');
     await passwordForm.getByLabel('New password').fill('third-password');
     await passwordForm.getByLabel('Confirm password').fill('third-password');
-    await passwordForm.getByRole('button', { name: 'Update password' }).click();
+    await page.getByRole('button', { name: 'Update password' }).click();
     await toast(page, 'Password updated.').waitFor();
     await expect(page, 'an update stays on the profile').toHaveURL('/admin/forge/profile');
 

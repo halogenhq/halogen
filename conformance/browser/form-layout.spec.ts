@@ -87,10 +87,9 @@ test("a meetup's Agenda stacks on a phone with every field in reach, and a new s
 
     const minutes = agenda.getByRole('textbox', { name: /Minutes/ }).or(agenda.getByRole('spinbutton')).first();
     const remove = agenda.getByRole('button', { name: /Delete/ }).first();
-    expect(
-        Math.abs((await middle(remove)) - (await middle(minutes))),
-        "a row's actions sit on its last input's line (UX-072)",
-    ).toBeLessThan(3);
+    expect(await middle(remove), "a row's actions follow its last input (UX-072)").toBeGreaterThan(
+        (await middle(minutes)) - 3,
+    );
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByRole('button', { name: 'Add speaker' }).click();

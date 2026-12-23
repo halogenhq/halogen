@@ -96,7 +96,9 @@ test('create another, default sorts and row prefetch', async ({ page, context, r
     ).toHaveCount(0);
 
     // The default sort shows its arrow, and sorts the newest first. The queue groups its comments by the day they
-    // arrived, in the order of their time, so the sort shows once the queue is ungrouped.
+    // arrived, in the order of their time, so the sort shows once the queue is ungrouped, in a list wide enough for the
+    // column.
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/admin/forge/comments?tab=approved&search=${run}&group=`);
     const received = page.getByRole('columnheader', { name: 'Received' });
     await expect(received, 'the default sort shows a descending arrow').toHaveAttribute('aria-sort', 'descending');
@@ -107,6 +109,8 @@ test('create another, default sorts and row prefetch', async ({ page, context, r
     await expect(comments(page).first(), 'toggling the default sort sorts the oldest first').toContainText(
         `First reader ${run}`,
     );
+
+    await page.setViewportSize({ width: 1280, height: 720 });
 
     // Rows link to their edit page and prefetch it on mousedown, which a pointer sweeping across the rows never starts.
     await page.goto('/admin/forge/posts');

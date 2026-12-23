@@ -40,7 +40,7 @@ test('relation managers on staff and posts', async ({ page, run }) => {
 
     /** Narrows the open tab's table to the records of this run. */
     async function search() {
-        await panel(page).getByRole('textbox', { name: 'Search' }).fill(run);
+        await panel(page).getByRole('textbox', { name: 'Search', exact: true }).fill(run);
         await expect(rows(page)).toHaveCount(1);
     }
 

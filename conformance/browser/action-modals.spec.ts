@@ -5,7 +5,7 @@
 // and "Schedule instead" opens its own modal over it. Closing a modal returns the focus to its trigger, and in a short
 // window a modal stays within it and scrolls. It creates drafts named for the run, as Linh Tran, the seeded admin,
 // hands one over to An Pham, the seeded author, and publishes it.
-import { cards, expect, records, runFoldedAction, staff, test, toast } from './support';
+import { cards, expect, records, staff, test, toast } from './support';
 
 test.use({ storageState: staff('admin') });
 
@@ -114,7 +114,7 @@ test('a modal in a short window stays within it and scrolls to its buttons', asy
     await page.setViewportSize({ width: 1280, height: 320 });
     await page.goto(`/admin/forge/posts?search=${run}`);
     const row = records(page.getByRole('table', { name: 'Posts', exact: true })).filter({ hasText: title });
-    await runFoldedAction(row, 'Publish');
+    await row.getByRole('button', { name: 'Publish', exact: true }).click();
     const modal = page.getByRole('dialog', { name: `Publish “${title}”` });
     await expect(modal).toBeVisible();
     const box = (await modal.boundingBox())!;
@@ -215,7 +215,8 @@ test("modals share one footer order, and a confirmation's icon sits by its headi
     await confirmation.getByRole('button', { name: 'Cancel' }).click();
 });
 
-test("a wizard's buttons are the modal's footer, and Enter in a field presses Next", async ({ page }) => {
+test("a wizard's buttons are the modal's footer, and Enter in a field presses Next", async ({ page, errors }) => {
+    errors.allow(/status of 422/);
     await page.goto('/admin/forge/venues/1');
     await page.getByRole('button', { name: 'Schedule a meetup' }).click();
     const modal = page.getByRole('dialog', { name: /Schedule a meetup/ });

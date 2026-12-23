@@ -398,9 +398,13 @@ export const records = (table: Locator) =>
 // A row's cells in order, the one with the record's title, which heads the row, among them.
 export const cellsOf = (row: Locator | Page) => row.getByRole('cell').or(row.getByRole('rowheader'));
 
-// Runs a worded action of a table's row, which the suite's 1280 px window folds into the row's menu on the posts' list.
-export async function runFoldedAction(row: Locator, name: string) {
-    await row.getByRole('button', { name: 'Open actions' }).click();
+// Runs a worded action of a table's row, which the row's menu holds where the table lacks the room for its words.
+export async function runRowAction(row: Locator, name: string) {
+    const worded = row.getByRole('button', { name, exact: true });
+    const menu = row.getByRole('button', { name: 'Open actions' });
+    await worded.or(menu).first().waitFor();
+    if (await worded.isVisible()) return worded.click();
+    await menu.click();
     await row.page().getByRole('menuitem', { name, exact: true }).click();
 }
 
@@ -431,7 +435,8 @@ export const columnIndex = (table: Locator, label: string) =>
                     x += cell.colSpan;
                 }
             }
-            return (slots.at(-1) ?? []).findIndex((cell) => cell.innerText.trim() === label);
+            // A sorted column's place among the sorts follows its label.
+            return (slots.at(-1) ?? []).findIndex((cell) => cell.innerText.split('\n')[0].trim() === label);
         }, label);
 
 /**

@@ -72,7 +72,7 @@ test("the comments queue's tabs, remembered query and filter", async ({ page, ru
     // The approved comments, searched: an edit and a save, then back to the list by the sidebar.
     await page.getByRole('tab', { name: 'Approved', exact: true }).click();
     await page.waitForURL(/tab=approved/);
-    await page.getByLabel('Search').fill('team');
+    await page.getByRole('textbox', { name: 'Search', exact: true }).fill('team');
     await page.waitForURL(/search=team/);
     await rows(page).first().waitFor();
     const before = await authors(page);
@@ -92,11 +92,11 @@ test("the comments queue's tabs, remembered query and filter", async ({ page, ru
     expect(await authors(page), 'the returned page shows the same comments').toEqual(before);
 
     // An empty search: nothing matches, and the empty state's button clears the search.
-    await page.getByLabel('Search').fill('No such phrase');
+    await page.getByRole('textbox', { name: 'Search', exact: true }).fill('No such phrase');
     await page.getByText('No comments match').waitFor();
     await page.getByRole('button', { name: 'Clear search and filters' }).click();
     await page.waitForURL((url) => !url.search.includes('search='));
-    await expect(page.getByLabel('Search'), 'the button clears the search and the input').toHaveValue('');
+    await expect(page.getByRole('textbox', { name: 'Search', exact: true }), 'the button clears the search and the input').toHaveValue('');
 
     // The Spam tab's badge counts what it holds, and falls as a moderator approves it.
     const seededSpam = await spam(page);
@@ -107,7 +107,10 @@ test("the comments queue's tabs, remembered query and filter", async ({ page, ru
     expect(await spam(page), 'the Spam badge counts the new spam').toBe(seededSpam + 2);
     await page.getByRole('checkbox', { name: 'Select page' }).click();
     await page.getByRole('region', { name: 'Selected comments' }).getByRole('button', { name: 'Approve' }).click();
-    await toast(page, 'Approve: done for 2.').waitFor();
+    const approved = toast(page, 'Approve: done for 2.');
+    await approved.waitFor();
+    // Its Undo keeps it open, over the corner where the filters' Apply shows below.
+    await approved.getByRole('button', { name: 'Close' }).click();
     await expect(page.getByText('No comments match'), 'the approved comments leave the Spam tab').toBeVisible();
     await expect(
         page.getByRole('tab', { name: `Spam ${seededSpam}`, exact: true }),

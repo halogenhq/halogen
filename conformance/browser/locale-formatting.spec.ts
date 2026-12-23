@@ -46,14 +46,13 @@ test("an admin reads and types the writers' fees in her language", async ({ page
 
         await page.goto(PAID_POSTS);
         // The posts' list takes its name from The Forge's catalog, in her language, and opens without its fee column,
-        // which she shows from the list's View menu.
+        // which she shows from the list's Display.
         const table = page.getByRole('table', { name: 'Bài viết', exact: true });
         await records(table).first().waitFor();
         await page.getByRole('button', { name: 'Hiển thị', exact: true }).click();
-        await page.getByRole('button', { name: 'Cột', exact: true }).click();
-        const columns = page.getByRole('dialog', { name: 'Cột' });
+        const columns = page.getByRole('region', { name: 'Cột' });
         await columns.getByRole('checkbox', { name: translated('vi', 'Fee'), exact: true }).click();
-        await columns.getByRole('button', { name: 'Áp dụng', exact: true }).click();
+        await page.keyboard.press('Escape');
         await expect(columns).toHaveCount(0);
         const paid = records(table).filter({ has: page.getByRole('cell', { name: '2.500.000 ₫', exact: true }) });
         await expect(paid.first(), "the posts' fee column writes the fee in Vietnamese").toBeVisible();

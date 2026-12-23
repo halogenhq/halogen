@@ -126,11 +126,11 @@ test('the posts table', async ({ page, browser, run }) => {
     await expect(rows(page), 'switching to 25 rows per page shows 25 posts').toHaveCount(25);
 
     // Search: five headlines frame each of the twelve subjects.
-    await visit(page, /search=query planning/, () => page.getByLabel('Search').fill('query planning'));
+    await visit(page, /search=query planning/, () => page.getByRole('textbox', { name: 'Search', exact: true }).fill('query planning'));
     const found = await titles(page);
     expect(found, 'searching finds the five posts on the subject').toHaveLength(5);
     for (const title of found) expect(title, 'a found post is on the subject').toMatch(/query planning/i);
-    await visit(page, /\/admin\/forge\/posts\?(?!.*search=).*per_page=25/, () => page.getByLabel('Search').fill(''));
+    await visit(page, /\/admin\/forge\/posts\?(?!.*search=).*per_page=25/, () => page.getByRole('textbox', { name: 'Search', exact: true }).fill(''));
 
     // Sort.
     await visit(page, /sort=title/, () => page.getByRole('button', { name: 'Title' }).click());
@@ -327,7 +327,7 @@ test('the posts toolbar keeps one row, and its filters open in a wide modal of t
     // The toolbar measures its controls before it shows those that fit, and the Filters button comes with the
     // filters' chunk after it, so the row is read once both show.
     await expect(async () => {
-        const search = await page.getByRole('textbox', { name: 'Search' }).boundingBox();
+        const search = await page.getByRole('textbox', { name: 'Search', exact: true }).boundingBox();
         const button = await trigger.boundingBox();
         expect(Math.abs(search!.y - button!.y), 'the search and the Filters button share the first row').toBeLessThan(
             search!.height,

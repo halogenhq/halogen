@@ -9,7 +9,7 @@
 import type { Browser, Page } from '@playwright/test';
 
 import { translated } from './forge';
-import { expect, navigation, openDashboard, records, type Role, runFoldedAction, sessionFile, test, toast } from './support';
+import { expect, navigation, openDashboard, records, type Role, runRowAction, sessionFile, test, toast } from './support';
 
 /** The number on the sidebar's Comments badge, which counts the pending comments. */
 const badge = async (page: Page) => {
@@ -147,7 +147,7 @@ test("a publish shows the post's author a toast", async ({ browser, run }) => {
 
     const editor = await staffPage(browser);
     await editor.goto(`/admin/forge/posts?search=${encodeURIComponent(title)}`);
-    await runFoldedAction(
+    await runRowAction(
         editor.getByRole('table', { name: 'Posts', exact: true }).getByRole('row', { name: new RegExp(title) }),
         'Publish',
     );
