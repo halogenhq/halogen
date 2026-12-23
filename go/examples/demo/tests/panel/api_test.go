@@ -385,6 +385,21 @@ func (StampLater) Authorize(context.Context, *models.User, *models.Post) error {
 
 func (StampLater) Handle(context.Context, *models.Post, *models.User, struct{}) error { return nil }
 
+// HideSelected swaps who may view the selected posts.
+type HideSelected struct{}
+
+func (HideSelected) Definition(d *action.Definition[models.Post, struct{}]) *action.Definition[models.Post, struct{}] {
+	return d.Label("Hide")
+}
+
+func (HideSelected) Authorize(context.Context, *models.User, *models.Post) error { return nil }
+
+func (HideSelected) Handle(ctx context.Context, post *models.Post, _ *models.User, _ struct{}) error {
+	post.Published = !post.Published
+
+	return model.Save(ctx, post)
+}
+
 // stamping is a panel whose API lists every post and shows its staff only the published ones.
 func stamping(t *testing.T) (scripts *halogentest.API, published, draft models.Post) {
 	t.Helper()
@@ -400,9 +415,9 @@ func stamping(t *testing.T) (scripts *halogentest.API, published, draft models.P
 		Table(func(p *models.Post) *table.Table {
 			return table.New(table.NewTextColumn(&p.Slug))
 		}).
-		ToolbarActions(action.NewBulkAction(StampSelected{}), action.NewBulkAction(StampLater{})).
+		ToolbarActions(action.NewBulkAction(StampSelected{}), action.NewBulkAction(StampLater{}), action.NewBulkAction(HideSelected{})).
 		API(func(*models.Post) *api.Access {
-			return api.NewReadAccess().BulkAction[StampSelected]().BulkAction[StampLater]()
+			return api.NewReadAccess().BulkAction[StampSelected]().BulkAction[StampLater]().BulkAction[HideSelected]()
 		})
 	options := bootstrap.Options()
 	options.Packages = append(options.Packages, halogen.NewPanel("stamps", policies.ViewPanel).
@@ -458,4 +473,7 @@ func TestABulkRunNamesOnlyTheRecordsThatItsUserMayView(t *testing.T) {
 
 	started := scripts.Request(http.MethodPost, "/posts/actions/stamp-later", selection).AssertStatus(http.StatusAccepted)
 	assertNames(scripts.Run(started.Header.Get("Location")).AssertOK().JSON[stamped]())
+
+	// What they may view as they ask, whatever the run makes of it.
+	assertNames(scripts.Request(http.MethodPost, "/posts/actions/hide-selected", selection).AssertOK().JSON[stamped]())
 }

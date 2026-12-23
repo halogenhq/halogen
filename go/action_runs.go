@@ -854,10 +854,10 @@ func (pg *resourcePages) runEach(r *web.Request, trace trace, run actionRun, key
 		if run.keep != nil {
 			run.keep(outcomes, key)
 		}
-		var record any
+		var title *string
 		err := trace.write(r, func(r *web.Request) error {
 			return pg.runTransaction(r, run.action, pg.lockForRun(run.action), func(r *web.Request) (err error) {
-				record, err = pg.runOn(r, run, key)
+				title, err = pg.runOn(r, run, key)
 				return err
 			})
 		})
@@ -865,7 +865,7 @@ func (pg *resourcePages) runEach(r *web.Request, trace trace, run actionRun, key
 			outcomes = append(outcomes, pg.panel.outOfTime(r, key))
 			continue
 		}
-		outcomes = append(outcomes, pg.outcomeOf(r, key, record, err))
+		outcomes = append(outcomes, pg.outcomeOf(r, key, title, err))
 	}
 
 	return outcomes
@@ -879,12 +879,12 @@ func (pg *resourcePages) runAtomic(r *web.Request, trace trace, run actionRun, k
 		return db.Transaction(r, func(ctx context.Context) error {
 			r := r.WithContext(ctx)
 			for _, key := range keys {
-				var record any
+				var title *string
 				err := db.Transaction(r, func(ctx context.Context) (err error) {
-					record, err = pg.runOn(r.WithContext(ctx), run, key)
+					title, err = pg.runOn(r.WithContext(ctx), run, key)
 					return err
 				})
-				outcome := pg.outcomeOf(r, key, record, err)
+				outcome := pg.outcomeOf(r, key, title, err)
 				if outcome.Outcome == schema.OutcomeFailed {
 					failed = key
 					outcomes = append(outcomes, outcome)
@@ -978,8 +978,8 @@ func (e *rejected) Error() string {
 	return e.message
 }
 
-// The record comes back beside the error, for its title.
-func (pg *resourcePages) runOn(r *web.Request, run actionRun, key string) (any, error) {
+// The record's title comes back beside the error, asked before the run, which may change it or who may view the record.
+func (pg *resourcePages) runOn(r *web.Request, run actionRun, key string) (*string, error) {
 	record, err := pg.resource.findLocked(r, key)
 	if web.StatusOf(err) == http.StatusNotFound {
 		return nil, &rejected{}
@@ -988,7 +988,9 @@ func (pg *resourcePages) runOn(r *web.Request, run actionRun, key string) (any, 
 		return nil, err
 	}
 
-	return record, pg.runOnRecord(r, run, key, record)
+	title := pg.titleOf(r, record)
+
+	return title, pg.runOnRecord(r, run, key, record)
 }
 
 func (pg *resourcePages) runOnRecord(r *web.Request, run actionRun, key string, record any) error {
@@ -1042,8 +1044,8 @@ func (pg *resourcePages) runOnRecord(r *web.Request, run actionRun, key string, 
 	return before.dispatch(r, record, slug, key, action.Schema.Name, batch)
 }
 
-func (pg *resourcePages) outcomeOf(r *web.Request, key string, record any, err error) schema.RecordOutcome {
-	outcome := schema.RecordOutcome{Key: key, Title: pg.titleOf(r, record), Outcome: schema.OutcomeSucceeded}
+func (pg *resourcePages) outcomeOf(r *web.Request, key string, title *string, err error) schema.RecordOutcome {
+	outcome := schema.RecordOutcome{Key: key, Title: title, Outcome: schema.OutcomeSucceeded}
 	reason := func(text string) *string {
 		if text == "" {
 			return nil
@@ -1067,9 +1069,6 @@ func (pg *resourcePages) outcomeOf(r *web.Request, key string, record any, err e
 }
 
 func (pg *resourcePages) titleOf(r *web.Request, record any) *string {
-	if record == nil {
-		return nil
-	}
 	if pg.namesViewed {
 		allowed, err := isAllowed(pg.resource.authorize(r, schema.RecordAbilityView, record))
 		if err != nil {
