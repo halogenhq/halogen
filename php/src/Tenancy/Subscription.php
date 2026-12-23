@@ -25,7 +25,7 @@ final readonly class Subscription
     /**
      * Whether the tenant has to pay for the resource, or for the one that it is nested under.
      *
-     * @param  \Halogen\Resource<Model>  $resource
+     * @param  Resource<*>  $resource
      */
     public function requires(Resource $resource): bool
     {
@@ -37,14 +37,14 @@ final readonly class Subscription
         );
     }
 
-    /** @param \Halogen\Resource<Model> $resource */
+    /** @param Resource<*> $resource */
     public function opens(Resource $resource): bool
     {
         return ! $this->requires($resource) || $this->isActive();
     }
 
     /**
-     * @param  \Halogen\Resource<Model>  $resource
+     * @param  Resource<*>  $resource
      *
      * @throws HttpException
      */

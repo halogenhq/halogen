@@ -62,7 +62,9 @@ use function Pest\Laravel\getJson;
 use function Pest\Laravel\patchJson;
 use function Pest\Laravel\post;
 use function Pest\Laravel\postJson;
+use function Pest\Laravel\put;
 use function Pest\Laravel\travelTo;
+use function Pest\Laravel\withCookie;
 
 uses(NewsroomTestCase::class);
 
@@ -615,4 +617,28 @@ it('leaves out a tenant whose key no host can name', function () {
     get('http://Audio.press.test/desk')->assertNotFound();
     get('http://forge.press.test/desk', ['X-Inertia' => 'true', 'X-Inertia-Version' => version('desk'), 'X-Inertia-Partial-Component' => 'Halogen/Dashboard', 'X-Inertia-Partial-Data' => 'tenants'])
         ->assertJsonPath('props.tenants', []);
+});
+
+it("paints, logs in and logs in one language on a tenant's host", function () {
+    Gate::define('view-activity', fn (): bool => true);
+    tenantPanel(fn (Panel $panel) => $panel->tenantDomain('{tenant}.press.test')->domain('press.test')->path('desk')->locales(['en', 'vi'])
+        ->activityLog()->activityLogPageFor('view-activity'));
+    config(['session.domain' => '.press.test']);
+    $forge = publication('forge');
+    $editor = editor($forge);
+    $issue = issue($forge, 'Spring');
+
+    $chosen = put('http://press.test/desk/locale', ['locale' => 'vi'])->assertRedirect()->getCookie('halogen_locale');
+    expect($chosen?->getDomain())->toBe('.press.test')->and($chosen?->getPath())->toBe('/desk');
+    withCookie('halogen_locale', 'vi');
+    get('http://forge.press.test/desk/issues')->assertRedirect('http://press.test/desk/login');
+    get('http://press.test/desk/login')->assertOk()->assertSee(['<html lang="vi"', 'action="http://press.test/desk/login" data-halogen-login', 'Mật khẩu'], escape: false);
+    from('http://press.test/desk/login')->post('http://press.test/desk/login', ['email' => $editor->email, 'password' => 'secret-password', 'remember' => '1'])
+        ->assertRedirect('http://forge.press.test/desk/issues');
+
+    get('http://forge.press.test/desk/issues')->assertOk()->assertSee(['<html lang="vi"', '<div class="tenant">The Forge</div>'], escape: false);
+    patchJson("http://forge.press.test/desk/issues/{$issue->id}", ['title' => 'Summer'])->assertRedirect();
+    $log = wire(propsOf(get('http://forge.press.test/desk/activity'), 'ActivityIndexProps'));
+    expect(data_get($log, 'records.data.*.event'))->toBe(['updated', 'logged_in'])
+        ->and(array_values((array) data_get($log, 'recordUrls')))->toBe(["/desk/issues/{$issue->id}", null]);
 });

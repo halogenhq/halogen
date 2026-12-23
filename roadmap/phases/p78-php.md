@@ -830,12 +830,13 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 
 **T78.39 notes**
 - **Tenants:** the panel takes a column for the slug, a prefix or a domain, the menu's items and opt-outs, a page that registers a tenant, one that edits it, and billing. `make:halogen-page` writes the two pages.
-- **A tenant's own domain** needs the route key as the host's label. A slug column or a prefix with it is a boot problem, and the switcher leaves out a tenant whose key is no label.
+- **A tenant's own domain** needs the route key as the host's label. A slug column or a prefix with it is a boot problem, and the switcher leaves out a tenant whose key is no label. A browser sends the host in lowercase, so a key with a capital is none either.
+- **A subscription** opens a resource's own pages through the middleware, and what another page shows of it through `ResourceAccess::shares()`: options, tables of choices, relation managers, peeks, trends, related entries, table widgets and channels. An option's request gets a `402`, a save refuses the choice, and a nested resource needs its parent's. The menus keep their links, which lead to the billing page.
 - **A slug that a route of the panel holds** is refused at registration, in any case of its letters.
 - **A host's queued job** carries the panel and the tenant in Laravel's hidden context. It doesn't ask the membership again. Halogen's own jobs do.
 - **Isolation** has a test for each entry point: `TenantIsolationTest`, `TenantActionTest`, `TenantTransfersTest`, `RelationManagerTest`, `ChoicesTest`, `TrashTest` (undo), `QueuedActionTest`, `BroadcastingTest`, `DiscussionTest` and `CollaborationTest`. `assertTenantIsolation()` and `assertTenantOwns()` give a host the same.
 - **Languages:** `locales`, `localeUsing` and `onLocaleChanged`. The route takes an offered language from the body alone.
-- **Translated fields** go through a `TranslationDriver`. A repeater, a related item, `unique()` and `exists()` refuse them. The Forge reads spatie/laravel-translatable through one, and Shop a JSON column.
+- **Translated fields** go through a `TranslationDriver`. A repeater, a related item, `unique()` and `exists()` refuse them. A list that pages by cursor refuses to sort by them, since a language may have no value. The Forge reads spatie/laravel-translatable through one, and Shop a JSON column.
 - **Amounts:** `locale()` on a column and an entry, and the panel's formatting locale.
 - **Left: record stores.** The reads and the writes of a resource are typed on Eloquent, so a store needs its own path through `ListRecords`, `RecordWriter`, `ActionRunner` and `Declarations`. `lists/media`, `resources/custom-data-sources` and `users/tenancy#from-another-service` wait for it.
 - **Left:** Retry in the bell of an import works on the tenant's own domain alone, since its link is relative.
