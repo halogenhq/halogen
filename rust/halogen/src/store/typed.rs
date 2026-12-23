@@ -363,11 +363,7 @@ impl<R: StoreResource> TypedResource<R::User> for StoreTyped<R> {
                 reach.push(match found {
                     Some(found) => {
                         let record = ErasedRecord::new(resource.slug(), &found);
-                        if resource
-                            .allows(Some(user), &record, RecordAbility::View)
-                            .await?
-                            .allowed()
-                        {
+                        if resource.reads_activity(user, &record).await? {
                             ActivityReach::Viewable {
                                 route_key: self.pages.view.then(|| record_key(&found)).transpose()?,
                                 pages: opened_pages(resource as &dyn Resource<R::User>, user, &record).await?,
