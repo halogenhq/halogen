@@ -214,7 +214,7 @@ final readonly class PanelNavigation
     {
         $menu = $this->panel->navigation;
         $page = array_any($menu->userMenu, fn (array $items): bool => array_any($items, fn (MenuItem $item): bool => $item->action !== null))
-            ? $this->resources->get(UserMenuPage::class) : null;
+            ? $this->resources->get(PanelActionsPage::class) : null;
         $groups = array_values(array_filter(array_map(
             fn (array $items): array => array_values(array_filter(array_map(fn (MenuItem $item): ?MenuItemSchema => $this->menuItem($page, $item, $user), $items))),
             $menu->userMenu,

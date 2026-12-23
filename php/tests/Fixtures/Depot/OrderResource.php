@@ -29,7 +29,7 @@ use Illuminate\Support\Str;
 use RuntimeException;
 
 /** @extends \Halogen\Resource<Order> */
-final class OrderResource extends Resource
+class OrderResource extends Resource
 {
     protected string $model = Order::class;
 

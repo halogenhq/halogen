@@ -17,6 +17,7 @@
         "laravel/framework": "^13.47",
         "league/commonmark": "^2.8.1",
         "nesbot/carbon": "^3.8.4",
+        "pragmarx/google2fa": "^9.1",
         "symfony/html-sanitizer": "^8.2.2"
     },
     "require-dev": {
@@ -30,7 +31,8 @@
         "pestphp/pest-plugin-laravel": "^5.0",
         "phpstan/extension-installer": "^1.4.4",
         "phpstan/phpstan": "2.4.0",
-        "pusher/pusher-php-server": "^7.3"
+        "pusher/pusher-php-server": "^7.3",
+        "web-auth/webauthn-lib": "^5.3.18"
     },
     "conflict": {
         "openspout/openspout": "<5.16.1"
@@ -39,7 +41,8 @@
         "giggsey/libphonenumber-for-php-lite": "Reads the phone numbers of a PhoneInput (^9.0.40).",
         "openspout/openspout": "Writes and reads the Excel workbooks of exports and imports (^5.16.1).",
         "opis/json-schema": "Checks the panel's pages against Halogen's contract in your tests (^2.6).",
-        "pusher/pusher-php-server": "Sends what a panel with broadcasting() tells its open pages, through Reverb (^7.2)."
+        "pusher/pusher-php-server": "Sends what a panel with broadcasting() tells its open pages, through Reverb (^7.2).",
+        "web-auth/webauthn-lib": "Checks the passkeys of a panel's users (^5.3)."
     },
     "autoload": {
         "psr-4": {

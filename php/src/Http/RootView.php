@@ -12,7 +12,7 @@ use Illuminate\View\View;
 /** @internal */
 final readonly class RootView
 {
-    public function __construct(private Request $request, private PanelDefinition $panel, private Bundle $bundle, private AssetModules $modules) {}
+    public function __construct(private Request $request, private PanelDefinition $panel, private Bundle $bundle, private AssetModules $modules, private PanelStylesheets $stylesheets) {}
 
     public function compose(View $view): void
     {
@@ -32,7 +32,7 @@ final readonly class RootView
             // It precedes each script and preload, which would resolve without it.
             'imports' => $this->modules->isEmpty() ? null : json_encode(['imports' => [...$this->bundle->sharedModules(), ...$this->modules->imports()]], JSON_THROW_ON_ERROR | JSON_HEX_TAG),
             'stylesheet' => $look->theme === null ? $this->bundle->versionedUrl('app.css') : PublicFile::versionedUrl($look->theme, public_path($look->theme)),
-            'stylesheets' => $this->modules->stylesheets($shown),
+            'stylesheets' => [...$this->modules->stylesheets($shown), ...$this->stylesheets->urls()],
             'hasModulesToCome' => $this->modules->hasOnDemand(),
             'presets' => array_map(fn (Theme $theme): string => PublicFile::versionedUrl("/vendor/{$theme->id}/".Theme::STYLESHEET, "{$theme->directory}/".Theme::STYLESHEET), array_values($look->presets)),
             'look' => $look,
