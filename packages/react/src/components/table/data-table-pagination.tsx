@@ -2,6 +2,7 @@ import type { Paginator, PaginatorLink, Records, Resource } from '@halogenhq/cor
 import {
     cappedTotal,
     extremePages,
+    fitsEveryPageSize,
     isCursorPaginator,
     leavesPagesOut,
     pageTurn,
@@ -76,6 +77,7 @@ export function DataTablePagination({ records, resource, searchCapped = false, l
     const extremes = table.extremePaginationLinks
         ? extremePages(records, capped !== null)
         : { first: null, last: null };
+    const fitsOnePage = fitsEveryPageSize(records, table.paginationPageOptions, capped);
     // One page has nowhere to turn.
     const pager = previous || next;
     // A capped total knows no last page, whose number the links and the field would guess.
@@ -90,7 +92,7 @@ export function DataTablePagination({ records, resource, searchCapped = false, l
                     {paginationSummary(records, resource, t, capped)}
                 </span>
                 <div className="ms-auto flex items-center gap-2">
-                    {!table.withoutPagination && items.length > 1 && (
+                    {!table.withoutPagination && items.length > 1 && !fitsOnePage && (
                         <div className="hidden items-center gap-2 @lg:flex">
                             <span className="hidden @3xl:inline">{t('table.pagination.per_page')}</span>
                             <Select
