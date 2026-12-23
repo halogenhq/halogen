@@ -30,7 +30,12 @@ export function Segment({ className, ...props }: ComponentProps<typeof ToggleGro
     return (
         <ToggleGroupItem
             {...props}
-            className={cn('h-control border-border aria-pressed:bg-accent data-pressed:selected-segment', className)}
+            className={cn(
+                'h-control border-border aria-pressed:bg-accent data-pressed:selected-segment',
+                // A segment's tooltip follows it in the group, so the last button isn't the last child.
+                'group-data-horizontal/toggle-group:data-[spacing=0]:last-of-type:rounded-e-lg',
+                className,
+            )}
         />
     );
 }
