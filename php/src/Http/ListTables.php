@@ -94,7 +94,7 @@ final readonly class ListTables
 
     /**
      * @param  \Halogen\Resource<*>  $resource
-     * @param  Closure(ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate): bool  $isOpen
+     * @param  Closure(ModelColumn<*, mixed>|RelatedColumn<*, mixed>|Aggregate): bool  $isOpen
      * @return list<Filter>
      */
     private function filters(Resource $resource, Table $table, Closure $isOpen): array
@@ -131,7 +131,7 @@ final readonly class ListTables
      * Whether a record has a related one tells the foreign key that is null.
      *
      * @param  Relation<*>  $relation
-     * @param  Closure(ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate): bool  $isOpen
+     * @param  Closure(ModelColumn<*, mixed>|RelatedColumn<*, mixed>|Aggregate): bool  $isOpen
      */
     private function isOpenRelation(Relation $relation, Closure $isOpen): bool
     {
@@ -155,7 +155,7 @@ final readonly class ListTables
     /**
      * @param  \Halogen\Resource<*>  $resource
      * @param  array{array<int, Column>, array<int, Column>}  $columns
-     * @return Closure(ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate): bool
+     * @return Closure(ModelColumn<*, mixed>|RelatedColumn<*, mixed>|Aggregate): bool
      */
     private function isOpen(Resource $resource, array $columns): Closure
     {

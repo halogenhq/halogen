@@ -22,5 +22,5 @@ it('asks once for the numbers of a page of products', function () {
 
     expect(DailyViews::of($products))->toBe([1 => [3, 5, 4]]);
     Http::assertSentCount(1);
-    Http::assertSent(fn (Request $request): bool => $request->data() === $products->modelKeys());
+    Http::assertSent(fn (Request $request): bool => $request->data() === ['products' => $products->modelKeys()]);
 });
