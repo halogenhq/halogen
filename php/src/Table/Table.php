@@ -645,6 +645,16 @@ final class Table
         return $table;
     }
 
+    /** @internal The table with nothing that runs, that is kept for a user, or that offers the records of a relation. */
+    public function forGuests(): self
+    {
+        $table = $this->readOnly();
+        [$table->recordActions, $table->emptyStateActions, $table->hasSavedViews] = [[], [], false];
+        $table->filters = array_values(array_filter($this->filters, fn (Filter $filter): bool => ! $filter instanceof SelectFilter || $filter->offeredRecords() === null));
+
+        return $table;
+    }
+
     /** @internal A nested resource's table on a page of its parent, which leaves the trash, the layouts and the order to the resource's own list. */
     public function amongManagers(): self
     {

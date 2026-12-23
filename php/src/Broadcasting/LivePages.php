@@ -20,6 +20,7 @@ use Halogen\Widgets\Widget;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
 use Inertia\DeferProp;
 use Inertia\LiveProp;
 use Inertia\Mergeable;
@@ -189,7 +190,8 @@ final readonly class LivePages
 
     private function channels(): ?Channels
     {
-        return ReverbServer::of($this->panel) === null ? null : Channels::of($this->panel, $this->tenant->get());
+        // A channel is a user's to follow.
+        return Auth::guest() || ReverbServer::of($this->panel) === null ? null : Channels::of($this->panel, $this->tenant->get());
     }
 
     /**

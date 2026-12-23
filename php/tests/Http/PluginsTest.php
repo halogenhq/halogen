@@ -86,6 +86,7 @@ it('refuses a plugin that another one, the panel or this Halogen cannot stand be
     'no kebab case' => [fn () => plugged([new Redirects('../x')]), "the ID [../x] of Halogen\\Tests\\Fixtures\\Plugins\\Redirects isn't in kebab case"],
     'a later schema' => [fn () => plugged([new Redirects(schema: 2)]), 'was built for version 2 of the schema, and this Halogen draws version 1. Update Halogen'],
     'the way in' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->accessFor('anyone'))]), 'plugins(): [redirects] sets accessFor(), which only the application may.'],
+    'who reads without an account' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->guestAccess())]), 'sets guestAccess(), which only the application may.'],
     'the guard' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->guard('api'))]), 'sets guard(), which only the application may.'],
     'the second factor' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->multiFactorAuthentication(MultiFactorAuthentication::make()))]), 'sets multiFactorAuthentication(), which only the application may.'],
     'the passkey login' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->passkeyLogin())]), 'sets passkeyLogin(), which only the application may.'],
