@@ -25,7 +25,7 @@ use crate::resource::{BoxFuture, ErasedRecord, SavedRecord, Write, WriteKind};
 use crate::schema::BuiltinActionName;
 use crate::table::option_text;
 use crate::trace::Trace;
-use crate::{PanelUser, Resource, ResourcePage};
+use crate::{Notification, PanelUser, Resource, ResourcePage};
 
 /// A record action's run by a user: the action, with what the resource that shows it brings to the
 /// run.
@@ -105,6 +105,9 @@ trait RecordRun: Send + Sync {
 
     fn deleted(&self) -> BoxFuture<'_, ActionResult>;
 
+    // The toast that names the record of a built-in's run, whose message is `message` and whose record is `title`.
+    fn toast(&self, message: &'static str, title: Option<String>) -> BoxFuture<'_, Notification>;
+
     fn run<'a>(
         &'a self,
         record: &'a mut ErasedRecord<'static>,
@@ -173,7 +176,15 @@ impl<U: PanelUser> RecordRun for ActionRun<'_, U> {
         Box::pin(async move {
             let index = ResourcePage::<str>::Index.current_url::<U>(self.resource.identity().slug(), false)?;
             let trash = self.resource.writes().is_some_and(|writes| writes.has_soft_deletes());
-            DeleteAction::deleted::<U>(index, trash).await
+            Ok(DeleteAction::deleted(index, trash))
+        })
+    }
+
+    fn toast(&self, message: &'static str, title: Option<String>) -> BoxFuture<'_, Notification> {
+        Box::pin(async move {
+            let panel = crate::panel::current::<U>().await?;
+            let label = self.resource.identity().model_label();
+            Ok(Notification::about(panel.trans(message, &[("label", &label)]), title))
         })
     }
 
@@ -291,9 +302,12 @@ async fn run_on_related(
         }
         if deletes {
             let writer = run.writer();
+            let title = title_of(engine, &record)?;
             let mut hooks = engine.delete(record, run.delete_write())?;
             boxed(|| delete_in(engine, &*writer, &mut *hooks)).await?;
-            return Ok(ActionResult::none());
+            return Ok(ActionResult::notify(
+                run.toast("resources.notifications.deleted", title).await?,
+            ));
         }
         let before = engine.source().record().copy(&record)?;
         match engine.unlink(name, &mut record) {
@@ -368,6 +382,20 @@ async fn selected_keys(engine: &dyn ResourceEngine, value: Option<Value>) -> lar
         .collect()
 }
 
+// What the toast of a built-in says that it did to the record.
+fn done(action: &str) -> Option<&'static str> {
+    let is = |builtin: BuiltinActionName| builtin.as_str() == action;
+    if is(BuiltinActionName::Delete) {
+        Some("resources.notifications.deleted")
+    } else if is(BuiltinActionName::Restore) {
+        Some("resources.notifications.restored")
+    } else if is(BuiltinActionName::ForceDelete) {
+        Some("resources.notifications.force_deleted")
+    } else {
+        None
+    }
+}
+
 // The files that the run stored settle as a save's do.
 fn run_record<'a>(
     engine: &'a dyn ResourceEngine,
@@ -378,7 +406,12 @@ fn run_record<'a>(
     Box::pin(changes::collecting(async move {
         let facts = engine.source().record();
         let before = facts.copy(record)?;
-        let (result, files) = match run.delete_write() {
+        let message = done(run.name());
+        let title = match message {
+            Some(_) => title_of(engine, record)?,
+            None => None,
+        };
+        let (mut result, files) = match run.delete_write() {
             Some(write) => {
                 input.stop_check()?;
                 let mut hooks = engine.delete(facts.copy(record)?, Some(write))?;
@@ -390,6 +423,10 @@ fn run_record<'a>(
         // A download action's first request checked the run, which its link makes.
         if result.is_pending_download() {
             return Ok(result);
+        }
+        if let Some(message) = message {
+            let toast = run.toast(message, title).await?;
+            result = result.or_notify(|| toast);
         }
         let ran = ran(engine, run, &before, record).await;
         files.settle(&ran).await;
@@ -891,9 +928,9 @@ async fn run_all(
     }
 }
 
-// The title that the outcome names `record` by: the one that the resource's `record_title` gives it, or else the value
-// of the column that titles the records, as text.
-fn title_of(engine: &dyn ResourceEngine, record: &ErasedRecord<'_>) -> laravel::Result<Option<String>> {
+// The title that the outcome and the toasts name `record` by: the one that the resource's `record_title` gives it, or
+// else the value of the column that titles the records, as text.
+pub(super) fn title_of(engine: &dyn ResourceEngine, record: &ErasedRecord<'_>) -> laravel::Result<Option<String>> {
     if let Some(title) = engine.own_title(record)? {
         return Ok(Some(title));
     }

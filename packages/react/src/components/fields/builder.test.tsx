@@ -8,6 +8,11 @@ import { useFormStore } from '@/hooks/use-form-store';
 import { catalogOf } from '@/test/catalog';
 import { opened } from '@/test/form';
 
+vi.mock('@/lib/toast', async (original) => ({
+    ...(await original<typeof import('@/lib/toast')>()),
+    toast: vi.fn(),
+}));
+
 afterEach(() => {
     cleanup();
     vi.restoreAllMocks();

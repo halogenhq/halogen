@@ -9,6 +9,7 @@ import {
     type ResourceRecord,
     isPanelUrl,
     isSafeUrl,
+    pathOf,
     sameJson,
 } from '@halogenhq/core';
 import { isEditableColumn, type RowTarget, type Selection } from '@halogenhq/core/table';
@@ -46,6 +47,8 @@ const TITLE_ALIGNMENTS: Record<Alignment, string> = {
 export type RowState = {
     key: string;
     record: ResourceRecord;
+    // Names the row's controls.
+    title: string;
     // The record's, which its actions run under.
     url: string;
     target: RowTarget | null;
@@ -78,8 +81,8 @@ export type RowsContextValue = {
     title: string | undefined;
     // In a modal that chooses a record, a link would leave the form that the modal fills.
     withoutLinks: boolean;
-    // `inline` on a card's first line, which its triggers keep to.
-    actions: (row: RowState, inline?: boolean) => ReactNode;
+    // `inline` on a card's first line, which its triggers keep to, and `folded` in a table too narrow for their words.
+    actions: (row: RowState, place?: 'inline' | 'folded') => ReactNode;
     // The menus that the rows' actions open, and what each shows on a row.
     menus: ActionGroup[];
     menuItems: (row: RowState, group: ActionGroup, trigger: MenuTarget['trigger']) => ReactNode;
@@ -98,6 +101,8 @@ export type RowsContextValue = {
     click: (event: ReactMouseEvent<HTMLElement>, row: RowState) => void;
 };
 export const RowsContext = createContext<RowsContextValue | null>(null);
+// Whether the table is too narrow for its rows' actions in words, which it learns once they are laid out.
+export const FoldedContext = createContext(false);
 
 // For an action that reads the selection as it runs, and waits, disabled, for one: it renders as the selection starts
 // and ends.
@@ -160,6 +165,7 @@ function valueCell(
     const editable = isEditableColumn(column);
     const title = !card && column.name === rows.title;
     const ownClick = withoutClick(column) || editable || !!url;
+    const related = !card && !title && leadsToRecord(record, column, rows.panelPath);
     const cell = (
         <ColumnCell
             column={column}
@@ -167,7 +173,7 @@ function valueCell(
             record={record}
             link={wrap}
             edit={editable ? rows.edit(row, column.name) : undefined}
-            truncate={truncate || title}
+            truncate={truncate || title || related}
         />
     );
     const kept = ownClick ? (
@@ -177,6 +183,8 @@ function valueCell(
     ) : (
         cell
     );
+    // It repeats from row to row, so it leaves the room to the record's own columns. The padding holds its focus ring.
+    if (related) return <div className="-m-1 p-1 group-data-fluid/cell:max-w-58">{kept}</div>;
     if (!title) return kept;
     // The title's width keeps to the side of the cell that the column aligns its content to, as its header does, and
     // its text cuts itself with an ellipsis, which a box around its lines can't draw. The padding holds the outline of a
@@ -195,7 +203,7 @@ function valueCell(
 }
 
 export function ActionsCell() {
-    return use(RowsContext)!.actions(use(RowContext)!);
+    return use(RowsContext)!.actions(use(RowContext)!, use(FoldedContext) ? 'folded' : undefined);
 }
 
 export function ExpandCell() {
@@ -204,8 +212,7 @@ export function ExpandCell() {
 
 // The registry's checkbox draws a partial selection as its check on no fill, which reads as a disabled checked box, so
 // the page's checkbox takes UI SDK's parts in the registry's look, filled with a dash while some rows are selected.
-// With `id`, a label of its own names it.
-export function SelectPageCheckbox({ id }: { id?: string }) {
+export function SelectPageCheckbox() {
     const t = useTranslator();
     const { selection, choosesOne } = use(RowsContext)!;
     if (choosesOne) return <span className="sr-only">{t('table.selection.select_row')}</span>;
@@ -213,8 +220,7 @@ export function SelectPageCheckbox({ id }: { id?: string }) {
         <WithSnapshot source={selection} select={({ page }) => page}>
             {(page) => (
                 <CheckboxRoot
-                    id={id}
-                    aria-label={id ? undefined : t('table.selection.select_page')}
+                    aria-label={t('table.selection.select_page')}
                     checked={page === 'some' ? 'indeterminate' : page === 'all'}
                     onCheckedChange={(next) => selection.togglePage(next === true)}
                     className={cn(
@@ -241,13 +247,13 @@ export function SelectPageCheckbox({ id }: { id?: string }) {
 export function SelectRowCheckbox() {
     const t = useTranslator();
     const { selection, selectRow } = use(RowsContext)!;
-    const { key, canSelect } = use(RowContext)!;
+    const { key, title, canSelect } = use(RowContext)!;
     if (!canSelect) return null;
     return (
         <WithSnapshot source={selection} select={({ keys }) => keys.has(key)}>
             {(checked) => (
                 <Checkbox
-                    aria-label={t('table.selection.select_row')}
+                    aria-label={t('table.selection.select_record', { title })}
                     className={fieldSurface}
                     checked={checked}
                     onCheckedChange={(next, details) => selectRow(key, next === true, isShiftEvent(details.event))}
@@ -277,6 +283,15 @@ export function Fixed({ width, children }: { width: number | undefined; children
 function cellUrl(record: ResourceRecord, name: string) {
     const url = cellState(record, name)?.url;
     return url && isSafeUrl(url) ? url : undefined;
+}
+
+// Whether a cell of one line names a related record, by a link to it or a card of it.
+function leadsToRecord(record: ResourceRecord, column: Column, panelPath: string) {
+    const state = cellState(record, column.name);
+    // By its path alone: the server that renders the page doesn't know the panel's origin.
+    const isPage = !!state?.url && isSafeUrl(state.url) && pathOf(state.url).startsWith(`${panelPath}/`);
+    if (!state?.peek && !isPage) return false;
+    return !['wrap', 'list', 'bulleted', 'html'].some((name) => (column as Record<string, unknown>)[name] === true);
 }
 
 function CellLink({ url, newTab, children }: { url: string; newTab: boolean; children: ReactNode }) {

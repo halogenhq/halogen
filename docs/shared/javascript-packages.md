@@ -287,7 +287,7 @@ On top of these, it has the larger pieces of a panel:
 | `FilterButton`, `FilterChips` | Opening filters, and showing the active ones. |
 | `SelectionBar` | What a user may do with the rows they selected. |
 | `StickyActionBar` | The buttons of a long form, which stay in view. |
-| `Banner`, `EmptyState`, `StatusBadge` | A message, a list without content, and a state. |
+| `Banner`, `EmptyState`, `StatusBadge` | A message, a list without content, and a state. Use `size="compact"` for an `EmptyState` in a small area. |
 | `ResponsiveDialog`, `ResponsiveDialogContent` | A dialog that becomes a sheet on a phone. |
 | `DialogContent`, `SheetContent` | The content of a dialog or a sheet that you choose yourself. |
 | `ActionButton` | A button that looks like an action. |
@@ -313,13 +313,14 @@ A closed section keeps its fields, so a form still sends them.
 
 ### Action buttons
 
-`ActionButton` accepts the props of `Button` except `variant`. It has its own `size` and `color`:
+`ActionButton` accepts the attributes of a button, such as `type`, `disabled` and `onClick`. It also has these props:
 
 | Prop | Does |
 |---|---|
 | `view` | `button` by default. The others are `link`, `iconButton` and `badge`. |
 | `size` | `sm` by default. The others are `xs`, `md` and `lg`. |
 | `color` | A color of the panel, such as `danger`. |
+| `pending` | Shows a spinner while your code waits for the server. The button keeps its width and its focus, and it doesn't run twice. |
 | `outlined` | Keeps the background neutral and colors the outline. |
 | `joined` | Fits the button into a group. |
 | `inline` | Fits it into a line of text. |

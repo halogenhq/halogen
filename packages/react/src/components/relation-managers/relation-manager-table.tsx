@@ -13,7 +13,7 @@ import { actionsOf } from '@halogenhq/core/action-run';
 import { startingLocale } from '@halogenhq/core/content-locales';
 import { recordsTotal } from '@halogenhq/core/table';
 import { router, usePage } from '@inertiajs/react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { HeaderActionBar, useResourceActions } from '@/components/actions/header-actions';
@@ -43,6 +43,9 @@ type Opened = {
     readOnly?: boolean;
     // The read-only form of a record that the manager locks.
     lockedForm?: Form;
+    // Until the server answers the record, `record` is the table's row.
+    status?: 'loading' | 'failed';
+    trigger: HTMLElement | null;
 };
 
 // The table's state lives under the relation's name in the page's query string, and each write reloads the manager's
@@ -76,24 +79,36 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
             rowRunner.run(action, actionUrl, trigger, { ...options, only: [prop] }),
     };
 
-    // Edit and View open the manager's form on the record, which the manager sends as JSON; every other action runs as
-    // a record action does, under the related record's URL. The form's controls start loading with the click, as its data.
-    const open = async (action: Action, related: ResourceRecord, viewing: boolean) => {
+    const reading = useRef<AbortController>(null);
+    // Edit and View open the manager's form at once on the row, and fill it with the record that the manager sends as
+    // JSON; every other action runs as a record action does, under the related record's URL. The form's controls start
+    // loading with the click, as its data.
+    const open = async (action: Action, related: ResourceRecord, viewing: boolean, trigger: HTMLElement | null) => {
         preload(resource.form.components, viewing ? 'view' : 'edit');
+        const opening: Opened = { action, record: related, readOnly: viewing, trigger, status: 'loading' };
+        const controller = new AbortController();
+        reading.current = controller;
+        setOpened(opening);
         try {
-            const form = await getJson<Opened>(relatedUrl(related), {
+            const form = await getJson<Pick<Opened, 'record' | 'optionLabels' | 'lockedForm'>>(relatedUrl(related), {
                 params: viewing ? { operation: 'view' } : {},
+                signal: controller.signal,
             });
-            setOpened({ ...form, action, readOnly: viewing });
+            setOpened({ ...opening, ...form, status: undefined });
         } catch {
+            if (controller.signal.aborted) return;
+            setOpened({ ...opening, status: 'failed' });
             toast({ title: t('relation_managers.failed'), status: 'danger' });
         }
     };
+    useEffect(() => () => reading.current?.abort(), []);
     const runnerFor = (related: ResourceRecord): ActionRunner => ({
         ...runner,
         run: (action, actionUrl, trigger, options) => {
             const builtin = builtinName(action);
-            if (builtin === 'edit' || builtin === 'view') return void open(action, related, builtin === 'view');
+            if (builtin === 'edit' || builtin === 'view') {
+                return void open(action, related, builtin === 'view', trigger);
+            }
             runner.run(action, actionUrl, trigger, options);
         },
     });
@@ -106,7 +121,7 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
     // under the resource's.
     const run = (action: Action, trigger: HTMLElement | null) => {
         const builtin = builtinName(action);
-        if (builtin === 'create') return void setOpened({ action, optionLabels: table.optionLabels });
+        if (builtin === 'create') return void setOpened({ action, optionLabels: table.optionLabels, trigger });
         if (builtin === 'export') return void exchange.exportSelection({ action, count: total ?? undefined });
         exchange.run(action, trigger);
     };
@@ -175,7 +190,12 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
                     action={opened.action}
                     readOnly={opened.readOnly}
                     lockedForm={opened.lockedForm}
-                    onClosed={() => setOpened(null)}
+                    status={opened.status}
+                    finalFocus={() => (opened.trigger?.isConnected ? opened.trigger : null)}
+                    onClosed={() => {
+                        reading.current?.abort();
+                        setOpened(null);
+                    }}
                 />
             )}
         </div>

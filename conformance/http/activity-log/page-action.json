@@ -30,7 +30,7 @@
                                 "entry": {
                                     "kind": "action",
                                     "event": "purge-cache",
-                                    "label": "Purge the website's cache",
+                                    "label": "Purged the website's cache",
                                     "resource": "website/settings",
                                     "changes": [],
                                     "$etc": true

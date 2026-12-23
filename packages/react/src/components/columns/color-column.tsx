@@ -2,7 +2,7 @@ import type { ColorColumn } from '@halogenhq/core';
 import { CopyIcon } from 'lucide-react';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
 import { Placeholder } from '@/components/columns/placeholder';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { copyText } from '@/lib/clipboard';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -43,7 +43,8 @@ export function ColorColumnCell({ column, value }: ColumnCellProps<ColorColumn>)
             {column.copyable && (
                 <Button
                     variant="ghost"
-                    size="icon-xs"
+                    iconOnly
+                    size="xs"
                     aria-label={t('table.copy', { label: column.label })}
                     onClick={() => copyText(colors.join(', '), t)}
                 >

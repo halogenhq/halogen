@@ -15,7 +15,7 @@ async function attempt(page: Page, password: string) {
         page.waitForResponse(
             (response) => response.request().method() === 'POST' && response.url().endsWith('/admin/login'),
         ),
-        page.getByRole('button', { name: 'Log in' }).click(),
+        page.getByRole('button', { name: 'Log in', exact: true }).click(),
     ]);
 }
 

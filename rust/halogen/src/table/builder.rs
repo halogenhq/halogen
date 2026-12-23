@@ -21,10 +21,7 @@ use crate::i18n::Label;
 use crate::model_column::RelationKey;
 use crate::render_hook::HookComponent;
 use crate::resource::{BoxAbility, ErasedRecord, RecordFn};
-use crate::schema::{
-    Color, ColumnManagerLayout, EntryStates, FiltersLayout, Icon, RecordActionsPosition, RecordClick, TableDensity,
-    Width,
-};
+use crate::schema::{Color, EntryStates, FiltersLayout, Icon, RecordActionsPosition, RecordClick, TableDensity, Width};
 use crate::url::is_safe_url;
 
 impl<M: 'static> Table<M> {
@@ -516,31 +513,10 @@ impl<M: 'static> Table<M> {
         self
     }
 
-    /// How dense the rows are until the viewer chooses in the column manager: compact by default,
+    /// How dense the rows are until the viewer chooses: compact by default,
     /// or comfortable for a list read row by row on touch screens.
     pub fn density(mut self, density: TableDensity) -> Self {
         self.spec.density = Some(density);
-        self
-    }
-
-    /// Opens the column manager in a modal rather than a dropdown, for a table with many columns.
-    /// The manager shows once a column is [`toggleable`](crate::table::TextColumn::toggleable).
-    pub fn column_manager_layout(mut self, layout: ColumnManagerLayout) -> Self {
-        self.spec.column_manager_layout = Some(layout);
-        self
-    }
-
-    /// Lists the table's columns in the column manager in `columns` columns, from 1 to 4.
-    ///
-    /// # Panics
-    ///
-    /// When `columns` is 0 or more than 4.
-    pub fn column_manager_columns(mut self, columns: u8) -> Self {
-        assert!(
-            (1..=4).contains(&columns),
-            "a column manager lists its columns in 1 to 4 columns"
-        );
-        self.spec.column_manager_columns = Some(columns);
         self
     }
 

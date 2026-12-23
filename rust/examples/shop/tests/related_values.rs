@@ -962,7 +962,7 @@ async fn a_related_value_goes_through_every_write_of_its_record(
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Undone.");
+        .assert_notified(Status::Success, "Change undone");
     assert_eq!(
         Supplier::find_or_fail(supplier.id).await?.name,
         "Acme Parts"

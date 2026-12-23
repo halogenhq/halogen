@@ -351,8 +351,8 @@ impl Body {
                 uses.add(TABLE, "IconColumn");
                 uses.add(TABLE, "TernaryFilter");
                 if writable {
-                    uses.add(FORM, "Toggle");
-                    fields.push(format!("Toggle::new({column})"));
+                    uses.add(FORM, "Checkbox");
+                    fields.push(format!("Checkbox::new({column})"));
                 }
                 columns.push(format!("IconColumn::new({column}).boolean()"));
                 filters.push(format!("TernaryFilter::new({column})"));
@@ -621,7 +621,7 @@ mod tests {
             simple: false,
             managers: &["PostsRelationManager".to_owned()],
         };
-        let expected = r#"use halogen::form::{DateTimePicker, Form, Operation, Select, TextInput, Toggle};
+        let expected = r#"use halogen::form::{Checkbox, DateTimePicker, Form, Operation, Select, TextInput};
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{IconColumn, SelectFilter, Table, TernaryFilter, TextColumn};
 
@@ -635,7 +635,7 @@ impl halogen::ResourceHooks for TagResource {
             Select::relationship(Tag::user_id, User::name).label("User").required(),
             TextInput::new(Tag::name).required(),
             TextInput::new(Tag::description),
-            Toggle::new(Tag::featured),
+            Checkbox::new(Tag::featured),
             DateTimePicker::new(Tag::published_at),
             TextInput::new(Tag::secret).password().revealable().required_on(Operation::Create),
         ))
@@ -902,7 +902,7 @@ impl halogen::ResourceHooks for TagResource {
         let first = code.find(".columns((").unwrap();
         let second = code[first + 1..].find(".columns((").unwrap() + first + 1;
         assert_eq!(code[first..second].matches("IconColumn::new").count(), MAX_TUPLE);
-        assert!(code.contains("Toggle::new(Tag::flag_16),\n            ))"));
+        assert!(code.contains("Checkbox::new(Tag::flag_16),\n            ))"));
     }
 
     #[test]

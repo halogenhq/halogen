@@ -10,7 +10,7 @@
                 "inline": true,
                 "name": "shipping_method",
                 "label": "Shipping method",
-                "required": false,
+                "required": true,
                 "options": [
                     {
                         "value": "standard",

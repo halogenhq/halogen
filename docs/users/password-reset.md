@@ -43,7 +43,7 @@ Halogen queues the email. Set up the mail of your application and [run a queue w
 
 ## What the user sees
 
-Whatever valid address someone enters, the form answers "If an account matches, we've emailed it a link to reset its password." It says the same when no account has the address, or when your [access rule](index.md#panel-access) refuses the user. The answer also takes at least [the time you set for logins](login.md#make-every-attempt-take-as-long).
+Whatever valid address someone enters, the form gives way to this answer: "If an account matches the address, we've emailed it a link to reset its password." It says the same when no account has the address, or when your [access rule](index.md#panel-access) refuses the user. From there the user may send the link again or enter another address. The answer also takes at least [the time you set for logins](login.md#make-every-attempt-take-as-long).
 
 The link works once, for 60 minutes. After that, the page offers to send another one. A user gets at most one email a minute, and each link replaces the one before it.
 

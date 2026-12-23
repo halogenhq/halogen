@@ -1,11 +1,4 @@
 import type { FormValues } from './form-values';
-import type { Translator } from './i18n';
-
-export function loginLabel(login: string, t: Translator) {
-    return login === 'email'
-        ? t('auth.login.fields.email')
-        : login.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
-}
 
 // What the user typed into the plain login form that the page draws before the renderer's bundle runs, so that the
 // renderer's form starts from it.

@@ -25,7 +25,7 @@ use crate::{Colors, PanelUser};
 ///
 /// impl halogen::Theme for Soft {
 ///     const ID: &'static str = "soft-theme";
-///     const CONTRACT: u32 = 2;
+///     const CONTRACT: u32 = 3;
 ///     const ASSETS: Embedded = laravel::embed!("dist");
 ///     const DENSITY: Option<Density> = Some(Density::Compact);
 ///
@@ -64,7 +64,7 @@ pub trait Theme: 'static {
 
 pub(crate) const STYLESHEET: &str = "theme.css";
 
-pub(crate) const CONTRACT: u32 = 2;
+pub(crate) const CONTRACT: u32 = 3;
 
 #[derive(Debug, Clone)]
 pub(crate) struct Preset {
@@ -678,8 +678,8 @@ mod tests {
         assert_eq!(
             targeting(1).contract_problem().as_deref(),
             Some(
-                "it targets version 1 of the theme contract, but this Halogen draws version 2: update the theme to its \
-                 release for version 2"
+                "it targets version 1 of the theme contract, but this Halogen draws version 3: update the theme to its \
+                 release for version 3"
             )
         );
     }

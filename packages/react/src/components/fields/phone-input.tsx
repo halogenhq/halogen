@@ -4,15 +4,9 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import { useMemo, useState } from 'react';
 import { controlState, groupControlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
+import { ComboboxEmpty } from '@/components/patterns/combobox-empty';
 import { PopupSearch } from '@/components/patterns/popup-search';
-import {
-    Combobox,
-    ComboboxContent,
-    ComboboxEmpty,
-    ComboboxItem,
-    ComboboxList,
-    ComboboxTrigger,
-} from '@/components/ui/combobox';
+import { Combobox, ComboboxContent, ComboboxItem, ComboboxList, ComboboxTrigger } from '@/components/ui/combobox';
 import { Field, FieldError } from '@/components/ui/field';
 import {
     InputGroup,

@@ -1,5 +1,13 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { BUILTINS, placement, shownFields, unreachable, type FieldComponent } from './components';
+import {
+    BUILTINS,
+    entrySpan,
+    placement,
+    shownFields,
+    unreachable,
+    type EntryComponent,
+    type FieldComponent,
+} from './components';
 import type { BuiltinComponent, Component, FieldBase } from './contract.gen';
 
 const base: FieldBase = { name: 'field', label: 'Field', required: false };
@@ -11,6 +19,29 @@ function field(component: FieldComponent['component'], props: Partial<FieldCompo
 describe('BUILTINS', () => {
     it('names every built-in of the contract', () => {
         expectTypeOf<(typeof BUILTINS)[number]>().toEqualTypeOf<BuiltinComponent['component']>();
+    });
+});
+
+describe('entrySpan', () => {
+    it('gives a short fact one column, and long text, a list, code and nested records all of them', () => {
+        const span = (component: EntryComponent['component'], props = {}) =>
+            entrySpan({ component, name: 'entry', label: 'Entry', ...props } as EntryComponent);
+        for (const component of [
+            'TextEntry',
+            'IconEntry',
+            'ColorEntry',
+            'ImageEntry',
+            'ProgressEntry',
+            'SparklineEntry',
+        ] as const) {
+            expect(span(component)).toBe(1);
+        }
+        for (const component of ['KeyValueEntry', 'RepeatableEntry', 'CodeEntry'] as const) {
+            expect(span(component)).toBe('full');
+        }
+        for (const props of [{ html: true }, { list: true }, { bulleted: true }, { lineClamp: 3 }]) {
+            expect(span('TextEntry', props)).toBe('full');
+        }
     });
 });
 

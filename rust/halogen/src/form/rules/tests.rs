@@ -166,13 +166,26 @@ fn a_choice_takes_no_blank_text_and_an_empty_one_chooses_nothing() {
         errors(&required, Operation::Edit, json!({ "body": "  " })),
         [("body".to_owned(), vec!["The body field is required.".to_owned()])]
     );
-    // The write then refuses the `null`, which the column doesn't hold.
+    // A column that isn't an `Option` has no nothing to choose, so the field asks for a choice, but a write that leaves it
+    // out keeps what the column has.
     let title = Form::<Post>::new().components((Select::new(Post::TITLE).options([("a", "A")]),));
+    let mark =
+        |form: &Form<Post>| serde_json::to_value(form.spec.to_schema()).unwrap()["components"][0]["required"].clone();
+    assert_eq!(mark(&title), json!(true));
     assert_eq!(errors(&title, Operation::Edit, json!({ "title": "  " })).len(), 1);
-    assert_eq!(
-        validated(&title, Operation::Edit, json!({ "title": "" })),
-        Ok(json!({ "title": null }))
-    );
+    for nothing in [json!(""), Value::Null] {
+        let write = title
+            .spec
+            .validate(Operation::Create, input(json!({ "title": nothing })), None, no_unique);
+        let error = ready(write).expect_err("a column that can't be empty");
+        assert_eq!(
+            error.downcast_ref::<InvalidInput>().expect("an error bag").errors()["title"],
+            ["The title field is required."]
+        );
+    }
+    assert_eq!(validated(&title, Operation::Create, json!({})), Ok(json!({})));
+    let none = Form::<Post>::new().components((Select::new(Post::TITLE).options([("", "None"), ("a", "A")]),));
+    assert_eq!(mark(&none), json!(false));
 }
 
 #[test]

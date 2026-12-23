@@ -63,8 +63,12 @@ struct UndoRecord {
     previous: Map<String, Value>,
 }
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub(crate) struct Undone {
+    // Of the record that the undo last put back, which the toast of an undo of one record names.
+    title: Option<String>,
+    // Whether that record came out of the trash.
+    from_trash: bool,
     restored: usize,
     kept: usize,
     refused: usize,
@@ -310,7 +314,10 @@ pub(crate) async fn restore<U: PanelUser>(
         format_states(resource.schema().form_fields(), &mut values)?;
         let write = Write::new(WriteKind::Undo, values, Some(record.version.clone()));
         match writes.update(user, &record.key, write, related).await {
-            Ok(Update::Saved(_)) => undone.restored += 1,
+            Ok(Update::Saved(saved)) => {
+                undone.restored += 1;
+                undone.title = saved.title;
+            }
             Ok(Update::Conflict(_)) => undone.kept += 1,
             Err(error) if error.status().is_client_error() => undone.refused += 1,
             Err(error) => return Err(error),
@@ -318,7 +325,11 @@ pub(crate) async fn restore<U: PanelUser>(
     }
     for key in &pending.restores {
         match writes.restore(user, key).await {
-            Ok(()) => undone.restored += 1,
+            Ok(title) => {
+                undone.restored += 1;
+                undone.title = title;
+                undone.from_trash = true;
+            }
             Err(error) if error.status().is_client_error() => undone.refused += 1,
             Err(error) => return Err(error),
         }
@@ -328,6 +339,15 @@ pub(crate) async fn restore<U: PanelUser>(
 
 impl Undone {
     pub(crate) fn toast<U: PanelUser>(self, panel: &AnyPanel<U>, schema: &crate::schema::Resource) -> Notification {
+        let status = self.status();
+        if (self.restored, self.kept + self.refused) == (1, 0) {
+            let message = if self.from_trash {
+                panel.trans("resources.notifications.restored", &[("label", &schema.model_label)])
+            } else {
+                panel.trans("actions.undo.change_undone", &[])
+            };
+            return Notification::about(message, self.title);
+        }
         let title = match self.restored {
             0 => panel.trans("actions.undo.nothing", &[]),
             _ => panel.trans("actions.undo.undone", &[]),
@@ -346,7 +366,7 @@ impl Undone {
         if self.refused > 0 {
             lines.push(count("actions.undo.refused", self.refused));
         }
-        let toast = Notification::new(title).status(self.status());
+        let toast = Notification::new(title).status(status);
         if lines.is_empty() {
             toast
         } else {
@@ -356,7 +376,7 @@ impl Undone {
 }
 
 impl Undone {
-    fn status(self) -> Status {
+    fn status(&self) -> Status {
         match (self.restored, self.kept + self.refused) {
             (_, 0) => Status::Success,
             (0, _) => Status::Danger,
@@ -386,6 +406,7 @@ mod tests {
             restored,
             kept,
             refused,
+            ..Undone::default()
         }
     }
 

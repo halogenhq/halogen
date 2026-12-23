@@ -71,6 +71,8 @@ If the items have a few short fields, you may show each one as a row using the :
 
 Pass one :rust[`TableColumn`]:go[`form.NewTableColumn`] for each field, in the same order. If you group fields in a [layout](layout.md), the group takes one column. The panel doesn't start if the numbers differ.
 
+Where the form is narrower than 36rem, as on a phone, the fields of a row stack under their headings.
+
 You may adjust each column. This table marks the first as required, hides the second heading and wraps the third:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/table-columns]{meta='title="src/admin/resources/guides.rs" preview="A table of links with a required Label heading, an empty heading and a centered heading over two lines."'}
@@ -223,7 +225,7 @@ You don't need to call both. A card opens by itself if one of its fields has an 
 
 ## Removing items
 
-An item disappears from the form at once, and from the record when the form is saved. You may ask your team to confirm first using :rust[`requires_delete_confirmation`]:go[`RequiresDeleteConfirmation`]:
+A deleted item disappears from the form at once, and from the record when the form is saved. A message offers to put it back. You may ask your team to confirm first using :rust[`requires_delete_confirmation`]:go[`RequiresDeleteConfirmation`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/24]{meta='title="src/admin/resources/customers.rs" preview="A dialog that asks whether to delete Home."'}
 

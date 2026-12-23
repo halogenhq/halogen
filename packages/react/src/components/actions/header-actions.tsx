@@ -21,6 +21,7 @@ import { ActionGroupMenu, MenuItems } from '@/components/actions/action-group-me
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
 import { ActionMenuItem, ActionTrigger } from '@/components/actions/action-trigger';
 import { recordActionRun } from '@/components/actions/record-actions';
+import { useFoldsActions } from '@/components/patterns/page-header';
 import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
 import { DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { useActionLink } from '@/hooks/use-action-link';
@@ -110,6 +111,7 @@ export function HeaderActionBar({
     className,
 }: BarProps) {
     const t = useTranslator();
+    const isFolded = useFoldsActions();
     const more = useRef<HTMLButtonElement>(null);
     const slots = headerSlots(items, (action) => !!states[action.name], choice);
     const trigger = (action: Action, style: Partial<Action>) => (
@@ -197,6 +199,7 @@ export function HeaderActionBar({
             menuEnd={menuEnd || undefined}
             label={label ?? t('layout.page_actions')}
             moreRef={more}
+            isFolded={isFolded}
             className={className}
         />
     );
@@ -213,7 +216,8 @@ type Props = {
     controls?: ReactNode;
 };
 
-// The page's address may name an action's modal as a deep link.
+// The page's address may name an action's modal as a deep link. A phone keeps a record's main action in the menu too,
+// since the title that it would take the room of is the record's.
 export function HeaderActions({ resource, record, actions, states: given, choice, controls }: Props) {
     const panel = usePanel();
     const list = listOf(usePage().url);
@@ -239,6 +243,7 @@ export function HeaderActions({ resource, record, actions, states: given, choice
         t,
     );
     useActionKeyBindings(actionsOf(actions), { states, run, running });
+    const isFolded = useFoldsActions();
     return (
         <>
             <HeaderActionBar
@@ -246,7 +251,7 @@ export function HeaderActions({ resource, record, actions, states: given, choice
                 states={states}
                 running={running}
                 run={run}
-                choice={choice}
+                choice={isFolded ? 'none' : choice}
                 controls={controls}
             />
             {runner.modal}

@@ -270,16 +270,15 @@ impl DeleteAction {
         }
     }
 
-    // What a delete of a record answers once it has deleted it: its toast, the list, whose URL is `index`, and the
-    // restore that undoes it, for a record that went to the `trash`.
-    pub(crate) async fn deleted<U: PanelUser>(index: String, trash: bool) -> laravel::Result<ActionResult> {
-        let panel = crate::panel::current::<U>().await?;
-        let result = ActionResult::success(panel.trans("resources.deleted", &[])).redirect(index);
-        Ok(if trash {
+    // What a delete of a record answers once it has deleted it: the list, whose URL is `index`, and the restore that
+    // undoes it, for a record that went to the `trash`. The run toasts the record that it deleted.
+    pub(crate) fn deleted(index: String, trash: bool) -> ActionResult {
+        let result = ActionResult::none().redirect(index);
+        if trash {
             result.undo::<super::RestoreAction>()
         } else {
             result
-        })
+        }
     }
 }
 
@@ -404,7 +403,7 @@ impl<R: ModelResource<User: PanelUser>> Action<R> for DeleteAction {
 
     async fn handle(record: &mut R::Model, user: &R::User, _input: ()) -> laravel::Result<ActionResult> {
         R::delete(user, record).await?;
-        Self::deleted::<R::User>(R::page_url(ResourcePage::Index)?, R::SOFT_DELETES).await
+        Ok(Self::deleted(R::page_url(ResourcePage::Index)?, R::SOFT_DELETES))
     }
 }
 

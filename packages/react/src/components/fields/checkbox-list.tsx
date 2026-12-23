@@ -13,7 +13,7 @@ import { useState, type ComponentProps } from 'react';
 import { controlState, fieldSurface } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { ChoiceGrid } from '@/components/fields/grid';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -122,7 +122,7 @@ export function CheckboxListField(props: Props) {
                     type="button"
                     variant="link"
                     size="sm"
-                    className="h-auto self-start p-0 text-primary-text link-underline"
+                    className="self-start"
                     disabled={disabled}
                     onClick={checkAll}
                 >

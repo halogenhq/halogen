@@ -142,7 +142,7 @@ The `Density` and `Colors` methods are optional. A panel that sets its own wins 
 
 ### Following the theme contract
 
-The [theme contract](https://github.com/halogenhq/halogen/blob/main/packages/core/css/theme-contract.json) lists the tokens and hooks that a shared theme may use. The current version is 2. Write the number itself :rust[in `CONTRACT`]:go[in `NewTheme`], because it says what you tested your CSS against.
+The [theme contract](https://github.com/halogenhq/halogen/blob/main/packages/core/css/theme-contract.json) lists the tokens and hooks that a shared theme may use. The current version is 3. Write the number itself :rust[in `CONTRACT`]:go[in `NewTheme`], because it says what you tested your CSS against.
 
 The panel checks the theme when the application starts. It refuses to start if:
 

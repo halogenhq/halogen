@@ -1,10 +1,9 @@
 import { shownFields, type OptionForm, type SelectOption } from '@halogenhq/core';
-import { useEffect, useState } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { FileProps } from '@/components/files/file-refresh';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { SubmitButton } from '@/components/submit-button';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { DIALOG_BODY, ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { FieldGroup } from '@/components/ui/field';
@@ -39,6 +38,7 @@ export function OptionFormDialog({ url, title, draft, onSaved, onClosed }: Props
     const [busy, setBusy] = useState(false);
     const { data: form, error } = useJson<OptionForm>(url);
     const failed = error !== undefined;
+    const heading = useRef<HTMLHeadingElement>(null);
 
     return (
         // A dialog renders in place, so the page's form would hold this one's form: the body holds it instead.
@@ -48,15 +48,21 @@ export function OptionFormDialog({ url, title, draft, onSaved, onClosed }: Props
             onOpenChange={(next: boolean) => !busy && setOpen(next)}
             onOpenChangeComplete={(next: boolean) => !next && onClosed()}
         >
-            <ResponsiveDialogContent className={cn('@container', modalWidth(null, '2xl'))}>
+            <ResponsiveDialogContent
+                className={cn('@container', modalWidth(null, '2xl'))}
+                initialFocus={() => heading.current}
+            >
                 <DialogHeader className="pe-8">
-                    <DialogTitle>{form?.heading ?? title}</DialogTitle>
+                    <DialogTitle ref={heading} tabIndex={-1} className="outline-none">
+                        {form?.heading ?? title}
+                    </DialogTitle>
                 </DialogHeader>
                 {form ? (
                     <OptionFormBody
                         form={form}
                         url={url}
                         draft={draft}
+                        focusesField={() => document.activeElement === heading.current}
                         onBusy={setBusy}
                         onSaved={(option) => {
                             onSaved(option);
@@ -81,6 +87,7 @@ function OptionFormBody({
     form,
     url,
     draft,
+    focusesField,
     onBusy,
     onSaved,
     onCancel,
@@ -88,6 +95,8 @@ function OptionFormBody({
     form: OptionForm;
     url: string;
     draft?: Record<string, string>;
+    // Whether the focus still waits on the heading for the form.
+    focusesField: () => boolean;
     onBusy: (busy: boolean) => void;
     onSaved: (option: SelectOption) => void;
     onCancel: () => void;
@@ -104,9 +113,24 @@ function OptionFormBody({
     const store = useFormStore({ components: form.form.components, operation, record, draft: filled });
     const processing = useFormSelector(store, (form) => form.processing);
     useEffect(() => onBusy(processing), [processing, onBusy]);
+    const element = useRef<HTMLFormElement>(null);
+    const focusField = useEffectEvent(() => {
+        // On a touch screen the keyboard would cover the form before it is read.
+        if (!focusesField() || window.matchMedia('(pointer: coarse)').matches) return;
+        const { fields, values } = store.getSnapshot();
+        const isEmpty = (value: unknown) => value == null || value === '' || (Array.isArray(value) && !value.length);
+        const empty = record ? [] : fields.filter(({ name }) => isEmpty(values[name]));
+        for (const { name } of [...empty, ...fields]) {
+            const control = element.current?.querySelector<HTMLElement>(`#${CSS.escape(name)}`);
+            control?.focus();
+            if (control && document.activeElement === control) return;
+        }
+    });
+    useEffect(() => focusField(), []);
 
     return (
         <form
+            ref={element}
             className="contents"
             noValidate
             onSubmit={(event) => {
@@ -141,13 +165,7 @@ function OptionFormBody({
                 </FileProps>
             </FieldGroup>
             <DialogFooter>
-                <Button
-                    type="button"
-                    variant="outline"
-                    className={cn('h-control', controlSurface)}
-                    disabled={processing}
-                    onClick={onCancel}
-                >
+                <Button type="button" variant="outline" disabled={processing} onClick={onCancel}>
                     {t('actions.cancel')}
                 </Button>
                 <SubmitButton pending={processing}>

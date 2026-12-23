@@ -1,29 +1,28 @@
 import { type Select, type SelectOption } from '@halogenhq/core';
-import { ComboboxClear, ComboboxInput, ComboboxStatus } from '@ui-sdk/react/combobox';
+import { ComboboxClear, ComboboxInput } from '@ui-sdk/react/combobox';
 import { type ListData } from '@ui-sdk/react/select';
-import { ArrowDownIcon, ArrowUpIcon, XIcon } from 'lucide-react';
-import { Fragment, type ComponentProps, type ReactNode, type RefObject } from 'react';
+import { XIcon } from 'lucide-react';
+import { Fragment, useRef, type ComponentProps, type ReactNode, type RefObject } from 'react';
 import { chipsBox, controlState, groupControlState } from '@/components/fields/control-state';
-import type { Choice, ListProps } from '@/components/fields/select';
+import type { Choice } from '@/components/fields/select';
+import { ValueChips } from '@/components/fields/value-chips';
 import { Icon } from '@/components/icon';
-import { ChipRemove } from '@/components/patterns/chip-remove';
-import { Button } from '@/components/ui/button';
+import { ComboboxEmpty, ComboboxNote } from '@/components/patterns/combobox-empty';
+import { Button } from '@/components/patterns/button';
 import {
-    ComboboxChip,
     ComboboxChips,
     ComboboxChipsInput,
     ComboboxContent,
-    ComboboxEmpty,
     ComboboxGroup,
     ComboboxItem,
     ComboboxLabel,
     ComboboxList,
     ComboboxSeparator,
     ComboboxTrigger,
-    ComboboxValue,
 } from '@/components/ui/combobox';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
-import { SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger } from '@/components/ui/select';
+import { SelectTrigger } from '@/components/patterns/select';
+import { SelectGroup, SelectItem, SelectLabel, SelectSeparator } from '@/components/ui/select';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -59,7 +58,7 @@ export function Trigger({ choice, className, children }: { choice: Choice; class
             aria-describedby={choice.describedBy}
             className={cn(
                 // The input's text size on a phone, where a smaller one would zoom the page on focus.
-                'w-full data-[size=default]:h-control max-md:text-base dark:hover:bg-transparent',
+                'w-full max-md:text-base dark:hover:bg-transparent',
                 controlState(choice),
                 isLocked(choice) && '[&>svg:last-child]:hidden',
                 className,
@@ -77,7 +76,8 @@ export function ClearButton({ className, ...props }: ComponentProps<typeof Butto
         <Button
             type="button"
             variant="ghost"
-            size="icon-xs"
+            iconOnly
+            size="xs"
             aria-label={t('actions.clear')}
             className={cn('absolute end-9 top-1/2 -translate-y-1/2 text-muted-foreground', className)}
             {...props}
@@ -92,21 +92,41 @@ export function isLocked(choice: Pick<Choice, 'disabled' | 'readOnly'>) {
     return choice.disabled || choice.readOnly;
 }
 
+// Selects the chosen label as the list opens and once it closes, so that what the user types replaces it.
+export function useSelectedLabel() {
+    const input = useRef<HTMLInputElement>(null);
+    return {
+        input,
+        onOpenChange: (open: boolean, { reason }: { reason: string }) => {
+            if (open && reason !== 'input-change') input.current?.select();
+        },
+        onOpenChangeComplete: (open: boolean) => {
+            if (!open && document.activeElement === input.current) input.current?.select();
+        },
+    };
+}
+
 // The input of a single combobox, after it its clear button and then its chevron, with `actions` before them. The
 // registry's input fades a disabled control, so the group is composed here to draw the field's own states.
 export function SearchInput({
+    ref,
+    anchor,
     choice,
     placeholder = choice.placeholder,
     actions,
 }: {
+    ref: RefObject<HTMLInputElement | null>;
+    // The box, which the list opens beside, as wide as it.
+    anchor: RefObject<HTMLDivElement | null>;
     choice: Choice;
     placeholder?: string;
     actions?: ReactNode;
 }) {
     const t = useTranslator();
     return (
-        <InputGroup className={cn('h-control', controlState(choice))}>
+        <InputGroup ref={anchor} className={cn('h-control', controlState(choice))}>
             <ComboboxInput
+                ref={ref}
                 id={choice.id}
                 disabled={choice.disabled}
                 onBlur={choice.onBlur}
@@ -143,33 +163,28 @@ export function Chips({
     label,
     placeholder,
     actions,
+    onReorder,
 }: {
     choice: Choice;
     anchor: RefObject<HTMLDivElement | null>;
     label: (key: string) => string;
     placeholder?: string;
     actions?: ReactNode;
+    // In a select whose choices the user orders.
+    onReorder?: (keys: string[]) => void;
 }) {
     const t = useTranslator();
     const locked = isLocked(choice);
     return (
         <ComboboxChips ref={anchor} className={cn(chipsBox, controlState(choice))}>
-            <ComboboxValue>
-                {(chosen: string[]) =>
-                    chosen.map((key) => (
-                        <ComboboxChip
-                            key={key}
-                            value={key}
-                            showRemove={false}
-                            className="bg-secondary"
-                            suppressHydrationWarning={choice.codes}
-                        >
-                            {label(key)}
-                            {!locked && <ChipRemove label={t('forms.fields.select.remove', { label: label(key) })} />}
-                        </ComboboxChip>
-                    ))
-                }
-            </ComboboxValue>
+            <ValueChips
+                nameOf={label}
+                removeLabel={locked ? undefined : (name) => t('forms.fields.select.remove', { label: name })}
+                onReorder={locked ? undefined : onReorder}
+                buttons
+                className="bg-secondary"
+                suppressHydrationWarning={choice.codes}
+            />
             <ComboboxChipsInput
                 id={choice.id}
                 disabled={choice.disabled}
@@ -205,7 +220,7 @@ export function SelectOptions({ choice, isDisabled }: { choice: Choice; isDisabl
                 {group.items.map(item)}
             </Fragment>
         ) : (
-            <SelectGroup key={group.label}>
+            <SelectGroup key={group.label} className="p-0 not-first:mt-1.5">
                 <SelectLabel>{group.label}</SelectLabel>
                 {group.items.map(item)}
             </SelectGroup>
@@ -228,7 +243,7 @@ export function Options({
     choice: Choice;
     options: SelectOption[];
     isDisabled: (key: string) => boolean;
-    anchor?: RefObject<HTMLDivElement | null>;
+    anchor: RefObject<HTMLDivElement | null>;
     failed?: boolean;
     // How many records the server's search finds, when it sends them a page at a time.
     total?: number;
@@ -264,12 +279,13 @@ export function Options({
                       )}
                 {create}
             </ComboboxList>
-            {total !== undefined && total > options.length && (
-                <ComboboxStatus className="border-t border-border px-2 py-1.5 text-xs text-muted-foreground">
+            {failed && options.length > 0 && <ComboboxNote>{messages.failed}</ComboboxNote>}
+            {!failed && total !== undefined && total > options.length && (
+                <ComboboxNote>
                     {(state) =>
                         state.loading ? null : t('forms.fields.select.showing', { count: state.count, total })
                     }
-                </ComboboxStatus>
+                </ComboboxNote>
             )}
         </ComboboxContent>
     );
@@ -301,7 +317,7 @@ export function Affixes({ component, children }: { component: Select; children: 
                     {prefixIcon && <Icon name={prefixIcon} aria-hidden="true" className="size-4" />}
                 </span>
             )}
-            <div className="min-w-0 flex-1">{children}</div>
+            <div className="min-w-0 flex-1 @md:has-[>[data-slot=select]]:max-w-field-select">{children}</div>
             {(suffix || suffixIcon) && (
                 <span className="flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground">
                     {suffixIcon && <Icon name={suffixIcon} aria-hidden="true" className="size-4" />}
@@ -309,48 +325,5 @@ export function Affixes({ component, children }: { component: Select; children: 
                 </span>
             )}
         </div>
-    );
-}
-
-// In the order that the field writes.
-export function Reorder({ choice, value, onChange }: ListProps) {
-    const t = useTranslator();
-    if (isLocked(choice) || value.length < 2) return null;
-    const move = (from: number, to: number) => {
-        const next = [...value];
-        next.splice(to, 0, ...next.splice(from, 1));
-        onChange(next);
-    };
-    return (
-        <ol className="flex flex-col gap-1">
-            {value.map((key, index) => {
-                const label = choice.label(key);
-                return (
-                    <li key={key} className="flex items-center gap-1 rounded-md border border-border ps-3 pe-1 text-sm">
-                        <span className="min-w-0 flex-1 truncate">{label}</span>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={t('forms.fields.select.move_up', { label })}
-                            disabled={index === 0}
-                            onClick={() => move(index, index - 1)}
-                        >
-                            <ArrowUpIcon />
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={t('forms.fields.select.move_down', { label })}
-                            disabled={index === value.length - 1}
-                            onClick={() => move(index, index + 1)}
-                        >
-                            <ArrowDownIcon />
-                        </Button>
-                    </li>
-                );
-            })}
-        </ol>
     );
 }

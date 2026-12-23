@@ -1,0 +1,3 @@
+kind: Changed
+body: Discard and a screen's Delete fill the danger color, as every button that commits a deletion does.
+time: 2026-12-23T03:33:17.000000+07:00

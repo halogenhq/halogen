@@ -99,7 +99,7 @@
                         "boolean": true,
                         "name": "sponsored",
                         "label": "Sponsored",
-                        "required": false
+                        "required": true
                     }
                 ]
             },
@@ -185,7 +185,7 @@
                         },
                         "name": "author_id",
                         "label": "Author",
-                        "required": false,
+                        "required": true,
                         "searchable": true
                     }
                 ]
@@ -271,7 +271,7 @@
                         ],
                         "name": "status",
                         "label": "Status",
-                        "required": false
+                        "required": true
                     },
                     {
                         "component": "Select",

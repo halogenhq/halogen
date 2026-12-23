@@ -28,6 +28,10 @@ func (f *TrashedFilter) Label[T i18n.Words](label T) *TrashedFilter {
 // AlwaysVisible keeps the filter on the list.
 func (f *TrashedFilter) AlwaysVisible() *TrashedFilter { f.alwaysOn = true; return f }
 
+// Promoted shows the filter as a button of its own beside the list's search,
+// as a select filter's Promoted does.
+func (f *TrashedFilter) Promoted() *TrashedFilter { f.promoted = true; return f }
+
 func (f *TrashedFilter) bind(*bind.Probe) (schema.Filter, bind.Filter, error) {
 	trashed := schema.TrashedFilter{FilterBase: f.base(f.name, cmp.Or(f.label, bind.Field{Column: f.name}.Label()))}
 	shown, err := schema.FilterOf(schema.BuiltinFilter{TrashedFilter: &trashed})

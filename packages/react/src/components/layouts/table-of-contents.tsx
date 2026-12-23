@@ -76,12 +76,12 @@ function useSectionInView(ids: string[]) {
     // A slug holds no space.
     const key = ids.join(' ');
     useEffect(() => {
-        const sections = key.split(' ').flatMap((id) => document.getElementById(id) ?? []);
-        if (sections.length === 0) return;
         let frame = 0;
         const update = () => {
             frame = 0;
-            if (followed.current) return;
+            // Again at each scroll, since a section whose code loads after the page joins it late.
+            const sections = key.split(' ').flatMap((id) => document.getElementById(id) ?? []);
+            if (followed.current || sections.length === 0) return;
             const page = document.documentElement;
             const line = (Number.parseFloat(getComputedStyle(page).scrollPaddingTop) || 0) + 1;
             const atFoot = window.scrollY > 0 && window.scrollY + window.innerHeight >= page.scrollHeight - 1;

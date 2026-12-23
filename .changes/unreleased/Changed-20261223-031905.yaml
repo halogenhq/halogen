@@ -1,0 +1,3 @@
+kind: Changed
+body: A danger toast stays until the user closes it, unless it sets a duration, and a repeated one takes the place of the last.
+time: 2026-12-23T03:19:05.615903+07:00

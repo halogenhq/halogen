@@ -413,7 +413,7 @@ async fn the_pending_comments_page_under_their_own_name(app: Application) -> lar
     // Its footer counts the comment past its first page too, and a page that scrolls on has no sum of its own.
     .equals(
         "widget:pending-comments.summaries",
-        json!({ "all": { "created_at": { "count": 11 } } }),
+        json!({ "all": { "body": { "count": 11 } } }),
     );
     let next = page
         .prop("widget:pending-comments.records.next_cursor")
@@ -789,12 +789,9 @@ async fn approving_from_the_dashboard_is_authorized_as_the_row_action_is(app: Ap
     reload(&app, &moderator, "", "widget:pending-comments")
         .await
         .assert_halogen_partial_reload()
+        .equals("widget:pending-comments.resource.table.recordActions.0.name", "approve")
         .equals(
-            "widget:pending-comments.resource.table.recordActions.0.group.0.name",
-            "approve",
-        )
-        .equals(
-            "widget:pending-comments.resource.table.recordActions.0.group.0.optimistic",
+            "widget:pending-comments.resource.table.recordActions.0.optimistic",
             json!({ "status": "approved" }),
         )
         .has(&format!("{state}.version"));

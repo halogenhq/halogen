@@ -166,6 +166,16 @@ impl<U> SubNavigationPage<U> {
         }
     }
 
+    /// Whether it is the record's View page.
+    pub fn is_view(&self) -> bool {
+        matches!(self.kind, SubPage::View)
+    }
+
+    /// Whether it is the record's edit page.
+    pub fn is_edit(&self) -> bool {
+        matches!(self.kind, SubPage::Edit)
+    }
+
     /// The relation manager of a relation page, which joins the resource's managers.
     pub fn relation_manager(&self) -> Option<&RelationManager<U>> {
         match &self.kind {

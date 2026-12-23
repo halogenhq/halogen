@@ -22,9 +22,9 @@ import {
 } from '@halogenhq/core/filters';
 import { gridColumns } from '@halogenhq/core/grid';
 import { ChevronDownIcon, FilterIcon } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Suspense } from '@/components/suspense';
-import { controlSurface, disclosureToggle, outlineDisclosureToggle } from '@/components/fields/control-state';
+import { disclosureToggle, outlineDisclosureToggle } from '@/components/fields/control-state';
 import { GridLayout } from '@/components/fields/grid';
 import type { FilterProps } from '@/components/filters/filter-select';
 import type { FormQueryFilter } from '@/components/filters/form-filter';
@@ -33,7 +33,7 @@ import { SelectFilter } from '@/components/filters/select-filter';
 import { TernaryFilter } from '@/components/filters/ternary-filter';
 import { HostComponent } from '@/components/host-component';
 import { AliasedIcon } from '@/components/icon';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
@@ -82,12 +82,7 @@ export function FiltersPanel(props: FiltersProps) {
     return (
         <Collapsible open={open} onOpenChange={setOpen} className="flex flex-col gap-3">
             <CollapsibleTrigger
-                render={
-                    <Button
-                        variant="outline"
-                        className={cn('h-control self-start', controlSurface, outlineDisclosureToggle)}
-                    />
-                }
+                render={<Button variant="outline" className={cn('self-start', outlineDisclosureToggle)} />}
             >
                 <AliasedIcon alias="tablesFiltersTriggerButton" fallback={FilterIcon} />
                 {open ? t('table.filters.hide') : t('table.filters.show')}
@@ -101,9 +96,10 @@ type FormProps = FiltersProps & {
     // A change waits for Apply, which then runs one list query for every change.
     deferred: boolean;
     onApplied?: () => void;
+    ref?: Ref<HTMLFormElement>;
 };
 
-export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferred, onApplied }: FormProps) {
+export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferred, onApplied, ref }: FormProps) {
     const t = useTranslator();
     const [draft, setDraft] = useState(values);
     const [added, setAdded] = useState<string[]>([]);
@@ -114,6 +110,17 @@ export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferr
     }
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
     useEffect(() => () => clearTimeout(timer.current), []);
+    // What the list filters by, or is about to.
+    const applied = useRef(values);
+    useEffect(() => {
+        applied.current = values;
+    }, [values]);
+    const apply = (next: Record<string, FilterValue>) => {
+        clearTimeout(timer.current);
+        if (changedFilters(applied.current, next) === 0) return;
+        applied.current = next;
+        onApply(next);
+    };
 
     const change = (filter: Filter, value: FilterValue | undefined) => {
         const next = { ...draft };
@@ -122,8 +129,8 @@ export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferr
         setDraft(next);
         if (deferred) return;
         clearTimeout(timer.current);
-        if (isWritten(filter)) timer.current = setTimeout(() => onApply(next), WRITING_DELAY);
-        else onApply(next);
+        if (isWritten(filter)) timer.current = setTimeout(() => apply(next), WRITING_DELAY);
+        else apply(next);
     };
     const shown = shownFilters(table.filters, draft, added);
     const addable = table.filters.filter((filter) => !shown.includes(filter));
@@ -142,12 +149,12 @@ export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferr
 
     return (
         <form
+            ref={ref}
             noValidate
             className="flex flex-col gap-3"
             onSubmit={(event) => {
                 event.preventDefault();
-                clearTimeout(timer.current);
-                onApply(draft);
+                apply(draft);
                 onApplied?.();
             }}
         >
@@ -168,19 +175,24 @@ export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferr
                 })}
             </div>
             {(addable.length > 0 || deferred) && (
-                <div className="flex flex-wrap items-center gap-2">
+                <div
+                    className={cn(
+                        'flex flex-wrap items-center gap-2',
+                        // A sidebar scrolls on its own, with Apply always in reach.
+                        deferred && 'in-[aside]:sticky in-[aside]:bottom-0 in-[aside]:bg-background in-[aside]:py-2',
+                    )}
+                >
                     {addable.length > 0 && (
                         <Suspense fallback={<Skeleton aria-hidden="true" className="h-control-sm w-28" />}>
-                            <AddFilterMenu filters={addable} onAdd={(name) => setAdded([...added, name])} />
+                            <AddFilterMenu
+                                filters={addable}
+                                onAdd={(name) => setAdded([...added, name])}
+                                trigger={<Button type="button" variant="outline" size="sm" />}
+                            />
                         </Suspense>
                     )}
                     {deferred && (
-                        <Button
-                            type="submit"
-                            size="sm"
-                            className={cn('h-control-sm ms-auto', colorClass('primary', 'solid'))}
-                            disabled={changes === 0}
-                        >
+                        <Button type="submit" size="sm" className="ms-auto">
                             {t('table.filters.apply')}
                             {changes > 0 && (
                                 <span className={cn('status-badge', colorClass('gray', 'subtle'))}>
@@ -265,7 +277,7 @@ function FilterControl(props: Omit<FilterProps, 'labelId'>) {
     );
 }
 
-function filterControl(props: FilterProps) {
+function filterControl(props: FilterProps & { labelId: string }) {
     const { filter } = props;
     if (!isBuiltinFilter(filter)) {
         if (!isCustomFilter(filter)) return null;

@@ -10,7 +10,7 @@
                 "prefixIcon": "truck",
                 "name": "status",
                 "label": "Status",
-                "required": false,
+                "required": true,
                 "options": [
                     {
                         "value": "pending",

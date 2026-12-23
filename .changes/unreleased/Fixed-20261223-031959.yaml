@@ -1,0 +1,3 @@
+kind: Fixed
+body: A read-only form writes a time as the lists do, sets a suffix such as "min" apart from its number, and shows one dash for an empty fused group.
+time: 2026-12-23T03:19:59.714181+07:00

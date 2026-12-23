@@ -1,7 +1,7 @@
 import { ChevronDownIcon } from 'lucide-react';
 import { useId, useState, type ComponentProps, type ReactNode } from 'react';
 import { disclosureToggle } from '@/components/fields/control-state';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { cn } from '@/lib/cn';
 
@@ -83,7 +83,8 @@ export function Section({
                         <Button
                             type="button"
                             variant="ghost"
-                            size="icon-sm"
+                            iconOnly
+                            size="sm"
                             className={cn('relative hit-area', disclosureToggle)}
                             aria-labelledby={headingId}
                         />

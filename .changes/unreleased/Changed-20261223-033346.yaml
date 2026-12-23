@@ -1,0 +1,3 @@
+kind: Changed
+body: A text that wraps in a table keeps a readable width, and a link to a related record cuts a long name with its full text in a tooltip.
+time: 2026-12-23T03:33:46+07:00

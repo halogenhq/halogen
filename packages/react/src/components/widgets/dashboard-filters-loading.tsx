@@ -19,8 +19,10 @@ export function applied(values: FormValues): FormValues {
 
 // Each filter's label over its control's place, then the buttons' places, so that the widgets under the row stay where
 // they are as the filters take it.
-export function DashboardFiltersLoading({ filters }: { filters: Form }) {
+export function DashboardFiltersLoading({ filters, values }: { filters: Form; values: FormValues }) {
     const t = useTranslator();
+    const buttons = [t('widgets.filters.apply')];
+    if (Object.keys(applied(values)).length > 0) buttons.push(t('widgets.filters.reset'));
     return (
         <div
             role="status"
@@ -46,7 +48,7 @@ export function DashboardFiltersLoading({ filters }: { filters: Form }) {
                 )}
             </div>
             <div className="flex flex-none gap-2">
-                {[t('widgets.filters.apply'), t('widgets.filters.reset')].map((label) => (
+                {buttons.map((label) => (
                     <Skeleton key={label} className="h-control border border-transparent px-2.5 text-sm font-medium">
                         <span className="invisible">{label}</span>
                     </Skeleton>

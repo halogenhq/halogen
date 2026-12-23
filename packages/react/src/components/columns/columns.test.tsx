@@ -69,7 +69,7 @@ describe('TextColumnCell', () => {
         cleanup();
         expect(text({ placeholder: 'Not set' }, '')).toBe('Not set');
         cleanup();
-        expect(text({}, undefined)).toBe('—');
+        expect(text({}, undefined)).toBe('—Empty');
     });
 
     it('links a phone number, and shows any other text as it is', async () => {

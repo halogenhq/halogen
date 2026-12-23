@@ -454,7 +454,7 @@ The function runs on the server. Return :rust[`None`]:go[nil] to show the placeh
 
 If the value comes from another service, use :rust[`TextEntry::loaded`]:go[`entries.NewLoadedTextEntry`]. The first function returns the key to look up, and the second one loads the values. Here, the carrier knows where the parcel is:
 
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/delivery]{meta='title="src/admin/resources/orders.rs" preview="Order 10263 above a delivery that reads Out for delivery."'}
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/delivery]{meta='title="src/admin/resources/orders.rs" preview="Order 10263 beside a delivery that reads Out for delivery."'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/deliveries.go#infolists/text-entry/delivery]{meta='title="admin/orders.go"'}
 

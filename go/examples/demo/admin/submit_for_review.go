@@ -26,7 +26,7 @@ type SubmitForReview struct{}
 
 // Definition asks the writer to confirm, naming the post.
 func (SubmitForReview) Definition(d *action.Definition[models.Post, struct{}]) *action.Definition[models.Post, struct{}] {
-	return d.Label("Submit for review").
+	return d.Label("Submit for review").PastLabel("Submitted it for review").
 		RequiresConfirmation().
 		ModalDescriptionFunc(func(_ context.Context, post *models.Post) i18n.Label {
 			return i18n.LabelWith("The editors review “:title” before it's published.", "title", post.Title)

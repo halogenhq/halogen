@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { balancedColumns, choiceLayout, fillingSpans, gridColumns, gridItem, tracks } from './grid';
+import { balancedColumns, choiceLayout, fillingSpans, gridColumns, gridItem, statColumns, tracks } from './grid';
+
+describe('statColumns', () => {
+    it('fits three tiles from 42rem and four from 56rem, and leaves none alone where one column fewer fills the rows', () => {
+        expect(statColumns(1)).toEqual({ default: 1, sm: 1, '2xl': 1, '4xl': 1 });
+        expect(statColumns(3)).toEqual({ default: 1, sm: 2, '2xl': 3, '4xl': 3 });
+        expect(statColumns(4)).toEqual({ default: 1, sm: 2, '2xl': 2, '4xl': 4 });
+        expect(statColumns(5)).toEqual({ default: 1, sm: 2, '2xl': 3, '4xl': 3 });
+        expect(statColumns(6)).toEqual({ default: 1, sm: 2, '2xl': 3, '4xl': 4 });
+    });
+});
 
 describe('a responsive grid', () => {
     it('takes each size’s columns from the size below it, from one', () => {

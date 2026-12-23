@@ -214,8 +214,8 @@ export function fittedLabel(this: Pick<Scale, 'ctx' | 'maxWidth'>, label: string
 }
 
 // Lines, areas and bars over the chart's labels. The value axis sits at the inline start, so a right-to-left page draws
-// its first label on the right. Only the bucket still in progress has a dot, hollow, and a bar of it is paler, as its
-// figure isn't final.
+// its first label on the right. The bucket still in progress has a figure that isn't final: its bar is paler, and the
+// line that leads to it dashed, to a hollow dot, over no fill.
 function cartesian(
     { data, groups, rtl, format, partial, look }: ConfigOptions,
     base: ChartOptions,
@@ -253,6 +253,12 @@ function cartesian(
             pointHoverRadius: 4,
             pointHoverBackgroundColor: mark,
             pointHoverBorderWidth: 0,
+            segment: {
+                borderDash: ({ p1DataIndex }) => (partial(p1DataIndex) ? [4, 4] : undefined),
+                ...(area && {
+                    backgroundColor: ({ p1DataIndex }) => (partial(p1DataIndex) ? 'transparent' : undefined),
+                }),
+            },
             ...curves[data.curve ?? 'linear'],
         } as ChartDataset;
     });
@@ -399,7 +405,13 @@ type Row = { color: string; name: string; value: string };
 export function tooltipContent(
     data: ChartData,
     points: Point[],
-    { groups, marks, format, t }: { groups: boolean; marks: string[]; format: ChartFormats; t: Translator },
+    {
+        groups,
+        marks,
+        format,
+        partial,
+        t,
+    }: { groups: boolean; marks: string[]; format: ChartFormats; partial: (row: number) => boolean; t: Translator },
 ): { title?: string; rows: Row[] } {
     const [first] = points;
     if (!first) return { rows: [] };
@@ -427,8 +439,9 @@ export function tooltipContent(
             ],
         };
     }
+    const label = format.longLabel(data.labels[first.dataIndex]);
     return {
-        title: format.longLabel(data.labels[first.dataIndex]),
+        title: partial(first.dataIndex) ? t('widgets.chart.partial', { label }) : label,
         rows: points.map(({ datasetIndex, dataIndex }) => ({
             color: groups ? marks[dataIndex] : marks[datasetIndex],
             name: data.datasets[datasetIndex]?.label ?? '',
@@ -491,7 +504,7 @@ export function ChartDrawing({ canvas, data, groups, marks, format, partial }: P
         };
     }, [canvas, data, groups, marks, rtl, format, partial]);
     if (!tip) return null;
-    return <ChartTooltip tip={tip} {...tooltipContent(data, tip.points, { groups, marks, format, t })} />;
+    return <ChartTooltip tip={tip} {...tooltipContent(data, tip.points, { groups, marks, format, partial, t })} />;
 }
 
 // Away from the pointer by this much, and on its other side where the box has no room.

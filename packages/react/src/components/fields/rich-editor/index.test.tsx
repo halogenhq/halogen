@@ -55,7 +55,7 @@ describe('RichEditorField', () => {
         };
         const readOnly = await look({ ...body, readOnly: true });
         expect(readOnly).toMatchObject({ disabled: null, readOnly: 'true', editable: 'false', toolbar: false });
-        expect(readOnly.frame).toContain('border-dashed');
+        expect(readOnly.frame).toContain('border-border');
         const disabled = await look(body, true);
         expect(disabled).toMatchObject({ disabled: 'true', readOnly: null, editable: 'false', toolbar: false });
         // Its body has the field's surface, as the other disabled controls do, rather than an inset slab.

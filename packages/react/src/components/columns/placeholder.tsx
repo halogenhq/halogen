@@ -6,8 +6,9 @@ export function Placeholder({ text }: { text?: string | null }) {
     const t = useTranslator();
     if (text) return <span className="text-muted-foreground">{text}</span>;
     return (
-        <span className="text-muted-foreground" aria-label={t('values.empty')}>
-            —
+        <span className="text-muted-foreground">
+            <span aria-hidden="true">—</span>
+            <span className="sr-only">{t('values.empty')}</span>
         </span>
     );
 }

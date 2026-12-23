@@ -25,7 +25,7 @@ A dataset has a name and one value for each label. You create it with :rust[`Dat
 
 A chart is what a [widget](index.md) returns from its :rust[`content`]:go[`Content`] method. Most charts don't need their numbers written out like this. Halogen can count your records [over time](#trends) or [by group](#partitions).
 
-Below each drawing, the user may open **Show the data** to read the same figures in a table. This also makes the chart usable with a screen reader.
+Below each drawing, the user may open **Show the data** to read the same figures in a table. A long table scrolls by itself. This also makes the chart usable with a screen reader.
 
 ## Choosing the kind of chart
 
@@ -127,7 +127,7 @@ Then, choose what to calculate. Use :rust[`count`]:go[`Count`] for the number of
 
 ::include[../../go/examples/shop/admin/widgets/revenue_per_week.go#widgets/charts/1]{meta='title="admin/widgets/revenue_per_week.go"'}
 
-The :rust[`trend`]:go[`Trend`] method takes a name and the result, and sets both the labels and the values of the chart. A step without records shows 0. The current step isn't over yet, so the chart draws it lighter or with an open dot, and the table adds "(so far)" to its label.
+The :rust[`trend`]:go[`Trend`] method takes a name and the result, and sets both the labels and the values of the chart. A step without records shows 0. The current step isn't over yet, so the chart draws a lighter bar, or a dashed line to an open dot. The table and the tooltip add "(so far)" to its label.
 
 You may also use the result without a chart. Each item has its value in :rust[`aggregate`]:go[`Aggregate`], and its :rust[`label()`]:go[`Label()`] method returns the date, such as `2026-12-03`. For an hour or a minute, it returns the time in UTC, such as `2026-12-03T10:00:00Z`.
 
@@ -259,7 +259,7 @@ If a chart takes too much of the page, set the most pixels it may use with the :
 
 ::include[../../go/examples/shop/docs/widgets/charts/widgets/charts.go#widgets/charts/10]{meta='title="admin/widgets/charts.go"'}
 
-This only makes a chart smaller. A height above the usual one has no effect.
+This only makes a chart smaller. A chart is 256 pixels high, and 160 above a [list](dashboards.md#resource-widgets). A higher limit has no effect, except on horizontal bars, which take more room when they have many labels.
 
 ### Letting the user hide the chart
 

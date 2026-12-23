@@ -39,7 +39,7 @@ By default, rows are compact. For taller rows, pass :rust[`TableDensity::Comfort
 
 ::include[../../go/examples/shop/docs/tables/layout/admin/products.go#tables/layout/density]{meta='title="admin/products.go"'}
 
-Your team may change the density for themselves in the [column manager](#column-manager).
+Your team may change the density for themselves under **Display**.
 
 ### Coloring a row
 
@@ -75,15 +75,15 @@ By default, the heading sits in the center on one line. You may move it with :ru
 
 ::include[../../go/examples/shop/docs/tables/layout/admin/orders.go#tables/layout/column-group-alignment]{meta='title="admin/orders.go"'}
 
-## Arranging the column manager [#column-manager]
+## Letting users arrange the columns [#column-manager]
 
-Once a column is [toggleable](columns.md), the table has a column manager under **View** and **Columns**. Your team can use it to hide, reorder, pin and resize the columns. The browser remembers each user's choices.
+Your team can show, hide, reorder, pin and resize a table's columns under **Display**, once at least one column is [toggleable](columns.md):
 
-By default, the manager opens as a popover with one list. For a table with many columns, you may open it as a modal using :rust[`column_manager_layout`]:go[`ColumnManagerLayout`]. The :rust[`column_manager_columns`]:go[`ColumnManagerColumns`] method splits it into up to four lists side by side:
-
-::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/4]{meta='title="src/admin/resources/orders.rs" preview="A Columns modal listing Number, Status and Total in two columns."'}
+::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/4]{meta='title="src/admin/resources/orders.rs" preview="A list of orders with a Display button, whose panel lists Number, Status and Total with a checkbox and a pin each."'}
 
 ::include[../../go/examples/shop/docs/tables/layout/admin/orders.go#tables/layout/4]{meta='title="admin/orders.go"'}
+
+The table changes as the user does. The browser remembers each user's choices, and **Reset layout** brings yours back. From ten columns, the panel also has a search.
 
 ## Choosing what a click does
 
@@ -159,7 +159,7 @@ To put parts one above the other, use a stack. You may align its parts using :ru
 
 ::include[../../go/examples/shop/docs/tables/layout/cards/products.go#tables/layout/stack]{meta='title="admin/products.go"'}
 
-A table of cards has no headings to click. If a column is sortable, the user chooses the order under **View**.
+A table of cards has no headings to click. If a column is sortable, the user chooses the order under **Display**.
 
 ### Hiding details in a panel
 
@@ -250,7 +250,6 @@ You may use these methods on a table. The last rows list the parts of a card.
 | Actions | `record_actions_position` | `RecordActionsPosition` | Put the row's actions before or after the columns. |
 | Shared heading | `column_group`, `ColumnGroup` | `ColumnGroup`, `NewColumnGroup` | Put a heading over several columns. |
 | Heading style | `alignment`, `wrap_header` | `Alignment`, `WrapHeader` | Align a group's heading or let it wrap. |
-| Column manager | `column_manager_layout`, `column_manager_columns` | `ColumnManagerLayout`, `ColumnManagerColumns` | Choose a popover or modal with one to four lists. |
 | Row link | `record_url_with`, `without_record_url` | `RecordURLFunc`, `WithoutRecordURL` | Choose where a row leads. |
 | Row click | `record_click` | `RecordClick` | Open, preview, select or expand the record. |
 | Selection | `selectable` | `Selectable` | Show checkboxes for row actions that read the selection. |

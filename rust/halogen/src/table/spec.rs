@@ -15,8 +15,8 @@ use super::search::SearchEngine;
 use super::sort::DefaultLevel;
 use super::tab::TabSpec;
 use super::{
-    Column, ColumnManagerLayout, Constraint, Filter, FilterValue, FiltersForm, FiltersLayout, GroupSpec,
-    RecordActionsPosition, RecordClick, RelationKey, Responsive, SearchMode, SortDirection, Summary, TableDensity,
+    Column, Constraint, Filter, FilterValue, FiltersForm, FiltersLayout, GroupSpec, RecordActionsPosition, RecordClick,
+    RelationKey, Responsive, SearchMode, SortDirection, Summary, TableDensity,
 };
 use crate::broadcast::LiveEvent;
 use crate::entries::{InfolistAccess, InfolistSpec};
@@ -232,8 +232,6 @@ pub struct TableSpec {
     pub(super) lazy_loaded: bool,
     pub(crate) without_saved_views: bool,
     pub(super) density: Option<TableDensity>,
-    pub(super) column_manager_layout: Option<ColumnManagerLayout>,
-    pub(super) column_manager_columns: Option<u8>,
     pub(super) record_actions_position: Option<RecordActionsPosition>,
     pub(super) layout: Vec<ColumnLayout>,
     pub(super) content_grid: Option<Responsive<u8>>,
@@ -302,8 +300,6 @@ impl Default for TableSpec {
             lazy_loaded: false,
             without_saved_views: false,
             density: None,
-            column_manager_layout: None,
-            column_manager_columns: None,
             record_actions_position: None,
             layout: Vec::new(),
             content_grid: None,
@@ -375,8 +371,6 @@ impl Clone for TableSpec {
             lazy_loaded: self.lazy_loaded,
             without_saved_views: self.without_saved_views,
             density: self.density,
-            column_manager_layout: self.column_manager_layout,
-            column_manager_columns: self.column_manager_columns,
             record_actions_position: self.record_actions_position,
             layout: self.layout.clone(),
             content_grid: self.content_grid,

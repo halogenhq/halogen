@@ -116,7 +116,7 @@ func TestTheQueueTheScriptAndTheAgentCountPendingCommentsOnOnePost(t *testing.T)
 
 	filter := "filter%5Bpost%5D=" + strconv.FormatInt(post.ID, 10)
 	tests.As(t, client, models.RoleModerator).Get("/admin/forge/comments?tab=pending&"+filter).
-		AssertOK().ReloadOnly("allSummaries").AssertProp("allSummaries.created_at.count", 2)
+		AssertOK().ReloadOnly("allSummaries").AssertProp("allSummaries.body.count", 2)
 
 	type page struct {
 		Summaries struct {
@@ -130,7 +130,7 @@ func TestTheQueueTheScriptAndTheAgentCountPendingCommentsOnOnePost(t *testing.T)
 			"resource": "comments", "read": "pending", "filters": map[string]any{"post": post.ID}, "summaries": true,
 		}).AssertOK().Structured[page]()
 	for name, list := range map[string]page{"API": api, "list-records": agent} {
-		if got := list.Summaries.All["created_at"]["count"]; got != 2 {
+		if got := list.Summaries.All["body"]["count"]; got != 2 {
 			t.Errorf("%s counted %d pending comments, want 2", name, got)
 		}
 	}

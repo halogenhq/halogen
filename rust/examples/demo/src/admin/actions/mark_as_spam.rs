@@ -16,9 +16,9 @@ impl<R: ModelResource<Model = Comment, User = User>> Action<R> for MarkAsSpam {
     fn definition(definition: ActionDefinition<Comment, ()>) -> ActionDefinition<Comment, ()> {
         definition
             .label("Mark as spam")
+            .past_label("Marked as spam")
             .icon(Icon::ShieldX)
             .color(Color::Warning)
-            .icon_button()
             .tooltip("Hide from the website as spam")
             .authorization_tooltip()
             .visible_with(|comment| comment.status != CommentStatus::Spam)
@@ -51,6 +51,7 @@ impl BulkAction<CommentResource> for MarkSelectedAsSpam {
     fn definition(definition: ActionDefinition<Comment>) -> ActionDefinition<Comment> {
         definition
             .label("Mark as spam")
+            .past_label("Marked as spam")
             .visible_with(|comment| comment.status != CommentStatus::Spam)
             .optimistic(RowPatch::new().set(Comment::status, CommentStatus::Spam))
     }

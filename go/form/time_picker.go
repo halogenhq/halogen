@@ -37,6 +37,7 @@ type TimePicker struct {
 func NewTimePicker[V ~string | ~*string](field *V) *TimePicker {
 	t := &TimePicker{}
 	t.field = newField(t, field)
+	t.needsChoice = needsChoice(reflect.TypeFor[V]())
 
 	return t
 }

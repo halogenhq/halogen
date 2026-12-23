@@ -9,8 +9,8 @@ use halogen::api::ApiAccess;
 use halogen::entries::{Infolist, TextEntry};
 use halogen::form::{Form, MarkdownEditor, MarkdownEditorTool, Select, TextInput};
 use halogen::table::{
-    Count, DateFilter, Group, RecordActionsPosition, RecordClick, SelectColumn, SelectFilter, SortDirection, Tab,
-    Table, TableDensity, TextColumn, TrashedFilter,
+    ContainerSize, Count, DateFilter, Group, RecordActionsPosition, RecordClick, SelectColumn, SelectFilter,
+    SortDirection, Tab, Table, TableDensity, TextColumn, TrashedFilter,
 };
 use halogen::widgets::ListUrl;
 use halogen::{Badge, Color, Icon, ability};
@@ -75,14 +75,17 @@ impl halogen::ResourceHooks for CommentResource {
     fn form(form: Form<Comment>) -> Form<Comment> {
         use MarkdownEditorTool::*;
 
-        form.components((
+        form.columns(2).components((
             Select::relationship(Comment::post_id, Post::title)
                 .label("Post")
                 .searchable()
                 .table_select::<PostResource>()
                 .required(),
-            TextInput::new(Comment::author_name).required().max_length(255),
-            TextInput::new(Comment::author_email).email().required(),
+            TextInput::new(Comment::author_name)
+                .required()
+                .max_length(255)
+                .column_span(1),
+            TextInput::new(Comment::author_email).email().required().column_span(1),
             MarkdownEditor::new(Comment::body)
                 .required()
                 .max_length(10_000)
@@ -94,8 +97,12 @@ impl halogen::ResourceHooks for CommentResource {
                 ])
                 .file_attachments_directory("comments")
                 .max_height("32rem"),
-            Select::new(Comment::status).enum_options().required(),
-            TextInput::new(Comment::ip_address).label("IP address").ip().read_only(),
+            Select::new(Comment::status).enum_options().required().column_span(1),
+            TextInput::new(Comment::ip_address)
+                .label("IP address")
+                .ip()
+                .read_only()
+                .column_span(1),
         ))
     }
 
@@ -124,7 +131,8 @@ impl halogen::ResourceHooks for CommentResource {
                     .markdown()
                     .line_clamp(2)
                     .grow()
-                    .card_description(),
+                    .card_description()
+                    .summarize(Count::new().label("Comments")),
                 // What the comment answers, whose headline, stage and writer open beside it before a moderator approves it.
                 TextColumn::relationship(Comment::post, Post::title)
                     .label("Post")
@@ -141,13 +149,14 @@ impl halogen::ResourceHooks for CommentResource {
                     .disabled_with(|comment: &Comment| comment.deleted_at.is_some())
                     .width("8rem")
                     .card_meta(),
+                // The groups name the day already, so a narrow list leaves the room to the comment.
                 TextColumn::new(Comment::created_at)
                     .label("Received")
                     .since()
                     .date_time_tooltip()
                     .sortable()
-                    .card_meta()
-                    .summarize(Count::new().label("Comments")),
+                    .visible_from(ContainerSize::Xl5)
+                    .card_meta(),
             ))
             .record_actions_position(RecordActionsPosition::BeforeColumns)
             .filters((
@@ -211,23 +220,21 @@ impl halogen::ResourceHooks for CommentResource {
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions
-            .group(ActionGroup::new().button_group().add::<Approve>().add::<MarkAsSpam>())
-            .group(
-                ActionGroup::new()
-                    .add::<EditAction>()
-                    .add::<DeleteAction>()
-                    .add::<RestoreAction>()
-                    .add::<ForceDeleteAction>(),
-            )
+        actions.add::<Approve>().add::<MarkAsSpam>().group(
+            ActionGroup::new()
+                .add::<EditAction>()
+                .add::<DeleteAction>()
+                .add::<RestoreAction>()
+                .add::<ForceDeleteAction>(),
+        )
     }
 
     /// A long comment is judged on its page, with its post and its sender in view, and the next one of the tab is a
     /// key away.
     fn edit_header_actions(actions: Actions<Self>) -> Actions<Self> {
         actions
-            .add_with::<Approve>(|definition| definition.button())
-            .add_with::<MarkAsSpam>(|definition| definition.button())
+            .add::<Approve>()
+            .add::<MarkAsSpam>()
             .add::<ViewAction>()
             .add::<DeleteAction>()
     }

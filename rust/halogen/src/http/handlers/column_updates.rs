@@ -1,5 +1,4 @@
 use laravel::prelude::*;
-use laravel::str::Str;
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
@@ -59,11 +58,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     let toast = match updated {
         Ok(Update::Saved(saved)) => {
             let message = panel.trans("resources.notifications.saved", &[("label", &label)]);
-            let toast = Notification::new(message.upper_first()).status(Status::Success);
-            match saved.title {
-                Some(title) => toast.body(title),
-                None => toast,
-            }
+            Notification::about(message, saved.title)
         }
         // Inertia reads a 409 as a version or location change, so a conflict goes back with a toast,
         // and the list's fresh rows show the record as it is.

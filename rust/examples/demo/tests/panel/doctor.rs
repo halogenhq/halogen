@@ -133,7 +133,7 @@ async fn the_report_lists_each_plugin(app: Application) -> laravel::Result<()> {
             },
         ])
     );
-    assert_eq!(admin["themes"], json!([{ "id": "forge-theme", "contract": 2 }]));
+    assert_eq!(admin["themes"], json!([{ "id": "forge-theme", "contract": 3 }]));
     assert!(
         admin["resources"]
             .as_array()

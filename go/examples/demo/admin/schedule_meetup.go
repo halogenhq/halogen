@@ -31,7 +31,7 @@ type ScheduleMeetup struct {
 
 // Definition asks in two steps: what the night is, then when it runs.
 func (ScheduleMeetup) Definition(d *action.Definition[models.Venue, ScheduleMeetupInput]) *action.Definition[models.Venue, ScheduleMeetupInput] {
-	return d.Label("Schedule a meetup").
+	return d.Label("Schedule a meetup").PastLabel("Scheduled a meetup").
 		Schema(func(in *ScheduleMeetupInput) []form.Component {
 			return []form.Component{form.NewWizard().
 				Step(form.NewStep("Event").Schema(

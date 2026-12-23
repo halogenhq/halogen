@@ -54,7 +54,11 @@ describe('DataTableReorder', () => {
         renderRows();
         const handle = screen.getByRole('button', { name: 'Reorder Events' });
         expect(handle.getAttribute('aria-describedby')).toBe('reorder-keys');
-        expect(screen.getAllByRole('row').map((row) => row.textContent)).toEqual(['News', 'Events', 'Opinion']);
+        expect(screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual([
+            'Reorder News',
+            'Reorder Events',
+            'Reorder Opinion',
+        ]);
         expect(screen.getAllByRole('row')[0].hasAttribute('data-halogen-table-row')).toBe(true);
     });
 

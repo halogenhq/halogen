@@ -1,0 +1,3 @@
+kind: Fixed
+body: The import's and the export's dialogs keep their buttons in view, as their columns scroll between the heading and them.
+time: 2026-12-23T03:26:49.000000+07:00

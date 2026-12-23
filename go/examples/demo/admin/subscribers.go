@@ -91,10 +91,10 @@ func Subscribers() *Resource[models.Subscriber] {
 					Placeholder("reader@example.com").
 					MutateDehydratedStateFunc(strings.ToLower).
 					ColumnSpanFull(),
-				form.NewTextInput(&s.FirstName).Required().MaxLength(100),
-				form.NewTextInput(&s.LastName).MaxLength(100),
-				form.NewSelect(&s.Status).Options(subscriberStatuses...).Required().Default(models.SubscriberStatusPending),
-				form.NewLanguageSelect(&s.Locale).Label("Language").Only("en", "vi").Default("en"),
+				form.NewTextInput(&s.FirstName).Required().MaxLength(100).ColumnSpan(1),
+				form.NewTextInput(&s.LastName).MaxLength(100).ColumnSpan(1),
+				form.NewSelect(&s.Status).Options(subscriberStatuses...).Required().Default(models.SubscriberStatusPending).ColumnSpan(1),
+				form.NewLanguageSelect(&s.Locale).Label("Language").Only("en", "vi").Default("en").ColumnSpan(1),
 				form.NewCheckboxList(&s.Interests).Label("Editions").Options(editions()...).Columns(2).ColumnSpanFull(),
 				form.NewHidden(&s.Source).Default("panel"),
 				form.NewToggle(&in.SendConfirmation).
@@ -286,7 +286,7 @@ type RemindPendingReaders struct{}
 
 // Definition queues the reminder on the mail queue, one at a time.
 func (RemindPendingReaders) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Label("Remind pending readers").
+	return d.Label("Remind pending readers").PastLabel("Reminded pending readers").
 		Icon(schema.IconMailCheck).
 		RequiresConfirmation().
 		ModalDescription("Each reader who hasn't confirmed their address gets the link again.").
@@ -342,7 +342,7 @@ type UnsubscribeSelected struct{}
 // Definition asks the editor to confirm, and offers the readers who still
 // get the newsletter.
 func (UnsubscribeSelected) Definition(d *action.Definition[models.Subscriber, struct{}]) *action.Definition[models.Subscriber, struct{}] {
-	return d.Label("Unsubscribe").
+	return d.Label("Unsubscribe").PastLabel("Unsubscribed").
 		RequiresConfirmation().
 		VisibleFunc(func(s *models.Subscriber) bool { return s.Status != models.SubscriberStatusUnsubscribed }).
 		Queued()

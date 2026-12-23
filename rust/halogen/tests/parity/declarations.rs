@@ -39,12 +39,11 @@ use halogen::schema::{
     SelectPosition,
 };
 use halogen::table::{
-    Average, Board, Calendar, CalendarView, CheckboxColumn, CollapsiblePanel, ColorColumn, ColumnGroup,
-    ColumnManagerLayout, Count, CustomSummary, DateFilter, DateStyle, FiltersGrid, FiltersSection, FontFamily,
-    FontWeight, IconColumn, IconSize, ImageColumn, ProgressColumn, QueryBuilder, QueryFilter, Range,
-    RecordActionsPosition, RecordClick, RelationKey, RelationValue, SelectColumn, SelectConstraint, SelectFilter,
-    SparklineColumn, Split, Stack, Sum, Table, TableDensity, TernaryFilter, TextColumn, TextConstraint,
-    TextInputColumn, TextSize, ToggleColumn, TrashedFilter,
+    Average, Board, Calendar, CalendarView, CheckboxColumn, CollapsiblePanel, ColorColumn, ColumnGroup, Count,
+    CustomSummary, DateFilter, DateStyle, FiltersGrid, FiltersSection, FontFamily, FontWeight, IconColumn, IconSize,
+    ImageColumn, ProgressColumn, QueryBuilder, QueryFilter, Range, RecordActionsPosition, RecordClick, RelationKey,
+    RelationValue, SelectColumn, SelectConstraint, SelectFilter, SparklineColumn, Split, Stack, Sum, Table,
+    TableDensity, TernaryFilter, TextColumn, TextConstraint, TextInputColumn, TextSize, ToggleColumn, TrashedFilter,
 };
 use halogen::testing::dashboard_schema;
 use halogen::widgets::{
@@ -2132,22 +2131,40 @@ fn infolist_section_actions() -> Vec<Built> {
 }
 
 fn infolist_layouts() -> Vec<Built> {
-    vec![Built::infolist(
-        Infolist::<Post>::new()
-            .components((
-                Section::new("Details").schema((TextEntry::new(Post::title),)),
-                Section::new("Activity")
-                    .lazy()
-                    .schema((TextEntry::computed("comments", |_: &Post| 3).label("Comments"),)),
-                halogen::form::Fieldset::new("Money").schema((TextEntry::new(Post::fee).money("USD"),)),
-                Grid::new()
-                    .columns(2)
-                    .schema((TextEntry::new(Post::slug), TextEntry::new(Post::status))),
-                Group::new().schema((TextEntry::new(Post::keywords),)),
-                Tabs::new().tab(Tab::new("Search").schema((TextEntry::new(Post::excerpt),))),
-            ))
-            .to_schema(),
-    )]
+    vec![
+        Built::infolist(
+            Infolist::<Post>::new()
+                .components((
+                    Section::new("Details").schema((TextEntry::new(Post::title),)),
+                    Section::new("Activity")
+                        .lazy()
+                        .schema((TextEntry::computed("comments", |_: &Post| 3).label("Comments"),)),
+                    halogen::form::Fieldset::new("Money").schema((TextEntry::new(Post::fee).money("USD"),)),
+                    Grid::new()
+                        .columns(2)
+                        .schema((TextEntry::new(Post::slug), TextEntry::new(Post::status))),
+                    Group::new().schema((TextEntry::new(Post::keywords),)),
+                    Tabs::new().tab(Tab::new("Search").schema((TextEntry::new(Post::excerpt),))),
+                ))
+                .to_schema(),
+        ),
+        Built::infolist(
+            Infolist::<Post>::new()
+                .components((
+                    Section::new("Publishing").columns(3).schema((
+                        TextEntry::new(Post::slug),
+                        TextEntry::new(Post::status),
+                        TextEntry::new(Post::keywords),
+                    )),
+                    Tabs::new().tab(
+                        Tab::new("Search")
+                            .columns(2)
+                            .schema((TextEntry::new(Post::title), TextEntry::new(Post::excerpt))),
+                    ),
+                ))
+                .to_schema(),
+        ),
+    ]
 }
 
 fn text_column() -> Vec<Built> {
@@ -2528,7 +2545,7 @@ fn filter_forms() -> Vec<Built> {
         Built::table(
             Table::<Post>::new()
                 .columns((TextColumn::new(Post::title),))
-                .filters((status(), TernaryFilter::new(Post::featured)))
+                .filters((status(), TernaryFilter::new(Post::featured).promoted()))
                 .filters_layout(FiltersLayout::Modal)
                 .filters_form_width(Width::ExtraLarge)
                 .filters_form_max_height("24rem")
@@ -2697,12 +2714,7 @@ fn table_layout() -> Vec<Built> {
                 .without_query_persistence()
                 .to_schema(),
         ),
-        Built::table(
-            table()
-                .column_manager_layout(ColumnManagerLayout::Modal)
-                .column_manager_columns(2)
-                .to_schema(),
-        ),
+        Built::table(table().to_schema()),
         Built::table(
             Table::<Post>::new()
                 .columns((TextColumn::new(Post::title),))

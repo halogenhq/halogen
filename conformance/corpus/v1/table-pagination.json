@@ -440,7 +440,10 @@
                 {
                     "role": "checkbox",
                     "name": {
-                        "message": "table.selection.select_row"
+                        "message": "table.selection.select_record",
+                        "replace": {
+                            "title": "Rust in production"
+                        }
                     }
                 }
             ],

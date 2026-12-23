@@ -1,22 +1,75 @@
-import { isBuiltin, isLayout, isRelated, shownComponents } from './components';
-import type { Component, Operation } from './contract.gen';
+import { isBuiltin, isLayout, isRelated, placement, shownComponents } from './components';
+import type { ColumnSpan, Component, Operation, ResponsiveColumnSpan, ResponsiveCount } from './contract.gen';
 
-// `framed` marks a component that draws its own card; the others share one.
-export type PageCard = { framed: boolean; components: Component[] };
+// `framed` marks a component that draws its own card; the others share one. One that `fills` takes the page's width, and
+// the others keep a form's.
+export type PageCard = { framed: boolean; fills: boolean; components: Component[] };
 
 // So that nothing stands loose on the page: each component that draws its own card stands alone, and each run of the
 // components between them shares one. A flex or a group stands alone when every component in it does, as a main column
 // of sections beside an aside, but not a related record's, whose sections are drawn flat.
 export function pageCards(components: Component[], operation: Operation): PageCard[] {
-    const cards: PageCard[] = [];
+    const cards: Omit<PageCard, 'fills'>[] = [];
     for (const component of shownComponents(components, operation)) {
         const framed = isFramed(component, operation);
         const last = cards.at(-1);
         if (last && !framed && !last.framed) last.components.push(component);
         else cards.push({ framed, components: [component] });
     }
-    return cards;
+    const aside =
+        holdsAside(components, operation) || cards.some(({ framed, components }) => framed && spans(components[0]));
+    return cards.map((card) => ({
+        ...card,
+        fills: aside || card.components.every((child) => isWide(child, operation)),
+    }));
 }
+
+// Cards beside each other, or a section's title beside its fields, share the page's width.
+function holdsAside(components: Component[], operation: Operation): boolean {
+    return shownComponents(components, operation).some((component) => {
+        if (!isBuiltin(component) || !isLayout(component) || isRelated(component)) return false;
+        const children = shownComponents(component.children, operation);
+        switch (component.component) {
+            case 'Section':
+                return !!component.aside;
+            case 'Flex':
+            case 'Grid':
+            case 'Group':
+                if (children.length > 1 && children.every((child) => isFramed(child, operation)) && isRow(component))
+                    return true;
+                return holdsAside(children, operation);
+            case 'Tabs':
+            case 'Tab':
+            case 'Wizard':
+            case 'Step':
+                return holdsAside(children, operation);
+            default:
+                return false;
+        }
+    });
+}
+
+function isRow(component: { component: string; columns?: ResponsiveCount }) {
+    return component.component === 'Flex' || Object.values(component.columns ?? {}).some((count) => count > 1);
+}
+
+function spans(component: Component) {
+    const place = isBuiltin(component) ? placement(component) : component;
+    const span = 'columnSpan' in place ? (place.columnSpan as ResponsiveColumnSpan | ColumnSpan | null) : null;
+    return span != null && Object.values(typeof span === 'object' ? span : { span }).some((size) => size !== 'full');
+}
+
+// Lists of items and editors gain from every pixel, where a line of text or a choice doesn't.
+function isWide(component: Component, operation: Operation): boolean {
+    if (!isBuiltin(component)) return false;
+    if (isLayout(component) && !isRelated(component)) {
+        const children = shownComponents(component.children, operation);
+        return children.length > 0 && children.every((child) => isWide(child, operation));
+    }
+    return WIDE.has(component.component);
+}
+
+const WIDE = new Set(['Repeater', 'Builder', 'RichEditor', 'MarkdownEditor', 'CodeEditor']);
 
 function isFramed(component: Component, operation: Operation): boolean {
     if (isBuiltin(component) && component.component === 'AiAccess') return true;

@@ -11,10 +11,10 @@
                 "props": {
                     "query": { "tab": "pending", "group": { "name": "created_at", "descending": true }, "$etc": true },
                     "groups": [
-                        { "key": "$any", "title": "$any", "start": 0, "count": 3, "summaries": { "created_at": { "count": 3 } } },
-                        { "key": "$any", "title": "$any", "start": 3, "count": 2, "summaries": { "created_at": { "count": 2 } } },
-                        { "key": "$any", "title": "$any", "start": 5, "count": 3, "summaries": { "created_at": { "count": 3 } } },
-                        { "key": "$any", "title": "$any", "start": 8, "count": 2, "summaries": { "created_at": { "count": 2 } } }
+                        { "key": "$any", "title": "$any", "start": 0, "count": 3, "summaries": { "body": { "count": 3 } } },
+                        { "key": "$any", "title": "$any", "start": 3, "count": 2, "summaries": { "body": { "count": 2 } } },
+                        { "key": "$any", "title": "$any", "start": 5, "count": 3, "summaries": { "body": { "count": 3 } } },
+                        { "key": "$any", "title": "$any", "start": 8, "count": 2, "summaries": { "body": { "count": 2 } } }
                     ],
                     "pageSummaries": null,
                     "$etc": true
@@ -31,7 +31,7 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Index",
-                "props": { "allSummaries": { "created_at": { "count": 40 } } }
+                "props": { "allSummaries": { "body": { "count": 40 } } }
             }
         }
     ]

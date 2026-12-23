@@ -1,0 +1,27 @@
+/*
+ * One card for a form that shares its page with other forms, such as a profile's: its sections (`section-card`) join
+ * into the card with a hairline between them, and its `data-slot="form-card-footer"` holds the form's own buttons.
+ */
+
+@utility form-card {
+    @apply flex min-w-0 flex-col rounded-xl border border-border bg-card text-card-foreground;
+    box-shadow: var(--elevation-xs);
+
+    & .section-card {
+        @apply rounded-none border-0 bg-transparent;
+        box-shadow: none;
+    }
+
+    & [data-halogen-form] {
+        row-gap: 0;
+
+        & > :not([hidden]) ~ * {
+            @apply border-t;
+        }
+    }
+
+    & > [data-slot='form-card-footer'] {
+        @apply flex flex-wrap items-center gap-2 border-t;
+        padding: --spacing(4) var(--section-padding);
+    }
+}

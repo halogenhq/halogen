@@ -75,6 +75,10 @@ pub struct FilterBase {
     /// "Add filter" menu once another filter is always on.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub always_on: bool,
+    /// Whether the list shows the filter as a button of its own beside its search, which applies as
+    /// it changes. A table has at most three.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub promoted: bool,
 }
 
 /// A filter of yes, no or either, `filter[name]=1` or `0`, on a column's value, on whether a column
@@ -421,6 +425,7 @@ mod tests {
             name: name.into(),
             label: label.into(),
             always_on: false,
+            promoted: false,
         }
     }
 
@@ -463,6 +468,7 @@ mod tests {
         let status = round_trip(BuiltinFilter::SelectFilter(SelectFilter {
             filter: FilterBase {
                 always_on: true,
+                promoted: true,
                 ..base("status", "Status")
             },
             options: Some(Map::from_iter([("draft".to_owned(), json!("Draft"))])),
@@ -477,6 +483,7 @@ mod tests {
                 "name": "status",
                 "label": "Status",
                 "alwaysOn": true,
+                "promoted": true,
                 "options": { "draft": "Draft" },
                 "multiple": true,
                 "default": ["draft"],

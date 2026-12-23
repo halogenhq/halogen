@@ -1,4 +1,4 @@
-import { isBlankText, trim, colorClass, type DiscussionUser } from '@halogenhq/core';
+import { isBlankText, trim, type DiscussionUser } from '@halogenhq/core';
 import { mentionedKeys, searchMentionUsers } from '@halogenhq/core/discussions';
 import { matchesShortcut } from '@ui-sdk/core/shortcuts';
 import {
@@ -9,7 +9,7 @@ import {
 } from '@ui-sdk/react/trigger-menu';
 import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { MentionList } from '@/components/patterns/mention-list';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useTranslator } from '@/lib/i18n';
 import { fieldSurface } from '@/components/fields/control-state';
@@ -113,12 +113,7 @@ export function DiscussionComposer({
                         {t('discussions.composer.cancel')}
                     </Button>
                 )}
-                <Button
-                    type="submit"
-                    size="sm"
-                    className={cn('h-control-sm', colorClass('primary', 'solid'))}
-                    disabled={sending || isBlankText(value)}
-                >
+                <Button type="submit" size="sm" disabled={sending || isBlankText(value)}>
                     {submitLabel}
                 </Button>
             </div>

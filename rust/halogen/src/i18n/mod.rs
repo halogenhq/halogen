@@ -732,7 +732,10 @@ pub(crate) mod tests {
             "Готово.",
             "the panel's own come first"
         );
-        assert_eq!(translator.message("ru", "resources.deleted"), "Удалено.");
+        assert_eq!(
+            translator.message("ru", "resources.notifications.deleted"),
+            "Удалено: :label"
+        );
     }
 
     #[laravel::test(app = localized)]

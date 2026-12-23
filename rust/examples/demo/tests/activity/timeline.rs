@@ -149,7 +149,7 @@ async fn the_timeline_shows_the_writers_edit_and_the_editors_publish(app: Applic
     let published = timeline_entry(&timeline, "publish");
     assert_eq!(
         (&published["kind"], &published["label"]),
-        (&json!("action"), &json!("Publish"))
+        (&json!("action"), &json!("Published"))
     );
     assert_eq!(published["actor"]["id"], json!(editor.id));
     // The reindex that the save started is the job's own entry, under its own name.

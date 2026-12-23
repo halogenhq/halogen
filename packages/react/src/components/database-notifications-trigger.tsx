@@ -8,12 +8,14 @@ import { BellIcon } from 'lucide-react';
 import { announce } from '@ui-sdk/core';
 import { memo, useEffect, useState } from 'react';
 import { AliasedIcon } from '@/components/icon';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { SheetContent } from '@/components/patterns/sheet';
+import { NameTip } from '@/components/patterns/tip';
 import { Suspense } from '@/components/suspense';
 import { Sheet, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { usePolling } from '@/hooks/use-polling';
+import { body } from '@/lib/body';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { usePanel } from '@/lib/panel-context';
@@ -65,9 +67,13 @@ const Bell = memo(function Bell({
                     </SidebarMenuItem>
                 </SidebarMenu>
             ) : (
-                <SheetTrigger
+                <NameTip
+                    name={label}
+                    container={body}
                     render={
-                        <Button variant="ghost" size="icon-sm" className="relative" aria-label={label} {...starts} />
+                        <SheetTrigger
+                            render={<Button variant="ghost" iconOnly size="sm" className="relative" {...starts} />}
+                        />
                     }
                 >
                     {icon}
@@ -79,7 +85,7 @@ const Bell = memo(function Bell({
                             {shown}
                         </span>
                     )}
-                </SheetTrigger>
+                </NameTip>
             )}
             {/* The whole width of a phone, where the drawer is the page, and the registry's small sheet from `sm`. */}
             <SheetContent className="gap-0 data-[side=right]:w-full">

@@ -85,7 +85,7 @@ describe('the login page', () => {
         await waitFor(() => expect(get).toHaveBeenCalledWith(expect.objectContaining({ mediation: 'conditional' })));
         const autofill = get.mock.calls[0][0].signal;
 
-        fireEvent.click(screen.getByRole('button', { name: 'Sign in with a passkey' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Log in with a passkey' }));
         await waitFor(() => expect(post).toHaveBeenCalled());
         expect(autofill.aborted).toBe(true);
         expect(get).toHaveBeenLastCalledWith(expect.objectContaining({ mediation: undefined }));
@@ -100,7 +100,7 @@ describe('the login page', () => {
         const page = { props: { panel: { path: '/admin', locale: 'en', catalogUrl: english, loginField: 'email' } } };
         vi.mocked(usePage).mockReturnValue(page as unknown as ReturnType<typeof usePage>);
         render(<Login {...props} passkeyLoginUrl="/admin/login/passkey" />);
-        expect(screen.queryByRole('button', { name: 'Sign in with a passkey' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Log in with a passkey' })).toBeNull();
         expect(screen.getByLabelText<HTMLInputElement>(/^Email address/).autocomplete).toBe('');
     });
 });

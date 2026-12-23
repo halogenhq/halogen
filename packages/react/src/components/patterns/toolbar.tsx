@@ -1,7 +1,6 @@
 import { EllipsisIcon } from 'lucide-react';
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -18,10 +17,11 @@ export interface ToolbarItem {
     menuItem: ReactNode;
 }
 
-// `reserve` keeps room for the "More" button once some control doesn't fit.
+// `reserve` keeps room for the "More" button once some control doesn't fit. `available` is a whole number of pixels,
+// which a row as wide as its controls can round below them.
 export function fittingCount(widths: number[], available: number, gap: number, reserve: number): number {
     const total = widths.reduce((sum, width) => sum + width, 0) + gap * Math.max(0, widths.length - 1);
-    if (total <= available) return widths.length;
+    if (total < available + 1) return widths.length;
     // A permanent menu has already taken its gap out of the available width.
     let used = reserve || -gap;
     let count = 0;
@@ -44,14 +44,17 @@ type Props = {
     moreRef?: Ref<HTMLButtonElement>;
     // The "More" button's height, the small one where the row's controls are small, as in the selection bar.
     size?: 'sm' | 'md';
+    // Keeps every item in the "More" menu, whatever the row's room.
+    isFolded?: boolean;
     className?: string;
 };
 
 // A control out of the row stays in it, hidden and inert, so that it is measured again when room comes back.
-export function Toolbar({ items, primary, menuEnd, label, moreRef, size = 'md', className }: Props) {
+export function Toolbar({ items, primary, menuEnd, label, moreRef, size = 'md', isFolded = false, className }: Props) {
     const t = useTranslator();
     const row = useRef<HTMLDivElement>(null);
-    const [shown, setShown] = useState(items.length);
+    const [fitting, setFitting] = useState(items.length);
+    const shown = isFolded ? 0 : fitting;
     const alwaysMore = !!menuEnd;
     const hasPrimary = !!primary;
     // Callers build the items as they render. Another set of controls is measured at once, and the observer sees a
@@ -69,7 +72,7 @@ export function Toolbar({ items, primary, menuEnd, label, moreRef, size = 'md', 
             const widths = controls.map((control) => control.getBoundingClientRect().width);
             const more = width('[data-toolbar-more]');
             const fixed = (hasPrimary ? width('[data-toolbar-primary]') + gap : 0) + (alwaysMore ? more + gap : 0);
-            setShown(fittingCount(widths, element.clientWidth - fixed, gap, alwaysMore ? 0 : more));
+            setFitting(fittingCount(widths, element.clientWidth - fixed, gap, alwaysMore ? 0 : more));
         };
         const observer = new ResizeObserver(measure);
         observer.observe(element);
@@ -99,17 +102,9 @@ export function Toolbar({ items, primary, menuEnd, label, moreRef, size = 'md', 
                         ref={moreRef}
                         render={
                             size === 'sm' ? (
-                                <Button
-                                    variant="outline"
-                                    size="icon-sm"
-                                    className={cn('relative hit-area size-control-sm', controlSurface)}
-                                />
+                                <Button variant="outline" iconOnly size="sm" className="relative hit-area" />
                             ) : (
-                                <Button
-                                    variant="outline"
-                                    size="icon"
-                                    className={cn('relative hit-area size-control', controlSurface)}
-                                />
+                                <Button variant="outline" iconOnly className="relative hit-area" />
                             )
                         }
                         aria-label={t('actions.more')}
