@@ -30,6 +30,7 @@ use App\Models\User;
 use Halogen\Ai\OAuthServer;
 use Halogen\Api\Api;
 use Halogen\AssetModule;
+use Halogen\Discussions\DiscussionReason;
 use Halogen\EnvironmentIndicator;
 use Halogen\Form\FormDefaults;
 use Halogen\Mcp\Mcp;
@@ -105,6 +106,10 @@ final class AdminPanelProvider extends PanelProvider
             ->mcp(Mcp::make()->action(PurgeCache::class))
             ->databaseNotifications()
             ->broadcasting()
+            ->discussions('name', 'email')
+            // A writer away from the panel hears that the desk asks for them. A reply waits under the bell.
+            ->discussionMail(DiscussionReason::Mention)
+            ->collaborationDrafts()
             // The mailing service picks up a workbook of readers' addresses the day it's exported.
             ->exportsRetention(2)
             // Each role works at one or two desks, and few open Administration.

@@ -13,6 +13,8 @@ use Halogen\Ai\AccountAccess;
 use Halogen\Ai\TokenOffer;
 use Halogen\CustomPage;
 use Halogen\Dashboard;
+use Halogen\Discussions\DiscussionAccess;
+use Halogen\Discussions\DiscussionProp;
 use Halogen\Events\PageSaved;
 use Halogen\Files\FileSaves;
 use Halogen\Files\RecordFiles;
@@ -93,7 +95,7 @@ final readonly class PageController
         $this->resource = $found instanceof PageResource ? $found : throw new LogicException("{$resource} is no page.");
     }
 
-    public function show(RecordForm $form, PageForm $data, RecordEntries $entries, RecordFiles $files, AccountDeletion $deletion, PanelDefinition $panel, Container $container): Response
+    public function show(RecordForm $form, PageForm $data, RecordEntries $entries, RecordFiles $files, AccountDeletion $deletion, PanelDefinition $panel, DiscussionAccess $discussions, DiscussionProp $discussion, Container $container): Response
     {
         $page = $this->resource->page;
         if (! $page instanceof Page) {
@@ -143,6 +145,7 @@ final readonly class PageController
             'headerWidgets' => [],
             'footerWidgets' => [],
             'entryUrls' => $states->urls,
+            ...$discussion->of($discussions->ofPage($this->resource)),
             ...$files->ofForm($this->resource, NoRecord::holding($held ?? []), $fields, $values),
             ...$header,
             ...$above,

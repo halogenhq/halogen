@@ -15,6 +15,8 @@ use Halogen\Ai\ProgramSettings;
 use Halogen\Api\Api;
 use Halogen\Appearance\Look;
 use Halogen\Appearance\PageUrl;
+use Halogen\Discussions\DiscussionReason;
+use Halogen\Discussions\DiscussionSettings;
 use Halogen\Form\FormDefaults;
 use Halogen\I18n\Catalogs;
 use Halogen\I18n\Timezone;
@@ -140,6 +142,15 @@ final class Panel
     private bool $hasTokens = false;
 
     private int $maxTokenLifetime = ProgramSettings::LONGEST_LIFETIME;
+
+    private bool $keepsDrafts = false;
+
+    private int $draftRetention = 30;
+
+    private ?DiscussionSettings $discussions = null;
+
+    /** @var list<DiscussionReason> */
+    private array $discussionMail = [];
 
     private function __construct(private readonly string $id)
     {
@@ -891,7 +902,7 @@ final class Panel
 
     /**
      * Lets users make personal access tokens, which scripts of theirs sign in with. They act as the user, under the
-     * policies, and do no more than their scopes say. Migrate their table with the `halogen-ai-migrations` tag.
+     * policies, and do no more than their scopes say. Their table is `php artisan halogen:install --ai`'s.
      */
     public function accessTokens(): self
     {
@@ -931,7 +942,7 @@ final class Panel
 
     /**
      * Lets apps such as Claude connect with OAuth 2.1 instead of a token that the user copies. The user chooses on a page
-     * of the panel what the app may do as them. Migrate its tables with the `halogen-ai-migrations` tag.
+     * of the panel what the app may do as them. Its tables are `php artisan halogen:install --ai`'s.
      */
     public function oauth(OAuthServer $server): self
     {
@@ -944,6 +955,47 @@ final class Panel
     public function withoutUi(): self
     {
         $this->hasUi = false;
+
+        return $this;
+    }
+
+    /**
+     * Keeps the documents of the forms' `collaborative()` editors in the table of `php artisan halogen:install --collaboration`,
+     * as drafts that reach a record only when somebody saves it.
+     */
+    public function collaborationDrafts(): self
+    {
+        $this->keepsDrafts = true;
+
+        return $this;
+    }
+
+    /** How long a draft stays that nobody edits. `halogen:prune` deletes it after 30 days, unless set. */
+    public function collaborationDraftRetention(int $days): self
+    {
+        $this->draftRetention = $days > 0 ? $days : throw new InvalidArgumentException('A draft stays for at least one day.');
+
+        return $this;
+    }
+
+    /**
+     * Keeps the discussions of the resources and pages whose `hasDiscussions()` is true, in the table of
+     * `php artisan halogen:install --discussions`. A message tells the users that it mentions, and a reply those of its
+     * thread, under the bell of `databaseNotifications()`.
+     *
+     * @param  string  ...$search  The columns of the user that a mention is searched in. `name`, unless set.
+     */
+    public function discussions(string ...$search): self
+    {
+        $this->discussions = new DiscussionSettings($search === [] ? ['name'] : array_values($search));
+
+        return $this;
+    }
+
+    /** Emails those whom a message tells for one of the reasons too, once the queue delivered it. */
+    public function discussionMail(DiscussionReason ...$reasons): self
+    {
+        $this->discussionMail = array_values($reasons);
 
         return $this;
     }
@@ -990,6 +1042,9 @@ final class Panel
             look: $this->look,
             isBroadcasting: $this->isBroadcasting,
             programs: $programs,
+            collaborationDrafts: $this->keepsDrafts ? $this->draftRetention : null,
+            discussions: $this->discussions,
+            discussionMail: $this->discussionMail,
         );
     }
 

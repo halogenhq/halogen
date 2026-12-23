@@ -51,6 +51,26 @@ it('writes a bell, and the migration of its table once', function () {
         ->and(File::glob(database_path('migrations/*_create_notifications_table.php')))->toHaveCount(1);
 });
 
+it('publishes the tables of the discussions and the drafts', function () {
+    ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class, '--discussions' => true, '--collaboration' => true])
+        ->expectsOutputToContain("The migrations for --discussions published.")
+        ->expectsOutputToContain("The migrations for --collaboration published.")
+        ->assertSuccessful();
+
+    expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toContain("->databaseNotifications()\n            ->discussions()\n            ->collaborationDrafts()\n            ->resources([")
+        ->and(File::glob(database_path('migrations/*_create_halogen_discussion_messages_table.php')))->toHaveCount(1)
+        ->and(File::glob(database_path('migrations/*_create_halogen_collaboration_drafts_table.php')))->toHaveCount(1)
+        ->and(File::glob(database_path('migrations/*_create_halogen_import_rows_table.php')))->toBe([]);
+});
+
+it('publishes the tables of the access tokens and of OAuth', function () {
+    ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class, '--ai' => true])->expectsOutputToContain('The migrations for --ai published.')->assertSuccessful();
+
+    expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toContain("->accessFor('open-admin')\n            ->accessTokens()\n            ->resources([")
+        ->and(File::glob(database_path('migrations/*_create_halogen_access_tokens_table.php')))->toHaveCount(1)
+        ->and(File::glob(database_path('migrations/*_create_halogen_oauth_tables.php')))->toHaveCount(1);
+});
+
 it('keeps the files that exist', function () {
     File::ensureDirectoryExists(app_path('Providers'));
     File::put(app_path('Providers/AdminPanelProvider.php'), 'mine');

@@ -175,6 +175,12 @@ abstract class Resource
         return false;
     }
 
+    /** Whether each record has a discussion on its View and edit pages, which the panel's `discussions()` keeps. */
+    public function hasDiscussions(): bool
+    {
+        return false;
+    }
+
     /** Whether the panel creates records here. A second resource of a model may leave it to the first. */
     public function hasCreatePage(): bool
     {

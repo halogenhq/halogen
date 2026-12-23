@@ -284,7 +284,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.35 | **Global search, the activity log, MFA and extension points (P12, P53, P15, P18 T18.4–T18.5).** | `php/src/{GlobalSearch,ActivityLog,Accounts}/**` | todo |
 | T78.36 | **PH8's pages.** | `docs/**`'s PHP text | todo |
 | T78.37 | **Accounts (P51),** with Socialite. | `php/src/Accounts/**` | todo |
-| T78.38 | **Discussions and collaborative text (P60, P61).** See the notes below. | `php/src/{Discussions,Collaboration}/**` | todo |
+| T78.38 | **Discussions and collaborative text (P60, P61).** See the notes below. | `php/src/{Discussions,Collaboration}/**` | done |
 | T78.39 | **Record stores, panels and tenancy, locales (P62, P16, P35 T35.6–T35.8).** | `php/src/{Tenancy,I18n}/**` | todo |
 | T78.40 | **PH9's pages.** | `docs/**`'s PHP text | todo |
 | T78.41 | **The plugin platform (P65).** See the notes below. | `php/src/Plugin*`, `stubs/plugin`, the template's `php/` half | todo |
@@ -687,8 +687,16 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Imports** run as job batches, where Rust and Go run workflows. Laravel PHP has none. A failed import keeps its files, and a new batch goes on after the rows that have their receipts, from its notification or the queued runs' widget: `queue:retry-batch` would run the jobs of a cancelled batch, which write nothing. A user has one import into a list at a time. Where a case shows a workflow's run, the PHP entry says why.
 
 **T78.38 notes**
-- **Collaborative text** needs Yjs on the server: Rust's sync merges updates, computes a diff and reads a draft's XML. PHP has no mature Yjs: `ssddanbrown/yphp`, bindings to yrs over FFI, has 26 downloads.
-- **The task chooses on evidence,** with the HTTP cases of P61 as the test, among a maintained PHP binding, a PHP implementation of the parts the server reads, and storing updates as they come for the browser to merge. It records the choice in P61's spec.
+- **Yjs is Halogen's own,** in `src/Collaboration/Yjs`: it merges updates, writes a difference, reads a state vector and rewrites an image's attributes. P61's spec has the evidence.
+- **Setters:** `discussions('name', 'email')`, `discussionMail()`, `collaborationDrafts()` and `collaborationDraftRetention()` on the panel, `hasDiscussions()` on a resource and a page, `moderateDiscussionAbility()` on a page, and `RichEditor::collaborative()`. The policy answers `discuss` and `moderateDiscussion`. The tables have fixed names, where Rust and Go name a model or a table.
+- **`DiscussionAccess`** finds what a message is about in the resource's own query, under the tenant, and asks the policy. A write asks again on the locked record, in its transaction. A record in the trash has no discussion.
+- **A mention** is asked as the colleague, whose roles answer. The jobs of the bell and of the email ask again when they run.
+- **`DocumentAccess`** admits whoever the Edit page would let write the field: the record's policy and lock, the field's abilities and its conditions on the saved values.
+- **A save never reads a draft.** It validates what the form sends. Once it commits, the draft's upload tokens become the stored paths.
+- **The router keeps a controller for its route,** so a controller of records reads the record from the request.
+- **In The Forge:** the threads of posts and issues, and an article that two people write.
+- **Docs:** the page on collaboration, `collaborative()`, the policy's two abilities, and the tests of comments and drafts.
+- **Left for their tasks:** the doctor's checks of the two tables and the mailer (T78.27), and the reference pages' rows (T78.44).
 
 **T78.41 notes**
 - **The plugin template** gains `php/` and its root `composer.json` (Plugins in PHP, above). `make:halogen-plugin` and `make:halogen-theme` write the PHP half.
@@ -748,7 +756,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Opis' gaps** in draft 2020-12, caught by the comparison with Ajv.
 - **Three languages to keep green.** Every Rust or Go change that touches shared data carries its PHP change or its PHP entry, which costs every lane from PH0 on.
 - **Laravel 14** may ship in the middle of the phase. The wave that is running finishes on 13, and the next Halogen minor moves.
-- **No durable workflows and no mature Yjs** in PHP (T78.34, T78.38).
+- **No durable workflows** in PHP (T78.34).
 - **Octane** keeps a worker's state between requests. The full round's Octane leg is the check.
 - **Named arguments** make a parameter's rename a break, which the API review before the release covers.
 - **Filament Neo** builds an Inertia panel for Laravel PHP, unreleased, with PHP leading. Halogen's PHP names follow Filament 6.x (D10), so the overlap stays in names, not code.

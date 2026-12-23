@@ -263,25 +263,64 @@ If your lists [update themselves](../panels/realtime.md), check the message abou
 
 The page about [collaboration](../panels/collaboration.md#testing) has a test of a comment. Here are the helpers for the rest.
 
-Write a comment with :rust[`MessageInput::new`]:go[`NewMessageInput`]. To answer another comment, add :rust[`reply_to`]:go[`ReplyTo`] with its ID. To name a colleague, add :rust[`mention`]:go[`Mention`]. For somebody who may not be named, send their key with :rust[`mention_key`]:go[`MentionKey`].
+:::rust
+Write a comment with `MessageInput::new`. To answer another comment, add `reply_to` with its ID. To name a colleague, add `mention`. For somebody who may not be named, send their key with `mention_key`.
 
 Then send it, or read what others wrote:
 
-- For a record, use :rust[`post_message` and `discussion`]:go[`PostMessage` and `Discussion`].
-- For a page, use :rust[`post_page_message` and `page_discussion`]:go[`PostPageMessage` and `PageDiscussion`].
-- For the list of people a comment may name, use :rust[`mention_candidates`]:go[`MentionCandidates`].
+- For a record, use `post_message` and `discussion`.
+- For a page, use `post_page_message` and `page_discussion`.
+- For the list of people a comment may name, use `mention_candidates`.
 
-:go[Read the answers with `ReadDiscussionPosted`, `ReadDiscussionThread` and `ReadMentionCandidates`. ]The answer to a comment lists in `unnotified` the people who can't be told.
+The answer to a comment lists in `unnotified` the people who can't be told.
 
 After that, check who hears of it:
 
-- Behind the bell, use :rust[`assert_discussion_notified`]:go[`AssertDiscussionNotified`]. To check the text too, use :rust[`assert_discussion_notified_where`]:go[`AssertDiscussionNotifiedWhere`].
-- By email, use :rust[`assert_discussion_mailed`]:go[`AssertDiscussionMailed`].
-- On the open page, use :rust[`assert_discussion_broadcast`]:go[`AssertDiscussionBroadcast`].
+- Behind the bell, use `assert_discussion_notified`. To check the text too, use `assert_discussion_notified_where`.
+- By email, use `assert_discussion_mailed`.
+- On the open page, use `assert_discussion_broadcast`.
 
-To check that a user received neither a notification nor an email, use :rust[`assert_not_notified` and `assert_discussion_not_mailed`]:go[`AssertDiscussionNotNotified` and `AssertDiscussionNotMailed`]. To deliver the captured notification for real, call :rust[`deliver_discussion_notification`]:go[`DeliverDiscussionNotification`].
+To check that a user received neither a notification nor an email, use `assert_not_notified` and `assert_discussion_not_mailed`. To deliver the captured notification for real, call `deliver_discussion_notification`.
 
-For a field that several people write in, start its draft with :rust[`start_draft`]:go[`StartDraft`]. Read the draft with :rust[`collaboration_draft`]:go[`CollaborationDraft` and `ReadDraft`]. Send an edit with :rust[`sync_draft`]:go[`SyncDraft`], and check that it reached the others with :rust[`assert_draft_synced`]:go[`AssertDraftSynced`]. If it must not, use :rust[`assert_draft_not_synced`]:go[`AssertDraftNotSynced`]. After a save, the draft must point to the images that were kept. The :rust[`assert_attachments_settled`]:go[`AssertAttachmentsSettled`] method checks that this update reached the others. It doesn't look at the files, so also check that each image is on its disk.
+For a field that several people write in, start its draft with `start_draft`. Read the draft with `collaboration_draft`. Send an edit with `sync_draft`, and check that it reached the others with `assert_draft_synced`. If it must not, use `assert_draft_not_synced`. After a save, the draft must point to the images that were kept. The `assert_attachments_settled` method checks that this update reached the others. It doesn't look at the files, so also check that each image is on its disk.
+:::
+
+:::go
+Write a comment with `NewMessageInput`. To answer another comment, add `ReplyTo` with its ID. To name a colleague, add `Mention`. For somebody who may not be named, send their key with `MentionKey`.
+
+Then send it, or read what others wrote:
+
+- For a record, use `PostMessage` and `Discussion`.
+- For a page, use `PostPageMessage` and `PageDiscussion`.
+- For the list of people a comment may name, use `MentionCandidates`.
+
+Read the answers with `ReadDiscussionPosted`, `ReadDiscussionThread` and `ReadMentionCandidates`. The answer to a comment lists in `unnotified` the people who can't be told.
+
+After that, check who hears of it:
+
+- Behind the bell, use `AssertDiscussionNotified`. To check the text too, use `AssertDiscussionNotifiedWhere`.
+- By email, use `AssertDiscussionMailed`.
+- On the open page, use `AssertDiscussionBroadcast`.
+
+To check that a user received neither a notification nor an email, use `AssertDiscussionNotNotified` and `AssertDiscussionNotMailed`. To deliver the captured notification for real, call `DeliverDiscussionNotification`.
+
+For a field that several people write in, start its draft with `StartDraft`. Read the draft with `CollaborationDraft` and `ReadDraft`. Send an edit with `SyncDraft`, and check that it reached the others with `AssertDraftSynced`. If it must not, use `AssertDraftNotSynced`. After a save, the draft must point to the images that were kept. The `AssertAttachmentsSettled` method checks that this update reached the others. It doesn't look at the files, so also check that each image is on its disk.
+:::
+
+:::php
+Everything here is a method of the resource's helper, as in `$this->panel()->resource(OrderResource::class)`:
+
+- Send a comment with `postMessage`. It takes the record and the text. Name colleagues in `mentions`, and answer another comment with its ID in `replyTo`.
+- Read what others wrote with `discussion`.
+- Read the shared draft of a field with `draft`.
+- Send an edit of it with `syncDraft`, which takes the bytes of a [Yjs](https://yjs.dev) update. Add `isInitial: true` to start the draft.
+
+Each returns the response, so check it with `assertCreated`, `assertForbidden` or `assertJsonPath`. The answer to a comment lists in `unnotified` the people who can't be told.
+
+For the discussion of a page, send the request to the page's address, followed by `/discussion`.
+
+Fake the bus to check who hears of a comment. Use `assertDiscussionDelivered` with the user and the `DiscussionReason`, or `assertDiscussionNotDelivered` with the user. Without the fake, the message is behind their bell when the request ends, and `Mail::fake()` catches a `DiscussionEmail`.
+:::
 
 ## Testing accounts [#accounts]
 
@@ -447,10 +486,10 @@ If a store [has to pay](../users/tenant-domains-and-billing.md) first, the brows
 | Activity log | `assert_activity_logged`, `assert_activity_not_logged` | `AssertActivityLogged`, `AssertActivityNotLogged`, `AssertActivityQueued` | | Check the log of a record. |
 | Bell | `assert_database_notification_sent`, `assert_database_notification_not_sent` | `AssertDatabaseNotificationSent`, `AssertDatabaseNotificationNotSent` | `assertDatabaseNotificationSent`, `assertDatabaseNotificationNotSent` | Check a stored notification. |
 | Live message | `assert_notification_broadcast`, `assert_record_broadcast` | `AssertNotificationBroadcast`, `AssertRecordBroadcast` | `assertNotificationBroadcast`, `assertRecordBroadcast` | Check a broadcast. |
-| Write a comment | `MessageInput`, `reply_to`, `mention`, `mention_key` | `NewMessageInput`, `ReplyTo`, `Mention`, `MentionKey` | | Build a comment. |
-| Send and read comments | `post_message`, `discussion`, `post_page_message`, `page_discussion`, `mention_candidates` | `PostMessage`, `Discussion`, `PostPageMessage`, `PageDiscussion`, `MentionCandidates`, `ReadDiscussionPosted`, `ReadDiscussionThread`, `ReadMentionCandidates` | | Use the discussion of a record or a page. |
-| Who hears of a comment | `assert_discussion_notified`, `assert_discussion_notified_where`, `assert_not_notified`, `assert_discussion_mailed`, `assert_discussion_not_mailed`, `assert_discussion_broadcast`, `deliver_discussion_notification` | `AssertDiscussionNotified`, `AssertDiscussionNotifiedWhere`, `AssertDiscussionNotNotified`, `AssertDiscussionMailed`, `AssertDiscussionNotMailed`, `AssertDiscussionBroadcast`, `DeliverDiscussionNotification` | | Check who is told, and how. |
-| Shared editing | `start_draft`, `collaboration_draft`, `sync_draft`, `assert_draft_synced`, `assert_draft_not_synced`, `assert_attachments_settled` | `StartDraft`, `CollaborationDraft`, `ReadDraft`, `SyncDraft`, `AssertDraftSynced`, `AssertDraftNotSynced`, `AssertAttachmentsSettled` | | Test a draft that several people write. |
+| Write a comment | `MessageInput`, `reply_to`, `mention`, `mention_key` | `NewMessageInput`, `ReplyTo`, `Mention`, `MentionKey` | `mentions`, `replyTo` | Build a comment. |
+| Send and read comments | `post_message`, `discussion`, `post_page_message`, `page_discussion`, `mention_candidates` | `PostMessage`, `Discussion`, `PostPageMessage`, `PageDiscussion`, `MentionCandidates`, `ReadDiscussionPosted`, `ReadDiscussionThread`, `ReadMentionCandidates` | `postMessage`, `discussion` | Use the discussion of a record or a page. |
+| Who hears of a comment | `assert_discussion_notified`, `assert_discussion_notified_where`, `assert_not_notified`, `assert_discussion_mailed`, `assert_discussion_not_mailed`, `assert_discussion_broadcast`, `deliver_discussion_notification` | `AssertDiscussionNotified`, `AssertDiscussionNotifiedWhere`, `AssertDiscussionNotNotified`, `AssertDiscussionMailed`, `AssertDiscussionNotMailed`, `AssertDiscussionBroadcast`, `DeliverDiscussionNotification` | `assertDiscussionDelivered`, `assertDiscussionNotDelivered` | Check who is told, and how. |
+| Shared editing | `start_draft`, `collaboration_draft`, `sync_draft`, `assert_draft_synced`, `assert_draft_not_synced`, `assert_attachments_settled` | `StartDraft`, `CollaborationDraft`, `ReadDraft`, `SyncDraft`, `AssertDraftSynced`, `AssertDraftNotSynced`, `AssertAttachmentsSettled` | `draft`, `syncDraft` | Test a draft that several people write. |
 | Second step | `acting_as_past_challenge`, `app_authentication_code`, `email_authentication_code`, `FakeMultiFactorAuthenticationProvider` | `WithMultiFactorChallengePassed`, `AppAuthenticationCode`, `EmailAuthenticationCode`, `NewFakeMultiFactorAuthenticationProvider` | | Skip or answer the second step. |
 | Fake second step | `code`, `enable`, `assert_prepared_for`, `assert_verified_for`, `assert_nothing_prepared` | `Code`, `Enable`, `AssertPreparedFor`, `AssertVerifiedFor`, `AssertNothingPrepared` | | Set up the fake, and check what it was asked. |
 | Passkey | `FakeAuthenticator` | `NewFakeAuthenticator`, `NewFakeAuthenticatorWithID` | | Stand in for a passkey. |

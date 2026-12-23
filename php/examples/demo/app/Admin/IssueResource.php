@@ -69,6 +69,12 @@ final class IssueResource extends Resource
         return $issue->subject;
     }
 
+    /** The editors plan the issue in it. */
+    public function hasDiscussions(): bool
+    {
+        return true;
+    }
+
     public function tenantOwnershipRelationship(Columns $issue): Relation
     {
         return $issue->publication;
