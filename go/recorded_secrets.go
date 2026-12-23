@@ -95,7 +95,7 @@ func recordsPassword(input bind.Input) bool {
 	related := input.Children != nil && !input.Children.One()
 	if input.Items != nil && slices.ContainsFunc(input.Items.Kinds, func(kind bind.ItemKind) bool {
 		return slices.ContainsFunc(kind.Inputs, func(field bind.Input) bool {
-			return !(related && field.Password) && recordsPassword(field)
+			return (!related || !field.Password) && recordsPassword(field)
 		})
 	}) {
 		return true

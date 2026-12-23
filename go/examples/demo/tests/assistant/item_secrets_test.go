@@ -157,14 +157,22 @@ func desksTimeline(browser *webtest.Client, path string) []schema.ActivityEntry 
 	return browser.Get(path).AssertOK().ReloadOnly("activity").AssertOK().Prop[[]schema.ActivityEntry]("activity.data")
 }
 
+// saveSecrets saves values beside the venue that the edit page holds.
+func saveSecrets(browser *webtest.Client, path string, values map[string]any) {
+	values["venue"] = browser.Get(path + "/edit").AssertOK().Prop[map[string]any]("record")["venue"]
+	browser.PatchJSON(path, values).AssertFound()
+}
+
 func TestWhatASaveTellsOfAPasswordIsThatItChanged(t *testing.T) {
 	client, browser, told := secretDesk(t)
 	path := "/desk/meetups/" + strconv.FormatInt(keyedMeetup(t, client).ID, 10)
 
-	browser.PatchJSON(path, map[string]any{"title": "Keys", "keywords": "s3cret-new", "speakers": []any{map[string]any{"name": "Mai", "email": "s3cret-new"}}}).AssertFound()
+	saveSecrets(browser, path, map[string]any{"title": "Keys", "keywords": "s3cret-new", "speakers": []any{map[string]any{"name": "Mai", "email": "s3cret-new"}}})
 
-	if len(*told) != 3 {
-		t.Errorf("the save tells %s", encoded(t, *told))
+	for _, field := range []string{"title", "keywords", "speakers"} {
+		if !slices.ContainsFunc(*told, func(c halogen.FieldChange) bool { return c.Field == field }) {
+			t.Errorf("the save tells %s", encoded(t, *told))
+		}
 	}
 	assertNoSecret(t, "a listener", *told)
 	entries := desksTimeline(browser, path)
@@ -177,7 +185,10 @@ func TestWhatASaveTellsOfAPasswordIsThatItChanged(t *testing.T) {
 	}
 
 	*told = nil
-	browser.DeleteJSON(path, nil).AssertFound()
+	if _, err := db.Table("agenda_items").Update(client.Context(), db.Values{"confirmed": false}); err != nil {
+		t.Fatal(err)
+	}
+	halogentest.CallAction(browser.From("/desk/meetups"), path, "delete", nil).AssertFound()
 	if len(*told) == 0 {
 		t.Error("the delete tells nothing")
 	}
@@ -188,7 +199,7 @@ func TestAnEntryOfAnEarlierReleaseShowsAndRestoresNoPassword(t *testing.T) {
 	client, browser, _ := secretDesk(t)
 	ctx := client.Context()
 	path := "/desk/meetups/" + strconv.FormatInt(keyedMeetup(t, client).ID, 10)
-	browser.PatchJSON(path, map[string]any{"title": "Keys", "keywords": "s3cret-new", "speakers": []any{map[string]any{"name": "Mai", "email": "s3cret-new"}}}).AssertFound()
+	saveSecrets(browser, path, map[string]any{"title": "Keys", "keywords": "s3cret-new", "speakers": []any{map[string]any{"name": "Mai", "email": "s3cret-new"}}})
 	entries := desksTimeline(browser, path)
 	stored := []halogen.FieldChange{
 		{Field: "title", Old: []byte(`"Earlier"`), New: []byte(`"Keys"`)},
@@ -228,6 +239,17 @@ func TestAnUndoKeepsTheListWhosePasswordTheActionChanged(t *testing.T) {
 	if undone.Title != meetup.Title || *undone.Speakers.V[0].Email != "s3cret-action" {
 		t.Errorf("the undo left %q and %s", undone.Title, encoded(t, undone.Speakers))
 	}
+
+	// A run that changes the list alone leaves nothing to undo.
+	if err := model.Update(client.Context(), &undone, db.Values{"title": "Rekeyed", "speakers": speakersWith("s3cret-old")}); err != nil {
+		t.Fatal(err)
+	}
+	halogentest.CallAction(browser.From(list), list+"/"+strconv.FormatInt(meetup.ID, 10), "rekey", nil).AssertFound()
+	shown := browser.Get(list).AssertOK()
+	if len(halogentest.Toasts(t, shown)) != 1 {
+		t.Error("the second run shows no toast")
+	}
+	halogentest.AssertNoToastAction(t, shown, "undo")
 }
 
 func TestACardSaysThatAPasswordInAListChanges(t *testing.T) {
@@ -299,7 +321,7 @@ func TestNoReadReturnsAPasswordsColumn(t *testing.T) {
 
 	version := func() string { return string(versionOf(t, client, manager, "meetups", meetup.ID)) }
 	before := version()
-	browser.PatchJSON(path, map[string]any{"title": "Kept", "keywords": ""}).AssertFound()
+	saveSecrets(browser, path, map[string]any{"title": "Kept", "keywords": ""})
 	if kept := client.Find[models.Meetup](meetup.ID); *kept.Keywords != "s3cret-old" {
 		t.Errorf("a blank password left %q", *kept.Keywords)
 	}
