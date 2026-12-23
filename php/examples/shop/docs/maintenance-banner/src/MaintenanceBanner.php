@@ -20,7 +20,7 @@ final class MaintenanceBanner implements Plugin
 
     public function id(): string
     {
-        return 'maintenance-banner';
+        return 'acme-halogen-maintenance-banner';
     }
 
     public function schema(): int
@@ -30,7 +30,7 @@ final class MaintenanceBanner implements Plugin
 
     public function register(Panel $panel): void
     {
-        $message = config()->string('maintenance-banner.message');
+        $message = config()->string('acme-halogen-maintenance-banner.message');
         if ($message === '') {
             return;
         }
@@ -40,7 +40,7 @@ final class MaintenanceBanner implements Plugin
                 HookComponent::make(RenderHook::ContentBefore, 'MaintenanceBannerNotice')->props(['message' => $message]),
             ])
             ->assetModules([
-                AssetModule::embedded('maintenance-banner', __DIR__.'/../dist', 'maintenance-banner.js')
+                AssetModule::embedded('acme-halogen-maintenance-banner', __DIR__.'/../dist', 'maintenance-banner.js')
                     ->components(['MaintenanceBannerNotice'])
                     ->stylesheets(['maintenance-banner.css'])
                     ->schema(1),

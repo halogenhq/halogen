@@ -136,10 +136,10 @@ it('shows the message of the banner above every page', function () {
     };
     expect($hooks())->toBe([]);
 
-    config(['maintenance-banner.message' => 'Back at noon.']);
+    config(['acme-halogen-maintenance-banner.message' => 'Back at noon.']);
     expect($hooks())->toEqual([['hook' => 'contentBefore', 'component' => 'MaintenanceBannerNotice', 'props' => ['message' => 'Back at noon.']]]);
-    TestCase::assertPluginConforms('maintenance-banner', dirname(__DIR__).'/docs/maintenance-banner/resources/js/halogen');
-    get('/vendor/maintenance-banner/maintenance-banner.js')->assertOk();
+    TestCase::assertPluginConforms('acme-halogen-maintenance-banner', dirname(__DIR__).'/docs/maintenance-banner/resources/js/halogen');
+    get('/vendor/acme-halogen-maintenance-banner/maintenance-banner.js')->assertOk();
 });
 
 it('lists the tags of the model that the application names', function () {

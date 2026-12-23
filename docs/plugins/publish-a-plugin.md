@@ -47,24 +47,13 @@ You may change what the command writes:
 | `--vendor acme` | Put your name in front of the package's name. |
 | `--migration` | Add a migration, for a plugin with a table. |
 
-:::php
-The directory is `packages/acme-halogen-maintenance-banner`, and the package is `acme/halogen-maintenance-banner`. To try it in your application while you write it, tell Composer where it is:
-
-```shell
-composer config repositories.maintenance-banner path packages/acme-halogen-maintenance-banner
-composer require acme/halogen-maintenance-banner:@dev
-```
-:::
+To try the plugin in your application while you write it, [install it from this directory](index.md#install).
 
 ## Working with any application
 
 The plugin must accept any user model. :rust[Implement `Plugin<U, P>`, where `U` is the user and `P` is the panel.]:go[Give it a type parameter for the user.]:php[Type a user as `Authenticatable`, or as an interface of your own, and never as `App\Models\User`.]
 
 A plugin also says which version of Halogen's schema it was built for. Write the number in :rust[`SCHEMA`]:go[`Schema`]:php[`schema`] yourself, and don't read it from Halogen. It describes your JavaScript, and that doesn't change when an application updates Halogen. Only a plugin without JavaScript may use :rust[`halogen::schema::VERSION`]:go[`schema.VersionNumber`]:php[`Panel::SCHEMA`].
-
-:::php
-Settings that differ between your computer and production go in the package's `config` directory, and its service provider merges them with Laravel's `mergeConfigFrom`. The command writes both. Laravel finds the service provider by itself, because `composer.json` names it under `extra.laravel.providers`.
-:::
 
 ### Showing a message above every page
 
@@ -74,12 +63,20 @@ Maintenance banner reads its message from the environment, and shows it with a c
 
 ::include[../../go/examples/shop/docs/extending/publish-a-plugin/banner/plugin.go#extending/publish-a-plugin/6]{meta='title="go/plugin.go"'}
 
-The application sets the message in `MAINTENANCE_BANNER_MESSAGE`. If it is :rust[missing]:go[empty], there is no banner.
+::include[../../php/examples/shop/docs/maintenance-banner/config/acme-halogen-maintenance-banner.php#extending/publish-a-plugin/6]{meta='title="php/config/acme-halogen-maintenance-banner.php"'}
+
+::include[../../php/examples/shop/docs/maintenance-banner/src/MaintenanceBanner.php#extending/publish-a-plugin/6]{meta='title="php/src/MaintenanceBanner.php"'}
+
+The application sets the message in `MAINTENANCE_BANNER_MESSAGE`. If it is :rust[missing]:go[empty]:php[missing], there is no banner.
 
 :::rust
 - `BUNDLE` holds the built JavaScript. The command writes it as `laravel::embed!("dist")`.
 - `VERSION` lets [`halogen:doctor`](../production/health-checks.md) show the release that an application uses.
 - `MANIFEST_DIR` tells the tests where your JSON Schemas are.
+:::
+
+:::php
+The command also writes a service provider, which adds the settings to those of the application. Laravel finds it by itself, because `composer.json` names it.
 :::
 
 The command writes an element that shows a fixed text. Draw the message in it, and describe the message in `ui/resources/js/halogen/maintenance-banner-notice.schema.json`:
@@ -103,7 +100,7 @@ The command writes an element that shows a fixed text. Draw the message in it, a
 }
 ```
 
-The plugin lists a stylesheet, so create it too. The application doesn't start if it is missing:
+The plugin lists a stylesheet, so create it too. :rust[The application doesn't start if it is missing:]:go[The application doesn't start if it is missing:]:php[If it is missing, the panel shows an error while `APP_DEBUG` is on:]
 
 ```css {title="ui/src/maintenance-banner.css"}
 .maintenance-banner-notice {
@@ -130,20 +127,22 @@ Sometimes you need to know more about the user. Announcements must know who may 
 Laravel only looks for a policy in a `Policies` namespace. Name yours on the model with the `#[UsePolicy(AnnouncementPolicy::class)]` attribute.
 :::
 
-The application then writes the method on its own `User` model:rust[.]:go[.]:php[, which implements the interface. Without it, a page of the plugin fails with an error that names the interface.] Explain in your README what the method must return.
+The application then :rust[implements the trait for]:go[writes the method on]:php[implements the interface on] its own `User` model. Explain in your README what the method must return.
 
 ### Using a model of the application
 
+A plugin may also manage a table that the application already has, such as its tags.
+
 :::go
-A plugin may also manage a table that the application already has, such as its tags. Go can't describe the fields of a model that you don't know, so take the finished resource as an argument of your constructor. The application writes the resource for its own model, and your plugin adds it to the panel with the rest.
+Go can't describe the fields of a model that you don't know, so take the finished resource as an argument of your constructor. The application writes the resource for its own model, and your plugin adds it to the panel with the rest.
 :::
 
 :::rust
-A plugin may also manage a table that the application already has, such as its tags. Describe what you need from the model in a trait:
+Describe what you need from the model in a trait:
 :::
 
 :::php
-A plugin may also manage a table that the application already has, such as its tags. Describe the columns that you need in an interface, and take the class of the model as an argument. Your resource then takes the plugin in its constructor and reads the class from it:
+Describe the columns that you need in an interface, and take the class of the model as an argument. Your resource gets the plugin in its constructor, and reads the class from it:
 :::
 
 ::include[../../rust/examples/shop/docs/extending/src/publish_a_plugin.rs#extending/publish-a-plugin/model-of-the-application]{meta='title="rust/src/lib.rs"'}
@@ -208,7 +207,7 @@ Don't add a foreign key to a table of the application, because you don't know it
 
 ::include[../../php/examples/shop/docs/database/samples/2026_12_12_090000_constrain_redirects_to_posts.php#extending/publish-a-plugin/10]{meta='title="database/migrations/2026_12_12_090000_constrain_redirects_to_posts.php"'}
 
-Leave the :rust[database driver]:go[database driver]:php[database engine] to the application as well. :rust[Your package shouldn't choose one.]:go[Your package shouldn't choose one.]:php[Your tables must work on SQLite, PostgreSQL, MySQL and MariaDB, and the `php` workflow tests all four when the plugin has a migration.]
+The application also chooses its database. :rust[Leave the driver out of your package.]:go[Leave the driver out of your package.]:php[Your tables must work on SQLite, PostgreSQL, MySQL and MariaDB. If you used `--migration`, the `php` workflow tests all four.]
 
 ## Building the JavaScript
 
@@ -360,4 +359,12 @@ Your README should say:
 
 Add a few screenshots, because most people look at those first.
 
-If you fix a security problem later, add it to `advisories.toml` in the same repository, with the versions that have the problem and the one that fixes it. :rust[People who run `halogen:doctor --advisories` then learn that they must update. ]:go[People who run `halogen:doctor --advisories` then learn that they must update. ]Also report it to :rust[RustSec]:go[the Go vulnerability database]:php[Packagist, by publishing the advisory on your GitHub repository], so that :rust[other tools find it]:go[other tools find it]:php[`composer audit` finds it].
+If you fix a security problem later, add it to `advisories.toml` in the same repository, with the versions that have the problem and the one that fixes it. :rust[Also report it to RustSec]:go[Also report it to the Go vulnerability database]:php[Also publish an advisory on GitHub], so that other tools find it.
+
+:::rust
+People who run `halogen:doctor --advisories` then learn that they must update.
+:::
+
+:::go
+People who run `halogen:doctor --advisories` then learn that they must update.
+:::

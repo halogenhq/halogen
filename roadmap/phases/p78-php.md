@@ -747,7 +747,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **`assertThemeConforms`** runs the rules and the contrast pairs that Rust and Go run, from copies of core's `theme-contract.json` and `contrast.json`.
 - **`assertPluginConforms`** takes a plugin's ID, on a panel of the application that adds it. The boot check answers for its schema's version, and each `panel()` visit of a test checks its resources against the contract.
 - **In The Forge:** both assertions, over the house theme and the Redirects plugin.
-- **For the tasks that own them:** the notice that `--element` writes is registered and shown nowhere until PHP has render hooks (T78.35), whose task places it in `plugin.stub` and writes the publish page's section on it; the doctor's list of plugins (T78.27); a workflow like `compatibility.yml` for PHP, which the plugin directory's check has to support first (T78.47); and the commands' reference (T78.44).
+- **For the tasks that own them:** the doctor's list of plugins (T78.27); a workflow like `compatibility.yml` for PHP, which the plugin directory's check has to support first (T78.47); and the commands' reference (T78.44).
 
 **T78.45 notes**
 - **Each plugin** gains its PHP package over Spatie's own: Health, Media library, Roles and permissions, Settings (`laravel-settings`), Translatable, Backup and Tags.

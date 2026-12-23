@@ -22,10 +22,18 @@ The first test to write for a plugin is one line long. It checks that the plugin
 
 ::include[../../php/examples/shop/tests/Samples/StockAlertsPluginTest.php#test-and-deploy/test-extensions/1]{meta='title="tests/Feature/StockAlertsPluginTest.php"'}
 
-It starts :rust[a panel]:go[a panel]:php[your `admin` panel] with the plugin and checks that its files were built for your version of Halogen. :rust[It also checks the values of its components. This last check needs the [`contract-checks` feature](index.md#adding-the-helpers). A component without a schema file is skipped.]:go[It also checks the values of its components. A component without a schema file is skipped.]:php[It also checks the values of its components.]
+It starts :rust[a panel]:go[a panel]:php[your `admin` panel] with the plugin and checks that its files were built for your version of Halogen. It also compares the values of the plugin's components with their schema files.
+
+:::rust
+This last check needs the [`contract-checks` feature](index.md#adding-the-helpers). It skips a component without a schema file.
+:::
+
+:::go
+It skips a component without a schema file.
+:::
 
 :::php
-If the plugin has components of its own, pass the directory of their schema files too, such as `resource_path('js/halogen')`. The test fails if a component has no file there.
+If the plugin has components of its own, pass the directory of these files too, such as `resource_path('js/halogen')`. The test fails if a component has no file there.
 :::
 
 ## Testing a plugin
@@ -44,7 +52,7 @@ A plugin may need a certain panel, its settings or its tenants. Build this panel
 
 ### Testing a plugin without an application
 
-A plugin in [its own repository](../plugins/build-a-plugin.md) has no application around it, so the test builds a small one:
+A plugin in [its own repository](../plugins/publish-a-plugin.md) has no application around it, so the test builds a small one:
 
 ::include[../../rust/examples/shop/tests/plugin_crate.rs#test-and-deploy/test-extensions/3]{meta='title="tests/common/mod.rs"'}
 
@@ -92,7 +100,7 @@ Your [custom component](../customization/custom-components.md) has a schema file
 
 ::include[../../php/examples/shop/tests/Samples/StockStepperTest.php#test-and-deploy/test-extensions/4]{meta='title="tests/Feature/StockStepperTest.php"'}
 
-:rust[This check needs the [`contract-checks` feature](index.md#adding-the-helpers). ]:rust[If a value is computed on each request, open the page that shows the component and check it there.]:go[If a value is computed on each request, open the page that shows the component and check it there.]:php[The test opens the page and checks each value that it shows, so it also covers a value that you compute on each request.]
+:rust[This check needs the [`contract-checks` feature](index.md#adding-the-helpers). If a value is computed on each request, open the page that shows the component and check it there.]:go[If a value is computed on each request, open the page that shows the component and check it there.]:php[The test opens the page, so it also covers a value that you compute on each request.]
 
 ### Testing records of your own
 
@@ -128,7 +136,7 @@ This doesn't draw anything. The [renderer contract](../shared/renderer-contract.
 This doesn't draw anything. The [renderer contract](../shared/renderer-contract.md) says how to test what the renderer shows.
 :::
 
-For a [theme](../customization/themes.md), use :rust[`assert_theme_conforms`]:go[`AssertThemeConforms`]:php[`assertThemeConforms`]. For a set of icons, use :rust[`assert_icon_set_conforms`]:go[`AssertIconSetConforms`]:php[`assertIconSetConforms`]. :php[Both take what you add to the panel, such as `PhosphorIcons::make()`. The theme's test also takes the class of the renderer that the theme is for.]
+For a [theme](../customization/themes.md#testing-the-theme), use :rust[`assert_theme_conforms`]:go[`AssertThemeConforms`]:php[`assertThemeConforms`]. For a set of icons, use :rust[`assert_icon_set_conforms`]:go[`AssertIconSetConforms`]:php[`assertIconSetConforms`]. :php[Pass it what you add to the panel, such as `PhosphorIcons::make()`.]
 
 ### Replacing a service
 

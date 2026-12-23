@@ -116,7 +116,7 @@ Write colors as tokens, such as `var(--primary)`, and not as fixed values. Your 
 
 ## Writing a theme to share [#write-a-theme-crate]
 
-You may also put your CSS in a package, so that other applications can install it. :rust[This command creates a repository under `packages/`:]:go[This command creates a repository under `packages/`:]:php[This command creates a repository under `packages/`:]
+You may also put your CSS in a package, so that other applications can install it. This command creates a repository under `packages/`:
 
 :::rust
 ```shell
@@ -136,23 +136,9 @@ php artisan make:halogen-theme Soft --package --vendor acme --repository https:/
 ```
 :::
 
-:::rust
-Use your own name and address in place of `acme`. Write the CSS in `ui/src/theme.css`, then run `npm run build` in `ui/`. The build copies the stylesheet and its fonts into `rust/dist/`, which the crate embeds.
+Use your own name and address in place of `acme`. Write the CSS in `ui/src/theme.css`, then run `npm run build` in `ui/`. The build copies the stylesheet and its fonts into :rust[`rust/dist/`, which the crate embeds]:go[`go/dist/`, which the module embeds]:php[`php/dist/`, which the package ships].
 
-The crate has a type that implements `Theme`:
-:::
-
-:::go
-Use your own name and address in place of `acme`. Write the CSS in `ui/src/theme.css`, then run `npm run build` in `ui/`. The build copies the stylesheet and its fonts into `go/dist/`, which the module embeds.
-
-The module has a function that returns a `*halogen.Theme`:
-:::
-
-:::php
-Use your own name and address in place of `acme`. Write the CSS in `ui/src/theme.css`, then run `npm run build` in `ui/`. The build copies the stylesheet and its fonts into `php/dist/`, which the package ships.
-
-The package has a class whose `make` method returns a `Theme`:
-:::
+:rust[The crate has a type that implements `Theme`:]:go[The module has a function that returns a `*halogen.Theme`:]:php[The package has a class whose `make` method returns a `Theme`:]
 
 ::include[../../rust/examples/shop/docs/extending/src/themes.rs#extending/themes/7]{meta='title="rust/src/lib.rs"'}
 
@@ -197,7 +183,7 @@ The [theme contract](https://github.com/halogenhq/halogen/blob/main/packages/cor
 - the ID is `halogen` or starts with `halogen-`, or an [asset module](custom-components.md#registering-the-component) already uses it,
 - `theme.css` is missing, or it loads a font, an image or another stylesheet that isn't in the package.
 
-Write the address of each file relative to the stylesheet, such as `fonts/inter.woff2`. :rust[An address that leaves the package, such as `../../logo.svg`, stops the application from starting. So does]:go[An address that leaves the package, such as `../../logo.svg`, stops the application from starting. So does]:php[An address that leaves the package, such as `../../logo.svg`, is an error. So is] one that starts with `/`, because the application's public directory isn't part of your theme.
+Write the address of each file relative to the stylesheet, such as `fonts/inter.woff2`. It can't leave the package, as `../../logo.svg` does. It can't start with `/` either, because the application's public directory isn't part of your theme.
 
 :::rust
 A file from another site must be allowed by the panel's [content security policy](../production/security.md#csp). The same is true for a font that you write into the CSS as a `data:` address.
