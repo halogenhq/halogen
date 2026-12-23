@@ -255,7 +255,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.6 | **Core fields, columns, filters and lists, and the first generators.** As T70.2: `halogen:install`, `make:halogen-resource` and `make:halogen-user`. | `php/src/{Form,Table,Console}/**`, `php/stubs/**`, the parity tests | done but for what the notes leave to other tasks |
 | T78.7 | **The Forge in PHP: its domain, its seed and its runner.** See the notes below. | `php/examples/demo/**` (created), `conformance/browser/forge.ts` (`php`, unused until T78.43) | todo |
 | T78.8 | **The first pages and Shop.** PH1's pages from their Rust pages; `docs/php/known-missing.json` with every other page; PHP Shop with its first resources and regions; the docs check reads `php`. | `docs/php/**` (created), `php/examples/shop/**` (created), the docs check | todo |
-| T78.9 | **Fields and choices (P6, P28).** | `php/src/Form/**` (the fields), `src/Schema/**` (their types) | in progress: what reads options from the database waits for T78.6's lists (notes) |
+| T78.9 | **Fields and choices (P6, P28).** | `php/src/Form/**` (the fields), `src/Schema/**` (their types) | done but for what the notes leave to other tasks |
 | T78.10 | **Expressions, field behaviour, validation and Precognition (P7, P27).** See the notes below. | `php/src/Form/**` (state, rules), `conformance/http/{protected-state,precognition}/**` as they run in PHP | todo |
 | T78.11 | **Layouts, languages and time zones (P29, P6 T6.7 and T6.10, P35's server half).** | `php/src/Form/Layout*`, `src/I18n/**` | todo |
 | T78.12 | **PH2's pages and Shop's forms,** as T70.8. | `docs/php/**`, `php/examples/shop/**` | todo |
@@ -399,7 +399,8 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 
 **T78.9 notes**
 - **Done:** `Radio`, `CheckboxList`, `ToggleButtons`, `TagsInput`, `KeyValue`, `Slider`, `CodeEditor`, `ColorPicker`, `IconPicker`, `OneTimeCodeInput`, `PhoneInput`, `TimePicker`, `DateRangePicker`, a `Select` of fixed options, of an enum or of a standard's codes, and what P28 adds to the text, date and time fields. `make:halogen-resource` writes a select for an enum and a time picker for a `time` column.
-- **Parity.** 19 files leave PHP's known-missing list. `select`, `select-choices`, `codes` and `phone-input` stay, for their options from the database, their list columns and their infolists. The suite compares their other cases alone.
+- **Done, from the database:** a relationship's `searchable()`, `preload()`, `queryUsing()`, labels, descriptions and images; many-to-many selects and checkbox lists with `pivotData()`; `optionsUsing()` from other fields; `searchResultsUsing()`; the forms that create and edit an option; the table, tree and morph selects; and the icon picker's search and drawings.
+- **Parity.** 25 files leave PHP's known-missing list. `codes` and `phone-input` stay for their list columns and infolists. The suite compares their other cases alone.
 - **A source of options is a named constructor,** such as `Select::enum()`, `Select::country()` and `Radio::boolean()`, so that analysis checks the column's type.
 - **`multiple()`, `Slider::range()` and `KeyValue`'s `reorderable()`** state the shape, since an `array` cast doesn't tell a list from a map.
 - **`nullable()`** states that a choice, a slider, an icon or JSON may be null. Without it the server asks for a value, as Go does for a column without null.
@@ -408,8 +409,15 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A range's end is compared on each write,** with the stored value for the end that a request leaves out.
 - **`CodeEditor`** reads the JSON that the database holds, since PHP's arrays turn `{}` into `[]`.
 - **Phone numbers** read through `giggsey/libphonenumber-for-php-lite`, which Composer suggests. The boot check asks for it.
-- **After the merge with T78.6's lists:** a relationship's `searchable()` and `preload()`, many-to-many selects and checkbox lists, `optionsFrom`, search results, option forms, the table, tree and morph selects, and the icon picker's search and drawing, which need PHP's copy of `icon-nodes.json`. `OptionsController` then answers for a relationship alone (`Select::isRelationship()`).
-- **Left for their tasks:** `currentPassword()`, a tag's rules, a text's length and pattern rules, and dates relative to the request (T78.10); lists in a text column (T78.13).
+- **Every read of an option** goes through the related resource's `scopedQuery()` after its `viewAny`, and a write asks the same of each key that it adds. A `queryUsing()` narrows both. The scope's conditions come after the host's, so its `orWhere()` can't reach another tenant.
+- **A record that left the user's reach** stays chosen while the form sends its key back, without its label. A many-to-many save unlinks a key that it leaves out, one that the user can't list too, as Rust and Go do. The page therefore sends every linked key.
+- **A record's version** covers its links, so two saves of the links alone conflict.
+- **An option form** is the related resource's own form: its policy, fields, rules, hooks and events. A shorter `createOptionFormUsing()` drops any field that the resource's form hides from the user or locks. The boot check refuses one with a field that the resource lacks, or without one that it requires.
+- **A morph select** takes the types that it declares. Changing the type or the key checks the pair again.
+- **A tree** offers 1000 records. With `ignoreRecord()`, a write refuses a record that stands under the one it edits, past what the user reaches.
+- **A related model needs a resource in the panel.** The boot check asks for it, for each type of a morph select too.
+- **The icon picker's drawings** come from `php/resources/icon-nodes.json`, which CI writes through `scripts/copies.json`. Without the file the picker finds names and draws none, and its test skips.
+- **Left for their tasks:** `currentPassword()`, a tag's rules, a text's length and pattern rules, and dates relative to the request (T78.10); lists in a text column (T78.13), the related records of a list, an editable relationship column, many-to-many filters and a list's icon drawings (T78.14), and repeaters over join rows (T78.18).
 
 **T78.10 notes**
 - **Precognition** runs on `HandlePrecognitiveRequests` with the panel's rules, and a passed form still runs Halogen's own checks, as Go's routes do. The `precognition/**` cases hold all three languages to one answer.
