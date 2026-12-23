@@ -72,17 +72,11 @@ You may choose the actions for a single customer using :rust[`record_actions`]:g
 Permanent deletion also removes the record's files, unless another record uses them. Use Delete if your team may need to recover them.
 :::
 
-To keep an upload after its record is gone, use :rust[`without_deleting_files_with_record`]:go[`WithoutDeletingFilesWithRecord`]:php[`withoutDeletingFilesWithRecord`] on the [file field](../forms/file-upload.md#keep-or-remove-stored-files).:rust[ If the disk fails to delete a file, Halogen dispatches [`FilesNotDeleted`](../reference/events.md).]:go[ If the disk fails to delete a file, Halogen dispatches [`FilesNotDeleted`](../reference/events.md).]
+To keep an upload after its record is gone, use :rust[`without_deleting_files_with_record`]:go[`WithoutDeletingFilesWithRecord`]:php[`withoutDeletingFilesWithRecord`] on the [file field](../forms/file-upload.md#keep-or-remove-stored-files). If the disk fails to delete a file, Halogen dispatches [`FilesNotDeleted`](../reference/events.md).
 
 If the user may restore the customer, the [deletion notification](../actions/results-and-undo.md) offers **Restore**. Deleting a record dispatches `RecordDeleted`. Restoring it dispatches `RecordUpdated`. You may [listen for these events](../reference/events.md) in your application.
 
-:::rust
 A [replacement delete](lifecycle-hooks.md#replacing-writes) takes over the write, including the decision to set the timestamp.
-:::
-
-:::go
-A [replacement delete](lifecycle-hooks.md#replacing-writes) takes over the write, including the decision to set the timestamp.
-:::
 
 :::php
 A deleted customer keeps their email address in the table, so a [unique rule](../forms/validation.md) still refuses it for someone else.
@@ -128,7 +122,7 @@ On the product policy, you may reserve recovery and permanent deletion for admin
 
 ## Keeping deleted records out of related data
 
-:rust[A deleted customer may still appear by name in an order's belongs-to column.]:go[A deleted customer may still appear by name in an order's belongs-to column.]:php[By default, an order's belongs-to column is empty once its customer is deleted. To keep showing the name, call Laravel's `withTrashed` on the `customer` relationship of the order.] Your team can see who placed the order without being able to choose that customer for another order.
+A deleted customer may still appear by name in an order's belongs-to column. Your team can see who placed the order without being able to choose that customer for another order.
 
 Relationship choices, relation managers and [columns listing several related records](../tables/relationship-columns.md) leave out deleted records.
 
