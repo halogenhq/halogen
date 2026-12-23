@@ -11,6 +11,7 @@ abstract class PluginTestCase extends PanelTestCase
     protected function defineEnvironment($app): void
     {
         parent::defineEnvironment($app);
+        $app->usePublicPath(__DIR__.'/Fixtures/Studio/public');
         config(['inertia.testing.ensure_pages_exist' => false]);
     }
 

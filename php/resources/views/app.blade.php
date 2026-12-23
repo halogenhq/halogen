@@ -9,13 +9,17 @@
         @endif
         <link rel="stylesheet" href="{{ $bundle->versionedUrl('fonts.css') }}">
         <link rel="stylesheet" href="{{ $stylesheet }}">
+        @foreach ($presets as $url)
+            <link rel="stylesheet" href="{{ $url }}">
+        @endforeach
         @foreach ($stylesheets as $url)
             <link rel="stylesheet" href="{{ $url }}">
         @endforeach
         @if ($hasModulesToCome)
+            {{-- The renderer links the stylesheets of a later page's modules here, so that the panel's own still win. --}}
             <meta name="halogen-module-stylesheets" content="">
         @endif
-        @foreach ($presets as $url)
+        @foreach ($ownStylesheets as $url)
             <link rel="stylesheet" href="{{ $url }}">
         @endforeach
         @if ($look->favicon !== null)
