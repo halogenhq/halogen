@@ -34,6 +34,7 @@ use Halogen\Schema\SearchMode;
 use Halogen\Schema\TableDensity;
 use Halogen\Schema\Width;
 use Halogen\Support\Responsive;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -458,8 +459,9 @@ final class Table
      * searchable column searches the others by the text that they contain.
      *
      * @template TModel of Model
+     * @template TUser of Authenticatable
      *
-     * @param  Closure(Builder<TModel>, string): mixed  $search
+     * @param  Closure(Builder<TModel>, string, TUser): mixed  $search
      */
     public function searchUsing(Closure $search): self
     {

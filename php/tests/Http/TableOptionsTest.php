@@ -9,15 +9,18 @@ use Halogen\Entries\TextEntry;
 use Halogen\InvalidDeclarations;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
+use Halogen\Table\Collation;
 use Halogen\Table\ColumnGroup;
 use Halogen\Table\FiltersGrid;
 use Halogen\Table\FiltersSection;
+use Halogen\Table\Nulls;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Split;
 use Halogen\Table\Stack;
 use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
+use Halogen\Tests\Fixtures\Models\User;
 use Halogen\Tests\Fixtures\Workshop\Finish;
 use Halogen\Tests\Fixtures\Workshop\MechanicResource;
 use Halogen\Tests\Fixtures\Workshop\Repair;
@@ -184,4 +187,34 @@ it('offers a page of every record that the user may select', function () {
     expect(data_get(bench(), 'resource.table.paginationPageOptions'))->toBe([1, 3])
         ->and(data_get(bench('per_page=3'), 'records.data'))->toHaveCount(3)
         ->and(data_get(bench('per_page=500'), 'records.data'))->toHaveCount(1);
+});
+
+it('sorts and searches a column as its codes are written', function () {
+    repairs(fn (Columns $repair): Table => Table::make([
+        TextColumn::make($repair->title)->searchable()->withoutSearchFolding()->sortable()->sortCollation(Collation::Binary),
+        TextColumn::make($repair->notes)->sortable()->sortNulls(Nulls::First),
+    ]));
+    foreach ([['b', 'x'], ['B', null], ['a', 'y'], ['A', null]] as [$title, $notes]) {
+        repair(['title' => $title, 'notes' => $notes]);
+    }
+    $titles = fn (string $query): mixed => data_get(bench($query), 'records.data.*.title');
+
+    expect($titles('sort=title'))->toBe(['A', 'B', 'a', 'b'])
+        ->and($titles('sort=-title'))->toBe(['b', 'a', 'B', 'A'])
+        ->and($titles('sort=notes,title'))->toBe(['A', 'B', 'b', 'a'])
+        ->and($titles('sort=-notes,title'))->toBe(['A', 'B', 'a', 'b'])
+        ->and($titles('search=B'))->toBe(['B'])
+        ->and(tableProblems(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)->sortNulls(Nulls::First)])))->toHaveCount(1);
+});
+
+it('loads the options of a filter for its user after the records', function () {
+    repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)])->filters([SelectFilter::make($repair->notes)->optionsUsing(fn (User $user): array => ['K-1' => "{$user->name}'s kettles"])]));
+    repair(['title' => 'Kettle', 'notes' => 'K-1']);
+    repair(['title' => 'Lamp', 'notes' => 'L-1']);
+    $props = bench();
+
+    expect(data_get($props, 'resource.table.filters.0'))->toMatchArray(['name' => 'notes'])->not->toHaveKey('options')
+        ->and(data_get($props, 'filters.0.options'))->toBe(['K-1' => "Ada Lovelace's kettles"])
+        ->and(data_get(bench('filter[notes]=L-1'), 'records.data.*.title'))->toBe(['Lamp'])
+        ->and(tableProblems(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)])->filters([SelectFilter::make($repair->notes)->options(['a' => 'A'])->optionsUsing(fn (): array => [])])))->toHaveCount(1);
 });
