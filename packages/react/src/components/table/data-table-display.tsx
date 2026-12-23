@@ -12,9 +12,9 @@ import { ColumnManager } from '@/components/table/column-manager';
 import { ListLayoutSwitch } from '@/components/table/list-layout-switch';
 import { Label } from '@/components/ui/label';
 import { PopoverTitle } from '@/components/ui/popover';
+import { Segment, Segmented } from '@/components/patterns/segmented';
 import { SelectContent, SelectTrigger } from '@/components/patterns/select';
 import { Select, SelectItem, SelectValue } from '@/components/ui/select';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {
@@ -74,22 +74,19 @@ function DensityChoice({ layout, onChange }: NonNullable<Props['columnManager']>
             <span id={label} className="text-sm font-medium">
                 {t('table.layout.density')}
             </span>
-            <ToggleGroup
+            <Segmented
                 aria-labelledby={label}
-                variant="outline"
-                spacing={0}
-                deselectable={false}
                 className="w-full"
-                value={[layout.density]}
-                onValueChange={([next]) => onChange({ ...layout, density: next as TableDensity })}
+                value={layout.density}
+                onValueChange={(next) => onChange({ ...layout, density: next as TableDensity })}
             >
-                <ToggleGroupItem value="compact" className="flex-1">
+                <Segment value="compact" className="flex-1">
                     {t('table.layout.compact')}
-                </ToggleGroupItem>
-                <ToggleGroupItem value="comfortable" className="flex-1">
+                </Segment>
+                <Segment value="comfortable" className="flex-1">
                     {t('table.layout.comfortable')}
-                </ToggleGroupItem>
-            </ToggleGroup>
+                </Segment>
+            </Segmented>
         </div>
     );
 }
