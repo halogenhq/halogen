@@ -10,6 +10,7 @@ use Halogen\Action\Input;
 use Halogen\Action\InputClass;
 use Halogen\Action\Page as HeaderPage;
 use Halogen\CustomPage;
+use Halogen\Dashboard;
 use Halogen\Events\PageSaved;
 use Halogen\Files\FileSaves;
 use Halogen\Files\RecordFiles;
@@ -18,6 +19,7 @@ use Halogen\FormPage;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\ActionStates;
 use Halogen\Http\Catalog;
+use Halogen\Http\DashboardFilters;
 use Halogen\Http\NoRecord;
 use Halogen\Http\PageForm;
 use Halogen\Http\PageResource;
@@ -39,6 +41,7 @@ use Halogen\Schema\AccountDeletionState;
 use Halogen\Schema\ActionItem;
 use Halogen\Schema\Breadcrumb;
 use Halogen\Schema\Conflict;
+use Halogen\Schema\Dashboard as DashboardSchema;
 use Halogen\Schema\EntryStates;
 use Halogen\Schema\IconElement;
 use Halogen\Schema\Map;
@@ -46,6 +49,9 @@ use Halogen\Schema\Page as Schema;
 use Halogen\Schema\PageComponent;
 use Halogen\Schema\RecordActionState;
 use Halogen\Schema\Status;
+use Halogen\Support\Responsive;
+use Halogen\Widgets\Context;
+use Halogen\Widgets\WidgetProps;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Container\Attributes\RouteParameter;
 use Illuminate\Database\Eloquent\Model;
@@ -125,6 +131,45 @@ final readonly class PageController
             ...$header,
             ...$this->navigationProps($page->title()),
             ...$icons === [] ? [] : ['iconNodes' => new Map($icons)],
+        ]);
+    }
+
+    public function dashboard(Request $request, RecordForm $form, DashboardFilters $filters, WidgetProps $widgets): Response
+    {
+        $page = $this->resource->page;
+        if (! $page instanceof Dashboard) {
+            throw new LogicException($page::class.' shows no widgets.');
+        }
+        $fields = $form->fields($this->resource, null);
+        [$input, $values, $errors] = $filters->read($request, $this->resource, $page, $fields);
+        [$shown, $data] = $widgets->of($request, WidgetProps::placed($page->widgets()), new Context($input));
+        [$added, $addedData] = $widgets->of($request, $this->resource->panelWidgets(), new Context);
+        $shown = [...$shown, ...$added];
+        $header = $this->header();
+        $schema = $fields === [] ? null : $this->resource->resolveForm()->toSchema($this->actionSchema->form($this->resource, $fields, null));
+        $columns = $page->columns();
+        $dashboard = new DashboardSchema(
+            columns: is_int($columns) ? Responsive::columns($columns) : Responsive::counts($columns),
+            title: $page->title(),
+            url: $this->resources->url($this->resource, 'index'),
+            widgets: $shown,
+            filters: $schema ?? Absent::Property,
+            filtersInModal: $page->hasFiltersInModal() ?: Absent::Property,
+            headerActions: $header['headerActions'] ?: Absent::Property,
+            persistFilters: $page->shouldPersistFilters() ?: Absent::Property,
+        );
+        unset($header['headerActions']);
+
+        return Inertia::render(PageComponent::Dashboard->value, [
+            'dashboard' => $dashboard,
+            'filters' => new Map($values),
+            'filterErrors' => new Map($errors),
+            'optionLabels' => fn (): Map => $form->labels(array_values(array_filter($fields, fn (Field $field): bool => ! isset($errors[$field->name()]))), $values),
+            ...$header,
+            ...$data,
+            ...$addedData,
+            ...$this->navigationProps($page->title()),
+            ...self::icons($schema, $dashboard->headerActions, $header['actionStates'], $shown),
         ]);
     }
 

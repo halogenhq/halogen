@@ -53,6 +53,7 @@ use Halogen\Form\OfferedRecords;
 use Halogen\Form\Select;
 use Halogen\Form\Shown;
 use Halogen\Http\AssetModules;
+use Halogen\Http\DashboardFilters;
 use Halogen\Http\FieldOptions;
 use Halogen\Http\NoRecord;
 use Halogen\Http\PageResource;
@@ -65,6 +66,7 @@ use Halogen\Relations\RelationManagers;
 use Halogen\Schema\Expr;
 use Halogen\Schema\Operation;
 use Halogen\Support\DrawnByHost;
+use Halogen\Support\Responsive;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
 use Halogen\Table\Filter;
@@ -75,6 +77,8 @@ use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Tenancy\Tenant;
 use Halogen\Tenancy\TenantOwnership;
+use Halogen\Widgets\Placement;
+use Halogen\Widgets\WidgetProps;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Container\BindingResolutionException;
 use Illuminate\Database\Eloquent\Model;
@@ -87,6 +91,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation as EloquentRelation;
+use InvalidArgumentException;
 use LogicException;
 use ReflectionMethod;
 use TypeError;
@@ -169,6 +174,7 @@ final class Declarations
             $this->subNavigation($resource);
             $this->actions($resource);
             $this->managers($resource);
+            $this->widgetsOf($resource);
         }
         array_map($this->page(...), $pages);
         array_map($this->accountPage(...), $accounts);
@@ -226,6 +232,8 @@ final class Declarations
             $this->customPage($page);
         } elseif ($page instanceof Page) {
             $this->formPage($resource, $page);
+        } elseif ($page instanceof Dashboard) {
+            $this->dashboard($resource, $page);
         }
     }
 
@@ -274,6 +282,55 @@ final class Declarations
             if (! method_exists($handler, '__invoke')) {
                 $this->problems[] = "{$at}::handlers(): {$handler} has no __invoke().";
             }
+        }
+    }
+
+    /** @param Dashboard<*> $page */
+    private function dashboard(PageResource $resource, Dashboard $page): void
+    {
+        $at = $page::class;
+        try {
+            $form = $page->resolveFilters();
+            $widgets = WidgetProps::placed($page->widgets());
+            $columns = $page->columns();
+            $counts = is_int($columns) ? ['default' => $columns] : Responsive::counts($columns)->entries;
+        } catch (InvalidArgumentException|LogicException|TypeError $error) {
+            $this->problems[] = "{$at}: {$error->getMessage()}";
+
+            return;
+        }
+        if (array_any($counts, fn (int $count): bool => $count < 1 || $count > 255)) {
+            $this->problems[] = "{$at}::columns() has a grid of ".implode(', ', $counts).' columns: give 1 to 255.';
+        }
+        $own = "{$at}::filtersForm()";
+        $this->form($own, $resource, $form, isPage: false, isModal: true);
+        foreach ($form->fields as $field) {
+            $this->input($resource, "{$own}: ".class_basename($field)." [{$field->name()}]", $page->filters(), $form->fields, $field);
+            if ($field->afterStateUpdated !== null) {
+                $this->problems[] = "{$own}: [{$field->name()}] runs afterStateUpdated(), and filters are in the page's URL alone.";
+            }
+            if ($field instanceof FileUpload) {
+                $this->problems[] = "{$own}: [{$field->name()}] uploads a file, and filters are in the page's URL alone.";
+            }
+        }
+        $problems = InputClass::problems($page->filters(), $form->fields);
+        array_push($this->problems, ...array_map(fn (string $problem): string => "{$own}: {$problem}", $problems));
+        if ($problems === []) {
+            try {
+                InputClass::make($page->filters(), DashboardFilters::defaults($form->fields));
+            } catch (LogicException) {
+                $this->problems[] = "{$own}: {$page->filters()} takes a value that its field has no default for, and the page opens without one. Let it be null, or give it a default.";
+            }
+        }
+        $this->widgets("{$at}::widgets()", [...$widgets, ...$resource->panelWidgets()], null);
+        foreach ($widgets as $widget) {
+            if ($widget->pages !== Placement::ALL) {
+                $this->problems[] = "{$at}::widgets(): ".class_basename($widget->widget).' is placed with on(), which is for the pages of a resource.';
+            }
+        }
+        $added = array_map(fn (Placement $placed): string => $placed->widget, $resource->added);
+        foreach (array_diff($page->withoutPanelWidgets(), $added) as $unknown) {
+            $this->problems[] = "{$at}::withoutPanelWidgets() leaves out ".class_basename($unknown).", which the panel's widgets() don't add to this page.";
         }
     }
 
@@ -1310,16 +1367,61 @@ final class Declarations
         }
     }
 
-    /** @param class-string<Model> $model */
-    private function ability(string $at, string $model, string $ability, bool $takesRecord): void
+    /** @param \Halogen\Resource<Model> $resource */
+    private function widgetsOf(Resource $resource): void
     {
-        $policy = $this->gate->getPolicyFor($model);
+        $at = self::at($resource);
+        try {
+            $widgets = WidgetProps::placed([...$resource->headerWidgets(), ...$resource->footerWidgets()]);
+        } catch (InvalidArgumentException $error) {
+            $this->problems[] = "{$at}: {$error->getMessage()}";
+
+            return;
+        }
+        $this->widgets($at, $widgets, $resource->model());
+    }
+
+    /**
+     * @param  list<Placement<*>>  $widgets
+     * @param  class-string<Model>|null  $model  Whose policy decides where a widget names none.
+     */
+    private function widgets(string $at, array $widgets, ?string $model): void
+    {
+        $placed = [];
+        foreach ($widgets as $widget) {
+            $name = $widget->widget()->name();
+            $onIt = "{$at}: ".class_basename($widget->widget);
+            if (preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $name) !== 1) {
+                $this->problems[] = "{$onIt} has the name [{$name}], which isn't in kebab case.";
+            }
+            foreach ($widget->pages as $page) {
+                if (isset($placed[$name][$page->name])) {
+                    $this->problems[] = "{$onIt} and ".class_basename($placed[$name][$page->name])." are both [{$name}] on one page, which keeps their state by it. Drop one, or give it a `name()` of its own.";
+                    break;
+                }
+                $placed[$name][$page->name] = $widget->widget;
+            }
+            if ($widget->ability !== null) {
+                $this->ability($onIt, $widget->abilityModel ?? $model, $widget->ability, takesRecord: $widget->abilityModel === null && $model !== null && ! in_array(HeaderPage::Index, $widget->pages, true));
+            }
+        }
+    }
+
+    /** @param class-string<Model>|null $model */
+    private function ability(string $at, ?string $model, string $ability, bool $takesRecord): void
+    {
+        $policy = $model === null ? null : $this->gate->getPolicyFor($model);
         if (is_object($policy) && is_callable([$policy, $ability])) {
             if (! $takesRecord && method_exists($policy, $ability) && (new ReflectionMethod($policy, $ability))->getNumberOfRequiredParameters() > 1) {
                 $this->problems[] = "{$at} runs on no record, and ".$policy::class."::{$ability}() takes one.";
             }
         } elseif (! $this->gate->has($ability)) {
-            $this->problems[] = "{$at} asks for the ability [{$ability}], which ".(is_object($policy) ? $policy::class.' lacks.' : ($model === NoRecord::class ? 'no gate has.' : "no policy of {$model} and no gate has."));
+            $this->problems[] = "{$at} asks for the ability [{$ability}], which ".match (true) {
+                is_object($policy) => $policy::class.' lacks.',
+                $model === null => 'no gate has. Name the model whose policy to ask.',
+                $model === NoRecord::class => 'no gate has.',
+                default => "no policy of {$model} and no gate has.",
+            };
         }
     }
 
@@ -1334,7 +1436,8 @@ final class Declarations
     {
         $column = $field->column;
         if ($column instanceof RelatedColumn) {
-            if ($column->model() !== $resource->model()) {
+            // A page has no model of its own.
+            if ($column->model() !== $resource->model() && ! $resource instanceof PageResource) {
                 $this->problems[] = "{$at} names a relation of {$column->model()}, but the resource's model is {$resource->model()}.";
             } else {
                 $this->related($at, $column, $field);

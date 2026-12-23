@@ -1,0 +1,10 @@
+<?php
+
+namespace {{ namespace }};
+
+{{ imports }}
+
+{{ generic }}class {{ class }} extends {{ parent }}
+{
+{{ body }}
+}

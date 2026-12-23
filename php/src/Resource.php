@@ -17,12 +17,16 @@ use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
 use Halogen\Entries\Infolist;
 use Halogen\Form\Form;
+use Halogen\Http\ResourceActions;
 use Halogen\I18n\Words;
 use Halogen\Navigation\JoinsCluster;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Support\Name;
 use Halogen\Table\Table;
 use Halogen\Tenancy\TenantOwnership;
+use Halogen\Widgets\NoFilters;
+use Halogen\Widgets\Placement;
+use Halogen\Widgets\Widget;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -179,6 +183,22 @@ abstract class Resource
     }
 
     /**
+     * The widgets over the resource's list and its record's pages. `on()` keeps one to some of them.
+     *
+     * @return list<class-string<Widget<NoFilters>>|Placement<NoFilters>>
+     */
+    public function headerWidgets(): array
+    {
+        return [];
+    }
+
+    /** @return list<class-string<Widget<NoFilters>>|Placement<NoFilters>> */
+    public function footerWidgets(): array
+    {
+        return [];
+    }
+
+    /**
      * Edit, unless the record's tabs lead to its edit page.
      *
      * @param  Columns<TModel>  $columns
@@ -260,6 +280,21 @@ abstract class Resource
     final public static function relationUrl(Model $record, string $manager): string
     {
         return app(PanelResources::class)->relationUrl(static::class, $record, $manager);
+    }
+
+    /**
+     * The URL that runs one of the resource's record actions, for a button of a notification. It opens no form, and the
+     * run asks the action's own authorization of whoever presses it.
+     *
+     * @param  TModel  $record
+     * @param  class-string<Action<*, *>>  $action
+     */
+    final public static function runUrl(Model $record, string $action): string
+    {
+        $resources = app(PanelResources::class);
+        $resource = $resources->get(static::class);
+
+        return $resources->url($resource, 'record-action', $record, ['action' => app(ResourceActions::class)->runnable($resource, $action)]);
     }
 
     /**

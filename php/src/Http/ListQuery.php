@@ -44,10 +44,14 @@ final readonly class ListQuery
         private string $order,
     ) {}
 
-    /** @param string|null $namespace What the query string keeps the table's state under, as in `posts[page]`, on a page that shows others too. */
-    public static function read(Request $request, ListTable $table, ?string $namespace = null): self
+    /**
+     * @param  string|null  $namespace  What the query string keeps the table's state under, as in `posts[page]`, on a page that shows others too.
+     * @param  array<string, mixed>  $opens  What it asks where it asks for nothing of the kind.
+     */
+    public static function read(Request $request, ListTable $table, ?string $namespace = null, array $opens = []): self
     {
         $asked = $namespace === null ? $request->query->all() : Arr::wrap($request->query->all()[$namespace] ?? []);
+        $asked += $opens;
         $perPage = self::whole($asked['per_page'] ?? null);
 
         $isByCursor = $table->declared->pagination === Pagination::Cursor;
@@ -67,6 +71,12 @@ final readonly class ListQuery
             sealed: $cursor === null ? null : $sealed,
             order: $order,
         );
+    }
+
+    /** The first page alone, of so many records. */
+    public function first(?int $records): self
+    {
+        return new self(null, $records ?? $this->perPage, $this->search, $this->filters, $this->sort, $this->tab, null, null, $this->order);
     }
 
     /**

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Halogen\AssetModule;
+use Halogen\Dashboard;
 use Halogen\Declarations;
 use Halogen\Http\AssetModules;
 use Halogen\InvalidDeclarations;
@@ -13,6 +14,10 @@ use Halogen\Panel;
 use Halogen\PanelResources;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Admin\UserResource;
+use Halogen\Tests\Fixtures\Dashboards\DeskDashboard;
+use Halogen\Tests\Fixtures\Dashboards\Faulty\BrokenDashboard;
+use Halogen\Tests\Fixtures\Dashboards\NewsroomDashboard;
+use Halogen\Tests\Fixtures\Dashboards\Visitors;
 use Halogen\Tests\Fixtures\Studio\AboutPage;
 use Halogen\Tests\Fixtures\Studio\CalendarPage;
 use Halogen\Tests\Fixtures\Studio\Faulty\BoardPage;
@@ -36,7 +41,7 @@ function panelProblems(Panel $panel): array
     try {
         app(Declarations::class)->check($resources, null, [...NavigationProblems::of($definition, $resources), ...$modules->problems()], $modules);
     } catch (InvalidDeclarations $invalid) {
-        return array_map(fn (string $problem): string => str_replace(['Halogen\Tests\Fixtures\Studio\\', 'Halogen\Tests\Fixtures\Admin\\'], '', $problem), $invalid->problems);
+        return array_map(fn (string $problem): string => str_replace(['Halogen\Tests\Fixtures\Studio\\', 'Halogen\Tests\Fixtures\Admin\\', 'Halogen\Tests\Fixtures\Dashboards\\'], '', $problem), $invalid->problems);
     }
 
     return [];
@@ -114,4 +119,43 @@ it('lists what keeps the components of the host from loading', function () {
         "SketchResource::form() shows the component [Dial], which no module of assetModules() lists: register it in one, and name it in the module's components().",
         "CalendarPage::component() shows the component [Calendar], which no module of assetModules() lists: register it in one, and name it in the module's pages().",
     ]);
+});
+
+it('lists what keeps a dashboard from its place, its filters or its widgets', function () {
+    $panel = Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin')->pages([BrokenDashboard::class]);
+
+    expect(panelProblems($panel))->toBe([
+        'Faulty\BrokenDashboard::columns() has a grid of 0, 2 columns: give 1 to 255.',
+        'Faulty\BrokenDashboard::filtersForm(): [limit] runs afterStateUpdated(), and filters are in the page\'s URL alone.',
+        'Faulty\BrokenDashboard::filtersForm(): [cover] uploads a file, and filters are in the page\'s URL alone.',
+        'Faulty\BrokenDashboard::filtersForm(): Faulty\BrokenFilters takes a value that its field has no default for, and the page opens without one. Let it be null, or give it a default.',
+        'Faulty\BrokenDashboard::widgets(): PendingComments and PendingComments are both [pending-comments] on one page, which keeps their state by it. Drop one, or give it a `name()` of its own.',
+        'Faulty\BrokenDashboard::widgets(): PendingComments asks for the ability [see-comments], which no gate has. Name the model whose policy to ask.',
+        'Faulty\BrokenDashboard::widgets(): PendingComments is placed with on(), which is for the pages of a resource.',
+        'Faulty\BrokenDashboard::withoutPanelWidgets() leaves out Visitors, which the panel\'s widgets() don\'t add to this page.',
+    ]);
+});
+
+it('gives a panel one home, outside every cluster', function () {
+    $panel = Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin');
+    $home = new class extends Dashboard
+    {
+        public function slug(): string
+        {
+            return '';
+        }
+
+        public function ability(): string
+        {
+            return 'open-admin';
+        }
+
+        public function widgets(): array
+        {
+            return [];
+        }
+    };
+
+    expect(fn () => PanelResources::build((clone $panel)->pages([NewsroomDashboard::class, $home::class])->definition(), app()))->toThrow(LogicException::class, 'has the slug [], which')
+        ->and(fn () => PanelResources::build((clone $panel)->pages([DeskDashboard::class])->widgets([Visitors::class])->definition(), app()))->toThrow(LogicException::class, 'has widgets() and no home');
 });

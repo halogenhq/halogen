@@ -46,6 +46,8 @@ use Halogen\Schema\Resource as Schema;
 use Halogen\Table\Filter;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Tab;
+use Halogen\Widgets\Context;
+use Halogen\Widgets\WidgetProps;
 use Illuminate\Container\Attributes\RouteParameter;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
@@ -82,6 +84,7 @@ final readonly class ResourceController
         private FormChoices $choices,
         private SubNavigation $subNavigation,
         private ManagerTables $managers,
+        private WidgetProps $widgets,
         private RecordEntries $entries,
         private PanelNavigation $navigation,
         #[RouteParameter('resource')] string $resource,
@@ -102,8 +105,7 @@ final readonly class ResourceController
             ...$this->navigation->clusterProps($this->resource),
             ...$this->headerProps(Page::Index, null, array_values($pageActions)),
             'canCreate' => fn (): bool => $this->access->allows($this->resource, 'create'),
-            'footerWidgets' => [],
-            'headerWidgets' => [],
+            ...$this->widgets->ofResource($request, $this->resource, new Context(page: Page::Index, list: $list->query(...))),
             'records' => $list->records(...),
             'query' => $list->query(...),
             'can' => $list->can(...),
@@ -349,8 +351,7 @@ final readonly class ResourceController
             ...$header,
             ...($icons === [] ? [] : ['iconNodes' => new Map($icons)]),
             ...$tabs,
-            'headerWidgets' => [],
-            'footerWidgets' => [],
+            ...$this->widgets->ofResource($request, $this->resource, new Context(page: $page, subject: $record)),
             ...$managers,
             'entryUrls' => $entries->urls,
         ];

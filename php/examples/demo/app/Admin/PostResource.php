@@ -15,6 +15,7 @@ use App\Admin\Actions\SyncPartnerFeed;
 use App\Admin\RelationManagers\PostComments;
 use App\Admin\RelationManagers\PostIssues;
 use App\Admin\RelationManagers\PostTags;
+use App\Admin\Widgets\PostsPerWeek;
 use App\Enums\Role;
 use App\Enums\Stage;
 use App\Enums\Visibility;
@@ -27,6 +28,7 @@ use Halogen\Action\ActionGroup;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\EditAction;
+use Halogen\Action\Page;
 use Halogen\Action\UrlAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
@@ -53,6 +55,8 @@ use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
 use Halogen\Form\ToggleButtons;
 use Halogen\Navigation\SubNavigationPage;
+use Halogen\Notification;
+use Halogen\NotificationAction;
 use Halogen\Resource;
 use Halogen\Schema\Alignment;
 use Halogen\Schema\Color;
@@ -368,6 +372,11 @@ final class PostResource extends Resource
         ];
     }
 
+    public function headerWidgets(): array
+    {
+        return [PostsPerWeek::make()->on(Page::Index)];
+    }
+
     public function recordSubNavigation(): array
     {
         return [SubNavigationPage::view(), SubNavigationPage::edit(), SubNavigationPage::relation(PostComments::class), SubNavigationPage::relation(PostTags::class)];
@@ -437,6 +446,14 @@ final class PostResource extends Resource
     {
         $user = Auth::user();
         abort_if($user instanceof User && $user->role->isWriter() && $post->getOriginal('published') === true, 409, __('An editor changes a post once it\'s published.'));
+    }
+
+    /** It leads to the page where the post's writer and its reviewer work on it. */
+    public static function about(Post $post, Notification $notification, NotificationAction ...$more): Notification
+    {
+        $open = NotificationAction::make(fn (): string => __('Open the post'))->url(self::editUrl($post))->markAsRead();
+
+        return $notification->body($post->title)->actions([$open, ...array_values($more)]);
     }
 
     private static function words(Post $post): int

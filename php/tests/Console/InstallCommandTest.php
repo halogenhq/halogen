@@ -43,6 +43,14 @@ it('writes a second panel, with its test and the setting that analysis needs', f
         ->and(File::get(base_path('phpstan.neon')))->toContain('parseModelCastsMethod: true');
 });
 
+it('writes a bell, and the migration of its table once', function () {
+    ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class, '--notifications' => true])->expectsOutputToContain('The migration of the [notifications] table created.')->assertSuccessful();
+    ScratchTestCase::command('halogen:install', ['panel' => 'desk', '--renderer' => PlainRenderer::class, '--notifications' => true])->expectsOutputToContain('has a migration, which stays as it is')->assertSuccessful();
+
+    expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toContain("->accessFor('open-admin')\n            ->databaseNotifications()\n            ->resources([")
+        ->and(File::glob(database_path('migrations/*_create_notifications_table.php')))->toHaveCount(1);
+});
+
 it('keeps the files that exist', function () {
     File::ensureDirectoryExists(app_path('Providers'));
     File::put(app_path('Providers/AdminPanelProvider.php'), 'mine');

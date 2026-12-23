@@ -34,6 +34,8 @@ use Illuminate\Support\Facades\Auth as Guard;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\OnceProp;
+use Inertia\ProvidesInertiaProperties;
+use Inertia\RenderContext;
 use LogicException;
 
 /**
@@ -41,7 +43,7 @@ use LogicException;
  *
  * @internal
  */
-final readonly class SharedPanel
+final readonly class SharedPanel implements ProvidesInertiaProperties
 {
     public function __construct(
         private PanelDefinition $panel,
@@ -53,6 +55,7 @@ final readonly class SharedPanel
         private CurrentTenant $tenant,
         private Membership $membership,
         private EmailVerification $verification,
+        private UserNotifications $notifications,
     ) {}
 
     public function auth(): Auth
@@ -73,6 +76,7 @@ final readonly class SharedPanel
         $catalog = Catalog::current();
         $user = Guard::user();
         $isMember = $user !== null && $this->isMember($user);
+        $settings = $this->panel->notifications;
 
         $panel = new Panel(
             brandName: $this->panel->brandName ?? config()->string('app.name'),
@@ -86,7 +90,9 @@ final readonly class SharedPanel
             timezone: Timezone::current(),
             assetModules: $this->modules->schemas() ?: Absent::Property,
             loginUrl: $user === null ? $this->panel->loginUrl() : Absent::Property,
+            databaseNotifications: $isMember && $settings->isStored ? $settings->toSchema($this->panel->shell) : Absent::Property,
             hasNavigationBadges: $isMember && $this->navigation->hasBadges($user) ?: Absent::Property,
+            notificationsPosition: $settings->toasts ?? Absent::Property,
             tenant: $this->panel->tenant === null ? Absent::Property : $this->tenant(),
         );
 
@@ -100,6 +106,21 @@ final readonly class SharedPanel
             ...($isMember && ! isset($this->panel->shell['withoutNavigation']) ? ['navigation' => self::kept('navigation', fn (): array => $this->navigation->groups($user))] : []),
             ...($user === null ? [] : ['userMenu' => self::kept('userMenu', fn (): UserMenu => $isMember ? $this->navigation->userMenu($user) : new UserMenu)]),
         ];
+    }
+
+    /**
+     * The bell's, for a user whom the page knows by then.
+     *
+     * @return array<string, mixed>
+     */
+    public function toInertiaProperties(RenderContext $context): array
+    {
+        $user = Guard::user();
+
+        return $user !== null && $this->panel->notifications->isStored && $this->isMember($user) ? [
+            'unreadDatabaseNotificationsCount' => fn (): ?int => $this->notifications->unread($user),
+            'databaseNotifications' => $this->notifications->page($user, $context->request),
+        ] : [];
     }
 
     /**

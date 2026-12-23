@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Closure;
+use Halogen\Action\Action;
 use Halogen\Action\ActionKind;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
@@ -20,6 +21,7 @@ use Halogen\Form\ShownForm;
 use Halogen\Resource;
 use Halogen\Schema\Operation;
 use Illuminate\Contracts\Container\Container;
+use LogicException;
 
 /**
  * The actions that a resource places on its table and in its pages' headers.
@@ -95,6 +97,28 @@ final readonly class ResourceActions
     public function onRecord(Resource $resource, string $name): BoundAction
     {
         return $this->first($name, ActionKind::Record, [fn (): BoundActions => $this->ofRows($resource), ...$this->recordPages($resource)]);
+    }
+
+    /**
+     * The name of the action that a button outside the resource's pages runs, which has no place for a form.
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  class-string<Action<*, *>>  $class
+     */
+    public function runnable(Resource $resource, string $class): string
+    {
+        foreach ([fn (): BoundActions => $this->ofRows($resource), ...$this->recordPages($resource)] as $place) {
+            $action = array_find($place()->all(), fn (BoundAction $action): bool => $action->handler !== null && $class === $action->handler::class);
+            if ($action === null) {
+                continue;
+            }
+            if ($action->fields !== []) {
+                throw new LogicException("A button of a notification can't run {$class}, whose form it has no place for. Link to the record's page.");
+            }
+
+            return $action->name;
+        }
+        throw new LogicException($resource::class." has no record action {$class} to run.");
     }
 
     /** @param \Halogen\Resource<*> $resource */

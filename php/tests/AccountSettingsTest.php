@@ -18,10 +18,10 @@ use Halogen\Form\TextInput;
 use Halogen\InvalidDeclarations;
 use Halogen\Panel;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
+use Halogen\Tests\Fixtures\Lounge\Guest;
 use Halogen\Tests\Fixtures\Lounge\Patron;
 use Halogen\Tests\Fixtures\Lounge\ProfileData;
 use Halogen\Tests\Fixtures\Lounge\ProfilePage;
-use Halogen\Tests\Fixtures\Models\User;
 use Halogen\Tests\LoungeTestCase;
 use Illuminate\Auth\GenericUser;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -38,14 +38,14 @@ function lounge(): Panel
 }
 
 it('names what the users, the routes and the policies lack', function () {
-    config(['auth.providers.users.model' => User::class, 'auth.passwords' => ['admins' => ['provider' => 'admins']]]);
+    config(['auth.providers.users.model' => Guest::class, 'auth.passwords' => ['admins' => ['provider' => 'admins']]]);
 
     expect(AccountProblems::of(lounge()->passwordReset()->emailVerification()->withoutLogin()->profile(ProfilePage::class)->accountDeletionFor('vanish')->definition()))->toBe([
         "passwordReset(): No broker of `auth.passwords` resets the passwords of the [web] guard's users.",
-        'passwordReset() and emailVerification() mail the user, and Halogen\Tests\Fixtures\Models\User doesn\'t use Illuminate\Notifications\Notifiable.',
-        'emailVerification(): Halogen\Tests\Fixtures\Models\User doesn\'t implement Illuminate\Contracts\Auth\MustVerifyEmail, so it would let everyone in.',
+        'passwordReset() and emailVerification() mail the user, and Halogen\Tests\Fixtures\Lounge\Guest doesn\'t use Illuminate\Notifications\Notifiable.',
+        'emailVerification(): Halogen\Tests\Fixtures\Lounge\Guest doesn\'t implement Illuminate\Contracts\Auth\MustVerifyEmail, so it would let everyone in.',
         'withoutLogin(): the application has no route named [login], where a guest would log in.',
-        'accountDeletionFor(): no gate and no policy of Halogen\Tests\Fixtures\Models\User has the ability [vanish].',
+        'accountDeletionFor(): no gate and no policy of Halogen\Tests\Fixtures\Lounge\Guest has the ability [vanish].',
     ]);
 });
 

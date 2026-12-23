@@ -20,6 +20,7 @@ final class InstallCommand extends Command
 
     protected $signature = 'halogen:install
     {panel=admin : The panel\'s ID in kebab case, which is also its path}
+    {--notifications : Shows a bell with the messages that the application keeps for each user}
     {--renderer= : The class of the renderer that draws the panel}';
 
     protected $description = 'Create an admin panel';
@@ -49,6 +50,7 @@ final class InstallCommand extends Command
             '{{ user }}' => class_basename($user),
             '{{ ability }}' => "open-{$id}",
             '{{ id }}' => $id,
+            '{{ notifications }}' => $this->option('notifications') ? "\n            ->databaseNotifications()" : '',
         ]);
         if (! ServiceProvider::addProviderToBootstrapFile($provider, $this->laravel->getBootstrapProvidersPath())) {
             $this->components->warn("Register [{$provider}] with the application's other providers.");
@@ -58,6 +60,12 @@ final class InstallCommand extends Command
             '{{ id }}' => $id,
         ]);
         $this->analysis($files);
+        if ($this->option('notifications')) {
+            // It refuses a table that a migration creates already.
+            $this->callSilently('make:notifications-table') === self::SUCCESS
+                ? $this->components->info('The migration of the [notifications] table created.')
+                : $this->components->warn('The [notifications] table has a migration, which stays as it is.');
+        }
 
         $this->components->info((new Name($id))->label()." is at [/{$id}].");
         $this->components->bulletList([
