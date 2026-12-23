@@ -7,6 +7,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/messages"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -35,6 +36,12 @@ func (f *TrashedFilter) Promoted() *TrashedFilter { f.promoted = true; return f 
 func (f *TrashedFilter) bind(*bind.Probe) (schema.Filter, bind.Filter, error) {
 	trashed := schema.TrashedFilter{FilterBase: f.base(f.name, cmp.Or(f.label, bind.Field{Column: f.name}.Label()))}
 	shown, err := schema.FilterOf(schema.BuiltinFilter{TrashedFilter: &trashed})
-	// The resource applies the choice before searches and counts.
-	return shown, bind.Filter{Name: f.name, Constrain: func(context.Context, schema.FilterValue) ([]bind.Constraint, error) { return nil, nil }}, err
+	constrain := func(_ context.Context, value schema.FilterValue) ([]bind.Constraint, error) {
+		if _, ok := choice(value); !ok {
+			return nil, nil
+		}
+		// The resource applies the choice before searches and counts.
+		return []bind.Constraint{{Op: bind.ConstraintScope, Scope: func(_ context.Context, query rows.Rows) rows.Rows { return query }}}, nil
+	}
+	return shown, bind.Filter{Name: f.name, Constrain: constrain}, err
 }

@@ -3,7 +3,8 @@ import { filterParams } from './filters';
 import type { SelectionSnapshot } from './table-selection';
 
 // The endpoint that a bulk action of the list at `base` runs at. With every matching record selected, the searches, the
-// filters and the tab of its query string pick the records.
+// filters, the tab and the layout of its query string pick the records. A list without a filter says so, since the
+// server filters a query that names none by the defaults.
 export function bulkActionUrl(base: string, action: Action, query: TableQuery, allMatching: boolean): string {
     const url = `${base}/bulk-actions/${encodeURIComponent(action.name)}`;
     if (!allMatching) return url;
@@ -11,9 +12,14 @@ export function bulkActionUrl(base: string, action: Action, query: TableQuery, a
     if (query.search) params.set('search', query.search);
     if (query.tab) params.set('tab', query.tab);
     for (const [name, value] of Object.entries(query.searchColumns)) params.set(`search_columns[${name}]`, value);
-    for (const [name, value] of Object.entries(query.filters))
+    const filters = Object.entries(query.filters);
+    if (!filters.length) params.set('filter[]', '');
+    for (const [name, value] of filters)
         for (const [key, item] of filterParams(`filter[${name}]`, value)) params.append(key, item);
-    return params.size ? `${url}?${params}` : url;
+    if (query.layout) params.set('layout', query.layout);
+    if (query.calendar) params.set('calendar', query.calendar);
+    if (query.date) params.set('date', query.date);
+    return `${url}?${params}`;
 }
 
 // The records that a bulk action's run posts, with the `versions` that the selected rows showed for an action that

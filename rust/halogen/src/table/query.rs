@@ -772,6 +772,54 @@ impl TableSpec {
         Ok(filters)
     }
 
+    /// The names of the filters of `query` whose value the shown filters don't read, or that they don't hold.
+    pub(crate) fn unread_filters(&self, query: &TableQuery) -> Vec<String> {
+        let is_unread = |name: &str, value| !self.filter_named(name).is_some_and(|filter| filter.reads(value));
+        let filters = query.filters.iter();
+        filters
+            .filter(|(name, value)| is_unread(name, value))
+            .map(|(name, _)| name.clone())
+            .collect()
+    }
+
+    /// What `query` narrows the list by that the table doesn't read, which a page ignores: a filter as
+    /// `filters.status`, a column's search as `search_columns.email`, and `search`, `tab` and `layout`.
+    pub(crate) async fn unread(&self, query: &TableQuery) -> laravel::Result<Vec<String>> {
+        let mut unread: Vec<String> = Vec::new();
+        let has_layout = match query.layout {
+            Some(ListLayout::Board) => self.shown_board().is_some(),
+            Some(ListLayout::Calendar) => self.shown_calendar().is_some(),
+            None => true,
+        };
+        if !has_layout {
+            unread.push("layout".to_owned());
+        }
+        if query.search.is_some() && !self.has_search_callback() && self.searchable_columns().is_empty() {
+            unread.push("search".to_owned());
+        }
+        if query.tab.as_deref().is_some_and(|tab| self.tab_named(tab).is_none()) {
+            unread.push("tab".to_owned());
+        }
+        let searched = |name: &str| {
+            self.iter_columns()
+                .any(|column| column.is_searchable_individually() && column.name() == name)
+        };
+        let searches = query.search_columns.keys().filter(|name| !searched(name));
+        unread.extend(searches.map(|name| format!("search_columns.{name}")));
+        let mut filters = self.unread_filters(query);
+        if filters.is_empty() {
+            // What a filter finds out as it runs, such as whether its form's rules accept the value.
+            let read = self.validate_filters(query.filters.clone()).await?;
+            let changed = query
+                .filters
+                .iter()
+                .filter(|(name, value)| read.get(*name) != Some(value));
+            filters.extend(changed.map(|(name, _)| name.clone()));
+        }
+        unread.extend(filters.into_iter().map(|name| format!("filters.{name}")));
+        Ok(unread)
+    }
+
     /// The options that the shown filter `name` finds on the server: those of `values` with their
     /// labels, when there are some, or else those that it finds for `search`. None when no such filter
     /// finds its options there.
@@ -988,7 +1036,25 @@ impl TableQuery {
             Some(_) => {}
             None => self.tab = None,
         }
-        let sets_filters = keys.iter().any(|key| key.starts_with("filter["));
+        self.apply_filter_defaults(table, query_string);
+        // A layout groups and pages the records its own way.
+        if self.layout.is_some() {
+            self.group = None;
+            self.page = None;
+            self.cursor = None;
+        }
+        if self.layout == Some(ListLayout::Calendar)
+            && let Some(calendar) = &table.calendar
+        {
+            super::calendar::shown(&mut self, calendar);
+        }
+        self
+    }
+
+    /// Filters the query by the filters' defaults when `query_string` sets none of the filters of `table`, as
+    /// [`apply_defaults`](Self::apply_defaults) does.
+    pub(crate) fn apply_filter_defaults(&mut self, table: &schema::Table, query_string: &str) {
+        let sets_filters = form_urlencoded::parse(query_string.as_bytes()).any(|(key, _)| key.starts_with("filter["));
         if !sets_filters {
             for filter in &table.filters {
                 let default = match filter.props.get("default") {
@@ -1004,18 +1070,6 @@ impl TableQuery {
                 self.filters.insert(filter.name.clone(), default);
             }
         }
-        // A layout groups and pages the records its own way.
-        if self.layout.is_some() {
-            self.group = None;
-            self.page = None;
-            self.cursor = None;
-        }
-        if self.layout == Some(ListLayout::Calendar)
-            && let Some(calendar) = &table.calendar
-        {
-            super::calendar::shown(&mut self, calendar);
-        }
-        self
     }
 }
 

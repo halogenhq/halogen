@@ -4,8 +4,7 @@ use laravel::inertia::{self, Prop};
 use serde_json::Value;
 
 use crate::form::translatable::in_locale_of;
-use crate::resource::TableQuery;
-use crate::resource::pages::{applied, table_schema};
+use crate::resource::pages::{list_query, table_schema};
 use crate::schema::Operation;
 use crate::schema::props::RecordNavigation;
 use crate::{PanelUser, Resource};
@@ -54,7 +53,7 @@ async fn record_navigation<U: PanelUser>(
         return Ok(None);
     }
     let table = table_schema(&*resource, user).await?;
-    let query = applied(TableQuery::parse(list), &table).apply_defaults(&table, list);
+    let query = list_query(&*resource, user, &table, list).await?;
     resource
         .reads()
         .record_navigation(user, key, query, operation)

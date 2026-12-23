@@ -128,6 +128,23 @@ Query keys are snake_case and nest in brackets. The table of a widget or of a re
 | `filter[]=` | Clear all filters. Omit the filter keys to use the defaults. |
 | `filter[builder][i][constraint]` | Set `constraint`, `operator` and `value` under rule `i`. Use `filter[builder][or][g][i]` for group `g`. A builder accepts up to 100 rules nested at most five levels deep. |
 
+### Select every match
+
+A bulk run with `"all": true` takes the records of the list’s query. It reads the query as the page does, with the same defaults, for the same user. A page ignores what it doesn’t read. A run refuses it, since the part left out would widen the selection to records that the list doesn’t show.
+
+| In the query | A run on every match |
+|---|---|
+| No filter key, `filter[]=` or a key with a blank value | Runs, on the defaults or without a filter |
+| `sort`, `group`, `page`, `per_page`, `cursor`, `total`, `locale`, `limits` or a key that the table doesn’t define | Runs, since none narrows the list |
+| A filter that the table doesn’t have, or has and hides from the user | Refuses, with the same answer for both |
+| A filter’s value that the filter doesn’t read whole: an unknown option, alone or among others, a malformed date or number, a range without an end, a field that its form doesn’t have, or more values or levels than it accepts | Refuses |
+| `tab` or `layout` that the list doesn’t have, or a calendar’s `calendar` or `date` that isn’t one | Refuses |
+| `search` on a table that isn’t searchable, or `search_columns` of a column that doesn’t search on its own | Refuses |
+
+The run is authorized first and the query is checked next, before any record is read. The panel answers a refused query as it answers a selection of too many records: a redirect back to the list with the toast `bulk_actions.stale_list`. The HTTP API and the tools for AI answer with an invalid input that names each part, as in `/selection/filters/status`. In their JSON, `null` leaves a filter out and an empty list is a value that no filter reads. A run on `keys` ignores the query.
+
+A page’s `query` prop leaves out the filters that its list doesn’t read, so a renderer builds the run from it. A filter whose options a host’s search finds is the exception: only a run looks its options up. The renderer sends `filter[]=` when the prop has no filter, and the prop’s `layout`, `calendar` and `date`.
+
 ## Carry a list to its records
 
 A link from a list to a record’s Edit or View page carries the list’s query under one key, and the page’s previous and next records follow that list.

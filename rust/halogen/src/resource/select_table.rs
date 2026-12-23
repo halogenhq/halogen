@@ -1,5 +1,5 @@
-use super::pages::{applied, offer_related, table_schema, without_actions};
-use super::{IndexRecords, Narrowing, TableQuery};
+use super::pages::{list_query, offer_related, table_schema, without_actions};
+use super::{IndexRecords, Narrowing};
 use crate::panel::AnyPanel;
 use crate::schema::{self, SelectTable};
 use crate::{PanelUser, Resource, icon_nodes};
@@ -16,7 +16,7 @@ pub(crate) async fn select_table<U: PanelUser>(
     let mut table = table_schema(resource, Some(user)).await?;
     offer_related(panel, user, resource, &mut table).await?;
     only_choosing(&mut table);
-    let query = applied(TableQuery::parse(query_string), &table).apply_defaults(&table, query_string);
+    let query = list_query(resource, Some(user), &table, query_string).await?;
     let IndexRecords {
         records,
         record_icon_nodes,

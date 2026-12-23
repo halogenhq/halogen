@@ -115,6 +115,12 @@ pub trait FilterSpec: Send + Sync + 'static {
     /// doesn't understand.
     fn constraint(&self, value: &FilterValue) -> Option<Constraint>;
 
+    /// Whether the filter reads the whole of `value`, rather than ignoring it or a part of it. A write on every
+    /// record that a list matches refuses one that it doesn't.
+    fn reads(&self, value: &FilterValue) -> bool {
+        self.constraint(value).is_some() && self.input().is_none_or(|input| input.names_all(value))
+    }
+
     /// What reads the filter's value as its typed input, and validates it before the list reads it: a
     /// custom filter's. None by default.
     fn input(&self) -> Option<&FilterInput> {

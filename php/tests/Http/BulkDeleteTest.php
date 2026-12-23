@@ -97,6 +97,27 @@ it('deletes what the query of the list matches, but the records unticked since',
     expect(toasted()['title'])->toBe('Deleted 2.')->and(Post::query()->pluck('title')->all())->toBe(['rust two', 'go']);
 });
 
+it('deletes nothing where the list leaves out a part of the query, and says so of a hidden filter too', function () {
+    article(['title' => 'rust one', 'featured' => true]);
+    $stale = ['status' => 'danger', 'title' => "The list's filters no longer match this page, so nothing ran. Check them, then select the records again."];
+    actingAs(user('admin'));
+    foreach (['filter[unknown]=1', 'filter[status][]=draft&filter[status][]=gone', 'filter[featured]=maybe', 'tab=gone'] as $query) {
+        bulkDelete(['all' => true], "?search=rust&{$query}")->assertRedirect('/admin/posts?page=1');
+        expect(toasted())->toBe($stale);
+    }
+
+    Session::flush();
+    Gate::before(fn ($user, string $ability): ?bool => $ability === 'delete' ? true : null);
+    actingAs(user('editor', 'editor@example.com'));
+    foreach (['filter[paid]=0', 'filter[unknown]=1'] as $query) {
+        bulkDelete(['all' => true], "?{$query}");
+        expect(toasted())->toBe($stale);
+    }
+    assertDatabaseCount('posts', 1);
+    bulkDelete(['all' => true], '?filter[]=');
+    expect(toasted()['title'])->toBe('Deleted 1.');
+});
+
 it("deletes nothing out of the user's reach", function () {
     $freelancer = user('freelancer');
     $other = article(['title' => 'Unseen']);
