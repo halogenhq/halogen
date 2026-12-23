@@ -16,7 +16,9 @@ use DateTimeZone;
 use Halogen\Action\ActionGroup;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\EditAction;
+use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
+use Halogen\ActivityLog\ActivityLog;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\TextEntry;
@@ -94,6 +96,11 @@ final class StaffResource extends Resource
     public function isScopedToTenant(): bool
     {
         return false;
+    }
+
+    public function isRestorable(): bool
+    {
+        return true;
     }
 
     public function navigationGroup(): string
@@ -191,6 +198,18 @@ final class StaffResource extends Resource
                     ? $query->whereIn('timezone', $zones)->orWhereNull('timezone')
                     : $query->whereIn('timezone', $zones)),
         ])->recordActions([ActionGroup::make([ViewAction::make(), EditAction::make(), ChangeRole::class, ResetMultiFactorAuthentication::class, DeleteAction::make()])]);
+    }
+
+    /** What a colleague changed, as the editor-in-chief reads it before their review. */
+    public function viewHeaderActions(Columns $user): array
+    {
+        return [
+            UrlAction::make('Activity')
+                ->label(__('Activity'))
+                ->icon(Icon::Activity)
+                ->urlUsing(fn (User $user): string => ActivityLog::url($user))
+                ->visibleFor('view-activity'),
+        ];
     }
 
     public function recordSubNavigation(): array

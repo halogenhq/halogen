@@ -132,6 +132,11 @@ final class PostResource extends Resource
         return $post->publication;
     }
 
+    public function isRestorable(): bool
+    {
+        return true;
+    }
+
     public function navigationGroup(): string
     {
         return Desk::Newsroom->value;

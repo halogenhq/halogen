@@ -34,6 +34,12 @@ final class AdminPolicy
         return $user->role->canEdit() ? Response::allow() : Response::deny(__('Only editors read the analytics.'));
     }
 
+    /** The editor-in-chief and the board review the newsroom's changes. */
+    public function viewActivity(User $user): bool
+    {
+        return $user->role === Role::Admin || $user->role === Role::Viewer;
+    }
+
     public function viewSettings(User $user): Response
     {
         return $user->role->canEdit() || $user->role === Role::Viewer || $user->role === Role::Author
