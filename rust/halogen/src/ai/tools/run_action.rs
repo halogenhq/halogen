@@ -234,12 +234,9 @@ async fn resource_action<U: PanelUser>(
         RunTarget::Record { .. } if toolbox.reads(&*resource) => records.titles(&keys, 1).await?.pop(),
         _ => None,
     };
-    let mut ran = records.run_action(&action, run, keys.clone(), input).await?;
-    if let RunResult::Outcome(outcome) = &mut ran
-        && !toolbox.reads(&*resource)
-    {
-        outcome.without_titles();
-    }
+    let ran = records
+        .run_action(&action, run, keys.clone(), input, toolbox.reads(&*resource))
+        .await?;
     if !approval.offers_undo() {
         return reply(Some(&slug), &action, &keys, title, ran);
     }

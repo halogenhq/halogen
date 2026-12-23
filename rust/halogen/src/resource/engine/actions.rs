@@ -21,7 +21,7 @@ use crate::form::{FieldAccess, StoredFiles, UploadTarget};
 use crate::http::precognition::Precognition;
 use crate::macro_support::{boxed, dispatch_write, written_by};
 use crate::resource::pages::replicated;
-use crate::resource::{BoxFuture, ErasedRecord, SavedRecord, Write, WriteKind};
+use crate::resource::{BoxFuture, ErasedRecord, RecordAbility, SavedRecord, Write, WriteKind};
 use crate::schema::BuiltinActionName;
 use crate::table::option_text;
 use crate::trace::Trace;
@@ -704,8 +704,9 @@ pub fn run_bulk<'a, U: PanelUser>(
     Box::pin(async move {
         let Selected { keys, versions, input } = selected;
         action.throttle(user, engine.slug(), input.check.as_ref()).await?;
+        let names_viewed = input.names_viewed;
         let run = action.prepare(user, input).await?.versions(versions);
-        run_on_keys(&*engine, &run, keys, database_transactions).await
+        run_on_keys(&*engine, &run, keys, database_transactions, names_viewed).await
     })
 }
 
@@ -748,6 +749,7 @@ fn run_on_keys<'a>(
     run: &'a dyn BulkRuns,
     keys: &'a [String],
     database_transactions: bool,
+    names_viewed: bool,
 ) -> BoxFuture<'a, BulkOutcome> {
     Box::pin(async move {
         let (slug, source) = (engine.slug(), engine.source());
@@ -801,7 +803,7 @@ fn run_on_keys<'a>(
                 if !together {
                     queued::record_started(&key).await;
                 }
-                let title = match title_of(engine, &record) {
+                let title = match named(engine, &record, names_viewed).await {
                     Ok(title) => title,
                     Err(error) if together => return Err(error),
                     Err(error) => {
@@ -889,6 +891,17 @@ async fn run_all(
         }
         Err(error) => outcome.fail_all(allowed, &error),
     }
+}
+
+async fn named(
+    engine: &dyn ResourceEngine,
+    record: &ErasedRecord<'_>,
+    names_viewed: bool,
+) -> laravel::Result<Option<String>> {
+    if names_viewed && !engine.allows(record, RecordAbility::View).await?.allowed() {
+        return Ok(None);
+    }
+    title_of(engine, record)
 }
 
 // The title that the outcome names `record` by: the one that the resource's `record_title` gives it, or else the value
