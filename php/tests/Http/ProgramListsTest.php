@@ -32,6 +32,7 @@ use Halogen\Tests\Fixtures\Wire\Shelved;
 use Halogen\Tests\Fixtures\Wire\WiredArticleResource;
 use Halogen\Tests\WireTestCase;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -233,6 +234,9 @@ it('gives a program fifty records at most, whatever a page of the panel holds', 
 });
 
 it('searches nothing that the resource withholds from programs, in any way of searching', function (Closure $mode) {
+    if (DB::getDriverName() === 'pgsql') {
+        DB::statement("create or replace function immutable_unaccent(text) returns text language sql immutable as \$\$ select public.unaccent('public.unaccent', \$1) \$\$");
+    }
     $desk = new Desk;
     shelved($desk, 'Opera', 'culture');
     $token = WireTestCase::token($desk->ada);

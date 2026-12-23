@@ -39,7 +39,7 @@ abstract class WireTestCase extends PanelTestCase
     protected function defineEnvironment($app): void
     {
         parent::defineEnvironment($app);
-        config(['auth.providers.users.model' => Editor::class, 'queue.batching.database' => 'testing']);
+        config(['auth.providers.users.model' => Editor::class, 'queue.batching.database' => config('database.default')]);
     }
 
     protected function getPackageProviders($app): array
@@ -47,10 +47,9 @@ abstract class WireTestCase extends PanelTestCase
         return [ServiceProvider::class, HalogenServiceProvider::class, McpServiceProvider::class, AppServiceProvider::class, WirePanelProvider::class, FeedPanelProvider::class];
     }
 
-    protected function defineDatabaseMigrations(): void
+    protected function migrations(): array
     {
-        parent::defineDatabaseMigrations();
-        $this->loadMigrationsFrom(dirname(__DIR__).'/database/ai');
+        return [...parent::migrations(), dirname(__DIR__).'/database/ai'];
     }
 
     public static function editor(string $role = 'editor', Publication ...$publications): Editor

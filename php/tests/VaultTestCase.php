@@ -34,10 +34,9 @@ abstract class VaultTestCase extends PanelTestCase
         Gate::define('hold-the-key', fn (Keeper $user): bool => $user->role === 'admin');
     }
 
-    protected function defineDatabaseMigrations(): void
+    protected function migrations(): array
     {
-        parent::defineDatabaseMigrations();
-        $this->loadMigrationsFrom(dirname(__DIR__).'/database/ai');
+        return [...parent::migrations(), dirname(__DIR__).'/database/ai'];
     }
 
     protected function getPackageProviders($app): array
