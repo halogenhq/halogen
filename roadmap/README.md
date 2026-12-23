@@ -1,6 +1,6 @@
 # Halogen roadmap
 
-Halogen for Laravel Rust and Laravel Go is out, at 0.6.0, with eight official plugins in both languages. The panel's planned features are built. What is left is keeping up with Laravel, adding Laravel PHP, and getting Halogen used and trusted by people who didn't write it.
+Halogen for Laravel Rust and Laravel Go is out, at 0.6.0, with eight official plugins at 0.2.0 in both languages. The panel's planned features are built. What is left is keeping up with Laravel, adding Laravel PHP, and getting Halogen used and trusted by people who didn't write it.
 
 | Page | Contents |
 |---|---|
@@ -14,35 +14,28 @@ Halogen for Laravel Rust and Laravel Go is out, at 0.6.0, with eight official pl
 
 | Step | What | Starts |
 |---|---|---|
-| 1 | [The plugins](#1-the-plugins-on-halogen-06) on Halogen 0.6 | in progress |
-| 2 | [Halogen for Laravel PHP](#2-halogen-for-laravel-php) | in progress |
-| 3 | [Halogen 0.7.0](#3-halogen-070-on-laravel-10), on Laravel 1.0 | the day Laravel tags it |
-| 4 | [Halogen 1.0](#4-halogen-10) | after a release candidate that others have used |
+| 1 | [Halogen for Laravel PHP](#1-halogen-for-laravel-php) | in progress |
+| 2 | [Halogen 0.7.0](#2-halogen-070-on-laravel-10), on Laravel 1.0 | the day Laravel tags it |
+| 3 | [Halogen 1.0](#3-halogen-10) | after a release candidate that others have used |
 
-Two lanes run beside every step: [the first hour and trust](#the-first-hour-and-trust), and [bugs and features](#bugs-and-features). Step 3 interrupts step 2, because a Rust application on Laravel 1.0 can't use a Halogen built for 0.5.
+Two lanes run beside every step: [the first hour and trust](#the-first-hour-and-trust), and [bugs and features](#bugs-and-features). Step 2 interrupts step 1, because a Rust application on Laravel 1.0 can't use a Halogen built for 0.5.
 
-### 1. The plugins on Halogen 0.6
+### 1. Halogen for Laravel PHP
 
-Halogen 0.6.0 shipped on 2026-12-23, on Laravel 0.5. What is left of [P82](phases/p82-laravel-0-5-and-1-0.md) T82.8 is a 0.2.0 of each official plugin. Backup waits for [spatie/laravel-backup-go#8](https://github.com/spatie/laravel-backup-go/pull/8).
-
-API resources, MCP and `RequirePassword` aren't in Laravel 0.5. Halogen keeps its own until a release has them.
-
-### 2. Halogen for Laravel PHP
-
-[P78](phases/p78-php.md): every feature in PHP, over the same contract, test cases and React renderer. It lands in waves, each complete with its docs.
+[P78](phases/p78-php.md): every feature in PHP, over the same contract, test cases and React renderer. It has no release yet, and no date for one. It lands in waves, each complete with its docs.
 
 1. P79 T79.9 first: The Forge's shared files move to `examples/`, so that three languages read them from one place.
 2. PH0 lays the foundation, on declarations that name a column as `$post->title` (D92).
 3. PH1 to PH12 follow Rust's order. The first wave that a team could use ships as a preview, so that people can answer before the rest is written.
 
-### 3. Halogen 0.7.0, on Laravel 1.0
+### 2. Halogen 0.7.0, on Laravel 1.0
 
 Taylor Otwell is [targeting January 4](https://x.com/taylorotwell/status/2130756601594478629) for the stable release of Laravel Rust and Go. That is a target, and "stable" most likely means 1.0.
 
-- P82 T82.9: use what Laravel has merged by then, such as API resources and MCP.
+- P82 T82.9: use what Laravel has merged by then, such as API resources, MCP and `RequirePassword`. Halogen keeps its own until a release has them.
 - P82 T82.10: the port and the release, as soon as the tags exist.
 
-### 4. Halogen 1.0
+### 3. Halogen 1.0
 
 1.0 is a promise not to break your panel, so it follows use and not a date ([D91](decisions.md#d91-halogen-07-on-laravel-10-and-10-after-outside-use)).
 
@@ -79,13 +72,13 @@ Taylor Otwell is [targeting January 4](https://x.com/taylorotwell/status/2130756
 | 0.1.0 | 0.2 | The first preview | 2026-12-08 |
 | 0.2.0 | 0.3 | Everything since 0.1.0 | 2026-12-10 |
 | 0.3.0 | 0.3 | Capability traits and clearer setter names | 2026-12-15 |
-| 0.4.0 | 0.4 | Performance and server rendering | 2026-12-16 |
+| 0.4.0 | 0.4 | Performance and server rendering | 2026-12-17 |
 | 0.4.1 | 0.4 | Security fixes | 2026-12-17 |
 | 0.5.0 | 0.4 | Laravel Go's first release, the assistant and the plugins | 2026-12-21 |
 | 0.5.1 | 0.4 | Security fixes, with six advisories | 2026-12-22 |
 | 0.6.0 | 0.5 | Boards, calendars and more, on Laravel's language files | 2026-12-23 |
-| 0.7.0 | 1.0 | Step 3 | |
-| 1.0.0 | 1.x | Step 4 | |
+| 0.7.0 | 1.0 | Step 2 | |
+| 1.0.0 | 1.x | Step 3 | |
 
 The crates, the npm packages and the Go module share one version. Each Halogen minor supports one Laravel minor ([D83](decisions.md)). For a release, the maintainer dispatches the [release workflow](../.github/workflows/release.yml) twice: `prepare` cuts `release/X.Y.Z`, and `publish` publishes it once `ci` passes with the full matrix.
 
