@@ -14,6 +14,7 @@ use Halogen\Schema\DefaultSort;
 use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\Map;
 use Halogen\Schema\Resource as Schema;
+use Halogen\Schema\SortLevel;
 use Halogen\Schema\Table;
 use Halogen\Schema\Width;
 use Halogen\Table\Column;
@@ -62,7 +63,7 @@ final readonly class ResourceSchema
     {
         $columns = $table->columns;
         $declared = $table->declared;
-        $sort = $table->defaultSort;
+        $sorts = array_map(fn (SortLevel $level): DefaultSort => new DefaultSort($level->name, $level->descending), $table->defaultSort());
         $cards = $this->cards($columns, $title);
 
         return new Table(
@@ -77,7 +78,8 @@ final readonly class ResourceSchema
             recordActions: $recordActions,
             toolbarActions: $toolbarActions,
             createAnother: true,
-            defaultSort: $sort === null ? Absent::Property : new DefaultSort($sort->name, $sort->descending),
+            defaultSort: $sorts[0] ?? Absent::Property,
+            defaultSortThen: array_slice($sorts, 1) ?: Absent::Property,
             defaultTab: $declared->defaultTab !== null && $table->tab(null)?->name === $declared->defaultTab ? $declared->defaultTab : Absent::Property,
             emptyStateDescription: $declared->emptyStateDescription ?? Absent::Property,
             emptyStateHeading: $declared->emptyStateHeading ?? Absent::Property,

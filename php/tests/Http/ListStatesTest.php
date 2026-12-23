@@ -96,7 +96,7 @@ it('keeps what the policy decides on each record out of the descriptions, the so
         ->and($columns)->not->toHaveKey('featured')
         ->and(data_get($props, 'resource.table.tabs.*.name'))->toBe(['all', 'drafts', 'unpublished', 'discussed'])
         ->and(data_get($props, 'query.tab'))->toBe('all')
-        ->and(data_get($props, 'query.sort.*.name'))->toBe(['title'])
+        ->and(data_get($props, 'query.sort.*.name'))->toBe(['title', 'id'])
         ->and(filtersOf(data_get($props, 'resource.table.filters')))->not->toHaveKey('paid');
 });
 

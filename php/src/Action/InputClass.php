@@ -88,9 +88,10 @@ final class InputClass
      *
      * @param  class-string<Input>  $input
      * @param  list<Field>  $fields
+     * @param  string|null  $selected  The parameter that takes the ticked rows.
      * @return list<string>
      */
-    public static function problems(string $input, array $fields): array
+    public static function problems(string $input, array $fields, ?string $selected = null): array
     {
         $parameters = self::parameters($input);
         $names = array_map(fn (Field $field): string => $field->name(), $fields);
@@ -98,11 +99,17 @@ final class InputClass
             fn (string $name): string => "[{$name}] has no parameter of the constructor of {$input}.",
             array_values(array_diff($names, array_keys($parameters))),
         );
+        if ($selected !== null && self::typeOf($parameters[$selected] ?? null) !== 'array') {
+            $problems[] = "{$input} takes the ticked rows as \${$selected}, which needs to be an array.";
+        }
+        if (in_array($selected, $names, true)) {
+            $problems[] = "[{$selected}] takes the ticked rows: remove its field from the modal.";
+        }
         foreach ($parameters as $name => $parameter) {
             $field = array_find($fields, fn (Field $field): bool => $field->name() === $name);
             if (! $parameter->isPromoted() || ! $parameter->getDeclaringClass()?->getProperty($name)->isPublic()) {
                 $problems[] = "{$input} takes \${$name}, which is no public property that the constructor promotes.";
-            } elseif ($field === null && ! $parameter->allowsNull() && ! $parameter->isDefaultValueAvailable()) {
+            } elseif ($field === null && $name !== $selected && ! $parameter->allowsNull() && ! $parameter->isDefaultValueAvailable()) {
                 $problems[] = "{$input} takes a \${$name}, and the modal has no field of it. Let it be null, or give it a default.";
             } elseif ($field !== null && ! $parameter->allowsNull() && ! $parameter->isDefaultValueAvailable() && self::typeOf($parameter) !== 'string' && $field->mayBeMissing()) {
                 $problems[] = "[{$name}] may have no value, and {$input} takes no null for it. Let it be null, give it a default, or make the field `required()`.";

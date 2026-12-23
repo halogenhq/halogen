@@ -100,5 +100,5 @@ it('withholds what the model hides', function () {
         }
     });
 
-    expect([$table->searched, $table->sortOf('password'), $table->filters, $table->defaultSort])->toBe([[], [], [], null]);
+    expect([$table->searched, $table->sortOf('password'), $table->filters, $table->defaultSort()])->toBe([[], [], [], []]);
 });

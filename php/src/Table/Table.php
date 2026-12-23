@@ -37,10 +37,8 @@ final class Table
     /** @var list<Item|class-string<HasDefinition<*, *>>> */
     public private(set) array $toolbarActions;
 
-    /** @var ModelColumn<Model, mixed>|null */
-    public private(set) ?ModelColumn $defaultSort = null;
-
-    public private(set) SortDirection $defaultSortDirection = SortDirection::Ascending;
+    /** @var list<Sort> */
+    public private(set) array $defaultSort = [];
 
     /**
      * What the list's search looks in besides its searchable columns.
@@ -158,8 +156,17 @@ final class Table
      */
     public function defaultSort(ModelColumn $column, SortDirection $direction = SortDirection::Ascending): self
     {
-        $this->defaultSort = $column;
-        $this->defaultSortDirection = $direction;
+        return $this->defaultSortBy([$direction === SortDirection::Descending ? Sort::descending($column) : Sort::ascending($column)]);
+    }
+
+    /**
+     * Sorts the list by several columns, the next of which orders the records that those before it order alike.
+     *
+     * @param  list<Sort>  $levels
+     */
+    public function defaultSortBy(array $levels): self
+    {
+        $this->defaultSort = $levels;
 
         return $this;
     }

@@ -34,6 +34,7 @@ final class FeedResource extends Resource
             TextColumn::make($post->status)->sortable(),
             TextColumn::relationship($post->author->name)->sortable(),
             TextColumn::count($post->comments),
+            TextColumn::make($post->created_at)->sortable(),
         ])->paginated([2, 5])->cursorPaginate()->withoutSplitSearchTerms()->defaultSort($post->status, SortDirection::Descending);
     }
 }

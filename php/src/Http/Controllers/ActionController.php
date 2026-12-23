@@ -9,6 +9,7 @@ use Halogen\Action\FooterAction;
 use Halogen\Action\Input;
 use Halogen\Action\InputClass;
 use Halogen\Action\ReplicateAction;
+use Halogen\Eloquent\Conditions;
 use Halogen\Form\Field;
 use Halogen\Http\ActionAnswer;
 use Halogen\Http\ActionDownloads;
@@ -93,7 +94,7 @@ final readonly class ActionController
         $version = $request->query('version');
         $version = is_string($version) && $version !== '' ? $version : null;
         if ($isDownload) {
-            $values = array_intersect_key($sent, array_flip(array_map(fn (Field $field): string => $field->name(), $bound->fields)));
+            $values = array_intersect_key($sent, array_flip([...array_map(fn (Field $field): string => $field->name(), $bound->fields), ...array_filter([$bound->selectedField()])]));
 
             return Inertia::location($this->downloads->pend($this->resource, $bound, $found, $values, $version));
         }
@@ -218,7 +219,27 @@ final readonly class ActionController
     /** @param array<mixed> $sent */
     private function input(BoundAction $bound, #[\SensitiveParameter] array $sent): Input
     {
-        return $bound->input($this->form->check($this->resource, $this->schema->fields($this->resource, $bound), $sent));
+        $values = $this->form->check($this->resource, $this->schema->fields($this->resource, $bound), $sent);
+        $selected = $bound->selectedField();
+
+        return $bound->input($selected === null ? $values : [...$values, $selected => $this->selected($sent[$selected] ?? [])]);
+    }
+
+    /**
+     * The route keys of the ticked rows that the user reaches.
+     *
+     * @return list<int|string>
+     */
+    private function selected(mixed $sent): array
+    {
+        abort_if(! is_array($sent) || count($sent) > $this->resource->resolveTable()->maxSelectableRecords, 422);
+        $query = $this->resource->scopedQuery();
+        $model = $query->getModel();
+        $name = $model->getRouteKeyName();
+        $keys = array_filter($sent, fn (mixed $key): bool => (is_int($key) || is_string($key)) && Conditions::takesKey($model, $name, $key));
+
+        /** @var list<int|string> */
+        return $query->whereIn($query->qualifyColumn($name), $keys)->orderBy($model->getQualifiedKeyName())->pluck($query->qualifyColumn($name))->all();
     }
 
     private function options(Request $request, FieldOptions $options, BoundAction $bound, string $field): JsonResponse

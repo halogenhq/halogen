@@ -10,6 +10,7 @@ use Halogen\Action\RowPatch;
 use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
 use Halogen\Declarations;
+use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\DateTimePicker;
 use Halogen\Form\Form;
@@ -295,7 +296,7 @@ it('lists what keeps an action from its place or from a run', function () {
                 Desk\Assign::using(fn (Definition $action): Definition => $action->schema(Desk\AssignInput::class, fn (Columns $input): array => [
                     TextInput::make($input->token)->unique(),
                     TextInput::make($input->fee)->visibleFor('viewFee'),
-                ])),
+                ])->accessSelectedRecords(Desk\AssignInput::class, fn (Columns $input): Column => $input->token)),
                 Desk\Export::using(fn (Definition $action): Definition => $action->atomic()),
                 Faults\Publish::using(fn (Definition $action): Definition => $action->name('wrong')),
                 UrlAction::make('Read'),
@@ -323,6 +324,8 @@ it('lists what keeps an action from its place or from a run', function () {
     expect($found)->toBe([
         'table() recordActions: two actions are [publish]. Give one a name() of its own.',
         "table() recordActions: [assign] has the field [token], which can't be unique(): the action may write anything.",
+        'table() recordActions: [assign] AssignInput takes the ticked rows as $token, which needs to be an array.',
+        'table() recordActions: [assign] [token] takes the ticked rows: remove its field from the modal.',
         'table() recordActions: [assign] AssignInput takes a $author_id, and the modal has no field of it. Let it be null, or give it a default.',
         'table() recordActions: [assign]: TextInput [fee] runs on no record, and PostPolicy::viewFee() takes one.',
         "table() recordActions: [export] can't be atomic(): it runs once.",

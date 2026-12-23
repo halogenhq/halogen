@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use DateTimeInterface;
 use Halogen\Action\ReplicateAction;
 use Halogen\Events\RecordCreated;
 use Halogen\Events\RecordDeleted;
@@ -73,6 +74,13 @@ final readonly class RecordWriter
         $values = $this->values->fields($source, $copied);
         if ($action->mutate !== null) {
             $values = (array) ($action->mutate)($values, $source);
+            // The host's closure answers with the dates of the record, and the form checks what a browser sends.
+            foreach ($fields as $field) {
+                $value = $values[$field->name()] ?? null;
+                if ($value instanceof DateTimeInterface) {
+                    $values[$field->name()] = $field->hydrate($value);
+                }
+            }
         }
 
         return $this->create($resource, $this->form->check($resource, $fields, $values));

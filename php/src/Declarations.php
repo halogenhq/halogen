@@ -24,6 +24,7 @@ use Halogen\Table\Computed;
 use Halogen\Table\Filter;
 use Halogen\Table\Pagination;
 use Halogen\Table\SelectFilter;
+use Halogen\Table\Sort;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Tenancy\Tenant;
@@ -212,8 +213,8 @@ final class Declarations
             $this->problems[] = "{$at}: two columns are [{$name}].";
         }
         array_push($this->problems, ...array_map(fn (string $problem): string => "{$at}: {$problem}", $table->problems()));
-        if ($table->defaultSort !== null) {
-            $this->named($resource, "{$at}: defaultSort()", $table->defaultSort);
+        foreach ($table->defaultSort as $level) {
+            $this->named($resource, "{$at}: defaultSort()", $level->column);
         }
         foreach ($table->searchable as $column) {
             $this->named($resource, "{$at}: searchable()", $column, isSearched: true);
@@ -268,7 +269,7 @@ final class Declarations
     {
         $hidden = $this->tenants === null || $resource->isScopedToTenant() ? [] : array_filter($this->resources, fn (Resource $one): bool => $one->isScopedToTenant());
         $scoped = array_map(fn (Resource $one): string => $one->model(), $hidden);
-        $sorts = $table->defaultSort === null ? [] : ['defaultSort()' => [$table->defaultSort]];
+        $sorts = ['defaultSort()' => array_map(fn (Sort $level) => $level->column, $table->defaultSort)];
         foreach ($table->columns as $column) {
             $sorts += ["[{$column->name()}]" => $column->sortColumns()];
         }
@@ -299,7 +300,10 @@ final class Declarations
 
     private function isNullable(Model $model, string $column): bool
     {
-        return $this->tables !== null && ($this->columnsOf($model)[$column]['nullable'] ?? false);
+        // The schema builder's timestamps() may hold null, and Eloquent never leaves them so.
+        $isTimestamp = $model->usesTimestamps() && in_array($column, [$model->getCreatedAtColumn(), $model->getUpdatedAtColumn()], true);
+
+        return ! $isTimestamp && $this->tables !== null && ($this->columnsOf($model)[$column]['nullable'] ?? false);
     }
 
     /** @param Resource<*> $resource */

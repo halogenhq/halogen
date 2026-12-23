@@ -134,6 +134,7 @@ final readonly class ActionSchema
             requiresVersion: $bound->isVersioned() ? true : Absent::Property,
             resourceAction: in_array($bound->kind, [ActionKind::Resource, ActionKind::PageUrl], true) ? true : Absent::Property,
             schema: $fields === [] ? Absent::Property : array_map(fn (Field $field) => $field->toSchema(), $fields),
+            selectedRecordsField: $bound->selectedField() ?? Absent::Property,
             size: $shown->size ?? Absent::Property,
             slideOver: $modal?->isSlideOver ? true : Absent::Property,
             tooltip: $shown->tooltip ?? Absent::Property,

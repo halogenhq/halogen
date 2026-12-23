@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Action;
 
 use Closure;
+use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Field;
 use Halogen\Notification;
@@ -35,6 +36,9 @@ final class Definition extends Modal
 
     /** @var (Closure(Columns<TInput>, Columns<TModel>): list<Field>)|null */
     public private(set) ?Closure $schema = null;
+
+    /** @var (Closure(Columns<TInput>): Column<TInput, *>)|null */
+    public private(set) ?Closure $selected = null;
 
     /** @var (Closure(TModel): bool)|null */
     public private(set) ?Closure $visible = null;
@@ -130,6 +134,21 @@ final class Definition extends Modal
     {
         $this->input = $input;
         $this->schema = $fields;
+
+        return $this;
+    }
+
+    /**
+     * Gives a record's action the route keys of the rows that the user ticked, those that they reach alone:
+     * `accessSelectedRecords(CopyInput::class, fn (Columns $input) => $input->posts)`, where the input takes an array.
+     *
+     * @param  class-string<TInput>  $input
+     * @param  Closure(Columns<TInput>): Column<TInput, *>  $parameter
+     */
+    public function accessSelectedRecords(string $input, Closure $parameter): static
+    {
+        $this->input = $input;
+        $this->selected = $parameter;
 
         return $this;
     }

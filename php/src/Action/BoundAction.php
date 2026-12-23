@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Action;
 
 use Closure;
+use Halogen\Eloquent\Columns;
 use Halogen\Form\Field;
 use Halogen\Http\Catalog;
 use Halogen\Schema\NavigationBadge;
@@ -69,6 +70,14 @@ final readonly class BoundAction
         return $input === null ? new NoInput : InputClass::make($input, $values);
     }
 
+    /** The parameter of the input that takes the keys of the ticked rows. */
+    public function selectedField(): ?string
+    {
+        $own = $this->own();
+
+        return $own?->selected === null || $own->input === null ? null : ($own->selected)(new Columns($own->input))->name();
+    }
+
     public function isVersioned(): bool
     {
         return $this->own()->isVersioned ?? false;
@@ -116,6 +125,7 @@ final readonly class BoundAction
             'has requiresVersion(), and runs on no record.' => $isRecordless && $this->isVersioned(),
             'reads its modal from one record, and runs on none, or on many.' => $this->kind !== ActionKind::Record
                 && ($own?->fill !== null || $own?->modalHeadingOf !== null || $own?->modalDescriptionOf !== null || $this->footers !== []),
+            'reads the ticked rows with accessSelectedRecords(), which a record\'s action alone can.' => $own?->selected !== null && $this->kind !== ActionKind::Record,
             'patches each row by its record with optimisticUsing(), which a bulk action can\'t: call optimistic().' => $this->kind !== ActionKind::Record && $own?->optimisticOf !== null,
         ];
         $messages = array_keys(array_filter($problems));
@@ -133,7 +143,7 @@ final readonly class BoundAction
             }
         }
         if ($own?->input !== null) {
-            array_push($messages, ...InputClass::problems($own->input, $this->fields));
+            array_push($messages, ...InputClass::problems($own->input, $this->fields, $this->selectedField()));
         }
 
         return $messages;

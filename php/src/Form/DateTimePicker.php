@@ -138,19 +138,16 @@ final class DateTimePicker extends Field
 
     public function defaults(): array
     {
-        return match (true) {
-            $this->start === null => [],
-            // A date alone has no time zone to shift it to.
-            $this->isDay() => [$this->name() => $this->start->format('Y-m-d')],
-            default => [$this->name() => $this->hydrate($this->start->format(DATE_ATOM))],
-        };
+        return $this->start === null ? [] : [$this->name() => $this->hydrate($this->start)];
     }
 
     public function hydrate(mixed $value): mixed
     {
-        return is_string($value) && ! $this->isDay()
-            ? Date::parse($value)->utc()->format($this->picksTime() ? self::WIRE : 'Y-m-d')
-            : $value;
+        return match (true) {
+            $this->isDay() => $value instanceof DateTimeInterface ? $value->format('Y-m-d') : $value,
+            is_string($value) || $value instanceof DateTimeInterface => Date::parse($value)->utc()->format($this->picksTime() ? self::WIRE : 'Y-m-d'),
+            default => $value,
+        };
     }
 
     public function dehydrate(mixed $value): mixed

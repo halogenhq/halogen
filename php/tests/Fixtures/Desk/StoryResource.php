@@ -62,6 +62,7 @@ final class StoryResource extends Resource
                 Retitle::class,
                 Export::class,
                 Visit::class,
+                CopyAuthor::class,
                 UrlAction::make('Read')->urlUsing(fn (Post $post): string => $post->featured ? 'javascript:alert(1)' : "/blog/{$post->id}")->openUrlInNewTab(),
                 ActionGroup::make([
                     ViewAction::make()->inModal(),

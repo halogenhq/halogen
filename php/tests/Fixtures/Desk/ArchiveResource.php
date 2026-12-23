@@ -15,6 +15,7 @@ use Halogen\Table\IconColumn;
 use Halogen\Table\ImageColumn;
 use Halogen\Table\QueryFilter;
 use Halogen\Table\SelectFilter;
+use Halogen\Table\Sort;
 use Halogen\Table\Tab;
 use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
@@ -22,7 +23,6 @@ use Halogen\Table\TextColumn;
 use Halogen\Tests\Fixtures\Models\Post;
 use Halogen\Tests\Fixtures\Models\Status;
 use Illuminate\Database\Eloquent\Builder;
-use SortDirection;
 
 /** @extends \Halogen\Resource<Post> */
 final class ArchiveResource extends Resource
@@ -94,6 +94,6 @@ final class ArchiveResource extends Resource
             ->emptyStateHeading('Nothing here yet')
             ->emptyStateDescription('Published posts end up here.')
             ->emptyStateIcon(Icon::Archive)
-            ->defaultSort($post->title, SortDirection::Descending);
+            ->defaultSortBy([Sort::descending($post->title), Sort::ascending($post->id)]);
     }
 }

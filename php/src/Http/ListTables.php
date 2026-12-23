@@ -9,17 +9,16 @@ use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Form\Field;
 use Halogen\Resource;
-use Halogen\Schema\SortLevel;
 use Halogen\Support\Name;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
 use Halogen\Table\Filter;
+use Halogen\Table\Sort;
 use Halogen\Table\Tab;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use SortDirection;
 
 /** @internal */
 final readonly class ListTables
@@ -48,10 +47,6 @@ final readonly class ListTables
             $columns[] = $column instanceof TextColumn && $column->description !== null && ! $isOpen($column->description) ? $column->withoutDescription() : $column;
         }
 
-        $sorted = $table->defaultSort;
-        if ($sorted !== null && (in_array($sorted->name(), $withheld, true) || $this->isHidden($sorted))) {
-            $sorted = null;
-        }
         $extra = array_values(array_filter($table->searchable, $isOpen));
 
         return new ListTable(
@@ -60,9 +55,8 @@ final readonly class ListTables
             array_values(array_filter($table->filters, fn (Filter $filter): bool => $filter->column === null || $isOpen($filter->column))),
             array_values(array_filter($table->tabs, fn (Tab $tab): bool => array_all($tab->filters, fn (array $filter): bool => $isOpen($filter[0])))),
             [...array_merge(...array_map(fn (Column $column): array => $column->searchColumns(), $columns)), ...$extra],
-            $extra === [] ? null : $this->searchLabels($columns, $extra),
-            $sorted,
-            $sorted === null ? null : new SortLevel($table->defaultSortDirection === SortDirection::Descending, $sorted->name()),
+            $this->searchLabels($columns, $extra),
+            array_values(array_filter($table->defaultSort, fn (Sort $level): bool => $isOpen($level->column))),
         );
     }
 
@@ -89,17 +83,18 @@ final readonly class ListTables
     /**
      * @param  list<Column>  $columns
      * @param  list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>  $extra
-     * @return list<string>
+     * @return list<string>|null Null where the list shows each column that the search looks in.
      */
-    private function searchLabels(array $columns, array $extra): array
+    private function searchLabels(array $columns, array $extra): ?array
     {
-        $labels = array_map(fn (Column $column): string => $column->shownLabel(), array_filter($columns, fn (Column $column): bool => $column->isSearchable));
-        foreach ($extra as $source) {
-            $name = $source instanceof RelatedColumn ? "{$source->relation()}__{$source->name()}" : $source->name();
-            $labels[] = array_find($columns, fn (Column $column): bool => $column->name() === $name)?->shownLabel() ?? (new Name($name))->label();
+        $names = array_map(fn (ModelColumn|RelatedColumn $source): string => $source instanceof RelatedColumn ? "{$source->relation()}__{$source->name()}" : $source->name(), $extra);
+        $unshown = array_diff($names, array_map(fn (Column $column): string => $column->name(), $columns));
+        if ($unshown === []) {
+            return null;
         }
+        $labels = array_map(fn (Column $column): string => $column->shownLabel(), array_filter($columns, fn (Column $column): bool => $column->isSearchable));
 
-        return array_values(array_unique($labels));
+        return array_values(array_unique([...$labels, ...array_map(fn (string $name): string => (new Name($name))->label(), $unshown)]));
     }
 
     /**

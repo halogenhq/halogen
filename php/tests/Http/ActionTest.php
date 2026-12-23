@@ -66,6 +66,7 @@ it('shows each record the actions that it offers', function () {
         ],
         'export' => [],
         'visit' => [],
+        'copy-author' => [],
         'read' => ['url' => "/blog/{$post->id}"],
         'view' => ['url' => "/desk/stories/{$post->id}"],
         'edit' => ['url' => "/desk/stories/{$post->id}/edit"],
@@ -74,7 +75,7 @@ it('shows each record the actions that it offers', function () {
     ])->and(data_get(stateOf($post), 'retitle.version'))->toBeString();
 
     $post->forceFill(['status' => Status::Published, 'featured' => true])->save();
-    expect(array_keys(stateOf($post)))->toBe(['assign', 'retitle', 'export', 'visit', 'view', 'edit']);
+    expect(array_keys(stateOf($post)))->toBe(['assign', 'retitle', 'export', 'visit', 'copy-author', 'view', 'edit']);
 });
 
 it('explains a denial where the action says so', function () {
@@ -230,6 +231,18 @@ it('goes to the pages of the built-in actions, and deletes through its own', fun
     run($post, 'delete')->assertRedirect('/desk/stories?search=rust');
     expect(toasted()['title'])->toBe('Deleted.')->and(Post::query()->pluck('id')->all())->toBe([$used->id]);
     Event::assertDispatchedTimes(RecordDeleted::class, 1);
+});
+
+it('gives an action the ticked rows that the user reaches', function () {
+    [$post, $other, $secret] = [article(), article(), article(['title' => 'Secret'])];
+    actingAs(user('admin'));
+    expect(array_column((array) data_get(wire(propsOf(get('/desk/stories'), 'ResourcesIndexProps')), 'resource.table.recordActions'), 'selectedRecordsField', 'name'))
+        ->toBe(['copy-author' => 'posts']);
+
+    run($post, 'copy-author', ['posts' => ["{$other->id}", $other->id, "{$secret->id}", '999', 'none', null]])->assertRedirect();
+    expect(toasted()['title'])->toBe("To [{$other->id}]");
+    run($post, 'copy-author', ['posts' => 4])->assertStatus(422);
+    run($post, 'copy-author', ['posts' => range(1, 1001)])->assertStatus(422);
 });
 
 it('copies a record through its create', function () {

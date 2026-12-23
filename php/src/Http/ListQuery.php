@@ -153,7 +153,7 @@ final readonly class ListQuery
         }
         $levels = array_slice(array_values($levels), 0, self::MAX_SORTS);
 
-        return $levels === [] && $table->defaultSort !== null ? [$table->defaultSort] : $levels;
+        return $levels === [] ? $table->defaultSort() : $levels;
     }
 
     public static function whole(mixed $value): ?int
