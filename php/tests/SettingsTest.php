@@ -152,7 +152,9 @@ final class SettingsTest extends TestCase
         // No page is a resource of the API's or of the tools, whoever asks.
         foreach (['Reader', 'Manager'] as $name) {
             $token = app(AccessTokens::class)->create('admin', Member::named($name), 'A script', Grant::make(...AiScope::cases()))->plainText;
-            $this->assertSame([], preg_grep('/payment|setting/i', array_column($this->panel()->mcp($token)->tools(), 'name')));
+            $mcp = $this->panel()->mcp($token);
+            $this->assertSame([], preg_grep('/payment|setting/i', $mcp->tools()));
+            $this->assertDoesNotMatchRegularExpression('/payment|webhook/i', (string) $mcp->tool('describe-resources')->getContent());
             foreach (['/admin/api', '/admin/api/openapi.json', '/admin/api/payments'] as $path) {
                 $this->assertHoldsNone($this->get($path, ['Authorization' => "Bearer {$token}", 'Accept' => 'application/json']));
             }
