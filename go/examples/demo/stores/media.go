@@ -43,6 +43,9 @@ type MediaFile struct {
 	// Name is the file's name, such as hanoi-meetup.jpg: a random one as the
 	// rich editor stores it, until an editor names it for what it shows.
 	Name string `json:"name"`
+	// Image is the file's path on the disk, which the library shows as the
+	// picture.
+	Image string `json:"image"`
 	// Size is the file's size, in bytes.
 	Size int64 `json:"size"`
 	// ModifiedAt is when the file was last written.
@@ -245,7 +248,7 @@ func image(ctx context.Context, disk *storage.Disk, name string) (*MediaFile, er
 		modified = time.Unix(0, 0).UTC()
 	}
 
-	return &MediaFile{Name: name, Size: meta.Size, ModifiedAt: modified}, nil
+	return &MediaFile{Name: name, Image: mediaPath(name), Size: meta.Size, ModifiedAt: modified}, nil
 }
 
 func mediaPath(name string) string {

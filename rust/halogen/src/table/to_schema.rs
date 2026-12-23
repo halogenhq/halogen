@@ -68,7 +68,7 @@ impl TableSpec {
                     },
                 )),
                 filters_form_max_height: self.filters_form.max_height.clone(),
-                filters_form_schema: self.filters_form.parts.clone(),
+                filters_form_schema: self.filters_form.parts.iter().map(|part| part.to_schema()).collect(),
                 empty_state_heading: self.empty_state.heading.as_ref().map(Label::text),
                 empty_state_description: self.empty_state.description.as_ref().map(Label::text),
                 empty_state_icon: self.empty_state.icon,
@@ -86,15 +86,7 @@ impl TableSpec {
                 column_groups: self
                     .column_groups
                     .iter()
-                    .map(|group| schema::ColumnGroup {
-                        columns: group
-                            .columns
-                            .iter()
-                            .filter(|name| self.is_shown(name))
-                            .cloned()
-                            .collect(),
-                        ..group.clone()
-                    })
+                    .map(|group| group.to_schema(&|name| self.is_shown(name)))
                     .filter(|group| !group.columns.is_empty())
                     .collect(),
                 read_only: self.is_read_only(),

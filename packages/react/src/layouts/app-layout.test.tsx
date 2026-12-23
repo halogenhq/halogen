@@ -549,7 +549,7 @@ describe('the topbar (U9)', () => {
         const { unmount } = renderLayout('/admin/categories/1/edit');
         const crumbs = within(screen.getByRole('banner')).getByRole('navigation', { name: 'Breadcrumb' });
         expect(divider()!.compareDocumentPosition(crumbs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-        expect(divider()!.className, 'on a phone too, before the link back').not.toContain('max-sm:hidden');
+        expect(divider()!.className, 'whose link back takes its room on a phone').toContain('max-sm:hidden');
         unmount();
 
         renderLayout('/admin/categories/1/edit', { withoutBreadcrumbs: true });
@@ -575,6 +575,23 @@ describe('the topbar (U9)', () => {
         ]);
         const list = within(screen.getByRole('banner')).getByRole('link', { name: 'Back to Posts' });
         expect(list.getAttribute('href')).toBe('/admin/posts');
+    });
+
+    it('names the record of a page of its own above the heading on a phone, and not twice', () => {
+        const crumbs = [
+            { title: 'Posts', href: '/admin/posts' },
+            { title: 'Rust 1.92 in practice', href: '/admin/posts/1' },
+        ];
+        const subNavigation = ['', '/edit', '/comments'].map((page) => ({ url: `/admin/posts/1${page}` }));
+        const named = () => document.querySelector('h1')!.parentElement!.querySelector('p');
+        renderLayout('/admin/posts/1/comments', {}, null, { subNavigation }, [...crumbs, { title: 'Comments' }]);
+        expect(named()?.textContent).toBe('Rust 1.92 in practice');
+        expect(named()?.className).toContain('sm:hidden');
+        cleanup();
+
+        crumbs[1].title = 'Categories';
+        renderLayout('/admin/posts/1/edit', {}, null, { subNavigation }, [...crumbs, { title: 'Edit' }]);
+        expect(named(), 'whose heading names it').toBeNull();
     });
 
     it("opens the user menu outside the top bar's row, which WebKit would widen by it (UX-007)", async () => {
@@ -622,6 +639,12 @@ describe("the environment's indicator", () => {
         expect(badge()?.querySelector('[data-halogen-badge]')?.getAttribute('data-halogen-color')).toBe('warning');
         const search = within(screen.getByRole('banner')).getByRole('button', { name: 'Search' });
         expect(badge()!.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it("leaves a phone's top bar to the page's name, and its words to a screen reader", () => {
+        renderLayout('/admin/posts', { environment });
+        expect(badge()?.querySelector('[data-halogen-badge]')?.closest('.max-sm\\:hidden')).toBeTruthy();
+        expect(screen.getByText('Environment: Staging').closest('.max-sm\\:hidden')).toBeNull();
     });
 
     it("names it in the breadcrumbs' row of a panel without the topbar", () => {

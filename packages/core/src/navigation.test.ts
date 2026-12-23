@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { backCrumb, hasActiveChild, matches, mostUrgentBadge, navigationItems, navigationPlace } from './navigation';
+import {
+    backCrumb,
+    hasActiveChild,
+    matches,
+    mostUrgentBadge,
+    navigationItems,
+    navigationPlace,
+    recordCrumb,
+} from './navigation';
 import type { NavigationItem } from './contract.gen';
 
 const item = (label: string, url: string, children?: NavigationItem[]): NavigationItem => ({
@@ -99,6 +107,15 @@ describe('backCrumb', () => {
         expect(backCrumb([meetups, meetup, { title: 'Edit' }])).toBe(meetup);
         expect(backCrumb([meetups, { title: 'Talk' }, { title: 'View' }], record)).toBe(meetups);
         expect(backCrumb([meetups, { title: 'Talk' }, { title: 'View' }], record.slice(0, 1))).toBe(meetups);
+    });
+
+    it('names the record that a page of its own sits under, and neither a list nor a cluster', () => {
+        expect(recordCrumb([meetups, meetup, { title: 'Agenda' }], record)).toBe(meetup);
+        const unviewed = { title: 'Talk' };
+        expect(recordCrumb([meetups, unviewed, { title: 'Agenda' }], record.slice(1))).toBe(unviewed);
+        expect(recordCrumb([meetups, { title: 'Create' }])).toBeUndefined();
+        expect(recordCrumb([website, redirects, { title: 'Create' }], cluster)).toBeUndefined();
+        expect(recordCrumb([website, { title: 'Settings' }], cluster)).toBeUndefined();
     });
 
     it('needs a crumb above the page that links somewhere', () => {

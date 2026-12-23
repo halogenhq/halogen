@@ -511,6 +511,62 @@ test("a phone's top bar names the page once its heading has scrolled away", asyn
     await expect(name).toHaveCount(0);
 });
 
+test("a phone's top bar names the page above whole, and its controls and cards are easy to press", async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await context.newPage();
+    await signIn(page, 'admin');
+    // The width and height around each element's middle in which a press reaches it.
+    const targets = (elements: Locator) =>
+        elements.evaluateAll((all) =>
+            all
+                .filter((element) => element.getBoundingClientRect().width > 1)
+                .map((element) => {
+                    const box = element.getBoundingClientRect();
+                    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+                    const reach = (dx: number, dy: number) => {
+                        let step = 0;
+                        while (step < 200 && element.contains(document.elementFromPoint(x + dx * step, y + dy * step)))
+                            step++;
+                        return step;
+                    };
+                    const across = reach(-1, 0) + reach(1, 0) - 1;
+                    const down = reach(0, -1) + reach(0, 1) - 1;
+                    return { name: element.textContent, side: Math.min(across, down) };
+                }),
+        );
+    const bar = page.locator('main > header');
+
+    await page.goto('/admin/forge/comments/create');
+    const back = bar.getByRole('link', { name: 'Back to Comments' });
+    const isWhole = (link: Locator) =>
+        link.locator('.truncate').evaluate((title) => title.scrollWidth <= title.clientWidth);
+    expect(await isWhole(back), 'the link back keeps its title').toBe(true);
+    for (const { name, side } of await targets(bar.locator('a, button')))
+        soft(side, `${name} in the top bar`).toBeGreaterThanOrEqual(44);
+
+    // The heading of a post's own page names the page alone.
+    await page.goto('/admin/forge/posts/1');
+    const post = await page.getByRole('heading', { level: 1 }).innerText();
+    for (const own of ['comments', 'tags', 'seo-preview']) {
+        await page.goto(`/admin/forge/posts/1/${own}`);
+        await soft(page.getByRole('main').locator('p').getByText(post, { exact: true }), own).toBeVisible();
+    }
+
+    await page.goto('/admin/forge');
+    const comment = cards(page, 'Pending comments').first();
+    await comment.scrollIntoViewIfNeeded();
+    for (const { name, side } of await targets(comment.locator('[data-column="post__title"] button')))
+        soft(side, `${name} on a card`).toBeGreaterThanOrEqual(44);
+
+    // The card's corner, under its text.
+    await page.goto('/admin/forge/posts');
+    const card = cards(page, 'Posts').first();
+    const box = (await card.boundingBox())!;
+    await card.tap({ position: { x: box.width - 30, y: box.height - 5 } });
+    await page.waitForURL(/\/admin\/forge\/posts\/\d+/);
+    await context.close();
+});
+
 test("the comment queue's status and time sit level with each comment", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page, 'moderator');
