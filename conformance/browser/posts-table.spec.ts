@@ -133,9 +133,9 @@ test('the posts table', async ({ page, browser, run }) => {
     await visit(page, /\/admin\/forge\/posts\?(?!.*search=).*per_page=25/, () => page.getByRole('textbox', { name: 'Search', exact: true }).fill(''));
 
     // Sort.
-    await visit(page, /sort=title/, () => page.getByRole('button', { name: 'Title' }).click());
+    await visit(page, /sort=title/, () => page.getByRole('button', { name: 'Title', exact: true }).click());
     const ascending = await titles(page);
-    await visit(page, /sort=-title/, () => page.getByRole('button', { name: 'Title' }).click());
+    await visit(page, /sort=-title/, () => page.getByRole('button', { name: 'Title', exact: true }).click());
     const descending = await titles(page);
     expect(isAlphabetical(ascending), `sorting by title sorts the posts: ${ascending.join(', ')}`).toBe(true);
     expect(descending[0] > ascending[0], 'sorting by title again reverses them').toBe(true);

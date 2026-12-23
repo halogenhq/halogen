@@ -32,7 +32,8 @@ test.describe('the desk', () => {
     test('opens the board from the toolbar, drags a pitch to Draft and back, and finds it there after a reload', async ({
         page,
     }) => {
-        await page.goto('/admin/forge/posts');
+        // Room for the dragged card below the drafts that other tests leave.
+        await page.goto('/admin/forge/posts?per_page=50');
         await page.getByRole('button', { name: 'Board', exact: true }).click();
         await expect(page).toHaveURL(/layout=board/);
 
