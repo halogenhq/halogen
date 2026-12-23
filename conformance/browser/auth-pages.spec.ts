@@ -31,7 +31,7 @@ test("a new staff member's reset, verification and profile", async ({ page, brow
         'g',
     );
     // The application's route, at the path that each implementation's guide gives it.
-    const verifyLinks = /https?:\/\/[^\s"'\\]+\/(?:verify-email|email\/verify)\/\d+\/[^\s"'\\]+/g;
+    const verifyLinks = /https?:\/\/[^\s"'\\]+\/(?:verify-email|email\/verify)\/\d+\/[^\s"'<\\]+/g;
 
     // An admin invites the staff member, whose email isn't verified, and who sets their password themselves.
     const admin = await browser.newPage();
@@ -118,7 +118,7 @@ test("a new staff member's reset, verification and profile", async ({ page, brow
     // opening makes the address the user's.
     const account = page.getByRole('group', { name: 'Account' });
     const newEmail = `moved-${email}`;
-    const changeLinks = /https?:\/\/[^\s"'\\]+\/admin\/email-change\/verify\?[^\s"'\\]+/g;
+    const changeLinks = /https?:\/\/[^\s"'\\]+\/admin\/email-change\/verify\?[^\s"'<\\]+/g;
     await account.getByLabel('Email', { exact: true }).fill(newEmail);
     await account.getByLabel('Current password').fill('third-password');
     const sentToNew = links(changeLinks).length;

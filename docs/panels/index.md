@@ -280,17 +280,19 @@ Some requests are sent by the page itself, such as the ones that refresh a list.
 
 ## Adding your own routes
 
-You may add routes under the panel's address using :rust[`authenticated_routes`]:go[`AuthenticatedRoutes`]. Only users who may open the panel can reach them. Guests go to the login page, and other users get a `403` response:
+You may add routes under the panel's address using :rust[`authenticated_routes`]:go[`AuthenticatedRoutes`]:php[`authenticatedRoutes`]. Only users who may open the panel can reach them. Guests go to the login page, and other users get a `403` response:
 
 ::include[../../rust/examples/shop/docs/panels/src/index.rs#panels/index/authenticated-routes]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/index/routes/panel.go#panels/index/authenticated-routes]{meta='title="admin/panel.go"'}
 
+::include[../../php/examples/shop/docs/app/Extending/Snippets.php#panels/index/authenticated-routes]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
 Halogen checks that the user may open the panel, and nothing else. If your route reads a record, check in the handler that the user may see it.
 
-For a route that anyone may call, such as a status page, use :rust[`routes`]:go[`Routes`] in the same way. Your routes come before the resources, so avoid paths that a resource already uses. In a panel with tenants, they stay directly under the panel's address, without the tenant.
+For a route that anyone may call, such as a status page, use :rust[`routes`]:go[`Routes`]:php[`routes`] in the same way. Your routes come before the resources, so avoid paths that a resource already uses. :rust[In a panel with tenants, they stay directly under the panel's address, without the tenant.]:go[In a panel with tenants, they stay directly under the panel's address, without the tenant.]:php[In a panel with tenants, those of `authenticatedRoutes` are under the tenant's address, and Halogen checks that the user belongs to it. Those of `routes` stay directly under the panel's address.]
 
-If a form validates against your route while the user types, add :rust[`.precognitive()`]:go[`.Precognitive()`] to the route.
+If a form validates against your route while the user types, add :rust[`.precognitive()`]:go[`.Precognitive()`]:php[Laravel's `HandlePrecognitiveRequests` middleware] to the route.
 
 ## Handling failed requests [#errors]
 
@@ -322,13 +324,15 @@ The [languages page](languages.md) explains how to change any other text of the 
 
 ## Running code when the panel starts
 
-To run something once when your application starts, use the :rust[`on_boot`]:go[`OnBoot`] method. It runs after Halogen has checked the panel and started its plugins:
+To run something :rust[once ]:go[once ]when your application starts, use the :rust[`on_boot`]:go[`OnBoot`]:php[`onBoot`] method. :rust[It runs after Halogen has checked the panel and started its plugins:]:go[It runs after Halogen has checked the panel and started its plugins:]:php[It runs after every service provider has booted. This example sends people who are logged in already from your own login page to the panel:]
 
 ::include[../../rust/examples/shop/docs/panels/src/index.rs#panels/index/on-boot]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/index/options/panel.go#panels/index/on-boot]{meta='title="admin/panel.go"'}
 
-If your function returns an error, the application doesn't start.
+::include[../../php/examples/shop/docs/app/Extending/Snippets.php#panels/index/on-boot]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+:rust[If your function returns an error, the application doesn't start.]:go[If your function returns an error, the application doesn't start.]:php[PHP starts your application for each request, so keep the function quick. Don't run queries in it.]
 
 ## Serving a panel without pages
 
@@ -366,6 +370,6 @@ Such a panel can't have a renderer, pages, widgets or navigation. The applicatio
 | Current panel | `is_panel`, `halogen::panel` | `CurrentPanel` |  | Tell which panel is open. |
 | Middleware | `middleware`, `auth_middleware`, `tenant_middleware` | `Middleware`, `AuthMiddleware`, `TenantMiddleware` |  | Run code on every request, after login or under a tenant. |
 | Session | `is_session_read_only` | `IsSessionReadOnly` |  | Tell whether a session write would be lost. |
-| Routes | `routes`, `authenticated_routes` | `Routes`, `AuthenticatedRoutes` |  | Add routes for everyone or for the panel's users. |
+| Routes | `routes`, `authenticated_routes` | `Routes`, `AuthenticatedRoutes` | `routes`, `authenticatedRoutes` | Add routes for everyone or for the panel's users. |
 | Errors | `error_notification`, `without_error_notifications` | `ErrorNotification`, `WithoutErrorNotifications` |  | Change the messages of failed requests or turn them off. |
-| Start | `on_boot` | `OnBoot` |  | Run code when the application starts. |
+| Start | `on_boot` | `OnBoot` | `onBoot` | Run code when the application starts. |

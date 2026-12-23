@@ -241,7 +241,7 @@ List the components of [custom pages](../panels/custom-pages.md#custom-pages) wi
 
 ### Loading a stylesheet
 
-If you have plain CSS that needs no Tailwind, load it using the :rust[`stylesheet`]:go[`Stylesheet`]:php[`stylesheets`] method:php[ of a module]. It comes after Halogen's own CSS, so your rules win:
+If you have plain CSS that needs no Tailwind, load it using the :rust[`stylesheet`]:go[`Stylesheet`]:php[`stylesheet`] method. It comes after Halogen's own CSS, so your rules win:
 
 ::include[../../rust/examples/shop/docs/extending/src/asset_modules.rs#extending/asset-modules/stylesheet]{meta='title="src/admin/mod.rs"'}
 
@@ -535,7 +535,7 @@ A custom field, column or entry also has the methods that every [field](../forms
 | Filter position | `always_visible` | `AlwaysVisible` |  | Show the filter above the table. |
 | Module | `asset_module` | `AssetModules` | `assetModules` | Load your JavaScript. |
 | Module's lists | `components`, `pages` | `Components`, `Pages` | `components`, `pages` | Name what the JavaScript contains. |
-| Stylesheet | `stylesheet` | `Stylesheet` | `stylesheets` | Load plain CSS after Halogen's. |
+| Stylesheet | `stylesheet` | `Stylesheet` | `stylesheet` | Load plain CSS after Halogen's. |
 
 ### Values in another table
 

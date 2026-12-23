@@ -70,6 +70,12 @@ final class UserPolicy
         };
     }
 
+    /** The tokens of the magazine's own API, such as a departing writer's. */
+    public function manageApiTokens(User $user): Response
+    {
+        return $user->isAdmin() ? Response::allow() : Response::deny(__('Only admins manage API tokens.'));
+    }
+
     public function assignRole(User $user): bool
     {
         return $user->isAdmin();

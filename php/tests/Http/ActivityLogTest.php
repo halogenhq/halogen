@@ -99,6 +99,23 @@ it('logs each write with what it changed, for those who read the record', functi
     getJson("/ledger/posts/{$post->id}/activity/".logged()[0]->id.'/restore')->assertForbidden();
 });
 
+it('logs the record that createRecord() saved, and none that it found', function () {
+    $ada = user('admin');
+    actingAs($ada);
+    foreach ([1, 2] as $_) {
+        post('/ledger/posts', ['title' => 'Rust at work', 'status' => 'draft'])->assertRedirect();
+    }
+
+    $post = Post::query()->sole();
+    $entry = array_values(array_filter(logged(), fn (ActivityLogEntry $entry): bool => $entry->resource === 'posts'));
+    expect($post->author_id)->toBe($ada->id)
+        ->and($entry)->toHaveCount(1)
+        ->and($entry[0]->event)->toBe('created')
+        ->and($entry[0]->record_key)->toBe((string) $post->id)
+        ->and($entry[0]->changed('title'))->toBeTrue()
+        ->and($entry[0]->changed('fee'))->toBeFalse();
+});
+
 it('keeps no value of a secret', function () {
     $ada = user('admin');
     $grace = user('editor', 'grace@example.com', 'Grace Hopper');
@@ -151,7 +168,7 @@ it('logs a page\'s save, a refusal and a job\'s own event', function () {
     $ada = user('admin');
     $post = article();
     actingAs($ada);
-    patch('/ledger/settings', ['name' => 'The Daily', 'token' => 'sk-1'])->assertSessionHasNoErrors();
+    patch('/ledger/settings', ['name' => 'The Daily', 'token' => 'sk-90417355'])->assertSessionHasNoErrors();
     app(ActivityLog::class)->record('reindexed', PostResource::class, $post, $ada->id, panel: 'ledger');
     LedgerTestCase::assertActivityLogged('page_saved', by: $ada, panel: 'ledger');
     LedgerTestCase::assertActivityLogged('reindexed', $post, $ada, 'ledger');
@@ -170,7 +187,7 @@ it('logs a page\'s save, a refusal and a job\'s own event', function () {
         ->and($saved)->toMatchArray(['kind' => 'updated', 'event' => 'page_saved', 'label' => 'Saved', 'resource' => 'settings', 'resourceLabel' => 'Settings'])
         ->and(data_get($saved, 'changes.*.new'))->toBe(['The Daily', null])
         ->and(data_get($saved, 'changes.1.masked'))->toBeTrue()
-        ->and((string) json_encode(logged()))->not->toContain('sk-1');
+        ->and((string) json_encode(logged()))->not->toContain('sk-90417355');
 });
 
 it('pages the timeline and the Activity page without a gap', function () {

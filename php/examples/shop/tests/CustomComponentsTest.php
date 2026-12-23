@@ -29,8 +29,8 @@ it('loads the scripts and styles of the panel', function () {
     ServesPanel::signIn(Role::Admin);
     Stepper::publish('build/halogen-extensions/extensions.js', 'css/print.css');
     ServesPanel::serve(Snippets::styled());
-    get('/admin')->assertSee('/css/print.css?id=')->assertSee('/build/halogen-extensions/extensions.js?id=');
+    get('/admin')->assertSee('/css/print.css?id=')->assertDontSee('extensions.js');
 
     ServesPanel::serve(Snippets::one());
-    get('/admin')->assertDontSee('print.css');
+    get('/admin')->assertSee('/build/halogen-extensions/extensions.js?id=')->assertDontSee('print.css');
 });

@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Admin\Actions\ClearMyDrafts;
 use App\Admin\Actions\PurgeCache;
+use App\Admin\Actions\ResetDemo;
 use App\Admin\AgendaItemResource;
 use App\Admin\ArchivedPostResource;
 use App\Admin\CategoryResource;
@@ -166,7 +167,7 @@ final class AdminPanelProvider extends PanelProvider
             ])
             // The plugin keeps the old links of the posts. Its pages join the website's settings.
             ->plugins([Redirects::make(PostResource::class)->cluster(WebsiteCluster::class)])
-            ->userMenuItems([MenuItem::action(ClearMyDrafts::class)])
+            ->userMenuItems([MenuItem::action(ClearMyDrafts::class), ...config('services.demo.reset_command') === null ? [] : [MenuItem::action(ResetDemo::class)]])
             // It leaves an editor's form and its aside the window's width beside the sidebar.
             ->subNavigationPosition(SubNavigationPosition::Top)
             // The month grid and the map need utilities that no component of the renderer uses.

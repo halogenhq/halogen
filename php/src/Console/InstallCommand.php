@@ -23,6 +23,7 @@ final class InstallCommand extends Command
     {panel=admin : The panel\'s ID in kebab case, which is also its path}
     {--agents : Also writes the skill that tells a coding agent how a panel is written, and prints its server\'s command}
     {--notifications : Shows a bell with the messages that the application keeps for each user}
+    {--activity-log : Keeps who changed which record}
     {--saved-views : Keeps the views that each user saves of a list}
     {--discussions : Keeps the discussions of records and pages, which need the notifications}
     {--collaboration : Keeps the drafts of the rich editors that several people write in together}
@@ -65,6 +66,7 @@ final class InstallCommand extends Command
             '{{ id }}' => $id,
             '{{ notifications }}' => implode('', array_map(fn (string $setter): string => "\n            ->{$setter}()", array_keys(array_filter([
                 'databaseNotifications' => $hasNotifications,
+                'activityLog' => $this->option('activity-log'),
                 'discussions' => $this->option('discussions'),
                 'collaborationDrafts' => $this->option('collaboration'),
                 'accessTokens' => $this->option('ai'),
@@ -95,7 +97,7 @@ final class InstallCommand extends Command
             }
         }
 
-        foreach (array_filter(['discussions', 'collaboration', 'ai'], fn (string $kept): bool => $this->option($kept) === true) as $kept) {
+        foreach (array_filter(['activity-log', 'discussions', 'collaboration', 'ai'], fn (string $kept): bool => $this->option($kept) === true) as $kept) {
             $this->callSilently('vendor:publish', ['--tag' => "halogen-{$kept}-migrations"]);
             $this->components->info("The migrations for --{$kept} published.");
         }

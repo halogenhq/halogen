@@ -88,7 +88,7 @@ final class HalogenServiceProvider extends ServiceProvider
             $this->optimizes('halogen:cache', 'halogen:clear', 'halogen');
             $this->publishes([dirname(__DIR__).'/stubs' => $this->app->basePath('stubs/halogen')], 'halogen-stubs');
             $this->publishesMigrations([dirname(__DIR__).'/database/ai' => $this->app->databasePath('migrations')], 'halogen-ai-migrations');
-            foreach (['halogen-migrations' => '2026_12_23_000000_create_halogen_import_rows_table', 'halogen-discussions-migrations' => '2026_12_23_000000_create_halogen_discussion_messages_table', 'halogen-collaboration-migrations' => '2026_12_23_000000_create_halogen_collaboration_drafts_table', 'halogen-saved-views-migrations' => '2026_01_01_000000_create_saved_views_table'] as $tag => $migration) {
+            foreach (['halogen-migrations' => '2026_12_23_000000_create_halogen_import_rows_table', 'halogen-activity-log-migrations' => '2026_12_23_000000_create_halogen_activity_log_table', 'halogen-discussions-migrations' => '2026_12_23_000000_create_halogen_discussion_messages_table', 'halogen-collaboration-migrations' => '2026_12_23_000000_create_halogen_collaboration_drafts_table', 'halogen-saved-views-migrations' => '2026_01_01_000000_create_saved_views_table'] as $tag => $migration) {
                 $file = "migrations/{$migration}.php";
                 $this->publishesMigrations([dirname(__DIR__)."/database/{$file}" => $this->app->databasePath($file)], $tag);
             }

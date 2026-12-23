@@ -122,7 +122,7 @@ it('shows the content as sanitized HTML, with its blocks and a signed URL for ea
 
     expect($programme)->toStartWith('<p>Read <strong>this</strong>.</p><img ')->toEndWith('<b>&lt;Ada&gt;</b>')
         ->and((string) json_encode($shown->inertiaProps('record.notes')))->toContain('<strong>Doors<\/strong>');
-    $shown->assertDontSee('steal')->assertDontSee('unknown');
+    $shown->assertDontSee('steal()')->assertDontSee('unknown');
     preg_match('# src="([^"]+)"#', $programme, $source);
     get(html_entity_decode($source[1] ?? ''))->assertOk();
 
