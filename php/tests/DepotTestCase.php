@@ -25,13 +25,12 @@ abstract class DepotTestCase extends PanelTestCase
     protected function defineEnvironment($app): void
     {
         parent::defineEnvironment($app);
-        config(['auth.providers.users.model' => Editor::class, 'inertia.testing.ensure_pages_exist' => false, 'queue.batching.database' => 'testing', 'queue.connections.database.connection' => 'testing']);
+        config(['auth.providers.users.model' => Editor::class, 'inertia.testing.ensure_pages_exist' => false, 'queue.batching.database' => config('database.default'), 'queue.connections.database.connection' => config('database.default')]);
     }
 
-    protected function defineDatabaseMigrations(): void
+    protected function migrations(): array
     {
-        parent::defineDatabaseMigrations();
-        $this->loadMigrationsFrom(dirname(__DIR__).'/database/migrations');
+        return [...parent::migrations(), dirname(__DIR__).'/database/migrations'];
     }
 
     protected function getPackageProviders($app): array

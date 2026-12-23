@@ -56,8 +56,8 @@ describe('items in a column', function () {
         ])->assertRedirect();
 
         $festival = Festival::query()->sole();
-        expect($festival->speakers)->toBe([['name' => 'Ada', 'minutes' => 45, 'keynote' => true, 'email' => 'ada@example.com'], ['name' => 'Grace']])
-            ->and($festival->sections)->toBe([['type' => 'heading', 'data' => ['content' => 'Friday']]]);
+        expect($festival->speakers)->toEqual([['name' => 'Ada', 'minutes' => 45, 'keynote' => true, 'email' => 'ada@example.com'], ['name' => 'Grace']])
+            ->and($festival->sections)->toEqual([['type' => 'heading', 'data' => ['content' => 'Friday']]]);
     });
 
     it('checks each item over its own values', function () {
@@ -112,11 +112,11 @@ describe('items in a column', function () {
         expect(edited($festival)['contracts'])->toBe([['party' => 'Ada']])
             ->and((string) get("/festival/festivals/{$festival->id}/edit")->getContent())->not->toContain('900');
         patchJson("/festival/festivals/{$festival->id}", ['contracts' => [['party' => 'Mallory', 'fee' => 1]]]);
-        expect($festival->refresh()->contracts)->toBe([['party' => 'Ada', 'fee' => 900]]);
+        expect($festival->refresh()->contracts)->toEqual([['party' => 'Ada', 'fee' => 900]]);
 
         switchTo(user('admin', 'admin@example.com'));
         patchJson("/festival/festivals/{$festival->id}", ['contracts' => [['party' => 'Ada', 'fee' => 950]]])->assertRedirect();
-        expect($festival->refresh()->contracts)->toBe([['party' => 'Ada', 'fee' => 950]]);
+        expect($festival->refresh()->contracts)->toEqual([['party' => 'Ada', 'fee' => 950]]);
     });
 
     it('offers and takes the records that the user lists alone', function () {

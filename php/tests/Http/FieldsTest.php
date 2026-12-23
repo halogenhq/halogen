@@ -47,7 +47,11 @@ function editing(Meetup $meetup): object
 /** @return array<mixed> */
 function row(): array
 {
-    return (array) DB::table('meetups')->latest('id')->first();
+    // MySQL writes a JSON column's text with spaces of its own.
+    return array_map(
+        fn (mixed $value): mixed => is_string($value) && preg_match('/^[\[{]/', $value) === 1 ? json_encode(json_decode($value, flags: JSON_THROW_ON_ERROR), JSON_THROW_ON_ERROR) : $value,
+        (array) DB::table('meetups')->latest('id')->first(),
+    );
 }
 
 it('writes each field as its column holds it, and shows it to the browser again', function () {

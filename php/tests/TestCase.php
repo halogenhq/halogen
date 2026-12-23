@@ -8,8 +8,10 @@ use Orchestra\Testbench\TestCase as Testbench;
 
 abstract class TestCase extends Testbench
 {
-    protected function defineDatabaseMigrations(): void
+    use RefreshesDatabase;
+
+    protected function migrations(): array
     {
-        $this->loadMigrationsFrom(__DIR__.'/Fixtures/database/migrations');
+        return [__DIR__.'/Fixtures/database/migrations'];
     }
 }

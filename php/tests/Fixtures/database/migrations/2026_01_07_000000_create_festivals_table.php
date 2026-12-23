@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
@@ -13,9 +14,9 @@ return new class extends Migration
             $table->string('title');
             $table->text('programme')->nullable();
             $table->text('notes')->nullable();
-            $table->json('speakers')->default('[]');
-            $table->json('sections')->default('[]');
-            $table->json('contracts')->default('[]');
+            $table->json('speakers')->default(new Expression("('[]')"));
+            $table->json('sections')->default(new Expression("('[]')"));
+            $table->json('contracts')->default(new Expression("('[]')"));
             $table->timestamps();
         });
         Schema::create('slots', function (Blueprint $table) {

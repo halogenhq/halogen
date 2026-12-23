@@ -150,7 +150,10 @@ it('asks again for the user, the panel, the tenant and each record', function (C
     work();
     expect(sentOrders())->toBe(100)->and($title === null ? $editor->notifications()->count() : told($editor)['title'])->toBe($title ?? 0);
 })->with([
-    'the user' => [fn (Editor $editor) => $editor->delete(), null],
+    'the user' => [function (Editor $editor) {
+        $editor->publications()->detach();
+        $editor->delete();
+    }, null],
     'the panel' => [fn (Editor $editor) => $editor->forceFill(['role' => 'reader'])->save(), 'Pack: done for 100, skipped 50.'],
     'the tenant' => [fn (Editor $editor) => $editor->publications()->detach(), 'Pack: done for 100, skipped 50.'],
     'the list' => [fn (Editor $editor) => $editor->forceFill(['role' => 'guest'])->save(), 'Pack: done for 100, skipped 50.'],

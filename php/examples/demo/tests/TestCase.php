@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use Halogen\Files\Uploads;
 use Halogen\Testing\InteractsWithPanels;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\Storage;
 
@@ -15,6 +17,9 @@ abstract class TestCase extends BaseTestCase
 {
     use InteractsWithPanels;
     use RefreshDatabase;
+
+    // It names the key of the next meetup, and a server's sequence goes on after a rollback.
+    private const string COUNTING_CASE = 'actions/replicate';
 
     protected bool $seed = true;
 
@@ -34,8 +39,13 @@ abstract class TestCase extends BaseTestCase
 
     protected function beforeRefreshingDatabase(): void
     {
+        // The limit of an export's download goes on after its test.
+        set_time_limit(0);
+        if (($this->providedData()[0] ?? null) === self::COUNTING_CASE) {
+            RefreshDatabaseState::$migrated = false;
+        }
         // Emptied between tests, a disk would lose the files of the seed, which runs once.
-        Storage::persistentFake('local');
+        Storage::persistentFake('local')->deleteDirectory(Uploads::DIRECTORY);
         Storage::persistentFake('public');
     }
 
