@@ -55,12 +55,22 @@ final readonly class RelatedUrls
         $keys = array_map(fn (Model $one): int|string => RecordKey::of($one->getKey()), $related);
         // What its resource's scope leaves out has no page there.
         $reached = $resource->scopedQuery()->findMany(array_unique($keys))->getDictionary();
-        $urls = array_map(fn (Model $one): ?string => match (true) {
-            $this->access->allows($resource, 'view', $one) => $this->resources->url($resource, 'show', $one, isAbsolute: true),
-            $this->access->allows($resource, 'update', $one) => $this->resources->url($resource, 'edit', $one, isAbsolute: true),
-            default => null,
-        }, $reached);
+        $urls = array_map(fn (Model $one): ?string => $this->page($resource, $one), $reached);
 
         return array_filter(array_map(fn (int|string $key): ?string => $urls[$key] ?? null, $keys));
+    }
+
+    /**
+     * Where the user opens the record: its page, or else the form that they may save.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function page(Resource $resource, Model $record): ?string
+    {
+        return match (true) {
+            ! $resource->isSimple() && $this->access->allows($resource, 'view', $record) => $this->resources->url($resource, 'show', $record, isAbsolute: true),
+            $this->access->allows($resource, 'update', $record) => $this->resources->url($resource, 'edit', $record, isAbsolute: true),
+            default => null,
+        };
     }
 }

@@ -11,7 +11,10 @@ use Halogen\Accounts\MultiFactorAuthentication;
 use Halogen\Accounts\Registration;
 use Halogen\Accounts\RequestPasswordReset;
 use Halogen\Accounts\ResetPassword;
+use Halogen\Action\KeyBinding;
 use Halogen\Form\FormDefaults;
+use Halogen\GlobalSearch\GlobalSearchProvider;
+use Halogen\GlobalSearch\GlobalSearchSettings;
 use Halogen\I18n\Catalogs;
 use Halogen\I18n\Timezone;
 use Halogen\Navigation\MenuItem;
@@ -108,12 +111,15 @@ final class Panel
 
     private readonly NotificationSettings $notifications;
 
+    private readonly GlobalSearchSettings $globalSearch;
+
     private bool $isBroadcasting = false;
 
     private function __construct(private readonly string $id)
     {
         $this->path = $id;
         $this->notifications = new NotificationSettings;
+        $this->globalSearch = new GlobalSearchSettings;
     }
 
     /** @param string $id In kebab case. The panel is served at `/{id}` unless `path()` says otherwise. */
@@ -642,6 +648,47 @@ final class Panel
     }
 
     /** @internal */
+    /** Leaves the records out of the command palette, which then finds the panel's pages alone. */
+    public function withoutGlobalSearch(): self
+    {
+        $this->globalSearch->isDisabled = true;
+
+        return $this;
+    }
+
+    /** Has a global search look for its whole text in one column, where a resource's `splitTerms()` doesn't say otherwise. */
+    public function withoutSplitGlobalSearchTerms(): self
+    {
+        $this->globalSearch->splitsTerms = false;
+
+        return $this;
+    }
+
+    /** How long the palette waits after a keystroke before it searches. Half a second, unless set. */
+    public function globalSearchDebounce(int $milliseconds): self
+    {
+        $this->globalSearch->debounce = $milliseconds >= 0 && $milliseconds <= 5_000 ? $milliseconds
+            : throw new InvalidArgumentException('globalSearchDebounce() takes up to 5,000 milliseconds.');
+
+        return $this;
+    }
+
+    /** What opens the palette. ⌘K, or Ctrl+K, unless set. */
+    public function globalSearchKeyBindings(KeyBinding $key, KeyBinding ...$others): self
+    {
+        $this->globalSearch->keyBindings = [$key, ...array_values($others)];
+
+        return $this;
+    }
+
+    /** @param list<class-string<GlobalSearchProvider>> $providers The application's own searches, after the resources' in this order. */
+    public function globalSearchProviders(array $providers): self
+    {
+        $this->globalSearch->providers = [...$this->globalSearch->providers, ...$providers];
+
+        return $this;
+    }
+
     public function definition(): PanelDefinition
     {
         return new PanelDefinition(
@@ -671,6 +718,7 @@ final class Panel
             formDefaults: $this->formDefaults,
             accounts: $this->accounts(),
             notifications: $this->notifications,
+            globalSearch: $this->globalSearch,
             widgets: $this->widgets,
             isBroadcasting: $this->isBroadcasting,
         );

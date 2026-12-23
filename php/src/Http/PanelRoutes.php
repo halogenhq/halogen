@@ -22,6 +22,7 @@ use Halogen\Http\Controllers\EmailVerificationController;
 use Halogen\Http\Controllers\ExportController;
 use Halogen\Http\Controllers\FileController;
 use Halogen\Http\Controllers\FormStateController;
+use Halogen\Http\Controllers\GlobalSearchController;
 use Halogen\Http\Controllers\HomeController;
 use Halogen\Http\Controllers\ImportController;
 use Halogen\Http\Controllers\LoginController;
@@ -273,6 +274,10 @@ final readonly class PanelRoutes
         foreach (array_unique(array_filter(array_map(fn (Resource $resource): ?string => $resource->cluster(), $resources))) as $cluster) {
             $slug = Cluster::of($cluster)->slug();
             $router->get($slug, ClusterController::class)->name($slug)->defaults('cluster', $cluster);
+        }
+        if (! $panel->globalSearch->isDisabled) {
+            $router->get('global-search', GlobalSearchController::class)->name('global-search')
+                ->middleware(ThrottleRequests::with(GlobalSearchController::PER_MINUTE, prefix: "halogen.{$panel->id}.global-search"));
         }
         if ($panel->isBroadcasting) {
             $router->post('broadcasting/auth', BroadcastingController::class)->name('broadcasting.auth');

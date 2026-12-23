@@ -905,6 +905,14 @@ final class Declarations
     /** @param \Halogen\Resource<Model> $resource */
     private function transfers(Resource $resource): void
     {
+        $at = self::at($resource).'::globalSearch()';
+        try {
+            foreach ($resource->resolveGlobalSearch()->columns ?? [] as $column) {
+                $this->named($resource, $at, $column, isSearched: true);
+            }
+        } catch (LogicException|TypeError $error) {
+            $this->problems[] = "{$at}: {$error->getMessage()}";
+        }
         foreach (['export' => $resource->resolveExporter(...), 'import' => $resource->resolveImporter(...)] as $transfer => $resolve) {
             $at = self::at($resource)."::{$transfer}()";
             try {

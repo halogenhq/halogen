@@ -9,6 +9,7 @@ use Halogen\Accounts\EmailVerification;
 use Halogen\Accounts\MultiFactor\SecondFactors;
 use Halogen\Broadcasting\LivePages;
 use Halogen\Broadcasting\ReverbServer;
+use Halogen\GlobalSearch\Palette;
 use Halogen\I18n\Timezone;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
@@ -64,6 +65,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
         private UserRuns $runs,
         private LivePages $live,
         private SecondFactors $factors,
+        private Palette $palette,
     ) {}
 
     public function auth(): Auth
@@ -100,6 +102,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
             broadcasting: $isMember && $this->live->isConnected() ? ReverbServer::of($this->panel)?->toSchema("{$this->path()}/broadcasting/auth") ?? Absent::Property : Absent::Property,
             loginUrl: $user === null ? $this->panel->loginUrl() : Absent::Property,
             databaseNotifications: $isMember && $settings->isStored ? $settings->toSchema($this->panel->shell) : Absent::Property,
+            globalSearch: $isMember ? $this->palette->toSchema() ?? Absent::Property : Absent::Property,
             hasNavigationBadges: $isMember && $this->navigation->hasBadges($user) ?: Absent::Property,
             notificationsPosition: $settings->toasts ?? Absent::Property,
             tenant: $this->panel->tenant === null ? Absent::Property : $this->tenant(),

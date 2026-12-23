@@ -18,6 +18,7 @@ use Halogen\Eloquent\Relation;
 use Halogen\Entries\Infolist;
 use Halogen\Export\Exporter;
 use Halogen\Form\Form;
+use Halogen\GlobalSearch\GlobalSearch;
 use Halogen\Http\ResourceActions;
 use Halogen\I18n\Words;
 use Halogen\Imports\Importer;
@@ -69,6 +70,16 @@ abstract class Resource
      * @param  Columns<TModel>  $columns
      */
     public function import(Columns $columns): ?Importer
+    {
+        return null;
+    }
+
+    /**
+     * How the command palette finds a record. Null leaves the resource out of it.
+     *
+     * @param  Columns<TModel>  $columns
+     */
+    public function globalSearch(Columns $columns): ?GlobalSearch
     {
         return null;
     }
@@ -348,6 +359,12 @@ abstract class Resource
     final public function resolveTable(): Table
     {
         return $this->table(new Columns($this->model));
+    }
+
+    /** @internal */
+    final public function resolveGlobalSearch(): ?GlobalSearch
+    {
+        return $this->globalSearch(new Columns($this->model));
     }
 
     /** @internal */

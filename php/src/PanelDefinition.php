@@ -7,6 +7,7 @@ namespace Halogen;
 use Closure;
 use Halogen\Accounts\AccountSettings;
 use Halogen\Form\FormDefaults;
+use Halogen\GlobalSearch\GlobalSearchSettings;
 use Halogen\Navigation\Navigation;
 use Halogen\Navigation\Sidebar;
 use Halogen\Notifications\NotificationSettings;
@@ -63,6 +64,7 @@ final readonly class PanelDefinition
         public ?FormDefaults $formDefaults,
         public AccountSettings $accounts,
         public NotificationSettings $notifications,
+        public GlobalSearchSettings $globalSearch,
         public array $widgets,
         public bool $isBroadcasting,
     ) {}
