@@ -1,0 +1,13 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "LoginHelpProps",
+    "description": "What the `LoginHelp` component receives from the panel's `HookComponent`.",
+    "type": "object",
+    "properties": {
+        "contact": {
+            "type": "string"
+        }
+    },
+    "required": ["contact"],
+    "additionalProperties": false
+}

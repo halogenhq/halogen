@@ -18,6 +18,7 @@ use Halogen\Tests\Fixtures\Desk\Publish;
 use Halogen\Tests\Fixtures\Desk\PublishSelected;
 use Halogen\Tests\Fixtures\Models\Post;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
 
 /** @extends \Halogen\Resource<Post> */
 final class PostResource extends Resource
@@ -32,6 +33,12 @@ final class PostResource extends Resource
     public function formLocked(Model $record): ?string
     {
         return $record->title === 'Printed' ? 'It went to print.' : null;
+    }
+
+    /** The desk files a story once, whoever sends it again. */
+    public function createRecord(Model $record): Model
+    {
+        return Post::query()->where('title', $record->title)->first() ?? parent::createRecord($record->forceFill(['author_id' => Auth::id()]));
     }
 
     public function form(Columns $post): Form

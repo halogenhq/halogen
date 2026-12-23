@@ -325,13 +325,13 @@ You may add routes under the panel's address using :rust[`authenticated_routes`]
 
 ::include[../../go/examples/shop/docs/panels/index/routes/panel.go#panels/index/authenticated-routes]{meta='title="admin/panel.go"'}
 
-::include[../../php/examples/shop/docs/app/Panels/Snippets.php#panels/index/authenticated-routes]{meta='title="app/Providers/AdminPanelProvider.php"'}
+::include[../../php/examples/shop/docs/app/Extending/Snippets.php#panels/index/authenticated-routes]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
 Halogen checks that the user may open the panel, and nothing else. If your route reads a record, check in the handler that the user may see it.
 
-For a route that anyone may call, such as a status page, use :rust[`routes`]:go[`Routes`]:php[`routes`] in the same way. Your routes come before the resources, so avoid paths that a resource already uses. In a panel with tenants, :rust[they stay directly under the panel's address, without the tenant]:go[they stay directly under the panel's address, without the tenant]:php[those of `authenticatedRoutes` belong to a tenant, as in `/admin/home/pending-orders`, and those of `routes` stay directly under the panel's address].
+For a route that anyone may call, such as a status page, use :rust[`routes`]:go[`Routes`]:php[`routes`] in the same way. Your routes come before the resources, so avoid paths that a resource already uses. :rust[In a panel with tenants, they stay directly under the panel's address, without the tenant.]:go[In a panel with tenants, they stay directly under the panel's address, without the tenant.]:php[In a panel with tenants, those of `authenticatedRoutes` are under the tenant's address, and Halogen checks that the user belongs to it. Those of `routes` stay directly under the panel's address.]
 
-If a form validates against your route while the user types, add :rust[`.precognitive()`]:go[`.Precognitive()`]:php[the `HandlePrecognitiveRequests` middleware] to the route.
+If a form validates against your route while the user types, add :rust[`.precognitive()`]:go[`.Precognitive()`]:php[Laravel's `HandlePrecognitiveRequests` middleware] to the route.
 
 ## Handling failed requests [#errors]
 
@@ -379,19 +379,15 @@ The [languages page](languages.md) explains how to change any other text of the 
 
 ## Running code when the panel starts
 
-To run something :rust[once when your application starts]:go[once when your application starts]:php[when your application starts, which PHP does for each request], use the :rust[`on_boot`]:go[`OnBoot`]:php[`onBoot`] method. It runs after :rust[Halogen has checked the panel and started its plugins]:go[Halogen has checked the panel and started its plugins]:php[every service provider of your application has booted]:
+To run something :rust[once ]:go[once ]when your application starts, use the :rust[`on_boot`]:go[`OnBoot`]:php[`onBoot`] method. :rust[It runs after Halogen has checked the panel and started its plugins:]:go[It runs after Halogen has checked the panel and started its plugins:]:php[It runs after every service provider has booted. This example sends people who are logged in already from your own login page to the panel:]
 
 ::include[../../rust/examples/shop/docs/panels/src/index.rs#panels/index/on-boot]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/index/options/panel.go#panels/index/on-boot]{meta='title="admin/panel.go"'}
 
-::include[../../php/examples/shop/docs/app/Panels/Snippets.php#panels/index/on-boot]{meta='title="app/Providers/AdminPanelProvider.php"'}
+::include[../../php/examples/shop/docs/app/Extending/Snippets.php#panels/index/on-boot]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-:::php
-Here, each line of the log names the panel's path.
-:::
-
-If your function :rust[returns an error]:go[returns an error]:php[throws an exception], the application doesn't start.
+:rust[If your function returns an error, the application doesn't start.]:go[If your function returns an error, the application doesn't start.]:php[PHP starts your application for each request, so keep the function quick. Don't run queries in it.]
 
 ## Serving a panel without pages
 

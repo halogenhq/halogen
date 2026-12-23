@@ -235,6 +235,10 @@ For the [activity log](../resources/activity-log.md), use `assert_activity_logge
 For the [activity log](../resources/activity-log.md), use `AssertActivityLogged` or `AssertActivityNotLogged`. If the log is written in the queue, get its job with `AssertActivityQueued`.
 :::
 
+:::php
+For the [activity log](../resources/activity-log.md), use `assertActivityLogged` or `assertActivityNotLogged`.
+:::
+
 ## Testing notifications
 
 ### Checking the bell
@@ -344,22 +348,41 @@ If a user logs in with [a second step](../users/multi-factor-authentication.md),
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-actions/accounts/tests/orders_test.go#test-and-deploy/test-actions/accounts-1]{meta='title="tests/orders_test.go"'}
 
+::include[../../php/examples/shop/tests/Samples/SecondStepPassedTest.php#test-and-deploy/test-actions/accounts-1]{meta='title="tests/Feature/OrdersTest.php"'}
+
 ### Answering the second step
 
-To test the second step itself, log in with the password and keep the cookies. This user receives a code by email:
+To test the second step itself, :rust[log in with the password and keep the cookies.]:go[log in with the password and keep the cookies.]:php[log in with the password. The test keeps the session.] This user receives a code by email:
 
 ::include[../../rust/examples/shop/docs/users-and-access/tests/samples/mfa.rs#users-and-access/mfa/6]{meta='title="tests/login.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/mfa/tests/multi_factor_authentication_test.go#users-and-access/mfa/6]{meta='title="tests/login_test.go"'}
 
-For a code from an app, use :rust[`app_authentication_code`]:go[`AppAuthenticationCode`]. A recovery code goes in `recovery_code` instead of `code`. A wrong code answers `422`, and the user may try again.
+::include[../../php/examples/shop/tests/Samples/EmailedCodeTest.php#users-and-access/mfa/6]{meta='title="tests/Feature/LoginTest.php"'}
 
-If you wrote a second step of your own, test the pages around it with a fake. Create one with :rust[`FakeMultiFactorAuthenticationProvider::new`]:go[`NewFakeMultiFactorAuthenticationProvider`] and an ID such as `sms`, and add it to the panel of your test. It works like this:
+For a code from an app, use :rust[`app_authentication_code`]:go[`AppAuthenticationCode`]:php[`appAuthenticationCode`]. A recovery code goes in `recovery_code` instead of `code`. A wrong code answers `422`, and the user may try again.
 
-- It accepts the code `123456`, unless you set another with :rust[`code`]:go[`Code`].
-- It asks only the users that you pass to :rust[`enable`]:go[`Enable`].
-- After the login, check that a code was sent with :rust[`assert_prepared_for`]:go[`AssertPreparedFor`]. After the right code, use :rust[`assert_verified_for`]:go[`AssertVerifiedFor`].
-- If no code must be sent, such as after a wrong password, use :rust[`assert_nothing_prepared`]:go[`AssertNothingPrepared`].
+:::rust
+If you wrote a second step of your own, test the pages around it with a fake. Create one with `FakeMultiFactorAuthenticationProvider::new` and an ID such as `sms`, and add it to the panel of your test. It works like this:
+
+- It accepts the code `123456`, unless you set another with `code`.
+- It asks only the users that you pass to `enable`.
+- After the login, check that a code was sent with `assert_prepared_for`. After the right code, use `assert_verified_for`.
+- If no code must be sent, such as after a wrong password, use `assert_nothing_prepared`.
+:::
+
+:::go
+If you wrote a second step of your own, test the pages around it with a fake. Create one with `NewFakeMultiFactorAuthenticationProvider` and an ID such as `sms`, and add it to the panel of your test. It works like this:
+
+- It accepts the code `123456`, unless you set another with `Code`.
+- It asks only the users that you pass to `Enable`.
+- After the login, check that a code was sent with `AssertPreparedFor`. After the right code, use `AssertVerifiedFor`.
+- If no code must be sent, such as after a wrong password, use `AssertNothingPrepared`.
+:::
+
+:::php
+If you wrote a second step of your own, bind a class of your test in its place, which accepts a code that you know. Use `$this->app->bind(KeyFobs::class, FakeKeyFobs::class)`.
+:::
 
 ### Logging in with a passkey
 
@@ -369,11 +392,13 @@ A fake passkey stands in for the user's device. This user adds it on the profile
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-actions/accounts/tests/passkeys_test.go#testing/actions-and-accounts/passkey]{meta='title="tests/passkeys_test.go"'}
 
+::include[../../php/examples/shop/tests/Samples/PasskeyTest.php#testing/actions-and-accounts/passkey]{meta='title="tests/Feature/PasskeyTest.php"'}
+
 :::rust
 The `FakeAuthenticator` needs the `testing` feature of Halogen in your development dependencies. It also needs `passkeys`, which is on unless you turned off the default features.
 :::
 
-The number counts how often the passkey was used, so raise it with each login. The fake answers for the address in `APP_URL`. To use the same passkey in several tests, give it an ID with :rust[`with_id`]:go[`NewFakeAuthenticatorWithID`].
+:rust[The number counts how often the passkey was used, so raise it with each login.]:go[The number counts how often the passkey was used, so raise it with each login.]:php[The fake counts its own logins.] The fake answers for the address in `APP_URL`. To use the same passkey in several tests, give it an ID with :rust[`with_id`]:go[`NewFakeAuthenticatorWithID`]:php[`new FakeAuthenticator`].
 
 ### Confirming a password
 
@@ -496,16 +521,16 @@ If a store [has to pay](../users/tenant-domains-and-billing.md) first, the brows
 | Undo | `undo_url`, `undo`, `forget_undo`, `toast_action_url`, `assert_no_toast_action` | `UndoURL`, `ToastActionURL`, `AssertNoToastAction` | `undoUrl`, `toastActionUrl`, `assertNoToastAction` | Test the buttons in a message. |
 | Queued action | `assert_action_queued`, `assert_bulk_batch`, `queued_run`, `queued_page_run`, `queued_relation_manager_run` | `AssertActionQueued`, `AssertBulkBatch`, `QueuedRun`, `QueuedRelationManagerRun`, `QueuedRunFinish`, `RunBatchFinally`, `AssertQueuedOutcome` | `assertActionQueued` | Run an action's jobs in the test. |
 | Events | `assert_write_event`, `assert_security_event` | `AssertWriteEvent`, `AssertActionEvent`, `AssertSecurityEvent` | `Event::assertDispatched` | Check an event. |
-| Activity log | `assert_activity_logged`, `assert_activity_not_logged` | `AssertActivityLogged`, `AssertActivityNotLogged`, `AssertActivityQueued` | | Check the log of a record. |
+| Activity log | `assert_activity_logged`, `assert_activity_not_logged` | `AssertActivityLogged`, `AssertActivityNotLogged`, `AssertActivityQueued` | `assertActivityLogged`, `assertActivityNotLogged` | Check the log of a record. |
 | Bell | `assert_database_notification_sent`, `assert_database_notification_not_sent` | `AssertDatabaseNotificationSent`, `AssertDatabaseNotificationNotSent` | `assertDatabaseNotificationSent`, `assertDatabaseNotificationNotSent` | Check a stored notification. |
 | Live message | `assert_notification_broadcast`, `assert_record_broadcast` | `AssertNotificationBroadcast`, `AssertRecordBroadcast` | `assertNotificationBroadcast`, `assertRecordBroadcast` | Check a broadcast. |
 | Write a comment | `MessageInput`, `reply_to`, `mention`, `mention_key` | `NewMessageInput`, `ReplyTo`, `Mention`, `MentionKey` | `mentions`, `replyTo` | Build a comment. |
 | Send and read comments | `post_message`, `discussion`, `post_page_message`, `page_discussion`, `mention_candidates` | `PostMessage`, `Discussion`, `PostPageMessage`, `PageDiscussion`, `MentionCandidates`, `ReadDiscussionPosted`, `ReadDiscussionThread`, `ReadMentionCandidates` | `postMessage`, `discussion` | Use the discussion of a record or a page. |
 | Who hears of a comment | `assert_discussion_notified`, `assert_discussion_notified_where`, `assert_not_notified`, `assert_discussion_mailed`, `assert_discussion_not_mailed`, `assert_discussion_broadcast`, `deliver_discussion_notification` | `AssertDiscussionNotified`, `AssertDiscussionNotifiedWhere`, `AssertDiscussionNotNotified`, `AssertDiscussionMailed`, `AssertDiscussionNotMailed`, `AssertDiscussionBroadcast`, `DeliverDiscussionNotification` | `assertDiscussionDelivered`, `assertDiscussionNotDelivered` | Check who is told, and how. |
 | Shared editing | `start_draft`, `collaboration_draft`, `sync_draft`, `assert_draft_synced`, `assert_draft_not_synced`, `assert_attachments_settled` | `StartDraft`, `CollaborationDraft`, `ReadDraft`, `SyncDraft`, `AssertDraftSynced`, `AssertDraftNotSynced`, `AssertAttachmentsSettled` | `draft`, `syncDraft` | Test a draft that several people write. |
-| Second step | `acting_as_past_challenge`, `app_authentication_code`, `email_authentication_code`, `FakeMultiFactorAuthenticationProvider` | `WithMultiFactorChallengePassed`, `AppAuthenticationCode`, `EmailAuthenticationCode`, `NewFakeMultiFactorAuthenticationProvider` | | Skip or answer the second step. |
+| Second step | `acting_as_past_challenge`, `app_authentication_code`, `email_authentication_code`, `FakeMultiFactorAuthenticationProvider` | `WithMultiFactorChallengePassed`, `AppAuthenticationCode`, `EmailAuthenticationCode`, `NewFakeMultiFactorAuthenticationProvider` | `withSecondFactorPassed`, `appAuthenticationCode` | Skip or answer the second step. |
 | Fake second step | `code`, `enable`, `assert_prepared_for`, `assert_verified_for`, `assert_nothing_prepared` | `Code`, `Enable`, `AssertPreparedFor`, `AssertVerifiedFor`, `AssertNothingPrepared` | | Set up the fake, and check what it was asked. |
-| Passkey | `FakeAuthenticator` | `NewFakeAuthenticator`, `NewFakeAuthenticatorWithID` | | Stand in for a passkey. |
+| Passkey | `FakeAuthenticator` | `NewFakeAuthenticator`, `NewFakeAuthenticatorWithID` | `FakeAuthenticator` | Stand in for a passkey. |
 | Password | `with_password_confirmed` | `WithPasswordConfirmed`, `ConfirmPassword` | | Skip or answer the password question. |
 | Email links | `email_change_verification_url`, `email_change_revert_url` | `EmailChangeLinks`, `VerificationLink` | `EmailChangeLink`, `EmailChangeNotice` | Read a link from an email. |
 | Parts of a profile | `account_deletion`, `ai_access` | `ReadAIAccess` | | Read the account and token sections of a page. |

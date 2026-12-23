@@ -142,6 +142,38 @@ final readonly class PanelTester
     }
 
     /**
+     * Checks what a render hook's `propsUsing()` gives its component on the page at a path, which the browser asks for once
+     * the component shows, against the `<name>.schema.json` beside it.
+     *
+     * @return array<mixed>
+     */
+    public function assertRenderHookProps(string $component, string $schema, string $path = ''): array
+    {
+        $page = $this->get($path);
+        $hooks = is_array($shown = $page->prop('panel.renderHooks')) ? $shown : [];
+        $keys = array_filter(array_map(fn (mixed $hook): mixed => data_get($hook, 'component') === $component ? data_get($hook, 'propsKey') : null, $hooks), is_string(...));
+        Assert::assertNotSame([], $keys, "The page renders no hook of [{$component}] with propsUsing(). Check props() with assertCustomProps().");
+        $computed = $this->reload($path, $page, 'renderHookProps')->props->renderHookProps ?? null;
+        $props = array_values(array_filter(array_map(fn (string $key): mixed => data_get($computed, $key), $keys), fn (mixed $props): bool => $props !== null));
+        Assert::assertNotSame([], $props, "The page isn't one of the resources() of [{$component}].");
+        $problems = array_merge(...array_map(fn (mixed $props): array => ContractValidator::describes($schema, $props, "the props of [{$component}]"), $props));
+        Assert::assertSame([], $problems, implode("\n", $problems));
+
+        /** @var array<mixed> */
+        return json_decode((string) json_encode($props[0]), associative: true);
+    }
+
+    private function reload(string $path, HalogenPage $page, string $prop): HalogenPage
+    {
+        return HalogenPage::from(($this->send)('GET', $this->url($path), [], [
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => $page->version,
+            'X-Inertia-Partial-Component' => $page->component,
+            'X-Inertia-Partial-Data' => $prop,
+        ]));
+    }
+
+    /**
      * What a modal or a select fetches.
      *
      * @internal

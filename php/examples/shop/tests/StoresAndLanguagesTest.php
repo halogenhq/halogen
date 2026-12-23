@@ -8,7 +8,6 @@ use App\Admin\OrderItemResource;
 use App\Admin\ProductResource;
 use App\Admin\ProductTranslations;
 use App\Admin\TagResource;
-use App\Enums\OrderStatus;
 use App\Enums\Role;
 use App\Models\Coupon;
 use App\Models\Order;
@@ -27,7 +26,6 @@ use Halogen\Panel;
 use Halogen\Panels as PanelRegistry;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\PendingCommand;
@@ -149,20 +147,6 @@ it('serves the panels of the page about panels', function (Closure $panel) {
     fn (): Panel => Panels\Snippets::errorPages(),
     fn (): Panel => Panels\Snippets::refusal(),
 ]);
-
-it('answers a route of the application for the users of the panel', function () {
-    ServesPanel::serve(Panels\Snippets::counted());
-    get('/admin/pending-orders')->assertRedirect('/admin/login');
-    actingAs(member(Role::Admin));
-    expect(get('/admin/pending-orders')->assertOk()->json())->toBe(Order::query()->where('status', OrderStatus::Pending)->count());
-});
-
-it('runs code with the panel that booted', function () {
-    ServesPanel::serve(Panels\Snippets::announced());
-    actingAs(member(Role::Admin));
-    get('/admin')->assertOk();
-    expect(Context::get('panel_path'))->toBe('admin');
-});
 
 it('opens a panel on its own host, on its first page and on another address', function () {
     actingAs(member(Role::Admin));

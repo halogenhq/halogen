@@ -26,7 +26,8 @@
         "pestphp/pest": "^5.4",
         "pestphp/pest-plugin-laravel": "^5.0",
         "phpstan/extension-installer": "^1.4.4",
-        "phpstan/phpstan": "2.4.0"
+        "phpstan/phpstan": "2.4.0",
+        "web-auth/webauthn-lib": "^5.3.18"
     },
     "autoload": {
         "psr-4": {

@@ -43,11 +43,7 @@ final class Snippets
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
-            ->assetModules([
-                AssetModule::make('/build/halogen-extensions/extensions.js')
-                    ->components(['StockStepper'])
-                    ->stylesheets(['/css/print.css']),
-            ]);
+            ->stylesheet('/css/print.css');
         // #endregion extending/asset-modules/stylesheet
     }
 }

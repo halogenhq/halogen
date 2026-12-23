@@ -1,0 +1,13 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "OrdersToShipProps",
+    "description": "What the `OrdersToShip` component receives from the panel's `HookComponent`.",
+    "type": "object",
+    "properties": {
+        "count": {
+            "type": "integer"
+        }
+    },
+    "required": ["count"],
+    "additionalProperties": false
+}
