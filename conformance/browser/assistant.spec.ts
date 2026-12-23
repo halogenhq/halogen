@@ -99,12 +99,14 @@ test('an editor finds the posts in review in a table of the answer, which sorts 
                 /\/screen\/0$/.test(url.pathname) && url.searchParams.get('sort') === (descending ? '-title' : 'title')
             );
         });
+    const title = table.getByRole('columnheader', { name: 'Tiêu đề', exact: true });
     let sorting = sorted(false);
-    await table.getByRole('button', { name: 'Tiêu đề', exact: true }).click();
+    await title.getByRole('button').click();
     await sorting;
+    await expect(title, 'the answer sorts the table').toHaveAttribute('aria-sort', 'ascending');
     const ascending = await titlesOf(table);
     sorting = sorted(true);
-    await table.getByRole('button', { name: 'Tiêu đề', exact: true }).click();
+    await title.getByRole('button').click();
     await sorting;
     if (ascending.length > 1) await expect.poll(() => titlesOf(table)).not.toEqual(ascending);
     await expect(answers(panel, vi), 'the table paged in place').toHaveCount(1);
