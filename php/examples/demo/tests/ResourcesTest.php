@@ -293,7 +293,7 @@ it('lists when an issue goes out on Hanoi time, and the meetups in the zone of t
         $page = (array) json_decode((string) json_encode(get("/admin/forge/{$slug}")->assertOk()->viewData('page')), true);
         $columns = data_get($page, 'props.resource.table.columns');
         expect(data_get($page, 'props.panel.timezone'))->toBe($zone)
-            ->and(collect(is_array($columns) ? $columns : [])->firstWhere('name', $column)['timezone'] ?? null)->toBe($own);
+            ->and(data_get(collect(is_array($columns) ? $columns : [])->firstWhere('name', $column), 'timezone'))->toBe($own);
     }
 })->with([[Role::Editor, 'Asia/Ho_Chi_Minh'], [Role::Viewer, 'Europe/Berlin']]);
 
