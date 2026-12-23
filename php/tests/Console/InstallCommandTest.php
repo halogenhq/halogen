@@ -51,6 +51,20 @@ it('writes a bell, and the migration of its table once', function () {
         ->and(File::glob(database_path('migrations/*_create_notifications_table.php')))->toHaveCount(1);
 });
 
+it("writes a coding agent's skill, for a panel that exists too", function () {
+    ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class])->assertSuccessful();
+    ScratchTestCase::command('halogen:install', ['--agents' => true])
+        ->expectsOutputToContain('[.agents/skills/halogen-development/SKILL.md] created.')
+        ->expectsOutputToContain('php artisan halogen:mcp')
+        ->doesntExpectOutputToContain('AdminPanelProvider')
+        ->assertSuccessful();
+    expect(File::get(base_path('.agents/skills/halogen-development/SKILL.md')))->toStartWith("---\nname: halogen-development\n");
+
+    File::put(base_path('.agents/skills/halogen-development/SKILL.md'), 'mine');
+    ScratchTestCase::command('halogen:install', ['--agents' => true])->expectsOutputToContain('exists, and stays as it is')->assertSuccessful();
+    expect(File::get(base_path('.agents/skills/halogen-development/SKILL.md')))->toBe('mine');
+});
+
 it('keeps the files that exist', function () {
     File::ensureDirectoryExists(app_path('Providers'));
     File::put(app_path('Providers/AdminPanelProvider.php'), 'mine');
