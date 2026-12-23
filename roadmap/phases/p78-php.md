@@ -292,8 +292,8 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.43 | **The Forge whole and the browser suite.** Every row of the coverage map placed in PHP, and the browser suite with `HALOGEN_LANGUAGE=php`. | `php/examples/demo/**`, `conformance/browser/forge.ts` | todo |
 | T78.44 | **The last pages,** `getting-started/coming-from-filament` and the tutorial over PHP Shop among them. | `docs/**`'s PHP text, `php/examples/shop/**` | todo |
 | T78.45 | **The official plugins (P66).** See the notes below. | each plugin's `php/` | todo |
-| T78.46 | **The development server (P57)** on `laravel/mcp`'s `Mcp::local`, with the tools, inputs and outputs of `conformance/dev-mcp/server.json`, and the Boost skill. | `php/src/DevMcp/**`, `php/resources/boost/**` | todo |
-| T78.47 | **PH11's pages.** | `docs/**`'s PHP text | todo |
+| T78.46 | **The development server (P57)** on `laravel/mcp`'s `Mcp::local`, with the tools, inputs and outputs of `conformance/dev-mcp/server.json`, and the Boost skill. | `php/src/DevMcp/**`, `php/resources/boost/**` | done, but the doctor's tool |
+| T78.47 | **PH11's pages.** | `docs/**`'s PHP text | in part, see the notes |
 | T78.48 | **AI access (P54).** See the notes below. | `php/src/Ai/**` | todo |
 | T78.49 | **The MCP server (P55).** See the notes below. | `php/src/Mcp/**` | todo |
 | T78.50 | **The HTTP API (P59),** with its OpenAPI document and API-only panels. | `php/src/Api/**` | todo |
@@ -698,6 +698,20 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Each plugin** gains its PHP package over Spatie's own: Health, Media library, Roles and permissions, Settings (`laravel-settings`), Translatable, Backup and Tags.
 - **Operations** reads failed jobs and batches through Laravel's queue APIs. It has no workflow runs in PHP, recorded in its cases.
 - **The Forge in PHP** takes each plugin where the coverage map places it.
+
+**T78.46 notes**
+- **`halogen:mcp`** is a server of `laravel/mcp` ^1.4 that `Mcp::local()` starts. A host requires the package itself, as a development dependency. `composer.json` suggests it.
+- **In development alone:** the provider adds the command and the server where the environment is `local` or `testing`. The server asks again as it starts, and serves no tool elsewhere, for a host that registers it itself.
+- **A call** forgets the scoped instances, takes up the panel as a job does (`PanelSession::within()`) and leaves the application as it was. The panel's own locale answers, since `localeUsing()` reads a request.
+- **`describe-resource`** has no user, so `defaultUsing()` isn't run: the field shows `[defaultUsing]`. In a panel with tenants it leaves the breadcrumbs out, whose URLs name a tenant.
+- **`page-schema`** answers with the infolist on the View page alone. An entry that the policy decides on each record stays out.
+- **Policy methods** are in snake case, as the contract names abilities: `PostPolicy::view_any` is `viewAny()`. A gate's own ability has its name alone.
+- **A panel whose declarations are refused** answers with its problems, so the agent reads what to fix.
+- **The skill** is `halogen-development`. `halogen:install --agents` writes it on its own for a panel that exists.
+- **Left for their tasks:** the `doctor` tool, its row in the docs and the skill's line on it (T78.27); `aiAccess` (T78.48), `apiAccess` and `jsonSchemas` (T78.50); and the posts' missing columns (T78.30). `php/examples/demo/tests/dev-mcp-known-missing.json` lists what each case lacks, and a case that gains it fails until its entry goes.
+
+**T78.47 notes**
+- **Done:** `getting-started/ai-coding-agents`.
 
 **T78.48 notes**
 - **P54 in PHP:** personal access tokens and their scopes, the OAuth 2.1 server with consents and dynamic client registration, Enterprise-Managed Authorization, the challenges, the profile's AI access section, the step-up, the security events and the prune command.
