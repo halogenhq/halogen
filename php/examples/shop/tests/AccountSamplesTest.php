@@ -1,0 +1,257 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Admin\CustomerResource;
+use App\Enums\OrderStatus;
+use App\Enums\Role;
+use App\Models\Order;
+use App\Models\User;
+use Docs\Policies\OrderPolicy;
+use Docs\Testing\OrderResource;
+use Docs\Users\Login\Acknowledge;
+use Docs\Users\Login\Arrange;
+use Docs\Users\Login\Network;
+use Docs\Users\PasswordReset;
+use Docs\Users\Profile;
+use Docs\Users\Registration;
+use Docs\Users\Snippets;
+use Halogen\Accounts\ResetPasswordLink;
+use Halogen\Accounts\VerifyEmailLink;
+use Halogen\Action\HasDefinition;
+use Halogen\Events\AccountDeleted;
+use Halogen\Panel;
+use Halogen\Resource;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Sleep;
+use Tests\ActionSampleResource;
+use Tests\ServesPanel;
+
+use function Pest\Laravel\assertAuthenticatedAs;
+use function Pest\Laravel\assertGuest;
+use function Pest\Laravel\delete;
+use function Pest\Laravel\from;
+use function Pest\Laravel\get;
+use function Pest\Laravel\patch;
+use function Pest\Laravel\patchJson;
+use function Pest\Laravel\post;
+use function Pest\Laravel\postJson;
+use function Pest\Laravel\travel;
+use function Pest\Laravel\withServerVariables;
+
+/** @return array<array-key, mixed> */
+function formScene(string $id): array
+{
+    /** @var array<array-key, mixed> */
+    return decoded(json_decode((string) file_get_contents(scene($id))))['form'];
+}
+
+const REGISTRANT = ['name' => 'Ana Lima', 'password' => 'correct horse battery staple', 'password_confirmation' => 'correct horse battery staple'];
+
+beforeEach(function () {
+    Sleep::fake();
+    Notification::fake();
+});
+
+it('draws the form that the preview shows', function (Panel $panel, string $path, string $id) {
+    ServesPanel::serve($panel);
+
+    expect(decoded(get("/admin/{$path}")->assertOk()->inertiaProps('form')))->toEqual(formScene("users-and-access/{$id}"));
+})->with([
+    [fn (): Panel => Snippets::accounts(), 'login', 'index/1'],
+    [fn (): Panel => Snippets::hidden(), 'login', 'login/without-revealable-passwords'],
+    [fn (): Panel => Snippets::ownLoginForm(), 'login', 'login/customize-auth-pages-1'],
+    [fn (): Panel => ServesPanel::panel()->login(Arrange\TeamLogin::class), 'login', 'login/customize-auth-pages-3'],
+    [fn (): Panel => ServesPanel::panel()->login(Network\TeamLogin::class), 'login', 'login/customize-auth-pages-4'],
+    [fn (): Panel => ServesPanel::panel()->login(Acknowledge\TeamLogin::class), 'login', 'login/customize-auth-pages-5'],
+    [fn (): Panel => Snippets::passwordReset(), 'forgot-password', 'password-reset/password-reset'],
+    [fn (): Panel => Snippets::passwordResetPages(), 'forgot-password', 'password-reset/request-page'],
+    [fn (): Panel => Snippets::passwordResetPages(), 'reset-password/token?email=ana@example.com', 'password-reset/reset-page'],
+    [fn (): Panel => Snippets::registration(), 'register', 'registration/2'],
+    [fn (): Panel => ServesPanel::panel()->registration(Registration\Rules\RegisterPage::class), 'register', 'registration/4'],
+]);
+
+it('logs in from the networks of the shop alone', function () {
+    ServesPanel::serve(ServesPanel::panel()->login(Network\TeamLogin::class));
+    $input = ['email' => member(Role::Staff)->email, 'password' => 'password'];
+
+    postJson('/admin/login', $input)->assertJsonValidationErrors(['email' => 'Log in from the office or the warehouse.']);
+    withServerVariables(['REMOTE_ADDR' => '203.0.113.20'])->post('/admin/login', $input)->assertRedirect('/admin');
+});
+
+it('asks whose account it is', function () {
+    ServesPanel::serve(ServesPanel::panel()->login(Acknowledge\TeamLogin::class));
+    $input = ['email' => member(Role::Staff)->email, 'password' => 'password'];
+
+    postJson('/admin/login', $input)->assertJsonValidationErrors('acknowledges_team_account');
+    post('/admin/login', [...$input, 'acknowledges_team_account' => true])->assertRedirect('/admin');
+});
+
+it('leaves the login to the page of the application', function () {
+    Route::get('/login', fn (): string => 'Log in')->name('login');
+    ServesPanel::serve(Snippets::ownLoginPage());
+
+    get('/admin')->assertRedirect('/login');
+});
+
+it('emails a link that sets a password', function () {
+    ServesPanel::serve(Snippets::passwordResetPages());
+    $staff = member(Role::Staff);
+
+    post('/admin/forgot-password', ['email' => 'nobody@example.com'])->assertSessionHasNoErrors();
+    Notification::assertNothingSent();
+    post('/admin/forgot-password', ['email' => $staff->email])->assertSessionHasNoErrors();
+    $mail = Notification::sent($staff, ResetPasswordLink::class)->sole();
+    assert($mail instanceof ResetPasswordLink);
+    get($mail->url)->assertOk();
+
+    post('/admin/reset-password', ['token' => $mail->token, 'email' => $staff->email, 'password' => 'a new password', 'password_confirmation' => 'a new password'])->assertRedirect('/admin/login');
+    expect(Hash::check('a new password', $staff->refresh()->password))->toBeTrue();
+});
+
+it('sends reset links to the office alone', function () {
+    ServesPanel::serve(ServesPanel::panel()->passwordResetPages(PasswordReset\Office\ForgotPassword::class, PasswordReset\NewPassword::class));
+
+    postJson('/admin/forgot-password', ['email' => member(Role::Staff)->email])->assertJsonValidationErrors(['email' => 'Ask for a link from the office.']);
+    withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])->post('/admin/forgot-password', ['email' => member(Role::Staff)->email])->assertSessionHasNoErrors();
+    Notification::assertSentTo(member(Role::Staff), ResetPasswordLink::class);
+});
+
+it('takes one account for an address, of the shop', function (string $email, string $message) {
+    ServesPanel::serve(Snippets::registration());
+    member(Role::Staff)->forceFill(['email' => 'ana@example.com'])->save();
+
+    postJson('/admin/register', [...REGISTRANT, 'email' => $email])->assertJsonValidationErrors(['email' => $message]);
+})->with([['ANA@example.com', 'taken'], ['ana@example.org', 'Sign up with your work address.']]);
+
+it('brings a colleague to the panel once they verify their address', function () {
+    ServesPanel::serve(Snippets::registration());
+    post('/admin/register', [...REGISTRANT, 'email' => 'ana@example.com'])->assertRedirect('/admin/verify-email');
+    $ana = User::query()->where('email', 'ana@example.com')->sole();
+    assertAuthenticatedAs($ana);
+    expect($ana->role)->toBe(Role::Staff);
+    get('/admin')->assertRedirect('/admin/verify-email');
+
+    $mail = Notification::sent($ana, VerifyEmailLink::class)->sole();
+    assert($mail instanceof VerifyEmailLink);
+    get($mail->url)->assertRedirect('/admin');
+    expect($ana->refresh()->hasVerifiedEmail())->toBeTrue();
+});
+
+it('signs up who accepts the rules', function () {
+    ServesPanel::serve(ServesPanel::panel()->registration(Registration\Rules\RegisterPage::class));
+
+    postJson('/admin/register', [...REGISTRANT, 'email' => 'ana@example.org'])->assertJsonValidationErrors(['email', 'accepts_rules']);
+    post('/admin/register', [...REGISTRANT, 'email' => 'ana@example.com', 'accepts_rules' => true])->assertRedirect('/admin');
+});
+
+it('edits the profile that the preview shows', function (Panel $panel, string $id) {
+    ServesPanel::serve($panel);
+    ServesPanel::signIn(Role::Admin);
+    $shown = get('/admin/profile')->assertOk();
+    $form = decoded($shown->inertiaProps('page.form'));
+    $scene = formScene("users-and-access/profile/{$id}");
+    // The preview's field may stay blank, where this one is required with a new address.
+    data_forget($form, 'components.2.requiredWhen');
+    data_forget($scene, 'components.2.nullable');
+
+    expect($form)->toEqual($scene)
+        ->and($shown->inertiaProps('record.name'))->toBe(member(Role::Admin)->name)
+        ->and($shown->inertiaProps('panel.userMenu.groups.0.0.url'))->toBe('/admin/profile');
+})->with([
+    [fn (): Panel => Snippets::profile(), 'profile-page'],
+    [fn (): Panel => ServesPanel::panel()->profile(Profile\Email\ProfilePage::class), '2'],
+]);
+
+it('saves the name of the user', function () {
+    ServesPanel::serve(Snippets::profile());
+    ServesPanel::signIn(Role::Staff);
+
+    patch('/admin/profile', ['name' => 'Sam'])->assertRedirect('/admin/profile')->assertInertiaFlash('toasts.0.title', 'Profile saved.');
+    expect(member(Role::Staff)->name)->toBe('Sam');
+});
+
+it('asks for the password before the address changes, and has the address verified', function () {
+    ServesPanel::serve(ServesPanel::panel()->profile(Profile\Email\ProfilePage::class)->emailVerification());
+    ServesPanel::signIn(Role::Staff);
+    $staff = member(Role::Staff);
+
+    patch('/admin/profile', ['name' => 'Sam', 'email' => $staff->email])->assertSessionHasNoErrors();
+    expect($staff->refresh()->hasVerifiedEmail())->toBeTrue();
+    patchJson('/admin/profile', ['name' => 'Sam', 'email' => 'sam@example.com'])->assertJsonValidationErrors('current_password');
+    patchJson('/admin/profile', ['name' => 'Sam', 'email' => member(Role::Admin)->email, 'current_password' => 'password'])->assertJsonValidationErrors('email');
+
+    patch('/admin/profile', ['name' => 'Sam', 'email' => 'sam@example.com', 'current_password' => 'password'])->assertSessionHasNoErrors();
+    expect($staff->refresh()->only(['email', 'email_verified_at']))->toBe(['email' => 'sam@example.com', 'email_verified_at' => null]);
+    Notification::assertSentTo($staff, VerifyEmailLink::class);
+    get('/admin/profile')->assertRedirect('/admin/verify-email');
+});
+
+it('asks for the password again before it cancels an order', function (string $action) {
+    Gate::policy(Order::class, OrderPolicy::class);
+    /** @var class-string<HasDefinition<Model, *>> $action */
+    app()->bind(OrderResource::class, fn (): Resource => ActionSampleResource::of($action));
+    ServesPanel::serve(Snippets::passwordConfirmation()->resources([OrderResource::class, CustomerResource::class]));
+    ServesPanel::signIn(Role::Staff);
+    $order = Order::query()->where('status', OrderStatus::Pending)->firstOrFail();
+    $cancel = "/admin/orders/{$order->number}/actions/cancel-order";
+
+    postJson($cancel)->assertStatus(423);
+    from('http://localhost/admin/orders')->post($cancel)->assertRedirect('/admin/confirm-password');
+    post('/admin/confirm-password', ['password' => 'password'])->assertRedirect("http://localhost/admin/orders?action=cancel-order&record={$order->number}");
+    travel(16)->minutes();
+    postJson($cancel)->assertStatus(423);
+
+    post('/admin/confirm-password', ['password' => 'password']);
+    post($cancel)->assertInertiaFlash('toasts.0.title', "Order #{$order->number} cancelled.");
+    expect($order->refresh()->status)->toBe(OrderStatus::Cancelled);
+})->with([Profile\CancelOrder::class]);
+
+it('deletes the account of a user who confirms their password', function () {
+    ServesPanel::serve(Snippets::accountDeletion());
+    ServesPanel::signIn(Role::Staff);
+    $staff = member(Role::Staff);
+    Event::fake([AccountDeleted::class]);
+
+    from('http://localhost/admin/profile')->delete('/admin/profile')->assertRedirect('/admin/confirm-password');
+    post('/admin/confirm-password', ['password' => 'password']);
+    delete('/admin/profile')->assertRedirect('/admin/login');
+
+    assertGuest();
+    expect($staff->fresh())->toBeNull();
+    Event::assertDispatched(fn (AccountDeleted $event): bool => $event->actor === $staff->id);
+});
+
+it('lets the staff leave, and sends an admin to another', function () {
+    Gate::policy(User::class, Profile\UserPolicy::class);
+    ServesPanel::serve(Snippets::accountDeletionFor());
+    ServesPanel::signIn(Role::Staff);
+    expect(get('/admin/profile')->inertiaProps('accountDeletion'))->not->toHaveKey('denial');
+
+    ServesPanel::signIn(Role::Admin);
+    expect(get('/admin/profile')->inertiaProps('accountDeletion.denial'))->toBe('Ask another admin to close your account.');
+    delete('/admin/profile')->assertForbidden();
+});
+
+it('hands the orders of who leaves to an admin, or keeps the account', function () {
+    ServesPanel::serve(Snippets::handOver());
+    $staff = member(Role::Staff);
+    $admin = member(Role::Admin);
+    $order = Order::query()->firstOrFail();
+    $order->forceFill(['user_id' => $staff->id])->save();
+    ServesPanel::signIn(Role::Staff);
+    post('/admin/confirm-password', ['password' => 'password']);
+
+    User::query()->where('role', Role::Admin)->update(['role' => Role::Staff]);
+    delete('/admin/profile')->assertNotFound();
+    expect($staff->fresh())->not->toBeNull()->and($order->refresh()->user_id)->toBe($staff->id);
+
+    User::query()->whereKey($admin->id)->update(['role' => Role::Admin]);
+    delete('/admin/profile')->assertRedirect('/admin/login');
+    expect($staff->fresh())->toBeNull()->and($order->refresh()->user_id)->toBe($admin->id);
+});
