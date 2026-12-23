@@ -14,6 +14,7 @@ use Docs\Navigation\Counts;
 use Docs\Navigation\Groups;
 use Docs\Navigation\Items;
 use Docs\Navigation\Links;
+use Docs\Navigation\Order as Ordered;
 use Docs\Navigation\PerUser;
 use Docs\Navigation\Replaced;
 use Docs\Navigation\Snippets;
@@ -155,4 +156,10 @@ it('folds a group from the start', function () {
     ServesPanel::signIn(Role::Staff);
 
     expect(get('/admin/products')->inertiaProps('panel.navigation.0'))->toMatchArray(['label' => 'Catalog', 'collapsed' => true, 'icon' => 'store']);
+});
+
+it('arranges the resources by their own options', function () {
+    $panel = ServesPanel::panel()->resources([Ordered\CategoryResource::class, Ordered\ProductResource::class, Ordered\TagResource::class, Ordered\OrderResource::class, CustomerResource::class]);
+    expect(navigate($panel, Role::Staff, '/admin/tags'))->toBe(['' => ['Orders', 'Customers'], 'Catalog' => ['Products', 'Products > Categories']])
+        ->and(app(Ordered\OrderResource::class)->navigationBadge()?->label)->toBe((string) Order::query()->where('status', OrderStatus::Processing)->count());
 });

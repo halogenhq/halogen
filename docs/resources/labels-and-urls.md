@@ -29,53 +29,69 @@ The resource uses **team member** for one person and **Team** for the list. The 
 
 ## Arranging the sidebar
 
-Use :rust[`navigation_group`]:go[`NavigationGroup`] to put related resources together. You may choose the order of the groups using :rust[`navigation_groups`]:go[`NavigationGroups`] on the panel:
+Use :rust[`navigation_group`]:go[`NavigationGroup`]:php[`navigationGroup`] to put related resources together. You may choose the order of the groups using :rust[`navigation_groups`]:go[`NavigationGroups`]:php[`navigationGroups`] on the panel:
 
 ::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/1]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/navigation/groups/panel.go#panels/navigation/1]{meta='title="admin/panel.go"'}
 
-Within a group, :rust[`navigation_sort`]:go[`NavigationSort`] puts lower numbers first. To place Categories under Products, register both resources in the same group and set :rust[`navigation_parent_item`]:go[`NavigationParentItem`] on Categories.
+::include[../../php/examples/shop/docs/app/Navigation/Groups/AdminPanelProvider.php#panels/navigation/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-Use :rust[`navigation_icon`]:go[`NavigationIcon`] for the usual icon and :rust[`navigation_active_icon`]:go[`NavigationActiveIcon`] to show an open folder while the user browses categories:
+Within a group, :rust[`navigation_sort`]:go[`NavigationSort`]:php[`navigationSort`] puts lower numbers first. To place Categories under Products, register both resources in the same group and set :rust[`navigation_parent_item`]:go[`NavigationParentItem`]:php[`navigationParentItem`] on Categories.
+
+Use :rust[`navigation_icon`]:go[`NavigationIcon`]:php[`navigationIcon`] for the usual icon and :rust[`navigation_active_icon`]:go[`NavigationActiveIcon`]:php[`navigationActiveIcon`] to show an open folder while the user browses categories:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/3]{meta='title="src/admin/resources/categories.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/labels-and-urls/admin/categories.go#resources/labels-and-urls/3]{meta='title="admin/categories.go"'}
 
+::include[../../php/examples/shop/docs/app/Navigation/Order/CategoryResource.php#resources/labels-and-urls/3]{meta='title="app/Admin/CategoryResource.php"'}
+
 A user needs permission to list a resource to see its item. If they can open the child but can't open the parent, the child appears on its own.
 
 ### Hiding an item
 
-To leave the resource out of the sidebar, use :rust[`navigation = false`]:go[`WithoutNavigation`]. Its routes and [policy checks](../users/policies.md) still apply:
+To leave the resource out of the sidebar, :rust[use `navigation = false`]:go[use `WithoutNavigation`]:php[return `false` from `hasNavigation`]. Its routes and [policy checks](../users/policies.md) still apply:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/hidden]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/labels-and-urls/queue/panel.go#resources/labels-and-urls/hidden]{meta='title="admin/panel.go"'}
 
+::include[../../php/examples/shop/docs/app/Navigation/Order/TagResource.php#resources/labels-and-urls/hidden]{meta='title="app/Admin/TagResource.php"'}
+
 ### Sharing a URL prefix
 
-A [cluster](../panels/navigation.md) gives several pages a common path and navigation. For example, you may put Products and Categories under Catalog using :rust[`cluster`]:go[`Cluster`]:
+A [cluster](../panels/navigation.md) gives several pages a common path and navigation. For example, you may put Products and Categories under Catalog using :rust[`cluster`]:go[`Cluster`]:php[`cluster`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/clusters-2]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/navigation/clusters/admin/products.go#panels/navigation/clusters-2]{meta='title="admin/products.go"'}
 
+::include[../../php/examples/shop/docs/app/Navigation/Cluster/ProductResource.php#panels/navigation/clusters-2]{meta='title="app/Admin/ProductResource.php"'}
+
 ### Showing a count
 
-Use :rust[`navigation_badge`]:go[`NavigationBadgeFunc`] to show a count beside a resource. The badge loads after the page. Here the badge counts orders waiting to be packed. Start with :rust[`scoped_query`]:go[`ScopedQuery`] to count only the orders this user can reach:
+Use :rust[`navigation_badge`]:go[`NavigationBadgeFunc`]:php[`navigationBadge`] :rust[to show a count beside a resource.]:go[to show a count beside a resource.]:php[to show a count beside a resource that implements `HasNavigationBadge`.] The badge loads after the page. Here the badge counts orders waiting to be packed. Start with :rust[`scoped_query`]:go[`ScopedQuery`]:php[`scopedQuery`] to count only the orders this user can reach:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/4]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/labels-and-urls/badge/orders.go#resources/labels-and-urls/4]{meta='title="admin/orders.go"'}
 
-Return :rust[`None`]:go[`nil, nil`] to hide the badge when the queue is empty.
+::include[../../php/examples/shop/docs/app/Navigation/Order/OrderResource.php#resources/labels-and-urls/4]{meta='title="app/Admin/OrderResource.php"'}
 
-For a [nested resource](managing-relationships.md), use :rust[`navigation_badge`]:go[`ParentNavigationBadgeFunc`] to count records for the current parent. For example, the **Items** badge on an order counts just that order's lines:
+Return :rust[`None`]:go[`nil, nil`]:php[`null`] to hide the badge when the queue is empty.
+
+::::rust
+For a [nested resource](managing-relationships.md), use `navigation_badge` to count records for the current parent. For example, the **Items** badge on an order counts just that order's lines:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/nested-resources-1]{meta='title="src/admin/resources/order_items.rs"'}
+::::
+
+::::go
+For a [nested resource](managing-relationships.md), use `ParentNavigationBadgeFunc` to count records for the current parent. For example, the **Items** badge on an order counts just that order's lines:
 
 ::include[../../go/examples/shop/docs/resources/relation-managers/nested-resources/admin/order_items.go#resources/relation-managers/nested-resources-1]{meta='title="admin/order_items.go"'}
+::::
 
 ## Naming individual records [#name-individual-records]
 
@@ -290,12 +306,12 @@ These methods name resources, build links and keep paths stable across the panel
 |---|---|---|---|---|
 | Labels | `model_label`, `plural_model_label`, `navigation_label` | `ModelLabel`, `PluralModelLabel`, `NavigationLabel`, `Labels` | `modelLabel`, `pluralModelLabel`, `navigationLabel` | Name one record, the list and the sidebar item. |
 | Path | `slug` | `Slug` | `slug` | Set a stable URL segment. |
-| Groups | `navigation_groups`, `navigation_group` | `NavigationGroups`, `NavigationGroup` |  | Order groups and choose one. |
-| Placement | `navigation_parent_item`, `navigation_sort` | `NavigationParentItem`, `NavigationSort` |  | Nest or order items. |
-| Icons | `navigation_icon`, `navigation_active_icon` | `NavigationIcon`, `NavigationActiveIcon` |  | Set the usual and active icons. |
-| Visibility | `navigation = false` | `WithoutNavigation` |  | Keep the routes and hide the item. |
-| Cluster | `cluster` | `Cluster` |  | Share a path and navigation. |
-| Count | `navigation_badge`, `scoped_query` | `NavigationBadgeFunc`, `ParentNavigationBadgeFunc`, `ScopedQuery` |  | Count records for the user or parent. |
+| Groups | `navigation_groups`, `navigation_group` | `NavigationGroups`, `NavigationGroup` | `navigationGroups`, `navigationGroup` | Order groups and choose one. |
+| Placement | `navigation_parent_item`, `navigation_sort` | `NavigationParentItem`, `NavigationSort` | `navigationParentItem`, `navigationSort` | Nest or order items. |
+| Icons | `navigation_icon`, `navigation_active_icon` | `NavigationIcon`, `NavigationActiveIcon` | `navigationIcon`, `navigationActiveIcon` | Set the usual and active icons. |
+| Visibility | `navigation = false` | `WithoutNavigation` | `hasNavigation` | Keep the routes and hide the item. |
+| Cluster | `cluster` | `Cluster` | `cluster` | Share a path and navigation. |
+| Count | `navigation_badge`, `scoped_query` | `NavigationBadgeFunc`, `ParentNavigationBadgeFunc`, `ScopedQuery` | `navigationBadge`, `scopedQuery` | Count records for the user or parent. |
 | Title | `record_title_attribute`, `record_title` | `RecordTitleAttribute`, `RecordTitleFunc` | `recordTitle` | Use a column or compose a title. |
 | Scope | `query` | `QueryFunc` | `query` | Load relationships or restrict a registration. |
 | Headings | `page_heading`, `record_heading` | `PageHeadingFunc`, `RecordHeadingFunc` |  | Customize the title, heading, subheading and breadcrumb. |
@@ -312,6 +328,6 @@ These methods name resources, build links and keep paths stable across the panel
 | Tenant paths | `tenancy::is_reserved_slug` | `tenancy.IsReservedSlug` |  | Check whether a tenant may use a path. |
 | Middleware | `middleware`, `auth_middleware` | `Middleware`, `AuthMiddleware` |  | Run middleware on all routes or on those behind the login. |
 | Language | `locale`, `locale_with` | `Locale`, `LocaleFunc` |  | Choose the language for the panel or request. |
-| Page and cluster paths | `slug`, `SLUG` | `Slug` |  | Fix the path of a page or cluster. |
-| Page links | `url`, `url_in` | `URL`, `URLIn`, `PageURL`, `PageURLIn` |  | Link to a schema or custom page. |
+| Page and cluster paths | `slug`, `SLUG` | `Slug` | `slug` | Fix the path of a page or cluster. |
+| Page links | `url`, `url_in` | `URL`, `URLIn`, `PageURL`, `PageURLIn` | `url` | Link to a schema or custom page. |
 | Action and widget names | `id`, `name` | `Name` |  | Keep the same identifier through a rename. |

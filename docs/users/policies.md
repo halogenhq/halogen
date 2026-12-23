@@ -112,20 +112,44 @@ In a panel that is [open to guests](authorization.md#guest-access), :rust[`view_
 
 A page of your own asks two questions: who may open it, and who may save its form.
 
+:::rust
 | Page | Open | Save |
 |---|---|---|
-| [Page with a form](../panels/custom-pages.md#access) | :rust[`policy`]:go[The function you pass to `NewPage`] | :rust[`authorize_submit`]:go[`SubmitFor`] |
-| [Page of a record](../resources/record-pages.md) | :rust[`policy`]:go[`VisibleFor`], after the resource's own check | :rust[`authorize_submit`]:go[`SubmitFor`] |
-| [Page with your own component](../panels/custom-pages.md) | :rust[`authorize`]:go[`Authorize`] | :rust[`authorize`]:go[`Authorize`] of each handler |
-| [Dashboard](../widgets/dashboards.md) | :rust[`authorize`]:go[`VisibleFor`] | |
+| [Page with a form](../panels/custom-pages.md#access) | `policy` | `authorize_submit` |
+| [Page of a record](../resources/record-pages.md) | `policy`, after the resource's own check | `authorize_submit` |
+| [Page with your own component](../panels/custom-pages.md) | `authorize` | `authorize` of each handler |
+| [Dashboard](../widgets/dashboards.md) | `authorize` | |
+:::
 
-To open a page, a user must pass :rust[its `policy`, or the `authorize` method of a page with your own component. Users]:go[the function that you give to `NewPage`, or the page's `VisibleFor` or `Authorize` method. Users] who are refused don't see the page in the sidebar.
+:::go
+| Page | Open | Save |
+|---|---|---|
+| [Page with a form](../panels/custom-pages.md#access) | The function you pass to `NewPage` | `SubmitFor` |
+| [Page of a record](../resources/record-pages.md) | `VisibleFor`, after the resource's own check | `SubmitFor` |
+| [Page with your own component](../panels/custom-pages.md) | `Authorize` | `Authorize` of each handler |
+| [Dashboard](../widgets/dashboards.md) | `VisibleFor` | |
+:::
 
-To save the form, they must also pass :rust[`authorize_submit`]:go[`SubmitFor`]. If you leave it out, everyone who may open the page may save it. On the page of a record, the default is the users who may edit the record. A user who may open the page but not save it sees the form without being able to change it.
+:::php
+| Page | Open | Save |
+|---|---|---|
+| [Page with a form](../panels/custom-pages.md#access) | `ability` | `submitAbility` |
+| [Page with your own component](../panels/custom-pages.md) | `ability` | A check in each handler |
+:::
+
+To open a page, a user must pass :rust[its `policy`, or the `authorize` method of a page with your own component. Users]:go[the function that you give to `NewPage`, or the page's `VisibleFor` or `Authorize` method. Users]:php[its `ability`. The policy of the model in `abilityModel` answers it, or a gate if the page names no model. Users] who are refused don't see the page in the sidebar.
+
+To save the form, they must also pass :rust[`authorize_submit`]:go[`SubmitFor`]:php[`submitAbility`]. If you leave it out, everyone who may open the page may save it. :rust[On the page of a record, the default is the users who may edit the record.]:go[On the page of a record, the default is the users who may edit the record.] A user who may open the page but not save it sees the form without being able to change it.
 
 A handler only runs for a user who may also open the page. The pages linked in the table show an example of each.
 
-A page with a discussion names its moderators with :rust[`moderate_discussion`]:go[`ModerateDiscussionFor`].
+:::rust
+A page with a discussion names its moderators with `moderate_discussion`.
+:::
+
+:::go
+A page with a discussion names its moderators with `ModerateDiscussionFor`.
+:::
 
 ## Access to actions
 
