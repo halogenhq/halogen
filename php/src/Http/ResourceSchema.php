@@ -180,6 +180,7 @@ final readonly class ResourceSchema
             columnGroups: $declared->columnGroups($names) ?: Absent::Property,
             columnsLayout: $layout ?? Absent::Property,
             contentGrid: $declared->contentGrid ?? Absent::Property,
+            withoutSavedViews: $declared->hasSavedViews ? Absent::Property : true,
             createAnother: $isChoosing || ! $declared->offersCreateAnother ? Absent::Property : true,
             defaultSort: $sorts[0] ?? Absent::Property,
             defaultSortThen: array_slice($sorts, 1) ?: Absent::Property,

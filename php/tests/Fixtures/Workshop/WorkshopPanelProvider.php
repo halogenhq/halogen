@@ -12,6 +12,6 @@ final class WorkshopPanelProvider extends PanelProvider
 {
     public function panel(): Panel
     {
-        return Panel::make('workshop')->renderer(PlainRenderer::class)->accessFor('open-admin')->timezone('Asia/Ho_Chi_Minh')->resources([RepairResource::class, MechanicResource::class]);
+        return Panel::make('workshop')->renderer(PlainRenderer::class)->accessFor('open-admin')->timezone('Asia/Ho_Chi_Minh')->savedViews()->resources([RepairResource::class, MechanicResource::class]);
     }
 }

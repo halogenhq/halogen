@@ -15,6 +15,7 @@ use Halogen\Http\FormChoices;
 use Halogen\Http\ListQuery;
 use Halogen\Http\ListTable;
 use Halogen\Http\ListTables;
+use Halogen\Http\ListViews;
 use Halogen\Http\PanelNavigation;
 use Halogen\Http\RecordEntries;
 use Halogen\Http\RecordForm;
@@ -44,6 +45,8 @@ use Halogen\Schema\RecordActionState;
 use Halogen\Schema\RecordModal;
 use Halogen\Schema\RecordView;
 use Halogen\Schema\Resource as Schema;
+use Halogen\Schema\SavedViews;
+use Halogen\Table\Column;
 use Halogen\Table\FieldsFilter;
 use Halogen\Table\Filter;
 use Halogen\Table\SelectFilter;
@@ -91,15 +94,20 @@ final readonly class ResourceController
         private RecordEntries $entries,
         private PanelNavigation $navigation,
         private RelatedItems $items,
+        private ListViews $views,
         #[RouteParameter('resource')] string $resource,
     ) {
         $this->resource = $resources->get($resource);
     }
 
-    public function index(Request $request): InertiaResponse
+    public function index(Request $request): InertiaResponse|RedirectResponse
     {
         $this->access->authorize($this->resource, 'viewAny');
         $table = $this->tables->of($this->resource);
+        $opening = $request->query->all() === [] && ! $request->headers->has(Header::PARTIAL_COMPONENT) && $this->views->isKept($table) ? $this->views->opening($this->resource, $table) : null;
+        if ($opening !== null) {
+            return redirect()->to("{$this->resources->url($this->resource, 'index')}?{$opening}");
+        }
         $toolbar = $this->actions->ofToolbar($this->resource);
         $list = new RecordList($this->resource, $table, ListQuery::read($request, $table), $this->access, $this->values, $this->states, $this->actions->ofRows($this->resource), $toolbar);
         $read = fn (Closure $prop): Closure|DeferProp => $table->declared->isLazyLoaded ? Inertia::defer($prop) : $prop;
@@ -122,13 +130,13 @@ final readonly class ResourceController
             ...($table->declared->recordUrl === null ? [] : ['recordUrls' => $read($list->urls(...))]),
             'bulkActions' => $read($list->bulkActions(...)),
             'recordVersions' => $read($list->versions(...)),
-            'pageSummaries' => null,
-            'allSummaries' => null,
+            'pageSummaries' => $read($list->pageSummaries(...)),
+            'allSummaries' => array_any($table->columns, fn (Column $column): bool => $column->summarizers !== []) ? Inertia::defer($list->allSummaries(...), 'summaries') : null,
             'tabCounts' => array_any($table->tabs, fn (Tab $tab): bool => $tab->countsRecords) ? Inertia::defer($list->tabCounts(...)) : null,
             'filters' => array_any($table->filters, fn (Filter $filter): bool => $filter instanceof SelectFilter && $filter->loadsOptions())
                 ? fn (): array => array_map(fn (Filter $filter) => $filter->toSchema(), $this->related->loaded($table->filters))
                 : null,
-            'savedViews' => null,
+            'savedViews' => $this->views->isKept($table) ? fn (): SavedViews => $this->views->shown($this->resource, $table) : null,
             ...($this->resource->isSimple() ? ['simple' => true, 'recordModal' => $this->recordModal($request)] : []),
         ]);
     }

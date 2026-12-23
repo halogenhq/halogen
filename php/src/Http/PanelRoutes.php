@@ -28,6 +28,7 @@ use Halogen\Http\Controllers\PageController;
 use Halogen\Http\Controllers\RelationManagerController;
 use Halogen\Http\Controllers\RelationPageController;
 use Halogen\Http\Controllers\ResourceController;
+use Halogen\Http\Controllers\SavedViewController;
 use Halogen\Http\Controllers\SelectTableController;
 use Halogen\Http\Controllers\UploadController;
 use Halogen\Http\Middleware\AdmitMember;
@@ -130,7 +131,7 @@ final readonly class PanelRoutes
             $router->get('/', DashboardController::class)->name('dashboard');
         }
         foreach ($resources as $class => $resource) {
-            $resource instanceof PageResource ? $this->page($router, $class, $resource) : $this->resource($router, $class, $resource);
+            $resource instanceof PageResource ? $this->page($router, $class, $resource) : $this->resource($router, $class, $resource, $panel->savesViews);
         }
         foreach (array_unique(array_filter(array_map(fn (Resource $resource): ?string => $resource->cluster(), $resources))) as $cluster) {
             $slug = Cluster::of($cluster)->slug();
@@ -150,7 +151,7 @@ final readonly class PanelRoutes
      * @param  class-string  $class
      * @param  \Halogen\Resource<Model>  $resource
      */
-    private function resource(Router $router, string $class, Resource $resource): void
+    private function resource(Router $router, string $class, Resource $resource, bool $savesViews): void
     {
         $slug = $resource->path();
         $throttle = ThrottleRequests::using(LiveRequests::LIMITER);
@@ -167,6 +168,11 @@ final readonly class PanelRoutes
             'column-options' => $router->get("{$slug}/columns/{column}/options", [ListController::class, 'columnOptions']),
             'update-column' => $router->patch("{$slug}/{record}/columns/{column}", [ListController::class, 'updateColumn']),
             'reorderings' => $router->post("{$slug}/reorderings", [ListController::class, 'reorder']),
+            ...($savesViews ? [
+                'saved-views.store' => $router->post("{$slug}/saved-views", [SavedViewController::class, 'store']),
+                'saved-views.update' => $router->patch("{$slug}/saved-views/{view}", [SavedViewController::class, 'update']),
+                'saved-views.destroy' => $router->delete("{$slug}/saved-views/{view}", [SavedViewController::class, 'destroy']),
+            ] : []),
             'store' => $router->post($slug, [ResourceController::class, 'store'])->middleware($live),
             'update' => $router->patch("{$slug}/{record}", [ResourceController::class, 'update'])->middleware($live),
             'form-state' => $router->post("{$slug}/form-state", [FormStateController::class, 'change'])->middleware($throttle),

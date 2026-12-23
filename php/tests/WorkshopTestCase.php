@@ -19,6 +19,12 @@ abstract class WorkshopTestCase extends PanelTestCase
         RepairResource::$table = null;
     }
 
+    protected function defineDatabaseMigrations(): void
+    {
+        parent::defineDatabaseMigrations();
+        $this->loadMigrationsFrom(dirname(__DIR__).'/database/migrations');
+    }
+
     protected function getPackageProviders($app): array
     {
         return [ServiceProvider::class, HalogenServiceProvider::class, AppServiceProvider::class, WorkshopPanelProvider::class];

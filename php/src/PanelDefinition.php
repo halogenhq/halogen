@@ -60,6 +60,7 @@ final readonly class PanelDefinition
         public ?FormDefaults $formDefaults,
         public NotificationSettings $notifications,
         public array $widgets,
+        public bool $savesViews,
     ) {}
 
     public function url(string $path = ''): string

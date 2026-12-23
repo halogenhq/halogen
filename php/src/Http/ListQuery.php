@@ -268,6 +268,50 @@ final readonly class ListQuery
         return $filters;
     }
 
+    /**
+     * What a query string sets of the list's state that a view keeps, without its page: no part that the table lacks, and none
+     * that it leaves to the table's defaults.
+     */
+    public static function kept(ListTable $table, string $query): string
+    {
+        // PHP warns of the pairs past its limit.
+        parse_str(implode('&', array_slice(explode('&', $query), 0, (int) ini_get('max_input_vars'))), $asked);
+        $read = self::read(Request::create('/', parameters: $asked), $table);
+        $levels = fn (SortLevel ...$levels): string => implode(',', array_map(fn (SortLevel $level): string => ($level->descending ? '-' : '').$level->name, $levels));
+        $sorts = array_filter(explode(',', self::text($asked['sort'] ?? null) ?? ''), fn (string $level): bool => $table->sortOf(ltrim(trim($level), '-')) !== []);
+        $group = self::text($asked['group'] ?? null);
+        $filters = self::pairs('filter', [...$read->filters, ...$read->fields]);
+        $pairs = [
+            ...($read->search === null ? [] : [['search', $read->search]]),
+            ...self::pairs('search_columns', $read->searchColumns),
+            ...($sorts === [] ? [] : [['sort', $levels(...$read->sort)]]),
+            ...(array_key_exists('group', $asked) && ($group === null || $read->group !== null) ? [['group', $read->group === null ? '' : $levels($read->group)]] : []),
+            ...($read->layout === null ? [] : [['layout', $read->layout->value]]),
+            ...($read->calendar === null || $read->calendar === $table->calendar?->view() ? [] : [['calendar', $read->calendar->value]]),
+            ...($read->perPage === null ? [] : [['per_page', (string) $read->perPage]]),
+            ...($read->tab === null || $read->tab->name !== self::text($asked['tab'] ?? null) ? [] : [['tab', $read->tab->name]]),
+            ...(array_key_exists('filter', $asked) ? ($filters === [] ? [['filter[]', '']] : $filters) : []),
+        ];
+
+        return implode('&', array_map(fn (array $pair): string => urlencode($pair[0]).'='.urlencode($pair[1]), $pairs));
+    }
+
+    /**
+     * @param  array<mixed>  $values
+     * @return list<array{string, string}>
+     */
+    private static function pairs(string $prefix, array $values): array
+    {
+        $isList = array_is_list($values) && ! array_any($values, fn (mixed $one): bool => is_array($one));
+        $pairs = [];
+        foreach ($values as $key => $value) {
+            $name = $isList ? "{$prefix}[]" : "{$prefix}[{$key}]";
+            array_push($pairs, ...is_array($value) ? self::pairs($name, $value) : (is_string($value) ? [[$name, $value]] : []));
+        }
+
+        return $pairs;
+    }
+
     /** @return string|list<string>|null */
     private static function filter(ValueFilter $filter, mixed $value): string|array|null
     {

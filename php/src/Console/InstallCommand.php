@@ -21,6 +21,7 @@ final class InstallCommand extends Command
     protected $signature = 'halogen:install
     {panel=admin : The panel\'s ID in kebab case, which is also its path}
     {--notifications : Shows a bell with the messages that the application keeps for each user}
+    {--saved-views : Keeps the views that each user saves of a list}
     {--renderer= : The class of the renderer that draws the panel}';
 
     protected $description = 'Create an admin panel';
@@ -51,6 +52,7 @@ final class InstallCommand extends Command
             '{{ ability }}' => "open-{$id}",
             '{{ id }}' => $id,
             '{{ notifications }}' => $this->option('notifications') ? "\n            ->databaseNotifications()" : '',
+            '{{ savedViews }}' => $this->option('saved-views') ? "\n            ->savedViews()" : '',
         ]);
         if (! ServiceProvider::addProviderToBootstrapFile($provider, $this->laravel->getBootstrapProvidersPath())) {
             $this->components->warn("Register [{$provider}] with the application's other providers.");
@@ -65,6 +67,15 @@ final class InstallCommand extends Command
             $this->callSilently('make:notifications-table') === self::SUCCESS
                 ? $this->components->info('The migration of the [notifications] table created.')
                 : $this->components->warn('The [notifications] table has a migration, which stays as it is.');
+        }
+        if ($this->option('saved-views')) {
+            // Published again it takes another date, and creates the table twice.
+            if ($files->glob($this->laravel->databasePath('migrations/*_create_saved_views_table.php')) !== []) {
+                $this->components->warn('The [saved_views] table has a migration, which stays as it is.');
+            } else {
+                $this->callSilently('vendor:publish', ['--tag' => 'halogen-saved-views']);
+                $this->components->info('The migration of the [saved_views] table created.');
+            }
         }
 
         $this->components->info((new Name($id))->label()." is at [/{$id}].");

@@ -187,6 +187,9 @@ final class Table
     public private(set) bool $keepsQuery = true;
 
     /** @internal */
+    public private(set) bool $hasSavedViews = true;
+
+    /** @internal */
     public private(set) bool $offersCreateAnother = true;
 
     /** @internal */
@@ -689,6 +692,13 @@ final class Table
     }
 
     /** Leaves "Create & create another" out of the create page. */
+    public function withoutSavedViews(): self
+    {
+        $this->hasSavedViews = false;
+
+        return $this;
+    }
+
     public function withoutCreateAnother(): self
     {
         $this->offersCreateAnother = false;

@@ -15,6 +15,7 @@ use Halogen\Schema\CardRole;
 use Halogen\Schema\Icon;
 use Halogen\Schema\IconColumn as Schema;
 use Halogen\Schema\IconSize;
+use Halogen\Schema\ValueIcon;
 use Halogen\Support\ShowsIcon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
@@ -71,12 +72,27 @@ final class IconColumn extends Column
         return $this;
     }
 
+    public function summarize(Count $count): self
+    {
+        $this->summarizers[] = $count;
+
+        return $this;
+    }
+
     /** Puts the icons of a list on more than one line where they need it. */
     public function wrap(): self
     {
         $this->wraps = true;
 
         return $this;
+    }
+
+    /** @return list<mixed> Those that the column gives an icon, or a yes and a no. */
+    public function values(): array
+    {
+        $icons = $this->iconProperties($this->column)['icons'];
+
+        return $this->isBoolean ? [true, false] : ($icons === Absent::Property ? [] : array_map(fn (ValueIcon $icon): mixed => $icon->value, $icons));
     }
 
     public function accepts(): array
@@ -86,7 +102,10 @@ final class IconColumn extends Column
 
     public function problems(): array
     {
-        return [...parent::problems(), ...($this->opensInNewTab && $this->url === null ? ['has openUrlInNewTab() without a URL: call urlUsing().'] : [])];
+        return [...parent::problems(), ...array_keys(array_filter([
+            'has openUrlInNewTab() without a URL: call urlUsing().' => $this->opensInNewTab && $this->url === null,
+            'counts icons(), and names none with icons().' => $this->values() === [] && array_any($this->summarizers, fn (Summarizer $one): bool => $one instanceof Count && $one->countsIcons),
+        ]))];
     }
 
     public function toSchema(CardRole|Absent $card): Schema
@@ -96,6 +115,7 @@ final class IconColumn extends Column
             ...$this->iconProperties($this->column),
             openUrlInNewTab: $this->opensInNewTab ?: Absent::Property,
             size: $this->size ?? Absent::Property,
+            summarizers: $this->summaries(),
             wrap: $this->wraps ?: Absent::Property,
         );
     }

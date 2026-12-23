@@ -73,6 +73,7 @@ final readonly class WidgetTables
             'resource' => $this->schema->inWidget($resource, $table, $rows),
             'records' => $list->records(),
             ...(($groups = $list->groups()) === null ? [] : ['groups' => $groups]),
+            ...(($summaries = $list->tableSummaries()) === null ? [] : ['summaries' => $summaries]),
             'query' => $list->query(),
             'can' => $list->can(),
             'recordActions' => $list->actions(),

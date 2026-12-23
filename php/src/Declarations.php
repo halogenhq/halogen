@@ -1038,6 +1038,9 @@ final class Declarations
         if ($column->isSortable || $column->isSearchable) {
             $this->problems[] = "{$at} is of the join row, which the list neither sorts by nor searches.";
         }
+        if ($column->summarizers !== []) {
+            $this->problems[] = "{$at} is of the join row, which has no summaries.";
+        }
         if (in_array($source->name(), [$model->getKeyName(), $model->getRouteKeyName()], true)) {
             $this->problems[] = "{$at} has the name of the related record's key.";
         }
@@ -1292,6 +1295,15 @@ final class Declarations
         }
         if ($column instanceof TextColumn && $column->linksToRelated && $column->column instanceof RelatedColumn && $this->resourceOf($column->column->holder()::class) === null) {
             $this->problems[] = $this->unlisted($at, $column->column->holder()::class);
+        }
+        $source = $column->column;
+        foreach ($column->summarizers as $summarizer) {
+            if (! $source instanceof ModelColumn) {
+                break;
+            }
+            $of = "{$at}: its {$summarizer->key()} summary";
+            array_push($this->problems, ...array_map(fn (string $problem): string => "{$of} {$problem}", $summarizer->problems()));
+            $this->column($of, $source->holder(), $source->name(), $summarizer->accepts());
         }
         if ($column->description !== null) {
             $this->named($resource, "{$at}: description()", $column->description);

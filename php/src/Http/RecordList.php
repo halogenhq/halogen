@@ -12,6 +12,7 @@ use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\BoardColumnRecords;
 use Halogen\Schema\Color;
+use Halogen\Schema\ColumnSummary;
 use Halogen\Schema\FilterIndicator;
 use Halogen\Schema\Icon;
 use Halogen\Schema\IconElement;
@@ -22,6 +23,7 @@ use Halogen\Schema\RecordActionState;
 use Halogen\Schema\RecordGroup;
 use Halogen\Schema\ResourceRecord;
 use Halogen\Schema\TableQuery;
+use Halogen\Schema\TableSummaries;
 use Halogen\Support\RecordKey;
 use Halogen\Table\Board;
 use Halogen\Table\Column;
@@ -31,6 +33,7 @@ use Halogen\Table\Filter;
 use Halogen\Table\Group;
 use Halogen\Table\IconColumn;
 use Halogen\Table\Pagination;
+use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Pagination\Cursor;
@@ -178,7 +181,52 @@ final class RecordList
             }
         }
 
-        return array_map(fn (array $run): RecordGroup => new RecordGroup($run[3], $run[0], $run[2], $run[1]), $runs);
+        $summaries = $runs === [] ? null : $this->summaries()?->ofGroups($this->matching(), $group, array_column($runs, 0), function (Builder $related): void {
+            app(TenantOwnership::class)->scopeRelated($this->resource, $related);
+        });
+
+        return array_map(fn (array $run, int $at): RecordGroup => new RecordGroup($run[3], $run[0], $run[2], $run[1], $summaries[$at] ?? Absent::Property), $runs, array_keys($runs));
+    }
+
+    /**
+     * What the page's records come to, or null for a list of one page, whose footer is that of all the records.
+     *
+     * @return Map<ColumnSummary>|null
+     */
+    public function pageSummaries(): ?Map
+    {
+        $page = $this->read();
+        $isPaged = ! $page instanceof CursorPaginator && ($page->previousPageUrl() !== null || $page->hasMorePages());
+
+        return $isPaged ? $this->summaries()?->over($this->base()->whereKey(array_map(fn (Model $record): mixed => $record->getKey(), $this->models()))) : null;
+    }
+
+    /** @return Map<ColumnSummary>|null What every record that the list keeps comes to. */
+    public function allSummaries(): ?Map
+    {
+        return $this->summaries()?->over($this->matching());
+    }
+
+    public function tableSummaries(): ?TableSummaries
+    {
+        return $this->summaries() === null ? null : new TableSummaries($this->allSummaries(), $this->pageSummaries() ?? Absent::Property);
+    }
+
+    private function summaries(): ?ListSummaries
+    {
+        return ListSummaries::of($this->table, $this->values);
+    }
+
+    /** @return Builder<Model> */
+    private function matching(): Builder
+    {
+        return ListRecords::matching($this->resource, $this->base(), $this->table, $this->asked);
+    }
+
+    /** @return Builder<Model> */
+    private function base(): Builder
+    {
+        return $this->records === null ? $this->resource->scopedQuery() : clone $this->records;
     }
 
     /** @return Map<list<RecordAbility>> */
@@ -332,7 +380,7 @@ final class RecordList
     /** @return LengthAwarePaginator<int, Model>|Paginator<int, Model>|CursorPaginator<int, Model> */
     private function fetched(): LengthAwarePaginator|Paginator|CursorPaginator
     {
-        $query = ListRecords::matching($this->resource, $this->records ?? $this->resource->scopedQuery(), $this->table, $this->asked);
+        $query = $this->matching();
         $pagination = $this->table->declared->pagination;
         $perPage = $this->perPage ?? $this->table->declared->perPage($this->asked->perPage);
         if ($pagination->isByCursor()) {

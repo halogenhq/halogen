@@ -97,6 +97,8 @@ final class Panel
 
     private readonly NotificationSettings $notifications;
 
+    private bool $savesViews = false;
+
     private function __construct(private readonly string $id)
     {
         $this->path = $id;
@@ -389,6 +391,17 @@ final class Panel
     }
 
     /**
+     * Keeps the views that each user saves of a list, in the table of `php artisan vendor:publish --tag=halogen-saved-views`.
+     * A policy's `shareViews` lets a user share them.
+     */
+    public function savedViews(): self
+    {
+        $this->savesViews = true;
+
+        return $this;
+    }
+
+    /**
      * Shows a bell with the messages that `Notification::sendToDatabase()` keeps for the user in the table of
      * `php artisan make:notifications-table`.
      */
@@ -458,6 +471,7 @@ final class Panel
             formDefaults: $this->formDefaults,
             notifications: $this->notifications,
             widgets: $this->widgets,
+            savesViews: $this->savesViews,
         );
     }
 }

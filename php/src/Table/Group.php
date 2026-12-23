@@ -188,6 +188,24 @@ final class Group
         };
     }
 
+    /** @internal The model's own column that holds what the group is of. */
+    public function columnName(): string
+    {
+        return $this->column instanceof RelatedColumn ? $this->column->belongsTo()->getForeignKeyName() : $this->column->name();
+    }
+
+    /** @internal The group of a value as the database gives it. */
+    public function keyOfRaw(Model $model, mixed $value): ?string
+    {
+        return $this->column instanceof RelatedColumn ? (is_scalar($value) ? (string) $value : null) : $this->keyOf($model->newInstance()->setRawAttributes([$this->column->name() => $value]));
+    }
+
+    /** @internal The value that the database compares for a group's key. */
+    public function valueOf(string $key): string|bool
+    {
+        return $this->column instanceof ModelColumn && ValueKind::ofCast((string) $this->column->cast()) === ValueKind::Boolean ? $key === 'true' : $key;
+    }
+
     /** @internal */
     public function titleOf(Model $record, ?string $key): ?string
     {
@@ -204,10 +222,8 @@ final class Group
      *
      * @internal
      *
-     * @template TModel of Model
-     *
-     * @param  Builder<TModel>  $query
-     * @param  Closure(Builder<covariant Model>): mixed  $reach  Keeps the related records that the user reaches.
+     * @param  Builder<Model>  $query
+     * @param  Closure(Builder<Model>): mixed  $reach  Keeps the related records that the user reaches.
      */
     public function keep(Builder $query, ?string $key, Closure $reach): void
     {
@@ -224,7 +240,7 @@ final class Group
             $start = Date::parse($key, $this->isOfDates() ? null : Timezone::current());
             Moments::keep($query, $this->column, $start, $start->copy()->addDay());
         } else {
-            $query->where($name, ValueKind::ofCast((string) $this->column->cast()) === ValueKind::Boolean ? $key === 'true' : $key);
+            $query->where($name, $this->valueOf($key));
         }
     }
 
@@ -238,6 +254,7 @@ final class Group
         return array_keys(array_filter([
             'needs a column that the model casts to a backed enum' => $this->isOfEnum && $this->labels === null,
             'has labels() of values, which a day has none of' => $this->isOfDays && $this->labels !== null,
+            'has the values of a date, whose days are what group: use Group::date()' => ! $this->isOfDays && $this->column instanceof ModelColumn && ValueKind::ofCast((string) $this->column->cast()) === ValueKind::Date,
             'has labels() of values, and a related record is titled by its column' => $this->column instanceof RelatedColumn && $this->labels !== null,
         ]));
     }

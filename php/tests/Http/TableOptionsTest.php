@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Halogen\Declarations;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\TextEntry;
@@ -13,6 +14,7 @@ use Halogen\Table\Stack;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Tests\Fixtures\Workshop\Finish;
+use Halogen\Tests\Fixtures\Workshop\MechanicResource;
 use Halogen\Tests\Fixtures\Workshop\Repair;
 use Halogen\Tests\Fixtures\Workshop\RepairResource;
 use Halogen\Tests\Fixtures\Workshop\Stage;
@@ -31,6 +33,21 @@ beforeEach(fn () => actingAs(user('editor')));
 function repair(array $attributes = []): Repair
 {
     return Repair::query()->create(['title' => 'Kettle', ...$attributes])->refresh();
+}
+
+/**
+ * What a start refuses of the table.
+ *
+ * @param  Closure(Columns<Repair>): Table  $table
+ * @return list<string>
+ */
+function tableProblems(Closure $table): array
+{
+    repairs($table);
+    $of = RepairResource::class.'::table(): ';
+    $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new RepairResource, new MechanicResource]));
+
+    return array_values(array_map(fn (string $problem): string => str_replace($of, '', $problem), array_filter($problems, fn (string $problem): bool => str_starts_with($problem, $of))));
 }
 
 /** @param Closure(Columns<Repair>): Table $table */

@@ -7,8 +7,10 @@ use Halogen\Events\RecordUpdated;
 use Halogen\Schema\CalendarView;
 use Halogen\Table\Board;
 use Halogen\Table\Calendar;
+use Halogen\Table\SelectColumn;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Halogen\Table\TextInputColumn;
 use Halogen\Tests\Fixtures\Workshop\Repair;
 use Halogen\Tests\Fixtures\Workshop\Stage;
 use Halogen\Tests\WorkshopTestCase;
@@ -174,4 +176,19 @@ describe('the order', function () {
         postJson('/workshop/repairs/reorderings', ['keys' => [(string) $repair->id]])->assertForbidden();
         expect(data_get(bench(), 'resource.table'))->not->toHaveKey('reorderable');
     });
+});
+
+it('names what a layout or a cell can not write', function () {
+    expect(tableProblems(fn (Columns $repair): Table => Table::make([
+        TextInputColumn::make($repair->notes),
+        SelectColumn::make($repair->mechanic_id)->options(['1' => 'Ada'])->searchableOptions(),
+        SelectColumn::make($repair->title),
+    ])->board(Board::make($repair->position)->columns([]))->calendar(Calendar::make($repair->due_at)->end($repair->ends_at))->reorderable($repair->position)))->toBe([
+        'SelectColumn [title] offers nothing: call options().',
+        'reorderable() needs defaultSort() by its column alone.',
+        'reorderable() needs every record on one page: call withoutPagination().',
+        'the board has no columns: call columns().',
+        'TextInputColumn writes [notes] through the form\'s field of that column, which the form needs on the edit page.',
+        'the board writes [position] through the form\'s field of that column, which the form needs on the edit page.',
+    ]);
 });

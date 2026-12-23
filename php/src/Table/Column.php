@@ -24,6 +24,7 @@ use Halogen\Schema\ContainerSize;
 use Halogen\Schema\CustomColor;
 use Halogen\Schema\CustomIcon;
 use Halogen\Schema\Icon;
+use Halogen\Schema\Summarizer as SummarizerSchema;
 use Halogen\Schema\VerticalAlignment;
 use Illuminate\Database\Eloquent\Model;
 
@@ -61,6 +62,13 @@ abstract class Column implements Laid
     /** @var list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>> */
     protected array $searchedBy = [];
 
+    /**
+     * @internal
+     *
+     * @var list<Summarizer>
+     */
+    public protected(set) array $summarizers = [];
+
     protected ?Closure $url = null;
 
     protected ?Closure $cellColor = null;
@@ -71,7 +79,8 @@ abstract class Column implements Laid
 
     protected ?Closure $cellDescription = null;
 
-    private bool $isToggleable = false;
+    /** @internal */
+    public private(set) bool $isToggleable = false;
 
     private ?string $label = null;
 
@@ -146,6 +155,8 @@ abstract class Column implements Laid
             "can't be searchable(), since PHP computes it. Name the columns to look in with searchableBy()." => $this->isSearchable && $this->column instanceof Computed && $this->searchColumns() === [],
             'has withoutListSearch(), which leaves it nothing to search with. Call searchableIndividually() too.' => $this->isSearchable && ! $this->isInListSearch && ! $this->isSearchedAlone,
             "can't be searchable(), since the database computes it." => $this->isSearchable && $this->column instanceof Aggregate,
+            'summarizes values that aren\'t of a column of the model\'s own.' => $this->summarizers !== [] && ! $this->column instanceof ModelColumn,
+            'has two summaries of one kind or name: keep one.' => count($this->summarizers) !== count(array_unique(array_map(fn (Summarizer $one): string => $one->key(), $this->summarizers))),
             "can't be sortable(). Of what the database computes, a list sorts by a count alone." => $this->isSortable && $this->column instanceof Aggregate && $this->column->function !== AggregateFunction::Count,
         ]));
     }
@@ -278,6 +289,12 @@ abstract class Column implements Laid
         return $this;
     }
 
+    /** @return list<SummarizerSchema>|Absent */
+    protected function summaries(): array|Absent
+    {
+        return $this->summarizers === [] ? Absent::Property : array_map(fn (Summarizer $one) => $one->toSchema(), $this->summarizers);
+    }
+
     protected function base(CardRole|Absent $card): ColumnBase
     {
         return new ColumnBase(
@@ -308,6 +325,7 @@ abstract class Column implements Laid
     {
         $column = clone $this;
         $column->isSearchable = $column->isSortable = false;
+        $column->summarizers = [];
 
         return $column;
     }

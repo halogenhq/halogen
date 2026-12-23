@@ -87,12 +87,16 @@ use Halogen\Schema\SplitKey;
 use Halogen\Schema\TableDensity;
 use Halogen\Schema\TextSize;
 use Halogen\Schema\Width;
+use Halogen\Table\Average;
 use Halogen\Table\Board;
 use Halogen\Table\Calendar;
 use Halogen\Table\CheckboxColumn;
 use Halogen\Table\ColorColumn;
+use Halogen\Table\Column;
 use Halogen\Table\Column as TableColumn;
 use Halogen\Table\ColumnGroup;
+use Halogen\Table\Count;
+use Halogen\Table\CustomSummary;
 use Halogen\Table\DateFilter;
 use Halogen\Table\Filter;
 use Halogen\Table\FiltersGrid;
@@ -104,11 +108,13 @@ use Halogen\Table\ImageColumn;
 use Halogen\Table\Panel;
 use Halogen\Table\QueryBuilder;
 use Halogen\Table\QueryFilter;
+use Halogen\Table\Range;
 use Halogen\Table\SelectColumn;
 use Halogen\Table\SelectConstraint;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Split;
 use Halogen\Table\Stack;
+use Halogen\Table\Sum;
 use Halogen\Table\Tab;
 use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
@@ -133,6 +139,7 @@ use Halogen\Tests\Parity\Actions\Unpublish;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 
 use function Halogen\Form\field;
 
@@ -705,6 +712,30 @@ final class Declarations
                 self::titled(fn (Table $table, Columns $post): Table => $table->calendar(Calendar::make($post->embargo_on)->defaultView(CalendarView::Agenda)->withoutMoves())),
             ],
             'reordering' => array_fill(0, 2, self::titled(fn (Table $table, Columns $post): Table => $table->defaultSort($post->position)->withoutPagination()->reorderable($post->position))),
+            'summaries' => [
+                self::footed(fn (Columns $post): array => [
+                    TextColumn::make($post->title)->cardTitle(),
+                    TextColumn::make($post->fee)->money('USD')->summarize(Sum::make()->label('Total fees'), Average::make())->cardMeta(),
+                    TextColumn::make($post->reading_time)->numeric(0)->suffix(' min')->summarize(Range::make())->cardMeta(),
+                ]),
+                self::footed(fn (Columns $post): array => [TextColumn::make($post->title)->cardTitle(), TextColumn::make($post->fee)->money('USD')->summarize(Sum::make())->cardMeta()], true),
+                self::footed(fn (Columns $post): array => [
+                    TextColumn::make($post->title)->summarize(CustomSummary::make('first_title', DB::raw('min(title)'))->plain())->cardTitle(),
+                    TextColumn::make($post->fee)->money('USD')->summarize(CustomSummary::make('unpaid', DB::raw('sum(case when published then 0 else fee end)')))->cardMeta(),
+                ]),
+            ],
+            'icon-counts' => [
+                self::footed(fn (Columns $post): array => [
+                    TextColumn::make($post->title)->cardTitle(),
+                    IconColumn::boolean($post->published)->labels([true => 'Live', false => 'Not live'])->summarize(Count::make()->icons())->cardMeta(),
+                ]),
+                self::footed(fn (Columns $post): array => [
+                    TextColumn::make($post->title)->cardTitle(),
+                    IconColumn::make($post->status)->icons(['draft' => Icon::Pencil, 'published' => Icon::Check])->labels(['draft' => 'Draft', 'published' => 'Published'])
+                        ->iconOnly()->summarize(Count::make()->icons()->label('Posts'))->cardMeta(),
+                ], true),
+            ],
+            'saved-views' => [self::footed(fn (Columns $post): array => [TextColumn::make($post->title), TextColumn::make($post->status)->sortable()])],
             'filter-forms' => [
                 self::titled(fn (Table $table, Columns $post): Table => $table->filters([
                     SelectFilter::make($post->status)->options(['draft' => 'Draft', 'published' => 'Published'])->alwaysVisible(),
@@ -925,6 +956,15 @@ final class Declarations
     private static function titled(Closure $laidOut): Resource
     {
         return self::list(fn (Columns $post): Table => $laidOut(Table::make([TextColumn::make($post->title)])->recordActions([])->toolbarActions([]), $post));
+    }
+
+    /**
+     * @param  Closure(Columns<Post>): list<Column>  $columns
+     * @return resource<Post>
+     */
+    private static function footed(Closure $columns, bool $isGrouped = false): Resource
+    {
+        return self::list(fn (Columns $post): Table => Table::make($columns($post))->recordActions([])->toolbarActions([])->groups($isGrouped ? [Group::make($post->status)] : []));
     }
 
     /**
