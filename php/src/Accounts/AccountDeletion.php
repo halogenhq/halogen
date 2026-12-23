@@ -6,12 +6,12 @@ namespace Halogen\Accounts;
 
 use Halogen\Events\AccountDeleted;
 use Halogen\Http\ActionStates;
+use Halogen\Http\Answers;
 use Halogen\Http\Catalog;
 use Halogen\I18n\Words;
 use Halogen\PanelDefinition;
 use Halogen\Support\Dispatch;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
@@ -22,7 +22,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 /** @internal */
 final readonly class AccountDeletion
 {
-    public function __construct(private PanelDefinition $panel, private Gate $gate, private Impersonation $impersonation, private Request $request) {}
+    public function __construct(private PanelDefinition $panel, private Answers $answers, private Impersonation $impersonation, private Request $request) {}
 
     /** Why the user may not delete their account, or null where they may. */
     public function denial(Authenticatable $user): ?string
@@ -31,7 +31,7 @@ final readonly class AccountDeletion
             return Catalog::current()->message('auth.account_deletion.impersonating');
         }
         $ability = $this->panel->accounts->deletionAbility;
-        $answer = $ability === null ? null : $this->gate->forUser($user)->inspect($ability, $user);
+        $answer = $ability === null ? null : $this->answers->inspect($ability, $user instanceof Model ? $user : $user::class, $user, $this->panel);
 
         return $answer === null || $answer->allowed() ? null : ActionStates::reason($answer) ?? Words::text('This action is unauthorized.');
     }

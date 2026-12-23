@@ -1,7 +1,10 @@
 package staff
 
 import (
+	"crypto/sha256"
+	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -15,14 +18,19 @@ import (
 	"go.laravel.com/httpclienttest"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/str"
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/schema"
 
+	"demo/admin"
+	"demo/bootstrap"
 	"demo/models"
+	"demo/policies"
 	"demo/tests"
 )
 
@@ -296,6 +304,114 @@ func TestAClientThatLinhKeepsInTheForgeStaysThereAsItRefreshesAndStepsUp(t *test
 	assertAnswers(wider.AccessToken, "/forge", http.StatusUnauthorized)
 	assertAnswers(narrower.AccessToken, "/forge", http.StatusOK)
 	assertAnswers(narrower.AccessToken, "/anvil", http.StatusNotFound)
+}
+
+func TestAConsentThatLosesAScopeStopsTheTokensThatHoldIt(t *testing.T) {
+	client := tests.New(t)
+	claude := connects(t, client, models.RoleAdmin)
+	forge, anvil := publicationKey(t, client, "forge"), publicationKey(t, client, "anvil")
+
+	first := claude.exchange(claude.answer(claude.allowIn(claude.ask("read delete").AssertOK(), []string{forge}, "read", "delete")).Get("code")).
+		AssertOK().JSON[issued]()
+	assertAccepted(t, client, first.AccessToken, true)
+
+	// The answer for further titles leaves Delete, which its page doesn't show, out of the consent.
+	claude.answer(claude.allowIn(claude.ask("read write").AssertOK(), []string{forge, anvil}, "read", "write"))
+	assertAccepted(t, client, first.AccessToken, false)
+	claude.refresh(first.RefreshToken).AssertStatus(http.StatusBadRequest).AssertJSONPath("error", "invalid_grant")
+}
+
+func TestARefreshTokenKeepsNoScopeThatTheConsentLacks(t *testing.T) {
+	client := tests.New(t)
+	claude := connects(t, client, models.RoleAdmin)
+	held := claude.tokens("read delete")
+
+	narrowed, err := ai.ParseGrant("read")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Table("halogen_oauth_consents").WhereEq("user_id", claude.user.AuthIdentifier()).
+		Update(client.Context(), db.Values{"scopes": db.NewJSON(narrowed)}); err != nil {
+		t.Fatal(err)
+	}
+	claude.refresh(held.RefreshToken).AssertStatus(http.StatusBadRequest).AssertJSONPath("error", "invalid_grant")
+}
+
+func TestTheConsentPageNamesTheHostThatTheCodeGoesTo(t *testing.T) {
+	client := tests.New(t)
+	claude := connects(t, client, models.RoleAdmin)
+	registered := client.NewBrowser().PostJSON("/admin/oauth/register", map[string]any{
+		"client_name": "Claude", "redirect_uris": []string{"https://claude.ai/api/mcp/auth_callback", callback},
+	}).AssertStatus(http.StatusCreated)
+	claude.id = registered.JSON[map[string]any]()["client_id"].(string)
+
+	claude.ask("read").AssertOK().AssertProp("client.host", "127.0.0.1").AssertProp("redirectUri", callback)
+
+	// The profile doesn't know which of them the consent was for, so it names both.
+	claude.tokens("read")
+	access := halogentest.ReadAIAccess(t, claude.browser.Get("/admin/forge/profile").AssertOK())
+	if host := access.Clients[0].Host; host == nil || *host != "claude.ai, 127.0.0.1" {
+		t.Errorf("the profile shows the host %v", host)
+	}
+}
+
+// The desk keeps its consents and its tokens in the newsroom's tables.
+func TestAPanelListsRevokesAndRefreshesItsOwnConnectionsAlone(t *testing.T) {
+	options := bootstrap.Options()
+	options.Packages = append(options.Packages, halogen.NewPanel("desk", policies.ViewPanel).
+		Renderer(halogentest.NewFixtureRenderer()).OAuth(admin.OAuth).MCP(mcp.New()))
+	client := tests.NewOf(t, options)
+	ctx := client.Context()
+	claude := connects(t, client, models.RoleAdmin)
+	newsroom := claude.tokens("read")
+	inTheForge := claude.exchange(claude.answer(claude.ask("read", "resource", forgeMCP)).Get("code"), "resource", forgeMCP).AssertOK().JSON[issued]()
+
+	const deskMCP = "http://example.com/desk/mcp"
+	desk := issued{AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64)}
+	hash := func(secret string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(secret))) }
+	read, err := ai.ParseGrant("read")
+	if err != nil {
+		t.Fatal(err)
+	}
+	row, err := db.Table("halogen_oauth_clients").WhereEq("client_id", claude.id).Get[struct{ ID string }](ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	kept := db.Values{"id": str.ULID(), "user_id": claude.user.AuthIdentifier(), "oauth_client_id": row[0].ID, "resource": deskMCP, "scopes": db.NewJSON(read), "created_at": now}
+	consent, token := maps.Clone(kept), maps.Clone(kept)
+	consent["updated_at"] = now
+	maps.Copy(token, db.Values{
+		"token_hash": hash(desk.AccessToken), "refresh_token_hash": hash(desk.RefreshToken),
+		"expires_at": now.Add(time.Hour), "refresh_expires_at": now.Add(24 * time.Hour),
+	})
+	if err := errors.Join(db.Table("halogen_oauth_consents").Insert(ctx, consent), db.Table("halogen_oauth_tokens").Insert(ctx, token)); err != nil {
+		t.Fatal(err)
+	}
+	deskAnswers := func(status int) {
+		t.Helper()
+		halogentest.NewMCP(t, client, "desk", "/desk/mcp", nil).Token(desk.AccessToken).Call("tools/list", nil).AssertStatus(status)
+	}
+	deskAnswers(http.StatusOK)
+
+	// Neither panel's token endpoint takes the other's refresh token, which works at its own.
+	claude.refresh(desk.RefreshToken, "resource", deskMCP).AssertStatus(http.StatusBadRequest).
+		AssertJSONPath("error", "invalid_grant").AssertJSONPath("error_description", "the refresh token was issued by another panel")
+	deskAnswers(http.StatusOK)
+	client.NewBrowser().Post("/desk/oauth/token", url.Values{
+		"client_id": {claude.id}, "grant_type": {"refresh_token"}, "refresh_token": {newsroom.RefreshToken},
+	}).AssertStatus(http.StatusBadRequest).AssertJSONPath("error", "invalid_grant")
+	newsroom = claude.refresh(newsroom.RefreshToken).AssertOK().JSON[issued]()
+
+	access := halogentest.ReadAIAccess(t, claude.browser.Get("/admin/forge/profile").AssertOK())
+	if len(access.Clients) != 1 || len(access.Clients[0].Servers) != 1 {
+		t.Fatalf("the newsroom's profile lists %+v", access.Clients)
+	}
+	claude.browser.From("/admin/forge/profile").Delete(*access.ClientsURL + "/" + access.Clients[0].ID).AssertRedirectBack()
+	assertAccepted(t, client, newsroom.AccessToken, false)
+	assertAccepted(t, client, inTheForge.AccessToken, false)
+	deskAnswers(http.StatusOK)
+	client.AssertDatabaseHas("halogen_oauth_consents", map[string]any{"resource": deskMCP})
 }
 
 func TestACodeForMoreTitlesThanTheConsentLeavesIsSpentForNothing(t *testing.T) {

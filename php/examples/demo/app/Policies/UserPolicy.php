@@ -76,6 +76,12 @@ final class UserPolicy
         return $user->isAdmin() ? Response::allow() : Response::deny(__('Only admins manage API tokens.'));
     }
 
+    /** What a role gives a colleague, which an admin reads before changing it. */
+    public function viewAccess(User $user, User $member): Response
+    {
+        return $user->isAdmin() ? Response::allow() : Response::deny(__('Only admins see what a role may do.'));
+    }
+
     public function assignRole(User $user): bool
     {
         return $user->isAdmin();

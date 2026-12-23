@@ -99,6 +99,8 @@ type FormProps = FiltersProps & {
     // A change waits for Apply, which then runs one list query for every change.
     deferred: boolean;
     onApplied?: () => void;
+    // The class of the filters' box in a dialog, where it alone scrolls and Apply stays in reach.
+    body?: string;
     ref?: Ref<HTMLFormElement>;
 };
 
@@ -111,6 +113,7 @@ export function FiltersForm({
     onApply,
     deferred,
     onApplied,
+    body,
     ref,
 }: FormProps) {
     const t = useTranslator();
@@ -166,14 +169,17 @@ export function FiltersForm({
         <form
             ref={ref}
             noValidate
-            className="flex flex-col gap-3"
+            className={body ? 'contents' : 'flex flex-col gap-3'}
             onSubmit={(event) => {
                 event.preventDefault();
                 apply(draft);
                 onApplied?.();
             }}
         >
-            <div className={cn('flex flex-col gap-4', maxHeight && '-m-1 overflow-y-auto p-1')} style={{ maxHeight }}>
+            <div
+                className={cn('flex flex-col gap-4', body ?? (maxHeight && '-m-1 overflow-y-auto p-1'))}
+                style={{ maxHeight }}
+            >
                 {filtersFormParts(shown, table.filtersFormSchema).map(({ part, filters }, index) => {
                     const grid = (columns: ResponsiveCount) => (
                         <GridLayout columns={gridColumns(columns)} className="gap-x-4 gap-y-3">

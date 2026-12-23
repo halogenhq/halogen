@@ -203,6 +203,19 @@ func (e exposed) title(ctx context.Context, record any) (string, error) {
 	return e.resource.routeKeyOf(record)
 }
 
+// viewedTitle is title for a record that the user may view, or else its key.
+func (e exposed) viewedTitle(r *web.Request, record any) (string, error) {
+	allowed, err := isAllowed(e.authorizeView(r, record))
+	if err != nil {
+		return "", err
+	}
+	if !allowed {
+		return e.resource.routeKeyOf(record)
+	}
+
+	return e.title(r, record)
+}
+
 // relations are the relationships of the resource's model that a program may learn the related record's key from, each
 // with the resource that shows the related records to it.
 func (e exposed) relations(r *web.Request) (map[string]relatedResource, error) {

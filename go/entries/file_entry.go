@@ -107,6 +107,9 @@ func (e *FileEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 
 func fileDetails(storage files.Storage, names string, state func(context.Context, any, schema.ResourceRecord) (any, error)) func(context.Context, any, schema.ResourceRecord) (any, error) {
 	return func(ctx context.Context, record any, attributes schema.ResourceRecord) (any, error) {
+		if shown, err := storage.IsShown(ctx); !shown || err != nil {
+			return []schema.FileDetails{}, err
+		}
 		value, err := state(ctx, record, attributes)
 		if err != nil {
 			return nil, err

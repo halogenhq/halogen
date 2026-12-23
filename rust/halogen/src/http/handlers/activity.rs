@@ -4,34 +4,58 @@ use laravel::inertia::{self, Page, Props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
+use super::filter_options::asked_options;
 use crate::PanelId;
-use crate::activity_log::page::{ActivityRow, ActivitySource, table};
+use crate::activity_log::ActivityLog;
+use crate::activity_log::page::{ActivityRow, ActivitySource, TenantMembers, chosen_actors, found_actors, table};
 use crate::icon_nodes;
+use crate::panel::AnyPanel;
 use crate::resource::TableQuery;
-use crate::schema::{self, PageComponent, Version};
+use crate::schema::{self, PageComponent, SelectOption, Version};
 use crate::table::{Row, SourceQuery, TableSource};
 use crate::{Panel, PanelUser};
+
+async fn opened<'a, U: PanelUser>(panel: &'a AnyPanel<U>, user: &U) -> laravel::Result<&'a ActivityLog<U>> {
+    let log = panel.features.activity_log.as_ref();
+    let log = log.ok_or_else(|| laravel::abort(404))?;
+    let ability = log.page.as_ref().ok_or_else(|| laravel::abort(404))?;
+    ability.check(user).await?.authorize()?;
+    Ok(log)
+}
+
+// The options of the page's filter by user, as a resource's filters answer theirs.
+pub(crate) async fn actor_options<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    Authenticated(user): Authenticated<U>,
+    request: Request,
+) -> laravel::Result<Json<Vec<SelectOption>>> {
+    let log = opened(&panel, &user).await?;
+    let (search, values) = asked_options(&request);
+    let members = TenantMembers::new(request);
+    let options = if values.is_empty() {
+        found_actors(&panel, &*log.store, &members, search.as_deref().unwrap_or_default()).await?
+    } else {
+        chosen_actors(&panel, &*log.store, &members, &values).await?
+    };
+    Ok(Json(options))
+}
 
 pub(crate) async fn index<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     request: Request,
 ) -> laravel::Result<Page> {
-    let log = panel
-        .features
-        .activity_log
-        .as_ref()
-        .ok_or_else(|| laravel::abort(404))?;
-    let ability = log.page.as_ref().ok_or_else(|| laravel::abort(404))?;
-    ability.check(&user).await?.authorize()?;
-    let table = table(&panel, &*log.store, &user).await?;
+    let log = opened(&panel, &user).await?;
+    let query_string = request.uri().query().unwrap_or_default().to_owned();
+    let members = TenantMembers::new(request);
+    let table = table(&panel, &user).await?;
     let schema_table = table.to_schema();
-    let query_string = request.uri().query().unwrap_or_default();
-    let query = TableQuery::parse(query_string).apply_defaults(&schema_table, query_string);
+    let query = TableQuery::parse(&query_string).apply_defaults(&schema_table, &query_string);
     let asked = SourceQuery::new(&table, ActivityRow::KEY, &query);
     let source = ActivitySource {
         panel: panel.erased(),
         store: log.store.clone(),
+        members,
     };
     let page = source.records(&asked, &user).await?;
     let full = page.rows.len() as u64 >= asked.per_page;

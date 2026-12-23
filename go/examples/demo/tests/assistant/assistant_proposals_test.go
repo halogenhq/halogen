@@ -282,3 +282,43 @@ func TestACardWhosePreviewCantRollBackIsAnError(t *testing.T) {
 		AssertNothingProposed().
 		AssertToolError("create-record", "The tool failed.")
 }
+
+// The staff may delete a draft that they don't view, and read no post's timeline.
+func TestADeletesCardNamesOnlyAViewedRecordAndLinksToItWhoeverReadsItsTimeline(t *testing.T) {
+	client := desk(t, panels.NewResource[models.Post]().
+		RecordTitleAttribute(func(p *models.Post) *string { return &p.Title }).
+		Policy(Policy[models.Post]{
+			ViewAny: policies.ViewAnyPosts, Create: policies.CreatePost, Update: policies.UpdatePost,
+			View: func(post *models.Post) auth.Ability[models.User] {
+				return func(context.Context, *models.User) error { return auth.Allow(post.Published) }
+			},
+			Delete: func(*models.Post) auth.Ability[models.User] {
+				return func(context.Context, *models.User) error { return nil }
+			},
+			ViewActivity: func(*models.Post) auth.Ability[models.User] {
+				return func(context.Context, *models.User) error { return auth.Deny("The timeline is the desk's.") }
+			},
+		}).
+		AI(func(*models.Post) *ai.Access { return ai.NewReadAccess().Delete() }).
+		Form(func(p *models.Post) *form.Form { return form.New(form.NewTextInput(&p.Title).Required()) }).
+		Table(func(p *models.Post) *table.Table { return table.New(table.NewTextColumn(&p.Slug)) }))
+	ctx := client.Context()
+	editor := tests.Staff(t, ctx, models.RoleEditor)
+	for _, published := range []bool{true, false} {
+		post, err := model.Query[models.Post]().WhereEq("published", published).First(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		card := asksFor(t, client, editor, "delete-record", map[string]any{"resource": "posts", "key": post.ID})
+		if len(card.Records) != 1 {
+			t.Fatalf("the card shows %+v", card.Records)
+		}
+		record := card.Records[0]
+		if names := strings.Contains(card.Summary, post.Title) && record.Title == post.Title; names != published {
+			t.Errorf("published %t: the card says %q of %q", published, card.Summary, record.Title)
+		}
+		if strings.Contains(card.Summary, post.Title) != published || (record.URL != nil) != published {
+			t.Errorf("published %t: the card links to %v and says %q", published, record.URL, card.Summary)
+		}
+	}
+}

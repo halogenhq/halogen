@@ -101,9 +101,7 @@ pub(crate) async fn form_options<U: PanelUser>(
             .model()
             .and_then(|model| panel.resource_of(model))
             .ok_or_else(|| laravel::abort(404))?;
-        if !related.authorization().can_view_any(Some(user)).await? {
-            return Err(laravel::abort(403));
-        }
+        panel.authorize_offered(user, &**related).await?;
         let mut options = options.clone();
         options.set_search(query.search.as_deref());
         if let Some(page) = query.page {

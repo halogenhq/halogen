@@ -21,6 +21,8 @@ pub struct ErasedRecord<'a> {
     trends: Option<Arc<Map<String, Value>>>,
     // The URLs of the peeks of the View page's relationship entries, by name.
     peeks: Option<Arc<BTreeMap<&'static str, String>>>,
+    // Whether the entries show the URLs of its private files.
+    private_files: bool,
 }
 
 enum Held<'a> {
@@ -37,6 +39,7 @@ impl<'a> ErasedRecord<'a> {
             resource: Cow::Borrowed(resource),
             trends: None,
             peeks: None,
+            private_files: true,
         }
     }
 
@@ -48,6 +51,7 @@ impl<'a> ErasedRecord<'a> {
             resource: Cow::Owned(resource.into()),
             trends: None,
             peeks: None,
+            private_files: true,
         }
     }
 
@@ -74,6 +78,7 @@ impl<'a> ErasedRecord<'a> {
             resource: Cow::Borrowed(&self.resource),
             trends: self.trends.clone(),
             peeks: self.peeks.clone(),
+            private_files: self.private_files,
         }
     }
 
@@ -166,6 +171,16 @@ impl<'a> ErasedRecord<'a> {
         self
     }
 
+    // The record as the entries show it to a user who may not view it.
+    pub(crate) fn without_private_files(mut self) -> Self {
+        self.private_files = false;
+        self
+    }
+
+    pub(crate) fn shows_private_files(&self) -> bool {
+        self.private_files
+    }
+
     // The URL of the peek of the entry `name`.
     pub(crate) fn peek(&self, name: &str) -> Option<&str> {
         self.peeks.as_ref()?.get(name).map(String::as_str)
@@ -179,6 +194,7 @@ impl<'a> ErasedRecord<'a> {
             resource: Cow::Borrowed(resource),
             trends: self.trends.clone(),
             peeks: self.peeks.clone(),
+            private_files: self.private_files,
         }
     }
 

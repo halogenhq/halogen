@@ -129,19 +129,15 @@ You may enable the PostgreSQL extension in a migration:
 
 ::include[../../go/examples/shop/database/migrations/migrations.go#tables/search/4]{meta='title="database/migrations/create_unaccent_extension.go"'}
 
-::include[../../php/examples/shop/docs/database/samples/2026_12_24_000001_enable_unaccent.php#tables/search/4]{meta='title="database/migrations/2026_12_24_000001_enable_unaccent.php"'}
+::include[../../php/examples/shop/database/migrations/0001_01_01_000009_enable_unaccent.php#tables/search/4]{meta='title="database/migrations/0001_01_01_000009_enable_unaccent.php"'}
 
-:::rust
-If capital letters and accents matter in a column, such as one that holds codes, use the `without_search_folding` method:
-:::
-
-:::go
-If capital letters and accents matter in a column, such as one that holds codes, use the `WithoutSearchFolding` method:
-:::
+If capital letters and accents matter in a column, such as one that holds codes, use the :rust[`without_search_folding`]:go[`WithoutSearchFolding`]:php[`withoutSearchFolding`] method:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/5]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/search/admin/products.go#tables/search/5]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/tables/searching.php#tables/search/5]{meta='title="app/Admin/ProductResource.php"'}
 
 ## Searching large tables
 
@@ -185,7 +181,7 @@ Full-text search looks for words and puts the best matches first, until the user
 
 ::include[../../php/examples/shop/docs/tables/searching.php#tables/search/10]{meta='title="app/Admin/ProductResource.php"'}
 
-The default language is `english`, and only PostgreSQL uses it. Next, create one index over all the text columns you search.:rust[ Leave out any that use `without_search_folding`:]:go[ Leave out any that use `WithoutSearchFolding`:]:php[ On PostgreSQL, none of them may be `null`:]
+The default language is `english`, and only PostgreSQL uses it. Next, create one index over all the text columns you search.:rust[ Leave out any that use `without_search_folding`:]:go[ Leave out any that use `WithoutSearchFolding`:]:php[ Leave out any that use `withoutSearchFolding`. On PostgreSQL, none of them may be `null`:]
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/11]{meta='title="database/migrations/2026_12_10_000002_index_products_full_text.rs"'}
 
@@ -243,7 +239,7 @@ The table reads the first 1,000 matches from the engine. When there are more, a 
 
 ## Writing your own search
 
-If you need full control, use the :rust[`search_with`]:go[`SearchFunc`]:php[`searchUsing`] method. It gives you the query:rust[, the user and the text they typed]:go[, the user and the text they typed]:php[ and the text that the user typed]. In this example, an order number must match exactly, while a note may match in part:
+If you need full control, use the :rust[`search_with`]:go[`SearchFunc`]:php[`searchUsing`] method. It gives you the query, the user and the text they typed. In this example, an order number must match exactly, while a note may match in part:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/13]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -295,4 +291,4 @@ These methods go on a column:
 | Search | `searchable` | `Searchable` | `searchable` | Include the column in the table's search box. |
 | Own box | `searchable_individually` | `SearchableIndividually` | `searchableIndividually` | Give the column a search box of its own. |
 | Main box | `without_global_search` | `WithoutGlobalSearch` | `withoutListSearch` | Keep the column out of the main search box. |
-| Exact text | `without_search_folding` | `WithoutSearchFolding` | | Tell capital letters and accents apart. |
+| Exact text | `without_search_folding` | `WithoutSearchFolding` | `withoutSearchFolding` | Tell capital letters and accents apart. |

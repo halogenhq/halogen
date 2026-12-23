@@ -3,6 +3,8 @@ package oauth
 import (
 	"context"
 	"errors"
+	"slices"
+	"strings"
 	"time"
 
 	"go.laravel.com/date"
@@ -27,17 +29,31 @@ type Client struct {
 	IsRegistered bool
 }
 
-// Host returns the host that the consent page shows beside the name that the
-// client gives itself.
+// Host returns what the account page shows beside the name that the client
+// gives itself: the host of its ID, or every host that a registered client may
+// send its user to, since the consent doesn't keep which one it was for.
 func (c Client) Host() string {
 	if !c.IsRegistered {
 		return hostOf(c.ClientID)
 	}
-	if len(c.RedirectURIs) == 0 {
-		return ""
+	var hosts []string
+	for _, uri := range c.RedirectURIs {
+		if host := hostOf(uri); host != "" && !slices.Contains(hosts, host) {
+			hosts = append(hosts, host)
+		}
 	}
 
-	return hostOf(c.RedirectURIs[0])
+	return strings.Join(hosts, ", ")
+}
+
+// HostAt returns the host of a consent that goes to redirectURI, which a
+// registered client is known by.
+func (c Client) HostAt(redirectURI string) string {
+	if c.IsRegistered {
+		return hostOf(redirectURI)
+	}
+
+	return hostOf(c.ClientID)
 }
 
 // Connection is a client that may act as a user at one of the panel's
@@ -93,7 +109,13 @@ type newToken struct {
 	refreshExpiresAt *time.Time
 }
 
-type store struct{ prefix string }
+type store struct {
+	prefix string
+	// Whether another panel, which may keep its rows in the same tables, serves the URL resource.
+	elsewhere func(resource string) bool
+}
+
+func (s store) isElsewhere(resource string) bool { return s.elsewhere != nil && s.elsewhere(resource) }
 
 func (s store) clients() string    { return s.prefix + "_clients" }
 func (s store) consents() string   { return s.prefix + "_consents" }
@@ -171,8 +193,25 @@ func (s store) saveClient(ctx context.Context, client Client) (*Client, error) {
 }
 
 type consentRow struct {
-	Scopes db.JSON[ai.Grant]
-	Issuer *string
+	Resource string
+	Scopes   db.JSON[ai.Grant]
+	Issuer   *string
+}
+
+// The IDs of the rows of query that aren't another panel's.
+func (s store) here(ctx context.Context, query *db.Query) ([]string, error) {
+	rows, err := query.Select("id", "resource").Get[struct{ ID, Resource string }](ctx)
+	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	for _, row := range rows {
+		if !s.isElsewhere(row.Resource) {
+			ids = append(ids, row.ID)
+		}
+	}
+
+	return ids, nil
 }
 
 func (s store) consentsOf(user, client string) *db.Query {
@@ -181,18 +220,20 @@ func (s store) consentsOf(user, client string) *db.Query {
 
 // resource is the URL of the consent's server.
 func (s store) consent(ctx context.Context, user, client, resource string) (*consentRow, error) {
-	return first[consentRow](ctx, s.consentsOf(user, client).WhereEq("resource", resource).Select("scopes", "issuer"))
+	return first[consentRow](ctx, s.consentsOf(user, client).WhereEq("resource", resource).Select("resource", "scopes", "issuer"))
 }
 
 // The user's own consents to the client, at each server.
 func (s store) ownConsents(ctx context.Context, user, client string) ([]ai.Grant, error) {
-	rows, err := s.consentsOf(user, client).WhereNull("issuer").Select("scopes", "issuer").Get[consentRow](ctx)
+	rows, err := s.consentsOf(user, client).WhereNull("issuer").Select("resource", "scopes", "issuer").Get[consentRow](ctx)
 	if err != nil {
 		return nil, err
 	}
-	grants := make([]ai.Grant, len(rows))
-	for i, row := range rows {
-		grants[i] = row.Scopes.V
+	grants := make([]ai.Grant, 0, len(rows))
+	for _, row := range rows {
+		if !s.isElsewhere(row.Resource) {
+			grants = append(grants, row.Scopes.V)
+		}
 	}
 
 	return grants, nil
@@ -224,6 +265,7 @@ func (s store) connections(ctx context.Context, user string) ([]Connection, erro
 	}
 	consents, err := db.Table(s.consents()).WhereEq("user_id", user).
 		OrderByDesc("created_at").OrderByDesc("id").Get[row](ctx)
+	consents = slices.DeleteFunc(consents, func(consent row) bool { return s.isElsewhere(consent.Resource) })
 	if err != nil || len(consents) == 0 {
 		return nil, err
 	}
@@ -258,14 +300,22 @@ func (s store) connections(ctx context.Context, user string) ([]Connection, erro
 // The consents at every server go first, so that a token issued meanwhile is among those revoked or finds no consent once
 // it's stored.
 func (s store) revokeConsent(ctx context.Context, user, client string) (bool, error) {
-	deleted, err := s.consentsOf(user, client).Delete(ctx)
+	consents, err := s.here(ctx, s.consentsOf(user, client))
+	if err != nil || len(consents) == 0 {
+		return false, err
+	}
+	deleted, err := db.Table(s.consents()).WhereIn("id", consents).Delete(ctx)
 	if err != nil || deleted == 0 {
 		return false, err
 	}
 	if err := s.revokeTokens(ctx, user, client); err != nil {
 		return true, err
 	}
-	_, err = db.Table(s.codes()).WhereEq("user_id", user).WhereEq("oauth_client_id", client).Delete(ctx)
+	codes, err := s.here(ctx, db.Table(s.codes()).WhereEq("user_id", user).WhereEq("oauth_client_id", client))
+	if err != nil || len(codes) == 0 {
+		return true, err
+	}
+	_, err = db.Table(s.codes()).WhereIn("id", codes).Delete(ctx)
 
 	return true, err
 }
@@ -377,10 +427,17 @@ func (s store) rotateToken(ctx context.Context, id, user string, next newToken) 
 }
 
 func (s store) revokeTokens(ctx context.Context, user, client string) error {
-	_, err := db.Table(s.tokens()).WhereEq("user_id", user).WhereEq("oauth_client_id", client).WhereNull("revoked_at").
-		Update(ctx, db.Values{"revoked_at": now(ctx)})
+	held, err := s.here(ctx, db.Table(s.tokens()).WhereEq("user_id", user).WhereEq("oauth_client_id", client).WhereNull("revoked_at"))
+	if err != nil {
+		return err
+	}
+	for ids := range slices.Chunk(held, 500) {
+		if _, err := db.Table(s.tokens()).WhereIn("id", ids).WhereNull("revoked_at").Update(ctx, db.Values{"revoked_at": now(ctx)}); err != nil {
+			return err
+		}
+	}
 
-	return err
+	return nil
 }
 
 func (s store) prune(ctx context.Context, before time.Time) (int, error) {

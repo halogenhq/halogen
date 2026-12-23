@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"net/http"
 	"strings"
 
 	"go.laravel.com/pagination"
@@ -33,6 +34,11 @@ func (r *resource) lanes(ctx context.Context, board *bind.Board) ([]bind.Lane, e
 	}
 	if allowed, err := isAllowed(related.authorizeViewAny(ctx)); err != nil || !allowed {
 		return board.Lanes(nil), err
+	}
+	if err := panel.refusesReached(ctx, related); web.StatusOf(err) == http.StatusPaymentRequired {
+		return board.Lanes(nil), nil
+	} else if err != nil {
+		return nil, err
 	}
 	found, err := relationship.Page(ctx, related.scoped(ctx), "", pagination.Page{Number: 1, Size: optionsLimit})
 	if err != nil {

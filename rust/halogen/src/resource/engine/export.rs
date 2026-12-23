@@ -124,7 +124,8 @@ async fn exported(
     let (matching, _) = filtered(engine, table, &request.query).await?;
     let (model, limit) = (engine.query()?.model(), engine.table().selection_limit());
     match &request.keys {
-        None => Ok(without_keys(model, matching, &request.except, limit)),
+        None if request.except.len() as u64 > limit => Err(laravel::abort(422)),
+        None => Ok(without_keys(model, matching, &request.except)),
         Some(keys) if keys.len() as u64 > limit => Err(laravel::abort(422)),
         Some(keys) => Ok(with_keys(model, matching, keys)),
     }

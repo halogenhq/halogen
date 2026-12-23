@@ -22,6 +22,11 @@ impl Server {
         panel.root_url(self.path())
     }
 
+    /// That URL whichever host the request names, which an identity provider's assertion is for.
+    pub(crate) fn canonical_url<U: PanelUser>(self, panel: &AnyPanel<U>) -> String {
+        panel.canonical_url(self.path())
+    }
+
     /// The URL of the server that `request` calls: at the panel's URL, or under the tenant that its route names. A
     /// token bound to it works there.
     pub(crate) fn called_url<U: PanelUser>(self, panel: &AnyPanel<U>, request: &Request) -> String {
@@ -32,7 +37,7 @@ impl Server {
             .unwrap_or_else(|| self.url(panel))
     }
 
-    fn path(self) -> &'static str {
+    pub(super) fn path(self) -> &'static str {
         match self {
             Self::Mcp => "/mcp",
             Self::Api => "/api",

@@ -10,6 +10,7 @@ import (
 
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 
 	"demo/admin"
 	"demo/models"
@@ -102,6 +103,39 @@ func TestTheSweepHearsWhichPartOfItsSelectionTheQueueDoesntTake(t *testing.T) {
 	if after := client.Find[models.Comment](1).Status; after != before {
 		t.Errorf("the read token moved the comment from %s to %s", before, after)
 	}
+}
+
+func TestASelectionRunsOnARecordOnceByTheKeyAsItIsWritten(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	held := commented(t, ctx, publicPost(t, ctx, "Counting to seven", nil), "Lan", models.CommentStatusPending)
+	key := strconv.FormatInt(held.ID, 10)
+	api := halogentest.NewAPI(t, client, "admin", "/admin/forge/api", tests.Staff(t, ctx, models.RoleModerator)).
+		Scopes(ai.ScopeRead, ai.ScopeActions)
+
+	answer := api.Action[admin.ApproveSelected](map[string]any{"selection": map[string]any{"keys": []string{"+" + key, "0" + key, key}}}).
+		AssertOK().JSON[struct {
+		Records []schema.RecordOutcome `json:"records"`
+	}]()
+	if len(answer.Records) != 3 {
+		t.Fatalf("the run answers %+v", answer.Records)
+	}
+	for _, record := range answer.Records {
+		expected := schema.OutcomeRejected
+		if record.Key == key {
+			expected = schema.OutcomeSucceeded
+		}
+		if record.Outcome != expected {
+			t.Errorf("the run on %q is %s, want %s", record.Key, record.Outcome, expected)
+		}
+	}
+
+	except := make([]string, 501)
+	for i := range except {
+		except[i] = strconv.Itoa(i + 1)
+	}
+	halogentest.AssertProblem(t, api.Action[admin.ApproveSelected](map[string]any{"selection": map[string]any{"all": true, "read": "pending", "except": except}}),
+		http.StatusUnprocessableEntity, "/selection")
 }
 
 func TestTheQueueTheScriptAndTheAgentCountPendingCommentsOnOnePost(t *testing.T) {

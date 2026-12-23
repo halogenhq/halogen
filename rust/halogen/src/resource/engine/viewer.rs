@@ -137,7 +137,9 @@ impl<U: PanelUser> Viewer for Option<&U> {
             let Some(related) = options.model().and_then(|model| panel.resource_of(model)) else {
                 return Ok(Vec::new());
             };
-            if !related.authorization().can_view_any(Some(user)).await? {
+            if !related.authorization().can_view_any(Some(user)).await?
+                || panel.refused_offer(&**related).await?.is_some()
+            {
                 return Ok(Vec::new());
             }
             Ok(related.reads().record_options(user, options).await?.into_items())

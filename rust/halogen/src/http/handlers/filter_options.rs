@@ -31,16 +31,7 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
     let Some(shown) = table.filters.iter().find(|candidate| candidate.name == filter) else {
         return Err(laravel::abort(404));
     };
-    let mut search = None;
-    let mut values = Vec::new();
-    for (name, value) in form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes()) {
-        let value = value.trim();
-        match &*name {
-            "search" if !value.is_empty() => search = Some(value.to_owned()),
-            "values[]" if !value.is_empty() && values.len() < OPTIONS_LIMIT as usize => values.push(value.to_owned()),
-            _ => {}
-        }
-    }
+    let (search, values) = asked_options(&request);
     if shown.props.get("searchResults") == Some(&Value::Bool(true)) {
         let found = resource
             .reads()
@@ -58,6 +49,7 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
     let Some(related) = panel.related(Some(&user), &**resource, key).await? else {
         return Err(laravel::abort(403));
     };
+    panel.authorize_offered(&user, related).await?;
     let title = interned(title);
     let mut options = resource
         .reads()
@@ -127,6 +119,21 @@ async fn field_options<U: PanelUser>(
     form_options(panel, user, form, &access, field, OptionsQuery::of(request))
         .await
         .map(Json)
+}
+
+// What the user typed, or the chosen values whose labels the list wants.
+pub(crate) fn asked_options(request: &Request) -> (Option<String>, Vec<String>) {
+    let mut search = None;
+    let mut values = Vec::new();
+    for (name, value) in form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes()) {
+        let value = value.trim();
+        match &*name {
+            "search" if !value.is_empty() => search = Some(value.to_owned()),
+            "values[]" if !value.is_empty() && values.len() < OPTIONS_LIMIT as usize => values.push(value.to_owned()),
+            _ => {}
+        }
+    }
+    (search, values)
 }
 
 // The titles come from the panel's own schemas, never from the request, so the few distinct ones are kept for good.

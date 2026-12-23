@@ -70,6 +70,12 @@ abstract class Column implements Laid
      */
     public protected(set) array $summarizers = [];
 
+    protected bool $isExact = false;
+
+    protected Nulls $nulls = Nulls::Last;
+
+    protected Collation $collation = Collation::CaseInsensitive;
+
     /** @internal Whether the values load after the rows show. */
     public protected(set) bool $isLazy = false;
 
@@ -144,7 +150,27 @@ abstract class Column implements Laid
      */
     public function searchColumns(): array
     {
-        return ! $this->isSearchable || $this->column instanceof Aggregate || $this->column instanceof RelatedTrend ? [] : ($this->column instanceof Computed ? $this->searchedBy : [$this->column]);
+        $columns = ! $this->isSearchable || $this->column instanceof Aggregate || $this->column instanceof RelatedTrend ? [] : ($this->column instanceof Computed ? $this->searchedBy : [$this->column]);
+
+        return $this->isExact ? array_map(fn (ModelColumn|RelatedColumn $column): ModelColumn|RelatedColumn => $column->exactly(), $columns) : $columns;
+    }
+
+    /**
+     * The columns whose text a search compares as it is, whatever place names them.
+     *
+     * @internal
+     *
+     * @return list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>
+     */
+    public function exactColumns(): array
+    {
+        return ! $this->isExact ? [] : ($this->column instanceof Computed ? $this->searchedBy : array_filter([$this->column], fn ($column): bool => $column instanceof ModelColumn || $column instanceof RelatedColumn));
+    }
+
+    /** @internal */
+    public function ordering(): Ordering
+    {
+        return new Ordering($this->nulls, $this->collation);
     }
 
     /**
@@ -162,6 +188,7 @@ abstract class Column implements Laid
             "can't be searchable(), since PHP computes it. Name the columns to look in with searchableBy()." => $this->isSearchable && $this->column instanceof Computed && $this->searchColumns() === [],
             'has withoutListSearch(), which leaves it nothing to search with. Call searchableIndividually() too.' => $this->isSearchable && ! $this->isInListSearch && ! $this->isSearchedAlone,
             "can't be searchable(), since the database computes it." => $this->isSearchable && $this->column instanceof Aggregate,
+            'has sortNulls() or sortCollation() without a sort: call sortable().' => ! $this->isSortable && ! $this->ordering()->isDefault(),
             'summarizes values that aren\'t of a column of the model\'s own.' => $this->summarizers !== [] && ! $this->column instanceof ModelColumn,
             'has two summaries of one kind or name: keep one.' => count($this->summarizers) !== count(array_unique(array_map(fn (Summarizer $one): string => $one->key(), $this->summarizers))),
             "can't be sortable(). Of what the database computes, a list sorts by a count alone." => $this->isSortable && $this->column instanceof Aggregate && $this->column->function !== AggregateFunction::Count,
@@ -186,6 +213,14 @@ abstract class Column implements Laid
     public function sortable(): static
     {
         $this->isSortable = true;
+
+        return $this;
+    }
+
+    /** Where a sort by the column puts the records without a value, which come last in both directions otherwise. */
+    public function sortNulls(Nulls $nulls): static
+    {
+        $this->nulls = $nulls;
 
         return $this;
     }

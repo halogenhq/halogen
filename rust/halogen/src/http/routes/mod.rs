@@ -582,6 +582,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                         }
                         if has_activity_page {
                             route.get("/activity", activity::index::<U, I>);
+                            route.get("/activity/filters/user_id/options", activity::actor_options::<U, I>);
                         }
                         if has_global_search {
                             route

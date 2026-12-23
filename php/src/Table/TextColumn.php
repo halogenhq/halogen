@@ -234,6 +234,14 @@ final class TextColumn extends Column
         return $this;
     }
 
+    /** How a sort by the column compares its text, as `Collation::Binary` for codes. */
+    public function sortCollation(Collation $collation): self
+    {
+        $this->collation = $collation;
+
+        return $this;
+    }
+
     /** What an empty value shows. */
     public function placeholder(string $placeholder): self
     {

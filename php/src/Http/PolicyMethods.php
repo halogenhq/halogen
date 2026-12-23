@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Authorization\AbilityNames;
 use Halogen\Form\Field;
 use Halogen\Form\ListField;
 use Halogen\Form\RelatedRecord;
 use Halogen\Form\Repeater;
 use Halogen\Resource;
-use Halogen\Support\AbilityName;
-use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
@@ -21,7 +20,7 @@ use Illuminate\Support\Str;
  */
 final readonly class PolicyMethods
 {
-    public function __construct(private Gate $gate) {}
+    public function __construct(private AbilityNames $names) {}
 
     /**
      * @param  \Halogen\Resource<Model>  $resource
@@ -110,9 +109,6 @@ final readonly class PolicyMethods
     /** @param class-string<Model> $model */
     private function method(string $model, string $ability): ?string
     {
-        $policy = $this->gate->getPolicyFor($model);
-        $method = str_contains($ability, '-') ? Str::camel($ability) : $ability;
-
-        return is_object($policy) && is_callable([$policy, $method]) ? AbilityName::of(class_basename($policy), Str::snake($method)) : null;
+        return $this->names->isInPolicy($ability, $model) ? $this->names->of($ability, $model)?->name : null;
     }
 }

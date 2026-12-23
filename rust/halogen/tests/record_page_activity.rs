@@ -70,6 +70,10 @@ impl ClippingPolicy {
         true
     }
 
+    pub fn view_activity(user: &User, clipping: &Clipping) -> bool {
+        clipping.name != "saigon.png" || user.is_editor
+    }
+
     pub fn create(_user: &User) -> bool {
         false
     }
@@ -371,4 +375,40 @@ async fn a_record_pages_save_is_its_records_update_which_each_reader_sees_as_its
     assert_eq!(seen(&app, &EDITOR, "hanoi.png").await, both());
     assert_eq!(seen(&app, &WRITER, "hanoi.png").await, credit());
     assert_eq!(seen(&app, &WRITER, "hue.png").await, (Vec::new(), Vec::new()));
+}
+
+#[laravel::test(app = create)]
+async fn the_activity_page_leaves_out_a_record_whose_history_the_policy_withholds(app: Application) {
+    let store = app.resolve::<Clippings>().await;
+    *store.rows.lock().unwrap() = ["dalat.png", "saigon.png"]
+        .map(|name| Clipping {
+            name: name.to_owned(),
+            note: "As it came".to_owned(),
+        })
+        .to_vec();
+    for name in ["dalat.png", "saigon.png"] {
+        app.patch(format!("/admin/clippings/{name}/caption"))
+            .json(json!({ "note": "At dusk", "credit": "Lan" }))
+            .acting_as(&EDITOR)
+            .await
+            .assert_redirect();
+    }
+
+    for (reader, expected) in [(&EDITOR, vec!["saigon.png", "dalat.png"]), (&WRITER, vec!["dalat.png"])] {
+        app.halogen()
+            .show::<ClippingResource>("saigon.png")
+            .acting_as(reader)
+            .await
+            .assert_ok();
+        let page = app.get("/admin/activity").acting_as(reader).await.assert_halogen();
+        let listed: Vec<&str> = page
+            .prop("records.data")
+            .and_then(Value::as_array)
+            .expect("the rows")
+            .iter()
+            .filter_map(|row| row["record_key"].as_str())
+            .filter(|key| ["dalat.png", "saigon.png"].contains(key))
+            .collect();
+        assert_eq!(listed, expected, "{}'s page", reader.name);
+    }
 }

@@ -7,7 +7,7 @@ namespace Halogen\Http\Controllers;
 use Halogen\Action\BoundAction;
 use Halogen\Collaboration\DocumentAccess;
 use Halogen\Collaboration\Documents;
-use Halogen\Files\HoldsFiles;
+use Halogen\Files\TakesUploads;
 use Halogen\Files\Uploads;
 use Halogen\Form\Field;
 use Halogen\Form\FormTree;
@@ -64,7 +64,7 @@ final readonly class UploadController
         return new JsonResponse($this->uploads->keep($file, Uploads::target($resource->path(), $place, $action), $document));
     }
 
-    /** @return array{\Halogen\Resource<Model>, Field&HoldsFiles, string, BoundAction|null, Model|null} */
+    /** @return array{\Halogen\Resource<Model>, Field&TakesUploads, string, BoundAction|null, Model|null} */
     private function target(Request $request): array
     {
         [$slug, $page, $name, $key, $run] = array_map(fn (string $part): mixed => $request->query($part), ['resource', 'page', 'field', 'record', 'action']);
@@ -94,7 +94,7 @@ final readonly class UploadController
         // A field of an item is at `speakers.headshot`, whatever the item.
         $chain = is_string($name) ? FormTree::chain($fields, $name) : [];
         $field = $chain === [] ? null : $chain[count($chain) - 1];
-        abort_unless($field instanceof HoldsFiles && $field->takesFiles(), 404);
+        abort_unless($field instanceof TakesUploads && $field->takesFiles(), 404);
         $operation = match (true) {
             $action !== null => Operation::Create,
             $resource instanceof PageResource => $resource->operation(),

@@ -11,6 +11,7 @@ use Halogen\Table\Sum;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Table\TextInputColumn;
+use Halogen\Tests\Fixtures\Models\User;
 use Halogen\Tests\Fixtures\Workshop\Mechanic;
 use Halogen\Tests\Fixtures\Workshop\MechanicResource;
 use Halogen\Tests\Fixtures\Workshop\Repair;
@@ -289,7 +290,7 @@ it('asks the engine of each list that a request builds', function () {
 
 it('searches as the host does', function () {
     repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)->searchable()])->defaultSort($repair->id)
-        ->searchUsing(fn (Builder $query, string $search) => $query->where('title', $search)->orWhere('title', 'G')));
+        ->searchUsing(fn (Builder $query, string $search, User $user) => $query->where('title', $search)->orWhere('title', $user->name === 'Ada Lovelace' ? 'G' : 'A')));
     seven();
     expect(titlesFound('search=B'))->toBe(['B', 'G']);
 
