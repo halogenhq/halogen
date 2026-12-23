@@ -11,7 +11,7 @@ use Illuminate\Contracts\Auth\Factory;
 use Illuminate\Http\Request;
 
 /**
- * A user without a password has nothing to confirm with but their login. A "remember me" cookie proves nothing lately.
+ * Notes when the user logged in, on the panel's page or on the host's own. A "remember me" cookie proves nothing lately.
  *
  * @internal
  */
@@ -25,8 +25,8 @@ final readonly class RecentLogin
             return;
         }
         $guard = $this->auth->guard($event->guard);
-        if ((string) $event->user->getAuthPassword() === '' && $guard instanceof SessionGuard && ! $guard->viaRemember()) {
-            PasswordConfirmation::confirmUser($this->request, $event->guard, $event->user->getAuthIdentifier());
+        if ($guard instanceof SessionGuard && ! $guard->viaRemember()) {
+            PasswordConfirmation::recordLogin($this->request, $event->guard, $event->user->getAuthIdentifier());
         }
     }
 }

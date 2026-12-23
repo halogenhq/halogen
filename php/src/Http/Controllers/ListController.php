@@ -72,7 +72,7 @@ final readonly class ListController
         abort_if($table->declared->isReadOnly, 403);
         $found = RecordQuery::ofRoute($this->resource, $record)->firstOrFail();
         try {
-            $saved->toast($this->resource, 'resources.notifications.saved', $writer->update($this->resource, $found, $request->request->all(), $cell));
+            $saved->saved($this->resource, $writer->update($this->resource, $found, $request->request->all(), $cell));
         } catch (StaleRecord) {
             Notification::make(Catalog::current()->message('actions.changed_since_opened', ['label' => $this->resource->modelLabel()]))->status(Status::Danger)->send();
         }

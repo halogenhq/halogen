@@ -31,7 +31,7 @@ use Illuminate\Support\Str;
 use RuntimeException;
 
 /** @extends \Halogen\Resource<Order> */
-final class OrderResource extends Resource
+class OrderResource extends Resource
 {
     /** @var (Closure(Columns<Order>): Table)|null */
     public static ?Closure $table = null;

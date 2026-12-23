@@ -180,7 +180,9 @@ Send a `DELETE` to the address to test a user who closes the message. For any ot
 :::
 
 :::php
-If your action [can be undone](../actions/results-and-undo.md), read the address of the button from the session, at `inertia.flash_data.toasts.0.actions.0.runUrl`. Then send a `POST` to it as the same user, and check the record.
+If your action [can be undone](../actions/results-and-undo.md), get the address of the button with `undoUrl`. Then send a `POST` to it as the same user, and check the record.
+
+Send a `DELETE` to the address to test a user who closes the message. For any other button in a message, use `toastActionUrl`. Check that a button is missing with `assertNoToastAction`.
 :::
 
 ### Testing a queued action
@@ -193,7 +195,7 @@ A [queued action](../actions/queued-actions.md) runs later, in the background. :
 
 ::include[../../php/examples/shop/tests/Samples/ArchiveProductsTest.php#testing/actions-and-accounts/queued-action]{meta='title="tests/Feature/ArchiveProductsTest.php"'}
 
-:rust[A bulk action has one job for each record, unless it handles the whole selection at once.]:go[A bulk action has one job for each record, unless it handles the whole selection at once.]:php[A bulk action has one job for every 100 records, unless it handles the whole selection at once.] The last step sends the notification.
+A bulk action has one job for every 100 records, unless it handles the whole selection at once. The last step sends the notification.
 
 :::rust
 For an action of a page, use `queued_page_run`. For one of a relation manager, use `queued_relation_manager_run`.
@@ -393,8 +395,14 @@ When a user changes their address, it waits until they open a link. The old addr
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-actions/accounts/tests/email_change_test.go#testing/actions-and-accounts/email-change]{meta='title="tests/profile_test.go"'}
 
+::include[../../php/examples/shop/tests/Samples/RevertedAddressTest.php#testing/actions-and-accounts/email-change]{meta='title="tests/Feature/RevertedAddressTest.php"'}
+
 :::go
 To confirm the address of somebody who just registered, use `VerificationLink`.
+:::
+
+:::php
+Halogen sends both links to an address rather than to a user, so look for them with `Notification::assertSentOnDemand`.
 :::
 
 ### Deleting an account and revoking tokens
@@ -409,12 +417,18 @@ An admin may [act as another user](../users/impersonation.md). Test that they ca
 
 ::include[../../go/examples/shop/docs/users-and-access/impersonation/admin/team_test.go#users-and-access/impersonation/4]{meta='title="tests/team_test.go"'}
 
+::include[../../php/examples/shop/tests/Samples/ImpersonationTest.php#users-and-access/impersonation/4]{meta='title="tests/Feature/ImpersonationTest.php"'}
+
 :::rust
 To test the start as well, run the action and open the address from `impersonation_url`. Then check the page with `assert_impersonated_by`. To start as the other user at once, add `impersonated_by` to the request.
 :::
 
 :::go
 To start as the other user at once, use `ImpersonatedBy`.
+:::
+
+:::php
+The action answers with a signed link, which the browser opens next. Open it as the sample does.
 :::
 
 ## Testing tenants [#tenancy]
@@ -480,7 +494,7 @@ If a store [has to pay](../users/tenant-domains-and-billing.md) first, the brows
 | Look of a button | `assert_action_has_label`, `assert_action_has_color` | `AssertActionHasLabel` | | Check the label or the color. |
 | Message | `assert_notified`, `assert_notification`, `assert_not_notified`, `assert_partial` | `AssertNotified`, `AssertNotification`, `AssertNotNotified`, `Toasts` | `assertNotified`, `assertNotNotified`, `assertSaved` | Check the message after a request. |
 | Stopped action | `assert_action_halted` | `AssertActionHalted` | | Check that the action stopped. |
-| Undo | `undo_url`, `undo`, `forget_undo`, `toast_action_url`, `assert_no_toast_action` | `UndoURL`, `ToastActionURL`, `AssertNoToastAction` | The address | Test the buttons in a message. |
+| Undo | `undo_url`, `undo`, `forget_undo`, `toast_action_url`, `assert_no_toast_action` | `UndoURL`, `ToastActionURL`, `AssertNoToastAction` | `undoUrl`, `toastActionUrl`, `assertNoToastAction` | Test the buttons in a message. |
 | Queued action | `assert_action_queued`, `assert_bulk_batch`, `queued_run`, `queued_page_run`, `queued_relation_manager_run` | `AssertActionQueued`, `AssertBulkBatch`, `QueuedRun`, `QueuedRelationManagerRun`, `QueuedRunFinish`, `RunBatchFinally`, `AssertQueuedOutcome` | `assertActionQueued` | Run an action's jobs in the test. |
 | Events | `assert_write_event`, `assert_security_event` | `AssertWriteEvent`, `AssertActionEvent`, `AssertSecurityEvent` | `Event::assertDispatched` | Check an event. |
 | Activity log | `assert_activity_logged`, `assert_activity_not_logged` | `AssertActivityLogged`, `AssertActivityNotLogged`, `AssertActivityQueued` | | Check the log of a record. |
@@ -494,7 +508,7 @@ If a store [has to pay](../users/tenant-domains-and-billing.md) first, the brows
 | Fake second step | `code`, `enable`, `assert_prepared_for`, `assert_verified_for`, `assert_nothing_prepared` | `Code`, `Enable`, `AssertPreparedFor`, `AssertVerifiedFor`, `AssertNothingPrepared` | | Set up the fake, and check what it was asked. |
 | Passkey | `FakeAuthenticator` | `NewFakeAuthenticator`, `NewFakeAuthenticatorWithID` | | Stand in for a passkey. |
 | Password | `with_password_confirmed` | `WithPasswordConfirmed`, `ConfirmPassword` | | Skip or answer the password question. |
-| Email links | `email_change_verification_url`, `email_change_revert_url` | `EmailChangeLinks`, `VerificationLink` | | Read a link from an email. |
+| Email links | `email_change_verification_url`, `email_change_revert_url` | `EmailChangeLinks`, `VerificationLink` | `EmailChangeLink`, `EmailChangeNotice` | Read a link from an email. |
 | Parts of a profile | `account_deletion`, `ai_access` | `ReadAIAccess` | | Read the account and token sections of a page. |
 | Acting as a user | `impersonated_by`, `impersonation_url`, `assert_impersonated_by`, `assert_not_impersonating` | `ImpersonatedBy`, `ImpersonationURL`, `AssertImpersonating`, `AssertNotImpersonating` | | Test an admin who acts as another user. |
 | Tenants | `assert_tenant_isolation`, `assert_tenant_owns`, `scope` | `AssertTenantIsolation`, `AssertStoreTenantIsolation`, `AssertTenantOwns`, `InTenant` | `panel(tenant: $store)` | Keep the stores apart. |

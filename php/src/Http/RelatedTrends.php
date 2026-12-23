@@ -31,7 +31,7 @@ final readonly class RelatedTrends
         $isListed = $resource === null || $this->access->allows($resource, 'viewAny');
         $figures = $records === [] || ! $isListed ? [] : $trend->read($records, function (Builder $query) use ($resource): void {
             if ($resource !== null) {
-                RecordEntries::keepReached($query, $resource);
+                RecordEntries::keepReached($query, $resource->scopedQuery());
             }
         });
         foreach ($records as $at => $record) {

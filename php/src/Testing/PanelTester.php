@@ -7,9 +7,15 @@ namespace Halogen\Testing;
 use Closure;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
+use Halogen\Schema\Absent;
+use Halogen\Schema\GlobalSearchResult;
+use Halogen\Schema\GlobalSearchResultAction;
+use Halogen\Schema\GlobalSearchResultDetail;
+use Halogen\Schema\GlobalSearchResultGroup;
 use Halogen\Widgets\Widget;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Testing\TestResponse;
 use LogicException;
@@ -44,6 +50,29 @@ final readonly class PanelTester
     public function get(string $path = ''): HalogenPage
     {
         return HalogenPage::from(($this->send)('GET', $this->url($path), [], ['Accept' => 'text/html']));
+    }
+
+    /**
+     * The groups that the command palette shows for a search.
+     *
+     * @return list<GlobalSearchResultGroup>
+     */
+    public function globalSearch(string $search): array
+    {
+        /** @var list<array{label: string, resource?: string, provider?: string, results: list<array{title: string, url: string, details?: list<array{label: string, value: string}>, actions?: list<array{label: string, name: string, url: string, openUrlInNewTab?: bool}>}>}> $groups */
+        $groups = $this->fetch('global-search?'.Arr::query(['search' => $search]))->assertOk()->json();
+
+        return array_map(fn (array $group): GlobalSearchResultGroup => new GlobalSearchResultGroup(
+            $group['label'],
+            array_map(fn (array $result): GlobalSearchResult => new GlobalSearchResult(
+                $result['title'],
+                $result['url'],
+                isset($result['actions']) ? array_map(fn (array $action): GlobalSearchResultAction => new GlobalSearchResultAction($action['label'], $action['name'], $action['url'], $action['openUrlInNewTab'] ?? Absent::Property), $result['actions']) : Absent::Property,
+                isset($result['details']) ? array_map(fn (array $detail): GlobalSearchResultDetail => new GlobalSearchResultDetail($detail['label'], $detail['value']), $result['details']) : Absent::Property,
+            ), $group['results']),
+            $group['provider'] ?? Absent::Property,
+            $group['resource'] ?? Absent::Property,
+        ), $groups);
     }
 
     /**

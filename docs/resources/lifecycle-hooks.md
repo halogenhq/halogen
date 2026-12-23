@@ -230,11 +230,13 @@ Two people placing orders at the same time can read the same last number. If you
 
 ### Updating a record
 
-Use :rust[`save_record`]:go[`SaveRecordFunc`] to replace the update. Here the tag form edits only the name. When it changes, the store also updates the slug:
+Use :rust[`save_record`]:go[`SaveRecordFunc`]:php[`saveRecord`] to replace the update. Here the tag form edits only the name. When it changes, the store also updates the slug:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/save]{meta='title="src/admin/resources/tags.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/lifecycle-hooks/admin/tags.go#resources/lifecycle-hooks/save]{meta='title="admin/tags.go"'}
+
+::include[../../php/examples/shop/docs/app/Hooks/TagResource.php#resources/lifecycle-hooks/save]{meta='title="app/Admin/TagResource.php"'}
 
 :::rust
 The method takes the stored record and validated `FormData`. Return the saved record.
@@ -244,19 +246,25 @@ The method takes the stored record and validated `FormData`. Return the saved re
 Your function receives the stored record and the changes as `db.Values`. Return an error if the update fails.
 :::
 
+:::php
+The method receives the tag with the form's values, before they're saved. Save the tag, or throw an exception if you can't.
+:::
+
 ### Deleting a record
 
-Use :rust[`delete_record`]:go[`DeleteRecordFunc`] if your orders must keep pointing to the customer row. For example, the store may replace the customer's name and email address and clear their phone number:
+Use :rust[`delete_record`]:go[`DeleteRecordFunc`]:php[`deleteRecord`] if your orders must keep pointing to the customer row. For example, the store may replace the customer's name and email address and clear their phone number:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/replacing-writes-2]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/lifecycle-hooks/replacing-writes/admin/customers.go#resources/lifecycle-hooks/replacing-writes-2]{meta='title="admin/customers.go"'}
 
-This replaces the deletion itself. Even on a resource with soft deletes, the customer stays out of the trash unless your code sets the deletion time.
+::include[../../php/examples/shop/docs/app/Hooks/Erased/CustomerResource.php#resources/lifecycle-hooks/replacing-writes-2]{meta='title="app/Admin/CustomerResource.php"'}
+
+:php[Return `false` to refuse the deletion. ]This replaces the deletion itself. Even on a resource with soft deletes, the customer stays out of the trash unless your code sets the deletion time.
 
 ### Changing one action
 
-You may change how a [relation manager](managing-relationships.md) creates a tag using :rust[`CreateAction::create_with`]:go[`CreateFunc`]. Use :rust[`EditAction::save_with`]:go[`SaveFunc`] to change how its Edit modal saves.
+You may change how a [relation manager](managing-relationships.md) creates a tag using :rust[`CreateAction::create_with`]:go[`CreateFunc`]:php[`CreateAction::createUsing`]. Use :rust[`EditAction::save_with`]:go[`SaveFunc`]:php[`EditAction::saveUsing`] to change how its Edit modal saves.
 
 Here the manager creates a slug when adding a tag to a product. Renaming the tag from the product keeps its slug:
 
@@ -264,13 +272,21 @@ Here the manager creates a slug when adding a tag to a product. Renaming the tag
 
 ::include[../../go/examples/shop/docs/resources/lifecycle-hooks/admin/tags.go#resources/lifecycle-hooks/manager]{meta='title="admin/tags.go"'}
 
-The Edit override also works on a [simple resource](listing-records.md#simple-resources). If Edit opens a separate page, use :rust[`save_record`]:go[`SaveRecordFunc`] on the resource instead.
+::include[../../php/examples/shop/docs/app/Hooks/ProductTags.php#resources/lifecycle-hooks/manager]{meta='title="app/Admin/RelationManagers/ProductTags.php"'}
 
-To change just one Delete action, use :rust[`DeleteAction::delete_with`]:go[`DeleteFunc`]. Here the row action clears the customer's contact details. Other Delete actions keep their usual behaviour:
+The Edit override also works on a [simple resource](listing-records.md#simple-resources). If Edit opens a separate page, use :rust[`save_record`]:go[`SaveRecordFunc`]:php[`saveRecord`] on the resource instead.
+
+To change just one Delete action, use :rust[`DeleteAction::delete_with`]:go[`DeleteFunc`]:php[`DeleteAction::deleteUsing`]. Here the row action clears the customer's contact details. :rust[Other Delete actions keep their usual behaviour:]:go[Other Delete actions keep their usual behaviour:]:php[Deleting a selection works as usual:]
 
 ::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/replacing-writes-3]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/lifecycle-hooks/replacing-writes/erase/customers.go#resources/lifecycle-hooks/replacing-writes-3]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/app/Hooks/OneAction/CustomerResource.php#resources/lifecycle-hooks/replacing-writes-3]{meta='title="app/Admin/CustomerResource.php"'}
+
+:::php
+The Delete buttons of a row and of the record's pages must all delete in the same way, or the panel's test fails. This example leaves the button off the Edit page. To keep it there, give both buttons the same method, or use `deleteRecord` on the resource.
+:::
 
 ## Checking for concurrent edits [#stale-saves]
 
@@ -284,14 +300,14 @@ Choose the hook for the operation and the values you need.
 |---|---|---|---|---|
 | Fill | `mutate_before_fill` | `MutateBeforeFill` | `mutateBeforeFill` | Change the starting values without saving them. |
 | Validated input | `mutate_before_create`, `mutate_before_save` | `MutateBeforeCreate`, `MutateBeforeSave` | `mutateBeforeCreate`, `mutateBeforeSave` | Change the values before a write. |
-| Values | `FormData::get`, `insert` | `Record`, `Get`, `Set` |  | Read and change submitted fields. |
+| Values | `FormData::get`, `insert` | `Record`, `Get`, `Set` | | Read and change submitted fields. |
 | Extra input | `input` | `FormWithExtra`, `form.Extra` | `input`, `onInputs` | Read form values outside the model. |
-| Hidden value | `Hidden::fill_on_create` | `FillOnCreateFunc` |  | Supply a value on creation. |
+| Hidden value | `Hidden::fill_on_create` | `FillOnCreateFunc` | | Supply a value on creation. |
 | Create | `before_create`, `after_create` | `BeforeCreate`, `AfterCreate` | `beforeCreate`, `afterCreate` | Check creation or use the created record. |
 | Save | `before_save`, `after_save` | `BeforeSave`, `AfterSave` | `beforeSave`, `afterSave` | Work with the stored or saved record. |
 | Delete | `before_delete`, `after_delete` | `BeforeDelete`, `AfterDelete` | `beforeDelete`, `afterDelete` | Run before or after deletion. |
-| Order | `before_reorder`, `after_reorder` | `BeforeReorder`, `AfterReorder` |  | Check the requested order or read saved positions. |
-| Transactions | `database_transactions` | `DatabaseTransactions`, `WithoutDatabaseTransactions` |  | Set the panel default or opt out. |
+| Order | `before_reorder`, `after_reorder` | `BeforeReorder`, `AfterReorder` | | Check the requested order or read saved positions. |
+| Transactions | `database_transactions` | `DatabaseTransactions`, `WithoutDatabaseTransactions` | | Set the panel default or opt out. |
 | Commit | `db::after_commit` | `db.AfterCommit` | `DB::afterCommit` | Wait for a successful commit. |
-| Resource | `create_record`, `save_record`, `delete_record` | `CreateRecordFunc`, `SaveRecordFunc`, `DeleteRecordFunc` | `createRecord` | Replace a model operation. |
-| One action | `create_with`, `save_with`, `delete_with` | `CreateFunc`, `SaveFunc`, `DeleteFunc` |  | Replace a manager's creation, a modal save or one deletion. |
+| Resource | `create_record`, `save_record`, `delete_record` | `CreateRecordFunc`, `SaveRecordFunc`, `DeleteRecordFunc` | `createRecord`, `saveRecord`, `deleteRecord` | Replace a model operation. |
+| One action | `create_with`, `save_with`, `delete_with` | `CreateFunc`, `SaveFunc`, `DeleteFunc` | `createUsing`, `saveUsing`, `deleteUsing` | Replace a manager's creation, a modal save or one deletion. |

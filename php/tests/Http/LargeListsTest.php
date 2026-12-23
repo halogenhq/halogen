@@ -37,7 +37,7 @@ function again(string $query, string $only): mixed
 }
 
 /** @return list<mixed> */
-function found(string $query): array
+function titlesFound(string $query): array
 {
     /** @var list<mixed> */
     return data_get(bench($query), 'records.data.*.title');
@@ -72,9 +72,9 @@ it('counts a list once for its pages, and reads the far ones from the end', func
         ->and($page('page=4&total=8'))->toMatchArray(['total' => 7, 'current_page' => 4, 'from' => 7, 'to' => 7])
         ->and($page('page=9'))->toMatchArray(['total' => 7, 'current_page' => 4])
         ->and($page('page=2&total=-3'))->toMatchArray(['total' => 7])
-        ->and(found('page=3'))->toBe(['E', 'F'])
-        ->and(found('page=4'))->toBe(['G'])
-        ->and(found('page=3&sort=-title'))->toBe(['C', 'B'])
+        ->and(titlesFound('page=3'))->toBe(['E', 'F'])
+        ->and(titlesFound('page=4'))->toBe(['G'])
+        ->and(titlesFound('page=3&sort=-title'))->toBe(['C', 'B'])
         ->and(implode(' ', statements(fn () => bench('page=1&total=40'))))->not->toContain('count(')
         ->and(array_filter(statements(fn () => bench('page=4')), fn (string $sql): bool => str_contains($sql, 'offset 6')))->toBe([]);
 });
@@ -86,7 +86,7 @@ it('counts no further than the limit', function () {
     expect(data_get(bench(), 'resource.table.countLimit'))->toBe(3)
         ->and(data_get(bench(), 'records.total'))->toBe(4)
         ->and(data_get(bench('page=3'), 'records.total'))->toBe(7)
-        ->and(found('page=3'))->toBe(['E', 'F'])
+        ->and(titlesFound('page=3'))->toBe(['E', 'F'])
         ->and(data_get(bench('page=4'), 'records.total'))->toBe(7)
         ->and(data_get(bench('page=2&total=4'), 'records.next_page_url'))->not->toBeNull()
         ->and(data_get(bench('search=A&page=5'), 'records'))->toMatchArray(['total' => 1, 'current_page' => 1])
@@ -162,15 +162,15 @@ it('searches by words that an index finds', function (SearchMode $mode) {
     repair(['title' => 'Radio']);
 
     expect(data_get(bench(), 'resource.table.searchMode'))->toBe($mode === SearchMode::FullText && DB::getDriverName() === 'sqlite' ? null : $mode->value)
-        ->and(found('search=kettle+lamp'))->toBe(['A kettle lamp'])
-        ->and(found('search=%22old+kettle%22'))->toBe(['The old kettle'])
-        ->and(found('search=kettle+ada'))->toBe(['The old kettle'])
-        ->and(found('search=kettle+41'))->toBe(['A kettle lamp'])
-        ->and(found('search=kettle+radio'))->toBe([])
-        ->and(found('search=the+kettle+ada'))->toBe(['The old kettle'])
-        ->and(found('search=%2Bradio*'))->toHaveCount(DB::getDriverName() === 'sqlite' || $mode === SearchMode::Trigram ? 0 : 1)
-        ->and(found("search='%22%3E%3C()~-"))->toBe([])
-        ->and(found('search=kettle&sort=-title'))->toBe(['The old kettle', 'A kettle lamp']);
+        ->and(titlesFound('search=kettle+lamp'))->toBe(['A kettle lamp'])
+        ->and(titlesFound('search=%22old+kettle%22'))->toBe(['The old kettle'])
+        ->and(titlesFound('search=kettle+ada'))->toBe(['The old kettle'])
+        ->and(titlesFound('search=kettle+41'))->toBe(['A kettle lamp'])
+        ->and(titlesFound('search=kettle+radio'))->toBe([])
+        ->and(titlesFound('search=the+kettle+ada'))->toBe(['The old kettle'])
+        ->and(titlesFound('search=%2Bradio*'))->toHaveCount(DB::getDriverName() === 'sqlite' || $mode === SearchMode::Trigram ? 0 : 1)
+        ->and(titlesFound("search='%22%3E%3C()~-"))->toBe([])
+        ->and(titlesFound('search=kettle&sort=-title'))->toBe(['The old kettle', 'A kettle lamp']);
 })->with([SearchMode::Trigram, SearchMode::FullText]);
 
 it('puts what a full-text search finds best first, until the user sorts', function () {
@@ -191,11 +191,11 @@ it('puts what a full-text search finds best first, until the user sorts', functi
         repair(['title' => $title, 'mechanic_id' => mechanic('Ada')->id]);
     }
 
-    expect(found('search=lamp'))->toBe(['Lamp lamp lamp', 'A lamp'])
-        ->and(found('search=ada'))->toBe(['Watch', 'Clock', 'Bell'])
+    expect(titlesFound('search=lamp'))->toBe(['Lamp lamp lamp', 'A lamp'])
+        ->and(titlesFound('search=ada'))->toBe(['Watch', 'Clock', 'Bell'])
         ->and(data_get(bench('search=lamp'), 'query'))->not->toHaveKey('sort.0')
-        ->and(found('search=lamp&sort=title'))->toBe(['A lamp', 'Lamp lamp lamp'])
-        ->and(found('search=the+radio'))->toHaveCount(2);
+        ->and(titlesFound('search=lamp&sort=title'))->toBe(['A lamp', 'Lamp lamp lamp'])
+        ->and(titlesFound('search=the+radio'))->toHaveCount(2);
 });
 
 it('asks a search engine for keys, and keeps to what the user reaches', function () {
@@ -211,7 +211,7 @@ it('asks a search engine for keys, and keeps to what the user reaches', function
     seven();
 
     switchTo(user('admin', 'admin@example.com'));
-    expect(found('search=anything'))->toBe(['B', 'C'])
+    expect(titlesFound('search=anything'))->toBe(['B', 'C'])
         ->and($asked)->toBe([['anything', 1001]])
         ->and(bench('search=anything')['searchCapped'])->toBeFalse()
         ->and(bench('search=many')['searchCapped'])->toBeTrue()
@@ -220,7 +220,7 @@ it('asks a search engine for keys, and keeps to what the user reaches', function
     // The engine indexes a column that an editor doesn't see.
     $asked = [];
     switchTo(user('editor', 'other@example.com'));
-    expect(found('search=d'))->toBe(['D'])
+    expect(titlesFound('search=d'))->toBe(['D'])
         ->and($asked)->toBe([])
         ->and(data_get(bench(), 'resource.table'))->not->toHaveKey('searchMode');
 });
@@ -229,10 +229,10 @@ it('searches as the host does', function () {
     repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)->searchable()])->defaultSort($repair->id)
         ->searchUsing(fn (Builder $query, string $search) => $query->where('title', $search)->orWhere('title', 'G')));
     seven();
-    expect(found('search=B'))->toBe(['B', 'G']);
+    expect(titlesFound('search=B'))->toBe(['B', 'G']);
 
     repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)->searchable()])->searchable([$repair->code])->searchUsing(fn (Builder $query, string $search) => $query->where('title', 'G')));
-    expect(found('search=B'))->toBe(['B']);
+    expect(titlesFound('search=B'))->toBe(['B']);
 });
 
 it('leaves the sort and the search of a short table to the browser', function () {

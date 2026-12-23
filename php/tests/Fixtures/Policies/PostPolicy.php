@@ -20,6 +20,11 @@ final class PostPolicy
         return true;
     }
 
+    public function viewActivity(User $user, Post $post): bool
+    {
+        return $user->role !== 'freelancer';
+    }
+
     public function create(User $user): Response
     {
         return $user->role === 'proofreader' ? Response::deny('Proofreaders write no posts.') : Response::allow();

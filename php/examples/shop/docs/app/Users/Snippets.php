@@ -7,13 +7,16 @@ namespace Docs\Users;
 use App\Enums\Role;
 use App\Models\Order;
 use App\Models\User;
+use Docs\Users\Impersonation\TeamResource;
 use Docs\Users\Login\Notice\TeamLogin;
 use Docs\Users\PasswordReset\ForgotPassword;
 use Docs\Users\PasswordReset\NewPassword;
 use Docs\Users\Profile\ProfilePage;
 use Docs\Users\Registration\RegisterPage;
+use Halogen\Accounts\SocialProvider;
 use Halogen\Panel;
 use Halogen\React\React;
+use Halogen\Schema\Icon;
 
 final class Snippets
 {
@@ -36,6 +39,61 @@ final class Snippets
             ->accessFor('view-panel')
             ->withoutRevealablePasswords();
         // #endregion users-and-access/login/without-revealable-passwords
+    }
+
+    public static function username(): Panel
+    {
+        // #region users-and-access/login/login-field
+        return Panel::make('admin')
+            ->renderer(React::class)
+            ->accessFor('view-panel')
+            ->loginField('username');
+        // #endregion users-and-access/login/login-field
+    }
+
+    public static function socialLogin(): Panel
+    {
+        // #region users-and-access/social-login/1
+        return Panel::make('admin')
+            ->renderer(React::class)
+            ->accessFor('view-panel')
+            ->socialLogin([SocialProvider::make('github'), SocialProvider::make('google')]);
+        // #endregion users-and-access/social-login/1
+    }
+
+    public static function socialButtons(): Panel
+    {
+        // #region users-and-access/social-login/4
+        return Panel::make('admin')
+            ->renderer(React::class)
+            ->accessFor('view-panel')
+            ->socialLogin([
+                SocialProvider::make('google')->label('Shop account')->icon(Icon::KeyRound),
+                SocialProvider::make('gitlab')->label('GitLab')->scopes(['read_api']),
+            ]);
+        // #endregion users-and-access/social-login/4
+    }
+
+    public static function emailChange(): Panel
+    {
+        // #region users-and-access/profile/3
+        return Panel::make('admin')
+            ->renderer(React::class)
+            ->accessFor('view-panel')
+            ->profile(ProfilePage::class)
+            ->emailChangeVerification();
+        // #endregion users-and-access/profile/3
+    }
+
+    public static function impersonation(): Panel
+    {
+        // #region users-and-access/impersonation/panel
+        return Panel::make('admin')
+            ->renderer(React::class)
+            ->accessFor('view-panel')
+            ->impersonation()
+            ->resources([TeamResource::class]);
+        // #endregion users-and-access/impersonation/panel
     }
 
     public static function ownLoginForm(): Panel

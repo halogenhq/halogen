@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string|null $invite_code
  * @property bool $secret
  * @property int $position
+ * @property int $revision
  */
 #[Guarded([])]
 #[Hidden(['invite_code'])]

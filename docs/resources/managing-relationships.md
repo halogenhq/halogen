@@ -337,9 +337,15 @@ To offer one, ask for the order in the form. Then add `CreateAction` and write t
 To offer one, ask for the order in the form. Then add `NewCreateAction` and write the item yourself in `CreateRecordFunc`:
 :::
 
+:::php
+To offer one, ask for the order in the form. Then add `CreateAction` and write the item yourself in `createRecord`:
+:::
+
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/create-through]{meta='title="src/admin/relation_managers/items.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/relation-managers/purchases/items.go#resources/managing-relationships/create-through]{meta='title="admin/customer_items.go"'}
+
+::include[../../php/examples/shop/docs/app/Relations/Added/CustomerItems.php#resources/managing-relationships/create-through]{meta='title="app/Admin/RelationManagers/CustomerItems.php"'}
 
 :::rust
 You may also replace the write of one button using `create_with` on the create action.
@@ -350,7 +356,7 @@ You may also replace the write of one button using `CreateFunc` on the create ac
 :::
 
 :::php
-Let your team add the item on the order's own page. A manager over a `HasMany` relationship can create it there.
+You may also replace the write of one button using `createUsing` on the create action.
 :::
 
 ## Choosing the buttons
@@ -458,7 +464,7 @@ These methods build a relation manager and place it on its owner's pages.
 | Dialog | `slide_over`, `modal_width` | `SlideOver`, `ModalWidth` | `slideOver`, `modalWidth` | Change the dialog's position and width. |
 | Link form | `join_row_form` | `JoinRowForm` | `joinRowForm` | Edit the columns of the join table. |
 | Link columns | `TextColumn::join_row`, `IconColumn::join_row` | `NewJoinRowTextColumn`, `NewJoinRowIconColumn` | `new Columns` | Show the columns of the join table. |
-| Create | `create_with`, `create_record` | `CreateFunc`, `CreateRecordFunc` | | Replace the write that creates a record. |
+| Create | `create_with`, `create_record` | `CreateFunc`, `CreateRecordFunc` | `createUsing`, `createRecord` | Replace the write that creates a record. |
 | Save and delete | `save_record`, `delete_record` | `SaveRecordFunc`, `DeleteRecordFunc` | | Replace the write that updates or deletes a record. |
 | Messages | `created_notification`, `saved_notification` | `CreatedNotificationFunc`, `SavedNotificationFunc` | | Change the message after a write. |
 | Files | `export`, `import` | `Export`, `Import`, `ImportWithExtra` | `export`, `import` | Export and import this owner's records. |

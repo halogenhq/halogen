@@ -44,10 +44,10 @@ final readonly class FirstPaint
     }
 
     /** Keeps the address and the box of a refused plain form for the next page. */
-    public static function keep(Request $request): void
+    public static function keep(Request $request, string $field): void
     {
         if (self::isPlain($request)) {
-            $request->session()->flash(self::KEPT, Arr::only($request->request->all(), ['email', 'remember']));
+            $request->session()->flash(self::KEPT, Arr::only($request->request->all(), [$field, 'remember']));
         }
     }
 

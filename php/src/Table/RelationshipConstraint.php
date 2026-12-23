@@ -6,6 +6,7 @@ namespace Halogen\Table;
 
 use Closure;
 use Halogen\Eloquent\Relation;
+use Halogen\Eloquent\Trash;
 use Halogen\Schema\QueryConstraintKind;
 use Halogen\Schema\QueryOperator;
 use Illuminate\Database\Eloquent\Builder;
@@ -33,6 +34,6 @@ final class RelationshipConstraint extends Constraint
     {
         $name = $this->name();
 
-        return fn (Builder $query, Closure $reach): mixed => $query->whereHas($name, fn (Builder $related): mixed => $reach($related));
+        return fn (Builder $query, Closure $reach): mixed => $query->whereHas(Trash::relation($query, $name), fn (Builder $related): mixed => $reach($related));
     }
 }

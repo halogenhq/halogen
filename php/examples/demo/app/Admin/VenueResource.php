@@ -34,6 +34,7 @@ use Halogen\Form\PhoneInput;
 use Halogen\Form\Select;
 use Halogen\Form\TextInput;
 use Halogen\Form\ToggleButtons;
+use Halogen\GlobalSearch\GlobalSearch;
 use Halogen\Resource;
 use Halogen\Schema\Alignment;
 use Halogen\Schema\Autocapitalize;
@@ -82,6 +83,11 @@ final class VenueResource extends Resource
     public function navigationSort(): int
     {
         return 2;
+    }
+
+    public function globalSearch(Columns $venue): GlobalSearch
+    {
+        return GlobalSearch::make([$venue->name, $venue->city]);
     }
 
     public function form(Columns $venue): Form

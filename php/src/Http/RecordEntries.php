@@ -14,6 +14,7 @@ use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\Relation;
+use Halogen\Eloquent\Trash;
 use Halogen\Entries\Entry;
 use Halogen\Entries\FileEntry;
 use Halogen\Entries\IconEntry;
@@ -42,6 +43,7 @@ use Halogen\Widgets\RelatedTrend;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation as EloquentRelation;
 
@@ -340,7 +342,7 @@ final readonly class RecordEntries
             }
             $aggregate->select($query, function (Builder $query) use ($related): void {
                 if ($related !== null) {
-                    self::keepReached($query, $related);
+                    self::keepReached($query, $related->scopedQuery());
                 }
             });
         }
@@ -369,7 +371,9 @@ final readonly class RecordEntries
             if (! $this->access->allows($resource, 'viewAny')) {
                 return null;
             }
-            self::keepReached($relation->getQuery(), $resource);
+            // The record names the one that it belongs to in the trash too.
+            Trash::withParent($relation);
+            self::keepReached($relation->getQuery(), $relation instanceof BelongsTo ? $resource->reachedQuery() : $resource->scopedQuery());
         }
         if ($limit !== PHP_INT_MAX) {
             $relation->getQuery()->limit($limit);
@@ -382,11 +386,10 @@ final readonly class RecordEntries
 
     /**
      * @param  Builder<Model>  $query
-     * @param  \Halogen\Resource<Model>  $resource
+     * @param  Builder<Model>  $reached  The records of the resource that the user reaches.
      */
-    public static function keepReached(Builder $query, Resource $resource): void
+    public static function keepReached(Builder $query, Builder $reached): void
     {
-        $reached = $resource->scopedQuery();
         $key = $reached->getModel()->getQualifiedKeyName();
         $query->whereIn($query->getModel()->getQualifiedKeyName(), $reached->select($key)->reorder()->toBase());
     }

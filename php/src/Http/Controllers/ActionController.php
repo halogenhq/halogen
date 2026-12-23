@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Halogen\Http\Controllers;
 
+use Halogen\Accounts\Impersonation;
 use Halogen\Accounts\PasswordConfirmation;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BuiltinAction;
+use Halogen\Action\DeleteAction;
 use Halogen\Action\FooterAction;
+use Halogen\Action\ImpersonateAction;
 use Halogen\Action\InputClass;
 use Halogen\Action\LinkAction;
 use Halogen\Action\ReplicateAction;
@@ -49,9 +52,11 @@ use Halogen\Schema\Status;
 use Halogen\Support\RecordKey;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Container\Attributes\RouteParameter;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use LogicException;
 use Symfony\Component\HttpFoundation\Response;
@@ -82,12 +87,12 @@ final readonly class ActionController
         $this->resource = $resources->get($resource);
     }
 
-    public function record(Request $request, ActionRequest $asked, RecordWriter $writer, SavedRecord $saved, RelationLinks $links): Response
+    public function record(Request $request, ActionRequest $asked, RecordWriter $writer, SavedRecord $saved, RelationLinks $links, Impersonation $impersonation): Response
     {
         $bound = $asked->action;
         $found = $asked->record ?? throw new LogicException('The route of a record\'s action names its record.');
         $this->confirmation->checkAction($request, $bound, (string) RecordKey::of($found->getRouteKey()));
-        if ($this->resource instanceof ManagedResource && $bound->definition instanceof BuiltinAction) {
+        if ($this->resource instanceof ManagedResource && $bound->definition instanceof BuiltinAction && ! $bound->definition instanceof ReplicateAction) {
             return $this->manage($this->resource, $writer, $saved, $links, $bound, $found);
         }
         if ($bound->isBuiltin('edit') || $bound->isBuiltin('view')) {
@@ -103,6 +108,9 @@ final readonly class ActionController
         }
         if ($bound->definition instanceof ReplicateAction) {
             return $this->replicate($writer, $saved, $bound, $bound->definition, $found);
+        }
+        if ($bound->definition instanceof ImpersonateAction && $found instanceof Authenticatable) {
+            return Inertia::location($impersonation->link(Auth::user() ?? throw new AuthorizationException, $found));
         }
         $isDownload = $bound->own()->isDownload ?? false;
         if (! $isDownload) {
@@ -215,8 +223,8 @@ final readonly class ActionController
     private function manage(ManagedResource $resource, RecordWriter $writer, SavedRecord $saved, RelationLinks $links, BoundAction $bound, Model $found): Response
     {
         if ($bound->isBuiltin('delete')) {
-            $this->runner->onLocked($resource, $bound, $found, fn (Model $record) => $writer->delete($resource, $record));
-            $saved->deleted($resource, $found);
+            $deleted = $this->runner->onLocked($resource, $bound, $found, fn (Model $record): Model => $writer->delete($resource, $record, write: $bound->definition instanceof DeleteAction ? $bound->definition->write : null));
+            $saved->deleted($resource, $found, $deleted);
 
             return $this->answer->back($resource);
         }
@@ -236,8 +244,8 @@ final readonly class ActionController
     private function delete(Request $request, RecordWriter $writer, SavedRecord $saved, BoundAction $bound, Model $found): Response
     {
         if ($bound->isBuiltin('delete')) {
-            $this->runner->onLocked($this->resource, $bound, $found, fn (Model $record) => $writer->delete($this->resource, $record));
-            $saved->deleted($this->resource, $found);
+            $deleted = $this->runner->onLocked($this->resource, $bound, $found, fn (Model $record): Model => $writer->delete($this->resource, $record, write: $bound->definition instanceof DeleteAction ? $bound->definition->write : null));
+            $saved->deleted($this->resource, $found, $deleted);
         } else {
             $this->runner->onLocked($this->resource, $bound, $found, fn (Model $record) => $writer->forceDelete($this->resource, $record));
             $saved->told($this->resource, 'resources.notifications.force_deleted', $found);
@@ -250,7 +258,7 @@ final readonly class ActionController
     private function replicate(RecordWriter $writer, SavedRecord $saved, BoundAction $bound, ReplicateAction $action, Model $found): Response
     {
         $copy = $this->runner->onLocked($this->resource, $bound, $found, fn (Model $record): Model => $writer->replicate($this->resource, $record, $action));
-        $saved->toast($this->resource, 'resources.notifications.created', $copy);
+        $saved->created($this->resource, $copy);
 
         return $this->resource->isSimple() ? $this->answer->back($this->resource) : redirect($saved->url($this->resource, $copy));
     }

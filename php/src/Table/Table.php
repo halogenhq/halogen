@@ -124,6 +124,9 @@ final class Table
     public private(set) ?int $pollingSeconds = null;
 
     /** @internal */
+    public private(set) bool $pausesPolling = false;
+
+    /** @internal */
     public private(set) bool $refreshesAlone = false;
 
     /**
@@ -137,6 +140,9 @@ final class Table
 
     /** @internal */
     public private(set) ?string $emptyStateHeading = null;
+
+    /** @internal */
+    public private(set) ?string $searchPlaceholder = null;
 
     /** @internal */
     public private(set) ?string $emptyStateDescription = null;
@@ -248,9 +254,6 @@ final class Table
     public private(set) ?Closure $searchedUsing = null;
 
     /** @internal */
-    public private(set) ?string $searchPlaceholder = null;
-
-    /** @internal */
     public private(set) ?int $searchDebounce = null;
 
     /** @internal */
@@ -261,9 +264,6 @@ final class Table
 
     /** @internal */
     public private(set) bool $hasExtremeLinks = false;
-
-    /** @internal */
-    public private(set) bool $pausesPolling = false;
 
     /** @internal */
     public private(set) ?EmptyStateComponent $emptyState = null;
@@ -590,6 +590,16 @@ final class Table
         return $table;
     }
 
+    /** @internal A nested resource's table on a page of its parent, which leaves the trash, the layouts and the order to the resource's own list. */
+    public function amongManagers(): self
+    {
+        $table = clone $this;
+        $table->filters = array_values(array_filter($this->filters, fn (Filter $filter): bool => ! $filter instanceof TrashedFilter));
+        [$table->board, $table->calendar, $table->position] = [null, null, null];
+
+        return $table;
+    }
+
     /**
      * @param  array<Item|class-string<HasDefinition<*, *>>>  $items
      * @return list<Item>
@@ -635,6 +645,14 @@ final class Table
         return $this;
     }
 
+    /** Lets the user pause and resume `poll()`. */
+    public function pollingToggle(): self
+    {
+        $this->pausesPolling = true;
+
+        return $this;
+    }
+
     /** Shows a change of the records at once, on a panel with `broadcasting()`, rather than behind a button. */
     public function autoRefresh(): self
     {
@@ -654,6 +672,14 @@ final class Table
     public function liveOnChannel(string $event, string $channel): self
     {
         $this->liveEvents[] = [$event, $channel];
+
+        return $this;
+    }
+
+    /** What the search box says before the user types. */
+    public function searchPlaceholder(string $placeholder): self
+    {
+        $this->searchPlaceholder = $placeholder;
 
         return $this;
     }
@@ -880,13 +906,6 @@ final class Table
         return $this;
     }
 
-    public function searchPlaceholder(string $placeholder): self
-    {
-        $this->searchPlaceholder = $placeholder;
-
-        return $this;
-    }
-
     /** Searches once the user has stopped typing for so long, which is 500 without it. */
     public function searchDebounce(int $milliseconds): self
     {
@@ -947,14 +966,6 @@ final class Table
     public function withoutPagination(): self
     {
         $this->pagination = Pagination::None;
-
-        return $this;
-    }
-
-    /** Lets the user pause and resume `poll()`. */
-    public function pollingToggle(): self
-    {
-        $this->pausesPolling = true;
 
         return $this;
     }

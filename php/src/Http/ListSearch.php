@@ -8,6 +8,7 @@ use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\Conditions;
 use Halogen\Eloquent\Dialect;
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\Eloquent\Trash;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Resource;
 use Halogen\Schema\SearchMode;
@@ -44,6 +45,28 @@ final readonly class ListSearch
         foreach ($asked->searchColumns as $name => $one) {
             $search->contains($search->words($one), $table->searchedAlone($name));
         }
+    }
+
+    /**
+     * Keeps the records that hold each word in one of the columns.
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  Builder<Model>  $query
+     * @param  list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>  $columns
+     * @param  array<string>  $words
+     * @return Builder<Model>
+     */
+    public static function within(Resource $resource, Builder $query, array $columns, array $words, bool $byTrigrams = false): Builder
+    {
+        foreach ($words as $word) {
+            $query->where(function (Builder $query) use ($resource, $columns, $word, $byTrigrams): void {
+                foreach ($columns as $column) {
+                    self::orContains($resource, $query, $column, $word, $byTrigrams);
+                }
+            });
+        }
+
+        return $query;
     }
 
     /**
@@ -105,7 +128,7 @@ final readonly class ListSearch
             $this->query->where(function (Builder $query) use ($index, $declared, $group, $others, $found): void {
                 Dialect::whereFullText($query, $index, $group, $declared->searchLanguage, $declared->searchVector?->name(), $others === [] ? [] : $found);
                 foreach ($others as $column) {
-                    $this->orContains($query, $column, $group[0]);
+                    self::orContains($this->resource, $query, $column, $group[0]);
                 }
             });
         }
@@ -118,13 +141,7 @@ final readonly class ListSearch
      */
     private function contains(array $words, array $columns): void
     {
-        foreach ($words as $word) {
-            $this->query->where(function (Builder $query) use ($columns, $word): void {
-                foreach ($columns as $column) {
-                    $this->orContains($query, $column, $word);
-                }
-            });
-        }
+        self::within($this->resource, $this->query, $columns, $words, $this->table->searchMode === SearchMode::Trigram);
     }
 
     /** @return list<string> */
@@ -134,19 +151,20 @@ final readonly class ListSearch
     }
 
     /**
+     * @param  \Halogen\Resource<*>  $resource
      * @param  Builder<Model>  $query
      * @param  ModelColumn<Model, mixed>|RelatedColumn<*, mixed>  $column
      */
-    private function orContains(Builder $query, ModelColumn|RelatedColumn $column, string $word): void
+    private static function orContains(Resource $resource, Builder $query, ModelColumn|RelatedColumn $column, string $word, bool $byTrigrams = false): void
     {
         if (! $column instanceof RelatedColumn) {
-            Dialect::whereContains($query, $column->name(), $word, 'or', byTrigrams: $this->table->searchMode === SearchMode::Trigram && self::indexed([$column]) !== []);
+            Dialect::whereContains($query, $column->name(), $word, 'or', byTrigrams: $byTrigrams && self::indexed([$column]) !== []);
 
             return;
         }
-        $query->orWhereHas($column->relation(), function (Builder $related) use ($column, $word): void {
+        $query->orWhereHas(Trash::relation($query, $column->relation()), function (Builder $related) use ($resource, $column, $word): void {
             /** @var Builder<Model> $related */
-            app(TenantOwnership::class)->scopeRelated($this->resource, $related);
+            app(TenantOwnership::class)->scopeRelated($resource, $related);
             Dialect::whereContains($related, $column->name(), $word);
         });
     }

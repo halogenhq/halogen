@@ -48,6 +48,18 @@ abstract class AccountPage
         return $this->form(new Columns($this->data));
     }
 
+    /** @internal The users' column that the panel's `loginField()` names. */
+    final public static function loginField(): string
+    {
+        return app()->bound(PanelDefinition::class) ? app(PanelDefinition::class)->accounts->loginField : 'email';
+    }
+
+    /** The one that a password manager fills, where the users log in with it. */
+    final protected static function emailAutocomplete(): Autocomplete
+    {
+        return self::loginField() === 'email' ? Autocomplete::Username : Autocomplete::Email;
+    }
+
     /** @param Column<TData, string> $column */
     final protected function passwordInput(Column $column, string $label, Autocomplete $autocomplete): TextInput
     {

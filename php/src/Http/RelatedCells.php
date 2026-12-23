@@ -54,7 +54,7 @@ final readonly class RelatedCells
             $keys = array_map(fn (Model $one): int|string => RecordKey::of($one->getKey()), $related);
             $shown = array_map(fn (Model $one): CellState => new CellState(
                 peek: ($column->peeks ? $this->peeks->of($resource, $one, $column->peeked) : null) ?? Absent::Property,
-                url: ($column->linksToRelated && ! $resource->isSimple() ? $this->url($resource, $one) : null) ?? Absent::Property,
+                url: ($column->linksToRelated && ! $resource->isSimple() ? $this->page($resource, $one) : null) ?? Absent::Property,
             ), $this->reached($resource, $keys));
             foreach ($keys as $at => $key) {
                 if (isset($shown[$key]) && $shown[$key] != new CellState) {
@@ -78,19 +78,6 @@ final readonly class RelatedCells
         return $resource->scopedQuery()->with($resource->parentResource() === null ? [] : [(string) $resource->resolveParentRelationship()?->name()])->findMany(array_unique($keys))->getDictionary();
     }
 
-    /** @param \Halogen\Resource<Model> $resource */
-    private function url(Resource $resource, Model $one): ?string
-    {
-        $parents = $resource->parentResource();
-
-        return match (true) {
-            $parents !== null && (($parent = $resource->parentOf($one)) === null || ! $this->access->allows($parents, 'view', $parent)) => null,
-            $this->access->allows($resource, 'view', $one) => $this->resources->url($resource, 'show', $one, isAbsolute: true),
-            $this->access->allows($resource, 'update', $one) => $this->resources->url($resource, 'edit', $one, isAbsolute: true),
-            default => null,
-        };
-    }
-
     /**
      * The titles of the chosen records that the user lists.
      *
@@ -107,5 +94,21 @@ final readonly class RelatedCells
         $titles = $offered === null || $keys === [] ? [] : array_column($this->related->chosen($offered, array_values(array_unique($keys))), 'label', 'value');
 
         return array_filter(array_map(fn (string $key): ?string => $titles[$key] ?? null, $keys), is_string(...));
+    }
+
+    /**
+     * Where the user opens the record: its page, or else the form that they may save. A nested resource's is under its
+     * parent's, whose policy answers first.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function page(Resource $resource, Model $record): ?string
+    {
+        return match (true) {
+            ! $this->access->reachesParent($resource, $record) => null,
+            ! $resource->isSimple() && $this->access->allows($resource, 'view', $record) => $this->resources->url($resource, 'show', $record, isAbsolute: true),
+            $this->access->allows($resource, 'update', $record) => $this->resources->url($resource, 'edit', $record, isAbsolute: true),
+            default => null,
+        };
     }
 }

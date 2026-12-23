@@ -63,6 +63,17 @@ abstract class RecordPage
         return null;
     }
 
+    /**
+     * What the page has over its content, such as the record's name, in place of its title.
+     *
+     * @param  TModel  $record
+     * @param  TData  $data  What `mount()` gave.
+     */
+    public function heading(Model $record, Input $data): ?string
+    {
+        return null;
+    }
+
     public function subheading(): ?string
     {
         return null;
@@ -93,6 +104,17 @@ abstract class RecordPage
     final public function data(): string
     {
         return $this->data;
+    }
+
+    /**
+     * The page's URL in the panel of the request, under its tenant.
+     *
+     * @param  TModel  $record
+     * @param  class-string<\Halogen\Resource<*>>|null  $resource  The one whose page it is, where several list it.
+     */
+    final public static function url(Model $record, ?string $resource = null): string
+    {
+        return app(PanelResources::class)->recordPageUrl(static::class, $record, $resource);
     }
 
     private function name(): Name

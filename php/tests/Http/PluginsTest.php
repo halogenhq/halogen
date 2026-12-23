@@ -2,19 +2,25 @@
 
 declare(strict_types=1);
 
+use Halogen\Accounts\MultiFactorAuthentication;
 use Halogen\AssetModule;
 use Halogen\Colors;
 use Halogen\Declarations;
 use Halogen\Eloquent\Columns;
+use Halogen\HookComponent;
 use Halogen\Http\AssetModules;
+use Halogen\Http\ShownComponents;
 use Halogen\InvalidDeclarations;
 use Halogen\Panel;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Panels;
+use Halogen\RedirectPage;
+use Halogen\Schema\RenderHook;
 use Halogen\Table\Table;
 use Halogen\Table\TextInputColumn;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
+use Halogen\Tests\Fixtures\Finder\HelpCenter;
 use Halogen\Tests\Fixtures\Plugins\CheckLinkPage;
 use Halogen\Tests\Fixtures\Plugins\Redirects;
 use Halogen\Tests\Fixtures\Plugins\WebsiteCluster;
@@ -72,15 +78,39 @@ it('refuses a plugin that another one, the panel or this Halogen cannot stand be
     'a later schema' => [fn () => plugged([new Redirects(schema: 2)]), 'was built for version 2 of the schema, and this Halogen draws version 1. Update Halogen'],
     'the way in' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->accessFor('anyone'))]), 'plugins(): [redirects] sets accessFor(), which only the application may.'],
     'the guard' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->guard('api'))]), 'sets guard(), which only the application may.'],
+    'the second factor' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->multiFactorAuthentication(MultiFactorAuthentication::make()))]), 'sets multiFactorAuthentication(), which only the application may.'],
+    'the passkey login' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->passkeyLogin())]), 'sets passkeyLogin(), which only the application may.'],
+    'who reads the log' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->activityLogPageFor('anyone'))]), 'sets activityLogPageFor(), which only the application may.'],
+    "the panel's palette" => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->globalSearchDebounce(100))], fn (Panel $panel) => $panel->globalSearchDebounce(200)), 'plugins(): [redirects] sets globalSearchDebounce(), which the panel sets too. Keep one of them.'],
     'account deletion' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->accountDeletionFor('anyone'))]), 'sets accountDeletion(), which only the application may.'],
     "the panel's colors, set after it" => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->colors(Colors::make()))], fn (Panel $panel) => $panel->colors(Colors::make())), 'plugins(): [redirects] sets colors(), which the panel sets too. Keep one of them.'],
     "another's name" => [fn () => plugged([new Redirects('one', also: fn (Panel $panel) => $panel->brandName('One')), new Redirects('two', also: fn (Panel $panel) => $panel->brandName('Two'))]), 'plugins(): [two] sets brandName(), which [one] sets too. Keep one of them.'],
+    "the panel's page after a create" => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->resourceCreatePageRedirect(RedirectPage::Index))], fn (Panel $panel) => $panel->resourceCreatePageRedirect(RedirectPage::View)), 'plugins(): [redirects] sets resourceCreatePageRedirect(), which the panel sets too. Keep one of them.'],
+    "another's page after a save" => [fn () => plugged([new Redirects('one', also: fn (Panel $panel) => $panel->resourceEditPageRedirect(RedirectPage::Index)), new Redirects('two', also: fn (Panel $panel) => $panel->resourceEditPageRedirect(RedirectPage::View))]), 'plugins(): [two] sets resourceEditPageRedirect(), which [one] sets too. Keep one of them.'],
 ]);
 
 it('lets a plugin set what the panel leaves, and the panel change its mind', function () {
     $definition = plugged([new Redirects(also: fn (Panel $panel) => $panel->brandName('Redirects'))], fn (Panel $panel) => $panel->locale('en')->locale('vi'));
 
     expect($definition->brandName)->toBe('Redirects')->and($definition->locale)->toBe('vi');
+});
+
+it('adds what a plugin extends to what the panel has', function () {
+    $extend = fn (Panel $panel): Panel => $panel->stylesheet('/build/print.css')->renderHooks([HookComponent::make(RenderHook::BodyEnd, 'LinkField')])
+        ->routes(fn () => null)->authenticatedRoutes(fn () => null)->onBoot(fn () => null)->globalSearchProviders([HelpCenter::class]);
+    $definition = plugged([new Redirects('one', also: $extend), new Redirects('two', also: $extend)], $extend);
+
+    expect(array_map(count(...), [$definition->extensions->stylesheets, $definition->extensions->hooks, $definition->extensions->routes, $definition->extensions->authenticatedRoutes, $definition->extensions->boot, $definition->globalSearch->providers]))->toBe([3, 3, 3, 3, 3, 3]);
+});
+
+it("loads a plugin's module with the render hooks of the page", function () {
+    $shown = fn (array $hook, string $page = 'Halogen/Resources/Edit', string $slug = 'users'): bool => (new ShownComponents($page, ['panel' => ['renderHooks' => [['component' => 'LinkField', ...$hook]]], 'resource' => ['slug' => $slug]]))
+        ->needs(AssetModule::embedded('redirects', __DIR__, 'redirects.js')->components(['LinkField']));
+
+    expect($shown([]))->toBeTrue()
+        ->and($shown(['pages' => ['Halogen/Resources/Edit'], 'resources' => ['users']]))->toBeTrue()
+        ->and($shown(['pages' => ['Halogen/Resources/Index']]))->toBeFalse()
+        ->and($shown(['resources' => ['posts']]))->toBeFalse();
 });
 
 it("loads a plugin's module with the pages that show it, at its content's URL", function () {
