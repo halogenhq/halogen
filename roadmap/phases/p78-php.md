@@ -298,7 +298,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.49 | **The MCP server (P55).** See the notes below. | `php/src/Mcp/**`, `php/src/Ai/Tools/**` | done |
 | T78.50 | **The HTTP API (P59),** with its OpenAPI document and API-only panels. | `php/src/Api/**` | done |
 | T78.51 | **The assistant and its screens (P56).** See the notes below. | `php/src/Assistant/**`, `php/examples/demo/app/Admin/script.json` | todo |
-| T78.52 | **PH12's pages.** | `docs/**`'s PHP text | todo |
+| T78.52 | **PH12's pages.** See the notes below. | `docs/**`'s PHP text | in progress |
 | T78.53 | **The first release with PHP.** See the notes below. | `release.yml` (the split and its tag), the release check | todo |
 | T78.54 | **The texts,** each rewritten whole in the release's pull request: AGENTS.md's introduction, `php/AGENTS.md`, `php/README.md`, the support policy, the compatibility pages, `getting-started/installation`, `plugins/publish`, `upgrade/index` and the skills. | the listed pages | todo |
 | T78.55 | **The Vue and Svelte renderers in PHP,** after P71, as T70.54: The Forge under each renderer and the browser suite in each. | `php/vue/**`, `php/svelte/**` (created) | todo |
@@ -795,7 +795,9 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The HTTP cases** of the server pass but one. `blank-choice` and `oauth-metadata` have a `php` entry.
 - **`search-records`** finds what the panel's palette does (T78.35), and no value that a resource withholds.
 - **The origin** of a change is `Halogen\Events\Origin`: Laravel's hidden context carries the server, the client's name and the token's ID to the listeners, the queued run and the activity log, whose readers see the name alone.
-- **Left:** The groups and summaries of a list come with the table's own. `tools-run-under-a-title` waits for the roles' page (T78.45).
+- **A list takes `group`, `summaries` and `filters`** with the table's own. A filter's form takes an object of values.
+- **The server's address** is `APP_URL` as a URL parser writes it, in lower case and without its scheme's own port, for the issuer, the resource and the audience alike.
+- **Left:** `tools-run-under-a-title` waits for the roles' page (T78.45).
 
 **T78.50 notes**
 - **`api()`** on the panel serves what each resource's own `api()` opens, under the tenant and the parent that its pages have. `withoutUi()` leaves the panel no page, and `ResourceWithoutPages` leaves a resource none.
@@ -806,13 +808,20 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A route keeps its controller,** and Octane keeps the route, so `ApiCall`, which holds the token's grant, is a method's argument and never a constructor's.
 - **`GET {api}/openapi.json`** and `halogen:openapi` write one document for every user, in English.
 - **`Api::search()`** serves `/search`, off by default, over the resources that tell a program all that their pages do.
-- **A withheld field** closes its search, filters, tabs, sorts and relations, its foreign key's included. The closure of a `QueryFilter`, a tab, a lens or a computed column can still read it. T78.52 says so in the docs, and that `APP_URL` must be right.
+- **A withheld field** closes its search, filters, tabs, sorts and relations, its foreign key's included. The host's own closures can still read it.
+- **An operation that a resource leaves closed** answers `404`, and a method that the path never has `405`.
 - **The writes** are the resource's own: `createRecord()`, `saveRecord()`, `deleteRecord()` and a `deleteUsing()`.
 - **Left:** The media case waits for the media resource (T78.39).
 
 **T78.51 notes**
 - **P56 in PHP** on `laravel/ai`: the assistant's runs, approvals, conversations and screens, with The Forge's scripted provider from `script.json` as Rust's and Go's.
 - **The provider cases** of `conformance/assistant/providers` replay through `Http::fake()`, and the stream cases pass.
+
+**T78.52 notes**
+- **Done:** the HTTP API, the MCP server, access tokens, OAuth and what AI can do, the sections on testing the server and the API, and those of actions, panels and policies that waited for them.
+- **`panel()->mcp($token)`** in the test kit is an AI client: it lists the tools, runs one and answers the server's question. The API needs no helper beside Laravel's own HTTP tests.
+- **`Grant::with()`** joins grants, for scopes that cover different resources.
+- **Left:** the assistant and its screens, with the introduction of the section and of its tests, once T78.51 has landed.
 
 **T78.53 notes**
 - **The release check** (Packaging and release, above) runs on each push to a release branch.
