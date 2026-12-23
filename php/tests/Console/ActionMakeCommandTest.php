@@ -56,6 +56,43 @@ it('writes an action of the selection, with what its modal asks for', function (
         ->and(File::get(app_path('BackOffice/Actions/ArchiveInput.php')))->toContain('namespace App\BackOffice\Actions;', 'final readonly class ArchiveInput implements Input', 'public ?string $note,');
 });
 
+it('writes a test beside the action', function () {
+    ScratchTestCase::command('make:halogen-action', ['name' => 'Publish', '--model' => 'Article', '--test' => true])->assertSuccessful();
+    ScratchTestCase::command('make:halogen-action', ['name' => 'Archive', '--model' => 'Article', '--bulk' => true, '--test' => true])->assertSuccessful();
+
+    expect(File::get(base_path('tests/Feature/Admin/Actions/PublishTest.php')))->toBe(<<<'PHP'
+        <?php
+
+        namespace Tests\Feature\Admin\Actions;
+
+        use App\Admin\Actions\Publish;
+        use App\Admin\ArticleResource;
+        use App\Models\Article;
+        use App\Models\User;
+        use Halogen\Testing\InteractsWithPanels;
+        use Illuminate\Foundation\Testing\RefreshDatabase;
+        use Tests\TestCase;
+
+        class PublishTest extends TestCase
+        {
+            use InteractsWithPanels, RefreshDatabase;
+
+            public function test_it_runs_on_a_record(): void
+            {
+                $article = Article::factory()->create();
+
+                $this->actingAs(User::factory()->create())
+                    ->panel('admin')
+                    ->resource(ArticleResource::class)
+                    ->callAction(Publish::class, $article)
+                    ->assertSaved();
+            }
+        }
+
+        PHP)
+        ->and(File::get(base_path('tests/Feature/Admin/Actions/ArchiveTest.php')))->toContain('$articles = Article::factory()->count(2)->create();', '->callBulkAction(Archive::class, $articles->all())');
+});
+
 it('leaves what exists alone, unless forced', function () {
     File::ensureDirectoryExists(app_path('Admin/Actions'));
     File::put(app_path('Admin/Actions/PublishInput.php'), 'mine');
