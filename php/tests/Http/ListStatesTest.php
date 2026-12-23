@@ -184,7 +184,7 @@ it('describes and applies the sizes, the poll and the empty state of a list', fu
     $props = desk('archive', 'per_page=7');
 
     expect(data_get($props, 'resource.table'))->toMatchArray([
-        'paginationPageOptions' => [2, 3], 'defaultPaginationPageOption' => 3, 'maxSelectableRecords' => 3, 'selectCurrentPageOnly' => true, 'pollingInterval' => 30000,
+        'paginationPageOptions' => [2, 3], 'defaultPaginationPageOption' => 3, 'maxSelectableRecords' => 3, 'selectCurrentPageOnly' => true, 'pollingInterval' => 30000, 'pollingToggle' => true,
         'emptyStateHeading' => 'Nothing here yet', 'emptyStateDescription' => 'Published posts end up here.', 'emptyStateIcon' => 'archive', 'defaultTab' => 'all',
     ])
         ->and(data_get($props, 'query.perPage'))->toBe(3)
