@@ -100,7 +100,7 @@ final class RelationManagerTester
      */
     public function formState(Column|RelatedColumn|string $field, array $state, Model|int|string|null $record = null): TestResponse
     {
-        return $this->panel->post($this->path('form-state'), ['field' => WireNames::column($field), 'state' => (object) $state, ...($record === null ? [] : ['key' => WireNames::key($record)])]);
+        return $this->panel->post($this->path('form-state'), ['action' => $record === null ? 'create' : 'update', 'field' => WireNames::column($field), 'state' => (object) $state, ...($record === null ? [] : ['key' => WireNames::key($record)])]);
     }
 
     /**
