@@ -172,19 +172,21 @@ The test also compares your panel with your policies and your migrated tables. W
 
 ### Trying every page of a resource [#smoke-tests]
 
-One helper uses a whole resource for you. It sorts and filters the list, opens each tab and opens the Create and Edit pages. It then saves the record that your function made, deletes it, and creates it again through the form:
+One helper:php[, `assertWorks`,] uses a whole resource for you. It sorts and filters the list, opens each tab and opens the Create and Edit pages. It then saves the record that your function made, deletes it, and creates it again through the form:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/set_up_tests.rs#test-and-deploy/set-up-tests/smoke-tests-1]{meta='title="tests/smoke.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/set-up-tests/smoke-tests/tests/smoke_test.go#test-and-deploy/set-up-tests/smoke-tests-1]{meta='title="tests/smoke_test.go"'}
 
-You give it a user who may do everything, and a function that creates a record. The other users must each be refused at least one thing, and the helper checks that they are. It doesn't run your own actions, and it only opens the View page of a resource without an edit page, so test those yourself.
+::include[../../php/examples/shop/tests/Samples/CustomerPagesTest.php#test-and-deploy/set-up-tests/smoke-tests-1]{meta='title="tests/Feature/CustomerPagesTest.php"'}
+
+You give it a user who may do everything, :rust[and a function that creates a record]:go[and a function that creates a record]:php[and a function that creates a record. The helper calls it more than once, so give each record its own email address]. The other users must each be refused at least one thing, and the helper checks that they are. It doesn't run your own actions, and it only opens the View page of a resource without an edit page, so test those yourself.
 
 If your resource [leaves out a page](../resources/index.md#leaving-out-pages), the helper skips it. Without an edit page, it creates no record, since the values come from that page's form.
 
 If a save answers `422`, your factory makes a record that your own form wouldn't accept. Compare its values with the form's rules.
 
-For a [nested resource](../resources/nested-resources.md), use :rust[`assert_nested_resource_smoke`]:go[`AssertNestedResourceSmoke`]. It also takes the key of the parent, and your function must create records of that parent.
+For a [nested resource](../resources/nested-resources.md), :rust[use `assert_nested_resource_smoke`. It also takes the key of the parent, and]:go[use `AssertNestedResourceSmoke`. It also takes the key of the parent, and]:php[call `under` with the parent first, and] your function must create records of that parent.
 
 ### Comparing the panel with the database
 
@@ -283,5 +285,5 @@ A few things help these tests:
 | Part of a page | `assert_halogen_partial_reload`, `asset_version` | | | Read what the browser asks for again. |
 | Panel | `assert_panel_boots` | `AssertPanelBoots` | `assertPanelBoots` | Check that the panel starts. |
 | Resource | | `AssertResourceBoots`, `ResourceSchema` | | Check one resource, or read its schema. |
-| Whole resource | `assert_resource_smoke` | `AssertResourceSmoke` | | List, create, edit and delete a record. |
-| Nested resource | `assert_nested_resource_smoke` | `AssertNestedResourceSmoke` | | Do the same under a parent. |
+| Whole resource | `assert_resource_smoke` | `AssertResourceSmoke` | `assertWorks` | List, create, edit and delete a record. |
+| Nested resource | `assert_nested_resource_smoke` | `AssertNestedResourceSmoke` | `under`, `assertWorks` | Do the same under a parent. |

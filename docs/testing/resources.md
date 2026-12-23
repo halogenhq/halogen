@@ -458,7 +458,9 @@ You may save the fields, columns and actions that a role sees in a file. The tes
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-resources/authorization/tests/schema_test.go#test-and-deploy/test-resources/authorization-2]{meta='title="tests/schema_test.go"'}
 
-The first run writes the file in :rust[`tests/snapshots`]:go[`testdata/snapshots`] and fails. After a change, the test writes the file again and fails once more. Read the difference before you commit it.
+::include[../../php/examples/shop/tests/Samples/OrderSchemaTest.php#test-and-deploy/test-resources/authorization-2]{meta='title="tests/Feature/OrderSchemaTest.php"'}
+
+The first run writes the file in :rust[`tests/snapshots`]:go[`testdata/snapshots`]:php[`tests/snapshots`] and fails. After a change, the test writes the file again and fails once more. Read the difference before you commit it.
 
 The file describes the form and the table, not the records. It leaves out the choices of a relationship filter, and replaces dates, secrets and defaults that depend on the user with a placeholder. Test the values themselves with a request.
 
@@ -466,7 +468,7 @@ The file describes the form and the table, not the records. It leaves out the ch
 
 ### Testing an export
 
-:rust[Check the rows of the file, and use an `ExportChoice` for the columns and records that the user picks:]:go[Check the rows of the file, and use an `ExportChoice` for the columns and records that the user picks:]:php[Send the request of the export dialog. It answers with a link to the file, so open the link and check what the file holds:]
+:rust[Check the rows of the file, and use an `ExportChoice` for the columns and records that the user picks:]:go[Check the rows of the file, and use an `ExportChoice` for the columns and records that the user picks:]:php[Check the rows of the file, and name the columns and the records that the user picks:]
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_resources/exports_and_imports.rs#test-and-deploy/test-resources/exports-and-imports-1]{meta='title="tests/exports.rs"'}
 
@@ -483,13 +485,7 @@ Set the search and the filters with `Query`. If the user picks all rows but a fe
 :::
 
 :::php
-These fields of the request choose what the file holds. Leave one out to keep what the dialog starts with:
-
-- `query` is the query string of the list, with its search, filters, sort and tab.
-- `columns` lists the names of the columns.
-- `keys` lists the selected records by the key in their address. To export all but a few, name those few in `except`.
-- `format` is the ID of the format, such as `xlsx`.
-- `options` holds the answers to the questions of the dialog.
+The search, the filters and the tab of the list also apply to the export. Pass the ticked records as `records`. If the user picks all rows but a few, pass those few as `except`. If the dialog asks for options, pass the answers as `options`. To test the download itself, use `export`, which also takes a `format`.
 :::
 
 ### Testing an export in the queue
@@ -516,13 +512,13 @@ A large export runs [in the queue](../production/queues-and-files.md). Your test
 
 ### Testing a format of your own
 
-If you wrote a plugin that offers its own [file format](../resources/exporting.md#writing-your-own-format), a fake may stand in for it. Create it with an ID and a file extension, as in :rust[`FakeExportFormat::new("json-lines", "jsonl")`]:go[`NewFakeExportFormat("json-lines", "jsonl")`], and add it to the formats of the export.
+If you wrote a plugin that offers its own [file format](../resources/exporting.md#writing-your-own-format), a fake may stand in for it. Create it with an ID and a file extension, as in :rust[`FakeExportFormat::new("json-lines", "jsonl")`]:go[`NewFakeExportFormat("json-lines", "jsonl")`]:php[`FakeExportFormat::make('json-lines', 'jsonl')`], and add it to the formats of the export.
 
-After an export, check the columns and the number of rows with :rust[`assert_wrote`]:go[`AssertWrote`]. If no file must be written, use :rust[`assert_nothing_written`]:go[`AssertNothingWritten`].
+After an export, check the columns and the number of rows with :rust[`assert_wrote`]:go[`AssertWrote`]:php[`assertWrote`]. If no file must be written, use :rust[`assert_nothing_written`]:go[`AssertNothingWritten`]:php[`assertNothingWritten`].
 
 ### Testing an import
 
-:rust[Test one row first, without a file. Include a row that must be refused, and check the reason:]:go[Test one row first, without a file. Include a row that must be refused, and check the reason:]:php[Send a small file with a row that must be refused. Then check the records and the message that the user finds under the bell:]
+:rust[Test one row first, without a file. Include a row that must be refused, and check the reason:]:go[Test one row first, without a file. Include a row that must be refused, and check the reason:]:php[Import a small file with a row that must be refused. Then check the records and the message that the user finds under the bell:]
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_resources/exports_and_imports.rs#test-and-deploy/test-resources/exports-and-imports-2]{meta='title="tests/imports.rs"'}
 
@@ -543,7 +539,7 @@ With a fake queue, check the import with `AssertImportQueued`.
 :::
 
 :::php
-The `mapping` field holds the file's header for each column of the import. Leave it out if the import finds them by itself. If the dialog asks for options, send them as JSON in `options`.
+The `mapping` holds the file's header for each column of the import. Leave it out if the import finds them by itself. If the dialog asks for options, pass the answers as `options`.
 :::
 
 :::rust
@@ -651,11 +647,11 @@ If a [render hook](../customization/render-hooks.md) computes its values on each
 | Related records | `relation_manager` | `NewRelationManager`, `ReadRelationManager` | `relationManager` | Test a relation manager. |
 | Row permissions | `assert_record_allowed`, `assert_record_forbidden` | `AssertRecordAllowed`, `AssertRecordForbidden` | `assertRecordAllowed`, `assertRecordForbidden` | Check what the user may do with a row. |
 | Cell permissions | | `AssertCellEnabled`, `AssertCellDisabled`, `AssertCellLabel` | | Check one cell. |
-| Snapshot | `assert_schema_snapshot` | `AssertSchemaSnapshot` | | Compare what a role sees with a file. |
-| Export | `export`, `export_with`, `export_rows`, `export_rows_with` | `Export`, `ExportRows`, `ReadCSV` | The address | Test an export. |
+| Snapshot | `assert_schema_snapshot` | `AssertSchemaSnapshot` | `assertSchemaSnapshot` | Compare what a role sees with a file. |
+| Export | `export`, `export_with`, `export_rows`, `export_rows_with` | `Export`, `ExportRows`, `ReadCSV` | `export`, `exportRows` | Test an export. |
 | Queued export | `assert_export_queued`, `queued_export_plan`, `queued_export` | `AssertExportQueued`, `QueuedExportPlan`, `QueuedExportFinish`, `RunBatchThen`, `RunBatchCatch` | `assertDatabaseNotificationSent` | Test an export in the queue. |
-| Export format | `FakeExportFormat`, `assert_wrote`, `assert_nothing_written` | `NewFakeExportFormat`, `AssertWrote`, `AssertNothingWritten` | | Stand in for your own format. |
-| Import | `import`, `import_row` | `Import`, `ImportWith`, `ImportRow`, `ImportRowWith`, `AssertImportQueued` | The address | Test an import. |
+| Export format | `FakeExportFormat`, `assert_wrote`, `assert_nothing_written` | `NewFakeExportFormat`, `AssertWrote`, `AssertNothingWritten` | `FakeExportFormat`, `assertWrote`, `assertNothingWritten` | Stand in for your own format. |
+| Import | `import`, `import_row` | `Import`, `ImportWith`, `ImportRow`, `ImportRowWith`, `AssertImportQueued` | `import` | Test an import. |
 | Import workflow | `run_import_workflow` | `RunImportWorkflow` | | Run a durable import, up to its next jobs. |
 | Pages | `page`, `submit`, `record_page`, `submit_record_page` | `Get`, `Patch` | `get`, `page`, `savePage` | Open and save a page. |
 | Widgets | `widget_data`, `assert_widget_visible`, `assert_widget_hidden` | `StatsOverviewData`, `ChartData`, `TableWidgetData`, `CustomWidgetData`, `AssertWidgetVisible`, `AssertWidgetHidden` | | Check a widget. |

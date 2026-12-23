@@ -15,7 +15,7 @@ api:
 
 ## Introduction
 
-Not every page is a list of records. :rust[A page may hold a form, a table or a report, such as the settings of a store.]:go[A page may hold a form, a table or a report, such as the settings of a store.]:php[A page may hold a form of its own, such as the settings of a store.] :rust[You build it from the same fields, tables and widgets as a resource, so]:go[You build it from the same fields, tables and widgets as a resource, so]:php[You build it from the same fields as a resource, so] you don't write any frontend code.
+Not every page is a list of records. A page may hold a form, a table or a report, such as the settings of a store. You build it from the same fields, tables and widgets as a resource, so you don't write any frontend code.
 
 This command creates a page with a form:
 
@@ -211,6 +211,10 @@ A page may show a list below its form. In this example, the page has no form at 
 
 ::include[../../go/examples/shop/docs/panels/pages/schema-pages/admin/low_stock.go#panels/pages/4]{meta='title="admin/low_stock.go"'}
 
+::include[../../php/examples/shop/docs/app/CustomPages/Report/LowStock.php#panels/pages/4]{meta='title="app/Admin/Widgets/LowStock.php"'}
+
+::include[../../php/examples/shop/docs/app/CustomPages/Report/LowStockPage.php#panels/pages/4]{meta='title="app/Admin/Pages/LowStockPage.php"'}
+
 :::rust
 The page uses the table of the product resource. You may choose the `columns`, narrow the records with `query_with` and set a `default_sort`. The rows have no actions unless you turn them on with `record_actions`. Users who may not list products don't see it.
 :::
@@ -219,15 +223,21 @@ The page uses the table of the product resource. You may choose the `columns`, n
 The page shows the table of the product resource as a widget below the form. You may choose the `Columns`, narrow the records with `QueryFunc` and set a `DefaultSort`. The rows have no actions unless you turn them on with `RecordActions`. Users who may not list products don't see it.
 :::
 
-If your rows come from another service, pass a [custom data source](../tables/custom-data.md) to :rust[`PageTable::source`]:go[the page's `Table` method].
+:::php
+The page shows the table of the product resource as a [widget](../widgets/index.md) below the form. You may choose the `columns`, narrow the records with `queryUsing` and set a `defaultSort`. The rows have no actions unless you turn them on with `recordActions`. Users who may not list products don't see it.
+:::
+
+If your rows come from another service, pass a [custom data source](../tables/custom-data.md) to :rust[`PageTable::source`]:go[the page's `Table` method]:php[the page, by returning its class from `table`].
 
 ## Adding widgets
 
-You may show [widgets](../widgets/index.md) above and below the content using :rust[`header_widgets`]:go[`HeaderWidgets`] and :rust[`footer_widgets`]:go[`FooterWidgets`]:
+You may show [widgets](../widgets/index.md) above and below the content using :rust[`header_widgets`]:go[`HeaderWidgets`]:php[`headerWidgets`] and :rust[`footer_widgets`]:go[`FooterWidgets`]:php[`footerWidgets`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/pages.rs#panels/pages/widgets]{meta='title="src/admin/pages/settings.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/pages/schema-pages/admin/placement.go#panels/pages/widgets]{meta='title="admin/settings.go"'}
+
+::include[../../php/examples/shop/docs/app/CustomPages/Widgets/SettingsPage.php#panels/pages/widgets]{meta='title="app/Admin/Pages/SettingsPage.php"'}
 
 ## Adding buttons to the header
 
@@ -478,7 +488,7 @@ Halogen draws the sidebar, the title and the header actions around your componen
 
 ## Available methods
 
-These belong to a page made of :rust[fields, tables and widgets]:go[fields, tables and widgets]:php[fields]:
+These belong to a page made of fields, tables and widgets:
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
@@ -489,8 +499,8 @@ These belong to a page made of :rust[fields, tables and widgets]:go[fields, tabl
 | After a save | `redirect` | `RedirectFunc` | | Lead to another page. |
 | Conflicts | `version` | `VersionFunc` | `version` | Notice a save by someone else. |
 | Store | `store` | `Store` | | Load, check and save in one place. |
-| Table | `table`, `PageTable::resource`, `PageTable::source` | `Table`, or a table widget in `FooterWidgets` | | Show rows below the form. |
-| Widgets | `header_widgets`, `footer_widgets` | `HeaderWidgets`, `FooterWidgets` | | Show widgets around the content. |
+| Table | `table`, `PageTable::resource`, `PageTable::source` | `Table`, or a table widget in `FooterWidgets` | `table`, or a table widget in `footerWidgets` | Show rows below the form. |
+| Widgets | `header_widgets`, `footer_widgets` | `HeaderWidgets`, `FooterWidgets` | `headerWidgets`, `footerWidgets` | Show widgets around the content. |
 | Actions | `header_actions` | `HeaderActions` | `headerActions` | Add buttons beside the title. |
 | Texts | `heading`, `subheading`, `submit_label` | `HeadingFunc`, `Subheading`, `SubheadingFunc`, `SubmitLabel`, `SubmitLabelFunc` | `title`, `subheading`, `submitLabel` | Change the title, the line below it and the button. |
 | Address | `slug`, `title`, `cluster` | `Slug`, `Cluster` | `slug`, `title`, `cluster` | Set the path and the name. |

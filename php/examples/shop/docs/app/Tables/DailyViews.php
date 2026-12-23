@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Docs\Tables;
 
+// #region infolists/sparkline-entry/loaded
 // #region tables/sparkline-column/loaded
 use App\Models\Product;
 use Illuminate\Database\Eloquent\Collection;
@@ -22,3 +23,4 @@ final class DailyViews
     }
 }
 // #endregion tables/sparkline-column/loaded
+// #endregion infolists/sparkline-entry/loaded
