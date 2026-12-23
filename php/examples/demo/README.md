@@ -44,6 +44,6 @@ vendor/bin/pest
 
 The tests start each time from the seed, on SQLite in memory.
 
-- `ConformanceTest` answers the shared cases of `conformance/http`. `known-missing.json` lists those that the PHP Forge doesn't answer yet, each with the task of P78 that brings what it asks for. A listed case that passes fails the run.
+- `ConformanceTest` answers the shared cases of `conformance/http`. `known-missing.json` lists those that the PHP Forge doesn't answer yet, each with the task of P78 that brings what it asks for. A listed case that passes fails the run. `visits/icon-drawings` reads the icons that `npm run copies` writes to the package, as CI does before the tests.
 - `ActionsTest` runs the desks' actions, with the partners' feed faked.
 - `ResourcesTest` holds the magazine's own rules.
