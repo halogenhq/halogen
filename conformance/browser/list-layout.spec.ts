@@ -1,9 +1,9 @@
 // The lists as a browser lays them out, which jsdom can't: sortable headers keep the header row's type and line up with
 // their cells (UX-043); a cut title ends in an ellipsis (UX-015); a striped row and the row under the pointer differ
-// (UX-044); the filters beside a list stay in view as it
-// scrolls; a phone's cards keep their actions on the first line, their meta on one baseline and
-// their targets whole (UX-037 to UX-040); and the import's selects line up under a formatted row limit (UX-074). It
-// changes no data.
+// (UX-044); the filters beside a list stay in view as it scrolls; a date filter shows its whole dates in a narrow
+// column; a phone's cards keep their actions on the first line, their meta on one baseline and their targets whole
+// (UX-037 to UX-040); a short phone's sheet of filters keeps Close and Apply in reach; and the import's selects line up
+// under a formatted row limit (UX-074). It changes no data.
 import type { Locator } from '@playwright/test';
 
 import { cellsOf, expect, staff, test } from './support';
@@ -71,6 +71,24 @@ test('the filters beside a list stay in view', async ({ page }) => {
     await expect(filters, 'the first filter stays as the last row shows').toBeInViewport();
 });
 
+test('a date filter shows its whole dates in the modal’s columns', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/admin/forge/posts');
+    await page.getByRole('button', { name: /^Filters/ }).click();
+    const submitted = page
+        .getByRole('dialog', { name: 'Filters' })
+        .getByRole('group', { name: 'Submitted for review' });
+    for (const end of ['From', 'To']) {
+        const input = submitted.getByRole('textbox', { name: end });
+        // The pattern is wider than a date of digits.
+        const cut = await input.evaluate((element: HTMLInputElement) => {
+            element.value = element.placeholder;
+            return element.scrollWidth - element.clientWidth;
+        });
+        expect(cut, `${end} fits its input`).toBeLessThanOrEqual(0);
+    }
+});
+
 test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
@@ -99,6 +117,30 @@ test.describe('on a phone', () => {
             terms.map((term) => Math.round(term.getBoundingClientRect().bottom)),
         );
         expect(new Set(bottoms).size, 'the meta’s pairs share a baseline').toBe(1);
+    });
+
+    test('the filters’ sheet keeps Close and Apply in reach', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 664 });
+        await page.goto('/admin/forge/posts');
+        const open = page.getByRole('button', { name: /^Filters/ });
+        const sheet = page.getByRole('dialog', { name: 'Filters' });
+        const [heading, close, apply] = [
+            sheet.getByRole('heading', { name: 'Filters' }),
+            sheet.getByRole('button', { name: 'Close' }),
+            sheet.getByRole('button', { name: /^Apply/ }),
+        ];
+        await open.click();
+        for (const part of [heading, close, apply]) await expect(part).toBeInViewport({ ratio: 1 });
+        await sheet.getByRole('combobox', { name: 'Has comments' }).scrollIntoViewIfNeeded();
+        for (const part of [heading, close, apply]) await expect(part).toBeInViewport({ ratio: 1 });
+        await close.click();
+        await expect(sheet).toBeHidden();
+
+        await open.click();
+        await sheet.getByRole('switch', { name: 'My posts' }).click();
+        await apply.click();
+        await expect(sheet).toBeHidden();
+        await expect(page).toHaveURL(/mine/);
     });
 });
 
