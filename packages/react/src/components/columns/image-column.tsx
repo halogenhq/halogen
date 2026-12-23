@@ -1,5 +1,6 @@
 import type { ImageColumn, Translator } from '@halogenhq/core';
 import { canShow, isFileDetails, type ShownFile } from '@halogenhq/core/files';
+import { ImageIcon } from 'lucide-react';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
 import { Placeholder } from '@/components/columns/placeholder';
 import { useFileViewer } from '@/components/files/use-file-viewer';
@@ -7,11 +8,31 @@ import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // In pixels.
+const SIZE = 40;
 const OVERLAP = 8;
 const RING = 2;
 
 export function ImageColumnCell({ column, value }: ColumnCellProps<ImageColumn>) {
-    return <ImageValue format={column} value={value} size={40} />;
+    if (!column.defaultUrl && imagesOf(value).length === 0) return <EmptyImage column={column} />;
+    return <ImageValue format={column} value={value} size={SIZE} />;
+}
+
+// Holds the room of an image, so that the rows and the column keep their size.
+function EmptyImage({ column }: { column: ImageColumn }) {
+    const t = useTranslator();
+    const height = column.size ?? SIZE;
+    return (
+        <span
+            style={{ height, width: column.imageWidth ?? height }}
+            className={cn(
+                'inline-flex items-center justify-center bg-muted align-middle text-muted-foreground',
+                column.circular ? 'rounded-full' : 'rounded-sm',
+            )}
+        >
+            <ImageIcon aria-hidden="true" className="size-4" />
+            <span className="sr-only">{t('values.no_image')}</span>
+        </span>
+    );
 }
 
 export type ImageFormat = Pick<

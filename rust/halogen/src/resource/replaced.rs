@@ -1,3 +1,4 @@
+use std::any::TypeId;
 use std::fmt;
 use std::future::Future;
 use std::sync::Arc;
@@ -89,7 +90,12 @@ pub struct ReplacedSave<U>(Arc<SaveFn<U>>);
 
 /// The delete by a `U` that replaces the model's for one action, between the `before_delete` and
 /// `after_delete` hooks and before `RecordDeleted`, as [`ReplacedCreate`] replaces an insert.
-pub struct ReplacedDelete<U>(Arc<DeleteFn<U>>);
+pub struct ReplacedDelete<U> {
+    write: Arc<DeleteFn<U>>,
+    // The write's type, which names it whole when the write holds no value: a function or a closure that captures
+    // nothing.
+    function: Option<TypeId>,
+}
 
 impl<U: Sync + 'static> ReplacedCreate<U> {
     /// The create that `write` makes.
@@ -151,15 +157,23 @@ impl<U: Sync + 'static> ReplacedDelete<U> {
         M: Send + Sync + 'static,
         F: for<'a> DeleteWrite<'a, M, U> + Send + Sync + 'static,
     {
-        Self(Arc::new(move |record, user| {
-            let deleted = record.downcast().map(|record| write(record, user));
-            Box::pin(async move { deleted?.await })
-        }))
+        Self {
+            write: Arc::new(move |record, user| {
+                let deleted = record.downcast().map(|record| write(record, user));
+                Box::pin(async move { deleted?.await })
+            }),
+            function: (size_of::<F>() == 0).then(TypeId::of::<F>),
+        }
     }
 
     /// Deletes `record` for `user`.
     pub fn call<'a>(&self, record: ErasedRecord<'static>, user: &'a U) -> BoxFuture<'a, ()> {
-        (self.0)(record, user)
+        (self.write)(record, user)
+    }
+
+    /// Whether `other` surely deletes as this one does: two function pointers, or two closures over values, never do.
+    pub(crate) fn is_same_as(&self, other: &Self) -> bool {
+        self.function.is_some() && self.function == other.function
     }
 }
 
@@ -181,4 +195,19 @@ macro_rules! clone_replaced {
     };
 }
 
-clone_replaced!(ReplacedCreate, ReplacedSave, ReplacedDelete);
+clone_replaced!(ReplacedCreate, ReplacedSave);
+
+impl<U> Clone for ReplacedDelete<U> {
+    fn clone(&self) -> Self {
+        Self {
+            write: Arc::clone(&self.write),
+            function: self.function,
+        }
+    }
+}
+
+impl<U> fmt::Debug for ReplacedDelete<U> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("ReplacedDelete")
+    }
+}

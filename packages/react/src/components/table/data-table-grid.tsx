@@ -49,7 +49,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { Slot } from '@/hooks/use-slot';
 import { WithSnapshot } from '@/hooks/use-snapshot';
-import { useFoldedActions, usePinnedOffsets, useScrollEdges, useStickyHeader } from '@/hooks/use-table-scrolling';
+import { useTableFit, usePinnedOffsets, useScrollEdges, useStickyHeader } from '@/hooks/use-table-scrolling';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
@@ -72,18 +72,20 @@ const SortableInstructions = lazyExport(() => import('@/components/fields/sortab
 export const SKELETON_ROWS = 5;
 
 // A checkbox is smaller than WCAG's 24px target, so its cell keeps that much space clear around it.
-// A selected row's mark: a bar in the primary at its start, as the current navigation item has.
-const SELECT_CELL =
-    'w-10 min-w-10 group-data-[state=selected]/row:inset-shadow-mark rtl:group-data-[state=selected]/row:inset-shadow-mark-rtl';
+const SELECT_CELL = 'w-10 min-w-10 ps-(--cell-padding)';
 
 // `text-align` moves a cell's text and its inline boxes, and auto margins a block that the cell holds alone, as an icon
 // or a control's placeholder. A cell with a checkbox gets back the end padding that the registry drops for the
 // selection's, so that the box lines up with its heading.
 const ALIGNMENTS: Record<Alignment, string> = {
     start: 'text-start',
-    center: 'text-center [&:has([role=checkbox])]:pe-2 [&_:is(svg,[data-slot=skeleton]):not(:is(span,button)_*)]:mx-auto',
-    end: 'text-end [&:has([role=checkbox])]:pe-2 [&_:is(svg,[data-slot=skeleton]):not(:is(span,button)_*)]:ms-auto',
+    center: 'text-center [&:has([role=checkbox])]:pe-(--cell-padding) [&_:is(svg,[data-slot=skeleton]):not(:is(span,button)_*)]:mx-auto',
+    end: 'text-end [&:has([role=checkbox])]:pe-(--cell-padding) [&_:is(svg,[data-slot=skeleton]):not(:is(span,button)_*)]:ms-auto',
 };
+
+// 24 px between the end of a column and the start of the next, and 16 px in a table that would scroll (`useTableFit`).
+const CELL_PADDING = '[--cell-padding:--spacing(3)] data-tight:[--cell-padding:--spacing(2)]';
+const CELL = 'px-(--cell-padding)';
 
 const VERTICAL_ALIGNMENTS: Record<VerticalAlignment, string> = {
     start: 'align-top',
@@ -102,9 +104,9 @@ const COLUMN_BORDERS = '[&_td:not(:last-child)]:border-e [&_th:not(:last-child)]
 const HEADER =
     'relative z-2 [&_th]:translate-y-(--table-head-offset) [&_th]:bg-card [&_th:not([data-pinned])]:relative [&_th:not([data-pinned])]:z-3';
 
-// The selection's bar, over the header but its checkbox, and above the header's own layers.
+// The selection's bar, over the columns' names but not the checkbox before them, and above the header's own layers.
 const COVER =
-    'absolute start-(--table-head-start) end-0 top-0 z-5 h-(--table-head-height) translate-y-(--table-head-offset)';
+    'absolute start-(--table-head-start) end-0 top-(--table-head-top) z-5 h-(--table-head-height) translate-y-(--table-head-offset)';
 
 const VISIBLE_FROM: Record<ContainerSize, string> = {
     xs: 'hidden @xs:table-cell',
@@ -186,7 +188,7 @@ export function DataTableGrid({
         layout.columnSizing,
         layout.density,
     ]);
-    const folded = useFoldedActions(tableRef, foldKey);
+    const folded = useTableFit(tableRef, foldKey, rows.hasPrimaryAction);
     const startEdge = table.getStartVisibleLeafColumns().at(-1)?.id;
     const endEdge = table.getEndVisibleLeafColumns()[0]?.id;
     const cellLayout = useMemo<CellLayout>(
@@ -273,7 +275,7 @@ export function DataTableGrid({
                     tabIndex={tabIndex}
                     variant="ghost"
                     size="sm"
-                    // The button's padding and border are the cell's padding, which its margin takes back, so its label lines
+                    // The button's margin takes back its padding and border, so its label lines
                     // up with the cells below and the button keeps to its own cell. An end-aligned label ends the button,
                     // its arrows before it, so it lines up with the values' end whether the arrows show or not.
                     className={cn(
@@ -311,7 +313,9 @@ export function DataTableGrid({
                 data-select-head={header.column.id === SELECT ? '' : undefined}
                 {...pinnedProps(header.column)}
                 className={cn(
+                    CELL,
                     'text-muted-foreground',
+                    rowSpan && 'align-bottom',
                     header.column.id === SELECT ? SELECT_CELL : columnClassName(column),
                     column?.wrapHeader && 'whitespace-normal',
                     pinnedClassName(header.column, 'z-4', 'bg-card'),
@@ -323,22 +327,28 @@ export function DataTableGrid({
                         : undefined
                 }
             >
-                <Fixed width={column && fixedWidth(header.column)}>
-                    {content}
-                    {column?.headerTooltip && (
-                        <Suspense failed={null}>
-                            {uncovered((tabIndex) => (
-                                <HeaderTooltip text={column.headerTooltip!} tabIndex={tabIndex} />
-                            ))}
-                        </Suspense>
-                    )}
-                </Fixed>
+                <NameRow spans={rowSpan !== undefined}>
+                    <Fixed width={column && fixedWidth(header.column)}>
+                        {content}
+                        {column?.headerTooltip && (
+                            <Suspense
+                                fallback={<span className="ms-1 inline-block size-3.5 align-middle" />}
+                                failed={null}
+                            >
+                                {uncovered((tabIndex) => (
+                                    <HeaderTooltip text={column.headerTooltip!} tabIndex={tabIndex} />
+                                ))}
+                            </Suspense>
+                        )}
+                    </Fixed>
+                </NameRow>
             </TableHead>
         );
     };
 
     // The heading over each group of columns spans its columns that show side by side, above their own headers, and a
-    // column outside a group heads both rows, so that no empty band runs over the columns that no group holds.
+    // column outside a group heads both rows, so that no empty band runs over the columns that no group holds. Its name
+    // stands in the second, beside the others', which the selection's bar covers.
     const columnGroups = new Map(
         (resource.table.columnGroups ?? []).flatMap((group) => group.columns.map((name) => [name, group] as const)),
     );
@@ -418,7 +428,7 @@ export function DataTableGrid({
                 {bar && (
                     <div
                         ref={cover}
-                        className={cn('flex border-b bg-card px-2 has-[>:empty]:hidden', headless ? 'h-10' : COVER)}
+                        className={cn('flex border-b bg-card px-3 has-[>:empty]:hidden', headless ? 'h-10' : COVER)}
                     >
                         <div ref={bar.ref} className="flex min-w-0 flex-1" />
                     </div>
@@ -426,7 +436,7 @@ export function DataTableGrid({
                 <Table
                     ref={tableRef}
                     aria-busy={loading}
-                    className={cn(ROW_LINES, resource.table.columnBorders && COLUMN_BORDERS)}
+                    className={cn(CELL_PADDING, ROW_LINES, resource.table.columnBorders && COLUMN_BORDERS)}
                 >
                     {/* Named for assistive technology, and where the focus lands when no row is left to take it. */}
                     <caption tabIndex={-1} className="sr-only">
@@ -446,7 +456,8 @@ export function DataTableGrid({
                                             colSpan={span.columns}
                                             scope="colgroup"
                                             className={cn(
-                                                'text-muted-foreground',
+                                                CELL,
+                                                'h-8 text-muted-foreground',
                                                 ALIGNMENTS[span.group.alignment ?? 'center'],
                                                 span.group.wrapHeader && 'whitespace-normal',
                                             )}
@@ -505,10 +516,15 @@ export function DataTableGrid({
     );
 }
 
+// A name that spans the header's two rows stands in the height of the second.
+function NameRow({ spans, children }: { spans: boolean; children: ReactNode }) {
+    return spans ? <div className="min-h-10 content-center">{children}</div> : children;
+}
+
 function PlainGroupRow({ columns, title }: { columns: number; title: ReactNode }) {
     return (
         <TableRow className="hover:bg-transparent">
-            <TableCell colSpan={columns} className="h-10 bg-inset">
+            <TableCell colSpan={columns} className={cn(CELL, 'h-10 bg-inset')}>
                 {title}
             </TableCell>
         </TableRow>
@@ -582,12 +598,13 @@ function cellStyles({ schemaColumns, columnSizing, startEdge, endEdge }: CellLay
         },
         cellClassName: (column: TableColumn) =>
             column.id === ACTIONS
-                ? 'w-px text-end whitespace-nowrap'
+                ? cn(CELL, 'w-px text-end whitespace-nowrap')
                 : column.id === SELECT
                   ? SELECT_CELL
                   : column.id === EXPAND
-                    ? 'w-10 pe-0'
+                    ? 'w-10 ps-(--cell-padding) pe-0'
                     : cn(
+                          CELL,
                           columnClassName(schemaColumns.get(column.id)),
                           verticalAlignment(schemaColumns.get(column.id)),
                       ),
@@ -613,7 +630,7 @@ function rowCells(cells: TableCells, tint: string | undefined, layout: CellLayou
                 className={cn(
                     'group/cell',
                     // The registry's header cell in a body cell's type and room.
-                    headsRow && 'h-auto p-2 font-normal',
+                    headsRow && 'h-auto py-2 font-normal',
                     cellClassName(cell.column),
                     pinnedClassName(cell.column, 'z-1', cn(PINNED_CELL, tint)),
                 )}
@@ -688,8 +705,9 @@ const RecordTableRow = memo(
 type ColumnHeader = Header<ListFeatures, ResourceRecord, unknown>;
 
 // Opaque, over the registry row's translucent hover, so that the pinned cells can take it. A selected row keeps the
-// registry's grey.
-const ROW_STATES = 'hover:bg-(--row-hover) has-aria-expanded:bg-inset has-[[data-loading]]:bg-inset';
+// hover's step, which a striped table's rows never take.
+const ROW_STATES =
+    'hover:bg-(--row-hover) has-aria-expanded:bg-inset has-[[data-loading]]:bg-inset data-[state=selected]:bg-(--row-hover)';
 
 // The card's, or its row's own while the row is in one of `ROW_STATES`, so the whole row shows one state.
 const PINNED_CELL =
@@ -729,7 +747,7 @@ function SkeletonRows({ rows, columns, label }: { rows: number; columns: number;
     return Array.from({ length: rows }, (_, row) => (
         <TableRow key={row} aria-hidden={row > 0 ? true : undefined} className="hover:bg-transparent">
             {Array.from({ length: columns }, (_, column) => (
-                <TableCell key={column}>
+                <TableCell key={column} className={CELL}>
                     <Skeleton className="h-4 w-full max-w-48" />
                     {row === 0 && column === 0 && <span className="sr-only">{label}</span>}
                 </TableCell>

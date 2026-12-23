@@ -21,6 +21,7 @@ export {
     paginationSummary,
     pageTurn,
     extremePages,
+    fitsEveryPageSize,
     leavesPagesOut,
     typedPage,
     shownRecords,

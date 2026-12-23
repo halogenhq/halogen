@@ -83,6 +83,8 @@ export type RowsContextValue = {
     withoutLinks: boolean;
     // `inline` on a card's first line, which its triggers keep to, and `folded` in a table too narrow for their words.
     actions: (row: RowState, place?: 'inline' | 'folded') => ReactNode;
+    // Whether any row shows the action that stands beside the menu.
+    hasPrimaryAction: boolean;
     // The menus that the rows' actions open, and what each shows on a row.
     menus: ActionGroup[];
     menuItems: (row: RowState, group: ActionGroup, trigger: MenuTarget['trigger']) => ReactNode;
@@ -184,7 +186,7 @@ function valueCell(
         cell
     );
     // It repeats from row to row, so it leaves the room to the record's own columns. The padding holds its focus ring.
-    if (related) return <div className="-m-1 p-1 group-data-fluid/cell:max-w-58">{kept}</div>;
+    if (related) return <div className="-m-1 p-1 group-data-fluid/cell:max-w-46">{kept}</div>;
     if (!title) return kept;
     // The title's width keeps to the side of the cell that the column aligns its content to, as its header does, and
     // its text cuts itself with an ellipsis, which a box around its lines can't draw. The padding holds the outline of a
@@ -193,7 +195,7 @@ function valueCell(
     return (
         <div
             className={cn(
-                '-my-1 max-w-50 min-w-full overflow-hidden p-1 @xl:max-w-72 @3xl:max-w-82',
+                '-my-1 max-w-50 min-w-full overflow-hidden p-1 @xl:max-w-72 @3xl:max-w-76',
                 TITLE_ALIGNMENTS[column.alignment ?? 'start'],
             )}
         >
@@ -268,14 +270,12 @@ function isShiftEvent(event: Event | undefined) {
     return event instanceof MouseEvent || event instanceof KeyboardEvent ? event.shiftKey : false;
 }
 
-// The horizontal padding of a cell, which a column's fixed width includes.
-const CELL_PADDING = 24;
-
-// A cell grows to fit its content, so the content of a column of a fixed width is cut at that width.
+// A cell grows to fit its content, so the content of a column of a fixed width, which includes the cell's padding, is cut
+// at that width.
 export function Fixed({ width, children }: { width: number | undefined; children: ReactNode }) {
     if (width === undefined) return children;
     return (
-        <div className="truncate" style={{ maxWidth: width - CELL_PADDING }}>
+        <div className="truncate" style={{ maxWidth: `calc(${width}px - 2 * var(--cell-padding))` }}>
             {children}
         </div>
     );
@@ -419,9 +419,8 @@ function RowLink({ target, panelPath, focusable, children }: RowLinkProps) {
 export function SortIcon({ direction }: { direction: false | 'asc' | 'desc' }) {
     if (direction === 'asc') return <ArrowUpIcon />;
     if (direction === 'desc') return <ArrowDownIcon />;
-    // A column that sorts shows its arrows as the pointer or the focus reaches it, and always on a touch screen.
     return (
-        <ArrowUpDownIcon className="text-muted-foreground opacity-0 group-hover/button:opacity-100 group-focus-visible/button:opacity-100 pointer-coarse:opacity-100" />
+        <ArrowUpDownIcon className="text-muted-foreground opacity-0 group-hover/button:opacity-100 group-focus-visible/button:opacity-100" />
     );
 }
 

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unsafe"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
@@ -292,6 +293,8 @@ type Action struct {
 	// Delete is the built-in Delete's write in place of the model's delete,
 	// nil for the delete.
 	Delete func(ctx context.Context, record any) error
+	// The host's function value behind Delete: two that are equal delete alike.
+	DeleteWrite unsafe.Pointer
 	// Excluded are the columns that the built-in Replicate leaves out of the
 	// copy, ExcludedRelatedValues the fields of the related values that the
 	// copy goes without, and Mutate what changes the values of copied, the
