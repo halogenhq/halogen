@@ -42,7 +42,7 @@ it('publishes the ready posts by the version that the list gave', function () {
     $desk = client(Role::Admin);
     $ready = $desk('list-records', ['resource' => 'posts', 'filters' => ['stage' => ['ready'], 'published' => false], 'per_page' => 1])
         ->assertJsonMissingPath('result.structuredContent.records.0.attributes.fee');
-    $post = Post::query()->findOrFail($ready->json('result.structuredContent.records.0.key'));
+    $post = Post::query()->whereKey($ready->json('result.structuredContent.records.0.key'))->sole();
     $run = ['resource' => 'posts', 'action' => 'publish-selected', 'keys' => [$post->id]];
 
     $desk('run-action', $run)->assertJsonPath('result.structuredContent.error', 'invalid');
@@ -99,6 +99,6 @@ it('reads a writer their own drafts at the portal alone', function () {
     $drafts = client(Role::Author, panel: 'write')('list-records', ['resource' => 'drafts', 'per_page' => 50]);
     $keys = $drafts->json('result.structuredContent.records.*.key');
 
-    expect($keys)->toBeArray()->not->toBeEmpty()
+    expect($keys)->toBeArray()->and($keys === [])->toBeFalse()
         ->and(Post::query()->whereKey($keys)->where('user_id', '!=', $writer->id)->count())->toBe(0);
 });

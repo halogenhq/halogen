@@ -53,8 +53,8 @@ it('writes a bell, and the migration of its table once', function () {
 
 it('publishes the tables of the discussions and the drafts', function () {
     ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class, '--discussions' => true, '--collaboration' => true])
-        ->expectsOutputToContain("The migrations for --discussions published.")
-        ->expectsOutputToContain("The migrations for --collaboration published.")
+        ->expectsOutputToContain('The migrations for --discussions published.')
+        ->expectsOutputToContain('The migrations for --collaboration published.')
         ->assertSuccessful();
 
     expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toContain("->databaseNotifications()\n            ->discussions()\n            ->collaborationDrafts()\n            ->resources([")
