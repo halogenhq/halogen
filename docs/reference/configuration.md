@@ -236,7 +236,7 @@ The `halogentest` package checks each response in your tests without any setup. 
 :::php
 | Feature | Package |
 |---|---|
-| Excel files in [exports](../resources/exporting.md#choosing-the-format) and [imports](../resources/importing.md#reading-excel-workbooks) | `openspout/openspout` |
+| Excel files in [exports](../resources/exporting.md#choosing-the-format) and [imports](../resources/importing.md#reading-excel-workbooks) | `openspout/openspout`, 5.16.1 or later |
 | [Live updates](../panels/realtime.md) | `laravel/reverb` |
 | An application that [stays in memory](../production/performance.md#caching-the-panels-files) | `laravel/octane` |
 | Files in an S3 bucket | `league/flysystem-aws-s3-v3` |

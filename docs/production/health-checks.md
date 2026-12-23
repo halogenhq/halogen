@@ -138,6 +138,7 @@ The command also reports these:
 - The mailer is `log` or `array`, so nobody gets the panel's emails, such as a link to reset a password.
 - The scripts in `public/vendor` belong to another release. Run `php artisan vendor:publish --tag=halogen-assets --force`.
 - The panel keeps its [private files](queues-and-files.md#files) on a public disk.
+- An import can't read [Excel workbooks](../resources/importing.md#reading-excel-workbooks), because OpenSpout is missing or too old. It still reads CSV files.
 - The panel serves [AI apps](../ai-and-api/mcp-server.md) or [OAuth](../ai-and-api/oauth.md), and `APP_URL` has no `https`. Apps connect at that address alone.
 :::
 

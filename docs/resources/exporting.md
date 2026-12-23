@@ -173,11 +173,15 @@ Workbooks need the crate's `xlsx` feature, which is on by default.
 :::
 
 :::php
-Workbooks need the OpenSpout package, which you add to your application:
+Workbooks need OpenSpout 5.16.1 or later, which you add to your application:
 
 ```sh
-composer require openspout/openspout
+composer require openspout/openspout:^5.16.1
 ```
+
+Halogen refuses an older version, because it has a [known security problem](https://github.com/advisories/GHSA-84qc-g7hh-cwgg). The panel then doesn't start until you update the package or take `Xlsx` off the `formats`.
+
+If your application also has a Filament 5 panel, it uses OpenSpout 4. Offer CSV alone until Filament accepts OpenSpout 5.
 :::
 
 ### Writing your own format
