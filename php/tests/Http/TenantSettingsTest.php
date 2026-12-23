@@ -12,7 +12,11 @@ use Halogen\PanelDefinition;
 use Halogen\PanelProvider;
 use Halogen\PanelResources;
 use Halogen\Panels;
+use Halogen\SavedViews\SavedView;
 use Halogen\Schema\Icon;
+use Halogen\Table\SelectColumn;
+use Halogen\Table\SelectFilter;
+use Halogen\Table\Table;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Newsroom\ArticleResource;
@@ -36,6 +40,7 @@ use Illuminate\Support\Facades\Route;
 use Symfony\Component\HttpFoundation\Response;
 
 use function Pest\Laravel\actingAs;
+use function Pest\Laravel\deleteJson;
 use function Pest\Laravel\from;
 use function Pest\Laravel\get;
 use function Pest\Laravel\getJson;
@@ -242,6 +247,13 @@ it('asks a tenant to pay for what a resource says, and for what it reads through
         }
     };
     app()->bind(IssueResource::class, fn () => $paid);
+    app()->bind(ArticleResource::class, fn () => new class extends ArticleResource
+    {
+        public function table(Columns $article): Table
+        {
+            return Table::make([SelectColumn::relationship($article->issue->title)])->filters([SelectFilter::relationship($article->issue->title)]);
+        }
+    });
     tenantPanel(fn (Panel $panel) => $panel->tenantBillingProvider(Paywall::class));
     $anvil = publication('anvil');
     issue($anvil, 'Autumn');
@@ -252,6 +264,22 @@ it('asks a tenant to pay for what a resource says, and for what it reads through
     get('/desk/anvil/issues')->assertRedirect('/desk/anvil/billing');
     getJson('/desk/anvil/articles/fields/issue_id/options?search=')->assertStatus(402);
     getJson('/desk/anvil/articles/filters/issue_id/options?search=')->assertStatus(402);
+    getJson('/desk/anvil/articles/columns/issue_id/options')->assertStatus(402);
+});
+
+it('keeps the views that a user saves to the tenant, those of everyone too', function () {
+    tenantPanel(fn (Panel $panel) => $panel->savedViews());
+    actingAs(editor(publication('forge'), publication('anvil')));
+    postJson('/desk/forge/issues/saved-views', ['name' => 'Spring', 'query' => 'search=Spring', 'isDefault' => true])->assertRedirect();
+    $view = SavedView::query()->sole();
+    $view->update(['shared' => true]);
+    $views = fn (string $tenant): mixed => data_get(wire(propsOf(get("/desk/{$tenant}/issues?page=1"), 'ResourcesIndexProps')), 'savedViews.views.*.name');
+
+    expect($views('forge'))->toBe(['Spring'])->and($views('anvil'))->toBe([]);
+    get('/desk/anvil/issues')->assertOk();
+    patchJson("/desk/anvil/issues/saved-views/{$view->id}", ['name' => 'Taken'])->assertNotFound();
+    deleteJson("/desk/anvil/issues/saved-views/{$view->id}")->assertNotFound();
+    expect(SavedView::query()->sole()->name)->toBe('Spring');
 });
 
 it('searches the open tenant alone, and lists neither there nor in the log what it has not paid for', function (bool $isPaid) {

@@ -79,7 +79,7 @@ final readonly class RequireTenantSubscription
                 }
             }
         }
-        if ($request->route('field') !== null || $request->route('filter') !== null) {
+        if (array_any(['field', 'filter', 'column'], fn (string $name): bool => $request->route($name) !== null)) {
             $chosen = [...$resource->resolveForm()->fields, ...$resource->resolveTable()->filters];
             foreach ($chosen as $item) {
                 $offers = match (true) {
