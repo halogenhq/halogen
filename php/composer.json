@@ -27,6 +27,7 @@
         "laravel/mcp": "^1.4",
         "laravel/pint": "1.33.0",
         "laravel/sanctum": "^4.5",
+        "laravel/socialite": "^5.33",
         "openspout/openspout": "^5.16.1",
         "opis/json-schema": "^2.6.3",
         "orchestra/testbench": "^11.4",
@@ -41,12 +42,14 @@
         "firebase/php-jwt": "<7.3",
         "laravel/mcp": "<1.4",
         "laravel/sanctum": "<4.5",
+        "laravel/socialite": "<5.33",
         "openspout/openspout": "<5.16.1"
     },
     "suggest": {
         "ext-curl": "Reads the documents of AI clients and the keys of an identityProvider().",
         "firebase/php-jwt": "Verifies what an identityProvider() signs (^7.3).",
         "giggsey/libphonenumber-for-php-lite": "Reads the phone numbers of a PhoneInput (^9.0.40).",
+        "laravel/socialite": "Logs a panel's users in with GitHub, Google and other accounts, by socialLogin() (^5.33).",
         "openspout/openspout": "Writes and reads the Excel workbooks of exports and imports (^5.16.1).",
         "laravel/mcp": "Serves the panel to AI clients with mcp() (^1.4).",
         "laravel/sanctum": "Holds the tokens of a panel with accessTokens() (^4.5).",

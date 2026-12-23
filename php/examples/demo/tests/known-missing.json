@@ -1,8 +1,6 @@
 {
     "description": "The HTTP cases that The Forge in PHP doesn't pass yet, each with the task of roadmap/phases/p78-php.md that gives what it asks for. A case that passes fails the suite until it leaves this list.",
     "missing": [
-        { "case": "accounts/impersonation", "phase": "T78.37" },
-        { "case": "accounts/impersonation-throttle-by-network", "phase": "T78.37" },
         { "case": "actions/every-match-of-a-hidden-filter", "phase": "T78.30" },
         { "case": "activity-log/event-in-the-readers-language", "phase": "T78.30" },
         { "case": "api/record-without-a-view-page", "phase": "T78.39" },
@@ -69,7 +67,7 @@
         { "case": "pages/sidebar-order", "phase": "T78.51" },
         { "case": "relation-managers/has-many-through", "phase": "T78.30" },
         { "case": "relation-managers/owner-scope", "phase": "T78.30" },
-        { "case": "resources/access", "phase": "T78.37" },
+        { "case": "resources/access", "phase": "T78.45" },
         { "case": "resources/peek", "phase": "T78.42" },
         { "case": "resources/posts-as-admin", "phase": "T78.30" },
         { "case": "resources/posts-as-author", "phase": "T78.30" },
@@ -83,7 +81,6 @@
         { "case": "screens/title-length", "phase": "T78.51" },
         { "case": "security/csp-reports", "phase": "T78.26" },
         { "case": "security/endpoint-throttle-by-network", "phase": "T78.27" },
-        { "case": "security/oauth-consent-while-impersonating", "phase": "T78.37" },
         { "case": "security/oversized-body", "phase": "T78.26" },
         { "case": "tenancy/portal-drafts", "phase": "T78.39" },
         { "case": "tenancy/registration-page-shell", "phase": "T78.39" },

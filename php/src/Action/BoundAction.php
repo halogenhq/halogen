@@ -51,7 +51,7 @@ final readonly class BoundAction
 
     public function label(): string
     {
-        return $this->definition->label ?? ($this->definition instanceof BuiltinAction
+        return $this->definition->label ?? ($this->definition instanceof BuiltinAction && ! $this->definition instanceof ImpersonateAction
             ? Catalog::current()->message(($this->definition instanceof TransferAction ? 'table.' : 'actions.').str_replace('-', '_', $this->name))
             : Words::text((new Name($this->name))->label()));
     }

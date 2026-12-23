@@ -43,7 +43,7 @@ use LogicException;
 final class PanelResources
 {
     // The panel's own pages.
-    private const array RESERVED = ['access-tokens', 'ai-clients', 'api', 'broadcasting', 'confirm-password', 'database-notifications', 'forgot-password', 'global-search', 'lang', 'login', 'logout', 'mcp', 'multi-factor-authentication', 'oauth', 'password', 'queued-runs', 'register', 'reset-password', 'uploads', 'user-menu', 'verify-email'];
+    private const array RESERVED = ['access-tokens', 'ai-clients', 'api', 'auth', 'broadcasting', 'confirm-password', 'database-notifications', 'email-change', 'forgot-password', 'global-search', 'impersonation', 'lang', 'login', 'logout', 'mcp', 'multi-factor-authentication', 'oauth', 'password', 'queued-runs', 'register', 'reset-password', 'uploads', 'user-menu', 'verify-email'];
 
     /** @var array<class-string, \Halogen\Resource<Model>> */
     private readonly array $resources;
@@ -64,7 +64,7 @@ final class PanelResources
         $this->resources = self::build($panel, $container);
         if (config()->boolean('app.debug')) {
             $modules = new AssetModules($panel);
-            $declarations->check([...$this->resources, ...AccountResource::of($panel, $container)], $panel->tenant, [...AccountProblems::of($panel), ...ProgramProblems::of($panel, $this->resources, $this->managers, $container->make(ResourceActions::class)), ...PaletteProblems::of($panel, $container), ...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...CollaborationProblems::of($panel, $this->resources), ...$modules->problems(), ...$panel->look->fileProblems(), ...(new PanelStylesheets($panel))->problems(), ...RenderHooks::problems($panel, $modules), ...$transfers->declared($panel, $this->resources), ...$activity->declared($panel, $this->resources)], $modules, $panel->filesDisk, $panel->notifications->isStored, $panel->look->colors()->registered());
+            $declarations->check([...$this->resources, ...AccountResource::of($panel, $container)], $panel->tenant, [...AccountProblems::of($panel), ...ProgramProblems::of($panel, $this->resources, $this->managers, $container->make(ResourceActions::class)), ...PaletteProblems::of($panel, $container), ...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...CollaborationProblems::of($panel, $this->resources), ...$modules->problems(), ...$panel->look->fileProblems(), ...(new PanelStylesheets($panel))->problems(), ...RenderHooks::problems($panel, $modules), ...$transfers->declared($panel, $this->resources), ...$activity->declared($panel, $this->resources)], $modules, $panel->filesDisk, $panel->notifications->isStored, $panel->look->colors()->registered(), $panel->accounts->impersonates ? $panel->userModel() : null);
         }
     }
 
