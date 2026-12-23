@@ -40,6 +40,9 @@ final class Board
 
     private bool $isNullable = false;
 
+    /** @internal Whether a case of the enum has no column. */
+    public private(set) bool $leavesOut = false;
+
     private ?Closure $canMove = null;
 
     /**
@@ -106,6 +109,7 @@ final class Board
         foreach ($cases as $case) {
             $labels[$case->value] = $this->labels[$case->value] ?? (string) $case->value;
         }
+        $this->leavesOut = array_diff_key($this->labels, $labels) !== [];
         $this->labels = $labels;
 
         return $this;

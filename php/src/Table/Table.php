@@ -1127,6 +1127,7 @@ final class Table
             'board() loads more of each column on its own, and calendar() every record of its days. Drop them, or the pages by cursor.' => ($this->board !== null || $this->calendar !== null) && $this->pagination->isByCursor(),
             'reorderable() needs defaultSort() by its column alone.' => $this->position !== null && array_map(fn (Sort $level): ?string => $level->column?->name(), $this->defaultSort) !== [$this->position->name()],
             'reorderable() needs every record on one page: call withoutPagination().' => $this->position !== null && $this->pagination !== Pagination::None,
+            'reorderable() orders the whole list, and only() keeps some of it off the board. Drop only().' => $this->position !== null && ($this->board->leavesOut ?? false),
             'reorderable() orders the whole list, and a group has an order of its own. Drop the groups.' => $this->position !== null && $this->groups !== [],
             'infiniteScroll() loads its first records with the page. Drop lazyLoaded().' => $this->pagination === Pagination::Scroll && $this->isLazyLoaded,
             'countLimit() needs numbered pages, and one record at least.' => $this->countLimit !== null && ($this->countLimit < 1 || $this->pagination !== Pagination::Numbered),
