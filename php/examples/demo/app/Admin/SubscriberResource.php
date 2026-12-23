@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\Actions\EmailSelectedSubscribers;
+use App\Admin\Actions\RemindPendingReaders;
+use App\Admin\Actions\UnsubscribeSelected;
 use App\Admin\Widgets\AudienceGrowth;
 use App\Admin\Widgets\SubscribersByStatus;
 use App\Enums\SubscriberStatus;
 use App\Models\Subscriber;
 use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\ExportBulkAction;
+use Halogen\Action\ImportAction;
 use Halogen\Action\Page;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
@@ -127,7 +131,12 @@ final class SubscriberResource extends Resource
         ])->filters([
             SelectFilter::enum($subscriber->status)->default(SubscriberStatus::Subscribed)->alwaysVisible(),
             TernaryFilter::nullable($subscriber->confirmed_at)->label(__('Confirmed'))->default(true),
-        ])->toolbarActions([ExportBulkAction::make(), DeleteBulkAction::make()]);
+        ])->toolbarActions([ExportBulkAction::make(), UnsubscribeSelected::class, EmailSelectedSubscribers::class, DeleteBulkAction::make()]);
+    }
+
+    public function indexHeaderActions(): array
+    {
+        return [RemindPendingReaders::class, ImportAction::make()];
     }
 
     /** The newsletter's mailing service takes a workbook. A sponsor's report shows who reads the edition, and not how to write to them. */

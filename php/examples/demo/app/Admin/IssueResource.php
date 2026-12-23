@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\Actions\SendIssue;
 use App\Enums\IssueStatus;
 use App\Models\Issue;
 use App\Models\Meetup;
 use App\Models\Post;
+use Halogen\Action\EditAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -114,6 +116,11 @@ final class IssueResource extends Resource
                 ]),
             ])->skippableOn(Operation::Edit),
         ]);
+    }
+
+    public function viewHeaderActions(Columns $issue): array
+    {
+        return [SendIssue::class, EditAction::make()];
     }
 
     public function table(Columns $issue): Table
