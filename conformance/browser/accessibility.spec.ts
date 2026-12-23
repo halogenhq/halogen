@@ -374,6 +374,10 @@ function faintIndicators(page: Page, focus = false) {
                  */
                 const ringOf = (node: Element) => {
                     const style = getComputedStyle(node);
+                    // A link stretched over its card rings the card, by its `::after`.
+                    const stretched = getComputedStyle(node, '::after');
+                    if (stretched.content !== 'none' && stretched.boxShadow !== 'none')
+                        return /(?:rgba?|okl(?:ab|ch))\([^)]+\)(?= 0px 0px 0px [1-9])/.exec(stretched.boxShadow)?.[0];
                     // A transparent outline is for forced colours, beside the ring that shows without them.
                     if (
                         style.outlineStyle !== 'none' &&
@@ -397,7 +401,7 @@ function faintIndicators(page: Page, focus = false) {
                 // row's cells ring the row, since its pinned cells would paint over a ring of its own.
                 let ringed: Element | null = element instanceof HTMLTableRowElement ? element.cells[0] : element;
                 let ring: string | undefined;
-                for (let depth = 0; ringed && depth < 4 && !ring; depth++) {
+                for (let depth = 0; ringed && depth < 6 && !ring; depth++) {
                     ring = ringOf(ringed);
                     if (!ring) ringed = ringed.parentElement;
                 }

@@ -165,7 +165,10 @@ test("the dashboard's widgets and filters", async ({ page, browser }) => {
     // The posts' weekly chart counts what the list shows, so the "My posts" toggle, applied from the filters' modal,
     // reloads it with the records.
     await page.goto('/admin/forge/posts');
-    await drawing(page.getByRole('region', { name: 'Published per week' })).waitFor();
+    const perWeek = page.getByRole('region', { name: 'Published per week' });
+    // Under the list, where it loads as it scrolls into view.
+    await perWeek.scrollIntoViewIfNeeded();
+    await drawing(perWeek).waitFor();
     const reload = page.waitForRequest(
         (request) => request.headers()['x-inertia-partial-data']?.includes('widget:posts-per-week') ?? false,
     );
