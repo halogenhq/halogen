@@ -826,7 +826,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A bar's maximum** stays on the server where the user doesn't see the column that holds it.
 - **`disabledWhen()`** locks the resource's own form over the saved record, as in Rust and Go. An update writes no field, and `formLocked()` is what gives a reason and refuses every write.
 - **The first paint:** `Http\FirstPaint` draws the sidebar, or the login as a plain form, until the bundle runs, with the markup and the rules of the other languages' root views. A refused plain login keeps the address and "Remember me" for the next page alone, never the password. The specs `first-paint` and `login-first-paint` of the browser suite run with T78.43.
-- **`timebox()`** takes milliseconds, 500 unless set, for the login's password step, a passkey, a social login and a password reset.
+- **`timebox()`** takes milliseconds, 500 unless set, for the login's password step, a passkey, a social login and a password reset. A plugin may set it where the panel doesn't. `plugins/build-a-plugin` lists it with `formDefaults()` once T78.47 writes the page.
 - **An import or an export on the toolbar** sends `resourceAction`, so that the list doesn't wait for a selection.
 - **Left in this task:** a value kept in another table, which takes a field's load, save, check, version, import, copy, search, options and uploads, a host's own field that uploads among them. Its case `samples/related-value` needs the MCP server (T78.49). Tags and Media (T78.45) need it. Four sections of the docs wait for it.
 
