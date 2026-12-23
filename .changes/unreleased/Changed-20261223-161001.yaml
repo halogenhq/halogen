@@ -1,0 +1,3 @@
+kind: Changed
+body: A table's columns stand at least 24 px apart, its totals take one row, a selected row has no dark bar, and the selection bar covers the columns' names alone.
+time: 2026-12-23T16:10:01.000000+07:00

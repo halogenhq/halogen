@@ -184,7 +184,7 @@ function valueCell(
         cell
     );
     // It repeats from row to row, so it leaves the room to the record's own columns. The padding holds its focus ring.
-    if (related) return <div className="-m-1 p-1 group-data-fluid/cell:max-w-58">{kept}</div>;
+    if (related) return <div className="-m-1 p-1 group-data-fluid/cell:max-w-46">{kept}</div>;
     if (!title) return kept;
     // The title's width keeps to the side of the cell that the column aligns its content to, as its header does, and
     // its text cuts itself with an ellipsis, which a box around its lines can't draw. The padding holds the outline of a
@@ -193,7 +193,7 @@ function valueCell(
     return (
         <div
             className={cn(
-                '-my-1 max-w-50 min-w-full overflow-hidden p-1 @xl:max-w-72 @3xl:max-w-82',
+                '-my-1 max-w-50 min-w-full overflow-hidden p-1 @xl:max-w-72 @3xl:max-w-76',
                 TITLE_ALIGNMENTS[column.alignment ?? 'start'],
             )}
         >
@@ -419,9 +419,8 @@ function RowLink({ target, panelPath, focusable, children }: RowLinkProps) {
 export function SortIcon({ direction }: { direction: false | 'asc' | 'desc' }) {
     if (direction === 'asc') return <ArrowUpIcon />;
     if (direction === 'desc') return <ArrowDownIcon />;
-    // A column that sorts shows its arrows as the pointer or the focus reaches it, and always on a touch screen.
     return (
-        <ArrowUpDownIcon className="text-muted-foreground opacity-0 group-hover/button:opacity-100 group-focus-visible/button:opacity-100 pointer-coarse:opacity-100" />
+        <ArrowUpDownIcon className="text-muted-foreground opacity-0 group-hover/button:opacity-100 group-focus-visible/button:opacity-100" />
     );
 }
 

@@ -156,7 +156,7 @@ describe('the table’s chrome', () => {
         const [row] = within(renderTable()).getAllByRole('row').slice(1);
         const title = within(row).getByRole('rowheader', { name: 'Rust in production' });
         expect(title.getAttribute('scope')).toBe('row');
-        expect(title.className.split(' ')).toEqual(expect.arrayContaining(['h-auto', 'p-2', 'font-normal']));
+        expect(title.className.split(' ')).toEqual(expect.arrayContaining(['h-auto', 'px-3', 'py-2', 'font-normal']));
         expect(within(row).getByRole('checkbox', { name: 'Select Rust in production' })).toBeTruthy();
         expect(within(row).getByRole('button', { name: 'Open actions for Rust in production' })).toBeTruthy();
     });
@@ -164,12 +164,11 @@ describe('the table’s chrome', () => {
     it('shows a row’s state across all of its cells, the pinned ones taking the row’s own surface', () => {
         const [row] = within(renderTable()).getAllByRole('row').slice(1);
         fireEvent.click(within(row).getByRole('checkbox'));
-        // The row's surface is opaque in every state, the registry's grey selection and an opaque hover rather than its
-        // translucent one, so the pinned cells, which must cover what scrolls under them, can show it too.
-        expect(row.classList).toContain('data-[state=selected]:bg-muted');
+        // The row's surface is opaque in every state, the hover's step in place of the registry's translucent one, so the
+        // pinned cells, which must cover what scrolls under them, can show it too.
+        expect(row.classList).toContain('data-[state=selected]:bg-(--row-hover)');
         expect(row.classList).toContain('hover:bg-(--row-hover)');
         expect(row.classList).not.toContain('hover:bg-muted/50');
-        expect(row.querySelector('td')?.classList).toContain('group-data-[state=selected]/row:inset-shadow-mark');
         const pinned = [...row.querySelectorAll<HTMLElement>('[data-pinned]')];
         expect(pinned.map((cell) => cell.dataset.pinned)).toEqual(['start', 'start', 'end']);
         for (const cell of pinned) {
@@ -2220,7 +2219,8 @@ describe('the list’s quiet chrome', () => {
         const [, title, status] = within(table).getAllByRole('columnheader');
         const arrows = (header: HTMLElement) => classes(header.querySelector('svg'));
         expect(arrows(title)).toEqual(expect.arrayContaining(['opacity-0', 'group-hover/button:opacity-100']));
-        expect(arrows(title)).toContain('pointer-coarse:opacity-100');
+        expect(title.getAttribute('aria-sort')).toBe('none');
+        expect(status.getAttribute('aria-sort')).toBe('ascending');
         expect(arrows(status)).not.toContain('opacity-0');
         expect(classes(within(status).getByRole('button'))).toContain('text-foreground');
         expect(classes(within(title).getByRole('button'))).not.toContain('text-foreground');
@@ -2273,6 +2273,18 @@ describe('the list’s quiet chrome', () => {
             expect(classes(control)).toEqual(expect.arrayContaining(['bg-card', 'dark:bg-transparent']));
             expect(classes(control)).not.toContain('dark:bg-input/30');
         }
+    });
+
+    it('offers no page size where the smallest already shows the whole list', () => {
+        const pages = { paginationPageOptions: [10, 25] } as Partial<Resource['table']>;
+        const picker = () => screen.queryByRole('combobox', { name: t('table.pagination.per_page') });
+        renderTable(undefined, pages);
+        expect(picker()).toBeNull();
+        cleanup();
+        renderTable(undefined, pages, {
+            records: { ...records, total: 30, last_page: 3 },
+        } as unknown as Partial<ComponentProps<typeof DataTable>>);
+        expect(picker()).toBeTruthy();
     });
 
     it("cuts a search's placeholder with an ellipsis where its field is narrower", () => {

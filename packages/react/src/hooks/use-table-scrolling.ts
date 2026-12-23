@@ -86,8 +86,8 @@ export function useFoldedActions(table: TableRef, key: string) {
 
 // A sticky header sticks within its nearest scrolling box, which the box is, so the header moves down by as much as the
 // table's top has gone under the page's top bar, and no further than the table's last row: its cells read the offset from
-// `--table-head-offset`. The selection's bar, which `cover` holds, lies over the header from the end of its checkbox's
-// cell, and reads the header's height too.
+// `--table-head-offset`. The selection's bar, which `cover` holds, lies over the header's last row, the columns' names,
+// from the end of its checkbox's cell.
 export function useStickyHeader(
     table: TableRef,
     head: RefObject<HTMLTableSectionElement | null>,
@@ -105,13 +105,15 @@ export function useStickyHeader(
             const bounds = box.getBoundingClientRect();
             const height = header.offsetHeight;
             const offset = Math.max(0, Math.min(top - bounds.top, bounds.height - height));
+            const names = header.rows[header.rows.length - 1]?.offsetHeight ?? height;
             const checkbox = header.querySelector('[data-select-head]')?.getBoundingClientRect();
             const isRtl = getComputedStyle(box).direction === 'rtl';
             const start = !checkbox ? 0 : isRtl ? bounds.right - checkbox.left : checkbox.right - bounds.left;
             header.style.setProperty('--table-head-offset', `${offset}px`);
             if (!cover.current) return;
             cover.current.style.setProperty('--table-head-offset', `${offset}px`);
-            cover.current.style.setProperty('--table-head-height', `${height}px`);
+            cover.current.style.setProperty('--table-head-top', `${height - names}px`);
+            cover.current.style.setProperty('--table-head-height', `${names}px`);
             cover.current.style.setProperty('--table-head-start', `${start}px`);
         };
         const schedule = () => {
