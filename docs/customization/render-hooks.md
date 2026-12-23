@@ -189,7 +189,7 @@ Guests also receive `headEnd` and `bodyEnd`. Every other place is only for users
 |---|---|
 | `listRecordsTabsStart`, `listRecordsTabsEnd` | At both ends of the tabs |
 | `listRecordsTableBefore`, `listRecordsTableAfter` | Around the table of a list |
-| `tableToolbarStart`, `tableToolbarEnd` | Before the search field, and after the filter button |
+| `tableToolbarStart`, `tableToolbarEnd` | Before the search field, and at the end of the toolbar |
 | `tableRecordActionsBefore`, `tableRecordActionsAfter` | Beside the buttons of each row |
 | `tableEmptyStateEnd` | Under the message of an empty table |
 | `relationManagerBefore`, `relationManagerAfter` | Around the relation managers of a record |

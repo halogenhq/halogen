@@ -177,7 +177,9 @@ function Day({ column, value, labelled }: { column: PlainColumn; value: string; 
             render={<span className="cursor-default" />}
         >
             <time suppressHydrationWarning dateTime={day.machine}>
-                {day.text}
+                {/* A finger opens no tooltip, so a screen reader reads the whole date. */}
+                <span aria-hidden="true">{day.text}</span>
+                <span className="sr-only">{day.full}</span>
             </time>
         </Tip>
     );

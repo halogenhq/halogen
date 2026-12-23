@@ -946,6 +946,7 @@
     "table.board.handle": "Di chuyển :label",
     "table.board.move_to": "Chuyển sang",
     "table.board.select": "Chọn",
+    "table.board.left_list": "Đã chuyển :label sang :column. Danh sách không hiện mục này vì nội dung tìm kiếm, tab hoặc bộ lọc đang chọn.",
     "table.board.instructions": "Nhấn Space hoặc Enter để nhấc lên, phím trái và phải để đổi cột, phím lên và xuống để đổi vị trí, và Space hoặc Enter để thả xuống. Escape đưa thẻ về chỗ cũ.",
     "table.board.instructions_unordered": "Nhấn Space hoặc Enter để nhấc lên, phím trái và phải để đổi cột, và Space hoặc Enter để thả xuống. Escape đưa thẻ về chỗ cũ.",
     "table.board.grab": "Đã nhấc :label, cột :column, vị trí :position trên :total.",

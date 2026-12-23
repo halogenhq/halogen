@@ -4,7 +4,16 @@ import { describe, expect, it, vi } from 'vitest';
 import { wordsOf } from '../test/words';
 import type { Board, Filter, FilterValue } from './contract.gen';
 import { EMPTY_OPTION } from './filters';
-import { board, boardLanes, boardMessage, filteredLanes, movedOrder, withMovedCard, type BoardMove } from './board';
+import {
+    board,
+    boardLanes,
+    boardMessage,
+    filteredLanes,
+    leavesList,
+    movedOrder,
+    withMovedCard,
+    type BoardMove,
+} from './board';
 
 const lists = { draft: ['a', 'b'], ready: ['c'] };
 
@@ -123,6 +132,26 @@ describe('withMovedCard', () => {
             { id: 1, stage: 'ready' },
         ]);
         expect(moved.boardColumns.map(({ total }) => total)).toEqual([1, 2]);
+    });
+});
+
+describe('leavesList', () => {
+    it('says that a moved card is gone only where the page holds its whole column', () => {
+        const move = { key: '1', from: 'draft', to: 'ready', index: 0, value: {} };
+        const leaves = (keys: number[], total: number) =>
+            leavesList(
+                {
+                    records: { data: keys.map((id) => ({ id, stage: 'ready' })) },
+                    boardColumns: [{ value: 'ready', total }],
+                },
+                stages,
+                'id',
+                move,
+            );
+        expect(leaves([], 0)).toBe(true);
+        expect(leaves([3], 1)).toBe(true);
+        expect(leaves([1, 3], 2)).toBe(false);
+        expect(leaves([3], 9)).toBe(false);
     });
 });
 

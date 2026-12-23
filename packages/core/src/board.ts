@@ -3,6 +3,7 @@
 
 import {
     createChange,
+    createFocusRecovery,
     createTransfer,
     definePrimitive,
     elements,
@@ -13,7 +14,7 @@ import {
 } from '@ui-sdk/core';
 import type { Board, BoardColumn, BoardColumnRecords, Filter, FilterValue, ResourceRecord } from './contract.gen';
 import { EMPTY_OPTION } from './filters';
-import { stopDragRelease } from './drag-release';
+import { guardDrag } from './drag-guard';
 import type { MessageKey, Translator } from './i18n';
 
 // A card's move: the keys of the columns it left and entered, and its place in the last.
@@ -32,7 +33,15 @@ export type BoardOptions = {
 // `unloaded` is how many of the column's records the board doesn't hold, which its messages count.
 type ColumnProps = { value: string; label?: string; unloaded?: number };
 // A `fixed` card keeps to its column, where it may still change its place.
-type ItemProps = { value: string; label?: string; disabled?: boolean; fixed?: boolean };
+// `column` and `index` say where a card stood once it leaves with the focus.
+type ItemProps = {
+    value: string;
+    label?: string;
+    disabled?: boolean;
+    fixed?: boolean;
+    column?: string;
+    index?: number;
+};
 
 type BoardState = { value: TransferLists; moving: TransferDraft | null };
 
@@ -54,7 +63,18 @@ export const board = definePrimitive({
             elements<ItemProps>(context, 'item').find(({ props }) => props.value === key)?.props;
         const column = (key: string) =>
             elements<ColumnProps>(context, 'column').find(({ props }) => props.value === key)?.props;
+        const items = () => elements<ItemProps>(context, 'item');
         return {
+            // A card that leaves the board hands the focus to the one that takes its place, or to the last of its column.
+            // One that only moves keeps it.
+            recovery: createFocusRecovery<ItemProps>({
+                fallback: ({ key, props }) => {
+                    if (items().some((item) => item.props.value === key)) return;
+                    const left = items().filter((item) => item.props.column === props.column);
+                    const next = left.find((item) => (item.props.index ?? 0) >= (props.index ?? 0)) ?? left.at(-1);
+                    return next?.el.querySelector<HTMLElement>('button, a[href]');
+                },
+            }),
             // A key for a place that the board wouldn't keep.
             isIdle: (key: string) =>
                 !context.options().ordered && context.store.get().moving !== null && PLACES.has(key),
@@ -94,7 +114,14 @@ export const board = definePrimitive({
             bind: (el, { api, key }) => api.transfer.bindList(el, key),
         }),
         item: slot<ItemProps>({
-            props: { value: 'string', label: 'string', disabled: 'boolean', fixed: 'boolean' },
+            props: {
+                value: 'string',
+                label: 'string',
+                disabled: 'boolean',
+                fixed: 'boolean',
+                column: 'string',
+                index: 'number',
+            },
             keys: { none: "The card's handle takes the keys that move it." },
             attrs: (state, { api, key }) => ({
                 'data-dragging': api.transfer.dragging(state, key) ? '' : undefined,
@@ -104,13 +131,16 @@ export const board = definePrimitive({
                 pointerdown: (event, { api, key, store }) => {
                     const press = event as PointerEvent;
                     if (press.pointerType !== 'mouse' || (press.target as Element).closest(CONTROLS)) return;
-                    stopDragRelease(press, store, isDragging);
+                    guardDrag(press, store, isDragging);
                     api.transfer.pointerdown(press, key);
                 },
                 // A link in the card would drag its address in place of the card.
                 dragstart: (event) => event.preventDefault(),
             },
-            bind: (el, { api, key }) => api.transfer.bindItem(el, key),
+            bind: (el, part) => {
+                const cleanups = [part.api.transfer.bindItem(el, part.key), part.api.recovery.bind(el, part)];
+                return () => cleanups.forEach((cleanup) => cleanup());
+            },
         }),
         handle: slot<{ value: string }>({
             role: 'button',
@@ -129,7 +159,7 @@ export const board = definePrimitive({
                     event.stopPropagation();
                 },
                 pointerdown: (event, { api, key, store }) => {
-                    stopDragRelease(event as PointerEvent, store, isDragging);
+                    guardDrag(event as PointerEvent, store, isDragging);
                     api.transfer.pointerdown(event as PointerEvent, key);
                 },
             },
@@ -222,6 +252,14 @@ export function withMovedCard<P extends ListProps>(props: P, board: Board, keyNa
             total: column.total + count(column.value ?? ''),
         })),
     };
+}
+
+// Whether the list, as the server sent it after `move`, leaves the card out. A column with more records than the page
+// holds may have it further down, so that says no.
+export function leavesList({ records, boardColumns }: ListProps, board: Board, keyName: string, move: BoardMove) {
+    const column = boardColumns?.find(({ value }) => (value ?? '') === move.to);
+    const cards = records.data.filter((record) => laneOf(board, record) === move.to);
+    return !!column && cards.length >= column.total && !cards.some((record) => String(record[keyName]) === move.key);
 }
 
 // Every record's key once `move` changed places in its column: beside the card that it dropped next to.

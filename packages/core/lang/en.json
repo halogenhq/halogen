@@ -969,6 +969,7 @@
     "table.board.handle": "Move :label",
     "table.board.move_to": "Move to",
     "table.board.select": "Select",
+    "table.board.left_list": ":label moved to :column. The list leaves it out because of its search, tab or filters.",
     "table.board.instructions": "Press Space or Enter to pick it up, Left and Right to change its column, Up and Down to change its place, and Space or Enter to drop it. Escape puts it back.",
     "table.board.instructions_unordered": "Press Space or Enter to pick it up, Left and Right to change its column, and Space or Enter to drop it. Escape puts it back.",
     "table.board.grab": "Picked up :label, :column, position :position of :total.",

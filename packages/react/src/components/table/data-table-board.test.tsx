@@ -87,7 +87,7 @@ describe('DataTableBoard', () => {
         expect((await screen.findByText('Author', { selector: 'dt' })).className).toBe('sr-only');
         expect(screen.getByText('Published', { selector: 'dt' }).className).toBe('sr-only');
         expect(screen.getByText('Reads', { selector: 'dt' }).className).not.toContain('sr-only');
-        expect(screen.getByText('Dec 13, 2020', { selector: 'time' })).toBeTruthy();
+        expect(screen.getAllByText('Dec 13, 2020')).toHaveLength(2);
     });
 
     it('labels two facts of a kind', async () => {
@@ -113,6 +113,31 @@ describe('DataTableBoard', () => {
                 expect.objectContaining({ value: 'ready' }),
                 expect.objectContaining({ optimistic: expect.any(Function) }),
             ),
+        );
+    });
+
+    it('says so in the toast of its save when a moved card leaves the list', async () => {
+        const answered = vi.fn();
+        vi.spyOn(router, 'patch').mockImplementation((_url, _data, options) => {
+            const boardColumns = [{ value: 'ready', label: 'Ready', total: 0 }];
+            const flash = { toasts: [{ status: 'success', title: 'Post saved', body: 'Rust in production' }] };
+            options?.onBeforeUpdate?.({ props: { records: { data: [] }, boardColumns }, flash } as never);
+            answered(flash);
+        });
+        renderBoard([]);
+        fireEvent.click(await screen.findByRole('button', { name: 'Open actions for Rust in production' }));
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Move to' }));
+        fireEvent.click(await screen.findByRole('menuitemradio', { name: 'Ready' }));
+        await waitFor(() =>
+            expect(answered).toHaveBeenCalledWith({
+                toasts: [
+                    {
+                        status: 'success',
+                        title: 'Post saved',
+                        body: 'Rust in production moved to Ready. The list leaves it out because of its search, tab or filters.',
+                    },
+                ],
+            }),
         );
     });
 

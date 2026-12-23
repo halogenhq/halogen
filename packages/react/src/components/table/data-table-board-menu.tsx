@@ -26,7 +26,14 @@ type Target = { key: string; trigger: RefObject<HTMLButtonElement | null> };
 export type CardMenuController = MenuController<Target>;
 export const createCardMenu = (): CardMenuController => createMenuController<Target>();
 
-export function CardMenuTrigger({ state, controller }: { state: RowState; controller: CardMenuController }) {
+type TriggerProps = {
+    state: RowState;
+    controller: CardMenuController;
+    // Whether the menu would hold Select alone, which only a finger is offered, until a card is selected.
+    selectsOnly: boolean;
+};
+
+export function CardMenuTrigger({ state, controller, selectsOnly }: TriggerProps) {
     const t = useTranslator();
     const trigger = useRef<HTMLButtonElement>(null);
     return (
@@ -40,7 +47,10 @@ export function CardMenuTrigger({ state, controller }: { state: RowState; contro
                     size="xs"
                     iconOnly
                     aria-label={t('table.actions.open_for', { title: state.title })}
-                    className="relative hit-area text-muted-foreground group-hover/card:text-foreground focus-visible:text-foreground aria-expanded:text-foreground"
+                    className={cn(
+                        'relative hit-area text-muted-foreground group-hover/card:text-foreground focus-visible:text-foreground aria-expanded:text-foreground',
+                        selectsOnly && 'group-data-selecting/board:invisible pointer-fine:hidden',
+                    )}
                 />
             }
         >
@@ -51,6 +61,8 @@ export function CardMenuTrigger({ state, controller }: { state: RowState; contro
 
 type Props = {
     controller: CardMenuController;
+    // A phone's window shows it as a bottom sheet, where the columns take the menu's place.
+    sheet: boolean;
     cards: Map<string, RowState>;
     // Every action of a record.
     actions: ActionGroup;
@@ -63,12 +75,15 @@ type Props = {
 
 // One menu for the board, which each card's trigger opens on its own record: its actions, and what a drag does for a
 // user who can't drag.
-export function CardMenu({ controller, cards, actions, lanes, laneOf, canMove, onMove }: Props) {
+export function CardMenu({ controller, sheet, cards, actions, lanes, laneOf, canMove, onMove }: Props) {
     const rows = use(RowsContext)!;
     const t = useTranslator();
     return (
-        <DropdownMenu controller={controller}>
-            <DropdownMenuContent align="end" className="w-max! text-start">
+        <DropdownMenu controller={controller} presentation={sheet ? 'sheet' : 'popover'}>
+            <DropdownMenuContent
+                align="end"
+                className="responsive-dialog data-[presentation=popover]:w-max! text-start"
+            >
                 {({ payload }) => {
                     const { key, trigger } = (payload ?? {}) as Partial<Target>;
                     const state = key === undefined ? undefined : cards.get(key);
@@ -88,8 +103,10 @@ export function CardMenu({ controller, cards, actions, lanes, laneOf, canMove, o
                             )}
                             {canMove(state) && (
                                 <DropdownMenuSub>
-                                    <DropdownMenuSubTrigger>{t('table.board.move_to')}</DropdownMenuSubTrigger>
-                                    <DropdownMenuSubContent>
+                                    <DropdownMenuSubTrigger className={cn(sheet && 'data-open:[&>svg]:rotate-90!')}>
+                                        {t('table.board.move_to')}
+                                    </DropdownMenuSubTrigger>
+                                    <DropdownMenuSubContent className="responsive-dialog data-[presentation=sheet]:p-0 data-[presentation=sheet]:shadow-none data-[presentation=sheet]:ring-0">
                                         <DropdownMenuRadioGroup
                                             value={laneOf(state)}
                                             onValueChange={(to) => onMove(state.key, String(to))}

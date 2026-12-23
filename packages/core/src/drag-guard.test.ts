@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { stopDragRelease } from './drag-release';
+import { guardDrag } from './drag-guard';
 
 afterEach(() => document.body.replaceChildren());
 
@@ -19,7 +19,7 @@ function press(pointerType = 'mouse') {
     };
     const down = new MouseEvent('pointerdown', { bubbles: true });
     Object.defineProperty(down, 'pointerType', { value: pointerType });
-    link.addEventListener('pointerdown', () => stopDragRelease(down as PointerEvent, moves, Boolean), { once: true });
+    link.addEventListener('pointerdown', () => guardDrag(down as PointerEvent, moves, Boolean), { once: true });
     link.dispatchEvent(down);
     return {
         drag: (next: boolean) => {
@@ -32,7 +32,7 @@ function press(pointerType = 'mouse') {
     };
 }
 
-describe('stopDragRelease', () => {
+describe('guardDrag', () => {
     it('keeps the release of a press that dragged nothing', () => {
         const { release, released, listeners } = press();
         release();
@@ -48,6 +48,14 @@ describe('stopDragRelease', () => {
         expect(released).not.toHaveBeenCalled();
         release();
         expect(released).toHaveBeenCalledOnce();
+    });
+
+    it('starts no selection until the release', () => {
+        const { release } = press();
+        const select = () => document.body.dispatchEvent(new Event('selectstart', { bubbles: true, cancelable: true }));
+        expect(select()).toBe(false);
+        release();
+        expect(select()).toBe(true);
     });
 
     it("waits for no release of a finger's, which releases no mouse", () => {

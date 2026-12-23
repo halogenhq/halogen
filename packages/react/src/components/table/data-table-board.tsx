@@ -5,6 +5,7 @@ import {
     type Board,
     type BoardColumnRecords,
     type Column,
+    type Flash,
     type Records,
     type Resource,
     type TableQuery,
@@ -15,6 +16,7 @@ import {
     boardMessage,
     filteredLanes,
     laneOf,
+    leavesList,
     movedOrder,
     withMovedCard,
     type BoardLane,
@@ -53,6 +55,8 @@ type Props = {
     shownColumns: Column[];
     linkColumn: string | undefined;
     loading: boolean;
+    // A phone's window, where a card's menu opens as a bottom sheet.
+    narrow: boolean;
     // Whether the cards of a column change places, which writes the table's own order.
     ordered: boolean;
     onVisit: (changes: ListParams) => void;
@@ -70,6 +74,7 @@ export function DataTableBoard({
     shownColumns,
     linkColumn,
     loading,
+    narrow,
     ordered,
     onVisit,
 }: Props) {
@@ -112,7 +117,11 @@ export function DataTableBoard({
     const menuTrigger = useCallback(
         (state: RowState) =>
             (Object.keys(state.actions).length > 0 || state.canSelect || rows.edit(state, board.column) !== null) && (
-                <CardMenuTrigger state={state} controller={controller} />
+                <CardMenuTrigger
+                    state={state}
+                    controller={controller}
+                    selectsOnly={Object.keys(state.actions).length === 0 && rows.edit(state, board.column) === null}
+                />
             ),
         [rows, board.column, controller],
     );
@@ -140,6 +149,12 @@ export function DataTableBoard({
             optimistic: (props) => {
                 const { records, boardColumns } = withMovedCard(props as unknown as PageProps, board, keyName, moved);
                 return { records, boardColumns };
+            },
+            onAnswer: (page) => {
+                if (!leavesList(page.props as unknown as PageProps, board, keyName, moved)) return;
+                const label = recordTitle(resource, state.record);
+                const column = lanes.find(({ key }) => key === moved.to)?.label ?? t('table.board.blank');
+                tellLeft(page.flash, label, t('table.board.left_list', { label, column }));
             },
         });
     };
@@ -179,7 +194,7 @@ export function DataTableBoard({
                             loading={loading}
                             onVisit={onVisit}
                         >
-                            {(shown[lane.key] ?? []).map((key) => {
+                            {(shown[lane.key] ?? []).map((key, index) => {
                                 const state = byKey.get(key);
                                 if (!state) return null;
                                 const movable = canMove(state);
@@ -187,6 +202,8 @@ export function DataTableBoard({
                                     <parts.Item
                                         key={key}
                                         value={key}
+                                        column={lane.key}
+                                        index={index}
                                         label={recordTitle(resource, state.record)}
                                         disabled={!movable}
                                         fixed={editOf(state) === null}
@@ -209,6 +226,7 @@ export function DataTableBoard({
                     ))}
                     <CardMenu
                         controller={controller}
+                        sheet={narrow}
                         cards={byKey}
                         actions={actions}
                         lanes={lanes}
@@ -238,6 +256,16 @@ export function DataTableBoard({
             )}
         </WithSnapshot>
     );
+}
+
+// The save's own toast says it in place of the record's name. One in the host's words stays as it is, beside another.
+function tellLeft(flash: Flash, label: string, body: string) {
+    const toasts = flash.toasts ?? [];
+    if (toasts.some(({ status }) => status === 'danger')) return;
+    const own = toasts.find((toast) => toast.body === label);
+    flash.toasts = own
+        ? toasts.map((toast) => (toast === own ? { ...own, body } : toast))
+        : [...toasts, { status: 'info', title: body }];
 }
 
 type LaneProps = Pick<Props, 'resource' | 'query' | 'loading' | 'onVisit'> & {

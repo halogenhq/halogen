@@ -14,19 +14,15 @@ api:
 
 ## Introduction
 
-A board shows your records as cards, in columns by their status. Your team sees at a glance how many orders wait to be packed, and drags a card to the next column when one is done. Pass a board of the status to the table's :rust[`board`]:go[`Board`] method:
+A board shows your records as cards, in columns by their status. Your team sees at a glance how many orders wait to be packed, and moves a card to the next column when one is done. Pass a board of the status to the table's :rust[`board`]:go[`Board`] method:
 
 ::include[../../rust/examples/shop/docs/tables/src/board.rs#tables/board/1]{meta='title="src/admin/resources/orders.rs" preview="Eight orders as cards in the columns Pending, Processing, Shipped, Delivered and Cancelled, each column with its count."'}
 
 ::include[../../go/examples/shop/docs/tables/board/admin/boards.go#tables/board/1]{meta='title="admin/orders.go"'}
 
-The list still opens as rows. Your team chooses **Board** beside the filters, or under **Display** where the list is narrow, and a [saved view](tabs-and-saved-views.md#saved-views) remembers the choice. To link to the board, add `?layout=board` to the address of the list.
+The list still opens as rows. Your team chooses **Board** in the toolbar, or under **Display** where the list is narrow, and a [saved view](tabs-and-saved-views.md#saved-views) remembers the choice. To link to the board, add `?layout=board` to the address of the list.
 
-A card shows the table's columns, except the one that the board groups by. You may [choose what appears on a card](columns.md#cards) and where. The actions of a record are in the menu on its card.
-
-To keep a card short, the board leaves out the label of a value that is clear without it, such as a name, and shows a date as its day and month. Pointing at the value shows both in full. A date with a format of its own keeps it.
-
-The search, the filters and the tabs apply to the board too. A select filter on the board's own value hides the columns that it leaves out. The heading of a column counts its records, and more cards load as someone scrolls down.
+The heading of a column counts its records, and more cards load as someone scrolls down. The search, the filters and the tabs apply to the board too. If someone filters by the status itself with a [select filter](filters.md#select-filter), the board shows only the columns they chose.
 
 ## Choosing the columns
 
@@ -82,11 +78,21 @@ If you prefer icons, use the :rust[`icons`]:go[`EnumIcons`] method:
 
 If you use both, the icon takes the place of the dot and shows its color.
 
+## What a card shows
+
+A card shows the table's columns, except the one that the board groups by. You may [choose what appears on a card](columns.md#cards) and where. Its menu holds every action of the record.
+
+Cards are small, so a card leaves out the label of a value that is clear without it, such as a name. It keeps the label of a plain number, of an icon, and of two values that look alike, such as two dates.
+
+A date appears as its day and month, with the year if it isn't this one. Your team points at it to read the whole date and time. On a touch screen, they read them on the record's page or in the rows. If you give the date a [format of its own](text-column.md#time), the card uses that format.
+
 ## Moving cards
 
-Your team drags a card to another column, or opens the menu on the card and chooses the column under **Move to**. On a touch screen, the card has a handle to drag it by.
+Your team may move a card in three ways:
 
-From the keyboard, Tab reaches the same handle. Space picks the card up, the arrow keys move it, Space puts it down and Escape returns it.
+- Drag it to another column. On a touch screen, drag it by its handle.
+- Open the menu on the card and choose a column under **Move to**.
+- Press Tab until the card's handle has the focus. Space picks the card up, the arrow keys move it, Space puts it down and Escape returns it.
 
 A move saves the value like an [editable column](editable-columns.md#saving-a-change). This means that:
 
@@ -94,7 +100,7 @@ A move saves the value like an [editable column](editable-columns.md#saving-a-ch
 - the field's rules check the value
 - the user needs the :rust[`update`]:go[`Update`] ability for the record
 
-If the server refuses the move, the card goes back and the user reads why. A user who may not update an order sees its card without a handle or **Move to**.
+If the server refuses the move, the card goes back and the user reads why. If the search, the tab or a filter leaves the moved record out, its card disappears and a message says where it went. A user who may not update an order can't drag its card, and has no **Move to** in its menu.
 
 ### Refusing a move
 
@@ -105,6 +111,12 @@ Some moves may be wrong even for a user who can edit the order. For example, onl
 ::include[../../go/examples/shop/docs/tables/board/admin/boards.go#tables/board/can-move]{meta='title="admin/orders.go"'}
 
 Halogen asks this function after the policy. It also asks it when someone changes the status in a [select column](editable-columns.md#select-column), but not when they save the edit form. If the rule must hold there too, put it in the policy.
+
+## Selecting cards
+
+If the table has [actions for selected records](../resources/listing-records.md#choosing-actions-for-a-row-or-selection), each card has a checkbox, which appears as the pointer reaches the card. On a touch screen, choose **Select** in the menu of the first card.
+
+A bar with the actions then appears below the cards. From there, your team may also select every card that the board shows, then every record that matches the list.
 
 ## Ordering the cards
 
