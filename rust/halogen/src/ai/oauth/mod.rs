@@ -32,10 +32,11 @@ mod client_metadata;
 pub mod enterprise;
 mod metadata;
 pub(crate) mod servers;
+pub(crate) mod sites;
 pub(crate) mod store;
 
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use laravel::auth::Authenticatable;
 use laravel::http::{StatusCode, header};
@@ -55,6 +56,7 @@ pub use store::{
 use self::client_metadata::ClientMetadataError;
 use self::enterprise::EnterpriseIdentities;
 use self::servers::ServerUrls;
+use self::sites::Place;
 use self::store::{EnterpriseIdentityStore, OauthStore, Store, UserOauthStore};
 use super::Grant;
 use crate::events::{self, AiClientAuthorized, AiClientRevoked, AiScopeElevated};
@@ -81,6 +83,7 @@ const _: () = assert!(
 pub struct Oauth<U> {
     store: Arc<dyn UserOauthStore<U>>,
     identities: EnterpriseIdentities<U>,
+    place: Arc<OnceLock<Place>>,
 }
 
 impl<U> Clone for Oauth<U> {
@@ -88,6 +91,7 @@ impl<U> Clone for Oauth<U> {
         Self {
             store: Arc::clone(&self.store),
             identities: self.identities.clone(),
+            place: Arc::clone(&self.place),
         }
     }
 }
@@ -204,38 +208,61 @@ impl<U: Authenticatable> Oauth<U> {
         Self {
             store: Arc::new(Store::<S, U>(std::marker::PhantomData)),
             identities: EnterpriseIdentities::of::<S>(),
+            place: Arc::default(),
         }
+    }
+
+    pub(crate) fn is_at(&self, place: Place) {
+        // Set once, by the application that mounts the panel.
+        let _ = self.place.set(place);
+    }
+
+    // Whether another panel, which may keep its rows in the same tables, serves the URL `resource`. A server that host
+    // code makes with `of` is no panel's, and reads and revokes every panel's.
+    fn is_elsewhere(&self, resource: &str) -> bool {
+        self.place.get().is_some_and(|place| place.is_elsewhere(resource))
+    }
+
+    async fn revoke_tokens(&self, user: &U, client: &str) -> laravel::Result<()> {
+        self.store
+            .revoke_tokens(user, client, &|resource| !self.is_elsewhere(resource))
+            .await
     }
 
     pub(crate) fn identities(&self) -> &EnterpriseIdentities<U> {
         &self.identities
     }
 
-    /// The clients that `user` let act as them, the newest first, with what each may do.
+    /// The clients that `user` let act as them, the newest first, with what each may do. A panel's own
+    /// server lists those of that panel, and one made with [`of`](Self::of) those of every panel.
     ///
     /// # Errors
     ///
     /// Fails when the consents can't be read.
     pub async fn connected_clients(&self, user: &U) -> laravel::Result<Vec<ConnectedClient>> {
-        self.store.consents(user).await
+        let mut connected = self.store.consents(user).await?;
+        connected.retain(|connected| !self.is_elsewhere(&connected.resource));
+        Ok(connected)
     }
 
     /// Revokes the access of the client whose row's ID is `client` to `user`'s account, on behalf of
     /// `actor`: the user, or an admin whom the policy lets revoke another user's AI access. The
-    /// consent goes, and the client's tokens stop at their next request. Dispatches
-    /// [`AiClientRevoked`].
+    /// consent goes, and the client's tokens stop at their next request, at the panels whose clients
+    /// [`connected_clients`](Self::connected_clients) lists. Dispatches [`AiClientRevoked`].
     ///
     /// # Errors
     ///
     /// A `404` when the user never let the client in, or fails when it can't be written.
     pub async fn revoke_client(&self, actor: &U, user: &U, client: &str) -> laravel::Result<()> {
-        let connected = self.store.consents(user).await?;
+        let connected = self.connected_clients(user).await?;
         let client_id = connected
             .iter()
             .find(|connected| connected.client.id == client)
             .map(|connected| connected.client.client_id.clone())
             .ok_or_else(|| laravel::abort(404))?;
-        self.store.revoke_consent(user, client).await?;
+        self.store
+            .revoke_consent(user, client, &|resource| !self.is_elsewhere(resource))
+            .await?;
         events::dispatch_security(AiClientRevoked {
             panel: panel(),
             actor: serde_json::to_value(actor.auth_id())?,
@@ -308,7 +335,8 @@ impl<U: Authenticatable> Oauth<U> {
                 issuer: None,
                 ..
             }) => grant.where_allowed(&own),
-            _ => {
+            earlier => {
+                let is_limited_further = earlier.is_some_and(|earlier| !earlier.grant.is_within(&grant));
                 let consent = Consent {
                     resource: resource.to_owned(),
                     grant: grant.clone(),
@@ -318,6 +346,10 @@ impl<U: Authenticatable> Oauth<U> {
                     .save_consent(user, &client.id, consent)
                     .await
                     .map_err(server_error)?;
+                // As when the user limits the client further themselves.
+                if is_limited_further {
+                    self.revoke_tokens(user, &client.id).await.map_err(server_error)?;
+                }
                 grant
             }
         };
@@ -411,8 +443,7 @@ impl<U: Authenticatable> Oauth<U> {
     // The user's own consents to the client, at each of the panel's servers.
     pub(crate) async fn granted(&self, user: &U, client: &OauthClient) -> laravel::Result<Vec<Grant>> {
         Ok(self
-            .store
-            .consents(user)
+            .connected_clients(user)
             .await?
             .into_iter()
             .filter(|connected| connected.client.id == client.id && connected.issuer.is_none())
@@ -455,7 +486,7 @@ impl<U: Authenticatable> Oauth<U> {
                 self.store.save_consent(user, &client.id, own(consent)).await?;
                 // The tokens that the client holds already reach the tenants or hold the scopes that the consent just lost.
                 if is_limited_further {
-                    self.store.revoke_tokens(user, &client.id).await?;
+                    self.revoke_tokens(user, &client.id).await?;
                 }
                 let added = grant.beyond(&earlier);
                 if !added.is_empty() {
@@ -470,6 +501,14 @@ impl<U: Authenticatable> Oauth<U> {
             }
         }
         Ok(())
+    }
+
+    // The consent that a token bound to `resource` stands on.
+    fn consent_of<'a>(&self, servers: &'a ServerUrls, resource: &str) -> Result<&'a str, OauthError> {
+        servers
+            .of_resource(resource)
+            .filter(|_| !self.is_elsewhere(resource))
+            .ok_or_else(|| OauthError::new("invalid_target", "the resource is no server of the panel"))
     }
 
     pub(crate) async fn issue_code(
@@ -529,7 +568,7 @@ impl<U: Authenticatable> Oauth<U> {
                 "the resource isn't the authorization request's",
             ));
         }
-        let server = consent_of(servers, resource)?;
+        let server = self.consent_of(servers, resource)?;
         let (row, response) = mint(client, row.grant, resource, false).map_err(server_error)?;
         let token = self.store.create_token(&user, row).await.map_err(server_error)?;
         self.held(&user, client, server, &token, response, Grant::is_within)
@@ -559,11 +598,13 @@ impl<U: Authenticatable> Oauth<U> {
                 "the refresh token was issued to another client",
             ));
         }
+        if self.is_elsewhere(&token.resource) {
+            return Err(OauthError::invalid_grant(
+                "the refresh token was issued by another panel",
+            ));
+        }
         if token.revoked_at.is_some() {
-            self.store
-                .revoke_tokens(&user, &client.id)
-                .await
-                .map_err(server_error)?;
+            self.revoke_tokens(&user, &client.id).await.map_err(server_error)?;
             return Err(OauthError::invalid_grant("the refresh token was used already"));
         }
         if !token.is_refreshable(laravel::now().timestamp()) {
@@ -576,7 +617,7 @@ impl<U: Authenticatable> Oauth<U> {
             ));
         }
         let resource = token.resource.as_str();
-        let server = consent_of(servers, resource)?;
+        let server = self.consent_of(servers, resource)?;
         let grant = match scope.map(|scope| scope.where_allowed(&token.grant)) {
             Some(scope) if !scope.is_within(&token.grant) => {
                 return Err(OauthError::new("invalid_scope", "a refresh can't widen the grant"));
@@ -592,10 +633,7 @@ impl<U: Authenticatable> Oauth<U> {
             .map_err(server_error)?
         else {
             // Another request rotated it first, so one of the two replays it.
-            self.store
-                .revoke_tokens(&user, &client.id)
-                .await
-                .map_err(server_error)?;
+            self.revoke_tokens(&user, &client.id).await.map_err(server_error)?;
             return Err(OauthError::invalid_grant("the refresh token was used already"));
         };
         self.held(&user, client, server, &rotated, response, Grant::is_within)
@@ -696,13 +734,6 @@ pub(crate) fn has_redirect_uris(uris: &[String]) -> bool {
 // A client's links show on the consent page, so one that isn't HTTPS is dropped.
 pub(crate) fn https_only(uri: Option<String>) -> Option<String> {
     uri.filter(|uri| uri.starts_with("https://"))
-}
-
-// The consent that a token bound to `resource` stands on.
-fn consent_of<'a>(servers: &'a ServerUrls, resource: &str) -> Result<&'a str, OauthError> {
-    servers
-        .of_resource(resource)
-        .ok_or_else(|| OauthError::new("invalid_target", "the resource is no server of the panel"))
 }
 
 fn server_error(error: laravel::Error) -> OauthError {
