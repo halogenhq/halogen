@@ -4,6 +4,10 @@ All notable changes to `halogen-media-library` are documented in this file. The 
 
 ## [Unreleased]
 
+### Added
+
+- `halogen/media-library` brings the field, the thumbnails and the Media page to Laravel PHP, over spatie/laravel-medialibrary.
+
 ## [0.2.0] - 2026-12-23
 
 ### Changed
