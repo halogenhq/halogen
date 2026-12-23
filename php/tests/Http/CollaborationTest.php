@@ -14,6 +14,7 @@ use Halogen\Tests\Fixtures\Bureau\Dispatch;
 use Halogen\Tests\Fixtures\Bureau\DispatchResource;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
+use Halogen\Tests\MigratedTables;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -245,6 +246,7 @@ it('drafts through the test kit', function () {
 it('names a table that the database lacks', function () {
     BureauTestCase::assertPanelBoots('bureau');
     Schema::drop(Drafts::TABLE);
+    MigratedTables::$paths = [];
     BureauTestCase::assertPanelBoots('bureau');
 })->throws(ExpectationFailedException::class, 'halogen-collaboration-migrations');
 

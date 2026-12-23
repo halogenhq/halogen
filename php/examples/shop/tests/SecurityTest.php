@@ -51,7 +51,8 @@ it('writes a refusal to the log, without the query of the page', function () {
     call('POST', '/admin/csp-reports', server: ['CONTENT_TYPE' => 'application/csp-report'], content: (string) json_encode($report))->assertNoContent();
 
     expect($logged)->toHaveCount(1)
-        ->and($logged[0] ?? '')->toContain('https://elsewhere.example.com')->not->toContain('ethan');
+        ->and($logged[0] ?? '')->toContain('https://elsewhere.example.com')
+        ->and(str_contains($logged[0] ?? '', 'ethan'))->toBeFalse();
 });
 
 it('takes a product off the home page once its stock is gone', function () {
@@ -67,7 +68,6 @@ it('takes a product off the home page once its stock is gone', function () {
         $products->update($product, [...$input, 'stock' => $stock])->assertSaved();
     };
 
-    $this->withoutExceptionHandling();
     $save(1);
     expect($product->refresh()->featured)->toBeTrue();
     $save(0);
