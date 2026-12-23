@@ -60,7 +60,8 @@
         "source": "docs",
         "targets": {
             "rust": "rust/halogen/resources/dev-mcp/docs.json",
-            "go": "go/internal/devmcp/resources/docs.json"
+            "go": "go/internal/devmcp/resources/docs.json",
+            "php": "php/resources/dev-mcp/docs.json"
         },
         "writer": "ci",
         "build": "node scripts/docs.mjs"
@@ -93,7 +94,8 @@
         "source": "conformance/dev-mcp/server.json",
         "targets": {
             "rust": "rust/halogen/resources/dev-mcp/server.json",
-            "go": "go/internal/devmcp/resources/server.json"
+            "go": "go/internal/devmcp/resources/server.json",
+            "php": "php/resources/dev-mcp/server.json"
         },
         "writer": "author"
     },

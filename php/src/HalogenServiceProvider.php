@@ -15,12 +15,14 @@ use Halogen\Console\DashboardMakeCommand;
 use Halogen\Console\ExporterMakeCommand;
 use Halogen\Console\ImporterMakeCommand;
 use Halogen\Console\InstallCommand;
+use Halogen\Console\McpCommand;
 use Halogen\Console\PageMakeCommand;
 use Halogen\Console\PruneCommand;
 use Halogen\Console\RelationManagerMakeCommand;
 use Halogen\Console\ResourceMakeCommand;
 use Halogen\Console\UserMakeCommand;
 use Halogen\Console\WidgetMakeCommand;
+use Halogen\DevMcp\DevServer;
 use Halogen\Http\LiveRequests;
 use Halogen\Http\RootView;
 use Illuminate\Auth\Events\Login;
@@ -33,6 +35,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Mcp\Facades\Mcp;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 final class HalogenServiceProvider extends ServiceProvider
@@ -61,6 +64,16 @@ final class HalogenServiceProvider extends ServiceProvider
                 $file = "migrations/2026_12_23_000000_{$migration}.php";
                 $this->publishesMigrations([dirname(__DIR__)."/database/{$file}" => $this->app->databasePath($file)], $tag);
             }
+            $this->serveDevelopment();
+        }
+    }
+
+    // An application in production has neither the command nor the server.
+    private function serveDevelopment(): void
+    {
+        if (class_exists(Mcp::class) && DevServer::isOpen()) {
+            Mcp::local(DevServer::HANDLE, DevServer::class);
+            $this->commands([McpCommand::class]);
         }
     }
 

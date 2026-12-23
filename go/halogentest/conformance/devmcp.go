@@ -25,6 +25,7 @@ type devMCPCase struct {
 	Error       jsontext.Value `json:"error,omitzero"`
 	Rust        *accepted      `json:"rust,omitzero"`
 	Go          *accepted      `json:"go,omitzero"`
+	PHP         *accepted      `json:"php,omitzero"`
 }
 
 // AssertDevMCPCases runs each case of the file at path, such as conformance/dev-mcp/cases.json, which
@@ -89,7 +90,7 @@ func devMCPCaseOf(sent jsontext.Value) (devMCPCase, error) {
 	if err := json.Unmarshal(sent, &test, json.RejectUnknownMembers(true)); err != nil {
 		return test, err
 	}
-	for _, accepted := range []*accepted{test.Rust, test.Go} {
+	for _, accepted := range []*accepted{test.Rust, test.Go, test.PHP} {
 		if accepted != nil && strings.TrimSpace(accepted.Note) == "" {
 			return test, errors.New("it accepts a difference without a note")
 		}
