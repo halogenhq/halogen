@@ -52,23 +52,52 @@ final readonly class ResourceAccess
      */
     public function shows(Resource $resource, Field|Column $item, ?Model $record): bool
     {
-        if ($item->ability === null) {
-            return true;
-        }
-        if ($record === null && $this->decidesByRecord($resource, $item)) {
-            return false;
-        }
+        return $this->lets($resource, $item->ability, $record);
+    }
 
-        return $this->gate->inspect($item->ability, $record ?? $resource->model())->allowed();
+    /**
+     * Whether the user may change a field that they see.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function edits(Resource $resource, Field $field, ?Model $record): bool
+    {
+        return $this->lets($resource, $field->editableAbility, $record);
     }
 
     /** @param Resource<*> $resource */
-    public function decidesByRecord(Resource $resource, Field|Column $item): bool
+    public function decidesByRecord(Resource $resource, Column $item): bool
+    {
+        return $item->ability !== null && $this->takesRecord($resource, $item->ability);
+    }
+
+    /**
+     * Whether the user may change the field of a new record, or perhaps of one that the policy decides on.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function mayLetEdit(Resource $resource, Field $field): bool
+    {
+        return array_all(
+            array_filter([$field->ability, $field->editableAbility]),
+            fn (string $ability): bool => $this->takesRecord($resource, $ability) || $this->lets($resource, $ability, null),
+        );
+    }
+
+    /** @param Resource<*> $resource */
+    private function lets(Resource $resource, ?string $ability, ?Model $record): bool
+    {
+        return $ability === null || ($record !== null || ! $this->takesRecord($resource, $ability))
+            && $this->gate->inspect($ability, $record ?? $resource->model())->allowed();
+    }
+
+    /** @param Resource<*> $resource */
+    private function takesRecord(Resource $resource, string $ability): bool
     {
         $policy = $this->gate->getPolicyFor($resource->model());
 
-        return is_object($policy) && $item->ability !== null && method_exists($policy, $item->ability)
-            && (new ReflectionMethod($policy, $item->ability))->getNumberOfRequiredParameters() > 1;
+        return is_object($policy) && method_exists($policy, $ability)
+            && (new ReflectionMethod($policy, $ability))->getNumberOfRequiredParameters() > 1;
     }
 
     /**

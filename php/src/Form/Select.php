@@ -73,7 +73,7 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
 
     private ?OptionModals $modals = null;
 
-    private ?Field $requiredWith = null;
+    private ?Field $pair = null;
 
     // Whether the host named codes on a select that has none.
     private bool $isCodeless = false;
@@ -364,14 +364,14 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
     }
 
     /** @internal Whether the other field's value needs one of this one's beside it. */
-    public function requiredWith(Field $other): void
+    public function pairWith(Field $other): void
     {
-        $this->requiredWith = $other;
+        $this->pair = $other;
     }
 
     public function dependsOn(): array
     {
-        return [...$this->parentsOfOptions(), ...($this->requiredWith === null ? [] : [$this->requiredWith->name()])];
+        return [...$this->parentsOfOptions(), ...($this->pair === null ? [] : [$this->pair->name()])];
     }
 
     public function grant(Closure $grant): void
@@ -422,14 +422,16 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
         };
     }
 
-    public function rulesBeside(array $sent, array $stored): array
+    public function rulesBeside(SubmittedForm $form): array
     {
-        $other = $this->requiredWith;
+        $other = $this->pair;
 
-        return [
-            ...($other !== null && filled(($sent + $stored)[$other->name()] ?? null) ? [new RequiredWith($other->attribute())] : []),
-            ...($this->findsOptions() ? [$this->found($sent, $stored)] : []),
-        ];
+        return [...parent::rulesBeside($form), ...($other !== null && filled($form->values->get($other->name())) ? [new RequiredWith($other->attribute())] : [])];
+    }
+
+    public function choiceRules(SubmittedForm $form): array
+    {
+        return $this->findsOptions() ? [$this->found($form)] : [];
     }
 
     public function dehydrate(mixed $value): mixed

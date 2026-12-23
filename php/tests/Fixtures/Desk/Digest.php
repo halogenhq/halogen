@@ -10,6 +10,7 @@ use Halogen\Action\Definition;
 use Halogen\Action\Fail;
 use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
+use Halogen\Form\FormState;
 use Halogen\Form\TextInput;
 use Halogen\Tests\Fixtures\Models\Post;
 use Illuminate\Database\Eloquent\Collection;
@@ -26,7 +27,9 @@ final class Digest extends BulkCollectionAction
 
     public function definition(Definition $action): Definition
     {
-        return $action->schema(VisitInput::class, fn (Columns $input): array => [TextInput::make($input->url)->required()]);
+        return $action->schema(VisitInput::class, fn (Columns $input): array => [
+            TextInput::make($input->url)->required()->afterStateUpdated(fn (FormState $state) => $state->set($input->url, strtolower((string) $state->get($input->url)))),
+        ]);
     }
 
     public function handle(Collection $records, Input $input): ?ActionResult

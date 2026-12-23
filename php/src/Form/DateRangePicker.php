@@ -80,9 +80,19 @@ final class DateRangePicker implements FormComponent
         return $this->both(fn (DateTimePicker $end) => $end->required());
     }
 
+    public function requiredWhen(Expr $condition): self
+    {
+        return $this->both(fn (DateTimePicker $end) => $end->requiredWhen($condition));
+    }
+
     public function disabled(): self
     {
         return $this->both(fn (DateTimePicker $end) => $end->disabled());
+    }
+
+    public function disabledWhen(Expr $condition): self
+    {
+        return $this->both(fn (DateTimePicker $end) => $end->disabledWhen($condition));
     }
 
     public function withoutTime(): self
@@ -116,6 +126,22 @@ final class DateRangePicker implements FormComponent
         return $this->both(fn (DateTimePicker $end) => $end->maxDate($date));
     }
 
+    /** Takes a range that starts after today or after this moment, as the form validates. */
+    public function afterDate(RelativeDate $date): self
+    {
+        $this->start->afterDate($date);
+
+        return $this;
+    }
+
+    /** Takes a range that ends before today or before this moment. */
+    public function beforeDate(RelativeDate $date): self
+    {
+        $this->end->beforeDate($date);
+
+        return $this;
+    }
+
     /** The dates that neither end can be. A range may hold one. */
     public function disabledDates(DateTimeInterface ...$dates): self
     {
@@ -137,6 +163,11 @@ final class DateRangePicker implements FormComponent
         return $this->both(fn (DateTimePicker $end) => $end->hiddenOn(...$operations));
     }
 
+    public function visibleOn(Operation ...$operations): self
+    {
+        return $this->both(fn (DateTimePicker $end) => $end->visibleOn(...$operations));
+    }
+
     public function hiddenWhen(Expr $condition): self
     {
         return $this->both(fn (DateTimePicker $end) => $end->hiddenWhen($condition));
@@ -150,6 +181,11 @@ final class DateRangePicker implements FormComponent
     public function visibleFor(string $ability): self
     {
         return $this->both(fn (DateTimePicker $end) => $end->visibleFor($ability));
+    }
+
+    public function editableFor(string $ability): self
+    {
+        return $this->both(fn (DateTimePicker $end) => $end->editableFor($ability));
     }
 
     public function columnSpan(int $columns): self
@@ -192,13 +228,17 @@ final class DateRangePicker implements FormComponent
         return [$this->start, $this->end];
     }
 
-    /** @internal */
-    public function toSchema(): Schema
+    /**
+     * @internal
+     *
+     * @param  non-empty-list<Field>  $fields
+     */
+    public function toSchema(array $fields): Schema
     {
         $start = $this->start->base();
 
         return new Schema(
-            children: [$this->start->toSchema(), $this->end->toSchema()],
+            children: array_map(fn (Field $end) => $end->toSchema(), $fields),
             label: $this->label ?? $start->label,
             visibility: new Visibility($start->hiddenOn, $start->hiddenWhen, $start->visibleWhen),
             columnOrder: $this->columnOrder ?? Absent::Property,

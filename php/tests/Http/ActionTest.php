@@ -357,7 +357,7 @@ it('shows the actions of a page in its header', function () {
 
     expect(data_get($view, 'headerActions.*.name'))->toBe(['publish'])->and($view['actionStates'])->toBe(['publish' => []])
         ->and(data_get($view, 'headerActions.0.keyBindings'))->toBe('mod+shift+p')
-        ->and(data_get($edit, 'headerActions.*.name'))->toBe(['view', 'delete']);
+        ->and(data_get($edit, 'headerActions.*.name'))->toBe(['view', 'delete', 'sign', 'signed-export']);
     getJson("/desk/stories/{$post->id}/record-view")->assertOk()->assertJsonPath('record.title', 'Rust in production');
     getJson('/desk/stories/999/record-view')->assertNotFound();
 });

@@ -82,12 +82,12 @@ final readonly class RecordWriter
             foreach ($fields as $field) {
                 $value = $values[$field->name()] ?? null;
                 if ($value instanceof DateTimeInterface) {
-                    $values[$field->name()] = $field->hydrate($value, $source);
+                    $values[$field->name()] = $field->fill($value, $source);
                 }
             }
         }
 
-        return $this->create($resource, $this->form->check($resource, $fields, $values));
+        return $this->create($resource, $this->form->input($resource, $fields, $values));
     }
 
     /**
@@ -174,7 +174,7 @@ final readonly class RecordWriter
     }
 
     /**
-     * The values of the record's columns, and the keys that each many-to-many field links.
+     * The values of the record's columns, and the keys that each many-to-many field links. An input that no record holds is in neither.
      *
      * @param  \Halogen\Resource<Model>  $resource
      * @param  array<string, mixed>  $attributes
@@ -182,6 +182,7 @@ final readonly class RecordWriter
      */
     private function split(Resource $resource, array $attributes): array
     {
+        $attributes = array_diff_key($attributes, array_flip($this->form->inputs($resource)));
         $links = array_intersect_key($attributes, Links::of($resource->resolveForm()->fields));
 
         return [array_diff_key($attributes, $links), array_map(fn (mixed $keys): array => RelatedRecords::keys($keys) ?? [], $links)];

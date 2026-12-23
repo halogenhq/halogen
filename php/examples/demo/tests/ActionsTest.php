@@ -83,7 +83,7 @@ it("copies a post's section to the selected posts", function () {
 it("duplicates a meetup as next month's", function () {
     actAs(Role::Moderator);
     $meetup = Meetup::query()->firstOrFail();
-    $meetup->forceFill(['starts_at' => Date::parse('2027-01-31 11:00:00')])->save();
+    $meetup->forceFill(['starts_at' => Date::parse('2027-01-31 11:00:00'), 'ends_at' => Date::parse('2027-01-31 13:00:00'), 'registration_closes_at' => null])->save();
 
     postJson("/admin/forge/meetups/{$meetup->id}/actions/replicate")->assertRedirect()->assertSessionHasNoErrors();
     $copy = Meetup::query()->latest('id')->firstOrFail();

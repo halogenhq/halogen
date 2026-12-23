@@ -8,13 +8,19 @@ use App\Models\Category;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
+use Halogen\Form\ColorPicker;
 use Halogen\Form\Form;
+use Halogen\Form\IconPicker;
+use Halogen\Form\RuleKind;
 use Halogen\Form\Select;
 use Halogen\Form\TextInput;
 use Halogen\Resource;
 use Halogen\Schema\Derive;
+use Halogen\Table\ColorColumn;
+use Halogen\Table\IconColumn;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Illuminate\Database\Query\Builder;
 
 /** @extends \Halogen\Resource<Category> */
 final class CategoryResource extends Resource
@@ -39,23 +45,39 @@ final class CategoryResource extends Resource
     public function form(Columns $category): Form
     {
         return Form::make([
-            TextInput::make($category->name)->required()->maxLength(255),
+            TextInput::make($category->name)
+                ->required()
+                ->maxLength(255)
+                ->uniqueWhere(fn (Builder $query) => $query->whereNull('parent_id'))
+                ->validationMessage(RuleKind::Unique, __('A top-level category already has this :attribute.')),
             TextInput::make($category->slug)
                 ->deriveFrom($category->name, Derive::Slug)
                 ->hint(__('Follows the name until you edit it'))
                 ->prefix('/categories/')
                 ->required()
                 ->maxLength(255)
-                ->unique(),
+                // What a name's slug writes: the lowercase letters, marks and digits of any script.
+                ->regex('^[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+(?:-[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+)*$')
+                ->notOneOf('feed', 'search', 'admin')
+                ->unique()
+                ->liveValidation(),
             Select::relationship($category->parent->name)->label(__('Parent')),
+            // The palette of the website's theme.
+            ColorPicker::make($category->color)
+                ->nullable()
+                ->swatches('#1d4ed8', '#0891b2', '#7c3aed', '#16a34a', '#0d9488', '#ea580c', '#db2777')
+                ->helperText(__("The section's accent on the website.")),
+            IconPicker::make($category->icon)->nullable()->helperText(__("Shown beside the section in the website's menu.")),
         ]);
     }
 
     public function table(Columns $category): Table
     {
         return Table::make([
+            IconColumn::make($category->icon),
             TextColumn::make($category->name)->sortable()->searchable(),
             TextColumn::make($category->slug),
+            ColorColumn::make($category->color)->label(__('Accent'))->copyable(),
             TextColumn::count($category->posts)->label(__('Posts'))->sortable(),
         ])->defaultSort($category->position);
     }

@@ -15,6 +15,7 @@ use Halogen\Http\RelatedRecords;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceSchema;
 use Halogen\PanelResources;
+use Halogen\Schema\Absent;
 use Halogen\Schema\SelectOption;
 use Halogen\Schema\SelectTable;
 use Illuminate\Container\Attributes\RouteParameter;
@@ -52,6 +53,7 @@ final readonly class SelectTableController
             query: $list->query(),
             records: $list->page(),
             resource: $this->schema->choosing($related, $table),
+            recordIconNodes: ($icons = $list->iconNodes())->entries === [] ? Absent::Property : $icons,
         ));
     }
 }

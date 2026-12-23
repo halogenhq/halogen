@@ -137,11 +137,6 @@ final readonly class BoundAction
                 $messages[] = "has the footer action [{$footer->name}], whose own modal can offer none.";
             }
         }
-        foreach ($this->fields as $field) {
-            if ($field->isUnique) {
-                $messages[] = "has the field [{$field->name()}], which can't be unique(): the action may write anything.";
-            }
-        }
         if ($own?->input !== null) {
             array_push($messages, ...InputClass::problems($own->input, $this->fields, $this->selectedField()));
         }

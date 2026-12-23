@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Http;
+
+use Halogen\PanelDefinition;
+use Illuminate\Cache\RateLimiter;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Hashing\Hasher;
+use Illuminate\Support\Facades\Auth;
+use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
+
+/**
+ * Checks what a form takes as the user's current password, a few times a minute, so that an open session can't be used
+ * to guess it.
+ *
+ * @internal
+ */
+final readonly class CurrentPassword
+{
+    private const int PER_MINUTE = 5;
+
+    public function __construct(private RateLimiter $limiter, private Hasher $hasher, private PanelDefinition $panel) {}
+
+    /** @throws TooManyRequestsHttpException */
+    public function isCurrent(string $password): bool
+    {
+        $user = Auth::user();
+        if (! $user instanceof Authenticatable) {
+            return false;
+        }
+        $id = $user->getAuthIdentifier();
+        $key = "halogen-password:{$this->panel->id}:".(is_scalar($id) ? $id : '');
+        // Counted before the check, so that several at once can't all pass.
+        if ($this->limiter->hit($key) > self::PER_MINUTE) {
+            throw new TooManyRequestsHttpException(max(1, $this->limiter->availableIn($key)));
+        }
+
+        return $this->hasher->check($password, (string) $user->getAuthPassword());
+    }
+}

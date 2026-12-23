@@ -38,7 +38,7 @@ final readonly class FormChoices
     {
         $field = array_find($resource->resolveForm()->fields, fn (Field $one): bool => $one->name() === $name) ?? throw new NotFoundHttpException;
         // A field that the policy decides on each record is on some record's page.
-        if (! self::isOpen($field) || ! $this->access->decidesByRecord($resource, $field) && ! $this->access->shows($resource, $field, null)) {
+        if (! self::isOpen($field) || ! $this->access->mayLetEdit($resource, $field)) {
             throw new AuthorizationException;
         }
 
@@ -81,6 +81,21 @@ final readonly class FormChoices
         }
 
         return [$offered, $related];
+    }
+
+    /**
+     * The chosen record that the user may edit.
+     *
+     * @param  \Halogen\Resource<Model>  $related
+     *
+     * @throws AuthorizationException
+     */
+    public function editable(OfferedRecords $offered, Resource $related, string $key): Model
+    {
+        $record = RecordQuery::whereKeyIs($related->scopedQuery(), $offered->key, $key)->firstOrFail();
+        $this->access->authorize($related, 'update', $record);
+
+        return $record;
     }
 
     private static function isOpen(Field $field): bool

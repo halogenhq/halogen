@@ -20,7 +20,13 @@ final class SessionUse
 
     public static function isReadOnly(Request $request): bool
     {
-        return self::isReload($request) || $request->isMethod('GET') && $request->prefetch() || $request->isAttemptingPrecognition();
+        return self::isReload($request) || $request->isMethod('GET') && ($request->prefetch() || self::isJson($request)) || LiveRequests::isLive($request);
+    }
+
+    // What a field reads beside its page, such as its options.
+    private static function isJson(Request $request): bool
+    {
+        return $request->wantsJson() && ! $request->hasHeader(Header::INERTIA);
     }
 
     /** Whether the page sent the request by itself, as a poll and a deferred prop's are. */

@@ -11,6 +11,7 @@ use Halogen\Schema\PageComponent;
 use Halogen\Schema\PageError;
 use Halogen\Schema\Status;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -59,8 +60,17 @@ final readonly class Failure
             return $response;
         }
         $isKept = $request->attributes->has(self::class) && ($status >= 500 || in_array($status, self::KEPT, true));
-        if ($request->hasHeader(Header::INERTIA) && ! $request->isMethodSafe() && ! $isKept) {
-            return $this->toast($status, $exception);
+        if ($request->hasHeader(Header::INERTIA) && ! $request->isMethodSafe()) {
+            $retryAfter = $response->headers->get('Retry-After');
+            if (! $isKept) {
+                $this->toast($status, $exception, $retryAfter);
+
+                return redirect()->back(fallback: $this->panel->url());
+            }
+            // An action's own limit wrote its toast already.
+            if ($status === Response::HTTP_TOO_MANY_REQUESTS && ! $exception instanceof ThrottleRequestsException) {
+                $this->toast($status, $exception, $retryAfter);
+            }
         }
 
         $page = Inertia::render(PageComponent::Error->value, ['error' => new PageError($this->message($status, $exception), $status)])
@@ -75,16 +85,20 @@ final readonly class Failure
         return $page;
     }
 
-    private function toast(int $status, Throwable $exception): Response
+    private function toast(int $status, Throwable $exception, ?string $retryAfter): void
     {
+        $catalog = Catalog::current();
         $title = match (true) {
-            $status === Response::HTTP_NOT_FOUND => Catalog::current()->message('resources.missing'),
-            $status >= 500 => Catalog::current()->message('resources.failed'),
+            $status === Response::HTTP_NOT_FOUND => $catalog->message('resources.missing'),
+            $status === Response::HTTP_TOO_MANY_REQUESTS => $catalog->message('actions.throttled.title'),
+            $status >= 500 => $catalog->message('resources.failed'),
             default => $this->message($status, $exception),
         };
-        Notification::make($title)->status(Status::Danger)->send();
-
-        return redirect()->back(fallback: $this->panel->url());
+        $toast = Notification::make($title)->status(Status::Danger);
+        if ($status === Response::HTTP_TOO_MANY_REQUESTS && $retryAfter !== null) {
+            $toast->body($catalog->message('actions.throttled.body', ['seconds' => $retryAfter]));
+        }
+        $toast->send();
     }
 
     // Only what a policy or the panel writes for the user. Laravel's message of a missing record names its model.

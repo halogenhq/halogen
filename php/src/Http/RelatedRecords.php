@@ -10,6 +10,7 @@ use Halogen\Eloquent\Dialect;
 use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
 use Halogen\Form\OfferedRecords;
+use Halogen\Form\SubmittedForm;
 use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
@@ -39,19 +40,18 @@ final readonly class RelatedRecords
     /**
      * Refuses a choice that the record doesn't hold yet and that the user can't make.
      *
-     * @param  array<string, mixed>  $sent
-     * @param  array<string, mixed>  $stored
      * @return Closure(string, mixed, Closure(string): PotentiallyTranslatedString): void
      */
-    public function rule(Field&ChoosesRecords $field, ?Model $record, array $sent, array $stored): Closure
+    public function rule(Field&ChoosesRecords $field, ?Model $record, SubmittedForm $form): Closure
     {
-        return function (string $attribute, mixed $value, Closure $fail) use ($field, $record, $sent, $stored): void {
+        return function (string $attribute, mixed $value, Closure $fail) use ($field, $record, $form): void {
             /** @var Closure(string): PotentiallyTranslatedString $fail */
             $keys = self::keys($value);
-            $offered = $field->relatedRecords(self::type($field, $sent + $stored));
+            $type = self::type($field, $form->current());
+            $offered = $field->relatedRecords($type);
             // The record keeps one that left the user's reach, and the type and the key of a polymorphic relation make one choice.
-            $isKept = $record !== null && self::type($field, $sent + $stored) === self::type($field, $stored);
-            $added = $keys === null ? [] : array_values(array_diff($keys, $isKept ? self::keys($stored[$attribute] ?? null) ?? [] : []));
+            $isKept = $record !== null && $type === self::type($field, $form->stored);
+            $added = $keys === null ? [] : array_values(array_diff($keys, $isKept ? self::keys($form->stored[$attribute] ?? null) ?? [] : []));
             if ($keys === null || is_array($value) !== ($field->link() !== null) || $added !== [] && ($offered === null || ! $this->takes($offered, $added, $record))) {
                 $fail('validation.exists')->translate();
             }

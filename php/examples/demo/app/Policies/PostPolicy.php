@@ -6,9 +6,11 @@ namespace App\Policies;
 
 use App\Enums\Role;
 use App\Enums\Stage;
+use App\Models\Category;
 use App\Models\Post;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
+use Illuminate\Support\Facades\Gate;
 
 final class PostPolicy
 {
@@ -95,6 +97,12 @@ final class PostPolicy
         return $user->role->canEdit()
             ? Response::allow()
             : Response::deny(__('An editor chooses the reviewer.'));
+    }
+
+    /** A contributor lists no section, so an editor files their posts. */
+    public function filePosts(User $user): Response
+    {
+        return Gate::forUser($user)->inspect('viewAny', Category::class);
     }
 
     public function viewFee(User $user): bool

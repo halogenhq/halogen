@@ -9,6 +9,7 @@ use Halogen\Action\ActionKind;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
 use Halogen\Action\Input;
+use Halogen\Action\NoInput;
 use Halogen\Action\Page;
 use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
@@ -342,8 +343,10 @@ final class Declarations
             $this->tableColumn($resource, $at, $item);
         } elseif ($item instanceof Filter) {
             array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}.", $item->problems()));
-        } elseif ($item->ability !== null) {
-            $this->itemAbility($at, $resource, $item->ability);
+        } else {
+            foreach (array_filter([$item->ability, $item->editableAbility]) as $ability) {
+                $this->itemAbility($at, $resource, $ability);
+            }
         }
     }
 
@@ -371,12 +374,15 @@ final class Declarations
             }
         }
         $before = count($this->problems);
-        $this->column($at, $holder, $name, $item->accepts());
+        if (! $item instanceof Field || ! $item->isInput()) {
+            $this->column($at, $holder, $name, $item->accepts());
+        }
         if ($item instanceof Field && $this->tenants !== null) {
             $this->tenantField($at, $resource, $item);
         }
         if ($item instanceof Field && count($this->problems) === $before) {
-            array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", $item->problems()));
+            array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", [...$item->misuses(), ...$item->problems()]));
+            $this->others($at, $resource->resolveForm()->fields, $resource->model(), $item);
             $this->nullability($at, new ($resource->model()), $item);
             foreach ($item instanceof MorphKey ? $item->types : ($item instanceof ChoosesRecords ? array_filter([$item->relatedRecords()]) : []) as $offered) {
                 if ($item instanceof MorphKey && $this->resourceOf($offered->model) === null) {
@@ -557,7 +563,7 @@ final class Declarations
             $this->ability($at, $of ?? $resource->model(), $action->definition->ability, takesRecord: $of === null && $action->isOnRecords());
         }
         foreach ($action->fields as $field) {
-            $this->input($resource, "{$at}: ".class_basename($field)." [{$field->name()}]", $field);
+            $this->input($resource, "{$at}: ".class_basename($field)." [{$field->name()}]", $action, $field);
         }
         foreach ($action->footers as $footer) {
             $this->action($resource, "{$at}: [{$footer->name}]", $footer, $footer->kind === ActionKind::Record);
@@ -582,7 +588,7 @@ final class Declarations
      *
      * @param  Resource<*>  $resource
      */
-    private function input(Resource $resource, string $at, Field $field): void
+    private function input(Resource $resource, string $at, BoundAction $action, Field $field): void
     {
         $column = $field->column;
         if ($column instanceof RelatedColumn) {
@@ -591,7 +597,7 @@ final class Declarations
             } else {
                 $this->related($at, $column, $field);
             }
-        } elseif (! $column->isInput()) {
+        } elseif (! $column->isOfAction()) {
             $this->problems[] = "{$at} names a column of {$column->model()}. A modal's field fills the action's input: take it from the closure's first argument.";
 
             return;
@@ -602,9 +608,11 @@ final class Declarations
                 $this->problems[] = "{$at} takes ".implode(' or ', array_column($field->accepts(), 'value')).", and the input holds {$kind->value}.";
             }
         }
-        array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", $field->problems()));
-        if ($field->ability !== null) {
-            $this->ability($at, $resource->model(), $field->ability, takesRecord: false);
+        array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", [...$field->misuses(), ...$field->problems()]));
+        $input = $action->own()->input ?? NoInput::class;
+        $this->others($at, $action->fields, $input, $field);
+        foreach (array_filter([$field->ability, $field->editableAbility]) as $ability) {
+            $this->ability($at, $resource->model(), $ability, takesRecord: false);
         }
     }
 
@@ -623,6 +631,29 @@ final class Declarations
                     $this->problems[] = "{$page} [{$action->name}] binds {$shortcut}, which {$use}. Give it another key.";
                 }
                 $bound[$shortcut] = $action->name;
+            }
+        }
+    }
+
+    /**
+     * What a field's rules read beside its own column.
+     *
+     * @param  list<Field>  $form  The fields beside it.
+     * @param  class-string<Model|Input>  $model  What the form fills.
+     */
+    private function others(string $at, array $form, string $model, Field $field): void
+    {
+        $others = $field->reads === [] ? [] : array_filter($form, $this->isNamed(...));
+        foreach ($field->reads as $column) {
+            if ($column->model() !== $model || ! array_any($others, fn (Field $other): bool => $other->name() === $column->name())) {
+                $this->problems[] = "{$at} has a rule that reads [{$column->name()}], and the form has no field of it.";
+            }
+        }
+        foreach ($field->lookups as $lookup) {
+            if ($lookup->column !== null) {
+                $this->column("{$at}: {$lookup->kind->value} [{$lookup->column->name()}]", $lookup->column->holder(), $lookup->column->name(), ValueKind::cases());
+            } elseif ($field->isInput() || is_a($model, Input::class, true)) {
+                $this->problems[] = "{$at} is a value that no record holds, so no other can have it: name a column with `uniqueIn()`.";
             }
         }
     }

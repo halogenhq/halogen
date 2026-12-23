@@ -10,6 +10,7 @@ use DateTimeZone;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
+use Halogen\Form\Select;
 use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
 use Halogen\Resource;
@@ -77,8 +78,26 @@ final class StaffResource extends Resource
     {
         return Form::make([
             TextInput::make($user->name)->required()->maxLength(255),
-            TextInput::make($user->email)->email()->required()->unique(),
+            TextInput::make($user->email)->email()->required()->unique()->liveValidation(),
+            Select::enum($user->role)->required()->default(Role::Author)->editableFor('assignRole')->disabledOn(Operation::Edit),
             Textarea::make($user->bio)->rows(3)->nullable()->maxLength(500)->hiddenOn(Operation::Create)->columnSpanFull(),
+            Select::timeZone($user->timezone)
+                ->label(__('Time zone'))
+                ->nullable()
+                ->placeholder(__("Hanoi, the newsroom's"))
+                ->helperText(__('The panel shows them times in this zone.'))
+                ->hiddenOn(Operation::Create),
+            TextInput::make($user->password)
+                ->password()
+                ->revealable()
+                ->minLength(8)
+                ->confirmed()
+                ->helperText(__('Leave it blank to keep the current one.'))
+                ->hiddenOn(Operation::Create),
+            TextInput::make($user->input('password_confirmation'))
+                ->label(__('Confirm password'))
+                ->password()
+                ->hiddenOn(Operation::Create),
         ]);
     }
 
@@ -118,7 +137,7 @@ final class StaffResource extends Resource
     /** Nobody knows the password of a new colleague, who sets their own. */
     public function mutateBeforeCreate(array $attributes): array
     {
-        return [...$attributes, 'role' => Role::Author, 'password' => Str::random(40)];
+        return [...$attributes, 'password' => Str::random(40)];
     }
 
     /** The colleague works on the title that the admin adds them from. */

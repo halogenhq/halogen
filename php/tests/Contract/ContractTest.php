@@ -107,7 +107,7 @@ it('has nothing in its namespace that the contract lacks', function () {
     $files = array_map(fn (string $path): string => basename($path, '.php'), glob(__DIR__.'/../../src/Schema/*.php') ?: []);
     $known = [...array_keys(Definitions::classes()), ...array_keys(Definitions::enums()), ...array_keys(Definitions::interfaces())];
 
-    expect(array_values(array_diff($files, $known)))->toBe(['Absent', 'CustomColor', 'CustomIcon', 'FilterValue', 'IconElement', 'Map', 'WireObject']);
+    expect(array_values(array_diff($files, $known)))->toBe(['Absent', 'CustomColor', 'CustomIcon', 'Expression', 'FilterValue', 'IconElement', 'Map', 'WireObject']);
 });
 
 it("describes the pages of Laravel's own paginators", function (string $definition, Closure $page) {

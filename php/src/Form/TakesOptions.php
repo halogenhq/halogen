@@ -141,7 +141,9 @@ trait TakesOptions
             return array_map(self::text(...), is_array($values) ? array_values($values) : [$values]);
         }
 
-        return is_bool($value) ? $value : self::text(is_array($value) ? $value[0] ?? null : $value);
+        $one = is_array($value) ? $value[0] ?? null : $value;
+
+        return is_bool($one) ? $one : self::text($one);
     }
 
     /** @param Column<Model|Input, mixed> $column */

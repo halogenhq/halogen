@@ -15,10 +15,14 @@ use LogicException;
  */
 final readonly class Column
 {
-    /** @param class-string<TModel> $model */
+    /**
+     * @param  class-string<TModel>  $model
+     * @param  bool  $isInput  Whether the form takes the value and no record holds it.
+     */
     public function __construct(
         private string $model,
         private string $name,
+        public bool $isInput = false,
     ) {}
 
     /** @return class-string<TModel> */
@@ -47,7 +51,7 @@ final readonly class Column
     }
 
     /** @internal Whether it is a value of an action's input, which no table holds. */
-    public function isInput(): bool
+    public function isOfAction(): bool
     {
         return is_a($this->model, Input::class, true);
     }

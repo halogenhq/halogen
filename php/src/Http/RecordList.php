@@ -8,6 +8,7 @@ use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
 use Halogen\Icons\IconDrawings;
 use Halogen\Resource;
+use Halogen\Schema\Icon;
 use Halogen\Schema\IconElement;
 use Halogen\Schema\Map;
 use Halogen\Schema\RecordAbility;
@@ -16,6 +17,7 @@ use Halogen\Schema\ResourceRecord;
 use Halogen\Schema\TableQuery;
 use Halogen\Support\RecordKey;
 use Halogen\Table\Column;
+use Halogen\Table\IconColumn;
 use Halogen\Table\Pagination;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -23,6 +25,7 @@ use Illuminate\Pagination\Cursor;
 use Illuminate\Pagination\CursorPaginator;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -38,6 +41,9 @@ final class RecordList
 
     /** @var LengthAwarePaginator<int, Model>|Paginator<int, Model>|CursorPaginator<int, Model>|null */
     private LengthAwarePaginator|Paginator|CursorPaginator|null $page = null;
+
+    /** @var list<ResourceRecord>|null */
+    private ?array $rows = null;
 
     /** @var Map<Map<RecordActionState>>|null */
     private ?Map $actions = null;
@@ -72,6 +78,12 @@ final class RecordList
 
     /** @return list<ResourceRecord> */
     public function rows(): array
+    {
+        return $this->rows ??= $this->shown();
+    }
+
+    /** @return list<ResourceRecord> */
+    private function shown(): array
     {
         $byRecord = array_filter($this->table->columns, fn (Column $column): bool => $this->access->decidesByRecord($this->resource, $column));
 
@@ -118,10 +130,14 @@ final class RecordList
         return $this->actions ??= $this->each(fn (Model $record): Map => $this->states->of($this->resource, $actions, $record));
     }
 
-    /** @return Map<list<IconElement>> Those that the records' actions name. */
+    /** @return Map<list<IconElement>> Those that the records' actions and the values of their icon columns name. */
     public function iconNodes(): Map
     {
-        return IconDrawings::in($this->actions()) ?? new Map;
+        $names = array_map(fn (Column $column): string => $column->name(), array_filter($this->table->columns, fn (Column $column): bool => $column instanceof IconColumn && $column->namesIcon()));
+        $values = $names === [] ? [] : array_map(fn (ResourceRecord $row): array => array_intersect_key($row->attributes, array_flip($names)), $this->rows());
+        $named = array_filter(Arr::flatten($values), is_string(...));
+
+        return IconDrawings::in($this->actions(), array_map(Icon::tryFrom(...), array_values($named))) ?? new Map;
     }
 
     /**

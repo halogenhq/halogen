@@ -344,4 +344,9 @@ An Eloquent model declares no columns, and PHP has no reference to a property. P
 | Action | `actions.add::<Publish>()` | `Publish::class`, or `Publish::using(fn (Definition $action) => ...)` for one place's look. The class is the name |
 | An action's input | A struct that derives `halogen::Input` | A `readonly` class that implements `Input`, whose constructor takes a value for each field |
 | Server closures | `label_with` | `labelUsing`, Laravel PHP's suffix |
+| State that a save changes | `dehydrate_state_with`, `mutate_dehydrated_state_with` | `dehydrateStateUsing()`, before validation, and `mutateDehydratedStateUsing()`, after it |
+| A form's input without a column | `TextInput::new(StaffInput::password_confirmation)`, a struct of inputs | `TextInput::make($user->input('password_confirmation'))`. `mutateBeforeCreate()` and `mutateBeforeSave()` read it among the values, and nothing stores it |
+| A live field | A field with `after_state_updated` | The same: `afterStateUpdated()` makes it live, and `liveOnBlur()` or `liveDebounced()` says when it sends |
+| Another model's column | `exists_in(Member::handle)` | `existsIn((new Columns(Member::class))->handle)` |
+| Rules of a value | `Rule::alpha_dash()` | Laravel's own, such as `'alpha_dash'`, `Rule::in([])` or a rule object, in `rule()` and `tagRules()` |
 | Enums | `Operation::Edit` | `Operation::Edit`, a backed enum in `Halogen\Schema` |

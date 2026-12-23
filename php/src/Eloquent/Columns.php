@@ -25,6 +25,17 @@ final class Columns
         $this->_model = $model;
     }
 
+    /**
+     * A value that the form takes and no record holds, such as the current password. The resource's `mutateBeforeCreate()`
+     * and `mutateBeforeSave()` find it among the validated values.
+     *
+     * @return Column<TModel, never>
+     */
+    public function input(string $name): Column
+    {
+        return new Column($this->_model, $name, isInput: true);
+    }
+
     /** @return Column<TModel, mixed>|Relation<EloquentRelation<Model, Model, mixed>> */
     public function __get(string $name): Column|Relation
     {

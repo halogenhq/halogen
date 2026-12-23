@@ -8,7 +8,9 @@ use App\Enums\Amenity;
 use Illuminate\Database\Eloquent\Casts\AsEnumCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
+/** @property Collection<int, Amenity> $amenities */
 final class Venue extends Model
 {
     /** @return HasMany<Meetup, $this> */

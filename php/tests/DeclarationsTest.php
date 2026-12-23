@@ -285,8 +285,8 @@ it('reports what a field asks for that its column cannot give', function () {
     };
 
     expect(array_map(fn (string $problem): string => substr($problem, (int) strpos($problem, 'form(): ')), problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$members]))))->toBe([
-        "form(): TextInput [handle] is text, which `minValue()`, `maxValue()` and `step()` can't bound: use `maxLength()`, or make it `numeric()`.",
-        "form(): TextInput [age] is a number, which `maxLength()` can't bound: use `maxValue()`.",
+        "form(): TextInput [handle] is text, which `minValue()`, `maxValue()`, `step()` and `multipleOf()` can't bound: use `maxLength()`, or make it `numeric()`.",
+        "form(): TextInput [age] is a number, which `minLength()` and `maxLength()` can't bound: use `minValue()` and `maxValue()`.",
         "form(): TextInput [note] would store a password as the user types it: cast it to 'hashed' in the model.",
         'form(): TextInput [password] may be left blank, and its column takes no null: make the field `required()`, or give it a `default()`.',
         "form(): TextInput [plan] reveals a password that it doesn't mask: call `password()` too.",
@@ -446,7 +446,7 @@ it('lists what keeps an action from its place or from a run', function () {
                 Desk\Publish::using(fn (Definition $action): Definition => $action->label('Again')),
                 Desk\Retitle::using(fn (Definition $action): Definition => $action->keyBindings(KeyBinding::make(Key::K)->primary(), KeyBinding::make(Key::P)->primary()->shift(), KeyBinding::make(Key::Enter))),
                 Desk\Assign::using(fn (Definition $action): Definition => $action->schema(Desk\AssignInput::class, fn (Columns $input): array => [
-                    TextInput::make($input->token)->unique(),
+                    TextInput::make($input->token)->unique()->confirmed(),
                     TextInput::make($input->fee)->visibleFor('viewFee'),
                 ])->accessSelectedRecords(Desk\AssignInput::class, fn (Columns $input): Column => $input->token)),
                 Desk\Export::using(fn (Definition $action): Definition => $action->atomic()),
@@ -475,10 +475,11 @@ it('lists what keeps an action from its place or from a run', function () {
 
     expect($found)->toBe([
         'table() recordActions: two actions are [publish]. Give one a name() of its own.',
-        "table() recordActions: [assign] has the field [token], which can't be unique(): the action may write anything.",
         'table() recordActions: [assign] AssignInput takes the ticked rows as $token, which needs to be an array.',
         'table() recordActions: [assign] [token] takes the ticked rows: remove its field from the modal.',
         'table() recordActions: [assign] AssignInput takes a $author_id, and the modal has no field of it. Let it be null, or give it a default.',
+        'table() recordActions: [assign]: TextInput [token] has a rule that reads [token_confirmation], and the form has no field of it.',
+        'table() recordActions: [assign]: TextInput [token] is a value that no record holds, so no other can have it: name a column with `uniqueIn()`.',
         'table() recordActions: [assign]: TextInput [fee] runs on no record, and PostPolicy::viewFee() takes one.',
         "table() recordActions: [export] can't be atomic(): it runs once.",
         'table() recordActions: [wrong] has the footer action [assign], which needs to implement FooterAction.',

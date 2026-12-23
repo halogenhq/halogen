@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Tests\Fixtures\Desk;
 
 use Halogen\Action\ActionGroup;
+use Halogen\Action\Definition;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\EditAction;
@@ -78,6 +79,18 @@ final class StoryResource extends Resource
     public function indexHeaderActions(): array
     {
         return [SyncFeed::class, UrlAction::make('Guidelines')->url('https://example.com/guide')->visibleFor('create')];
+    }
+
+    public function editHeaderActions(Columns $post): array
+    {
+        return [
+            ...parent::editHeaderActions($post),
+            Sign::class,
+            Export::using(fn (Definition $action): Definition => $action->name('signed-export')->schema(VisitInput::class, fn (Columns $input): array => [
+                TextInput::make($input->url)->required(),
+                TextInput::make($input->input('current_password'))->password()->currentPassword()->required(),
+            ])),
+        ];
     }
 
     public function viewHeaderActions(Columns $post): array

@@ -18,7 +18,7 @@ use Illuminate\Database\Eloquent\Model;
  *
  * @internal
  */
-final class MorphKey extends Field implements ChoosesRecords
+final class MorphKey extends Field implements ChoosesRecords, OpensRecords
 {
     public string $typeName = '';
 
@@ -38,7 +38,6 @@ final class MorphKey extends Field implements ChoosesRecords
         return new self($column);
     }
 
-    /** @param Closure(Field, OfferedRecords): OptionModals $grant */
     public function grant(Closure $grant): void
     {
         $granted = array_map(fn (OfferedRecords $offered): OptionModals => $grant($this, $offered), $this->types);
@@ -82,9 +81,9 @@ final class MorphKey extends Field implements ChoosesRecords
         return [];
     }
 
-    public function rulesBeside(array $sent, array $stored): array
+    public function rulesBeside(SubmittedForm $form): array
     {
-        return $this->isNullable && filled(($sent + $stored)[$this->typeName] ?? null) ? [new RequiredWith($this->typeAttribute)] : [];
+        return [...parent::rulesBeside($form), ...($this->isNullable && filled($form->values->get($this->typeName)) ? [new RequiredWith($this->typeAttribute)] : [])];
     }
 
     public function mayWriteNull(): bool

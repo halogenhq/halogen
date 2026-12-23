@@ -8,14 +8,14 @@ use Closure;
 use Halogen\Schema\OptionModals;
 
 /**
- * A component that may open the forms and the table of its related resource.
+ * A field that may open the forms and the table of its related resource.
  *
  * @internal
  */
 interface OpensRecords
 {
     /**
-     * Keeps what the user may open. Without it, the component's schema offers nothing to open.
+     * Keeps what the user may open. Without it, the field's schema offers nothing to open.
      *
      * @param  Closure(Field, OfferedRecords): OptionModals  $grant
      */

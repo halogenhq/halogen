@@ -8,12 +8,11 @@ use Halogen\Form\OfferedRecords;
 use Halogen\Http\Catalog;
 use Halogen\Http\FormChoices;
 use Halogen\Http\ListQuery;
+use Halogen\Http\OptionSave;
 use Halogen\Http\RecordForm;
-use Halogen\Http\RecordQuery;
 use Halogen\Http\RecordValues;
 use Halogen\Http\RecordWriter;
 use Halogen\Http\RelatedRecords;
-use Halogen\Http\ResourceAccess;
 use Halogen\Http\StaleRecord;
 use Halogen\Icons\IconDrawings;
 use Halogen\PanelResources;
@@ -27,6 +26,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
+use LogicException;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
@@ -43,7 +43,6 @@ final readonly class OptionFormController
 
     public function __construct(
         private PanelResources $resources,
-        private ResourceAccess $access,
         private FormChoices $choices,
         private RelatedRecords $related,
         private RecordForm $form,
@@ -74,21 +73,17 @@ final readonly class OptionFormController
         ));
     }
 
-    public function store(Request $request, string $field): Response
+    public function store(Request $request, OptionSave $save): Response
     {
-        [$offered, $related] = $this->opened($request, $field, 'createOptionForm');
-        $attributes = $this->form->validate($request, $related, null, $offered->createForm());
-        if ($request->isAttemptingPrecognition()) {
-            return $this->passed();
-        }
+        $attributes = $this->form->validate($request, $save->related, null, $save->offered->createForm());
 
-        return $this->choose($offered, $related, $this->writer->create($related, $attributes));
+        return $this->choose($save, $this->writer->create($save->related, $attributes));
     }
 
     public function edit(Request $request, string $field, string $key): JsonResponse
     {
         [$offered, $related] = $this->opened($request, $field, 'editOptionForm');
-        $record = $this->find($offered, $related, $key);
+        $record = $this->choices->editable($offered, $related, $key);
         $fields = $this->form->fields($related, $record);
         $values = $this->values->form($related, $record, $fields);
 
@@ -109,22 +104,14 @@ final readonly class OptionFormController
         ));
     }
 
-    public function update(Request $request, string $field, string $key): Response
+    public function update(Request $request, OptionSave $save): Response
     {
-        [$offered, $related] = $this->opened($request, $field, 'editOptionForm');
-        $record = $this->find($offered, $related, $key);
-        if ($request->isAttemptingPrecognition()) {
-            $this->form->validate($request, $related, $record);
-
-            return $this->passed();
-        }
+        $record = $save->record ?? throw new LogicException('The route of an update names its record.');
         try {
-            $saved = $this->writer->update($related, $record, $request);
+            return $this->choose($save, $this->writer->update($save->related, $record, $request));
         } catch (StaleRecord $stale) {
             throw new ConflictHttpException($stale->getMessage(), $stale);
         }
-
-        return $this->choose($offered, $related, $saved);
     }
 
     /**
@@ -136,19 +123,9 @@ final readonly class OptionFormController
         return $this->choices->opened($this->resource, $field, $modal, ListQuery::text($request->query('parent')));
     }
 
-    /** @param \Halogen\Resource<Model> $related */
-    private function find(OfferedRecords $offered, Resource $related, string $key): Model
+    private function choose(OptionSave $save, Model $record): Response
     {
-        $record = RecordQuery::whereKeyIs($related->scopedQuery(), $offered->key, $key)->firstOrFail();
-        $this->access->authorize($related, 'update', $record);
-
-        return $record;
-    }
-
-    /** @param \Halogen\Resource<Model> $related */
-    private function choose(OfferedRecords $offered, Resource $related, Model $record): Response
-    {
-        $option = $this->related->option($offered, $record->refresh());
+        $option = $this->related->option($save->offered, $record->refresh());
         Inertia::flash('option', json_decode((string) json_encode($option, JSON_THROW_ON_ERROR), true));
 
         return redirect()->back(fallback: $this->resources->url($this->resource, 'index'));
@@ -165,10 +142,5 @@ final readonly class OptionFormController
         $key = $record->getRouteKey();
 
         return is_scalar($key) ? (string) $key : Absent::Property;
-    }
-
-    private function passed(): Response
-    {
-        return response()->noContent(headers: ['Precognition' => 'true', 'Precognition-Success' => 'true']);
     }
 }

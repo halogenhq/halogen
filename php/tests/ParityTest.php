@@ -2,17 +2,22 @@
 
 declare(strict_types=1);
 
+use Carbon\CarbonImmutable;
+use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Http\ListTables;
 use Halogen\Http\ResourceSchema;
 use Halogen\Schema\Absent;
 use Halogen\Schema\CardRole;
 use Halogen\Schema\PhoneFormat;
+use Halogen\Table\ColorColumn;
 use Halogen\Table\TextColumn;
 use Halogen\Tests\Parity\Corpus;
 use Halogen\Tests\Parity\Declarations;
 use Halogen\Tests\Parity\Post;
 use Halogen\Tests\TestCase;
+
+use function Halogen\Form\field;
 
 uses(TestCase::class);
 
@@ -64,6 +69,32 @@ it('builds the forms of a file whose other cases wait', function (string $file) 
     }
 })->with(array_keys(Declarations::partialForms()));
 
+it('builds the conditions of the corpus', function () {
+    $post = new Columns(Post::class);
+    $conditions = [
+        5 => field($post->reading_time)->gte(20),
+        6 => field($post->fee)->lt(field($post->reading_time)),
+        7 => field($post->title)->contains('Rust')->and(field($post->tags)->countGt(1)),
+        8 => field($post->published_at)->gt(CarbonImmutable::parse('2026-01-01T07:00:00+07:00')),
+        9 => field($post->title)->startsWith('Learning')->or(field($post->content)->filled()->not()),
+    ];
+
+    foreach ($conditions as $at => $condition) {
+        $expected = data_get(Corpus::cases('conditions'), "0.form.components.{$at}.visibleWhen");
+        expect(Corpus::differences($expected, Corpus::decode($condition)))->toBe([]);
+    }
+});
+
+it('joins conditions of one kind, and takes back a negation', function () {
+    $post = new Columns(Post::class);
+    [$a, $b, $c] = [field($post->title)->filled(), field($post->slug)->blank(), field($post->embargo_on)->lte(CarbonImmutable::parse('2026-01-01T00:00:00+07:00'))];
+
+    expect(Corpus::decode($a->and($b)->and($c)))->toEqual(Corpus::decode($a->and($b->and($c))))
+        ->and(Corpus::decode($a->or($b)->and($c)))->toHaveKey('exprs.0.op', 'or')
+        ->and($b->not()->not())->toEqual($b)
+        ->and(Corpus::decode($c))->toMatchArray(['op' => 'lte', 'than' => ['value' => '2026-01-01']]);
+});
+
 it('builds the lists of the corpus', function (string $file) {
     // The corpus names the record's title and lays the cards out as those of a resource without one. The icons' drawings are no builder's.
     $resources = array_map(
@@ -74,7 +105,7 @@ it('builds the lists of the corpus', function (string $file) {
     expect(driftFrom($file, 'resource', $resources))->toBe([]);
 })->with(array_keys(Declarations::resources()));
 
-it('names a code and calls a phone number in a text column', function () {
+it('builds a column of a file whose other cases wait', function () {
     $post = new Columns(Post::class);
     $columns = [
         ['codes', 1, 1, TextColumn::make($post->category)->label('Country')->countryName()],
@@ -82,6 +113,7 @@ it('names a code and calls a phone number in a text column', function () {
         ['codes', 1, 3, TextColumn::make($post->status)->label('Currency')->currencyName()],
         ['phone-input', 3, 1, TextColumn::make($post->category)->label('Phone')->phone()],
         ['phone-input', 3, 2, TextColumn::make($post->slug)->label('Desk')->phone(PhoneFormat::National)],
+        ['column-presentation', 2, 3, ColorColumn::make(new Column(Post::class, 'accent_color'))->copyable()],
     ];
 
     foreach ($columns as [$file, $case, $at, $column]) {

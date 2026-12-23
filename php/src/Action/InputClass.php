@@ -8,6 +8,7 @@ use BackedEnum;
 use DateTime;
 use DateTimeImmutable;
 use DateTimeInterface;
+use Halogen\Eloquent\Column;
 use Halogen\Form\Field;
 use Illuminate\Support\Facades\Date;
 use LogicException;
@@ -72,15 +73,29 @@ final class InputClass
     {
         $values = [];
         foreach (array_keys(self::parameters($input::class)) as $name) {
-            $value = $input->{$name};
-            $values[$name] = match (true) {
-                $value instanceof BackedEnum => $value->value,
-                $value instanceof DateTimeInterface => Date::instance($value)->toJSON(),
-                default => $value,
-            };
+            $values[$name] = self::wire($input->{$name});
         }
 
         return $values;
+    }
+
+    public static function wire(mixed $value): mixed
+    {
+        return match (true) {
+            $value instanceof BackedEnum => $value->value,
+            $value instanceof DateTimeInterface => Date::instance($value)->toJSON(),
+            default => $value,
+        };
+    }
+
+    /**
+     * A field's value as the input's parameter of its name holds it.
+     *
+     * @param  class-string<Input>  $input
+     */
+    public static function held(string $input, string $name, mixed $value): mixed
+    {
+        return $value === null ? null : self::cast($value, self::typeOf(self::parameters($input)[$name] ?? null));
     }
 
     /**
@@ -94,6 +109,8 @@ final class InputClass
     public static function problems(string $input, array $fields, ?string $selected = null): array
     {
         $parameters = self::parameters($input);
+        // What `input()` names is for the modal's own rules, and the action has no part of it.
+        $fields = array_values(array_filter($fields, fn (Field $field): bool => ! $field->column instanceof Column || ! $field->column->isInput));
         $names = array_map(fn (Field $field): string => $field->name(), $fields);
         $problems = array_map(
             fn (string $name): string => "[{$name}] has no parameter of the constructor of {$input}.",

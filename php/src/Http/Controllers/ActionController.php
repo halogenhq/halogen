@@ -6,21 +6,20 @@ namespace Halogen\Http\Controllers;
 
 use Halogen\Action\BoundAction;
 use Halogen\Action\FooterAction;
-use Halogen\Action\Input;
 use Halogen\Action\InputClass;
 use Halogen\Action\ReplicateAction;
-use Halogen\Eloquent\Conditions;
 use Halogen\Form\Field;
 use Halogen\Http\ActionAnswer;
 use Halogen\Http\ActionDownloads;
+use Halogen\Http\ActionForm;
+use Halogen\Http\ActionRequest;
 use Halogen\Http\ActionRunner;
-use Halogen\Http\ActionSchema;
 use Halogen\Http\ActionStates;
 use Halogen\Http\ActionThrottle;
+use Halogen\Http\BulkActionRequest;
 use Halogen\Http\Catalog;
-use Halogen\Http\Failure;
 use Halogen\Http\FieldOptions;
-use Halogen\Http\Precognition;
+use Halogen\Http\LiveForm;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordQuery;
 use Halogen\Http\RecordValues;
@@ -35,7 +34,9 @@ use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\ActionModal;
 use Halogen\Schema\Map;
+use Halogen\Schema\Operation;
 use Halogen\Schema\Status;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Container\Attributes\RouteParameter;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
@@ -55,68 +56,63 @@ final readonly class ActionController
         private PanelResources $resources,
         private ResourceActions $actions,
         private ResourceAccess $access,
-        private ActionSchema $schema,
         private ActionRunner $runner,
         private ActionThrottle $throttle,
         private ActionAnswer $answer,
         private ActionDownloads $downloads,
-        private RecordForm $form,
+        private ActionForm $form,
+        private RecordForm $records,
         private RecordValues $values,
         #[RouteParameter('resource')] string $resource,
     ) {
         $this->resource = $resources->get($resource);
     }
 
-    public function record(Request $request, RecordWriter $writer, SavedRecord $saved, string $record, string $action): Response
+    public function record(Request $request, ActionRequest $asked, RecordWriter $writer, SavedRecord $saved): Response
     {
-        Failure::keepsStatus($request);
-        $bound = $this->actions->onRecord($this->resource, $action);
-        $found = $this->find($record);
-        $this->access->authorizeAction($this->resource, $bound, $found);
+        $bound = $asked->action;
+        $found = $asked->record ?? throw new LogicException('The route of a record\'s action names its record.');
         if ($bound->isBuiltin('edit') || $bound->isBuiltin('view')) {
             return redirect($this->resources->url($this->resource, $bound->name === 'edit' ? 'edit' : 'show', $found));
         }
         if ($bound->isBuiltin('delete')) {
-            return $request->isAttemptingPrecognition() ? Precognition::passed() : $this->delete($request, $writer, $bound, $found);
+            return $this->delete($request, $writer, $bound, $found);
         }
         if ($bound->definition instanceof ReplicateAction) {
-            return $request->isAttemptingPrecognition() ? Precognition::passed() : $this->replicate($writer, $saved, $bound, $bound->definition, $found);
-        }
-        $sent = $request->request->all();
-        if ($request->isAttemptingPrecognition()) {
-            $this->input($bound, $sent);
-
-            return Precognition::passed();
+            return $this->replicate($writer, $saved, $bound, $bound->definition, $found);
         }
         $isDownload = $bound->own()->isDownload ?? false;
         if (! $isDownload) {
             $this->throttle->attempt($this->resource, $bound, $found);
         }
-        $input = $this->input($bound, $sent);
+        $sent = $request->request->all();
+        $input = $this->form->input($this->resource, $bound, $sent);
         $version = $request->query('version');
         $version = is_string($version) && $version !== '' ? $version : null;
         if ($isDownload) {
-            $values = array_intersect_key($sent, array_flip([...array_map(fn (Field $field): string => $field->name(), $bound->fields), ...array_filter([$bound->selectedField()])]));
-
-            return Inertia::location($this->downloads->pend($this->resource, $bound, $found, $values, $version));
+            return Inertia::location($this->downloads->pend($this->resource, $bound, $found, $this->form->kept($this->resource, $bound, $sent), $version));
         }
 
         return $this->answer->of($request, $this->resource, $this->runner->onRecord($this->resource, $bound, $found, $input, $version));
     }
 
-    public function resource(Request $request, string $action): Response
+    public function resource(Request $request, ActionRequest $asked): Response
     {
-        Failure::keepsStatus($request);
-        $bound = $this->actions->onResource($this->resource, $action);
-        $this->access->authorizeAction($this->resource, $bound, null);
-        if ($request->isAttemptingPrecognition()) {
-            $this->input($bound, $request->request->all());
-
-            return Precognition::passed();
-        }
+        $bound = $asked->action;
         $this->throttle->attempt($this->resource, $bound);
+        $input = $this->form->input($this->resource, $bound, $request->request->all());
 
-        return $this->answer->of($request, $this->resource, $this->runner->onResource($this->resource, $bound, $this->input($bound, $request->request->all())));
+        return $this->answer->of($request, $this->resource, $this->runner->onResource($this->resource, $bound, $input));
+    }
+
+    public function formState(Request $request, ActionRequest $asked, LiveForm $live): JsonResponse
+    {
+        return $live->answer($request, $this->resource, $this->form->fields($this->resource, $asked->action), Operation::Create);
+    }
+
+    public function bulkFormState(Request $request, BulkActionRequest $asked, LiveForm $live): JsonResponse
+    {
+        return $live->answer($request, $this->resource, $this->form->fields($this->resource, $asked->action), Operation::Create);
     }
 
     /** What a record's modal shows of it as it opens. */
@@ -127,7 +123,7 @@ final readonly class ActionController
         $found = $this->find($record);
         $this->access->authorizeAction($this->resource, $bound, $found);
         $own = $bound->own();
-        $fields = array_values(array_filter($this->schema->fields($this->resource, $bound), fn (Field $field): bool => ! $field->isWriteOnly()));
+        $fields = array_values(array_filter($this->form->fields($this->resource, $bound), fn (Field $field): bool => ! $field->isWriteOnly()));
         $fill = $this->fill($request, $bound, $found);
         $values = $fill === null ? [] : $this->values->hydrate($found, $fields, $fill);
 
@@ -139,31 +135,18 @@ final readonly class ActionController
             footerActions: $footers ?? Absent::Property,
             heading: $own?->modalHeadingOf === null ? Absent::Property : ($own->modalHeadingOf)($found),
             iconNodes: IconDrawings::in($footers) ?? Absent::Property,
-            optionLabels: ($labels = $this->form->labels($fields, $values))->entries === [] ? Absent::Property : $labels,
+            optionLabels: ($labels = $this->records->labels($fields, $values))->entries === [] ? Absent::Property : $labels,
         ))->header('Cache-Control', 'no-store');
     }
 
-    public function recordOptions(Request $request, FieldOptions $options, string $record, string $action, string $field): JsonResponse
+    public function options(Request $request, ActionRequest $asked, FieldOptions $options, #[RouteParameter('field')] string $field): JsonResponse
     {
-        $bound = $this->actions->onRecord($this->resource, $action);
-        $this->access->authorizeAction($this->resource, $bound, $this->find($record));
-
-        return $this->options($request, $options, $bound, $field);
+        return $this->offered($request, $options, $asked->action, $field);
     }
 
-    public function resourceOptions(Request $request, FieldOptions $options, string $action, string $field): JsonResponse
+    public function bulkOptions(Request $request, BulkActionRequest $asked, FieldOptions $options, #[RouteParameter('field')] string $field): JsonResponse
     {
-        $bound = $this->actions->onResource($this->resource, $action);
-        $this->access->authorizeAction($this->resource, $bound, null);
-
-        return $this->options($request, $options, $bound, $field);
-    }
-
-    public function bulkOptions(Request $request, FieldOptions $options, string $action, string $field): JsonResponse
-    {
-        $this->access->authorize($this->resource, 'viewAny');
-
-        return $this->options($request, $options, $this->actions->onSelection($this->resource, $action), $field);
+        return $this->offered($request, $options, $asked->action, $field);
     }
 
     public function download(Request $request, string $record, string $token): Response
@@ -175,7 +158,7 @@ final readonly class ActionController
         abort_unless($bound->own()->isDownload ?? false, 404);
         $this->access->authorizeAction($this->resource, $bound, $found);
         $this->throttle->attempt($this->resource, $bound, $found);
-        $result = $this->runner->onRecord($this->resource, $bound, $found, $this->input($bound, $pending['values']), $pending['version']);
+        $result = $this->runner->onRecord($this->resource, $bound, $found, $this->form->withoutPassword($this->resource, $bound, $pending['values']), $pending['version']);
 
         return $result->download ?? throw new LogicException("[{$bound->name}] answered without a file: return ActionResult::download().");
     }
@@ -211,42 +194,21 @@ final readonly class ActionController
                 throw new BadRequestHttpException('The input of the modal is a JSON object.');
             }
 
-            return InputClass::values($bound->handler->fillFrom($record, $this->input($bound->parent, $values)));
+            return InputClass::values($bound->handler->fillFrom($record, $this->form->withoutPassword($this->resource, $bound->parent, $values)));
         }
         $fill = $bound->own()?->fill;
 
         return $fill === null ? null : InputClass::values($fill($record));
     }
 
-    /** @param array<mixed> $sent */
-    private function input(BoundAction $bound, #[\SensitiveParameter] array $sent): Input
+    private function offered(Request $request, FieldOptions $options, BoundAction $bound, string $name): JsonResponse
     {
-        $values = $this->form->check($this->resource, $this->schema->fields($this->resource, $bound), $sent);
-        $selected = $bound->selectedField();
+        $field = array_find($this->form->fields($this->resource, $bound), fn (Field $one): bool => $one->name() === $name) ?? abort(404);
+        if (! $field->writesOn(Operation::Create)) {
+            throw new AuthorizationException;
+        }
 
-        return $bound->input($selected === null ? $values : [...$values, $selected => $this->selected($sent[$selected] ?? [])]);
-    }
-
-    /**
-     * The route keys of the ticked rows that the user reaches.
-     *
-     * @return list<int|string>
-     */
-    private function selected(mixed $sent): array
-    {
-        abort_if(! is_array($sent) || count($sent) > $this->resource->resolveTable()->maxSelectableRecords, 422);
-        $query = $this->resource->scopedQuery();
-        $model = $query->getModel();
-        $name = $model->getRouteKeyName();
-        $keys = array_filter($sent, fn (mixed $key): bool => (is_int($key) || is_string($key)) && Conditions::takesKey($model, $name, $key));
-
-        /** @var list<int|string> */
-        return $query->whereIn($query->qualifyColumn($name), $keys)->orderBy($model->getQualifiedKeyName())->pluck($query->qualifyColumn($name))->all();
-    }
-
-    private function options(Request $request, FieldOptions $options, BoundAction $bound, string $field): JsonResponse
-    {
-        return $options->answer($request, array_find($this->schema->fields($this->resource, $bound), fn (Field $one): bool => $one->name() === $field) ?? abort(404));
+        return $options->answer($request, $field);
     }
 
     private function find(string $key): Model

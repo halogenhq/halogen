@@ -13,6 +13,7 @@ use Halogen\Action\FooterAction;
 use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\DateTimePicker;
+use Halogen\Form\RelativeDate;
 use Halogen\Schema\Icon;
 use Illuminate\Database\Eloquent\Model;
 
@@ -33,7 +34,7 @@ final class SchedulePost extends Action implements FooterAction
             ->schema(SchedulePostInput::class, fn (Columns $input): array => [
                 DateTimePicker::make($input->publish_on)
                     ->required()
-                    ->minDate(now())
+                    ->afterDate(RelativeDate::Now)
                     ->helperText(__('The post waits in the editorial calendar until then.')),
             ])
             ->modalHeading(__('Schedule the post'))

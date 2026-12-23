@@ -5,22 +5,16 @@ declare(strict_types=1);
 namespace Halogen\Http\Controllers;
 
 use Halogen\Action\ActionResult;
-use Halogen\Action\BoundAction;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Conditions;
 use Halogen\Http\ActionAnswer;
+use Halogen\Http\ActionForm;
 use Halogen\Http\ActionRunner;
-use Halogen\Http\ActionSchema;
 use Halogen\Http\ActionThrottle;
+use Halogen\Http\BulkActionRequest;
 use Halogen\Http\Catalog;
-use Halogen\Http\Failure;
 use Halogen\Http\ListQuery;
 use Halogen\Http\ListRecords;
 use Halogen\Http\ListTables;
-use Halogen\Http\Precognition;
-use Halogen\Http\RecordForm;
-use Halogen\Http\ResourceAccess;
-use Halogen\Http\ResourceActions;
 use Halogen\Notification;
 use Halogen\PanelResources;
 use Halogen\Resource;
@@ -40,31 +34,20 @@ final readonly class BulkActionController
 
     public function __construct(
         private PanelResources $resources,
-        private ResourceAccess $access,
-        private ResourceActions $actions,
-        private ActionSchema $schema,
         private ActionRunner $runner,
         private ActionThrottle $throttle,
         private ActionAnswer $answer,
-        private RecordForm $form,
+        private ActionForm $form,
         private ListTables $tables,
         #[RouteParameter('resource')] string $resource,
     ) {
         $this->resource = $resources->get($resource);
     }
 
-    public function __invoke(Request $request, string $action): Response
+    public function __invoke(Request $request, BulkActionRequest $asked): Response
     {
-        Failure::keepsStatus($request);
-        // The toast names records, whichever way they were selected.
-        $this->access->authorize($this->resource, 'viewAny');
-        $bound = $this->actions->onSelection($this->resource, $action);
+        $bound = $asked->action;
         $keys = $this->selected($request);
-        if ($request->isAttemptingPrecognition()) {
-            $this->input($request, $bound);
-
-            return Precognition::passed();
-        }
         if ($request->request->get('all') === true && $bound->isVersioned()) {
             return $this->refused('bulk_actions.requires_selection');
         }
@@ -73,7 +56,7 @@ final readonly class BulkActionController
             return $this->refused('bulk_actions.too_many', ['max' => $most]);
         }
         $this->throttle->attempt($this->resource, $bound);
-        $outcome = $this->runner->onSelection($this->resource, $bound, $keys, $this->input($request, $bound), $this->versions($request));
+        $outcome = $this->runner->onSelection($this->resource, $bound, $keys, $this->form->input($this->resource, $bound, $asked->input()), $this->versions($request));
         if ($outcome instanceof ActionResult) {
             return $this->answer->of($request, $this->resource, $outcome);
         }
@@ -89,13 +72,6 @@ final readonly class BulkActionController
         Notification::make(Catalog::current()->message($message, $replace))->status(Status::Danger)->send();
 
         return $this->answer->back($this->resource);
-    }
-
-    private function input(Request $request, BoundAction $action): Input
-    {
-        $sent = $request->request->all()['input'] ?? [];
-
-        return $action->input($this->form->check($this->resource, $this->schema->fields($this->resource, $action), is_array($sent) ? $sent : []));
     }
 
     /** @return array<string> */

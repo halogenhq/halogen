@@ -9,6 +9,7 @@ use Halogen\Http\Controllers\BulkActionController;
 use Halogen\Http\Controllers\BundleController;
 use Halogen\Http\Controllers\CatalogController;
 use Halogen\Http\Controllers\DashboardController;
+use Halogen\Http\Controllers\FormStateController;
 use Halogen\Http\Controllers\HomeController;
 use Halogen\Http\Controllers\LoginController;
 use Halogen\Http\Controllers\LogoutController;
@@ -33,7 +34,9 @@ use Halogen\Resource;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Routing\Router;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
@@ -113,6 +116,8 @@ final readonly class PanelRoutes
     private function resource(Router $router, string $class, Resource $resource): void
     {
         $slug = $resource->slug();
+        $throttle = ThrottleRequests::using(LiveRequests::LIMITER);
+        $live = [$throttle, HandlePrecognitiveRequests::class];
         $routes = [
             'index' => $router->get($slug, [ResourceController::class, 'index']),
             ...($resource->isSimple() ? [] : [
@@ -121,22 +126,26 @@ final readonly class PanelRoutes
                 'edit' => $router->get("{$slug}/{record}/edit", [ResourceController::class, 'edit']),
             ]),
             'record-view' => $router->get("{$slug}/{record}/record-view", [ResourceController::class, 'recordView']),
-            'store' => $router->post($slug, [ResourceController::class, 'store']),
-            'update' => $router->patch("{$slug}/{record}", [ResourceController::class, 'update']),
-            'bulk-action' => $router->post("{$slug}/bulk-actions/{action}", BulkActionController::class),
+            'store' => $router->post($slug, [ResourceController::class, 'store'])->middleware($live),
+            'update' => $router->patch("{$slug}/{record}", [ResourceController::class, 'update'])->middleware($live),
+            'form-state' => $router->post("{$slug}/form-state", FormStateController::class)->middleware($throttle),
+            'bulk-action' => $router->post("{$slug}/bulk-actions/{action}", BulkActionController::class)->middleware($live),
+            'bulk-action.form-state' => $router->post("{$slug}/bulk-actions/{action}/form-state", [ActionController::class, 'bulkFormState'])->middleware($throttle),
             'field-options' => $router->get("{$slug}/fields/{field}/options", [OptionsController::class, 'field']),
             'option-form' => $router->get("{$slug}/fields/{field}/option-form", [OptionFormController::class, 'create']),
-            'option-form.store' => $router->post("{$slug}/fields/{field}/option-form", [OptionFormController::class, 'store']),
+            'option-form.store' => $router->post("{$slug}/fields/{field}/option-form", [OptionFormController::class, 'store'])->middleware($live),
             'option-form.edit' => $router->get("{$slug}/fields/{field}/option-form/{key}", [OptionFormController::class, 'edit']),
-            'option-form.update' => $router->patch("{$slug}/fields/{field}/option-form/{key}", [OptionFormController::class, 'update']),
+            'option-form.update' => $router->patch("{$slug}/fields/{field}/option-form/{key}", [OptionFormController::class, 'update'])->middleware($live),
             'field-table' => $router->get("{$slug}/fields/{field}/table", SelectTableController::class),
             'filter-options' => $router->get("{$slug}/filters/{filter}/options", [OptionsController::class, 'filter']),
-            'record-action' => $router->post("{$slug}/{record}/actions/{action}", [ActionController::class, 'record']),
+            'record-action' => $router->post("{$slug}/{record}/actions/{action}", [ActionController::class, 'record'])->middleware($live),
+            'record-action.form-state' => $router->post("{$slug}/{record}/actions/{action}/form-state", [ActionController::class, 'formState'])->middleware($throttle),
             'action-modal' => $router->get("{$slug}/{record}/action-modal", [ActionController::class, 'modal']),
             'action-download' => $router->get("{$slug}/{record}/action-downloads/{token}", [ActionController::class, 'download']),
-            'record-action-options' => $router->get("{$slug}/{record}/actions/{action}/fields/{field}/options", [ActionController::class, 'recordOptions']),
-            'resource-action' => $router->post("{$slug}/actions/{action}", [ActionController::class, 'resource']),
-            'resource-action-options' => $router->get("{$slug}/actions/{action}/fields/{field}/options", [ActionController::class, 'resourceOptions']),
+            'record-action-options' => $router->get("{$slug}/{record}/actions/{action}/fields/{field}/options", [ActionController::class, 'options']),
+            'resource-action' => $router->post("{$slug}/actions/{action}", [ActionController::class, 'resource'])->middleware($live),
+            'resource-action.form-state' => $router->post("{$slug}/actions/{action}/form-state", [ActionController::class, 'formState'])->middleware($throttle),
+            'resource-action-options' => $router->get("{$slug}/actions/{action}/fields/{field}/options", [ActionController::class, 'options']),
             'bulk-action-options' => $router->get("{$slug}/bulk-actions/{action}/fields/{field}/options", [ActionController::class, 'bulkOptions']),
         ];
         foreach ($routes as $verb => $route) {

@@ -1,0 +1,316 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Form;
+
+use Closure;
+use Halogen\Action\Input;
+use Halogen\Eloquent\Column;
+use Halogen\Http\Catalog;
+use Halogen\Schema\Expr;
+use Illuminate\Contracts\Validation\Rule;
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder;
+use Stringable;
+
+use function Illuminate\Support\enum_value;
+
+/**
+ * The rules that every field takes. Those that read another field read what the form submits, and what the record holds
+ * of a field that an update leaves out.
+ *
+ * @internal
+ *
+ * @phpstan-type AnyRule string|list<mixed>|Closure|Rule|ValidationRule|Stringable
+ */
+trait HasRules
+{
+    /** @var array<Lookup> */
+    public private(set) array $lookups = [];
+
+    /**
+     * The columns of the other fields that a rule reads.
+     *
+     * @var list<Column<Model|Input, mixed>>
+     */
+    public private(set) array $reads = [];
+
+    /** @var list<Closure(SubmittedForm): AnyRule> */
+    private array $rules = [];
+
+    /** @var array<string, string> */
+    private array $messages = [];
+
+    private ?string $validationAttribute = null;
+
+    /** Runs rules of Laravel's or of your own, each on its own, as `rule('lowercase', new ValidIsbn)` does. A blank value skips them. */
+    public function rule(string|Closure|Rule|ValidationRule|Stringable ...$rules): static
+    {
+        foreach ($rules as $rule) {
+            $this->addRule($rule);
+        }
+
+        return $this;
+    }
+
+    /** What a message calls the field, in place of its label. */
+    public function validationAttribute(string $attribute): static
+    {
+        $this->validationAttribute = $attribute;
+
+        return $this;
+    }
+
+    /** Replaces a rule's message, which may name the field as `:attribute`. */
+    public function validationMessage(RuleKind $rule, string $message): static
+    {
+        $this->messages[$rule->value] = $message;
+
+        return $this;
+    }
+
+    /** Refuses a value that another record has. */
+    public function unique(): static
+    {
+        $this->lookups['unique'] = new Lookup(RuleKind::Unique);
+
+        return $this;
+    }
+
+    /**
+     * Refuses a value that another record has among those that the closure keeps.
+     *
+     * @param  Closure(Builder): mixed  $where
+     */
+    public function uniqueWhere(Closure $where): static
+    {
+        $this->lookups['unique'] = new Lookup(RuleKind::Unique, where: $where);
+
+        return $this;
+    }
+
+    /**
+     * Refuses a value that a record of another model has, as `uniqueIn((new Columns(User::class))->email)` does. It reads
+     * the tenant's records alone where a resource of that model keeps to the tenant.
+     *
+     * @param  Column<Model, mixed>  $column
+     */
+    public function uniqueIn(Column $column): static
+    {
+        $this->lookups[] = new Lookup(RuleKind::Unique, $column);
+
+        return $this;
+    }
+
+    /**
+     * @param  Column<Model, mixed>  $column
+     * @param  Closure(Builder): mixed  $where
+     */
+    public function uniqueInWhere(Column $column, Closure $where): static
+    {
+        $this->lookups[] = new Lookup(RuleKind::Unique, $column, $where);
+
+        return $this;
+    }
+
+    /**
+     * Refuses a value that no record of another model has. It reads the tenant's records as `uniqueIn()` does.
+     *
+     * @param  Column<Model, mixed>  $column
+     */
+    public function existsIn(Column $column): static
+    {
+        $this->lookups[] = new Lookup(RuleKind::Exists, $column);
+
+        return $this;
+    }
+
+    /**
+     * @param  Column<Model, mixed>  $column
+     * @param  Closure(Builder): mixed  $where
+     */
+    public function existsInWhere(Column $column, Closure $where): static
+    {
+        $this->lookups[] = new Lookup(RuleKind::Exists, $column, $where);
+
+        return $this;
+    }
+
+    /**
+     * Requires a value while the other field has this one, in the browser and on the server. Any of the field's
+     * `requiredIf()`, `requiredUnless()`, `requiredWith()`, `requiredWithout()` and `requiredIfAccepted()` requires it.
+     *
+     * @param  Column<Model|Input, mixed>  $column
+     */
+    public function requiredIf(Column $column, mixed $value): static
+    {
+        return $this->addRequiredWhen(field($column)->eq($value));
+    }
+
+    /** @param Column<Model|Input, mixed> $column */
+    public function requiredUnless(Column $column, mixed $value): static
+    {
+        return $this->addRequiredWhen(field($column)->eq($value)->not());
+    }
+
+    /**
+     * Requires a value while the other field has any.
+     *
+     * @param  Column<Model|Input, mixed>  $column
+     */
+    public function requiredWith(Column $column): static
+    {
+        return $this->addRequiredWhen(field($column)->filled());
+    }
+
+    /** @param Column<Model|Input, mixed> $column */
+    public function requiredWithout(Column $column): static
+    {
+        return $this->addRequiredWhen(field($column)->blank());
+    }
+
+    /** @param Column<Model|Input, bool> $column */
+    public function requiredIfAccepted(Column $column): static
+    {
+        return $this->addRequiredWhen(field($column)->isTrue());
+    }
+
+    /** Refuses any value. */
+    public function prohibited(): static
+    {
+        $this->addRule(function (string $attribute, mixed $own, Closure $fail): void {
+            if (! self::isEmpty($own)) {
+                $fail($this->refusal(RuleKind::Prohibited));
+            }
+        });
+
+        return $this;
+    }
+
+    /** @param Column<Model|Input, mixed> $column */
+    public function prohibitedIf(Column $column, mixed $value): static
+    {
+        return $this->beside($column, RuleKind::ProhibitedIf, fn (mixed $own, mixed $other): bool => ! self::isEmpty($own) && Condition::equals($other, enum_value($value)), $value);
+    }
+
+    /** @param Column<Model|Input, mixed> $column */
+    public function prohibitedUnless(Column $column, mixed $value): static
+    {
+        return $this->beside($column, RuleKind::ProhibitedUnless, fn (mixed $own, mixed $other): bool => ! self::isEmpty($own) && ! Condition::equals($other, enum_value($value)), $value);
+    }
+
+    /**
+     * Refuses a value in the other field while this one has any.
+     *
+     * @param  Column<Model|Input, mixed>  $column
+     */
+    public function prohibits(Column $column): static
+    {
+        return $this->beside($column, RuleKind::Prohibits, fn (mixed $own, mixed $other): bool => ! self::isEmpty($own) && ! self::isEmpty($other));
+    }
+
+    /** @param Column<Model|Input, mixed> $column */
+    public function same(Column $column): static
+    {
+        return $this->beside($column, RuleKind::Same, fn (mixed $own, mixed $other): bool => ! Condition::equals($own, $other));
+    }
+
+    /** @param Column<Model|Input, mixed> $column */
+    public function different(Column $column): static
+    {
+        return $this->beside($column, RuleKind::Different, Condition::equals(...));
+    }
+
+    /**
+     * The rules that the setters above added.
+     *
+     * @internal
+     *
+     * @return list<AnyRule>
+     */
+    public function rulesBeside(SubmittedForm $form): array
+    {
+        return array_map(fn (Closure $rule): mixed => $rule($form), $this->rules);
+    }
+
+    /**
+     * The rules of each item of a list.
+     *
+     * @internal
+     *
+     * @return list<AnyRule>
+     */
+    public function itemRules(mixed $value): array
+    {
+        return [];
+    }
+
+    /**
+     * @internal
+     *
+     * @return array<string, string> By the field and the rule, as Laravel's validator takes them.
+     */
+    public function messages(): array
+    {
+        return array_combine(array_map(fn (string $rule): string => "{$this->name()}.{$rule}", array_keys($this->messages)), $this->messages);
+    }
+
+    /** @param AnyRule $rule */
+    protected function addRule(string|array|Closure|Rule|ValidationRule|Stringable $rule): void
+    {
+        $this->rules[] = fn (): mixed => $rule;
+    }
+
+    /**
+     * A rule that compares the field's value with another field's.
+     *
+     * @param  Column<Model|Input, mixed>  $column
+     * @param  Closure(mixed, mixed): bool  $refuses
+     */
+    protected function beside(Column $column, RuleKind $kind, Closure $refuses, mixed $value = null, string $form = ''): static
+    {
+        $this->reads[] = $column;
+        $this->rules[] = fn (SubmittedForm $submitted): Closure => function (string $attribute, mixed $own, Closure $fail) use ($submitted, $column, $kind, $refuses, $value, $form): void {
+            $other = $submitted->values->get($column->name());
+            if (! $refuses($own, $other)) {
+                return;
+            }
+            [$label, $text] = [$submitted->label($column->name()), self::text($value ?? $other)];
+            $fail($this->refusal($kind, ['other' => $label, 'date' => $label, 'values' => $text, 'value' => $text], $form));
+        };
+
+        return $this;
+    }
+
+    /** @param array<string, string|int> $replace */
+    protected function refusal(RuleKind $kind, array $replace = [], string $form = ''): string
+    {
+        $own = $this->messages[$kind->value] ?? null;
+
+        return $own === null ? Catalog::current()->message("validation.{$kind->value}{$form}", $replace) : Catalog::fill($own, $replace);
+    }
+
+    /** As Laravel's `prohibited` reads it. */
+    protected static function isEmpty(mixed $value): bool
+    {
+        return $value === null || $value === [] || is_string($value) && trim($value) === '';
+    }
+
+    private function addRequiredWhen(Expr $condition): static
+    {
+        return $this->requiredWhen($this->requiredWhen === null ? $condition : $this->requiredWhen->or($condition));
+    }
+
+    private static function text(mixed $value): string
+    {
+        $value = enum_value($value);
+
+        return match (true) {
+            is_string($value) => $value,
+            $value === null => '',
+            default => (string) json_encode($value),
+        };
+    }
+}

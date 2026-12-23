@@ -15,5 +15,5 @@ use Illuminate\Database\Eloquent\Model;
  */
 function field(Column $column): FieldValue
 {
-    return new FieldValue($column->name());
+    return new FieldValue($column);
 }

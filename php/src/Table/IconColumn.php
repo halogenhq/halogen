@@ -46,7 +46,7 @@ final class IconColumn extends Column
     private bool $isIconOnly = false;
 
     /**
-     * Shows the icon that `icons()` gives a value.
+     * Shows the icon that `icons()` gives a value, or that the value names, as `graduation-cap` does.
      *
      * @param  ModelColumn<Model, string|int|bool|BackedEnum>  $column
      */
@@ -139,6 +139,12 @@ final class IconColumn extends Column
         $this->isIconOnly = true;
 
         return $this;
+    }
+
+    /** @internal Whether the record's value is the name of its icon. */
+    public function namesIcon(): bool
+    {
+        return ! $this->isBoolean && $this->icons === [];
     }
 
     public function accepts(): array

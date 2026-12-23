@@ -13,6 +13,8 @@ use App\Admin\Actions\SubmitForReview;
 use App\Admin\Actions\SyncPartnerFeed;
 use App\Enums\Role;
 use App\Enums\Stage;
+use App\Enums\Visibility;
+use App\Models\Category;
 use App\Models\Post;
 use App\Models\Tag;
 use App\Models\User;
@@ -28,10 +30,13 @@ use Halogen\Form\Checkbox;
 use Halogen\Form\DatePicker;
 use Halogen\Form\DateTimePicker;
 use Halogen\Form\Form;
+use Halogen\Form\Radio;
 use Halogen\Form\Select;
+use Halogen\Form\Slot;
 use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
 use Halogen\Form\Toggle;
+use Halogen\Form\ToggleButtons;
 use Halogen\Resource;
 use Halogen\Schema\Alignment;
 use Halogen\Schema\Color;
@@ -49,8 +54,10 @@ use Halogen\Table\Tab;
 use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
+use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 
@@ -95,34 +102,53 @@ final class PostResource extends Resource
 
     public function form(Columns $post): Form
     {
+        $reviewer = new Columns(User::class);
+
         return Form::make([
             Select::relationship($post->user->name)->label(__('Author'))->hiddenOn(Operation::Create)->readOnly(),
             TextInput::make($post->title)->required()->maxLength(255)->autofocus(),
-            Select::relationship($post->category->name)->label(__('Category')),
-            Select::relationship($post->reviewer->name)->label(__('Reviewer'))->visibleFor('assignReviewer'),
+            ToggleButtons::enum($post->stage)->default(Stage::Draft)->grouped(),
+            Select::belongsToMany($post->tags->name)->label(__('Tags'))->createOptionForm(),
+            Select::relationship($post->category->name)->label(__('Category'))->editableFor('filePosts'),
+            Select::make($post->subcategory_id)
+                ->label(__('Subcategory'))
+                ->nullable()
+                ->optionsUsing($this->subcategories(...), $post->category_id)
+                ->editableFor('filePosts'),
+            Select::relationship($post->reviewer->name)
+                ->label(__('Reviewer'))
+                ->queryUsing(fn (Builder $staff) => $staff->whereNotNull('email_verified_at'))
+                ->searchableColumns($reviewer->name, $reviewer->email)
+                ->optionLabelUsing(fn (User $reviewer): string => "{$reviewer->name} ({$reviewer->email})")
+                ->editableFor('assignReviewer')
+                ->visibleWhen(field($post->stage)->isIn([Stage::InReview, Stage::Ready])),
             Textarea::make($post->excerpt)
                 ->rows(3)
                 ->autosize()
                 ->nullable()
                 ->maxLength(500)
+                ->requiredIf($post->stage, Stage::Ready)
                 ->helperText(__("The teaser under the headline, which a post needs before it's ready."))
+                ->belowContent(Slot::characterCount())
                 ->columnSpanFull(),
             TextInput::make($post->reading_time)->minValue(1)->maxValue(600)->suffix('min'),
             TextInput::make($post->fee)
+                ->money('VND')
                 ->minValue(0)
-                ->suffix('₫')
                 ->helperText(__('What the magazine pays a freelance writer.'))
                 ->visibleFor('viewFee'),
             Toggle::make($post->published)
                 ->onIcon(Icon::Eye)
                 ->offIcon(Icon::EyeOff)
                 ->onColor(Color::Success)
-                ->visibleFor('publishPosts'),
+                ->editableFor('publishPosts'),
             DateTimePicker::make($post->published_at)
                 ->minDate(Carbon::parse(self::FOUNDED_ON))
                 ->visibleWhen(field($post->published)->isTrue())
-                ->visibleFor('publishPosts'),
+                ->editableFor('publishPosts'),
             DatePicker::make($post->expires_on)->helperText(__('The last day the post is shown.')),
+            Radio::enum($post->visibility)->descriptions(Visibility::descriptions())->default(Visibility::Public)->inline(),
+            Radio::boolean($post->comments_enabled)->label(__('Comments'))->default(true),
             Checkbox::make($post->featured)->helperText(__('Pin the post to the top of the home page.'))->visibleFor('feature'),
             TextInput::make($post->seo_title)
                 ->label(__('SEO title'))
@@ -136,7 +162,9 @@ final class PostResource extends Resource
                 ->nullable()
                 ->disabled()
                 ->hint(__('Set on import'))
-                ->hintIcon(Icon::Lock),
+                ->hintColor(Color::Info)
+                ->hintIcon(Icon::Lock)
+                ->hintIconTooltip(__('An imported post points search engines at the address where it first ran.')),
         ]);
     }
 
@@ -146,12 +174,7 @@ final class PostResource extends Resource
             TextColumn::make($post->id)->label(__('ID'))->sortable()->toggleableHiddenByDefault(),
             TextColumn::make($post->title)->description($post->excerpt)->sortable()->searchable(),
             TextColumn::make($post->slug)->toggleableHiddenByDefault(),
-            TextColumn::make($post->stage)->badge()->labels(Stage::options())->colors([
-                Stage::Pitch->value => Color::Gray,
-                Stage::Draft->value => Color::Gray,
-                Stage::InReview->value => Color::Warning,
-                Stage::Ready->value => Color::Success,
-            ])->toggleable(),
+            TextColumn::make($post->stage)->badge()->labels(Stage::options())->colors(Stage::colors())->toggleable(),
             TextColumn::relationship($post->user->name)->label(__('Author'))->sortable()->searchable(),
             IconColumn::boolean($post->published)->alignment(Alignment::Center),
             TextColumn::make($post->published_at)->dateTime()->sortable(),
@@ -287,6 +310,18 @@ final class PostResource extends Resource
     public function afterSave(Model $post): void
     {
         $this->refuseTakenSlug($post);
+    }
+
+    /** @return array<string> */
+    private function subcategories(string $category): array
+    {
+        $children = Category::query()
+            ->where('publication_id', app(CurrentTenant::class)->get()?->getKey())
+            ->where('parent_id', $category)
+            ->orderBy('name')
+            ->get();
+
+        return Arr::mapWithKeys($children->all(), fn (Category $child): array => [$child->id => $child->name]);
     }
 
     /** The model derives the slug as it saves, so only the saved post tells whether another has it. */
