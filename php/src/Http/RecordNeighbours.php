@@ -104,17 +104,19 @@ final readonly class RecordNeighbours
     }
 
     /**
-     * The columns that order the list, each with whether it goes down. Null for a list in groups, by relevance or in an
-     * order of the host's own, which no column holds.
+     * The columns that order the list, each with whether it goes down. Null for a list in groups of another value than
+     * a day, by relevance or in an order of the host's own, which no column holds.
      *
      * @return list<array{ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate, bool}>|null
      */
     private static function levels(ListTable $table, ListQuery $asked): ?array
     {
-        if ($asked->group !== null || $asked->isByRelevance) {
+        $group = $table->group($asked->group?->name);
+        // Days follow each other as their moments do. Other groups order by more than a column's value.
+        if ($asked->isByRelevance || $group !== null && (! $group->isOfDays() || $group->column instanceof RelatedColumn)) {
             return null;
         }
-        $levels = [];
+        $levels = $group === null ? [] : [[$group->column, $asked->group->descending ?? false]];
         foreach ($asked->sort as $level) {
             foreach ($table->sortOf($level->name) as $column) {
                 if ($column instanceof Closure) {
