@@ -7,8 +7,7 @@ use App\Models\User;
 use Tests\ServesPanel;
 use Tests\TestCase;
 
-// A streamed export limits the time of its process, which runs the rest of the suite too.
-pest()->extend(TestCase::class)->afterEach(fn () => set_time_limit(0))->in('.');
+pest()->extend(TestCase::class)->in('.');
 
 // Where the preview that the docs draw of a sample is frozen.
 function scene(string $id): string
