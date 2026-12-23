@@ -30,6 +30,7 @@ use Halogen\Eloquent\Columns;
 use Halogen\Entries\FileEntry;
 use Halogen\Entries\IconEntry;
 use Halogen\Entries\Infolist;
+use Halogen\Entries\ProgressEntry;
 use Halogen\Entries\RepeatableEntry;
 use Halogen\Entries\TableColumn as EntryColumn;
 use Halogen\Entries\TextEntry;
@@ -71,6 +72,7 @@ use Halogen\Table\Count;
 use Halogen\Table\FormFilter;
 use Halogen\Table\IconColumn;
 use Halogen\Table\Indicator;
+use Halogen\Table\ProgressColumn;
 use Halogen\Table\QueryFilter;
 use Halogen\Table\Sort;
 use Halogen\Table\Table;
@@ -266,9 +268,11 @@ final class MeetupResource extends Resource implements HasNavigationBadge
             TextEntry::make($meetup->level)->labels(Level::options()),
             TextEntry::make($meetup->starts_at)->label(__('Starts'))->dateTime()->dateStyle(DateStyle::Long)->timezone(self::TIMEZONE),
             TextEntry::make($meetup->ends_at)->label(__('Ends'))->time()->timezone(self::TIMEZONE)->placeholder(__('Open end')),
-            TextEntry::relationship($meetup->venue->name)->label(__('Venue'))->icon(Icon::MapPin)->placeholder(__('Online only')),
+            TextEntry::relationship($meetup->venue->name)->label(__('Venue'))->icon(Icon::MapPin)->placeholder(__('Online only'))
+                ->peekUsing(Venue::class, fn (Columns $venue): array => [$venue->address, $venue->city, $venue->capacity, $venue->phone]),
             IconEntry::boolean($meetup->online)->labels([true => __('Streamed'), false => __('In the room only')]),
             TextEntry::make($meetup->capacity)->numeric(0)->placeholder(__('Unlimited')),
+            ProgressEntry::make($meetup->reserved_seats)->max($meetup->capacity)->thresholds([50 => Color::Warning, 100 => Color::Danger]),
             TextEntry::make($meetup->hashtags)->badge()->placeholder(__('No hashtags')),
             TextEntry::make($meetup->keywords)->separator(',')->badge()->color(Color::Gray)->placeholder(__('No keywords')),
             // An organiser checks each deck, by its speaker's own name for it, before the event page links to it.
@@ -320,6 +324,11 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                 ->tooltipUsing(fn (Meetup $meetup): ?string => $meetup->cancellation_reason)
                 ->cardMeta(),
             TextColumn::make($meetup->ends_at)->label(__('Ends'))->dateTime()->timezone(self::TIMEZONE)->toggleableHiddenByDefault(),
+            ProgressColumn::make($meetup->reserved_seats)
+                ->max($meetup->capacity)
+                ->thresholds([50 => Color::Warning, 100 => Color::Danger])
+                ->descriptionUsing(fn (Meetup $meetup): ?string => $meetup->capacity === null ? __('Unlimited') : null)
+                ->cardMeta(),
             TextColumn::make($meetup->price)->money('VND')->placeholder(__('Free'))->toggleableHiddenByDefault(),
             TextColumn::make($meetup->languages)->languageName()->list()->limitList(2)->toggleableHiddenByDefault(),
         ])

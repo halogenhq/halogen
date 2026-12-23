@@ -21,6 +21,7 @@ use Halogen\Entries\ImageEntry;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\KeyValueEntry;
 use Halogen\Entries\RepeatableEntry;
+use Halogen\Entries\SparklineEntry;
 use Halogen\Entries\TextEntry;
 use Halogen\Files\FileVisibility;
 use Halogen\Form\Actions;
@@ -40,6 +41,7 @@ use Halogen\Schema\Autocomplete;
 use Halogen\Schema\ContainerSize;
 use Halogen\Schema\FontWeight;
 use Halogen\Schema\Icon;
+use Halogen\Schema\Interval;
 use Halogen\Schema\PanelLayout;
 use Halogen\Table\ImageColumn;
 use Halogen\Table\Panel;
@@ -148,6 +150,8 @@ final class VenueResource extends Resource
                 ->placeholder(__('No photos'))
                 ->columnSpanFull(),
             TextEntry::count($venue->meetups)->label(__('Meetups booked'))->numeric(0),
+            // The months when it is busy, which an organiser plans around.
+            SparklineEntry::trend($venue->meetups->starts_at)->per(Interval::Month)->last(12)->label(__('Meetups per month')),
             KeyValueEntry::make($venue->details)->visibleFor('viewDetails')->keyLabel(__('Detail'))->valueLabel(__('Value'))->columnSpanFull(),
             Location::entry($venue->location)->columnSpanFull(),
             RepeatableEntry::relationship($venue->meetups)

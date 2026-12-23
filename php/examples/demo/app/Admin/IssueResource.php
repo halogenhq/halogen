@@ -44,6 +44,7 @@ use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
 use Halogen\Schema\RichEditorTool;
 use Halogen\Schema\Status;
+use Halogen\Table\ProgressColumn;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Tenancy\CurrentTenant;
@@ -216,6 +217,7 @@ final class IssueResource extends Resource
             ]),
             TextColumn::make($issue->send_at)->label(__('Sends'))->dateTime()->timezone(self::TIMEZONE)->sortable(),
             TextColumn::make($issue->sent_at)->label(__('Sent'))->dateTime()->sortable(),
+            ProgressColumn::make($issue->reached)->label(__('Readers reached'))->max($issue->readers)->cardMeta(),
         ])
             ->defaultSort($issue->number, SortDirection::Descending)
             // The desk watches a send reach its readers.

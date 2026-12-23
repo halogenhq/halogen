@@ -10,6 +10,7 @@ use App\Admin\Actions\MarkAsSpam;
 use App\Admin\Actions\MarkSelectedAsSpam;
 use App\Enums\CommentStatus;
 use App\Models\Comment;
+use App\Models\Post;
 use Halogen\Action\ActionGroup;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
@@ -136,7 +137,12 @@ final class CommentResource extends Resource implements HasNavigationBadge
         return Table::make([
             TextColumn::make($comment->author_name)->label(__('Author'))->searchable()->description($comment->author_email)->cardTitle(),
             TextColumn::make($comment->body)->searchable()->markdown()->lineClamp(2)->grow()->cardDescription()->summarize(Count::make()->label(__('Comments'))),
-            TextColumn::relationship($comment->post->title)->label(__('Post'))->limit(40)->cardMeta(),
+            // What the comment answers, whose headline, stage and writer open beside it before a moderator approves it.
+            TextColumn::relationship($comment->post->title)
+                ->label(__('Post'))
+                ->limit(40)
+                ->peekUsing(Post::class, fn (Columns $post): array => [$post->title, $post->stage, $post->user->name])
+                ->cardMeta(),
             SelectColumn::enum($comment->status)->width('8rem')->cardMeta(),
             // The groups name the day already, so a narrow list leaves the room to the comment.
             TextColumn::make($comment->created_at)->label(__('Received'))->since()->dateTooltip()->sortable()->visibleFrom(ContainerSize::FiveXl)->cardMeta(),
