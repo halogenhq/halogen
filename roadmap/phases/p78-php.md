@@ -287,7 +287,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.38 | **Discussions and collaborative text (P60, P61).** See the notes below. | `php/src/{Discussions,Collaboration}/**` | todo |
 | T78.39 | **Record stores, panels and tenancy, locales (P62, P16, P35 T35.6–T35.8).** | `php/src/{Tenancy,I18n}/**` | todo |
 | T78.40 | **PH9's pages.** | `docs/**`'s PHP text | todo |
-| T78.41 | **The plugin platform (P65).** See the notes below. | `php/src/Plugin*`, `stubs/plugin`, the template's `php/` half | todo |
+| T78.41 | **The plugin platform (P65).** See the notes below. | `php/src/Plugin*`, `stubs/plugin`, the template's `php/` half | done but for what the notes leave to other tasks |
 | T78.42 | **The later waves' server work:** what P72 to P77 and the competitor gaps' tasks added on the server, ported as G10 ported W to Z. With them, what the docs of T78.24 found and no other task names: widgets and tables on a custom page, custom filters, a value kept in another table, `stripCharacters()` on tags, the test kit's helpers for exports, imports and a format of one's own, `Form::disabledWhen()` and a hidden top bar. | `php/src/**` | todo |
 | T78.43 | **The Forge whole and the browser suite.** Every row of the coverage map placed in PHP, and the browser suite with `HALOGEN_LANGUAGE=php`. | `php/examples/demo/**`, `conformance/browser/forge.ts` | todo |
 | T78.44 | **The last pages,** `getting-started/coming-from-filament` and the tutorial over PHP Shop among them. | `docs/**`'s PHP text, `php/examples/shop/**` | todo |
@@ -466,10 +466,10 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A resource's `maxContentWidth()`** came with the docs, which found it missing.
 - **In The Forge:** the brand, the house style as `themes/forge`, the writers' blue, and the Redirects plugin in `plugins/redirects` with its list, Check a link and Search Console. Its banner, its download, its column of posts and its elements wait for T78.35 and T78.45.
 - **The small gaps of T78.24:** `requiresPasswordConfirmation()` on a form's action, the confirmation of a user without a password by a recent login, a stable name for each column that `Format::write` gets, and `formatUsing()` for each item of a list.
-- **For the tasks that own them:** the host's origins in the policy, such as a CDN's (T78.26); the doctor's list of plugins (T78.27); render hooks, routes, stylesheets, boot hooks and search providers of a plugin (T78.35), whose hooks' components join the walk in `ShownComponents`; and the generators with `assertThemeConforms` and `assertIconSetConforms` (T78.41).
+- **For the tasks that own them:** the host's origins in the policy, such as a CDN's (T78.26); the doctor's list of plugins (T78.27); and render hooks, routes, stylesheets, boot hooks and search providers of a plugin (T78.35), whose hooks' components join the walk in `ShownComponents`.
 
 **T78.28 notes**
-- **Done:** `customization/index`, `customization/design-tokens`, `customization/themes`, `panels/appearance`, `plugins/index` and the plugin's cluster in `panels/navigation`. Testing and releasing a theme wait for T78.41.
+- **Done:** `customization/index`, `customization/design-tokens`, `customization/themes`, `panels/appearance`, `plugins/index` and the plugin's cluster in `panels/navigation`.
 - **Shop** has the Stock alerts and Low stock plugins, a theme and a renderer in `docs`, and `AppearanceTest` runs them.
 
 **T78.17 notes**
@@ -691,8 +691,14 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The task chooses on evidence,** with the HTTP cases of P61 as the test, among a maintained PHP binding, a PHP implementation of the parts the server reads, and storing updates as they come for the browser to merge. It records the choice in P61's spec.
 
 **T78.41 notes**
-- **The plugin template** gains `php/` and its root `composer.json` (Plugins in PHP, above). `make:halogen-plugin` and `make:halogen-theme` write the PHP half.
-- **A plugin's CI** requires Halogen at the commit that the plugin pins (Plugins in PHP, above), with no token.
+- **Done:** `make:halogen-plugin`, `make:halogen-theme` and `make:halogen-icon-set`; `assertPluginConforms`, `assertThemeConforms` and `assertIconSetConforms`; the PHP leg of `full.yml`'s `plugin` job; and the docs of testing and releasing a plugin, a theme and an icon set.
+- **A generated repository** has its root `composer.json` over `php/` (Plugins in PHP, above), and its workflows need no token. The files that name no language come from the stubs that Rust and Go read, in `stubs/plugin`.
+- **Halogen's requirement** is what the application runs: `^0.7` of a release, `dev-main#<commit>` of the split, or a path repository into `.halogen`, which the `php` workflow checks out at the commit. The release workflow refuses the last two.
+- **Packagist reads the plain tag,** so the release job uploads nothing and waits until Packagist lists it.
+- **`assertThemeConforms`** runs the rules and the contrast pairs that Rust and Go run, from copies of core's `theme-contract.json` and `contrast.json`.
+- **`assertPluginConforms`** takes a plugin's ID, on a panel of the application that adds it. The boot check answers for its schema's version, and each `panel()` visit of a test checks its resources against the contract.
+- **In The Forge:** both assertions, over the house theme and the Redirects plugin.
+- **For the tasks that own them:** the notice that `--element` writes is registered and shown nowhere until PHP has render hooks (T78.35), whose task places it in `plugin.stub` and writes the publish page's section on it; the doctor's list of plugins (T78.27); a workflow like `compatibility.yml` for PHP, which the plugin directory's check has to support first (T78.47); and the commands' reference (T78.44).
 
 **T78.45 notes**
 - **Each plugin** gains its PHP package over Spatie's own: Health, Media library, Roles and permissions, Settings (`laravel-settings`), Translatable, Backup and Tags.
