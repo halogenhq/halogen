@@ -121,7 +121,7 @@ final class RichEditor extends Field implements HoldsFiles
         return $this;
     }
 
-    /** The colors that the text color tool offers, in place of its own eighteen. */
+    /** The colors that the text color tool offers, in place of its own eight. */
     public function textColors(TextColor $color, TextColor ...$others): self
     {
         $this->textColors = array_values([$color, ...$others]);
