@@ -39,32 +39,32 @@ func TestEveryBrandColorDerivesShadesThatPass(t *testing.T) {
 			}
 			shades := theme.shades
 			pass(shades.foreground, shades.solid, 4.5)
-			pass(shades.foreground, shades.hover, 4.5)
-			pass(shades.text, shades.subtle, 4.5)
-			pass(over(shades.ring, shades.subtle, ringOpacity), shades.subtle, 3)
+			pass(shades.onText, shades.text, 4.5)
 			for _, surface := range theme.theme.surfaces {
 				pass(shades.text, surface, 4.5)
-				pass(over(shades.ring, surface, ringOpacity), surface, 3)
+				pass(shades.text, over(shades.text, surface, theme.theme.tint), 4.5)
+				pass(shades.text, over(shades.solid, surface, theme.theme.tint), 4.5)
+				pass(shades.ring, surface, 3)
 				pass(shades.chart, surface, 3)
 			}
 		}
 	}
 }
 
-// As the Rust implementation's palette derives them: solid, foreground, hover, subtle, text, ring and chart.
+// As the Rust implementation's palette derives them: solid, foreground, text, ring and chart.
 var sharedShades = []struct {
 	brand       string
-	light, dark [7]string
+	light, dark [5]string
 }{
 	{
 		"#3654d5",
-		[7]string{"#3654d5", "#ffffff", "#2a44c4", "#ecf2ff", "#3552d3", "#141a94", "#3e5ed8"},
-		[7]string{"#4c6cd9", "#ffffff", "#3f5dc8", "#1c253f", "#99b5ff", "#9bb6ff", "#668af9"},
+		[5]string{"#3654d5", "#ffffff", "#324fcf", "#4364df", "#3e5ed8"},
+		[5]string{"#4c6cd9", "#ffffff", "#aec4ff", "#7798fb", "#668af9"},
 	},
 	{
 		"#1447e6",
-		[7]string{"#1447e6", "#ffffff", "#0834d4", "#ebf2ff", "#2655d3", "#032096", "#3261d8"},
-		[7]string{"#3164e7", "#ffffff", "#2353d6", "#1a263f", "#94b6ff", "#96b8ff", "#5d8cf9"},
+		[5]string{"#1447e6", "#ffffff", "#2452cf", "#3767de", "#3261d8"},
+		[5]string{"#3164e7", "#ffffff", "#a2c1ff", "#6f9bfb", "#5d8cf9"},
 	},
 }
 
@@ -78,10 +78,10 @@ func TestBothImplementationsDeriveTheSameShades(t *testing.T) {
 		for _, mode := range []struct {
 			name     string
 			shades   shades
-			expected [7]string
+			expected [5]string
 		}{{"light", derived.light, want.light}, {"dark", derived.dark, want.dark}} {
 			s := mode.shades
-			for i, got := range []rgb{s.solid, s.foreground, s.hover, s.subtle, s.text, s.ring, s.chart} {
+			for i, got := range []rgb{s.solid, s.foreground, s.text, s.ring, s.chart} {
 				if got.String() != mode.expected[i] {
 					t.Errorf("%s in %s mode: shade %d is %s, not %s", want.brand, mode.name, i, got, mode.expected[i])
 				}
@@ -98,8 +98,8 @@ func TestADarkSolidIsSofterThanTheLightOne(t *testing.T) {
 	for _, color := range []string{"#3654d5", "#1447e6", "#16a34a", "#dc2626", "#9333ea"} {
 		brand, _ := parseBrandColor(color)
 		derived := derivePalette(brand)
-		if chroma(derived.dark.solid) >= chroma(derived.light.solid) || chroma(derived.dark.hover) >= chroma(derived.light.hover) {
-			t.Errorf("%s: the dark solid %s or hover %s is no softer than %s or %s", color, derived.dark.solid, derived.dark.hover, derived.light.solid, derived.light.hover)
+		if chroma(derived.dark.solid) >= chroma(derived.light.solid) {
+			t.Errorf("%s: the dark solid %s is no softer than %s", color, derived.dark.solid, derived.light.solid)
 		}
 	}
 }

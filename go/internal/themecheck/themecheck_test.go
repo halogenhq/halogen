@@ -49,11 +49,11 @@ func TestHalogensOwnTokensKeepTheContrastRules(t *testing.T) {
 }
 
 const soft = `
-	:root { --radius: 0.75rem; --primary: #6d28d9; --primary-foreground: #ffffff; --primary-hover: #5b21b6; --primary-subtle: #f3effe;
+	:root { --radius: 0.75rem; --primary: #6d28d9; --primary-foreground: #ffffff;
 		--primary-text: #6d28d9; --ring: #2e1065; --chart-1: #7c3aed; }
-	.dark { --primary: #7c3aed; --primary-foreground: #ffffff; --primary-hover: #6d28d9; --primary-subtle: #1a1230;
+	.dark { --primary: #7c3aed; --primary-foreground: #ffffff;
 		--primary-text: #c4b5fd; --ring: #ddd6fe; --chart-1: #a78bfa; }
-	[data-halogen-density='compact'] { --row-h: 2.25rem; --nav-item-h: 1.625rem; }
+	[data-halogen-density='compact'] { --spacing: 0.2rem; }
 	[data-halogen-layout] { letter-spacing: 0.005em; }`
 
 func TestAConformingThemeChangesTheTokensInBothModes(t *testing.T) {
@@ -72,11 +72,11 @@ func TestAConformingThemeChangesTheTokensInBothModes(t *testing.T) {
 	}
 	// --sidebar-primary refers to the theme's primary.
 	expect(tokensOf(sheets, soft, light, schema.DensityComfortable), map[string]string{
-		"--primary": "#6d28d9", "--sidebar-primary": "#6d28d9", "--radius": "0.75rem", "--row-h": "3rem",
+		"--primary": "#6d28d9", "--sidebar-primary": "#6d28d9", "--radius": "0.75rem", "--spacing": "0.25rem",
 	})
 	// The theme leaves --background as it is.
 	expect(tokensOf(sheets, soft, dark, schema.DensityCompact), map[string]string{
-		"--primary": "#7c3aed", "--background": "#10110f", "--row-h": "2.25rem",
+		"--primary": "#7c3aed", "--background": "oklch(0.145 0 0)", "--spacing": "0.2rem",
 	})
 	// The theme's colors apply over its stylesheet.
 	soft.Light = []stylesheet.Declaration{{Name: "--primary", Value: "#3654d5"}}
@@ -87,7 +87,7 @@ func TestAThemeThatFadesItsTextOrSetsAnUnknownTokenDoesNotConform(t *testing.T) 
 	problems := Problems(theme(":root { --muted-foreground: #a3a6ad; --glow: 0 0 1rem #6d28d9; }"), base(t)...)
 	for _, want := range []string{
 		"theme.css sets --glow, which isn't a token of version 3 of the theme contract: set only its tokens",
-		"--muted-foreground on --background is 2.33:1 in light mode, under 4.5:1 (comfortable and compact)",
+		"--muted-foreground on --background is 2.44:1 in light mode, under 4.5:1 (comfortable and compact)",
 	} {
 		if !slices.Contains(problems, want) {
 			t.Errorf("the problems have no %q:\n%s", want, strings.Join(problems, "\n"))

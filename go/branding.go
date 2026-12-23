@@ -355,7 +355,7 @@ func (l *panelLook) css() string {
 				continue
 			}
 			var tone []string
-			for _, suffix := range []string{"", "-foreground", "-hover", "-subtle", "-text"} {
+			for _, suffix := range []string{"", "-foreground", "-text"} {
 				tone = append(tone, "--tone"+suffix+":var(--custom-"+registered+suffix+")")
 			}
 			tones += ".custom-color-" + registered + "{" + strings.Join(tone, ";") + "}"

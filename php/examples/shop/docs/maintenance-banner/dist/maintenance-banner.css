@@ -1,4 +1,4 @@
 .maintenance-banner-notice {
-    padding: var(--section-padding);
-    background-color: var(--inset);
+    padding: 1rem;
+    background-color: var(--muted);
 }

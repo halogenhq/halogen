@@ -25,11 +25,11 @@ function themeOf(string $css, int $contract = 3): Theme
 }
 
 const SOFT = <<<'CSS'
-    :root { --radius: 0.75rem; --primary: #6d28d9; --primary-foreground: #ffffff; --primary-hover: #5b21b6; --primary-subtle: #f3effe;
+    :root { --radius: 0.75rem; --primary: #6d28d9; --primary-foreground: #ffffff;
         --primary-text: #6d28d9; --ring: #2e1065; --chart-1: #7c3aed; }
-    .dark { --primary: #7c3aed; --primary-foreground: #ffffff; --primary-hover: #6d28d9; --primary-subtle: #1a1230;
+    .dark { --primary: #7c3aed; --primary-foreground: #ffffff;
         --primary-text: #c4b5fd; --ring: #ddd6fe; --chart-1: #a78bfa; }
-    [data-halogen-density='compact'] { --row-h: 2.25rem; --nav-item-h: 1.625rem; }
+    [data-halogen-density='compact'] { --spacing: 0.2rem; }
     [data-halogen-layout] { letter-spacing: 0.005em; }
     CSS;
 
@@ -47,9 +47,9 @@ it('passes a theme that changes the tokens of both modes', function () {
 
     expect(ThemeCheck::problems($theme, coreSheets()))->toBe([])
         // --sidebar-primary refers to the theme's primary.
-        ->and(ThemeCheck::tokens($sheets, $theme, isDark: false, density: Density::Comfortable))->toMatchArray(['--primary' => '#6d28d9', '--sidebar-primary' => '#6d28d9', '--radius' => '0.75rem', '--row-h' => '3rem'])
+        ->and(ThemeCheck::tokens($sheets, $theme, isDark: false, density: Density::Comfortable))->toMatchArray(['--primary' => '#6d28d9', '--sidebar-primary' => '#6d28d9', '--radius' => '0.75rem', '--spacing' => '0.25rem'])
         // The theme leaves --background as it is.
-        ->and(ThemeCheck::tokens($sheets, $theme, isDark: true, density: Density::Compact))->toMatchArray(['--primary' => '#7c3aed', '--background' => '#10110f', '--row-h' => '2.25rem']);
+        ->and(ThemeCheck::tokens($sheets, $theme, isDark: true, density: Density::Compact))->toMatchArray(['--primary' => '#7c3aed', '--background' => 'oklch(0.145 0 0)', '--spacing' => '0.2rem']);
 
     // The theme's colors apply over its stylesheet.
     $theme->colors(Colors::make()->primary('#3654d5'));
@@ -60,7 +60,7 @@ it('passes a theme that changes the tokens of both modes', function () {
 it('refuses a theme that fades its text or sets an unknown token', function () {
     expect($problems = ThemeCheck::problems(themeOf(':root { --muted-foreground: #a3a6ad; --glow: 0 0 1rem #6d28d9; }'), coreSheets()))->toContain(
         "theme.css sets --glow, which isn't a token of version 3 of the theme contract: set only its tokens.",
-        '--muted-foreground on --background is 2.33:1 in light mode, under 4.5:1 (comfortable and compact).',
+        '--muted-foreground on --background is 2.44:1 in light mode, under 4.5:1 (comfortable and compact).',
     )
         ->and(array_filter($problems, fn (string $problem): bool => str_contains($problem, 'dark mode')))->toBe([]);
 });

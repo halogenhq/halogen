@@ -551,19 +551,30 @@ impl Colors {
         let mut tokens = Vec::new();
         for (color, palette) in &self.palettes {
             let shades: &Shades = if dark { &palette.dark } else { &palette.light };
-            let name = token(*color);
-            let mut token =
-                |suffix: &str, color: Rgb| tokens.push((format!("--{name}{suffix}"), format!("#{color:x}")));
-            token("", shades.solid);
-            token("-foreground", shades.foreground);
-            token("-hover", shades.hover);
-            token("-subtle", shades.subtle);
-            token("-text", shades.text);
+            let mut token = |name: String, color: Rgb| tokens.push((format!("--{name}"), format!("#{color:x}")));
+            // The components draw the text of these in the color itself, so they take the one shade that reads.
+            let (name, reads_as_text) = match color {
+                Color::Primary => ("primary".to_owned(), false),
+                Color::Gray => ("gray".to_owned(), true),
+                Color::Success => ("success".to_owned(), true),
+                Color::Warning => ("warning".to_owned(), true),
+                Color::Danger => ("destructive".to_owned(), true),
+                Color::Info => ("info".to_owned(), true),
+                Color::Custom(name) => (format!("custom-{name}"), false),
+            };
+            if reads_as_text {
+                if !matches!(color, Color::Gray | Color::Danger) {
+                    token(format!("{name}-foreground"), shades.on_text);
+                }
+                token(name, shades.text);
+                continue;
+            }
+            token(format!("{name}-foreground"), shades.foreground);
+            token(format!("{name}-text"), shades.text);
+            token(name, shades.solid);
             if *color == Color::Primary {
-                tokens.extend([
-                    ("--ring".to_owned(), format!("#{:x}", shades.ring)),
-                    ("--chart-1".to_owned(), format!("#{:x}", shades.chart)),
-                ]);
+                token("ring".to_owned(), shades.ring);
+                token("chart-1".to_owned(), shades.chart);
             }
         }
         tokens
@@ -587,24 +598,12 @@ impl Colors {
         let tones: String = self
             .registered()
             .map(|name| {
-                let tone = ["", "-foreground", "-hover", "-subtle", "-text"]
-                    .map(|suffix| format!("--tone{suffix}:var(--custom-{name}{suffix})"));
+                let tone =
+                    ["", "-foreground", "-text"].map(|suffix| format!("--tone{suffix}:var(--custom-{name}{suffix})"));
                 rule(&format!(".custom-color-{name}"), tone.to_vec())
             })
             .collect();
         (!root.is_empty()).then(|| format!("{}{}{tones}", rule(":root", root), rule(".dark", dark)))
-    }
-}
-
-fn token(color: Color) -> String {
-    match color {
-        Color::Primary => "primary".to_owned(),
-        Color::Gray => "gray".to_owned(),
-        Color::Success => "success".to_owned(),
-        Color::Warning => "warning".to_owned(),
-        Color::Danger => "danger".to_owned(),
-        Color::Info => "info".to_owned(),
-        Color::Custom(name) => format!("custom-{name}"),
     }
 }
 
@@ -773,23 +772,14 @@ mod tests {
         })
         .unwrap();
         let (root, dark) = css.split_once(".dark{").unwrap();
-        assert!(
-            root.starts_with(":root{--primary:#3654d5;--primary-foreground:#ffffff;"),
-            "{css}"
-        );
-        for token in ["primary-hover", "primary-subtle", "primary-text", "ring", "chart-1"] {
+        assert!(root.starts_with(":root{--primary-foreground:#ffffff;"), "{css}");
+        for token in ["primary", "primary-text", "ring", "chart-1"] {
             assert!(
                 root.contains(&format!(";--{token}:#")) && dark.contains(&format!("--{token}:#")),
                 "{css}"
             );
         }
-        for token in [
-            "warning",
-            "warning-foreground",
-            "warning-hover",
-            "warning-subtle",
-            "warning-text",
-        ] {
+        for token in ["warning", "warning-foreground"] {
             assert!(
                 root.contains(&format!(";--{token}:#")) && dark.contains(&format!(";--{token}:#")),
                 "{css}"
@@ -804,7 +794,7 @@ mod tests {
     #[test]
     fn a_color_set_twice_keeps_the_last() {
         let colors = Colors::new().danger("#dc2626").danger("#b91c1c");
-        assert_eq!(colors.tokens(false).len(), 5);
+        assert_eq!(colors.tokens(false).len(), 1);
     }
 
     #[test]
@@ -818,7 +808,7 @@ mod tests {
         .unwrap();
         let (root, rest) = css.split_once(".dark{").unwrap();
         let (dark, tones) = rest.split_once('}').unwrap();
-        for token in ["", "-foreground", "-hover", "-subtle", "-text"] {
+        for token in ["", "-foreground", "-text"] {
             let token = format!("--custom-teal{token}:#");
             assert!(root.contains(&token) && dark.contains(&token), "{css}");
         }
@@ -826,7 +816,6 @@ mod tests {
         assert_eq!(
             tones,
             ".custom-color-teal{--tone:var(--custom-teal);--tone-foreground:var(--custom-teal-foreground);\
-             --tone-hover:var(--custom-teal-hover);--tone-subtle:var(--custom-teal-subtle);\
              --tone-text:var(--custom-teal-text)}"
         );
     }

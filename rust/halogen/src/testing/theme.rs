@@ -334,15 +334,15 @@ mod tests {
             "a token that refers to the theme's"
         );
         assert_eq!(light["--radius"], "0.75rem");
-        assert_eq!(light["--row-h"], "3rem");
+        assert_eq!(light["--spacing"], "0.25rem");
         let dark = tokens(&sheets, &preset.colors, Mode::Dark, Density::Compact);
         assert_eq!(dark["--primary"], "#7c3aed");
         assert_eq!(
-            dark["--background"], "#10110f",
+            dark["--background"], "oklch(0.145 0 0)",
             "a token that the theme leaves as it is"
         );
         assert_eq!(
-            dark["--row-h"], "2.25rem",
+            dark["--spacing"], "0.2rem",
             "the density of the stylesheet that it imports"
         );
 
@@ -367,7 +367,7 @@ mod tests {
         );
         assert!(
             problems.contains(
-                &"`--muted-foreground` on `--background` is 2.33:1 in light mode, under 4.5:1 (comfortable and compact)"
+                &"`--muted-foreground` on `--background` is 2.44:1 in light mode, under 4.5:1 (comfortable and compact)"
                     .to_owned()
             ),
             "{problems:#?}"

@@ -1,8 +1,8 @@
 @layer components {
     .bg-inset {
-        background-color: var(--inset);
+        background-color: var(--muted);
     }
     .p-section {
-        padding: var(--section-padding);
+        padding: 1rem;
     }
 }
