@@ -23,10 +23,10 @@ abstract class Filter
 
     private bool $isAlwaysVisible = false;
 
-    /** @param ModelColumn<Model, mixed>|RelatedColumn<*, mixed> $column */
-    final protected function __construct(public readonly ModelColumn|RelatedColumn $column)
+    /** @param ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|null $column None for a filter of a query, which has a name. */
+    final protected function __construct(public readonly ModelColumn|RelatedColumn|null $column, string $name = '')
     {
-        $this->name = $column instanceof RelatedColumn ? $column->relation() : $column->name();
+        $this->name = $column instanceof RelatedColumn ? $column->relation() : $column?->name() ?? $name;
         $this->label = (new Name($this->name))->label();
     }
 

@@ -30,6 +30,26 @@ final class Relation
         return $this->_relation[1];
     }
 
+    /**
+     * @internal
+     *
+     * @return class-string<Model>
+     */
+    public function model(): string
+    {
+        return $this->_relation[0];
+    }
+
+    /**
+     * @internal
+     *
+     * @return class-string<TRelation>
+     */
+    public function relationType(): string
+    {
+        return $this->_relation[2];
+    }
+
     /** @return RelatedColumn<TRelation, mixed> */
     public function __get(string $name): RelatedColumn
     {

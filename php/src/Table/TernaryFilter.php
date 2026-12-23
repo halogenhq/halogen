@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Table;
 
+use Closure;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Schema\Absent;
@@ -23,6 +24,8 @@ final class TernaryFilter extends Filter
 
     private ?bool $default = null;
 
+    private ?Closure $query = null;
+
     /** @param ModelColumn<Model, bool> $column */
     public static function make(ModelColumn $column): self
     {
@@ -40,6 +43,26 @@ final class TernaryFilter extends Filter
         $filter->isNullable = true;
 
         return $filter;
+    }
+
+    /** Keeps the records of a query of the host's own for yes and for no. Give it `queryUsing()`. */
+    public static function query(string $name): self
+    {
+        return new self(null, $name);
+    }
+
+    /**
+     * Keeps the records that match the conditions which the closure adds for yes, or for no.
+     *
+     * @template TModel of Model
+     *
+     * @param  Closure(Builder<TModel>, bool): mixed  $query
+     */
+    public function queryUsing(Closure $query): self
+    {
+        $this->query = $query;
+
+        return $this;
     }
 
     /** The text of the choice that keeps every record. */
@@ -105,11 +128,24 @@ final class TernaryFilter extends Filter
 
     public function apply(Builder $query, string|array $value): void
     {
+        if ($this->column === null) {
+            $query->where(fn (Builder $query) => $this->query === null ? null : ($this->query)($query, $value === '1'));
+
+            return;
+        }
         $column = $query->qualifyColumn($this->column->name());
         if ($this->isNullable) {
             $query->whereNull($column, not: $value === '1');
         } else {
             $query->where($column, $value === '1');
         }
+    }
+
+    public function problems(): array
+    {
+        return array_keys(array_filter([
+            'has no query to keep: call queryUsing()' => $this->column === null && $this->query === null,
+            'keeps a column, so its queryUsing() never runs. Make it with query()' => $this->column !== null && $this->query !== null,
+        ]));
     }
 }

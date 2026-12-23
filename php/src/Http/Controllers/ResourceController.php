@@ -33,6 +33,7 @@ use Halogen\Schema\RecordModal;
 use Halogen\Schema\RecordView;
 use Halogen\Table\Filter;
 use Halogen\Table\SelectFilter;
+use Halogen\Table\Tab;
 use Illuminate\Container\Attributes\RouteParameter;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
@@ -90,7 +91,7 @@ final readonly class ResourceController
             'recordVersions' => $list->versions(...),
             'pageSummaries' => null,
             'allSummaries' => null,
-            'tabCounts' => null,
+            'tabCounts' => array_any($table->tabs, fn (Tab $tab): bool => $tab->countsRecords) ? Inertia::defer($list->tabCounts(...)) : null,
             'filters' => array_any($table->filters, fn (Filter $filter): bool => $filter instanceof SelectFilter && $filter->loadsOptions())
                 ? fn (): array => array_map(fn (Filter $filter) => $filter->toSchema(), $this->related->loaded($table->filters))
                 : null,

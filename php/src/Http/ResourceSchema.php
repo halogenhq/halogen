@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
-use Halogen\Eloquent\RelatedColumn;
+use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Form\Field;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
@@ -18,6 +18,8 @@ use Halogen\Schema\Table;
 use Halogen\Schema\Width;
 use Halogen\Table\Column;
 use Halogen\Table\Filter;
+use Halogen\Table\ImageColumn;
+use Halogen\Table\Tab;
 use Halogen\Table\TextColumn;
 
 /**
@@ -27,9 +29,6 @@ use Halogen\Table\TextColumn;
  */
 final readonly class ResourceSchema
 {
-    /** How many records a bulk action takes at once. */
-    public const int MAX_SELECTED = 1000;
-
     // What a card shows under its title.
     private const int CARD_META = 2;
 
@@ -62,24 +61,34 @@ final readonly class ResourceSchema
     private function table(ListTable $table, ?string $title, array $recordActions, array $toolbarActions): Table
     {
         $columns = $table->columns;
+        $declared = $table->declared;
         $sort = $table->defaultSort;
         $cards = $this->cards($columns, $title);
 
         return new Table(
             columns: array_map(fn (Column $column, int $at) => $column->toSchema($cards[$at] ?? Absent::Property), $columns, array_keys($columns)),
-            defaultPaginationPageOption: RecordList::PER_PAGE[0],
+            defaultPaginationPageOption: $declared->defaultPageSize(),
             filters: array_map(fn (Filter $filter) => $filter->toSchema(), $table->filters),
-            filtersFormColumns: new Map(['default' => 1, 'md' => 2, '2xl' => 3, '4xl' => 4]),
-            filtersLayout: FiltersLayout::Dropdown,
+            filtersFormColumns: $declared->filtersFormColumns ?? new Map(['default' => 1, 'md' => 2, '2xl' => 3, '4xl' => 4]),
+            filtersLayout: $declared->filtersLayout,
             headerActions: [],
-            maxSelectableRecords: self::MAX_SELECTED,
-            paginationPageOptions: RecordList::PER_PAGE,
+            maxSelectableRecords: $declared->maxSelectableRecords,
+            paginationPageOptions: $declared->pageSizes,
             recordActions: $recordActions,
             toolbarActions: $toolbarActions,
             createAnother: true,
             defaultSort: $sort === null ? Absent::Property : new DefaultSort($sort->name, $sort->descending),
-            filtersFormWidth: Width::Sm,
-            searchable: $table->searched() === [] ? Absent::Property : true,
+            defaultTab: $declared->defaultTab !== null && $table->tab(null)?->name === $declared->defaultTab ? $declared->defaultTab : Absent::Property,
+            emptyStateDescription: $declared->emptyStateDescription ?? Absent::Property,
+            emptyStateHeading: $declared->emptyStateHeading ?? Absent::Property,
+            emptyStateIcon: $declared->emptyStateIcon ?? Absent::Property,
+            filtersFormWidth: $declared->filtersFormWidth ?? ($declared->filtersLayout === FiltersLayout::Modal ? Width::Lg : Width::Sm),
+            pollingInterval: $declared->pollingSeconds === null ? Absent::Property : $declared->pollingSeconds * 1000,
+            recordActionsPosition: $declared->recordActionsPosition ?? Absent::Property,
+            searchLabels: $table->searchLabels ?? Absent::Property,
+            searchable: $table->searched === [] ? Absent::Property : true,
+            selectCurrentPageOnly: $declared->selectsCurrentPageOnly ?: Absent::Property,
+            tabs: $table->tabs === [] ? Absent::Property : array_map(fn (Tab $tab) => $tab->toSchema(), $table->tabs),
         );
     }
 
@@ -92,14 +101,15 @@ final readonly class ResourceSchema
     private function cards(array $columns, ?string $title): array
     {
         $isBadge = fn (Column $column): bool => $column instanceof TextColumn && $column->isBadge;
-        $titled = array_find_key($columns, fn (Column $column): bool => $title !== null && ! $column->column instanceof RelatedColumn && $column->name() === $title)
+        $titled = array_find_key($columns, fn (Column $column): bool => $title !== null && $column->column instanceof ModelColumn && $column->name() === $title)
             ?? array_find_key($columns, fn (Column $column): bool => $column instanceof TextColumn && ! $column->isBadge);
         $badged = array_find_key($columns, fn (Column $column, int $at): bool => $at !== $titled && $isBadge($column));
-        $cards = ($titled === null ? [] : [$titled => CardRole::Title]) + ($badged === null ? [] : [$badged => CardRole::Badge]);
+        $pictured = array_find_key($columns, fn (Column $column): bool => $column instanceof ImageColumn && ! $column->isToggledHidden);
+        $cards = ($titled === null ? [] : [$titled => CardRole::Title]) + ($badged === null ? [] : [$badged => CardRole::Badge]) + ($pictured === null ? [] : [$pictured => CardRole::Image]);
         // The columns that follow the title say most about the record.
         $after = $titled === null ? 0 : $titled + 1;
         $order = [...array_slice(array_keys($columns), $after), ...array_slice(array_keys($columns), 0, $after)];
-        $metas = array_slice(array_values(array_filter($order, fn (int $at): bool => ! isset($cards[$at]) && ! $columns[$at]->isToggledHidden)), 0, self::CARD_META);
+        $metas = array_slice(array_values(array_filter($order, fn (int $at): bool => ! isset($cards[$at]) && ! $columns[$at]->isToggledHidden && ! $columns[$at] instanceof ImageColumn)), 0, self::CARD_META);
 
         return $cards + array_fill_keys($metas, CardRole::Meta);
     }

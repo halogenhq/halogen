@@ -15,6 +15,14 @@ use Halogen\Action\HasDefinition;
 use Halogen\Action\Item;
 use Halogen\Action\ResourceAction;
 use Halogen\Eloquent\Column as ModelColumn;
+use Halogen\Eloquent\RelatedColumn;
+use Halogen\Schema\CustomIcon;
+use Halogen\Schema\FiltersLayout;
+use Halogen\Schema\Icon;
+use Halogen\Schema\Map;
+use Halogen\Schema\RecordActionsPosition;
+use Halogen\Schema\Width;
+use Halogen\Support\Responsive;
 use Illuminate\Database\Eloquent\Model;
 use SortDirection;
 
@@ -33,6 +41,70 @@ final class Table
     public private(set) ?ModelColumn $defaultSort = null;
 
     public private(set) SortDirection $defaultSortDirection = SortDirection::Ascending;
+
+    /**
+     * What the list's search looks in besides its searchable columns.
+     *
+     * @internal
+     *
+     * @var list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>
+     */
+    public private(set) array $searchable = [];
+
+    /** @internal */
+    public private(set) bool $splitsSearch = true;
+
+    /** @var list<Tab> */
+    public private(set) array $tabs = [];
+
+    /** @internal */
+    public private(set) ?string $defaultTab = null;
+
+    /** @internal */
+    public private(set) FiltersLayout $filtersLayout = FiltersLayout::Dropdown;
+
+    /**
+     * @internal
+     *
+     * @var Map<int>|null
+     */
+    public private(set) ?Map $filtersFormColumns = null;
+
+    /** @internal */
+    public private(set) ?Width $filtersFormWidth = null;
+
+    /** @internal */
+    public private(set) ?RecordActionsPosition $recordActionsPosition = null;
+
+    /** @internal */
+    public private(set) Pagination $pagination = Pagination::Numbered;
+
+    /**
+     * @internal
+     *
+     * @var list<int>
+     */
+    public private(set) array $pageSizes = [10, 25, 50, 100];
+
+    private ?int $defaultPageSize = null;
+
+    /** @internal */
+    public private(set) int $maxSelectableRecords = 1000;
+
+    /** @internal */
+    public private(set) bool $selectsCurrentPageOnly = false;
+
+    /** @internal */
+    public private(set) ?int $pollingSeconds = null;
+
+    /** @internal */
+    public private(set) ?string $emptyStateHeading = null;
+
+    /** @internal */
+    public private(set) ?string $emptyStateDescription = null;
+
+    /** @internal */
+    public private(set) Icon|CustomIcon|null $emptyStateIcon = null;
 
     /** @param list<Column> $columns */
     private function __construct(public readonly array $columns)
@@ -90,5 +162,177 @@ final class Table
         $this->defaultSortDirection = $direction;
 
         return $this;
+    }
+
+    /**
+     * Looks for the list's search in these columns too, whether the list shows them or not.
+     *
+     * @param  list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>  $columns
+     */
+    public function searchable(array $columns): self
+    {
+        $this->searchable = $columns;
+
+        return $this;
+    }
+
+    /** Looks for the whole search in one column, rather than for each of its words in any. */
+    public function withoutSplitSearchTerms(): self
+    {
+        $this->splitsSearch = false;
+
+        return $this;
+    }
+
+    /** @param list<Tab> $tabs The list opens on the first, unless `defaultTab()` names another. */
+    public function tabs(array $tabs): self
+    {
+        $this->tabs = $tabs;
+
+        return $this;
+    }
+
+    public function defaultTab(string $name): self
+    {
+        $this->defaultTab = $name;
+
+        return $this;
+    }
+
+    /** Where the filters show, in place of a dropdown. */
+    public function filtersLayout(FiltersLayout $layout): self
+    {
+        $this->filtersLayout = $layout;
+
+        return $this;
+    }
+
+    /** @param int|array<string, int> $columns By the size of the filters' container, as in `['default' => 1, 'md' => 2]`. */
+    public function filtersFormColumns(int|array $columns): self
+    {
+        $this->filtersFormColumns = Responsive::counts($columns);
+
+        return $this;
+    }
+
+    /** The width of the filters' dropdown or modal. */
+    public function filtersFormWidth(Width $width): self
+    {
+        $this->filtersFormWidth = $width;
+
+        return $this;
+    }
+
+    public function recordActionsPosition(RecordActionsPosition $position): self
+    {
+        $this->recordActionsPosition = $position;
+
+        return $this;
+    }
+
+    /** @param list<int> $sizes The page sizes that the user chooses from, the first of which is the default. */
+    public function paginated(array $sizes): self
+    {
+        $this->pageSizes = array_values(array_unique($sizes));
+
+        return $this;
+    }
+
+    public function defaultPaginationPageOption(int $size): self
+    {
+        $this->defaultPageSize = $size;
+
+        return $this;
+    }
+
+    /** Pages without counting the records, which a large table reads faster. */
+    public function simplePaginate(): self
+    {
+        $this->pagination = Pagination::Simple;
+
+        return $this;
+    }
+
+    /** Pages by cursor, which reads a late page as fast as the first. It sorts by columns that hold no null alone. */
+    public function cursorPaginate(): self
+    {
+        $this->pagination = Pagination::Cursor;
+
+        return $this;
+    }
+
+    /** The most records that a bulk action runs on, and that a page shows. */
+    public function maxSelectableRecords(int $records): self
+    {
+        $this->maxSelectableRecords = $records;
+
+        return $this;
+    }
+
+    /** Leaves out the offer to select every matching record. */
+    public function selectCurrentPageOnly(): self
+    {
+        $this->selectsCurrentPageOnly = true;
+
+        return $this;
+    }
+
+    /** Reads the records again every so many seconds. */
+    public function poll(int $seconds): self
+    {
+        $this->pollingSeconds = $seconds;
+
+        return $this;
+    }
+
+    public function emptyStateHeading(string $heading): self
+    {
+        $this->emptyStateHeading = $heading;
+
+        return $this;
+    }
+
+    public function emptyStateDescription(string $description): self
+    {
+        $this->emptyStateDescription = $description;
+
+        return $this;
+    }
+
+    public function emptyStateIcon(Icon|CustomIcon $icon): self
+    {
+        $this->emptyStateIcon = $icon;
+
+        return $this;
+    }
+
+    /** @internal */
+    public function defaultPageSize(): int
+    {
+        return $this->defaultPageSize ?? $this->pageSizes[0] ?? 0;
+    }
+
+    /**
+     * What the setters contradict.
+     *
+     * @internal
+     *
+     * @return list<string>
+     */
+    public function problems(): array
+    {
+        $tabs = array_map(fn (Tab $tab): string => $tab->name, $this->tabs);
+        $smallest = $this->pageSizes === [] ? 0 : min($this->pageSizes);
+        $largest = $this->pageSizes === [] ? 0 : max($this->pageSizes);
+
+        return array_keys(array_filter([
+            'paginated() needs a size of one record at least.' => $smallest < 1,
+            "a page of {$largest} records is more than the {$this->maxSelectableRecords} that a selection takes. Lower it, or raise maxSelectableRecords()." => $largest > $this->maxSelectableRecords,
+            "defaultPaginationPageOption() [{$this->defaultPageSize}] is none of the page sizes." => $this->defaultPageSize !== null && ! in_array($this->defaultPageSize, $this->pageSizes, true),
+            'poll() needs a second at least.' => $this->pollingSeconds !== null && $this->pollingSeconds < 1,
+            'two tabs have one name.' => count(array_unique($tabs)) < count($tabs),
+            'a tab has no name.' => in_array('', $tabs, true),
+            "defaultTab() [{$this->defaultTab}] is none of the tabs." => $this->defaultTab !== null && ! in_array($this->defaultTab, $tabs, true),
+        ]));
     }
 }

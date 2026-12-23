@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 
 /** @implements HasTenants<Publication> */
@@ -17,6 +18,12 @@ use Illuminate\Support\Collection;
 #[UsePolicy(DeskPolicy::class)]
 class Editor extends User implements HasTenants
 {
+    /** @return HasMany<Article, $this> */
+    public function articles(): HasMany
+    {
+        return $this->hasMany(Article::class, 'author_id');
+    }
+
     /** @return BelongsToMany<Publication, $this> */
     public function publications(): BelongsToMany
     {

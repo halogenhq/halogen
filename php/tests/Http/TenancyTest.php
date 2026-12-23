@@ -8,6 +8,9 @@ use Halogen\Eloquent\Relation;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
 use Halogen\InvalidDeclarations;
+use Halogen\Resource;
+use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tests\Fixtures\Admin\PostResource;
 use Halogen\Tests\Fixtures\Newsroom\Article;
@@ -22,6 +25,7 @@ use Halogen\Tests\Fixtures\Newsroom\TagResource;
 use Halogen\Tests\Fixtures\Newsroom\Venue;
 use Halogen\Tests\NewsroomTestCase;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\assertDatabaseCount;
@@ -314,4 +318,40 @@ it('leaves a panel without tenants as it is', function () {
 
 it('boots with resources that do', function () {
     NewsroomTestCase::assertPanelBoots('newsroom');
+});
+
+it('refuses to page by cursor through related records that a scope may hide', function () {
+    $wire = new /** @extends Halogen\Resource<Article> */ class extends Resource
+    {
+        protected string $model = Article::class;
+
+        public function isScopedToTenant(): bool
+        {
+            return false;
+        }
+
+        public function form(Columns $article): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $article): Table
+        {
+            return Table::make([
+                TextColumn::relationship($article->issue->title)->sortable(),
+                TextColumn::relationship($article->author->name)->sortable(),
+            ])->cursorPaginate();
+        }
+    };
+    $resources = [$wire, new IssueResource, new StaffResource];
+    $scopes = Model::getAllGlobalScopes();
+
+    expect(faults($resources))->toContain('[issue__title] may hold null')
+        ->and(str_contains(faults($resources), '[author__name]'))->toBeFalse();
+    try {
+        Editor::addGlobalScope('staff', fn (Builder $query) => $query->where('role', 'editor'));
+        expect(faults($resources))->toContain('[author__name] may hold null');
+    } finally {
+        Model::setAllGlobalScopes($scopes);
+    }
 });

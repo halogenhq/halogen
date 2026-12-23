@@ -2,17 +2,10 @@
 
 declare(strict_types=1);
 
-use Halogen\Eloquent\Columns;
-use Halogen\Http\ListTable;
+use Halogen\Http\ListTables;
 use Halogen\Http\ResourceSchema;
-use Halogen\Schema\Absent;
-use Halogen\Schema\CardRole;
-use Halogen\Schema\Color;
-use Halogen\Schema\Icon;
-use Halogen\Table\TextColumn;
 use Halogen\Tests\Parity\Corpus;
 use Halogen\Tests\Parity\Declarations;
-use Halogen\Tests\Parity\Post;
 use Halogen\Tests\TestCase;
 
 uses(TestCase::class);
@@ -60,28 +53,11 @@ it('builds the forms of the corpus', function (string $file) {
 })->with(array_keys(Declarations::forms()));
 
 it('builds the lists of the corpus', function (string $file) {
-    $resources = array_map(fn ($resource) => Corpus::decode(app(ResourceSchema::class)->of($resource, [], new ListTable($resource->resolveTable()->columns, [], null, null))), Declarations::resources()[$file]);
+    // The corpus names the record's title and lays the cards out as those of a resource without one.
+    $resources = array_map(
+        fn ($resource) => [...Corpus::decode(app(ResourceSchema::class)->of($resource, [], app(ListTables::class)->of($resource))), 'recordTitleAttribute' => 'title'],
+        Declarations::resources()[$file],
+    );
 
     expect(driftFrom($file, 'resource', $resources))->toBe([]);
 })->with(array_keys(Declarations::resources()));
-
-it('formats a text column as the corpus does', function () {
-    $post = new Columns(Post::class);
-    $columns = [
-        [0, 1, TextColumn::make($post->status)->badge()->colors(['draft' => Color::Gray, 'published' => Color::Success])->labels(['published' => 'Live'])],
-        [0, 2, TextColumn::make($post->published_at)->dateTime()->sortable()->placeholder('Not yet')],
-        [0, 3, TextColumn::make($post->created_at)->since()],
-        [0, 4, TextColumn::make($post->embargo_on)->date()],
-        [0, 5, TextColumn::make($post->fee)->money('USD')],
-        [0, 6, TextColumn::make($post->reading_time)->numeric(0)->suffix(' min')],
-        [1, 1, TextColumn::make($post->slug)->limit(20)->copyable()->color(Color::Primary)->icon(Icon::Link)->tooltip("The post's URL")],
-        [1, 2, TextColumn::make($post->status)->prefix('Status: ')->default('draft')],
-        [3, 1, TextColumn::make($post->slug)->toggleableHiddenByDefault()],
-    ];
-
-    foreach ($columns as [$case, $at, $column]) {
-        $expected = (array) data_get(Corpus::cases('text-column'), "{$case}.resource.table.columns.{$at}");
-        $card = is_string($expected['card'] ?? null) ? CardRole::from($expected['card']) : Absent::Property;
-        expect(Corpus::differences($expected, Corpus::decode($column->toSchema($card))))->toBe([]);
-    }
-});

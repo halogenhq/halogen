@@ -8,17 +8,24 @@ use Closure;
 use Halogen\Action\ActionKind;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
+use Halogen\Action\Input;
 use Halogen\Action\Page;
 use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
+use Halogen\Eloquent\Aggregate;
+use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Form\Field;
 use Halogen\Form\Select;
 use Halogen\Http\ResourceActions;
 use Halogen\Table\Column;
+use Halogen\Table\Computed;
 use Halogen\Table\Filter;
+use Halogen\Table\Pagination;
 use Halogen\Table\SelectFilter;
+use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
 use Halogen\Tenancy\Tenant;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Contracts\Auth\Access\Gate;
@@ -183,39 +190,148 @@ final class Declarations
         foreach (array_unique(array_diff_key($names, array_unique($names))) as $name) {
             $this->problems[] = "{$at}: two filters are [{$name}]. Give one a name() of its own.";
         }
-        $sorted = $table->defaultSort;
-        if ($sorted !== null) {
-            $this->column("{$at}: defaultSort() [{$sorted->name()}]", $sorted->holder(), $sorted->name(), ValueKind::cases());
+        $names = array_map(fn (Column $column): string => $column->name(), $table->columns);
+        foreach (array_unique(array_diff_key($names, array_unique($names))) as $name) {
+            $this->problems[] = "{$at}: two columns are [{$name}].";
         }
+        array_push($this->problems, ...array_map(fn (string $problem): string => "{$at}: {$problem}", $table->problems()));
+        if ($table->defaultSort !== null) {
+            $this->named($resource, "{$at}: defaultSort()", $table->defaultSort);
+        }
+        foreach ($table->searchable as $column) {
+            $this->named($resource, "{$at}: searchable()", $column, isSearched: true);
+        }
+        foreach ($table->tabs as $tab) {
+            foreach ($tab->filters as [$column]) {
+                $this->named($resource, "{$at}: the tab [{$tab->name}]", $column);
+            }
+        }
+        if ($table->pagination === Pagination::Cursor) {
+            $this->cursor($at, $resource, $table);
+        }
+    }
+
+    /**
+     * A column that a list's setters name beside those that it shows.
+     *
+     * @param  Resource<*>  $resource
+     * @param  ModelColumn<Model, mixed>|RelatedColumn<*, mixed>  $column
+     */
+    private function named(Resource $resource, string $at, ModelColumn|RelatedColumn $column, bool $isSearched = false): void
+    {
+        $at .= $column instanceof RelatedColumn ? " [{$column->relation()}.{$column->name()}]" : " [{$column->name()}]";
+        if ($column->model() !== $resource->model()) {
+            $this->problems[] = "{$at} names a column of {$column->model()}, but the resource's model is {$resource->model()}.";
+
+            return;
+        }
+        $holder = $column instanceof RelatedColumn ? $this->related($at, $column) : $column->holder();
+        if ($holder === null) {
+            return;
+        }
+        if ($column instanceof RelatedColumn && $isSearched && is_a((string) $column->relationType(), MorphTo::class, true)) {
+            $this->problems[] = "{$at} can't be searched, since {$column->relation()}() is a MorphTo.";
+        }
+        if ($column instanceof RelatedColumn && ! $isSearched && ! $this->isToOne($column->relationType())) {
+            $this->problems[] = "{$at} can't order the list, since {$column->relation()}() is a ".class_basename((string) $column->relationType()).'.';
+        }
+        $this->column($at, $holder, $column->name(), ValueKind::cases());
+        if (in_array($column->name(), $holder->getHidden(), true)) {
+            $this->problems[] = "{$at} would tell what ".$holder::class.' hides.';
+        }
+    }
+
+    /**
+     * The next page starts after the values of the last row, and nothing comes after a null. A related record that a scope
+     * hides reads as one.
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     */
+    private function cursor(string $at, Resource $resource, Table $table): void
+    {
+        $hidden = $this->tenants === null || $resource->isScopedToTenant() ? [] : array_filter($this->resources, fn (Resource $one): bool => $one->isScopedToTenant());
+        $scoped = array_map(fn (Resource $one): string => $one->model(), $hidden);
+        $sorts = $table->defaultSort === null ? [] : ['defaultSort()' => [$table->defaultSort]];
+        foreach ($table->columns as $column) {
+            $sorts += ["[{$column->name()}]" => $column->sortColumns()];
+        }
+        foreach ($sorts as $place => $columns) {
+            foreach ($columns as $column) {
+                $isRelated = $column instanceof RelatedColumn;
+                if ($column instanceof Aggregate || $isRelated && ! $this->isBelongsTo($column->relationType())) {
+                    $this->problems[] = "{$at}: {$place} can't sort a list that pages by cursor, which orders by its own columns and those of a BelongsTo.";
+                } elseif ($isRelated && (in_array($column->holder()::class, $scoped, true) || $column->holder()->getGlobalScopes() !== [])
+                    || $this->isNullable($column->holder(), $column->name()) || $isRelated && $this->isNullable(new ($column->model()), $column->belongsTo()->getForeignKeyName())) {
+                    $this->problems[] = "{$at}: {$place} may hold null, which a list that pages by cursor can't sort by.";
+                }
+            }
+        }
+    }
+
+    /** @param class-string|null $relation */
+    private function isBelongsTo(?string $relation): bool
+    {
+        return is_a((string) $relation, BelongsTo::class, true) && ! is_a((string) $relation, MorphTo::class, true);
+    }
+
+    /** @param class-string|null $relation */
+    private function isToOne(?string $relation): bool
+    {
+        return $this->isBelongsTo($relation) || is_a((string) $relation, HasOne::class, true) || is_a((string) $relation, MorphOne::class, true);
+    }
+
+    private function isNullable(Model $model, string $column): bool
+    {
+        return $this->tables !== null && ($this->columnsOf($model)[$column]['nullable'] ?? false);
     }
 
     /** @param Resource<*> $resource */
     private function item(Resource $resource, string $at, Field|Column|Filter $item): void
     {
         $column = $item->column;
-        $name = $column->name();
+        $name = $item instanceof Filter && $column === null ? $item->name : (string) $column?->name();
         $at .= $column instanceof RelatedColumn ? " [{$column->relation()}.{$name}]" : " [{$name}]";
 
-        if ($column->model() !== $resource->model()) {
-            $this->problems[] = "{$at} names a column of {$column->model()}, but the resource's model is {$resource->model()}.";
+        if ($column !== null && ! $column instanceof Computed) {
+            if ($column->model() !== $resource->model()) {
+                $this->problems[] = "{$at} names a column of {$column->model()}, but the resource's model is {$resource->model()}.";
 
-            return;
-        }
-
-        $model = new ($column->model());
-        $holder = $model;
-        if ($column instanceof RelatedColumn) {
-            $relation = $column->relation();
-            $type = $column->relationType();
-            $holder = $this->related($at, $item, $column);
-            if ($holder === null) {
                 return;
             }
-            $isToOne = is_a((string) $type, BelongsTo::class, true) && ! is_a((string) $type, MorphTo::class, true);
-            if ($item instanceof Column && $item->isSortable && ! $isToOne && ! is_a((string) $type, HasOne::class, true) && ! is_a((string) $type, MorphOne::class, true)) {
+            $isRead = $column instanceof Aggregate ? $this->aggregate($at, $item, $column) : $this->source($resource, $at, $item, $column);
+            if (! $isRead) {
+                return;
+            }
+        }
+        if ($item instanceof Column) {
+            $this->tableColumn($resource, $at, $item);
+        } elseif ($item instanceof Filter) {
+            array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}.", $item->problems()));
+        } elseif ($item->ability !== null) {
+            $this->itemAbility($at, $resource, $item->ability);
+        }
+    }
+
+    /**
+     * Whether the model has what the item reads, so that the item's own settings are worth a check.
+     *
+     * @param  Resource<*>  $resource
+     * @param  ModelColumn<Model|Input, mixed>|RelatedColumn<*, mixed>  $column
+     */
+    private function source(Resource $resource, string $at, Field|Column|Filter $item, ModelColumn|RelatedColumn $column): bool
+    {
+        $name = $column->name();
+        $holder = $column instanceof RelatedColumn ? $this->related($at, $column, $item) : $column->holder();
+        if ($holder === null) {
+            return false;
+        }
+        if ($column instanceof RelatedColumn && $item instanceof Column) {
+            $relation = $column->relation();
+            $type = $column->relationType();
+            if ($item->isSortable && ! $this->isToOne($type)) {
                 $this->problems[] = "{$at} can't be sortable(), since {$relation}() is a ".class_basename((string) $type).'.';
             }
-            if ($item instanceof Column && $item->isSearchable && is_a((string) $type, MorphTo::class, true)) {
+            if ($item->isSearchable && is_a((string) $type, MorphTo::class, true)) {
                 $this->problems[] = "{$at} can't be searchable(), since {$relation}() is a MorphTo.";
             }
         }
@@ -226,24 +342,65 @@ final class Declarations
         }
         if ($item instanceof Field && count($this->problems) === $before) {
             array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", $item->problems()));
-            $this->nullability($at, $model, $item);
+            $this->nullability($at, new ($resource->model()), $item);
         }
         if (! $item instanceof Field && ($item instanceof Filter || $item->isSearchable || $item->isSortable) && in_array($name, $holder->getHidden(), true)) {
             $this->problems[] = "{$at} would tell what ".$holder::class.' hides.';
         }
-        if ($item instanceof Filter) {
-            array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}.", $item->problems()));
 
-            return;
+        return true;
+    }
+
+    private function aggregate(string $at, Field|Column|Filter $item, Aggregate $aggregate): bool
+    {
+        $type = $aggregate->relationType();
+        if (is_a((string) $type, MorphTo::class, true)) {
+            $this->problems[] = "{$at} can't be computed, since {$aggregate->relation()}() is a MorphTo.";
+
+            return false;
+        }
+        $column = $aggregate->column();
+        $holder = $column === null ? null : $this->related($at, $column);
+        if ($column !== null && $holder !== null) {
+            $this->column($at, $holder, $column->name(), $item->accepts());
+            if (in_array($column->name(), $holder->getHidden(), true)) {
+                $this->problems[] = "{$at} would tell what ".$holder::class.' hides.';
+            }
         }
 
-        if ($item->ability !== null) {
-            $policy = $this->gate->getPolicyFor($model);
-            if (! is_object($policy)) {
-                $this->problems[] = "{$at} asks for the ability [{$item->ability}], and ".$model::class.' has no policy.';
-            } elseif (! is_callable([$policy, $item->ability])) {
-                $this->problems[] = "{$at} asks for the ability [{$item->ability}], which ".$policy::class.' lacks.';
+        return $column === null || $holder !== null;
+    }
+
+    /** @param Resource<*> $resource */
+    private function tableColumn(Resource $resource, string $at, Column $column): void
+    {
+        array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", $column->problems()));
+        if ($column->column instanceof Computed) {
+            foreach ($column->sortColumns() as $sorted) {
+                if (! $sorted instanceof Aggregate) {
+                    $this->named($resource, "{$at}: sortableBy()", $sorted);
+                }
             }
+            foreach ($column->searchColumns() as $searched) {
+                $this->named($resource, "{$at}: searchableBy()", $searched, isSearched: true);
+            }
+        }
+        if ($column instanceof TextColumn && $column->description !== null) {
+            $this->named($resource, "{$at}: description()", $column->description);
+        }
+        if ($column->ability !== null) {
+            $this->itemAbility($at, $resource, $column->ability);
+        }
+    }
+
+    /** @param Resource<*> $resource */
+    private function itemAbility(string $at, Resource $resource, string $ability): void
+    {
+        $policy = $this->gate->getPolicyFor($resource->model());
+        if (! is_object($policy)) {
+            $this->problems[] = "{$at} asks for the ability [{$ability}], and {$resource->model()} has no policy.";
+        } elseif (! is_callable([$policy, $ability])) {
+            $this->problems[] = "{$at} asks for the ability [{$ability}], which ".$policy::class.' lacks.';
         }
     }
 
@@ -252,7 +409,7 @@ final class Declarations
      *
      * @param  RelatedColumn<*, mixed>  $column
      */
-    private function related(string $at, Field|Column|Filter $item, RelatedColumn $column): ?Model
+    private function related(string $at, RelatedColumn $column, Field|Column|Filter|null $item = null): ?Model
     {
         $model = new ($column->model());
         $relation = $column->relation();
@@ -262,8 +419,7 @@ final class Declarations
 
             return null;
         }
-        $isToOne = is_a($type, BelongsTo::class, true) && ! is_a($type, MorphTo::class, true);
-        if (! $isToOne && ($item instanceof Select || $item instanceof SelectFilter)) {
+        if (! $this->isBelongsTo($type) && ($item instanceof Select || $item instanceof SelectFilter)) {
             $this->problems[] = "{$at} needs a BelongsTo relation, and {$relation}() is a ".class_basename($type).'.';
 
             return null;
@@ -271,7 +427,7 @@ final class Declarations
         $related = $model->{$relation}();
         assert($related instanceof Relation);
         $holder = $related->getRelated();
-        if (! $item instanceof Column && ! array_any($this->resources, fn (Resource $other): bool => $other->model() === $holder::class)) {
+        if (($item instanceof Field || $item instanceof Filter) && ! array_any($this->resources, fn (Resource $other): bool => $other->model() === $holder::class)) {
             $this->problems[] = "{$at}: the panel has no resource of ".$holder::class.', whose query and policy say which records it offers.';
         }
 
@@ -387,7 +543,7 @@ final class Declarations
             if ($column->model() !== $resource->model()) {
                 $this->problems[] = "{$at} names a relation of {$column->model()}, but the resource's model is {$resource->model()}.";
             } else {
-                $this->related($at, $field, $column);
+                $this->related($at, $column, $field);
             }
         } elseif (! $column->isInput()) {
             $this->problems[] = "{$at} names a column of {$column->model()}. A modal's field fills the action's input: take it from the closure's first argument.";

@@ -13,6 +13,6 @@ final class DeskPanelProvider extends PanelProvider
 {
     public function panel(): Panel
     {
-        return Panel::make('desk')->renderer(PlainRenderer::class)->accessFor('open-admin')->resources([StoryResource::class, UserResource::class]);
+        return Panel::make('desk')->renderer(PlainRenderer::class)->accessFor('open-admin')->resources([StoryResource::class, ArchiveResource::class, FeedResource::class, UserResource::class]);
     }
 }

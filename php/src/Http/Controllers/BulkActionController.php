@@ -21,7 +21,6 @@ use Halogen\Http\Precognition;
 use Halogen\Http\RecordForm;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceActions;
-use Halogen\Http\ResourceSchema;
 use Halogen\Notification;
 use Halogen\PanelResources;
 use Halogen\Resource;
@@ -69,8 +68,9 @@ final readonly class BulkActionController
         if ($request->request->get('all') === true && $bound->isVersioned()) {
             return $this->refused('bulk_actions.requires_selection');
         }
-        if (count($keys) > ResourceSchema::MAX_SELECTED) {
-            return $this->refused('bulk_actions.too_many', ['max' => ResourceSchema::MAX_SELECTED]);
+        $most = $this->resource->resolveTable()->maxSelectableRecords;
+        if (count($keys) > $most) {
+            return $this->refused('bulk_actions.too_many', ['max' => $most]);
         }
         $this->throttle->attempt($this->resource, $bound);
         $outcome = $this->runner->onSelection($this->resource, $bound, $keys, $this->input($request, $bound), $this->versions($request));
@@ -136,7 +136,7 @@ final readonly class BulkActionController
         $unticked = array_filter($except ?? [], fn (string $one): bool => Conditions::takesKey($query->getModel(), $key, $one));
         $selected = $query->whereNotIn($query->qualifyColumn($key), $unticked)
             ->orderBy($query->getModel()->getQualifiedKeyName())
-            ->limit(ResourceSchema::MAX_SELECTED + 1)
+            ->limit($table->declared->maxSelectableRecords + 1)
             ->get();
 
         return array_values($selected->map(fn (Model $record): string => (string) RecordKey::of($record->getRouteKey()))->all());

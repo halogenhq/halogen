@@ -13,6 +13,12 @@ it('refuses each wrong column, relation and type at the line that names it', fun
     $messages = array_merge(...array_column($report['files'], 'messages'));
 
     expect(array_map(fn (array $message) => [$message['line'], $message['identifier'], preg_match('/::\$(\w+)\.$/', $message['message'], $name) === 1 ? $name[1] : null], $messages))->toBe([
+        [35, 'property.notFound', 'summary'],
+        [38, 'property.notFound', 'headline'],
+        [43, 'argument.type', null],
+        [46, 'argument.type', null],
+        [54, 'property.notFound', 'nickname'],
+        [55, 'property.notFound', 'stage'],
         [29, 'property.notFound', 'titel'],
         [30, 'argument.type', null],
         [31, 'argument.type', null],

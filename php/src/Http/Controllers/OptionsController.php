@@ -13,6 +13,7 @@ use Halogen\Http\ResourceAccess;
 use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Table\Filter;
+use Halogen\Table\SelectFilter;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Container\Attributes\RouteParameter;
 use Illuminate\Database\Eloquent\Model;
@@ -52,12 +53,19 @@ final readonly class OptionsController
     public function filter(Request $request, ListTables $tables, string $filter): JsonResponse
     {
         $this->access->authorize($this->resource, 'viewAny');
-        $title = array_find($tables->of($this->resource)->filters, fn (Filter $one): bool => $one->name === $filter)?->column;
-        abort_unless($title instanceof RelatedColumn, 404);
+        $found = array_find($tables->of($this->resource)->filters, fn (Filter $one): bool => $one->name === $filter);
+        abort_unless($found instanceof SelectFilter, 404);
+        $search = ListQuery::text($request->query('search'));
         $keys = $request->query('values');
+        $keys = is_array($keys) ? array_values(array_filter(array_map(ListQuery::text(...), $keys), is_string(...))) : null;
+        $title = $found->column;
+        if (! $title instanceof RelatedColumn) {
+            $options = $keys === null ? $found->found($search ?? '') : $found->labelled(array_slice($keys, 0, RelatedRecords::LIMIT));
+            abort_if($options === null || ! $found->findsOptions(), 404);
 
-        return response()->json(is_array($keys)
-            ? $this->related->chosen($title, array_values(array_filter(array_map(ListQuery::text(...), $keys), is_string(...))))
-            : $this->related->options($title, ListQuery::text($request->query('search'))));
+            return response()->json($options);
+        }
+
+        return response()->json($keys === null ? $this->related->options($title, $search) : $this->related->chosen($title, $keys));
     }
 }

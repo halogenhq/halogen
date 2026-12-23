@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Halogen\Table;
 
 use BackedEnum;
+use Halogen\Eloquent\Aggregate;
+use Halogen\Eloquent\AggregateFunction;
 use Halogen\Eloquent\Column as ModelColumn;
+use Halogen\Eloquent\Relation;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Schema\Absent;
 use Halogen\Schema\CardRole;
@@ -60,6 +63,19 @@ final class IconColumn extends Column
     public static function boolean(ModelColumn $column): self
     {
         $icon = new self($column);
+        $icon->isBoolean = true;
+
+        return $icon;
+    }
+
+    /**
+     * Shows whether the relation relates any record.
+     *
+     * @param  Relation<*>  $relation
+     */
+    public static function exists(Relation $relation): self
+    {
+        $icon = new self(new Aggregate(AggregateFunction::Exists, $relation));
         $icon->isBoolean = true;
 
         return $icon;

@@ -9,7 +9,12 @@ use Halogen\Schema\Map;
 use Halogen\Schema\SortLevel;
 use Halogen\Schema\TableQuery;
 use Halogen\Table\Filter;
+use Halogen\Table\Pagination;
+use Halogen\Table\Tab;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\Cursor;
+use Illuminate\Support\Facades\Crypt;
 
 /**
  * What a query string asks of a list, without what the user's table doesn't offer.
@@ -32,6 +37,10 @@ final readonly class ListQuery
         public ?string $search,
         public array $filters,
         public array $sort,
+        public ?Tab $tab,
+        public ?Cursor $cursor,
+        private ?string $sealed,
+        private string $order,
     ) {}
 
     public static function read(Request $request, ListTable $table): self
@@ -39,19 +48,49 @@ final readonly class ListQuery
         $asked = $request->query->all();
         $perPage = self::whole($asked['per_page'] ?? null);
 
+        $isByCursor = $table->declared->pagination === Pagination::Cursor;
+        $sort = self::sort($table, self::text($asked['sort'] ?? null) ?? '');
+        $order = $request->path().'?'.implode(',', array_map(fn (SortLevel $level): string => ($level->descending ? '-' : '').$level->name, $sort));
+        $sealed = $isByCursor ? self::text($asked['cursor'] ?? null) : null;
+        $cursor = $sealed === null ? null : self::open($sealed, $order);
+
         return new self(
-            page: self::whole($asked['page'] ?? null),
-            perPage: $perPage === null || in_array($perPage, RecordList::PER_PAGE, true) ? $perPage : RecordList::PER_PAGE[0],
-            search: $table->searched() === [] ? null : self::text(mb_substr(self::text($asked['search'] ?? null) ?? '', 0, self::MAX_SEARCH)),
+            page: $isByCursor ? null : self::whole($asked['page'] ?? null),
+            perPage: $perPage === null || in_array($perPage, $table->declared->pageSizes, true) ? $perPage : $table->declared->defaultPageSize(),
+            search: $table->searched === [] ? null : self::text(mb_substr(self::text($asked['search'] ?? null) ?? '', 0, self::MAX_SEARCH)),
             filters: self::filters($table, $asked),
-            sort: self::sort($table, self::text($asked['sort'] ?? null) ?? ''),
+            sort: $sort,
+            tab: $table->tab(self::text($asked['tab'] ?? null)),
+            cursor: $cursor,
+            sealed: $cursor === null ? null : $sealed,
+            order: $order,
         );
+    }
+
+    /**
+     * A cursor holds the values of a row, which only the list and the order that it came from compare. One that the server
+     * didn't write reads as the first page.
+     */
+    public function seal(?Cursor $cursor): ?string
+    {
+        return $cursor === null ? null : Crypt::encryptString("{$this->order}\n{$cursor->encode()}");
+    }
+
+    private static function open(string $sealed, string $order): ?Cursor
+    {
+        try {
+            [$sealedFor, $cursor] = explode("\n", Crypt::decryptString($sealed), 2) + [1 => ''];
+        } catch (DecryptException) {
+            return null;
+        }
+
+        return $sealedFor === $order ? Cursor::fromEncoded($cursor) : null;
     }
 
     public function toSchema(): TableQuery
     {
         return new TableQuery(
-            cursor: null,
+            cursor: $this->sealed,
             filters: new Map(array_map(fn (string|array $value): FilterValue => new FilterValue($value), $this->filters)),
             group: null,
             page: $this->page,
@@ -59,7 +98,7 @@ final readonly class ListQuery
             search: $this->search,
             searchColumns: new Map,
             sort: $this->sort,
-            tab: null,
+            tab: $this->tab?->name,
         );
     }
 
@@ -108,7 +147,7 @@ final readonly class ListQuery
         foreach (explode(',', $asked) as $level) {
             $level = trim($level);
             $name = ltrim($level, '-');
-            if ($table->sortOf($name) !== null) {
+            if ($table->sortOf($name) !== []) {
                 $levels[$name] ??= new SortLevel(str_starts_with($level, '-'), $name);
             }
         }

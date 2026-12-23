@@ -106,6 +106,56 @@ it('lists the columns that the tables lack too', function () {
     ]);
 });
 
+it('lists what contradicts in a list', function () {
+    $of = Faults\ArchiveResource::class.'::';
+    expect(array_map(fn (string $problem): string => str_replace($of, '', $problem), problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Faults\ArchiveResource]))))->toBe([
+        'table(): TextColumn [settings] takes text or a number or a boolean or a date, and the column holds JSON.',
+        'table(): TextColumn [title] takes JSON, and the column holds text.',
+        'table(): TextColumn [title] has a sortableBy() or a searchableBy(), which only a computed column takes.',
+        'table(): TextColumn [title] has openUrlInNewTab() without a URL: call urlUsing().',
+        'table(): TextColumn [title]: description() [summary]: the table [posts] has no column [summary].',
+        'table(): TextColumn [author_sum_name] takes a number, and the column holds text.',
+        "table(): TextColumn [author_sum_name] can't be sortable(). Of what the database computes, a list sorts by a count alone.",
+        'table(): TextColumn [author_avg_password] takes a number, and the column holds text.',
+        'table(): TextColumn [author_avg_password] would tell what User hides.',
+        "table(): TextColumn [author_avg_password] can't be searchable(), since the database computes it.",
+        "table(): TextColumn [byline] can't be sortable(), since PHP computes it. Name the columns that order it with sortableBy().",
+        "table(): TextColumn [byline] can't be searchable(), since PHP computes it. Name the columns to look in with searchableBy().",
+        "table(): TextColumn [byline]: sortableBy() [comments.id] can't order the list, since comments() is a HasMany.",
+        'table(): TextColumn [byline]: searchableBy() [author.password] would tell what User hides.',
+        "table(): IconColumn [comments_exists] can't be sortable(). Of what the database computes, a list sorts by a count alone.",
+        'table(): ImageColumn [fee] takes text or JSON, and the column holds a number.',
+        'table(): ImageColumn [fee] has images without a text: call alt(), or decorative() where the row says what they show.',
+        'table(): ImageColumn [id] takes JSON, and the column holds a number.',
+        'table(): ImageColumn [id] has images with a text that are decorative() too. Keep one.',
+        'table(): ImageColumn [id] has a limit() of no images.',
+        'table(): DateFilter [title] takes a date, and the column holds text.',
+        'table(): QueryFilter [mine] has no query to keep: call queryUsing().',
+        'table(): TernaryFilter [long] has no query to keep: call queryUsing().',
+        'table(): TernaryFilter [featured] keeps a column, so its queryUsing() never runs. Make it with query().',
+        'table(): SelectFilter [section] has no query to keep: call queryUsing().',
+        'table(): SelectFilter [section] needs both searchResultsUsing() and optionLabelsUsing().',
+        "table(): SelectFilter [section] can't have an emptyOption(), which keeps the records whose column holds nothing.",
+        'table(): SelectFilter [status] has no options.',
+        'table(): SelectFilter [status] keeps a column, so its queryUsing() never runs. Make it with query().',
+        'table(): SelectFilter [status] needs both searchResultsUsing() and optionLabelsUsing().',
+        'table(): two columns are [byline].',
+        'table(): paginated() needs a size of one record at least.',
+        'table(): a page of 5000 records is more than the 1000 that a selection takes. Lower it, or raise maxSelectableRecords().',
+        'table(): defaultPaginationPageOption() [25] is none of the page sizes.',
+        'table(): poll() needs a second at least.',
+        'table(): two tabs have one name.',
+        'table(): defaultTab() [drafts] is none of the tabs.',
+        'table(): searchable() [author.nickname]: the table [users] has no column [nickname].',
+        'table(): searchable() [author.password] would tell what User hides.',
+        'table(): the tab [live] [stage]: the table [posts] has no column [stage].',
+        "table(): [author_sum_name] can't sort a list that pages by cursor, which orders by its own columns and those of a BelongsTo.",
+        "table(): [comments_count] can't sort a list that pages by cursor, which orders by its own columns and those of a BelongsTo.",
+        "table(): [comments_exists] can't sort a list that pages by cursor, which orders by its own columns and those of a BelongsTo.",
+        "table(): [published_at] may hold null, which a list that pages by cursor can't sort by.",
+    ]);
+});
+
 it('reports a relation given for a column, and a column of another model', function () {
     $relation = new /** @extends Halogen\Resource<Post> */ class extends Resource
     {
