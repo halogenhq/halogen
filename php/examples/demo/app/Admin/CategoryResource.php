@@ -56,6 +56,7 @@ final class CategoryResource extends Resource
         return Table::make([
             TextColumn::make($category->name)->sortable()->searchable(),
             TextColumn::make($category->slug),
+            TextColumn::count($category->posts)->label(__('Posts'))->sortable(),
         ])->defaultSort($category->position);
     }
 }

@@ -6,6 +6,10 @@ namespace App\Admin;
 
 use App\Enums\MeetupKind;
 use App\Models\Meetup;
+use Halogen\Action\ActionGroup;
+use Halogen\Action\DeleteAction;
+use Halogen\Action\EditAction;
+use Halogen\Action\ReplicateAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\DateTimePicker;
@@ -17,8 +21,10 @@ use Halogen\Resource;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
 use Halogen\Table\IconColumn;
+use Halogen\Table\QueryFilter;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Illuminate\Database\Eloquent\Builder;
 use SortDirection;
 
 use function Halogen\Form\field;
@@ -91,6 +97,26 @@ final class MeetupResource extends Resource
             TextColumn::make($meetup->starts_at)->dateTime()->sortable(),
             TextColumn::make($meetup->ends_at)->label(__('Ends'))->dateTime()->toggleableHiddenByDefault(),
             TextColumn::make($meetup->price)->money('VND')->placeholder(__('Free'))->toggleableHiddenByDefault(),
-        ])->defaultSort($meetup->starts_at, SortDirection::Descending);
+        ])
+            ->filters([
+                QueryFilter::make('upcoming')->label(__('Upcoming'))->toggle()->default()->queryUsing(fn (Builder $query) => $query->where('starts_at', '>=', now())),
+            ])
+            // By the city that hosts a meetup too, and by a talk on its agenda.
+            ->searchable([$meetup->venue->city, $meetup->agendaItems->title])
+            ->defaultSort($meetup->starts_at, SortDirection::Descending)
+            ->recordActions([ActionGroup::make([EditAction::make(), $this->nextMonth(), DeleteAction::make()])]);
+    }
+
+    private function nextMonth(): ReplicateAction
+    {
+        return ReplicateAction::make()
+            ->label(__("Duplicate as next month's meetup"))
+            ->modalDescription(__("The copy starts a month later, without this meetup's slides, photos and agenda."))
+            ->mutateRecordDataUsing(fn (array $values, Meetup $meetup): array => [
+                ...$values,
+                'starts_at' => $meetup->starts_at->addMonthNoOverflow(),
+                'ends_at' => $meetup->ends_at?->addMonthNoOverflow(),
+                'registration_closes_at' => $meetup->registration_closes_at?->addMonthNoOverflow(),
+            ]);
     }
 }

@@ -6,6 +6,7 @@ namespace App\Admin;
 
 use App\Enums\Role;
 use App\Models\User;
+use DateTimeZone;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -13,6 +14,7 @@ use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
 use Halogen\Resource;
 use Halogen\Schema\Operation;
+use Halogen\Table\SelectFilter;
 use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
@@ -26,6 +28,8 @@ use Illuminate\Support\Str;
 final class StaffResource extends Resource
 {
     protected string $model = User::class;
+
+    private const string NEWSROOM = 'Asia/Ho_Chi_Minh';
 
     public function slug(): string
     {
@@ -86,7 +90,29 @@ final class StaffResource extends Resource
             TextColumn::make($user->role)->badge()->labels(Role::options()),
         ])->filters([
             TernaryFilter::nullable($user->email_verified_at)->name('verified')->label(__('Email verified')),
+            SelectFilter::query('time_zone')
+                ->label(__('Time zone'))
+                ->multiple()
+                ->searchResultsUsing(fn (string $search): array => $this->zones(array_slice(
+                    array_filter(DateTimeZone::listIdentifiers(), fn (string $zone): bool => str_contains(strtolower($zone), str_replace(' ', '_', strtolower($search)))),
+                    0,
+                    50,
+                )))
+                ->optionLabelsUsing(fn (array $zones): array => $this->zones(array_intersect($zones, DateTimeZone::listIdentifiers())))
+                // Who set no zone reads the panel in the newsroom's.
+                ->queryUsing(fn (Builder $query, array $zones) => in_array(self::NEWSROOM, $zones, true)
+                    ? $query->whereIn('timezone', $zones)->orWhereNull('timezone')
+                    : $query->whereIn('timezone', $zones)),
         ]);
+    }
+
+    /**
+     * @param  array<string>  $zones
+     * @return array<string>
+     */
+    private function zones(array $zones): array
+    {
+        return array_combine($zones, array_map(fn (string $zone): string => str_replace('_', ' ', $zone), $zones));
     }
 
     /** Nobody knows the password of a new colleague, who sets their own. */
