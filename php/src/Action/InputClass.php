@@ -16,6 +16,7 @@ use ReflectionClass;
 use ReflectionNamedType;
 use ReflectionParameter;
 use ReflectionProperty;
+use stdClass;
 
 /**
  * What an action's input holds, which types the fields of its modal: its constructor's parameters, or its public properties
@@ -328,6 +329,8 @@ final class InputClass
         }
 
         return match (true) {
+            // The pairs of a KeyValue.
+            $value instanceof stdClass && $type === 'array' => get_object_vars($value),
             ! is_scalar($value) => $value,
             $type === 'int' => (int) $value,
             $type === 'float' => (float) $value,
