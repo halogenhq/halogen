@@ -6,6 +6,7 @@ import {
     selectionCount,
     type HeldSelection,
     type SelectionOptions,
+    isTypedCount,
 } from './table-selection';
 
 const query: TableQuery = {
@@ -159,5 +160,17 @@ describe('isOfferedOnPage', () => {
         expect(isOfferedOnPage(undefined, 'publish', { '1': [] })).toBe(true);
         expect(isOfferedOnPage('export', 'export', { '1': [] })).toBe(true);
         expect(isOfferedOnPage('restore', 'restore', {})).toBe(true);
+    });
+});
+
+describe('isTypedCount', () => {
+    it("takes the number with or without separators, and in the locale's digits", () => {
+        for (const typed of ['1204', '1,204', '1.204', '1 204', '1\u202f204', ' 1’204 ']) {
+            expect(isTypedCount(typed, 1204, 'en'), typed).toBe(true);
+        }
+        expect(isTypedCount('١٬٢٠٤', 1204, 'ar-EG')).toBe(true);
+        for (const typed of ['', '120', '12040', 'all', '-1204']) {
+            expect(isTypedCount(typed, 1204, 'en'), typed).toBe(false);
+        }
     });
 });

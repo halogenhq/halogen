@@ -54,6 +54,7 @@ async fn the_queue_opens_on_the_pending_comments_newest_first(app: Application) 
             "resource.table.defaultGroup",
             json!({ "column": "created_at", "descending": true }),
         )
+        .equals("resource.table.columns.4.visibleFrom", "5xl")
         .equals("query.tab", "pending")
         .equals("records.data.0.id", newer.id)
         .equals("records.data.1.id", older.id)
@@ -238,11 +239,11 @@ async fn the_queue_groups_and_counts_its_comments_by_the_day_they_arrived_in_the
             json!([
                 {
                     "key": "2026-03-05", "title": "2026-03-05", "start": 0, "count": 2,
-                    "summaries": { "created_at": { "count": 2 } },
+                    "summaries": { "body": { "count": 2 } },
                 },
                 {
                     "key": "2026-03-04", "title": "2026-03-04", "start": 2, "count": 1,
-                    "summaries": { "created_at": { "count": 1 } },
+                    "summaries": { "body": { "count": 1 } },
                 },
             ]),
         );
@@ -256,14 +257,14 @@ async fn the_queue_groups_and_counts_its_comments_by_the_day_they_arrived_in_the
             "groups.0",
             json!({
                 "key": "2026-03-05", "title": "2026-03-05", "start": 0, "count": 1,
-                "summaries": { "created_at": { "count": 1 } },
+                "summaries": { "body": { "count": 1 } },
             }),
         )
         .equals(
             "groups.1",
             json!({
                 "key": "2026-03-04", "title": "2026-03-04", "start": 1, "count": 2,
-                "summaries": { "created_at": { "count": 2 } },
+                "summaries": { "body": { "count": 2 } },
             }),
         );
     // An empty `group` lists the queue ungrouped, and a group the table lacks is ignored.
@@ -309,7 +310,7 @@ async fn the_queue_loads_the_older_comments_as_it_scrolls(app: Application) -> l
         .missing("records.total")
         .equals("resource.table.infiniteScroll", true)
         .equals("groups.0.count", 10)
-        .equals("groups.0.summaries", json!({ "created_at": { "count": 11 } }));
+        .equals("groups.0.summaries", json!({ "body": { "count": 11 } }));
     let metadata = &first.page().metadata;
     for merged in ["records.data", "can", "recordActions", "bulkActions", "groups"] {
         assert!(

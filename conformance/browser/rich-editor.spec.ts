@@ -48,6 +48,9 @@ test("a post's rich content", async ({ page, run }) => {
         toolbar.getByRole('button', { name: 'Italic', exact: true }),
         'the right arrow moves to the next button',
     ).toBeFocused();
+    await expect(page.getByRole('tooltip'), 'which shows its name and its shortcut').toContainText(
+        /Italic.*(⌘|Ctrl\+)I/,
+    );
 
     // A link applies to the selected word.
     await editor.click();

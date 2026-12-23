@@ -343,14 +343,12 @@ impl halogen::ResourceHooks for StaffResource {
 
     /// Admins and the board read what a colleague changed on the Activity page, filtered by them.
     fn view_header_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions
-            .add_url(
-                UrlAction::new("Activity")
-                    .label("Activity")
-                    .url_with(|member: &User| ActivityUrl::new().actor(member).url().ok())
-                    .visible_for(ability!(AdminPolicy::view_activity)),
-            )
-            .add::<EditAction>()
+        actions.add_url(
+            UrlAction::new("Activity")
+                .label("Activity")
+                .url_with(|member: &User| ActivityUrl::new().actor(member).url().ok())
+                .visible_for(ability!(AdminPolicy::view_activity)),
+        )
     }
 
     /// A writer's posts, the posts they review and their beats, in tabs under the form; read-only on the

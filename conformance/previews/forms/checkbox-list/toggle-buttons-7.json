@@ -14,7 +14,7 @@
                 },
                 "name": "status",
                 "label": "Status",
-                "required": false,
+                "required": true,
                 "options": [
                     {
                         "value": "draft",

@@ -15,7 +15,7 @@ filament: Entry
 
 An entry shows one value of a record under a label. For example, two [text entries](text-entry.md) can show a product's name and its price:
 
-::include[../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/1]{meta='title="src/admin/resources/products.rs" preview="The name Aria Wireless Headphones above a price of $249.00."'}
+::include[../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/1]{meta='title="src/admin/resources/products.rs" preview="The name Aria Wireless Headphones beside a price of $249.00."'}
 
 ::include[../../go/examples/shop/docs/infolists/entry-basics/admin/products.go#infolists/entry-basics/1]{meta='title="admin/products.go"'}
 
@@ -43,11 +43,11 @@ If the value speaks for itself, you may hide the label using :rust[`hidden_label
 
 By default, the label sits above the value. The :rust[`inline_label`]:go[`InlineLabel`] method puts it on the same line:
 
-::include[../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entries/inline-label]{meta='title="src/admin/resources/products.rs" preview="Price and Stock on two lines, with $249.00 and 25 lined up beside their labels."'}
+::include[../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entries/inline-label]{meta='title="src/admin/resources/products.rs" preview="Price and Stock side by side, with $249.00 and 25 on the same line as their labels."'}
 
 ::include[../../go/examples/shop/docs/infolists/entry-basics/admin/labels.go#infolists/entries/inline-label]{meta='title="admin/products.go"'}
 
-All inline labels have the same width, so the values line up below each other.
+All inline labels have the same width, so the values in a column line up.
 
 ## Explaining a value
 
@@ -111,7 +111,7 @@ If the button should open a page, create it with :rust[`UrlAction::new`]:go[`act
 
 If an action concerns a group of entries, you may put it beside the [section's heading](../forms/sections.md) using :rust[`header_actions`]:go[`HeaderActions`]:
 
-::include[../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/19]{meta='title="src/admin/resources/orders.rs" preview="A Shipping section with a Mark as shipped button beside its heading, above Not shipped yet and Ships to France."'}
+::include[../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/19]{meta='title="src/admin/resources/orders.rs" preview="A Shipping section with a Mark as shipped button beside its heading, above Not shipped yet beside Ships to France."'}
 
 ::include[../../go/examples/shop/docs/infolists/entry-basics/admin/shipping.go#infolists/entry-basics/19]{meta='title="admin/orders.go"'}
 
@@ -129,21 +129,21 @@ Start the list of buttons with `InfolistActions::new`. Its `add` method takes on
 
 ## Arranging entries in columns
 
-By default, an infolist has two columns once its container is at least 28rem wide, and one below that. An entry takes the full row until you give it a width.
+By default, an infolist has two columns once its container is at least 28rem wide, and one below that. A short value, such as a text, an icon, an image or a progress bar, takes one column. An entry that may be long takes the full row: [rich text, a list or clamped text](text-entry.md), [code and key-value pairs](code-and-key-value-entries.md) and [repeated records](repeatable-entry.md). A [section](../forms/sections.md) takes the full row too.
 
-You may set the number of columns using :rust[`columns`]:go[`Columns`] and the width of each entry using :rust[`column_span`]:go[`ColumnSpan`]. Here, three short values share a row:
+You may set the number of columns using :rust[`columns`]:go[`Columns`]. Here, three short values share a row:
 
 ::include[../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/16]{meta='title="src/admin/resources/products.rs" preview="Name, SKU and Stock side by side in three columns."'}
 
 ::include[../../go/examples/shop/docs/infolists/entry-basics/admin/product_grid.go#infolists/entry-basics/16]{meta='title="admin/products.go"'}
 
-A longer value may take several columns. In this example, the name takes two and leaves one for the price:
+Use :rust[`column_span`]:go[`ColumnSpan`] to let an entry take several columns. In this example, the name takes two and leaves one for the price:
 
 ::include[../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/4]{meta='title="src/admin/resources/products.rs" preview="Aria Wireless Headphones across two columns with its price in the third."'}
 
 ::include[../../go/examples/shop/docs/infolists/entry-basics/admin/product_grid.go#infolists/entry-basics/4]{meta='title="admin/products.go"'}
 
-Inside a [grid, a group or a fieldset](../forms/layout.md), an entry takes one column by default. Use :rust[`column_span_full`]:go[`ColumnSpanFull`] to give it the whole row:
+Inside a [grid, a group or a fieldset](../forms/layout.md), every entry takes one column by default. Use :rust[`column_span_full`]:go[`ColumnSpanFull`] to give it the whole row:
 
 ::include[../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entries/column-span-full]{meta='title="src/admin/resources/orders.rs" preview="Number and Total side by side above Notes across the full width."'}
 

@@ -77,7 +77,7 @@ type RemoveBouncedReaders struct{}
 
 // Definition asks for a confirmation, since the readers leave for good.
 func (RemoveBouncedReaders) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Label("Remove bounced readers").
+	return d.Label("Remove bounced readers").PastLabel("Removed bounced readers").
 		RequiresConfirmation().
 		ModalDescription("The readers whose address bounced leave the mailing list for good.")
 }

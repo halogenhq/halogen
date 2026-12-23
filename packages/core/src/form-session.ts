@@ -28,6 +28,7 @@ import {
     type FieldSuggestion,
     type FormSnapshot,
     type FormStore,
+    type SaveFailure,
 } from './form-store';
 import {
     copyNotification,
@@ -175,6 +176,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     let defaultsSet = false;
     let validator: Validator | undefined;
     let autosaved: AutosaveStatus | null = null;
+    let failedSave: SaveFailure | null = null;
     // The values that the draft's and the autosave's timers follow, so that what the form opens with starts neither.
     let followed = values;
     let draftTimer: ReturnType<typeof setTimeout> | undefined;
@@ -521,6 +523,8 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             return;
         }
         last = submission;
+        failedSave = null;
+        autosaved = submission.keep ? 'saving' : null;
         const mine = values;
         const sent = edits.count;
         saving = sent;
@@ -538,9 +542,10 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             },
             onSuccess: async (page, details) => {
                 replaceErrors({});
-                const result = settle(page, submission, mine, sent)
-                    ? await visit?.onSuccess?.(page, details)
-                    : undefined;
+                const settled = settle(page, submission, mine, sent);
+                if (settled && failed(page)) failedSave = 'refused';
+                autosaved = settled && submission.keep && failedSave === null ? 'saved' : null;
+                const result = settled ? await visit?.onSuccess?.(page, details) : undefined;
                 if (!defaultsSet) {
                     defaults = values;
                     emit();
@@ -548,8 +553,19 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
                 return result;
             },
             onError: (failure, details) => {
+                autosaved = null;
                 replaceErrors(failure);
                 return visit?.onError?.(failure, details);
+            },
+            onHttpException: (response) => {
+                autosaved = null;
+                failedSave = 'refused';
+                return visit?.onHttpException?.(response);
+            },
+            onNetworkError: (error) => {
+                autosaved = null;
+                failedSave = navigator.onLine ? 'unreachable' : 'offline';
+                return visit?.onNetworkError?.(error);
             },
             onFinish: (active) => {
                 processing = false;
@@ -638,6 +654,10 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         send({ method, url, options: visit, wrap });
     };
 
+    const retry = () => {
+        if (failedSave !== null && last) send(last);
+    };
+
     const saveAlone = (only: string[]) => {
         const { endpoint, operation } = options;
         if (!endpoint || operation !== 'edit') return;
@@ -654,26 +674,11 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             return;
         }
         if (uploads > 0 || conflicts.length > 0 || sameValues(values, defaults)) return;
-        const finish = (status: AutosaveStatus) => {
-            autosaved = status;
-            emit();
-        };
-        finish('saving');
         send({
             method: 'patch',
             url: withParameter(endpoint.url, '_autosave=1'),
             keep: true,
-            options: {
-                ...endpoint.options,
-                preserveScroll: true,
-                onSuccess: (page) => finish(failed(page) ? 'failed' : 'saved'),
-                onError: () => finish('failed'),
-                onHttpException: () => finish('failed'),
-                onNetworkError: () => {
-                    finish('failed');
-                    return false;
-                },
-            },
+            options: { ...endpoint.options, preserveScroll: true, onNetworkError: () => false },
         });
     };
 
@@ -815,6 +820,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             uploading: uploads > 0,
             validating,
             autosave: autosaved,
+            failure: failedSave,
             conflicts,
             recordConflicts,
             suggestions,
@@ -884,6 +890,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         setLocale,
         setErrors: replaceErrors,
         submit,
+        retry,
         saveAlone,
         updateState,
         flushState,

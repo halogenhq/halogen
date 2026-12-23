@@ -1,0 +1,3 @@
+kind: Changed
+body: "A field that the user can't change has a thin solid edge without a fill, and a dashed edge means a place to drop files."
+time: 2026-12-23T03:30:10.000000+07:00

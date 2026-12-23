@@ -141,7 +141,7 @@
     ],
     "props": {
         "press": [
-            "View"
+            "Display"
         ],
         "query": {
             "sort": [],

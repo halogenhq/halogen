@@ -5,7 +5,17 @@
 // post unchanged.
 import type { Page, Request } from '@playwright/test';
 
-import { CHALLENGE, columnIndex, enterRecoveryCode, expect, navigation, records, test, toast } from './support';
+import {
+    cellsOf,
+    CHALLENGE,
+    columnIndex,
+    enterRecoveryCode,
+    expect,
+    navigation,
+    records,
+    test,
+    toast,
+} from './support';
 
 const isPrefetch = (request: Request) => request.headers().purpose === 'prefetch';
 const editPath = /^\/admin\/forge\/posts\/\d+\/edit$/;
@@ -21,7 +31,7 @@ async function firstTitles(page: Page) {
     const column = await columnIndex(posts(page), 'Title');
     const rows = (await records(posts(page)).all()).slice(0, 2);
     return Promise.all(
-        rows.map(async (row) => (await row.getByRole('cell').nth(column).innerText()).split('\n')[0].trim()),
+        rows.map(async (row) => (await cellsOf(row).nth(column).innerText()).split('\n')[0].trim()),
     );
 }
 
@@ -39,7 +49,7 @@ function prefetchOfAnEditPage(page: Page, timeout = 2000) {
 async function submitLogin(page: Page) {
     await page.getByLabel('Email address').fill('test@example.com');
     await page.getByLabel('Password', { exact: true }).fill('password');
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
     await page.waitForURL(CHALLENGE);
     await enterRecoveryCode(page, 'admin');
 }
@@ -86,7 +96,9 @@ test('create another, default sorts and row prefetch', async ({ page, context, r
     ).toHaveCount(0);
 
     // The default sort shows its arrow, and sorts the newest first. The queue groups its comments by the day they
-    // arrived, in the order of their time, so the sort shows once the queue is ungrouped.
+    // arrived, in the order of their time, so the sort shows once the queue is ungrouped, in a list wide enough for the
+    // column.
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/admin/forge/comments?tab=approved&search=${run}&group=`);
     const received = page.getByRole('columnheader', { name: 'Received' });
     await expect(received, 'the default sort shows a descending arrow').toHaveAttribute('aria-sort', 'descending');
@@ -97,6 +109,8 @@ test('create another, default sorts and row prefetch', async ({ page, context, r
     await expect(comments(page).first(), 'toggling the default sort sorts the oldest first').toContainText(
         `First reader ${run}`,
     );
+
+    await page.setViewportSize({ width: 1280, height: 720 });
 
     // Rows link to their edit page and prefetch it on mousedown, which a pointer sweeping across the rows never starts.
     await page.goto('/admin/forge/posts');

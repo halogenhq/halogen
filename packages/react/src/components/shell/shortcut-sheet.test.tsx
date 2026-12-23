@@ -3,6 +3,7 @@ import { setPlatform } from '@ui-sdk/core/testing';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ShortcutSheet } from '@/components/shell/shortcut-sheet';
+import { SidebarProvider } from '@/components/ui/sidebar';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
 
 beforeEach(() => setPlatform('other'));
@@ -25,16 +26,16 @@ function Bindings() {
 // Once the bindings have registered, as `?` opens the sheet on a page.
 function openSheet() {
     const { rerender } = render(
-        <>
+        <SidebarProvider>
             <Bindings />
             <ShortcutSheet open={false} onOpenChange={() => {}} />
-        </>,
+        </SidebarProvider>,
     );
     rerender(
-        <>
+        <SidebarProvider>
             <Bindings />
             <ShortcutSheet open onOpenChange={() => {}} />
-        </>,
+        </SidebarProvider>,
     );
     return screen.getByRole('dialog', { name: 'Keyboard shortcuts' });
 }
@@ -44,7 +45,11 @@ describe('ShortcutSheet', () => {
         const sheet = openSheet();
         const panel = within(sheet).getByRole('region', { name: 'Panel' });
         expect(within(panel).getByText('Open the command palette')).toBeTruthy();
-        expect([...panel.querySelectorAll('[data-slot="kbd"]')].map((kbd) => kbd.textContent)).toEqual(['⁦Ctrl+K⁩']);
+        expect([...panel.querySelectorAll('[data-slot="kbd"]')].map((kbd) => kbd.textContent)).toEqual([
+            '⁦Ctrl+K⁩',
+            '⁦Ctrl+B⁩',
+        ]);
+        expect(within(panel).getByText('Toggle sidebar')).toBeTruthy();
         expect(within(panel).getByText('Control+K')).toBeTruthy();
 
         const page = within(sheet).getByRole('region', { name: 'This page' });

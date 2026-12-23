@@ -239,6 +239,25 @@ describe('Toaster', () => {
         }
     });
 
+    it('keeps a danger toast until the user closes it, and shows a repeated one once', async () => {
+        vi.useFakeTimers();
+        try {
+            render(<Toaster />);
+            await act(async () => {
+                await toast({ status: 'danger', title: 'Not saved' });
+                await toast({ status: 'danger', title: 'Not saved' });
+                await toast({ status: 'danger', title: 'Not saved', body: 'The post is locked.' });
+                await toast({ status: 'danger', title: 'Too many tries', duration: 2000 });
+                await vi.advanceTimersByTimeAsync(60_000);
+            });
+            expect(screen.getAllByText('Not saved')).toHaveLength(2);
+            expect(screen.queryByText('Too many tries'), 'a set duration wins').toBeNull();
+        } finally {
+            if (vi.isFakeTimers()) vi.runOnlyPendingTimers();
+            vi.useRealTimers();
+        }
+    });
+
     it('forgets the undo of a toast that closes without it, and offers again the one that the server kept', async () => {
         const request = vi.fn().mockResolvedValue({ status: 204, data: '', headers: {} });
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);

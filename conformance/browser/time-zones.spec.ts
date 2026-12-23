@@ -47,7 +47,7 @@ test("the newsroom's times read in Hanoi from any browser, and a staff member's 
 
     // A picker without a zone of its own shows the panel's, which it names beside the input.
     await page.goto('/admin/forge/posts/create');
-    await page.getByRole('switch', { name: 'Published', exact: true }).click();
+    await page.getByRole('checkbox', { name: 'Published', exact: true }).click();
     await page.getByLabel('Published at', { exact: true }).waitFor();
     await expect(page.getByTitle('Asia/Ho_Chi_Minh'), "the post's picker reads Hanoi time").toHaveText('GMT+7');
 

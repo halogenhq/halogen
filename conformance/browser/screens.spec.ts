@@ -7,7 +7,19 @@
 import type { Locator } from '@playwright/test';
 
 import { words } from './forge';
-import { ask, audit, closing, expect, navigation, openAssistant, records, signIn, test, toast } from './support';
+import {
+    ask,
+    audit,
+    cellsOf,
+    closing,
+    expect,
+    navigation,
+    openAssistant,
+    records,
+    signIn,
+    test,
+    toast,
+} from './support';
 
 const en = words('en');
 const vi = words('vi');
@@ -16,7 +28,7 @@ const QUESTION = 'How did publishing go this quarter?';
 const TITLE = 'Publishing this quarter';
 
 // The first cell with text, past a list's selection checkbox, which a screen's table has none of.
-const titlesOf = (table: Locator) => records(table).getByRole('cell').filter({ hasText: /\S/ }).first().allInnerTexts();
+const titlesOf = (table: Locator) => cellsOf(records(table)).filter({ hasText: /\S/ }).first().allInnerTexts();
 
 // How many lines an element's text takes.
 const linesOf = (element: Locator) =>

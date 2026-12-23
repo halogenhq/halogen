@@ -582,11 +582,19 @@ abstract class Field
         return [];
     }
 
+    /** Whether the column can't hold that nothing is chosen, so that the form asks for a choice. */
+    protected function needsChoice(): bool
+    {
+        return false;
+    }
+
     /** @internal */
     public function base(): FieldBase
     {
-        $isRequired = $this->requiresOn(Operation::Create) && $this->requiresOn(Operation::Edit);
         $default = $this->defaults();
+        $isChosen = $default === [] && $this->requiredWhen === null && $this->needsChoice();
+        $requiredOn = array_values(array_filter([Operation::Create, Operation::Edit], fn (Operation $operation): bool => $this->requiresOn($operation) || $isChosen && $this->writesOn($operation)));
+        $isRequired = count($requiredOn) === 2;
         $hiddenOn = $this->hiddenOperations();
         $flag = fn (bool $isSet): bool|Absent => $isSet ? true : Absent::Property;
 
@@ -619,7 +627,7 @@ abstract class Field
             liveValidation: $this->isLivelyValidated ?? Absent::Property,
             placeholder: $this->placeholder ?? Absent::Property,
             readOnly: $flag($this->isReadOnly),
-            requiredOn: $isRequired || $this->requiredOn === [] ? Absent::Property : $this->requiredOn,
+            requiredOn: $isRequired || $requiredOn === [] ? Absent::Property : $requiredOn,
             requiredWhen: $this->requiredWhen ?? Absent::Property,
             visibleTo: $flag($this->ability !== null),
             visibleWhen: $this->visibleWhen ?? Absent::Property,

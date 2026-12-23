@@ -82,7 +82,7 @@
                         "boolean": true,
                         "name": "sponsored",
                         "label": "Sponsored",
-                        "required": false
+                        "required": true
                     }
                 ]
             },

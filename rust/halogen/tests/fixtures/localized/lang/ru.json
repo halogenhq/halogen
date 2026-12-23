@@ -6,5 +6,5 @@
         "other": ":count строки"
     },
     "Created.": "Создано.",
-    "Deleted.": "Удалено."
+    ":label deleted": "Удалено: :label"
 }

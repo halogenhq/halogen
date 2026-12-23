@@ -1,0 +1,3 @@
+kind: Removed
+body: Removed `column_manager_layout` and `column_manager_columns` (`ColumnManagerLayout` and `ColumnManagerColumns` in Go). The columns show in one list under Display.
+time: 2026-12-23T04:22:00.000000+07:00

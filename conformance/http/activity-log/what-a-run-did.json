@@ -1,0 +1,91 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The log tells what a run did. Approving a comment reads \"Approved\", the past label that the action gives. Featuring a post, whose action gives none, reads \"Ran Feature\".",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/comments/1/actions/approve",
+                "from": "/admin/forge/comments",
+                "json": {}
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/forge/comments"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/activity",
+                "query": {
+                    "filter[event][]": "approve"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            {
+                                "entry": {
+                                    "kind": "action",
+                                    "event": "approve",
+                                    "label": "Approved",
+                                    "$etc": true
+                                },
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/56/actions/feature",
+                "from": "/admin/forge/posts",
+                "json": {}
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/forge/posts"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/activity",
+                "query": {
+                    "filter[event][]": "feature"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            {
+                                "entry": {
+                                    "kind": "action",
+                                    "event": "feature",
+                                    "label": "Ran Feature",
+                                    "$etc": true
+                                },
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

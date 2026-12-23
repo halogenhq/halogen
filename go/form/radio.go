@@ -142,6 +142,7 @@ func (r *Radio) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) 
 	if r.boolean {
 		own = r.booleanRules()
 	}
+	r.needsChoice = needsChoice(column.Type, r.values()...)
 	resolved, err := r.resolve(probe, own...)
 	if err != nil {
 		problems = append(problems, err)

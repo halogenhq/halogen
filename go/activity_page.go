@@ -49,7 +49,7 @@ type activityListing struct {
 	resources   map[string]*resource
 	projections map[string]*activityProjection
 	// The labels of the panel's own actions.
-	actions map[string]string
+	actions map[string]runLabel
 }
 
 func (p *panel) activityRoute(route *routing.Router) {
@@ -120,10 +120,10 @@ func (p *panel) activityListing(ctx context.Context) (*activityListing, bind.Tab
 	for _, event := range securityEvents {
 		kinds = append(kinds, form.Option(event, tr("event."+event)))
 	}
-	ran := func(actions map[string]string) {
+	ran := func(actions map[string]runLabel) {
 		for _, name := range slices.Sorted(maps.Keys(actions)) {
 			if !slices.ContainsFunc(kinds, func(option form.SelectOption) bool { return option.Value == name }) {
-				kinds = append(kinds, form.Option(name, actions[name]))
+				kinds = append(kinds, form.Option(name, p.runLabel(ctx, name, actions[name])))
 			}
 		}
 	}
@@ -315,8 +315,8 @@ func (l *activityListing) row(ctx context.Context, stored storedActivity, pr *ac
 	if err != nil {
 		return nil, err
 	}
-	if label, ok := l.actions[stored.Event]; ok && stored.Resource == "" {
-		entry.Label = label
+	if ran, ok := l.actions[stored.Event]; ok && stored.Resource == "" {
+		entry.Label = l.panel.runLabel(ctx, stored.Event, ran)
 	}
 	entry.RecordURL = link
 	row := activityRow{

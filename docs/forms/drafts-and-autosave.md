@@ -47,7 +47,7 @@ A modal and a [page of your own](../panels/custom-pages.md) keep no draft, so th
 
 The :rust[`autosave` argument of the resource]:go[`Autosave` method] in the first example takes the time to wait after the last change. Only the edit page saves by itself. The create page waits for someone to submit it.
 
-An automatic save checks permissions, validates the form and runs your [hooks](../resources/lifecycle-hooks.md), as any other save does. It doesn't show a notification. The bar at the bottom of the form tells your team whether the changes are saved. A form with a [wizard](sections.md#wizard) doesn't have this bar.
+An automatic save checks permissions, validates the form and runs your [hooks](../resources/lifecycle-hooks.md), as any other save does. It doesn't show a notification. The [status beside the buttons](#the-status-of-a-save) tells your team whether the changes are saved.
 
 Halogen waits before saving in these cases:
 
@@ -55,7 +55,7 @@ Halogen waits before saving in these cases:
 - If a file is still uploading, it waits until the upload is done.
 - If a save is already running, it saves the later changes afterwards.
 - If two people changed the same field, it waits until someone [chooses which value to keep](../resources/editing-records.md#stale-saves).
-- If the connection drops, it tells your team that the save failed and tries again after the next change.
+- If the connection drops, it tries again once the browser is back online or after the next change.
 
 If two people changed different fields, nobody needs to choose. Halogen keeps both changes and saves again.
 
@@ -67,7 +67,21 @@ Avoid autosave on a form that starts something you can't undo, such as an email 
 
 Your team may also press Cmd+S or Ctrl+S to save. The shortcut does nothing while the form is saving or uploading a file. A form that has a [wizard](sections.md#wizard) or that is [locked](conditional-fields.md#locking-the-whole-form) doesn't have it.
 
-If the connection drops during a save that someone started, the form shows a **Retry** button. It also saves again by itself once the browser is online.
+## The status of a save
+
+The form shows one status beside its buttons. It shows the first of these that applies:
+
+| Status | When |
+|---|---|
+| Saving… | A save is running. |
+| Not saved | The last save failed. A **Retry** button sends it again. |
+| 3 errors | Three fields have a wrong value. A click goes to the next one. |
+| Unsaved changes | The form has changes that aren't saved. |
+| Saved | The last automatic save succeeded. |
+
+If the connection drops during a save, the status says so. The form keeps its values and saves again by itself once the browser is back online.
+
+If a save finds a wrong value, the form goes to the first one. It opens the [tab](sections.md#tabs), the section or the item that holds the field.
 
 ## Keeping the buttons at the end of the form
 

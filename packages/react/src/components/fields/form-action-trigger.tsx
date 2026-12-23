@@ -1,23 +1,20 @@
 import { colorClass, type FormAction, type FormStore, type RecordActionState } from '@halogenhq/core';
-import { LoaderCircleIcon } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
+import { AlertDialogAction, AlertDialogCancel } from '@/components/patterns/alert-dialog';
 import {
     AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
     AlertDialogContent,
     AlertDialogDescription,
     AlertDialogFooter,
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { controlSurface } from '@/components/fields/control-state';
+import { PendingLabel } from '@/components/patterns/button';
 import { InputGroupButton } from '@/components/ui/input-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useFormSelector } from '@/hooks/use-form-store';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 
@@ -102,8 +99,10 @@ function AffixTrigger({
             className="data-disabled:cursor-not-allowed data-disabled:opacity-50"
             onClick={onRun}
         >
-            {running ? <LoaderCircleIcon className="animate-spin" /> : <ActionIcon action={action} />}
-            {!iconOnly && label}
+            <PendingLabel pending={running}>
+                <ActionIcon action={action} />
+                {!iconOnly && label}
+            </PendingLabel>
         </InputGroupButton>
     );
     if (!tooltip) return trigger;
@@ -130,26 +129,29 @@ function ConfirmationDialog({
 }) {
     const t = useTranslator();
     const heading = useRef<HTMLHeadingElement>(null);
+    const headingId = useId();
     const submit = useRef<HTMLButtonElement>(null);
     const danger = action.color === 'danger';
     return (
         <AlertDialog open={open} onOpenChange={onOpenChange}>
-            <AlertDialogContent className="modal" initialFocus={() => (danger ? heading.current : submit.current)}>
+            <AlertDialogContent
+                className="modal"
+                initialFocus={() => (danger ? heading.current : submit.current)}
+                {...(!action.modalDescription && { 'aria-describedby': headingId })}
+            >
                 <AlertDialogHeader>
-                    <AlertDialogTitle ref={heading} tabIndex={-1} className="outline-none">
+                    <AlertDialogTitle ref={heading} id={headingId} tabIndex={-1} className="outline-none">
                         {action.modalHeading ?? actionLabel(action, t)}
                     </AlertDialogTitle>
-                    <AlertDialogDescription>
-                        {action.modalDescription ?? t('actions.modal.confirmation')}
-                    </AlertDialogDescription>
+                    {action.modalDescription && (
+                        <AlertDialogDescription>{action.modalDescription}</AlertDialogDescription>
+                    )}
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                    <AlertDialogCancel className={cn('h-control', controlSurface)}>
-                        {t('actions.cancel')}
-                    </AlertDialogCancel>
+                    <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
                     <AlertDialogAction
                         ref={submit}
-                        className={cn('h-control', colorClass(action.color ?? 'primary', 'solid'))}
+                        className={action.color ? colorClass(action.color, 'solid') : undefined}
                         onClick={onConfirm}
                     >
                         {action.modalSubmitActionLabel ?? actionLabel(action, t)}

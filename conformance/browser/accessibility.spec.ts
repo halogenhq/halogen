@@ -19,6 +19,7 @@ import {
     hold,
     openAssistant,
     records,
+    runRowAction,
     script,
     signIn,
     test,
@@ -144,9 +145,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
             await page.goto('/admin/forge/posts');
             const draft = records(page.getByRole('table', { name: 'Posts', exact: true }))
-                .filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) })
+                .filter({ has: page.getByText('Draft', { exact: true }) })
                 .first();
-            await draft.getByRole('button', { name: 'Publish', exact: true }).click();
+            await runRowAction(draft, 'Publish');
             await page.getByRole('dialog', { name: 'Publish' }).getByText('The date readers see, now if empty. To publish later, choose Schedule instead.').waitFor();
             await audit(page, 'the Publish modal');
             await page.keyboard.press('Escape');
@@ -239,7 +240,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
             await context.close();
         });
 
-        test("axe finds no violation in a phone's View sheet", async ({ browser }) => {
+        test("axe finds no violation in a phone's Display sheet", async ({ browser }) => {
             const context = await browser.newContext({
                 colorScheme,
                 viewport: { width: 390, height: 844 },
@@ -249,9 +250,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
             const page = await context.newPage();
             await signIn(page, 'admin');
             await page.goto('/admin/forge/comments');
-            await page.getByRole('button', { name: 'View', exact: true }).click();
-            await page.getByRole('dialog').getByRole('textbox', { name: 'From', exact: true }).waitFor();
-            await audit(page, "a phone's View sheet");
+            await page.getByRole('button', { name: 'Display', exact: true }).click();
+            await page.getByRole('dialog').getByRole('combobox', { name: 'Sort by', exact: true }).waitFor();
+            await audit(page, "a phone's Display sheet");
             await context.close();
         });
     });
@@ -259,7 +260,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
 /**
  * The controls whose look identifies them, apart from a text label: fields, selects, checkboxes, radios and switches.
- * A disabled control is exempt from WCAG 1.4.11.
+ * A disabled control is exempt from WCAG 1.4.11, and a read-only one is text that the user reads.
  */
 const BOUNDED = [
     'input:not([type="hidden"])',
@@ -268,9 +269,13 @@ const BOUNDED = [
     '[role="checkbox"]',
     '[role="radio"]',
     '[role="switch"]',
-    '[role="combobox"]',
+    // A promoted filter opens from a toolbar's button, whose words name it.
+    '[role="combobox"]:not([data-slot="button-group"] > *)',
 ]
-    .map((selector) => `${selector}:not(:disabled, [aria-disabled="true"], [data-disabled])`)
+    .map(
+        (selector) =>
+            `${selector}:not(:disabled, [readonly], [aria-disabled="true"], [aria-readonly="true"], [data-disabled])`,
+    )
     .join(', ');
 
 /**
@@ -369,7 +374,12 @@ function faintIndicators(page: Page, focus = false) {
                  */
                 const ringOf = (node: Element) => {
                     const style = getComputedStyle(node);
-                    if (style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) > 0)
+                    // A transparent outline is for forced colours, beside the ring that shows without them.
+                    if (
+                        style.outlineStyle !== 'none' &&
+                        Number.parseFloat(style.outlineWidth) > 0 &&
+                        rgba(style.outlineColor)[3] > 0
+                    )
                         return style.outlineColor;
                     return style.boxShadow
                         .split(/,(?![^(]*\))/)
@@ -442,13 +452,13 @@ async function walkControls(page: Page, check: (view: string) => Promise<void>) 
     const posts = records(page.getByRole('table', { name: 'Posts', exact: true }));
     await posts.first().waitFor();
     await check("the posts' list");
-    const draft = posts.filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) }).first();
+    const draft = posts.filter({ has: page.getByText('Draft', { exact: true }) }).first();
     await draft.getByRole('button', { name: 'Open actions' }).click();
     await page.getByRole('menu').waitFor();
     await check("a row's actions menu");
     await page.keyboard.press('Escape');
     await page.getByRole('menu').waitFor({ state: 'detached' });
-    await draft.getByRole('button', { name: 'Publish', exact: true }).click();
+    await runRowAction(draft, 'Publish');
     await page.getByRole('dialog').waitFor();
     await check('the Publish dialog');
     await page.keyboard.press('Escape');
@@ -533,7 +543,7 @@ test.describe('with reduced motion', () => {
         await page.goto('/admin/forge/posts');
         const posts = records(page.getByRole('table', { name: 'Posts', exact: true }));
         await posts.first().waitFor();
-        const draft = posts.filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) }).first();
+        const draft = posts.filter({ has: page.getByText('Draft', { exact: true }) }).first();
         await draft.getByRole('button', { name: 'Open actions' }).click();
         const menu = await motion(page.getByRole('menu'));
         expect(menu.slide, 'the menu does not slide').toEqual([0, 0]);
@@ -564,8 +574,15 @@ test.describe('with reduced motion', () => {
         await expect
             .poll(
                 () =>
+                    // A scroller's faded edge follows its scroll, not the clock.
                     page.evaluate(
-                        () => document.getAnimations().filter((animation) => animation.playState === 'running').length,
+                        () =>
+                            document
+                                .getAnimations()
+                                .filter(
+                                    (animation) =>
+                                        animation.timeline === document.timeline && animation.playState === 'running',
+                                ).length,
                     ),
                 { message: 'nothing moves on the dashboard' },
             )

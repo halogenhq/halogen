@@ -31,7 +31,7 @@ func base(t *testing.T) []*stylesheet.Sheet {
 }
 
 func theme(css string) testhook.Theme {
-	return testhook.Theme{ID: "soft-theme", Contract: 2, Stylesheets: []*stylesheet.Sheet{stylesheet.Parse("theme.css", css)}}
+	return testhook.Theme{ID: "soft-theme", Contract: 3, Stylesheets: []*stylesheet.Sheet{stylesheet.Parse("theme.css", css)}}
 }
 
 func TestTheContrastRulesAndTheThemeContractAreCores(t *testing.T) {
@@ -86,7 +86,7 @@ func TestAConformingThemeChangesTheTokensInBothModes(t *testing.T) {
 func TestAThemeThatFadesItsTextOrSetsAnUnknownTokenDoesNotConform(t *testing.T) {
 	problems := Problems(theme(":root { --muted-foreground: #a3a6ad; --glow: 0 0 1rem #6d28d9; }"), base(t)...)
 	for _, want := range []string{
-		"theme.css sets --glow, which isn't a token of version 2 of the theme contract: set only its tokens",
+		"theme.css sets --glow, which isn't a token of version 3 of the theme contract: set only its tokens",
 		"--muted-foreground on --background is 2.33:1 in light mode, under 4.5:1 (comfortable and compact)",
 	} {
 		if !slices.Contains(problems, want) {
@@ -103,7 +103,7 @@ func TestAThemeThatStylesTheRenderersMarkupDoesNotConform(t *testing.T) {
 		[data-halogen-card] h2, [data-slot='card'], .card, #main, h2 { margin: 0; }`), base(t)...)
 	var want []string
 	for _, what := range []string{"the element h2", "the attribute data-slot", "the class .card", "the ID #main"} {
-		want = append(want, "theme.css selects "+what+", the renderer's own markup: style the root, .dark and the hooks of version 2 of the theme contract alone")
+		want = append(want, "theme.css selects "+what+", the renderer's own markup: style the root, .dark and the hooks of version 3 of the theme contract alone")
 	}
 	if !slices.Equal(problems, want) {
 		t.Errorf("the problems are\n%s\nnot\n%s", strings.Join(problems, "\n"), strings.Join(want, "\n"))

@@ -1,6 +1,8 @@
 import { Form } from '@inertiajs/react';
 import { EyeIcon, EyeOffIcon } from 'lucide-react';
 import { useState, type ComponentProps } from 'react';
+import { sectionId } from '@/components/fields/section';
+import { FormCard } from '@/components/patterns/form-card';
 import { Section } from '@/components/patterns/section';
 import { SubmitButton } from '@/components/submit-button';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
@@ -33,31 +35,33 @@ export function UpdatePasswordForm() {
             noValidate
         >
             {({ errors, processing }) => (
-                <Section
-                    aside
-                    title={t('auth.profile.password.title')}
-                    description={t('auth.profile.password.description')}
+                <FormCard
+                    footer={<SubmitButton pending={processing}>{t('auth.profile.password.action')}</SubmitButton>}
                 >
-                    <FieldGroup>
-                        {fields.map((name) => (
-                            <Field key={name} data-invalid={!!errors[name]}>
-                                <FieldLabel htmlFor={`update-${name}`}>{labels[name]}</FieldLabel>
-                                <PasswordInput
-                                    revealable={!panel.withoutRevealablePasswords}
-                                    id={`update-${name}`}
-                                    name={name}
-                                    autoComplete={name === 'current_password' ? 'current-password' : 'new-password'}
-                                    required
-                                    aria-invalid={!!errors[name]}
-                                />
-                                <FieldError>{errors[name]}</FieldError>
-                            </Field>
-                        ))}
-                        <div className="flex gap-2">
-                            <SubmitButton pending={processing}>{t('auth.profile.password.action')}</SubmitButton>
-                        </div>
-                    </FieldGroup>
-                </Section>
+                    <Section
+                        id={sectionId(t('auth.profile.password.title'))}
+                        aside
+                        title={t('auth.profile.password.title')}
+                        description={t('auth.profile.password.description')}
+                    >
+                        <FieldGroup>
+                            {fields.map((name) => (
+                                <Field key={name} data-invalid={!!errors[name]}>
+                                    <FieldLabel htmlFor={`update-${name}`}>{labels[name]}</FieldLabel>
+                                    <PasswordInput
+                                        revealable={!panel.withoutRevealablePasswords}
+                                        id={`update-${name}`}
+                                        name={name}
+                                        autoComplete={name === 'current_password' ? 'current-password' : 'new-password'}
+                                        required
+                                        aria-invalid={!!errors[name]}
+                                    />
+                                    <FieldError>{errors[name]}</FieldError>
+                                </Field>
+                            ))}
+                        </FieldGroup>
+                    </Section>
+                </FormCard>
             )}
         </Form>
     );

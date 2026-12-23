@@ -4,9 +4,8 @@ import { usePage } from '@inertiajs/react';
 import { MessageCircleIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSidePanel } from '@/components/patterns/side-panel';
-import { controlSurface } from '@/components/fields/control-state';
 import { Suspense } from '@/components/suspense';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
@@ -50,7 +49,7 @@ export function DiscussionButton({ discussion }: { discussion: Discussion }) {
             <Button
                 variant="outline"
                 // The header's controls share the density's control height, and a phone's icon alone is as wide.
-                className={cn('h-control max-sm:min-w-control', controlSurface)}
+                className="max-sm:min-w-control"
                 aria-expanded={open}
                 aria-label={unread > 0 ? t('discussions.button_unread', { count: unread }) : undefined}
                 onClick={side.open}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -345,6 +346,29 @@ func TestAFilterMayTakeTheNameTab(t *testing.T) {
 	twice := table.New().Filters(table.NewQueryFilter("words").QueryFunc(narrow), table.NewQueryFilter("words").QueryFunc(narrow))
 	if _, err := twice.BindTable(probe, ""); err == nil || !strings.Contains(err.Error(), "the table has two filters named words: keep one") {
 		t.Errorf("two filters of one name bind with %v", err)
+	}
+}
+
+func TestMorePromotedFiltersThanTheToolbarHoldsFailTheBoot(t *testing.T) {
+	narrow := func(_ context.Context, query *model.Builder[story], _ *staff) *model.Builder[story] { return query }
+	promoting := func(count int, layout schema.FiltersLayout) error {
+		promoted := table.New().FiltersLayout(layout)
+		for place := range count {
+			promoted.Filters(table.NewQueryFilter(fmt.Sprintf("f%d", place)).QueryFunc(narrow).Promoted())
+		}
+		probe, _ := bind.NewProbe[story]()
+		_, err := promoted.BindTable(probe, "")
+
+		return err
+	}
+	if err := promoting(3, schema.FiltersLayoutModal); err != nil {
+		t.Error(err)
+	}
+	if err := promoting(4, schema.FiltersLayoutDropdown); err == nil || !strings.Contains(err.Error(), "the table promotes 4 filters: keep Promoted on 3 at most") {
+		t.Errorf("four promoted filters bind with %v", err)
+	}
+	if err := promoting(1, schema.FiltersLayoutAboveContent); err == nil || !strings.Contains(err.Error(), "drop Promoted") {
+		t.Errorf("a promoted filter above the table binds with %v", err)
 	}
 }
 

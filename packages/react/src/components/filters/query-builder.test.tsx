@@ -123,6 +123,22 @@ describe('the query builder', () => {
         }
     });
 
+    it('moves the focus to a rule as it comes, and to the next one or Add rule as one goes', () => {
+        builder();
+        const add = screen.getByRole('button', { name: t('table.filters.query_builder.add_rule') });
+        fireEvent.click(add);
+        fireEvent.click(add);
+        const [first, second] = screen.getAllByRole('group', { name: 'Email' });
+        const field = (rule: HTMLElement) => within(rule).getAllByRole('combobox')[0];
+        const remove = (rule: HTMLElement) =>
+            fireEvent.click(within(rule).getByRole('button', { name: t('table.filters.query_builder.remove_rule') }));
+        expect(document.activeElement).toBe(field(second));
+        remove(first);
+        expect(document.activeElement).toBe(field(second));
+        remove(second);
+        expect(document.activeElement).toBe(add);
+    });
+
     it('keeps a rule and its focus in place as a rule before it goes (U14)', () => {
         builder({
             '0': { constraint: 'email', operator: 'contains', value: 'forge' },

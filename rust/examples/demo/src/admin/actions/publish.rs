@@ -35,6 +35,7 @@ impl Publish {
     fn shown(definition: ActionDefinition<Post, PublishInput>) -> ActionDefinition<Post, PublishInput> {
         definition
             .label("Publish")
+            .past_label("Published")
             .color(Color::Success)
             .requires_confirmation()
             .modal_description_with(|post| lang::get!("Readers see “:title” on the website.", title = post.title))

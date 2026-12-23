@@ -284,7 +284,7 @@ mod tests {
 
     impl Theme for Soft {
         const ID: &'static str = "soft-theme";
-        const CONTRACT: u32 = 2;
+        const CONTRACT: u32 = 3;
         const ASSETS: Embedded = laravel::embed!("tests/support/themes/soft");
     }
 
@@ -292,7 +292,7 @@ mod tests {
 
     impl Theme for Faded {
         const ID: &'static str = "faded-theme";
-        const CONTRACT: u32 = 2;
+        const CONTRACT: u32 = 3;
         const ASSETS: Embedded = laravel::embed!("tests/support/themes/faded");
     }
 
@@ -359,7 +359,7 @@ mod tests {
         let problems = problems(&Preset::of::<Faded>(), &base());
         assert!(
             problems.contains(
-                &"`theme.css` sets `--glow`, which isn't a token of version 2 of the theme contract: set only its \
+                &"`theme.css` sets `--glow`, which isn't a token of version 3 of the theme contract: set only its \
                  tokens"
                     .to_owned()
             ),
@@ -386,12 +386,12 @@ mod tests {
             "[data-halogen-card][data-halogen-state='open']:hover, .dark { --radius: 0; }\n\
              [data-halogen-card] h2, [data-slot='card'], .card { margin: 0; }",
         );
-        let problems = contract_problems(2, &contracts["2"], &[sheet]);
+        let problems = contract_problems(3, &contracts["3"], &[sheet]);
         for what in ["the element `h2`", "the attribute `data-slot`", "the class `.card`"] {
             assert!(
                 problems.contains(&format!(
                     "`theme.css` selects {what}, the renderer's own markup: style the root, `.dark` and the hooks of \
-                     version 2 of the theme contract alone"
+                     version 3 of the theme contract alone"
                 )),
                 "{problems:#?}"
             );

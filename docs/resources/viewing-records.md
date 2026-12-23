@@ -46,7 +46,7 @@ An infolist lets you show each item and its price without adding fields to the o
 
 ## Adding actions above the record
 
-By default, the header offers **Edit**. The :rust[`view_header_actions`]:go[`ViewHeaderActions`] method replaces the actions in the header. Include the Edit action to keep it beside a link to the packing slip.
+By default, the header offers **Edit**, unless the record's [tabs](record-pages.md) already lead to the Edit page. The :rust[`view_header_actions`]:go[`ViewHeaderActions`] method replaces the actions in the header. Include the Edit action to keep it beside a link to the packing slip.
 
 Use :rust[`UrlAction::new`]:go[`NewURLAction`] for a button that opens a link, and :rust[`url_with`]:go[`URLFunc`] to build the link from the record. :rust[Pass it to `add_url`. ]Use :rust[`open_url_in_new_tab`]:go[`OpenURLInNewTab`] to keep the order open:
 

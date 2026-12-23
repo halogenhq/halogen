@@ -133,6 +133,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ("tables/search/pagination-2", preview!(table: Customer, CustomerPolicy, |table| tables::search::pagination::count_up_limit::table(table).paginated([2]))),
         ("tables/filters/1", preview!(table: Order, OrderPolicy, tables_filters::filters::usage::table)),
         ("tables/filters/always-visible", preview!(table: Order, OrderPolicy, tables_filters::filters::always_visible::table)),
+        ("tables/filters/promoted", preview!(table: Order, OrderPolicy, tables_filters::filters::promoted::table)),
         ("tables/filters/select-filter-3", preview!(table: Order, OrderPolicy, tables_filters::filters::select_filter::options_1::table)),
         ("tables/filters/select-filter-4", preview!(table: Product, ProductPolicy, tables_filters::filters::select_filter::multiple::table)),
         ("tables/filters/select-filter-placeholder", preview!(table: Product, ProductPolicy, tables_filters::filters::select_filter::placeholder::table)),

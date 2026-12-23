@@ -263,7 +263,7 @@ async fn staff_are_deleted_one_by_one_or_from_the_selection(app: Application) ->
         .with_cookies_from(&deleted)
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Deleted.")
+        .assert_notified(Status::Success, "Staff member deleted")
         .assert_can_not_see_table_records([leaving.id]);
     app.assert_database_missing("users", json!({ "id": leaving.id })).await;
     app.halogen()

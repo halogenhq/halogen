@@ -9,7 +9,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::store::{ActivityQuery, StoredActivity, UserActivity};
-use super::timeline::{self, Narrowing, SECURITY, WRITES};
+use super::timeline::{self, Narrowing, RunLabel, SECURITY, WRITES};
 use crate::page::AnyPage;
 use crate::panel::AnyPanel;
 use crate::resource::key_segment;
@@ -99,13 +99,14 @@ pub(crate) async fn table<U: PanelUser>(
             &schema.table.header_actions,
         ];
         let items = items.into_iter().flatten().flat_map(schema::ActionItem::actions);
-        actions.extend(items.map(|action| (action.name.clone(), action.label.clone())));
+        actions.extend(items.map(|action| RunLabel::of(action.clone())));
         actions.extend(timeline::form_action_labels(resource.schema().form_actions()));
     }
     actions.extend(pages.iter().flat_map(|page| page.action_labels()));
     actions.extend(panel.own_action_labels());
     for (name, label) in actions {
         if !events.iter().any(|(event, _)| *event == name) {
+            let label = label.text(panel, &name);
             events.push((name, label));
         }
     }

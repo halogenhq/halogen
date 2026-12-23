@@ -27,6 +27,7 @@ impl Action<PostResource> for SchedulePost {
     fn definition(definition: ActionDefinition<Post, SchedulePostInput>) -> ActionDefinition<Post, SchedulePostInput> {
         definition
             .label("Schedule instead")
+            .past_label("Scheduled")
             .schema((DateTimePicker::new(SchedulePostInput::publish_on)
                 .required()
                 .after_date(Date::Now)

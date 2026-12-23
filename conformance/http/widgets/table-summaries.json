@@ -20,7 +20,7 @@
                 "props": {
                     "widget:pending-comments": {
                         "query": { "tab": "pending", "$etc": true },
-                        "summaries": { "all": { "created_at": { "count": 40 } } },
+                        "summaries": { "all": { "body": { "count": 40 } } },
                         "$etc": true
                     }
                 }

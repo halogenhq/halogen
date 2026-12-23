@@ -23,7 +23,7 @@ A checkbox lets your team answer yes or no. You may add one by passing a boolean
 
 A checked box saves `true`, and an unchecked box saves `false`.
 
-A [toggle](toggle.md) saves the same values, so you may choose the one that reads better. A toggle suits a setting, such as whether a product is featured. A checkbox suits a statement that someone confirms. To let your team check several options, use a [checkbox list](checkbox-list.md).
+A checkbox waits for the user to save the form, so it is the usual choice for a boolean column, and `make:halogen-resource --generate` writes one. If the change is saved at once, use a [toggle](toggle.md). To let your team check several options, use a [checkbox list](checkbox-list.md).
 
 Like every field, a checkbox also has methods such as :rust[`label`]:go[`Label`] and :rust[`helper_text`]:go[`HelperText`]. You may read about them on the [fields page](fields.md).
 

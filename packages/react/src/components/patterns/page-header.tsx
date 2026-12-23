@@ -1,5 +1,14 @@
-import type { ComponentProps, ReactNode } from 'react';
+import { createContext, use, type ComponentProps, type ReactNode } from 'react';
+import { useIsBelow } from '@/hooks/use-breakpoint';
 import { cn } from '@/lib/cn';
+
+const InPageHeader = createContext(false);
+
+// On a phone the header's actions sit on the title's line, where only the main one has the room for its label.
+export function useFoldsActions(): boolean {
+    const isInHeader = use(InPageHeader);
+    return useIsBelow('sm') && isInHeader;
+}
 
 // No landmark: the bar above the page is the page's banner.
 export function PageHeader({
@@ -28,15 +37,21 @@ export function PageHeader({
         <div className={cn('@container flex min-w-0 flex-col gap-2', className)} {...props}>
             {breadcrumbs}
             <div className="page-header-row">
-                <div className="min-w-0">
-                    {beforeHeading}
+                <div className="page-header-text">
+                    <div className="empty:hidden">{beforeHeading}</div>
                     <h1 {...headingProps} className={cn('page-title', headingProps?.className)}>
                         {title}
                     </h1>
-                    {description && <p className="mt-1 text-sm text-pretty text-muted-foreground">{description}</p>}
-                    {afterHeading}
+                    <div className="page-header-description empty:hidden">
+                        {description && <p className="mt-1 text-sm text-pretty text-muted-foreground">{description}</p>}
+                        {afterHeading}
+                    </div>
                 </div>
-                {actions && <div className="page-header-actions">{actions}</div>}
+                {actions && (
+                    <div className="page-header-actions">
+                        <InPageHeader value>{actions}</InPageHeader>
+                    </div>
+                )}
             </div>
             {filters && <div className="min-w-0 pt-2">{filters}</div>}
         </div>

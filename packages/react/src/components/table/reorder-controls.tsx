@@ -1,10 +1,7 @@
-import { colorClass } from '@halogenhq/core';
 import { ArrowDownUpIcon, CheckIcon } from 'lucide-react';
 import { DisabledTrigger } from '@/components/actions/action-trigger';
-import { controlSurface } from '@/components/fields/control-state';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { TableHead } from '@/components/ui/table';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // The rows that move, which only a list that the user reorders loads.
@@ -39,8 +36,7 @@ export function ReorderToggle({ reordering, onToggle, inTableOrder }: ToggleProp
     const load = () => void reorderChunk();
     return (
         <Button
-            variant={reordering ? 'default' : 'outline'}
-            className={cn('h-control', reordering ? colorClass('primary', 'solid') : controlSurface)}
+            variant={reordering ? 'primary' : 'outline'}
             onPointerEnter={load}
             onFocus={load}
             onClick={() => onToggle(!reordering)}

@@ -1,0 +1,3 @@
+kind: Changed
+body: A skeleton shows after 200 ms and fades in, so that a page that loads fast no longer flashes.
+time: 2026-12-23T03:30:04.000000+07:00

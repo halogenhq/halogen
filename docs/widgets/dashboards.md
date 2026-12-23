@@ -219,7 +219,7 @@ You may also show widgets on the pages of a [resource](../resources/index.md). T
 
 By default, a widget appears on the list, the edit page and the view page. The :rust[`on`]:go[`On`] method limits it to the pages you name. :rust[Call it once for each page.]:go[You may pass several pages.] The same widget can't be both above and below the content of one page.
 
-On a phone, the widgets above a list wait behind a button, so the records stay in reach.
+Above a list, the widgets have a button that hides them, so the records stay in reach, and their charts are lower than on a dashboard. The browser remembers each user's choice. Until someone chooses, the widgets show on a wide screen and wait behind the button on a phone.
 
 ### Showing figures for one record
 

@@ -34,7 +34,6 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/navigation"
-	"halogenhq.dev/halogen/schema"
 )
 
 // colleague logs in with a username and gets their email elsewhere, which The Forge's staff don't.
@@ -413,7 +412,7 @@ func TestALinkThatCantBeQueuedAnswersAsOneThatWas(t *testing.T) {
 	guest := client.Client.NewBrowser()
 	for _, email := range []string{"nobody@example.com", "ada@example.com"} {
 		answer := guest.From(page).PostJSON(page, map[string]any{"email": email}).AssertOK()
-		halogentest.AssertNotified(t, answer, schema.StatusSuccess, "If an account matches, we've emailed it a link to reset its password.")
+		halogentest.AssertNotNotified(t, answer)
 	}
 	client.AssertReported(errQueueDown)
 	events.AssertNotDispatched[auth.PasswordResetLinkSent[colleague]]()

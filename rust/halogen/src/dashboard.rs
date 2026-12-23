@@ -8,6 +8,7 @@ use laravel::routing::Router;
 
 use crate::action::form_action::form_actions_problem;
 use crate::action::{Input, PageActions};
+use crate::activity_log::timeline::RunLabel;
 use crate::cluster::ClusterInfo;
 use crate::form::options::{
     FieldOptions, OptionsQuery, form_option_labels, form_options, related_models, related_resources,
@@ -440,7 +441,7 @@ impl<D: Dashboard> AnyPage<D::User> for RegisteredDashboard<D> {
         D::title().text()
     }
 
-    fn action_labels(&self) -> Vec<(String, String)> {
+    fn action_labels(&self) -> Vec<(String, RunLabel)> {
         self.actions.labels()
     }
 

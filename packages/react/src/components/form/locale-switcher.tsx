@@ -3,7 +3,8 @@ import { addressInLocale, startingLocale } from '@halogenhq/core/content-locales
 import { router, usePage } from '@inertiajs/react';
 import { CircleAlertIcon } from 'lucide-react';
 import { useEffect } from 'react';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { Segment, Segmented } from '@/components/patterns/segmented';
+import { NameTip } from '@/components/patterns/tip';
 import { useFormSelector } from '@/hooks/use-form-store';
 import { useTranslator } from '@/lib/i18n';
 
@@ -66,17 +67,7 @@ export function ContentLocaleSwitcher({
     return (
         <div data-halogen-locale-switcher="" className="flex items-center gap-2">
             <span className="text-sm text-muted-foreground">{t('forms.locales.label')}</span>
-            <ToggleGroup
-                aria-label={t('forms.locales.label')}
-                variant="outline"
-                size="sm"
-                spacing={0}
-                deselectable={false}
-                value={[value]}
-                onValueChange={([next]) => {
-                    if (next !== undefined && next !== value) onChange(next);
-                }}
-            >
+            <Segmented aria-label={t('forms.locales.label')} size="sm" value={value} onValueChange={onChange}>
                 {locales.map(({ code, label }, index) => {
                     const mark = marks[index];
                     const status =
@@ -86,22 +77,25 @@ export function ContentLocaleSwitcher({
                               ? t('forms.locales.missing', { locale: label })
                               : label;
                     return (
-                        <ToggleGroupItem
+                        <NameTip
                             key={code}
-                            value={code}
-                            aria-label={status}
-                            title={status}
-                            className="text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground"
+                            name={status}
+                            render={
+                                <Segment
+                                    value={code}
+                                    className="h-control-sm text-muted-foreground aria-pressed:text-foreground"
+                                />
+                            }
                         >
                             {label}
                             {mark === 'errors' ? <CircleAlertIcon aria-hidden className="text-destructive" /> : null}
                             {mark === 'missing' ? (
                                 <span aria-hidden className="size-1.5 rounded-full bg-muted-foreground" />
                             ) : null}
-                        </ToggleGroupItem>
+                        </NameTip>
                     );
                 })}
-            </ToggleGroup>
+            </Segmented>
         </div>
     );
 }

@@ -55,6 +55,7 @@ type DateTimePicker struct {
 func NewDateTimePicker[V Moment](field *V) *DateTimePicker {
 	d := &DateTimePicker{}
 	d.field = newField(d, field)
+	d.needsChoice = needsChoice(reflect.TypeFor[V]())
 	if valueType(reflect.TypeFor[V]()) == reflect.TypeFor[date.Date]() {
 		d.withoutTime = true
 	}

@@ -30,6 +30,10 @@ function requestUrl(url: URL | string): string {
     return parsed.href;
 }
 
+function isWrite({ method }: PendingVisit): boolean {
+    return method !== 'get';
+}
+
 // A write that the network fails offers no Retry, since repeating one isn't always safe; a form handles its own save's
 // failure. A background reload, such as a poll's, fails quietly under the banner, and a prefetch is left to Inertia.
 // The toasts' code loads ahead, while the network is there.
@@ -39,24 +43,27 @@ export const NetworkStatus = memo(function NetworkStatus() {
 
     useEffect(() => {
         preloadToasts();
-        // The visits in flight by their request's URL, which a network error names.
-        const visits = new Map<string, PendingVisit>();
+        const visits = new Set<PendingVisit>();
         const stops = [
             router.on('start', ({ detail: { visit } }) => {
-                if (!visit.prefetch) visits.set(requestUrl(visit.url), visit);
+                if (!visit.prefetch) visits.add(visit);
             }),
             router.on('finish', ({ detail: { visit } }) => {
-                if (visits.get(requestUrl(visit.url)) === visit) visits.delete(requestUrl(visit.url));
+                visits.delete(visit);
             }),
             router.on('networkError', ({ detail: { error } }) => {
-                const visit = error instanceof HttpNetworkError && error.url ? visits.get(error.url) : undefined;
+                // The error names its request's URL alone, which a write may share with a reload of the page.
+                const url = error instanceof HttpNetworkError ? error.url : undefined;
+                const failed = [...visits].filter((visit) => requestUrl(visit.url) === url);
+                const visit = failed.find(isWrite) ?? failed.at(-1);
                 if (!visit) return;
-                if (visit.async) return false;
                 const t = toastTranslator();
-                if (visit.method !== 'get') {
+                // Inertia sends an optimistic write as an async visit too.
+                if (isWrite(visit)) {
                     void toast({ status: 'danger', title: t('network.write_failed') });
                     return false;
                 }
+                if (visit.async) return false;
                 void toast({
                     status: 'danger',
                     title: t('network.visit_failed'),

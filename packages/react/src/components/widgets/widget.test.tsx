@@ -9,15 +9,20 @@ import { StatsOverviewWidget } from '@/components/widgets/stats-overview';
 import { Widgets } from '@/components/widgets/widget';
 import { english } from '@/test/catalog';
 
-// The widget's data never comes, so `<Deferred>` shows its fallback without a page.
+const data = vi.hoisted(() => ({}) as Record<string, unknown>);
+
+// `<Deferred>` shows its fallback for a widget whose data hasn't come, as all but the one that `data` holds.
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
-    usePage: () => ({ props: { panel: { locale: 'en', catalogUrl: english } }, rescuedProps: [] }),
-    Deferred: ({ fallback }: { fallback: ReactNode }) => fallback,
+    usePage: () => ({ props: { panel: { locale: 'en', catalogUrl: english }, ...data }, rescuedProps: [] }),
+    Deferred: (props: { data: string; fallback: ReactNode; children: ReactNode }) =>
+        props.data in data ? props.children : props.fallback,
 }));
 
 afterEach(() => {
     cleanup();
+    localStorage.clear();
+    for (const prop of Object.keys(data)) delete data[prop];
     vi.restoreAllMocks();
 });
 
@@ -111,7 +116,7 @@ describe('Widgets', () => {
             component: 'ChartWidget',
             heading,
         }));
-        const { container } = render(<Widgets widgets={charts} collapsesOnPhone />);
+        const { container } = render(<Widgets widgets={charts} aboveList />);
         expect(container.querySelector('[data-halogen-widget]')).toBeNull();
         const show = screen.getByRole('button', { name: 'Show Published per week and Readers' });
         expect(show.getAttribute('aria-expanded')).toBe('false');
@@ -122,6 +127,29 @@ describe('Widgets', () => {
         expect(document.getElementById(hide.getAttribute('aria-controls')!)).not.toBeNull();
         fireEvent.click(hide);
         expect(container.querySelector('[data-halogen-widget]')).toBeNull();
+    });
+
+    it("shows a list's header widgets on a wide screen until the user hides them, which the browser remembers", () => {
+        const list = <Widgets widgets={[{ name: 'week', component: 'ChartWidget', heading: 'This week' }]} aboveList />;
+        const { container } = render(list);
+        expect(container.querySelector('[data-halogen-widget]')).not.toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Hide This week' }));
+        cleanup();
+        render(list);
+        expect(screen.getByRole('button', { name: 'Show This week' }).getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it("puts a chart's toggle in its card's header, which leaves the title when it hides the drawing", async () => {
+        const chart = { type: 'bar', labels: ['News'], datasets: [{ label: 'Posts', data: [3] }], collapsible: true };
+        data['widget:posts'] = chart;
+        render(<Widgets widgets={[{ name: 'posts', component: 'ChartWidget', heading: 'Posts' }]} />);
+        const hide = await screen.findByRole('button', { name: 'Hide Posts' });
+        expect(hide.closest('[data-slot="section-header"]')?.textContent).toBe('Posts');
+        expect(await screen.findAllByRole('rowheader')).toHaveLength(1);
+        fireEvent.click(hide);
+        expect(screen.queryAllByRole('rowheader')).toHaveLength(0);
+        fireEvent.click(screen.getByRole('button', { name: 'Show Posts' }));
+        expect(await screen.findAllByRole('rowheader')).toHaveLength(1);
     });
 
     it('holds the height that a widget sets for its placeholder while its data loads', () => {

@@ -57,6 +57,14 @@ func (f *QueryFilter) AlwaysVisible() *QueryFilter {
 	return f
 }
 
+// Promoted shows the filter as a button of its own beside the list's search,
+// as a select filter's Promoted does.
+func (f *QueryFilter) Promoted() *QueryFilter {
+	f.promoted = true
+
+	return f
+}
+
 // Label sets the filter's label in place of the one its name gives.
 func (f *QueryFilter) Label[T i18n.Words](label T) *QueryFilter {
 	f.label, f.labelKey = messages.WordsOf(label)
@@ -157,6 +165,14 @@ func NewFormQueryFilter[I any](name string, build func(i *I) *form.Form) *FormQu
 // filter's AlwaysVisible does.
 func (f *FormQueryFilter[I]) AlwaysVisible() *FormQueryFilter[I] {
 	f.alwaysOn = true
+
+	return f
+}
+
+// Promoted shows the filter as a button of its own beside the list's search,
+// as a select filter's Promoted does.
+func (f *FormQueryFilter[I]) Promoted() *FormQueryFilter[I] {
+	f.promoted = true
 
 	return f
 }

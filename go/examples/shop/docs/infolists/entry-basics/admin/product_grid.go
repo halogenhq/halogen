@@ -63,9 +63,9 @@ func NameFirstInfolist(p *models.Product) *entries.Infolist {
 // columns where the page is wide enough.
 func ThreeColumnsInfolist(p *models.Product) *entries.Infolist {
 	return entries.New(
-		entries.NewTextEntry(&p.Name).ColumnSpan(1),
-		entries.NewTextEntry(&p.SKU).Label("SKU").ColumnSpan(1),
-		entries.NewTextEntry(&p.Stock).Numeric(0).ColumnSpan(1),
+		entries.NewTextEntry(&p.Name),
+		entries.NewTextEntry(&p.SKU).Label("SKU"),
+		entries.NewTextEntry(&p.Stock).Numeric(0),
 	).Columns(3)
 }
 

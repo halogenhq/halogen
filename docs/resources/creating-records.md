@@ -24,7 +24,7 @@ If the email address is already in use, the form shows an error beside it. You m
 
 ## Arranging the form
 
-By default, the form fills the page and the buttons stay at the bottom of the window. The bar also tells your team whether they have unsaved changes.
+By default, the form is up to [48 rem wide](../forms/layout.md#limiting-the-width-of-the-form) and the buttons stay at the bottom of the window. The bar also tells your team whether they have unsaved changes.
 
 For a short form like the one above, you may limit its width using :rust[`max_width`]:go[`MaxWidth`]. Use :rust[`without_sticky_form_actions`]:go[`WithoutStickyFormActions`] on the resource to put the buttons at the end of the form. Both settings also apply when [editing a record](editing-records.md).
 
@@ -86,7 +86,7 @@ These methods control the Create page and what happens when the form succeeds.
 |---|---|---|---|
 | Permission | `create` | `Create` | Decide who may add a record. |
 | Fields | `form` | `Form` | Define the shared Create and Edit form. |
-| Width | `max_width` | `MaxWidth` | Limit the width of the form. |
+| Width | `max_width` | `MaxWidth` | Set the width of the form. |
 | Buttons | `without_sticky_form_actions` | `WithoutStickyFormActions` | Keep the buttons at the end of the form. |
 | Header | `create_header_actions` | `CreateHeaderActions` | Offer actions above the form. |
 | Link | `add_resource_url`, `ResourceUrlAction::new`, `url_with` | `NewResourceURLAction`, `URLFunc` | Build a link without a record. |

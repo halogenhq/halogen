@@ -10,12 +10,15 @@ import {
 import type { FormDataConvertible } from '@inertiajs/core';
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
-import { controlState, controlSurface } from '@/components/fields/control-state';
+import { controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
+import { ItemButton } from '@/components/fields/item-button';
 import { SortableHandle, SortableInstructions, SortableItem, SortableList } from '@/components/fields/sortable';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { FieldError, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { useItemFocus } from '@/hooks/use-item-focus';
+import { useOfferBack } from '@/hooks/use-offer-back';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -50,6 +53,21 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
         const next = [...rows];
         next.splice(to, 0, ...next.splice(index, 1));
         write(next);
+    };
+    const { root, focusAdded, focusAfter } = useItemFocus(rows.map(({ id }) => String(id)));
+    const offerBack = useOfferBack<Row>((index, row) => {
+        focusAdded(String(row.id));
+        write([...rows.slice(0, index), row, ...rows.slice(index)]);
+    });
+    const add = () => {
+        const row = { id: (lastRow += 1), key: '', value: '' };
+        focusAdded(String(row.id));
+        setRows([...rows, row]);
+    };
+    const remove = (index: number) => {
+        focusAfter(index);
+        write(rows.filter((_, other) => other !== index));
+        offerBack(index, rows[index], nameOf(rows[index], index));
     };
     const nameOf = (row: Row, index: number) =>
         isBlankText(row.key) ? t('forms.fields.key_value.row', { position: index + 1 }) : row.key;
@@ -97,44 +115,42 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                 >
                     {buttons && (
                         <>
-                            <MoveButton
+                            <ItemButton
                                 label={t('forms.fields.key_value.move_up', { label: nameOf(row, index) })}
                                 disabled={index === 0}
                                 onClick={() => move(index, index - 1)}
                             >
                                 <ArrowUpIcon aria-hidden="true" />
-                            </MoveButton>
-                            <MoveButton
+                            </ItemButton>
+                            <ItemButton
                                 label={t('forms.fields.key_value.move_down', { label: nameOf(row, index) })}
                                 disabled={index === rows.length - 1}
                                 onClick={() => move(index, index + 1)}
                             >
                                 <ArrowDownIcon aria-hidden="true" />
-                            </MoveButton>
+                            </ItemButton>
                         </>
                     )}
                     {!locked && !withoutDeleting && (
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
+                        <ItemButton
+                            label={`${t('forms.fields.key_value.remove')} ${index + 1}`}
+                            size="md"
                             className="size-control"
-                            aria-label={`${t('forms.fields.key_value.remove')} ${index + 1}`}
-                            onClick={() => write(rows.filter((_, other) => other !== index))}
+                            onClick={() => remove(index)}
                         >
                             <Trash2Icon aria-hidden="true" />
-                        </Button>
+                        </ItemButton>
                     )}
                 </div>
             </>
         );
         const className = 'col-span-full grid grid-cols-subgrid items-center';
         return sortable ? (
-            <SortableItem key={row.id} value={String(row.id)} className={className}>
+            <SortableItem key={row.id} value={String(row.id)} data-item="" className={className}>
                 {cells}
             </SortableItem>
         ) : (
-            <div key={row.id} className={className}>
+            <div key={row.id} data-item="" className={className}>
                 {cells}
             </div>
         );
@@ -179,16 +195,23 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
     return (
         <FieldSet data-invalid={!!error}>
             <FieldHeading component={component} id={id} legendId={`${id}-legend`} />
-            <div role="group" aria-labelledby={`${id}-legend`} className="@container grid gap-2">
+            <div
+                ref={root}
+                tabIndex={-1}
+                role="group"
+                aria-labelledby={`${id}-legend`}
+                className="@container grid gap-2 outline-none"
+            >
                 {table}
                 {!locked && !withoutAdding && (
                     <Button
                         type="button"
                         variant="outline"
                         size="sm"
-                        className={cn('h-control-sm w-fit', controlSurface)}
+                        className="w-fit"
                         id={rows.length === 0 ? id : undefined}
-                        onClick={() => setRows([...rows, { id: (lastRow += 1), key: '', value: '' }])}
+                        data-item-add=""
+                        onClick={add}
                     >
                         <PlusIcon aria-hidden="true" data-icon="inline-start" />
                         {t('forms.fields.key_value.add')}
@@ -199,24 +222,6 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
             <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>
         </FieldSet>
-    );
-}
-
-function MoveButton({
-    label,
-    disabled,
-    onClick,
-    children,
-}: {
-    label: string;
-    disabled: boolean;
-    onClick: () => void;
-    children: ReactNode;
-}) {
-    return (
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={label} disabled={disabled} onClick={onClick}>
-            {children}
-        </Button>
     );
 }
 

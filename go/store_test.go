@@ -238,7 +238,7 @@ func TestAnUndoPutsAStoresRecordBackUnlessItChangedSince(t *testing.T) {
 
 	undo := run()
 	member.From(list).WithoutRedirects().PostJSON(undo, map[string]any{}).AssertFound()
-	halogentest.AssertNotified(t, member.Get(list).AssertOK(), schema.StatusSuccess, "Undone.")
+	halogentest.AssertNotified(t, member.Get(list).AssertOK(), schema.StatusSuccess, "Change undone")
 	if store.rows[0].Note != "Old Quarter" {
 		t.Errorf("the undo left the note %q", store.rows[0].Note)
 	}

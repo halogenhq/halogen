@@ -1,6 +1,6 @@
 import { formatNumber, translator, type Chart } from '@halogenhq/core';
 import { formatBucket, isPartialBucket } from '@halogenhq/core/chart';
-import type { ScriptableScaleContext } from 'chart.js';
+import type { ChartDataset, ScriptableLineSegmentContext, ScriptableScaleContext } from 'chart.js';
 import { describe, expect, it } from 'vitest';
 import { chartConfig, fittedLabel, tooltipContent, type Look } from '@/components/widgets/chart-drawing';
 import type { ChartFormats } from '@/components/widgets/chart';
@@ -54,6 +54,19 @@ describe('chartConfig', () => {
         expect(sideways.options!.indexAxis).toBe('y');
         expect(sideways.options!.scales!.x).toMatchObject({ type: 'linear', reverse: true });
         expect(sideways.options!.scales!.y).toMatchObject({ type: 'category', position: 'right' });
+    });
+
+    it('dashes the line to the bucket still in progress, over no fill', () => {
+        const [area] = config({ ...weekly, type: 'area' }).data.datasets as ChartDataset<'line'>[];
+        const to = (p1DataIndex: number) => ({ p1DataIndex }) as ScriptableLineSegmentContext;
+        const { borderDash, backgroundColor } = area.segment as {
+            borderDash: (context: ScriptableLineSegmentContext) => unknown;
+            backgroundColor: (context: ScriptableLineSegmentContext) => unknown;
+        };
+        expect([borderDash(to(0)), backgroundColor(to(0))]).toEqual([undefined, undefined]);
+        expect([borderDash(to(1)), backgroundColor(to(1))]).toEqual([[4, 4], 'transparent']);
+        const [line] = config({ ...weekly, type: 'line' }).data.datasets as ChartDataset<'line'>[];
+        expect(line.segment).not.toHaveProperty('backgroundColor');
     });
 
     it("cuts a horizontal bar's label at the room that its axis has", () => {
@@ -176,6 +189,7 @@ describe('tooltipContent', () => {
                 groups: false,
                 marks,
                 format: formats(polar),
+                partial: () => false,
                 t,
             }),
         ).toEqual({
@@ -183,15 +197,16 @@ describe('tooltipContent', () => {
         });
     });
 
-    it("titles a bucket's values in full, each in its series' colour", () => {
+    it("titles a bucket's values in full, each in its series' colour, and says that the last is in progress", () => {
+        const partial = (row: number) => row === 1;
         const two: Chart = { ...weekly, datasets: [...weekly.datasets, { label: 'Pages', data: [1, 2] }] };
         const marks = ['var(--chart-1)', 'var(--chart-2)'];
         const points = [
             { datasetIndex: 0, dataIndex: 1 },
             { datasetIndex: 1, dataIndex: 1 },
         ];
-        expect(tooltipContent(two, points, { groups: false, marks, format: formats(two), t })).toEqual({
-            title: 'Nov 30, 2026',
+        expect(tooltipContent(two, points, { groups: false, marks, format: formats(two), partial, t })).toEqual({
+            title: 'Nov 30, 2026 (so far)',
             rows: [
                 { color: 'var(--chart-1)', name: 'Posts', value: '5' },
                 { color: 'var(--chart-2)', name: 'Pages', value: '2' },
@@ -209,6 +224,7 @@ describe('tooltipContent', () => {
             groups: false,
             marks: ['var(--chart-1)'],
             format: formats(bubble),
+            partial: () => false,
             t,
         });
         expect(content.title).toBe('Talks');

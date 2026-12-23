@@ -1,5 +1,5 @@
 // Dates and times as a browser draws them, which jsdom can't: the calendar's month is seven equal columns with its
-// arrows beside the heading (UX-002); a date's input draws the same focus halo as a text input (UX-029); the
+// arrows beside its month and year (UX-002); a date's input draws the same focus halo as a text input (UX-029); the
 // dashboard's Days say that To is empty when only From is typed (UX-011); and the comments' date filter names both
 // ends and opens the calendar from either (UX-018). It changes no data.
 import type { Locator } from '@playwright/test';
@@ -35,14 +35,22 @@ test("the calendar's month is seven equal columns", async ({ page }) => {
         .evaluateAll((cells) => cells.map((cell) => cell.getBoundingClientRect().width));
     expect(days, 'a week has seven days').toHaveLength(7);
     expect(Math.max(...days) - Math.min(...days), 'the days are equal').toBeLessThan(1);
-    const heading = await box(
-        page
-            .getByRole('dialog')
-            .getByText(/\d{4}$/)
-            .first(),
-    );
+    const year = await box(page.getByRole('combobox', { name: 'Year' }));
     const next = await box(page.getByRole('button', { name: 'Next month' }));
-    expect(next.x, 'Next sits after the heading, not on it').toBeGreaterThanOrEqual(heading.x + heading.width);
+    expect(next.x, 'Next sits after the year, not on it').toBeGreaterThanOrEqual(year.x + year.width);
+});
+
+test('a date years away is two choices and a day', async ({ page }) => {
+    await page.goto('/admin/forge/meetups/6/edit');
+    const date = page.getByRole('textbox', { name: 'Starts at' });
+    await date.fill('');
+    await expect(date, 'an empty date shows its format').toHaveAttribute('placeholder', 'MM/DD/YYYY');
+    await page.getByRole('button', { name: 'Choose a date for Starts at' }).click();
+    const width = (await box(page.getByRole('grid'))).width;
+    await page.getByRole('combobox', { name: 'Year' }).selectOption('2031');
+    await page.getByRole('combobox', { name: 'Month' }).selectOption({ label: 'September' });
+    await expect(page.getByRole('grid', { name: 'September 2031' })).toBeVisible();
+    expect((await box(page.getByRole('grid'))).width, 'the longest month keeps the width').toBeCloseTo(width, 0);
 });
 
 test("the dates' rings and ranges", async ({ page }) => {
@@ -78,10 +86,13 @@ test("the date filter's ends", async ({ page }) => {
     await page.getByRole('button', { name: /^Filters/ }).click();
     const received = page.getByRole('group', { name: 'Received' });
     // Each end is named by a label above it, as a form filter's are.
-    for (const end of ['From', 'Until']) {
+    for (const end of ['From', 'To']) {
         await expect(received.getByText(end, { exact: true }), `${end} shows its name`).toBeVisible();
-        await expect(received.getByRole('textbox', { name: end, exact: true }), `${end} is its input's name`).toBeVisible();
+        await expect(
+            received.getByRole('textbox', { name: end, exact: true }),
+            `${end} is its input's name`,
+        ).toBeVisible();
     }
-    await received.getByRole('button', { name: 'Choose a date for Until' }).click();
+    await received.getByRole('button', { name: 'Choose a date for To' }).click();
     await expect(page.getByRole('grid'), 'the end opens the calendar too').toBeVisible();
 });

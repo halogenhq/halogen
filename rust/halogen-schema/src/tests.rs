@@ -108,8 +108,6 @@ pub(crate) fn resource() -> Resource {
             selectable: true,
             without_query_persistence: true,
             density: Some(TableDensity::Comfortable),
-            column_manager_layout: Some(ColumnManagerLayout::Modal),
-            column_manager_columns: Some(2),
             tabs: vec![TableTab {
                 name: "verified".into(),
                 label: "Verified".into(),
@@ -182,8 +180,6 @@ fn resource_round_trips_with_camel_case_keys() {
     assert_eq!(json["table"]["selectable"], json!(true));
     assert_eq!(json["table"]["withoutQueryPersistence"], json!(true));
     assert_eq!(json["table"]["density"], json!("comfortable"));
-    assert_eq!(json["table"]["columnManagerLayout"], json!("modal"));
-    assert_eq!(json["table"]["columnManagerColumns"], json!(2));
     assert_eq!(
         json["table"]["tabs"],
         json!([{ "name": "verified", "label": "Verified", "badgeCount": true }])

@@ -408,6 +408,21 @@ describe('a field on a View page without an infolist', () => {
         expect(text.parentElement?.className).toContain('gap-2');
     });
 
+    it.each([
+        ['min', '13\u00a0min'],
+        ['%', '13%'],
+    ])('sets a number apart from a suffix in words: %s', (suffix, shown) => {
+        const component = { component: 'TextInput', name: 'time', label: 'Time', required: false, suffix } as const;
+        render(<FieldValue component={component} value={13} />);
+        expect(screen.getByRole('textbox', { name: 'Time' }).textContent).toBe(shown);
+    });
+
+    it('shows a time of day as a column does', () => {
+        const component = { component: 'TimePicker', name: 'starts_at', label: 'Starts at', required: false } as const;
+        render(<FieldValue component={component as PresentedField} value="18:00:00" />);
+        expect(screen.getByRole('group', { name: 'Starts at' }).textContent).toMatch(/6:00\sPM/);
+    });
+
     it('renders Markdown, sanitized', async () => {
         render(
             <FieldValue

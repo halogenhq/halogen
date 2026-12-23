@@ -1,0 +1,3 @@
+kind: Added
+body: '`EmptyState` of `@halogenhq/react` takes `size="compact"` for a small region, and `end` for what follows its actions.'
+time: 2026-12-23T03:30:08.000000+07:00

@@ -171,7 +171,7 @@ async fn a_reader_whose_listeners_fail_is_saved_all_the_same(app: Application) -
         .await
         .assert_reported::<io::Error>()
         .assert_halogen()
-        .assert_notified(Status::Success, "Deleted.");
+        .assert_notified(Status::Success, "Subscriber deleted");
     app.assert_database_missing("subscribers", json!({ "id": mai.id }))
         .await;
     Ok(())

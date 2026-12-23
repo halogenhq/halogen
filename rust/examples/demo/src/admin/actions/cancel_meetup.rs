@@ -27,6 +27,7 @@ impl Action<MeetupsRelationManager> for CancelMeetup {
     ) -> ActionDefinition<Meetup, CancelMeetupInput> {
         definition
             .label("Cancel meetup")
+            .past_label("Cancelled the meetup")
             .color(Color::Danger)
             .slide_over()
             .modal_description_with(|meetup| lang::get!("“:title” comes off the calendar.", title = meetup.title))

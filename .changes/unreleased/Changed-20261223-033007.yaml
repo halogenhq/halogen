@@ -1,0 +1,3 @@
+kind: Changed
+body: A delete, a restore, a permanent delete and the undo of one change say what they did to which record, as "Comment deleted" over the comment's title. `resources.deleted`, `resources.restored` and `resources.force_deleted` make way for the `resources.notifications.*` messages
+time: 2026-12-23T03:30:04.592263+07:00

@@ -126,10 +126,6 @@ pub struct Table {
     pub without_saved_views: bool,
     /// How dense the rows are until the viewer chooses, compact without one.
     pub density: Option<TableDensity>,
-    /// Where the column manager opens, a dropdown without one.
-    pub column_manager_layout: Option<ColumnManagerLayout>,
-    /// How many columns the column manager lists the table's columns in, one without it.
-    pub column_manager_columns: Option<u8>,
     /// The tabs above the list, each of which keeps the records it matches. The `tab` query string
     /// names the open one, and the first is open without it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -429,16 +425,6 @@ pub enum TableDensity {
     Compact,
     /// Taller rows and controls, which read and tap more easily.
     Comfortable,
-}
-
-/// Where a table's column manager opens.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum ColumnManagerLayout {
-    /// A dropdown under its button.
-    Dropdown,
-    /// A modal, for a table with many columns.
-    Modal,
 }
 
 /// Where a table's row actions show. They stay in view as the other columns scroll sideways.

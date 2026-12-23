@@ -25,6 +25,7 @@ impl Action<IssueResource> for SendIssue {
     fn definition(definition: ActionDefinition<Issue, ()>) -> ActionDefinition<Issue, ()> {
         definition
             .label("Send")
+            .past_label("Sent the issue")
             .requires_confirmation()
             .modal_description_with(|issue| {
                 lang::get!("Every subscribed reader receives #:number now.", number = issue.number)

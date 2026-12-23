@@ -1,6 +1,7 @@
 import { Toggle } from '@ui-sdk/react/toggle';
 import { Toolbar, ToolbarButton, ToolbarSeparator } from '@ui-sdk/react/toolbar';
 import { Fragment, type MouseEvent, type ReactNode } from 'react';
+import { NameTip, SharedTips } from '@/components/patterns/tip';
 import { toggleVariants } from '@/components/ui/toggle';
 import { cn } from '@/lib/cn';
 
@@ -15,17 +16,19 @@ export function EditorToolbar<T extends string>({
     renderTool: (tool: T) => ReactNode;
 }) {
     return (
-        <Toolbar
-            aria-label={label}
-            className="flex flex-wrap items-center gap-x-0.5 gap-y-1 border-b border-border p-1"
-        >
-            {groups.map((group, index) => (
-                <Fragment key={index}>
-                    {index > 0 && <ToolbarSeparator className="mx-0.5 w-px self-stretch bg-border" />}
-                    {group.map(renderTool)}
-                </Fragment>
-            ))}
-        </Toolbar>
+        <SharedTips>
+            <Toolbar
+                aria-label={label}
+                className="flex flex-wrap items-center gap-x-0.5 gap-y-1 border-b border-border p-1"
+            >
+                {groups.map((group, index) => (
+                    <Fragment key={index}>
+                        {index > 0 && <ToolbarSeparator className="mx-0.5 w-px self-stretch bg-border" />}
+                        {group.map(renderTool)}
+                    </Fragment>
+                ))}
+            </Toolbar>
+        </SharedTips>
     );
 }
 
@@ -40,34 +43,39 @@ const keepSelection = (event: MouseEvent) => event.preventDefault();
 // to undo, stays focusable, as a toolbar's items do.
 export function ToolButton({
     label,
+    keys,
     pressed,
     unavailable,
     onClick,
     children,
 }: {
     label: string;
+    // Its shortcut, in UI SDK's syntax.
+    keys?: string;
     pressed?: boolean;
     unavailable?: boolean;
     onClick: () => void;
     children: ReactNode;
 }) {
     const props = {
-        'aria-label': label,
-        title: label,
         disabled: unavailable,
         className: toolClassName,
         onMouseDown: keepSelection,
     };
     if (pressed !== undefined) {
         return (
-            <Toggle {...props} pressed={pressed} onPressedChange={onClick}>
+            <NameTip
+                name={label}
+                keys={keys}
+                render={<Toggle {...props} pressed={pressed} onPressedChange={onClick} />}
+            >
                 {children}
-            </Toggle>
+            </NameTip>
         );
     }
     return (
-        <ToolbarButton {...props} onClick={onClick}>
+        <NameTip name={label} keys={keys} render={<ToolbarButton {...props} onClick={onClick} />}>
             {children}
-        </ToolbarButton>
+        </NameTip>
     );
 }

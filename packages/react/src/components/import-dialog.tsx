@@ -1,13 +1,13 @@
-import { colorClass, errorsUnder, resourceCacheTag, type Action, type FormStore, type Importer } from '@halogenhq/core';
+import { errorsUnder, resourceCacheTag, type Action, type FormStore, type Importer } from '@halogenhq/core';
 import { guessHeader, IMPORT_HEADER_BYTES, importHeaders, importMapping, isWorkbook } from '@halogenhq/core/import';
 import { router } from '@inertiajs/react';
-import { DownloadIcon, LoaderCircleIcon } from 'lucide-react';
+import { DownloadIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { chunks } from '@/components/actions/action-chunks';
 import { Suspense } from '@/components/suspense';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
+import { DIALOG_BODY, ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import {
     Field,
     FieldDescription,
@@ -19,13 +19,12 @@ import {
 } from '@/components/ui/field';
 import { FileDropZone } from '@/components/fields/file-drop-zone';
 import { DescriptionList } from '@/components/patterns/description-list';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SelectContent, SelectTrigger } from '@/components/patterns/select';
+import { Select, SelectItem, SelectValue } from '@/components/ui/select';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { recordHeading } from '@/components/actions/builtin-actions';
-import { controlSurface, fieldSurface } from '@/components/fields/control-state';
-import { cn } from '@/lib/cn';
 
 const TransferOptions = lazyExport(chunks.transferOptions, 'TransferOptions');
 
@@ -122,7 +121,7 @@ export function ImportDialog({ action, importer, url, resourceUrl, slug, label, 
                             })}
                     </DialogDescription>
                 </DialogHeader>
-                <FieldGroup>
+                <FieldGroup className={DIALOG_BODY}>
                     <Field data-invalid={fileErrors.length > 0 || undefined}>
                         <FieldLabel htmlFor={`${id}-file`}>{t('imports.dialog.file')}</FieldLabel>
                         <FileDropZone
@@ -205,7 +204,7 @@ export function ImportDialog({ action, importer, url, resourceUrl, slug, label, 
                                                 <SelectTrigger
                                                     id={`${id}-${column.name}`}
                                                     aria-invalid={!!error || undefined}
-                                                    className={cn('w-full', fieldSurface)}
+                                                    className="w-full"
                                                 >
                                                     <SelectValue />
                                                 </SelectTrigger>
@@ -241,21 +240,10 @@ export function ImportDialog({ action, importer, url, resourceUrl, slug, label, 
                         <DownloadIcon aria-hidden="true" />
                         {t('imports.dialog.example')}
                     </Button>
-                    <Button
-                        variant="outline"
-                        className={cn('h-control', controlSurface)}
-                        disabled={processing}
-                        onClick={() => onOpenChange(false)}
-                    >
+                    <Button variant="outline" disabled={processing} onClick={() => onOpenChange(false)}>
                         {t('actions.cancel')}
                     </Button>
-                    <Button
-                        className={cn('h-control', colorClass('primary', 'solid'))}
-                        disabled={!file || processing || (!!importer.options && !options)}
-                        aria-busy={processing || undefined}
-                        onClick={submit}
-                    >
-                        {processing && <LoaderCircleIcon className="animate-spin" />}
+                    <Button pending={processing} disabled={!file || (!!importer.options && !options)} onClick={submit}>
                         {action.modalSubmitActionLabel ?? t('imports.dialog.submit')}
                     </Button>
                 </DialogFooter>

@@ -27,15 +27,13 @@ func FulfilmentTable(o *models.Order) *table.Table {
 //#region tables/layout/4
 
 // ArrangedTable lets the user show, hide, order and size the status and
-// total columns from a modal.
+// total columns.
 func ArrangedTable(o *models.Order) *table.Table {
 	return table.New(
 		table.NewTextColumn(&o.Number),
 		table.NewTextColumn(&o.Status).Toggleable(),
 		table.NewTextColumn(&o.Total).Money("USD").Toggleable(),
-	).
-		ColumnManagerLayout(schema.ColumnManagerLayoutModal).
-		ColumnManagerColumns(2)
+	)
 }
 
 //#endregion tables/layout/4

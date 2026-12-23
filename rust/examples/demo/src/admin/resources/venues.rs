@@ -41,8 +41,12 @@ const COUNTRIES: [&str; 3] = ["VN", "SG", "TH"];
 impl halogen::ResourceHooks for VenueResource {
     fn form(form: Form<Venue>) -> Form<Venue> {
         form.columns(2).components((
-            TextInput::new(Venue::name).required().max_length(255),
-            TextInput::new(Venue::capacity).required().min_value(1).suffix("seats"),
+            TextInput::new(Venue::name).required().max_length(255).column_span(1),
+            TextInput::new(Venue::capacity)
+                .required()
+                .min_value(1)
+                .suffix("seats")
+                .column_span(1),
             // A heading over the address rather than a second box in the form's card.
             Fieldset::new("Address")
                 .without_border()
@@ -83,11 +87,13 @@ impl halogen::ResourceHooks for VenueResource {
             PhoneInput::new(Venue::phone)
                 .default_country("VN")
                 .only(COUNTRIES)
-                .autocomplete(Autocomplete::Off),
+                .autocomplete(Autocomplete::Off)
+                .column_span(1),
             TextInput::new(Venue::website)
                 .url()
                 .prefix_icon(Icon::Globe)
-                .max_length(255),
+                .max_length(255)
+                .column_span(1),
             // The organisers know the amenities by their icons, and each one names itself on hover.
             ToggleButtons::new(Venue::amenities)
                 .options(Amenity::options())
@@ -127,21 +133,14 @@ impl halogen::ResourceHooks for VenueResource {
         // The address beside the capacity, and the city beside its country: an entry spans both columns
         // unless it takes one.
         infolist.columns(2).components((
-            TextEntry::new(Venue::address)
-                .inline_label()
-                .icon(Icon::MapPin)
-                .column_span(1),
+            TextEntry::new(Venue::address).inline_label().icon(Icon::MapPin),
             TextEntry::new(Venue::capacity)
                 .inline_label()
                 .numeric(0)
                 .suffix(" seats")
-                .alignment(Alignment::End)
-                .column_span(1),
-            TextEntry::new(Venue::city).column_span(1),
-            TextEntry::new(Venue::country_code)
-                .label("Country")
-                .country_name()
-                .column_span(1),
+                .alignment(Alignment::End),
+            TextEntry::new(Venue::city),
+            TextEntry::new(Venue::country_code).label("Country").country_name(),
             // Organisers call the venue from their phones on the night, or paste its number into a message.
             TextEntry::new(Venue::phone)
                 .phone(PhoneFormat::International)
@@ -162,16 +161,12 @@ impl halogen::ResourceHooks for VenueResource {
                 .value_label("Value")
                 .column_span_full(),
             LocationEntry::new(Venue::location, LocationProps::at(16)).column_span_full(),
-            TextEntry::count(Venue::meetups)
-                .label("Meetups booked")
-                .numeric(0)
-                .column_span(1),
+            TextEntry::count(Venue::meetups).label("Meetups booked").numeric(0),
             // The months when it is busy, which an organizer plans around.
             SparklineEntry::trend(Venue::meetups, Meetup::starts_at)
                 .per(Interval::Month)
                 .last(12)
-                .label("Meetups per month")
-                .column_span(1),
+                .label("Meetups per month"),
             RepeatableEntry::relationship(Venue::meetups)
                 .label("Meetups")
                 .placeholder("No meetups yet")
@@ -254,16 +249,21 @@ impl halogen::ResourceHooks for VenueResource {
 /// and address. Its photos, amenities and door code wait for the venue's own page.
 pub(super) fn booking_form(form: Form<Venue>) -> Form<Venue> {
     form.columns(2).components((
-        TextInput::new(Venue::name).required().max_length(255),
-        TextInput::new(Venue::capacity).required().min_value(1).suffix("seats"),
+        TextInput::new(Venue::name).required().max_length(255).column_span(1),
+        TextInput::new(Venue::capacity)
+            .required()
+            .min_value(1)
+            .suffix("seats")
+            .column_span(1),
         TextInput::new(Venue::address)
             .required()
             .max_length(255)
             .column_span_full(),
-        TextInput::new(Venue::city).required().max_length(100),
+        TextInput::new(Venue::city).required().max_length(100).column_span(1),
         Select::country(Venue::country_code)
             .label("Country")
             .only(COUNTRIES)
-            .required(),
+            .required()
+            .column_span(1),
     ))
 }

@@ -62,6 +62,7 @@ export {
     isLayout,
     unreachable,
     placement,
+    entrySpan,
     isEntry,
     isContent,
     isCustomField,
@@ -90,6 +91,7 @@ export {
     type FieldSnapshot,
     type FormSnapshot,
     type FormStore,
+    type SaveFailure,
     changeField,
     leaveField,
 } from './form-store';
@@ -105,7 +107,7 @@ export {
     siblingChoices,
 } from './form-values';
 export { iconLabel, iconNode, keepIconNodes, keepPageIconNodes } from './icon-nodes';
-export { loginLabel, frameDraft } from './login';
+export { frameDraft } from './login';
 export { formatMoney, parseMoney, formatPattern } from './mask';
 export { isMember } from './member';
 export {
@@ -130,10 +132,12 @@ export {
     defaultLayout,
     readLayout,
     orderedColumns,
+    sameLayout,
     withVisibility,
     withWidth,
     withPinned,
     withMoved,
+    withOrder,
 } from './table-layout';
 export {
     followPage,

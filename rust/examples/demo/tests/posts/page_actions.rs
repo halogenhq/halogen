@@ -6,7 +6,7 @@ use crate::support::{forge, staff};
 use app::admin::actions::{ChangeAuthor, Publish, PublishInput, PublishSelected, SyncPartnerFeed};
 use app::admin::resources::PostResource;
 use app::models::{Post, Role, Stage};
-use halogen::action::{ActionName, DeleteAction, EditAction};
+use halogen::action::{ActionName, DeleteAction};
 use halogen::testing::prelude::*;
 use laravel::http::client;
 use laravel::model::create;
@@ -78,7 +78,6 @@ async fn the_view_header_offers_the_post_actions_and_add_comment(app: Applicatio
         .assert_halogen()
         .assert_header_action_visible::<Publish>()
         .assert_header_action_visible::<ChangeAuthor>()
-        .assert_header_action_visible::<EditAction>()
         .equals("actionStates.open-original.url", "https://blog.example.org/ownership")
         .equals("actionStates.add-comment.url", add_comment);
     Ok(())
