@@ -557,7 +557,12 @@ mod tests {
                 .iter()
                 .map(|count| (json!({ "count": count, "records": [] }), false))
                 .collect();
-            answer(&[Message::user(question), results(&read)], role).unwrap()
+            let asked = Message {
+                role: Role::Assistant,
+                content: Vec::new(),
+                replay_blocks: Vec::new(),
+            };
+            answer(&[Message::user(question), asked, results(&read)], role).unwrap()
         };
         let nothing = after("Publish the ready ones", Staff::Editor, &[0]);
         assert_eq!(text_of(&nothing), "There is nothing ready to publish.");
