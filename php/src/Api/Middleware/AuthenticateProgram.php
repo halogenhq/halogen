@@ -7,6 +7,8 @@ namespace Halogen\Api\Middleware;
 use Closure;
 use Halogen\Ai\ProgramCredentials;
 use Halogen\Ai\ProgramEntry;
+use Halogen\Ai\Server;
+use Halogen\Ai\ServerAddress;
 use Halogen\Api\ApiRoutes;
 use Halogen\Api\Challenge;
 use Halogen\PanelDefinition;
@@ -26,7 +28,8 @@ final readonly class AuthenticateProgram
         $route = $request->route();
         abort_unless($route instanceof Route, Response::HTTP_NOT_FOUND);
         // A client that connected at the panel's own MCP server works in each tenant that its grant covers.
-        $resources = [url(ApiRoutes::root($request)), ...(($route->defaults['server'] ?? null) === 'mcp' ? [$this->panel->url('mcp')] : [])];
+        $server = ($route->defaults['server'] ?? null) === 'mcp' ? Server::Mcp : Server::Api;
+        $resources = [ServerAddress::url(ApiRoutes::root($request)), ...($server === Server::Mcp ? [$this->panel->serverUrl('mcp')] : [])];
         $program = $bearer === '' ? null : $this->credentials->program($bearer, $resources);
         if ($program === null) {
             throw Challenge::unauthorized($request, $bearer !== '');
@@ -34,6 +37,6 @@ final readonly class AuthenticateProgram
         $tenant = $route->originalParameter('tenant');
         $route->forgetParameter('tenant');
 
-        return $this->entry->as($program, $request, $tenant, $next);
+        return $this->entry->as($program, $server, $request, $tenant, $next);
     }
 }

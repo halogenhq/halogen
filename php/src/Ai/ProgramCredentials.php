@@ -27,6 +27,6 @@ final readonly class ProgramCredentials
         $token = $this->clients->authenticate($bearer, $resources);
         $user = $token?->user()->find($this->panel);
 
-        return $token?->client === null || $user === null ? null : new Program($user, $token->grant(), "client:{$token->oauth_client_id}", $token->client->name);
+        return $token?->client === null || $user === null ? null : new Program($user, $token->grant(), "client:{$token->oauth_client_id}", $token->client->name, $token->id);
     }
 }

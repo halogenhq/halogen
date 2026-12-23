@@ -125,6 +125,6 @@ final readonly class AccessTokens
             AccessToken::query()->whereKey($token->id)->toBase()->update(['last_used_at' => $token->freshTimestampString()]);
         }
 
-        return new Program($user, $grant, "token:{$token->id}", $token->name);
+        return new Program($user, $grant, "token:{$token->id}", $token->name, (string) $token->id);
     }
 }

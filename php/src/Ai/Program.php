@@ -14,5 +14,5 @@ use Illuminate\Database\Eloquent\Model;
  */
 final readonly class Program
 {
-    public function __construct(public Authenticatable&Model $user, public Grant $grant, public string $credential, public string $name) {}
+    public function __construct(public Authenticatable&Model $user, public Grant $grant, public string $credential, public string $name, public string $token) {}
 }

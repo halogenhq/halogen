@@ -7,8 +7,10 @@ namespace Halogen\Ai;
 use Closure;
 use Halogen\Accounts\EmailVerification;
 use Halogen\Events\AuthorizationDenied;
+use Halogen\Events\Origin;
 use Halogen\Http\PanelAccess;
 use Halogen\PanelDefinition;
+use Halogen\Schema\ActivityOriginKind;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tenancy\Membership;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -30,7 +32,13 @@ final readonly class ProgramEntry
      * @param  string|null  $tenant  The route key in the URL, of a panel with tenants.
      * @param  Closure(Request): Response  $next
      */
-    public function as(Program $program, Request $request, ?string $tenant, Closure $next): Response
+    public function as(Program $program, Server $server, Request $request, ?string $tenant, Closure $next): Response
+    {
+        return (new Origin(ActivityOriginKind::from($server->value), $program->name, $program->token))->during(fn (): Response => $this->serve($program, $request, $tenant, $next));
+    }
+
+    /** @param Closure(Request): Response $next */
+    private function serve(Program $program, Request $request, ?string $tenant, Closure $next): Response
     {
         $guard = Auth::guard($this->panel->guard);
         $before = $guard->hasUser() ? $guard->user() : null;
