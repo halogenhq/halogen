@@ -51,13 +51,15 @@ it('writes a bell, and the migration of its table once', function () {
         ->and(File::glob(database_path('migrations/*_create_notifications_table.php')))->toHaveCount(1);
 });
 
-it('publishes the tables of the discussions and the drafts', function () {
-    ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class, '--discussions' => true, '--collaboration' => true])
+it('publishes the tables of the activity log, the discussions and the drafts', function () {
+    ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class, '--activity-log' => true, '--discussions' => true, '--collaboration' => true])
+        ->expectsOutputToContain("The migration of the panel's activity log published.")
         ->expectsOutputToContain("The migration of the panel's discussions published.")
         ->expectsOutputToContain("The migration of the panel's collaboration published.")
         ->assertSuccessful();
 
-    expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toContain("->databaseNotifications()\n            ->discussions()\n            ->collaborationDrafts()\n            ->resources([")
+    expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toContain("->databaseNotifications()\n            ->activityLog()\n            ->discussions()\n            ->collaborationDrafts()\n            ->resources([")
+        ->and(File::glob(database_path('migrations/*_create_halogen_activity_log_table.php')))->toHaveCount(1)
         ->and(File::glob(database_path('migrations/*_create_halogen_discussion_messages_table.php')))->toHaveCount(1)
         ->and(File::glob(database_path('migrations/*_create_halogen_collaboration_drafts_table.php')))->toHaveCount(1)
         ->and(File::glob(database_path('migrations/*_create_halogen_import_rows_table.php')))->toBe([]);

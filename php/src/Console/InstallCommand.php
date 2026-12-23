@@ -21,6 +21,7 @@ final class InstallCommand extends Command
     protected $signature = 'halogen:install
     {panel=admin : The panel\'s ID in kebab case, which is also its path}
     {--notifications : Shows a bell with the messages that the application keeps for each user}
+    {--activity-log : Keeps who changed which record}
     {--discussions : Keeps the discussions of records and pages, which need the notifications}
     {--collaboration : Keeps the drafts of the rich editors that several people write in together}
     {--renderer= : The class of the renderer that draws the panel}';
@@ -55,6 +56,7 @@ final class InstallCommand extends Command
             '{{ id }}' => $id,
             '{{ notifications }}' => implode('', array_map(fn (string $setter): string => "\n            ->{$setter}()", array_keys(array_filter([
                 'databaseNotifications' => $hasNotifications,
+                'activityLog' => $this->option('activity-log'),
                 'discussions' => $this->option('discussions'),
                 'collaborationDrafts' => $this->option('collaboration'),
             ])))),
@@ -74,9 +76,9 @@ final class InstallCommand extends Command
                 : $this->components->warn('The [notifications] table has a migration, which stays as it is.');
         }
 
-        foreach (array_filter(['discussions', 'collaboration'], fn (string $kept): bool => $this->option($kept) === true) as $kept) {
+        foreach (array_filter(['activity-log', 'discussions', 'collaboration'], fn (string $kept): bool => $this->option($kept) === true) as $kept) {
             $this->callSilently('vendor:publish', ['--tag' => "halogen-{$kept}-migrations"]);
-            $this->components->info("The migration of the panel's {$kept} published.");
+            $this->components->info("The migration of the panel's ".str_replace('-', ' ', $kept).' published.');
         }
 
         $this->components->info((new Name($id))->label()." is at [/{$id}].");
