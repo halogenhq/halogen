@@ -25,6 +25,8 @@ final class Approve extends Action
 {
     use Moderation;
 
+    protected string $model = Comment::class;
+
     public function definition(Definition $action): Definition
     {
         return $this->moderates($action, CommentStatus::Approved)
