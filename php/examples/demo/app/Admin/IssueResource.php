@@ -16,6 +16,7 @@ use App\Models\Meetup;
 use App\Models\Post;
 use Halogen\Action\EditAction;
 use Halogen\Action\Page;
+use Halogen\Ai\AiAccess;
 use Halogen\Api\ApiAccess;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
@@ -91,6 +92,11 @@ final class IssueResource extends Resource
     public function formLocked(Model $issue): ?string
     {
         return $issue->status === IssueStatus::Sent ? Lang::string("This issue has been sent, so it can't change.") : null;
+    }
+
+    public function ai(Columns $issue): AiAccess
+    {
+        return AiAccess::read()->action(SendIssue::class);
     }
 
     /** The newsletter's scheduler sends the week's issue. */

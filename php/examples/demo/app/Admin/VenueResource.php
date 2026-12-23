@@ -13,6 +13,7 @@ use App\Enums\Amenity;
 use App\Models\Meetup;
 use App\Models\Venue;
 use Halogen\Action\Page;
+use Halogen\Ai\AiAccess;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\ImageEntry;
@@ -72,6 +73,11 @@ final class VenueResource extends Resource
     public function navigationSort(): int
     {
         return 2;
+    }
+
+    public function ai(Columns $venue): AiAccess
+    {
+        return AiAccess::read();
     }
 
     public function form(Columns $venue): Form

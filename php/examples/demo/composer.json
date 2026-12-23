@@ -21,6 +21,7 @@
         "halogen/halogen": "dev-main",
         "halogen/redirects": "dev-main",
         "laravel/framework": "^13.47",
+        "laravel/mcp": "^1.4",
         "laravel/reverb": "^1.15",
         "laravel/sanctum": "^4.5",
         "openspout/openspout": "^5.16.1"

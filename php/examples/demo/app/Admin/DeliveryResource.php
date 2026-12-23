@@ -8,6 +8,7 @@ use App\Admin\Api\DeliveryStats;
 use App\Admin\Api\ReportedDelivery;
 use App\Models\Delivery;
 use App\Models\Issue;
+use Halogen\Ai\AiAccess;
 use Halogen\Api\ApiAccess;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -61,5 +62,10 @@ final class DeliveryResource extends ResourceWithoutPages
             ->create()
             ->update()
             ->description('How each issue of the newsletter reached its readers, as its provider reports it.');
+    }
+
+    public function ai(Columns $delivery): AiAccess
+    {
+        return AiAccess::read()->description('How each issue of the newsletter reached its readers, as its provider reports it.');
     }
 }

@@ -12,6 +12,7 @@ use Halogen\Action\DeleteAction;
 use Halogen\Action\EditAction;
 use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
+use Halogen\Ai\AiAccess;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -69,6 +70,11 @@ final class CategoryResource extends Resource
     public function navigationParentItem(): string
     {
         return PostResource::class;
+    }
+
+    public function ai(Columns $category): AiAccess
+    {
+        return AiAccess::read();
     }
 
     public function form(Columns $category): Form

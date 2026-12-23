@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Admin\Actions\ClearMyDrafts;
+use App\Admin\Actions\PurgeCache;
 use App\Admin\AgendaItemResource;
 use App\Admin\ArchivedPostResource;
 use App\Admin\CategoryResource;
@@ -31,6 +32,7 @@ use Halogen\Api\Api;
 use Halogen\AssetModule;
 use Halogen\EnvironmentIndicator;
 use Halogen\Form\FormDefaults;
+use Halogen\Mcp\Mcp;
 use Halogen\Navigation\MenuItem;
 use Halogen\Navigation\NavigationGroup;
 use Halogen\Navigation\NavigationItem;
@@ -100,6 +102,7 @@ final class AdminPanelProvider extends PanelProvider
             // A script on a colleague's machine has no metadata document.
             ->oauth(OAuthServer::make()->dynamicClientRegistration())
             ->api(Api::make())
+            ->mcp(Mcp::make()->action(PurgeCache::class))
             ->databaseNotifications()
             ->broadcasting()
             // The mailing service picks up a workbook of readers' addresses the day it's exported.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Admin;
 
 use App\Models\Tag;
+use Halogen\Ai\AiAccess;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -39,6 +40,11 @@ final class TagResource extends Resource
     public function hasNavigation(): bool
     {
         return false;
+    }
+
+    public function ai(Columns $tag): AiAccess
+    {
+        return AiAccess::read();
     }
 
     public function form(Columns $tag): Form

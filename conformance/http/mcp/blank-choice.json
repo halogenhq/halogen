@@ -114,6 +114,12 @@
                         },
                         "$etc": true
                     }
+                },
+                "php": {
+                    "replace": {
+                        "/json/result/structuredContent/fields/visibility/0": "The visibility field is required."
+                    },
+                    "note": "Laravel's `required` refuses a text of spaces, before the options are asked."
                 }
             }
         },

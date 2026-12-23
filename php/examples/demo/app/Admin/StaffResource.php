@@ -16,6 +16,7 @@ use Halogen\Action\ActionGroup;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\EditAction;
 use Halogen\Action\ViewAction;
+use Halogen\Ai\AiAccess;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Files\FileVisibility;
@@ -102,6 +103,11 @@ final class StaffResource extends Resource
     public function navigationIcon(): Icon
     {
         return Icon::Users;
+    }
+
+    public function ai(Columns $user): AiAccess
+    {
+        return AiAccess::read()->withoutFields([$user->api_token]);
     }
 
     public function form(Columns $user): Form
