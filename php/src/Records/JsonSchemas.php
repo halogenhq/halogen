@@ -176,7 +176,7 @@ final class JsonSchemas
     }
 
     /** @return JsonSchema */
-    private static function ofField(Field $field): array
+    public static function ofField(Field $field): array
     {
         if ($field instanceof ListField) {
             $forms = array_map(fn ($form): array => $form->block === null
@@ -248,7 +248,7 @@ final class JsonSchemas
      * @param  JsonSchema  $schema
      * @return JsonSchema
      */
-    private static function nullable(array $schema): array
+    public static function nullable(array $schema): array
     {
         return match (true) {
             is_string($schema['type'] ?? null) && ! isset($schema['properties']) => [...$schema, 'type' => [$schema['type'], 'null']],
@@ -264,7 +264,7 @@ final class JsonSchemas
      * @param  list<string>  $required
      * @return JsonSchema
      */
-    private static function object(array $properties, array $required): array
+    public static function object(array $properties, array $required): array
     {
         $properties = array_map(fn (array $schema): array|object => $schema === [] ? new stdClass : $schema, $properties);
 

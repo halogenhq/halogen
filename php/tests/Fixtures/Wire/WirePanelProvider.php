@@ -6,6 +6,7 @@ namespace Halogen\Tests\Fixtures\Wire;
 
 use Halogen\Ai\OAuthServer;
 use Halogen\Api\Api;
+use Halogen\Mcp\Mcp;
 use Halogen\Navigation\MenuItem;
 use Halogen\Panel;
 use Halogen\PanelProvider;
@@ -26,6 +27,7 @@ final class WirePanelProvider extends PanelProvider
             ->oauth(OAuthServer::make()->dynamicClientRegistration())
             ->maxTokenLifetime(90)
             ->api(Api::make()->rateLimit(20)->writeRateLimit(6)->action(ClearReports::class))
+            ->mcp(Mcp::make()->rateLimit(20)->writeRateLimit(6)->allowedOrigins('https://claude.ai:443')->action(ClearReports::class))
             ->userMenuItems([MenuItem::action(ClearReports::class)])
             ->resources([WiredArticleResource::class, WiredIssueResource::class, WiredSeriesResource::class, TagResource::class, StaffResource::class]);
     }

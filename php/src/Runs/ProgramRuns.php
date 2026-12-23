@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Runs;
 
 use Halogen\Http\BulkOutcome;
+use Illuminate\Bus\Batch;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 
@@ -73,11 +74,17 @@ final readonly class ProgramRuns
     /** In percent. */
     public function progress(string $id): int
     {
-        $batch = Cache::get(self::key($id, 'batch'));
-        $found = is_string($batch) ? Bus::findBatch($batch) : null;
+        $found = $this->batch($id);
 
         // All of its jobs ran, and the run isn't over before its outcome is there.
         return $found === null ? 0 : min(99, (int) floor(UserRuns::progress($found) * 100));
+    }
+
+    public function batch(string $id): ?Batch
+    {
+        $batch = Cache::get(self::key($id, 'batch'));
+
+        return is_string($batch) ? Bus::findBatch($batch) : null;
     }
 
     private static function key(string $id, string $part = 'start'): string

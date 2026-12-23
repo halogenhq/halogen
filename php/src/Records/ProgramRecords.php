@@ -39,7 +39,6 @@ use Halogen\Http\StaleRecord;
 use Halogen\ResourceWithoutPages;
 use Halogen\Schema\EntryStates;
 use Halogen\Schema\Operation;
-use Halogen\Schema\ResourceRecord;
 use Halogen\Support\RecordKey;
 use Halogen\Table\Column;
 use Halogen\Table\Lens;
@@ -84,15 +83,36 @@ final readonly class ProgramRecords
      */
     public function list(Exposed $at, array $asked, string $list): array
     {
+        $listed = $this->listed($at, $asked, $list);
+
+        return [...$listed->pagination, 'data' => array_map(fn (array $row): object => (object) $row[1], $listed->rows)];
+    }
+
+    /**
+     * @param  array<string, mixed>  $asked
+     *
+     * @throws ValidationException
+     */
+    public function listed(Exposed $at, array $asked, string $list): ListedPage
+    {
         $this->gate->authorize($at, ProgramOperation::ViewAny);
         [$at, $table, $query] = $this->asked($at, $asked, $list);
         $page = new RecordList($at->resource, $table, $query, $this->access, $this->values, $this->states, BoundActions::none(), BoundActions::none());
         $represent = $at->representation();
-        $rows = $represent === null
-            ? array_map(fn (ResourceRecord $row): object => (object) $row->attributes, $page->rows())
-            : array_map(fn (Model $record): object => (object) $this->represented($at, $record, $represent), array_values(array_filter($page->models(), fn (Model $record): bool => $this->access->allows($at->resource, 'view', $record))));
+        $records = $represent === null ? $page->models() : array_values(array_filter($page->models(), fn (Model $record): bool => $this->access->allows($at->resource, 'view', $record)));
+        $shown = $represent === null ? $page->rows() : [];
+        $rows = [];
+        foreach ($records as $place => $record) {
+            $rows[] = [$record, $represent === null ? $shown[$place]->attributes : $this->represented($at, $record, $represent)];
+        }
 
-        return [...$page->pagination(), 'data' => $rows];
+        return new ListedPage($at, $table, $page->pagination(), $rows);
+    }
+
+    /** What names the record to the program: its key where the program reads no title, or a representation leaves it out. */
+    public function title(Exposed $at, Model $record): string
+    {
+        return ($at->representation() === null && $this->gate->reads($at, $record) ? $this->values->title($at->resource, $record) : null) ?? self::key($record);
     }
 
     /**
@@ -199,6 +219,24 @@ final readonly class ProgramRecords
     }
 
     /**
+     * Asks all that a delete does, and deletes nothing.
+     *
+     * @param  Closure(int|string|null): bool  $matches
+     * @return int|string|null The record's version.
+     *
+     * @throws StaleVersion
+     */
+    public function checkDelete(Exposed $at, Model $record, Closure $matches): int|string|null
+    {
+        $this->gate->authorize($at, ProgramOperation::Delete, $record);
+        if ($at->resource->hasPages()) {
+            $this->access->authorizeAction($at->resource, $this->actions->onRecord($at->resource, 'delete'), $record);
+        }
+
+        return $this->matched($at, $record, $matches);
+    }
+
+    /**
      * The version that the write goes over, which the writer compares with the locked row's.
      *
      * @param  Closure(int|string|null): bool  $matches
@@ -262,7 +300,7 @@ final readonly class ProgramRecords
         }
         $input = $at->access->input;
         if ($input !== null) {
-            $sent = $this->ofInput($input, $sent);
+            $sent = self::ofInput($input, $sent);
         }
         $whole = $at->resource instanceof ResourceWithoutPages ? $at->resource->input() : null;
         $refused = $whole === null || $input !== null ? [] : InputClass::refusals($whole, $sent);
@@ -281,7 +319,7 @@ final readonly class ProgramRecords
      *
      * @throws ValidationException
      */
-    private function ofInput(Closure $input, array $sent): array
+    public static function ofInput(Closure $input, array $sent): array
     {
         $class = ProgramAccess::inputOf($input);
         $refused = InputClass::refusals($class, $sent);

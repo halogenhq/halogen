@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Tests\Fixtures\Wire;
 
 use Halogen\Action\EditAction;
+use Halogen\Ai\AiAccess;
 use Halogen\Api\ApiAccess;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
@@ -46,5 +47,10 @@ final class FeedPostResource extends Resource
     public function api(Columns $post): ApiAccess
     {
         return ApiAccess::read()->update()->withoutFields([$post->status])->description('The posts of the blog.');
+    }
+
+    public function ai(Columns $post): AiAccess
+    {
+        return AiAccess::read()->update()->withoutFields([$post->status]);
     }
 }

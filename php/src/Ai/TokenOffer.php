@@ -22,7 +22,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * What a user may grant a program of theirs: the resources that they reach among the open ones, and the scopes that their
- * policies leave them a use for.
+ * policies leave them a use for. Every server of the panel counts, unless the program asks for one.
  *
  * @internal
  */
@@ -35,6 +35,9 @@ final class TokenOffer
     // The latest records whose policy may let the user write or run what it doesn't let them create.
     private const int PROBED = 100;
 
+    /** @var list<Server> */
+    private readonly array $servers;
+
     /** @var array<string, \Halogen\Resource<Model>> By slug. */
     private array $resources = [];
 
@@ -44,8 +47,9 @@ final class TokenOffer
     /** @var array<string, Model&Tenant> By key. */
     private array $tenants = [];
 
-    public function __construct(private readonly PanelDefinition $panel, PanelResources $resources, private readonly ResourceAccess $access, private readonly ResourceActions $actions, private readonly CurrentTenant $tenant, private readonly Membership $membership)
+    public function __construct(private readonly PanelDefinition $panel, PanelResources $resources, private readonly ResourceAccess $access, private readonly ResourceActions $actions, private readonly CurrentTenant $tenant, private readonly Membership $membership, ?Server $server = null)
     {
+        $this->servers = $server === null ? $panel->programs->servers() : [$server];
         $user = Auth::user();
         if ($user === null) {
             return;
@@ -56,7 +60,7 @@ final class TokenOffer
             }
         }
         $undecided = [];
-        foreach ($resources->programs() as $resource) {
+        foreach ($resources->programs(...$this->servers) as $resource) {
             $opened = $this->opened($resource);
             if ($opened === [] || ! $access->allows($resource, 'viewAny')) {
                 continue;
@@ -146,7 +150,7 @@ final class TokenOffer
     }
 
     /**
-     * Those of the servers that the panel has.
+     * What it opens to each of the offer's servers.
      *
      * @param  \Halogen\Resource<Model>  $resource
      * @return list<ProgramAccess>
@@ -154,7 +158,7 @@ final class TokenOffer
     private function opened(Resource $resource): array
     {
         return array_values(array_filter(
-            array_map(fn (Server $server): ProgramAccess => $server->access($resource), $this->panel->programs->servers()),
+            array_map(fn (Server $server): ProgramAccess => $server->access($resource), $this->servers),
             fn (ProgramAccess $access): bool => $access->isOpen(),
         ));
     }

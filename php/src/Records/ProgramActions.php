@@ -8,8 +8,10 @@ use Closure;
 use Halogen\Action\ActionKind;
 use Halogen\Action\ActionResult;
 use Halogen\Action\BoundAction;
+use Halogen\Action\Input;
 use Halogen\Ai\Program;
 use Halogen\Ai\ProgramOperation;
+use Halogen\Ai\Server;
 use Halogen\Files\HoldsFiles;
 use Halogen\Form\Field;
 use Halogen\Form\FormTree;
@@ -82,12 +84,11 @@ final readonly class ProgramActions
      * @param  Closure(): Selection  $selection  Read once the token and the policy let the program run the action.
      * @param  Closure(): array<string, mixed>  $input
      * @param  Closure(string): (string|null)  $versionOf  The version of a record that the program ran it over, by the record's key. Null for any.
-     * @return ActionRunResult|string The ID of the run that the queue took.
      *
      * @throws StaleVersion
      * @throws ValidationException Under `selection` and `input`.
      */
-    public function run(Exposed $at, string $name, Closure $selection, Closure $input, Closure $versionOf): ActionRunResult|string
+    public function ready(Exposed $at, string $name, Closure $selection, Closure $input, Closure $versionOf): ReadyRun
     {
         $this->gate->open($at, ProgramOperation::Run);
         $action = $this->opened($at)[$name] ?? abort(404);
@@ -101,34 +102,46 @@ final readonly class ProgramActions
     }
 
     /**
-     * Runs an action that no resource has, and that the panel's `Api` opens.
+     * Runs an action that no resource has, and that the server opens.
      *
      * @param  Closure(): array<string, mixed>  $input
      */
-    public function ofPanel(Program $program, string $name, Closure $input): mixed
+    public function ofPanel(Program $program, Server $server, string $name, Closure $input): mixed
     {
-        [$page, $action] = $this->openedOfPanel()[$name] ?? abort(404);
+        $ran = $this->readyOfPanel($program, $server, $name, $input)->run();
+
+        return $ran instanceof ActionRunResult ? $ran->data : null;
+    }
+
+    /** @param Closure(): array<string, mixed> $input */
+    public function readyOfPanel(Program $program, Server $server, string $name, Closure $input): ReadyRun
+    {
+        [$page, $action] = $this->openedOfPanel($server)[$name] ?? abort(404);
         if (! $program->grant->covers(AiScope::Actions, null)) {
             throw new InsufficientScope(AiScope::Actions->value);
         }
         $this->access->authorize($page, 'viewAny');
         $this->access->authorizeAction($page, $action, null);
-        $this->throttle->attempt($page, $action);
         $this->refuseWhatPagesTake($page, $action);
         $input = $input();
 
-        return Invalid::under('input', fn (): mixed => $this->answer($action, $this->runner->onResource($page, $action, $this->input($page, $action, $input)))?->data);
+        return new ReadyRun($action, [], [], fn (): ModalInput => $this->input($page, $action, $input), function () use ($page, $action, $input): ActionRunResult {
+            $this->throttle->attempt($page, $action);
+            $data = Invalid::under('input', fn (): mixed => $this->answer($action, $this->runner->onResource($page, $action, $this->input($page, $action, $input)))?->data);
+
+            return new ActionRunResult($data, []);
+        });
     }
 
     /**
-     * The actions that the panel's `Api` opens, each with the page that has it, by name.
+     * The panel's actions that the server opens, each with the page that has it, by name.
      *
      * @return array<string, array{PageResource, BoundAction}>
      */
-    public function openedOfPanel(): array
+    public function openedOfPanel(Server $server): array
     {
         $opened = [];
-        foreach ($this->panel->programs->api->actions ?? [] as $class) {
+        foreach ($this->panel->programs->actionsOf($server) as $class) {
             foreach ($this->resources->withMenu() as $page) {
                 $action = $this->actions->opened($page, $class);
                 if ($action !== null) {
@@ -144,7 +157,7 @@ final readonly class ProgramActions
      * @param  array<string, mixed>  $input
      * @param  Closure(string): (string|null)  $versionOf
      */
-    private function once(Exposed $at, BoundAction $action, Selection $selected, array $input, Closure $versionOf): ActionRunResult|string
+    private function once(Exposed $at, BoundAction $action, Selection $selected, array $input, Closure $versionOf): ReadyRun
     {
         $isOnRecord = $action->kind === ActionKind::Record;
         if ($selected->matching !== null || count($selected->keys) !== ($isOnRecord ? 1 : 0)) {
@@ -164,19 +177,30 @@ final readonly class ProgramActions
                 throw new StaleVersion($at, $record);
             }
         }
-        $this->throttle->attempt($at->resource, $action, $record);
         $keys = $record === null ? [] : [ProgramRecords::key($record)];
-        if ($action->own()?->isQueued) {
-            return $this->queued($at, $action, $keys, $input, $version === null ? [] : [$keys[0] => $version]);
-        }
-        $result = Invalid::under('input', function () use ($at, $action, $record, $input, $version): ?ActionResult {
+        $versions = $version === null ? [] : [$keys[0] => $version];
+
+        return new ReadyRun($action, $keys, $versions, fn (): ModalInput => $this->input($at->resource, $action, $input), function () use ($at, $action, $record, $keys, $input, $version, $versions): ActionRunResult|string {
+            $this->throttle->attempt($at->resource, $action, $record);
+
+            return $action->own()?->isQueued ? $this->queued($at, $action, $keys, $input, $versions) : $this->now($at, $action, $record, $keys, $input, $version);
+        });
+    }
+
+    /**
+     * @param  list<string>  $keys
+     * @param  array<string, mixed>  $input
+     */
+    private function now(Exposed $at, BoundAction $action, ?Model $record, array $keys, array $input, ?string $version): ActionRunResult
+    {
+        $result = Invalid::under('input', function () use ($at, $action, $record, $keys, $input, $version): ?ActionResult {
             $values = $this->input($at->resource, $action, $input);
             try {
                 return $this->answer($action, $record === null
                     ? $this->runner->onResource($at->resource, $action, $values)
                     : $this->runner->onRecord($at->resource, $action, $record, $values, $version));
             } catch (ConflictHttpException $conflict) {
-                $found = $version === null ? null : $this->records->find($at, ProgramRecords::key($record));
+                $found = $version === null ? null : $this->records->find($at, $keys[0]);
                 throw $found !== null && (string) $this->records->version($at, $found) !== $version ? new StaleVersion($at, $found) : $conflict;
             }
         });
@@ -188,7 +212,7 @@ final readonly class ProgramActions
      * @param  array<string, mixed>  $input
      * @param  Closure(string): (string|null)  $versionOf
      */
-    private function onSelection(Exposed $at, BoundAction $action, Selection $selected, array $input, Closure $versionOf): ActionRunResult|string
+    private function onSelection(Exposed $at, BoundAction $action, Selection $selected, array $input, Closure $versionOf): ReadyRun
     {
         $this->refuseWhatPagesTake($at->resource, $action);
         $isQueued = $action->own()->isQueued ?? false;
@@ -208,12 +232,24 @@ final readonly class ProgramActions
             throw ValidationException::withMessages(['selection' => $keys === [] ? 'The selection holds no record.' : "The selection holds more than {$most} records."]);
         }
         $versions = $action->isVersioned() ? array_filter(array_combine($keys, array_map($versionOf, $keys)), is_string(...)) : [];
-        $this->throttle->attempt($at->resource, $action);
-        if ($isQueued) {
-            return $this->queued($at, $action, $keys, $input, $versions);
-        }
+        $values = fn (): Input => $this->form->input($at->resource, $action, $this->taken($at->resource, $action, $input));
+
+        return new ReadyRun($action, $keys, $versions, $values, function () use ($at, $action, $keys, $input, $versions, $values, $isQueued): ActionRunResult|string {
+            $this->throttle->attempt($at->resource, $action);
+
+            return $isQueued ? $this->queued($at, $action, $keys, $input, $versions) : $this->onEach($at, $action, $keys, $values, $versions);
+        });
+    }
+
+    /**
+     * @param  list<string>  $keys
+     * @param  Closure(): Input  $input
+     * @param  array<string>  $versions
+     */
+    private function onEach(Exposed $at, BoundAction $action, array $keys, Closure $input, array $versions): ActionRunResult
+    {
         $outcome = BulkOutcome::of($action);
-        $result = Invalid::under('input', fn (): BulkOutcome|ActionResult => $this->runner->onSelection($at->resource, $action, $keys, $this->form->input($at->resource, $action, $this->taken($at->resource, $action, $input)), $versions, outcome: $outcome));
+        $result = Invalid::under('input', fn (): BulkOutcome|ActionResult => $this->runner->onSelection($at->resource, $action, $keys, $input(), $versions, outcome: $outcome));
 
         return new ActionRunResult($result instanceof ActionResult ? $this->answer($action, $result)?->data : null, self::outcomes($outcome->toArray(), $keys, $this->gate->reads($at, null)));
     }

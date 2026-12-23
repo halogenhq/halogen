@@ -8,6 +8,7 @@ use Halogen\Accounts\AccountProblems;
 use Halogen\Accounts\AccountResource;
 use Halogen\Action\Input;
 use Halogen\Ai\ProgramProblems;
+use Halogen\Ai\Server;
 use Halogen\Http\AssetModules;
 use Halogen\Http\PageResource;
 use Halogen\Http\Pages\ReadRecordPage;
@@ -36,7 +37,7 @@ use LogicException;
 final class PanelResources
 {
     // The panel's own pages.
-    private const array RESERVED = ['access-tokens', 'ai-clients', 'api', 'broadcasting', 'confirm-password', 'database-notifications', 'forgot-password', 'lang', 'login', 'logout', 'oauth', 'password', 'queued-runs', 'register', 'reset-password', 'uploads', 'user-menu', 'verify-email'];
+    private const array RESERVED = ['access-tokens', 'ai-clients', 'api', 'broadcasting', 'confirm-password', 'database-notifications', 'forgot-password', 'lang', 'login', 'logout', 'mcp', 'oauth', 'password', 'queued-runs', 'register', 'reset-password', 'uploads', 'user-menu', 'verify-email'];
 
     /** @var array<class-string, \Halogen\Resource<Model>> */
     private readonly array $resources;
@@ -222,13 +223,13 @@ final class PanelResources
     }
 
     /**
-     * The resources that open something to programs.
+     * The resources that open something to the programs of one of the servers.
      *
      * @return array<class-string, \Halogen\Resource<Model>>
      */
-    public function programs(): array
+    public function programs(Server ...$servers): array
     {
-        return array_filter($this->all(), fn (Resource $resource): bool => $resource->resolveApi()->isOpen());
+        return array_filter($this->all(), fn (Resource $resource): bool => array_any($servers, fn (Server $server): bool => $server->access($resource)->isOpen()));
     }
 
     /** @return array<class-string, PageResource> The pages, and the user menu as the page of its actions. */

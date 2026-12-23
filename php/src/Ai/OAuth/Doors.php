@@ -20,8 +20,8 @@ final readonly class Doors
         $tenants = $this->panel->tenant === null ? [] : $this->membership->tenants($user);
         $doors = [];
         foreach ($this->panel->programs->servers() as $server) {
-            // The API of a panel with tenants answers under them alone.
-            if ($this->panel->tenant === null) {
+            // The API of a panel with tenants answers under them alone. A token for the MCP server's own URL works under each.
+            if ($this->panel->tenant === null || $server === Server::Mcp) {
                 $doors[] = new Door($this->panel->url($server->value), $server, null);
             }
             foreach ($tenants as $tenant) {

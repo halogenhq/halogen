@@ -69,8 +69,11 @@ final readonly class ProgramEntry
         if ($this->panel->tenant === null) {
             return;
         }
+        if ($tenant === null) {
+            throw new AuthorizationException('Call the server under one of your tenants, whose URL your profile shows.');
+        }
         // Another's tenant, one that the token leaves out and one that doesn't exist look the same.
-        $found = $tenant === null ? null : app(Membership::class)->find($program->user, $tenant);
+        $found = app(Membership::class)->find($program->user, $tenant);
         abort_unless($found !== null && $program->grant->worksIn($found), Response::HTTP_NOT_FOUND);
         $this->tenant->set($found);
     }

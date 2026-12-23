@@ -65,6 +65,7 @@ use Halogen\Http\Middleware\ServePanel;
 use Halogen\Http\Middleware\StartSession;
 use Halogen\Http\Middleware\UseLocale;
 use Halogen\Http\Pages\OfRecord;
+use Halogen\Mcp\McpRoutes;
 use Halogen\Page;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
@@ -103,7 +104,7 @@ final readonly class PanelRoutes
         SubstituteBindings::class,
     ];
 
-    public function __construct(private Router $router, private Container $container, private RelationManagers $managers, private ApiRoutes $api, private OAuthRoutes $oauth) {}
+    public function __construct(private Router $router, private Container $container, private RelationManagers $managers, private ApiRoutes $api, private OAuthRoutes $oauth, private McpRoutes $mcp) {}
 
     public function group(PanelDefinition $panel): void
     {
@@ -114,6 +115,9 @@ final readonly class PanelRoutes
     {
         if ($panel->programs->api !== null) {
             $this->api->register($panel);
+        }
+        if ($panel->programs->mcp !== null) {
+            $this->mcp->register($panel);
         }
         if ($panel->programs->oauth !== null) {
             $this->oauth->register($panel);

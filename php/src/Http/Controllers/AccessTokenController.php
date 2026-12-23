@@ -46,7 +46,7 @@ final readonly class AccessTokenController
         $confirmation->check($request);
         $created = $this->tokens->create($this->panel->id, $this->user(), trim($sent['name']), $grant, Date::now()->addDays($days));
 
-        return new JsonResponse(new CreatedAccessToken($created->plainText, $account->token($created->token, $this->user())), headers: ['Cache-Control' => 'no-store']);
+        return new JsonResponse(new CreatedAccessToken($created->plainText, $account->token($created->token, $this->user()), $account->mcpUrl()), headers: ['Cache-Control' => 'no-store']);
     }
 
     public function destroy(Request $request): RedirectResponse

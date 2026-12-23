@@ -19,6 +19,7 @@ use Halogen\Form\FormDefaults;
 use Halogen\I18n\Catalogs;
 use Halogen\I18n\Timezone;
 use Halogen\Icons\IconSet;
+use Halogen\Mcp\Mcp;
 use Halogen\Navigation\MenuItem;
 use Halogen\Navigation\Navigation;
 use Halogen\Navigation\NavigationBuilder;
@@ -131,6 +132,8 @@ final class Panel
     private bool $hasUi = true;
 
     private ?Api $api = null;
+
+    private ?Mcp $mcp = null;
 
     private ?OAuthServer $oauth = null;
 
@@ -917,6 +920,16 @@ final class Panel
     }
 
     /**
+     * Serves what the resources' `ai()` opens to AI clients, such as Claude and ChatGPT, over MCP. It runs on `laravel/mcp`.
+     */
+    public function mcp(Mcp $mcp): self
+    {
+        $this->mcp = $mcp;
+
+        return $this;
+    }
+
+    /**
      * Lets apps such as Claude connect with OAuth 2.1 instead of a token that the user copies. The user chooses on a page
      * of the panel what the app may do as them. Migrate its tables with the `halogen-ai-migrations` tag.
      */
@@ -938,7 +951,7 @@ final class Panel
     /** @internal */
     public function definition(): PanelDefinition
     {
-        $programs = new ProgramSettings($this->api, $this->hasTokens, $this->maxTokenLifetime, $this->oauth);
+        $programs = new ProgramSettings($this->api, $this->hasTokens, $this->maxTokenLifetime, $this->oauth, $this->mcp);
         $this->refuseUiOfPrograms($programs);
         $problems = [...$this->plugins->problems, ...$this->look->problems, ...$this->namespaceProblems()];
         if ($problems !== []) {
@@ -987,7 +1000,7 @@ final class Panel
             return;
         }
         if (! $programs->servesPrograms()) {
-            throw new LogicException("The [{$this->id}] panel is withoutUi() and serves no programs: add `api()` to it.");
+            throw new LogicException("The [{$this->id}] panel is withoutUi() and serves no programs: add `api()` or `mcp()` to it.");
         }
         $shown = array_keys(array_filter([
             'renderer()' => $this->renderer !== null,

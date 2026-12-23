@@ -11,15 +11,18 @@ use Halogen\Action\NoInput;
 use Halogen\Action\Page;
 use Halogen\Ai\ProgramOperation;
 use Halogen\Form\Field;
+use Halogen\Form\Form;
 use Halogen\Form\RecordsSelect;
 use Halogen\Http\ActionForm;
 use Halogen\Http\ActionRunner;
 use Halogen\Http\BulkOutcome;
+use Halogen\Http\FormAccess;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceActions;
 use Halogen\PanelResources;
 use Halogen\Relations\ManagedResource;
 use Halogen\Relations\ManagerAccess;
+use Halogen\Relations\RegisteredManager;
 use Halogen\Relations\RelationLinks;
 use Halogen\Relations\RelationManagers;
 use Halogen\Schema\RecordOutcome;
@@ -44,19 +47,42 @@ final readonly class ProgramRelations
         private ActionForm $form,
         private ActionRunner $runner,
         private RelationLinks $links,
+        private FormAccess $fields,
     ) {}
 
     /** @return list<string> The names of the relations that the resource opens. */
     public function opened(Exposed $at): array
     {
-        $names = [];
-        foreach ($this->registered->of($at->resource) as $manager) {
-            if (in_array($manager->manager::class, $at->access->relationManagers, true)) {
-                $names[] = $manager->name;
+        return array_map(fn (RegisteredManager $manager): string => $manager->name, $this->managers($at));
+    }
+
+    /** @return list<RegisteredManager> */
+    public function managers(Exposed $at): array
+    {
+        return array_values(array_filter($this->registered->of($at->resource), fn (RegisteredManager $manager): bool => in_array($manager->manager::class, $at->access->relationManagers, true)));
+    }
+
+    /**
+     * The actions that link related records to one, and unlink them, which a user of the manager's page has.
+     *
+     * @return array<string, BoundAction> By name.
+     */
+    public function actions(ManagedResource $managed): array
+    {
+        $links = [];
+        foreach ($this->placed($managed) as $action) {
+            if (self::links($action) || self::unlinks($action)) {
+                $links[$action->name] ??= $action;
             }
         }
 
-        return $names;
+        return $links;
+    }
+
+    /** What the relation's description needs, on no record. */
+    public function unbound(Exposed $at, RegisteredManager $manager): ManagedResource
+    {
+        return $this->registered->bind($at->resource, $manager, new ($at->resource->model()), 'update');
     }
 
     /**
@@ -67,7 +93,7 @@ final readonly class ProgramRelations
      */
     public function link(ManagedResource $managed, array $keys, array $input): void
     {
-        $link = $this->placed($managed, fn (BoundAction $action): bool => $action->definition instanceof LinkAction);
+        $link = $this->first($managed, self::links(...));
         $this->access->authorizeAction($managed, $link, null);
         Invalid::under('input', function () use ($managed, $link, $keys, $input): void {
             $names = array_map(fn (Field $field): string => $field->name(), $this->form->fields($managed, $link));
@@ -82,7 +108,7 @@ final readonly class ProgramRelations
      */
     public function unlink(ManagedResource $managed, array $keys): array
     {
-        $unlink = $this->placed($managed, fn (BoundAction $action): bool => $action->isBuiltin('detach') || $action->isBuiltin('dissociate'));
+        $unlink = $this->first($managed, self::unlinks(...));
         if (count($keys) > $managed->resolveTable()->maxSelectableRecords) {
             throw ValidationException::withMessages(['keys' => "Name at most {$managed->resolveTable()->maxSelectableRecords} records."]);
         }
@@ -104,11 +130,31 @@ final readonly class ProgramRelations
         return $managed;
     }
 
-    /** @param Closure(BoundAction): bool $isWanted */
-    private function placed(ManagedResource $managed, Closure $isWanted): BoundAction
+    /** @return list<Field> What the join table holds beside the keys, as the user sees it. */
+    public function rowFields(ManagedResource $managed, Form $row): array
     {
-        $offered = [...$this->actions->ofHeader($managed, Page::Index)->all(), ...$this->actions->ofToolbar($managed)->all(), ...$this->actions->ofRows($managed)->all()];
+        return $this->fields->seen($managed, $row->fields, null);
+    }
 
-        return array_find($offered, $isWanted) ?? throw new AuthorizationException;
+    public static function links(BoundAction $action): bool
+    {
+        return $action->definition instanceof LinkAction;
+    }
+
+    public static function unlinks(BoundAction $action): bool
+    {
+        return $action->isBuiltin('detach') || $action->isBuiltin('dissociate');
+    }
+
+    /** @param Closure(BoundAction): bool $isWanted */
+    private function first(ManagedResource $managed, Closure $isWanted): BoundAction
+    {
+        return array_find($this->placed($managed), $isWanted) ?? throw new AuthorizationException;
+    }
+
+    /** @return list<BoundAction> */
+    private function placed(ManagedResource $managed): array
+    {
+        return [...$this->actions->ofHeader($managed, Page::Index)->all(), ...$this->actions->ofToolbar($managed)->all(), ...$this->actions->ofRows($managed)->all()];
     }
 }

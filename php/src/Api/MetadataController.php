@@ -10,7 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * RFC 9728's metadata of the API as a protected resource. It answers any tenant's path alike, which says nothing of which
+ * RFC 9728's metadata of the API or the MCP server as a protected resource. It answers any tenant's path alike, which says nothing of which
  * exist.
  *
  * @internal
@@ -26,7 +26,7 @@ final readonly class MetadataController
             'authorization_servers' => $this->panel->programs->oauth === null ? [] : [$this->panel->url()],
             'scopes_supported' => array_column(AiScope::cases(), 'value'),
             'bearer_methods_supported' => ['header'],
-            'resource_name' => ($this->panel->brandName ?? config()->string('app.name')).' API',
+            'resource_name' => $this->panel->brand().($request->route('server') === 'mcp' ? '' : ' API'),
         ], headers: ['Cache-Control' => 'public, max-age=3600']);
     }
 }

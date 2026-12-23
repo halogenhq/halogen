@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Inertia\ServiceProvider;
+use Laravel\Mcp\Server\McpServiceProvider;
 use Symfony\Component\HttpFoundation\Response;
 
 use function Pest\Laravel\call;
@@ -38,12 +39,12 @@ abstract class WireTestCase extends PanelTestCase
     protected function defineEnvironment($app): void
     {
         parent::defineEnvironment($app);
-        config(['auth.providers.users.model' => Editor::class]);
+        config(['auth.providers.users.model' => Editor::class, 'queue.batching.database' => 'testing']);
     }
 
     protected function getPackageProviders($app): array
     {
-        return [ServiceProvider::class, HalogenServiceProvider::class, AppServiceProvider::class, WirePanelProvider::class, FeedPanelProvider::class];
+        return [ServiceProvider::class, HalogenServiceProvider::class, McpServiceProvider::class, AppServiceProvider::class, WirePanelProvider::class, FeedPanelProvider::class];
     }
 
     protected function defineDatabaseMigrations(): void

@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+use Halogen\Ai\AiAccess;
 use Halogen\Ai\ProgramProblems;
 use Halogen\Api\Api;
 use Halogen\Api\ApiAccess;
 use Halogen\Eloquent\Columns;
 use Halogen\Http\ResourceActions;
+use Halogen\Mcp\Mcp;
 use Halogen\Panel;
 use Halogen\PanelResources;
 use Halogen\Relations\RelationManagers;
@@ -27,6 +29,31 @@ function programProblems(Panel $panel): array
 
 it('asks for the tokens that an API reads', function () {
     expect(programProblems(Panel::make('one')->accessFor('open-admin')->withoutUi()->api(Api::make())))->toBe(['api() has nothing to sign in with: add `accessTokens()` or `oauth()` to the panel.']);
+});
+
+it('asks for the tokens that an MCP server reads', function () {
+    expect(programProblems(Panel::make('one')->accessFor('open-admin')->withoutUi()->mcp(Mcp::make())))->toBe(['mcp() has nothing to sign in with: add `accessTokens()` or `oauth()` to the panel.']);
+});
+
+it('reports what a resource opens and the MCP server can\'t serve', function () {
+    $articles = new class extends ArticleResource
+    {
+        public function slug(): string
+        {
+            return 'runs';
+        }
+
+        public function ai(Columns $article): AiAccess
+        {
+            return AiAccess::read()->relationManager(SeriesTags::class);
+        }
+    };
+    app()->instance($articles::class, $articles);
+    $problems = programProblems(Panel::make('one')->accessFor('open-admin')->withoutUi()->accessTokens()->mcp(Mcp::make()->action(PurgeCache::class))->resources([$articles::class]));
+
+    expect($problems)->toHaveCount(2)
+        ->and($problems[0])->toStartWith('mcp(): ')->toContain('PurgeCache is on no page of the panel')
+        ->and($problems[1])->toContain('::ai() opens ')->toContain('SeriesTags, which `relationManagers()` doesn\'t list.');
 });
 
 it('reports what a resource opens and the API can\'t serve', function () {

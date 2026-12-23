@@ -7,6 +7,7 @@ namespace Halogen\Api;
 use Composer\InstalledVersions;
 use Halogen\Action\ActionKind;
 use Halogen\Ai\ProgramOperation;
+use Halogen\Ai\Server;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Records\Exposed;
@@ -58,7 +59,7 @@ final readonly class OpenApi
         $paths = $tags = [];
         $schemas = self::contract();
         $hasActions = false;
-        foreach ($this->resources->programs() as $resource) {
+        foreach ($this->resources->programs(Server::Api) as $resource) {
             $at = new Exposed($resource, $resource->resolveApi());
             $slug = $resource->slug();
             $tags[] = ['name' => $slug, ...($at->access->description === null ? [] : ['description' => $at->access->description])];
@@ -67,7 +68,7 @@ final readonly class OpenApi
             $paths = [...$paths, ...$this->ofResource($at)];
             $hasActions = $hasActions || $at->access->opens(ProgramOperation::Run);
         }
-        foreach (array_keys($this->actions->openedOfPanel()) as $name) {
+        foreach (array_keys($this->actions->openedOfPanel(Server::Api)) as $name) {
             $paths["/actions/{$name}"]['post'] = [
                 'tags' => ['actions'],
                 'summary' => "Run `{$name}`",
@@ -89,7 +90,7 @@ final readonly class OpenApi
 
         return [
             'openapi' => '3.1.0',
-            'info' => ['title' => ($this->panel->brandName ?? config()->string('app.name')).' API', 'version' => InstalledVersions::getPrettyVersion('halogen/halogen') ?? 'dev'],
+            'info' => ['title' => "{$this->panel->brand()} API", 'version' => InstalledVersions::getPrettyVersion('halogen/halogen') ?? 'dev'],
             // The URL keeps the braces of its variable.
             'servers' => [$this->panel->tenant === null ? ['url' => $root] : [
                 'url' => str_replace(['%7B', '%7D'], ['{', '}'], $root),

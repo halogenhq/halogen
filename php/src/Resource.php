@@ -12,6 +12,7 @@ use Halogen\Action\Item;
 use Halogen\Action\Page;
 use Halogen\Action\ResourceAction;
 use Halogen\Action\ViewAction;
+use Halogen\Ai\AiAccess;
 use Halogen\Api\ApiAccess;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column;
@@ -491,6 +492,23 @@ abstract class Resource
         }
 
         return $this->parentResource === null ? $this->clusteredPath() : "{$this->parentResource->path()}/{$this->slug()}";
+    }
+
+    /**
+     * What the resource opens to AI clients, through the panel's MCP server, which is nothing unless it says so. A call runs
+     * as the user of its token, under the policy, the tenant and the form's rules.
+     *
+     * @param  Columns<TModel>  $columns
+     */
+    public function ai(Columns $columns): AiAccess
+    {
+        return AiAccess::none();
+    }
+
+    /** @internal */
+    final public function resolveAi(): AiAccess
+    {
+        return $this->ai(new Columns($this->model));
     }
 
     /**

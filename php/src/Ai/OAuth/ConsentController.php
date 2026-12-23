@@ -61,7 +61,7 @@ final readonly class ConsentController
         $door = array_find($doors, fn (Door $door): bool => $door->url === $pending->resource) ?? abort(404);
         $key = UserKey::of($user);
         $consent = $this->server->consent($key, $client, $door->server);
-        $offer = app(TokenOffer::class);
+        $offer = app(TokenOffer::class, ['server' => $door->server]);
         if ($consent !== null) {
             $within = $door->narrow($pending->grant->inTenants($consent->tenants));
             // No client gets more than the user's role is offered now.
@@ -101,7 +101,7 @@ final readonly class ConsentController
         $user = $this->user();
         // The user may have left the tenant since the page showed.
         $door = $this->doors->at($user, $pending->resource);
-        $grant = $door === null || ! $allows ? null : $this->chosen($pending->grant, app(TokenOffer::class), $answer['scopes'] ?? [], $answer['resources'] ?? [], $answer['tenants'] ?? []);
+        $grant = $door === null || ! $allows ? null : $this->chosen($pending->grant, app(TokenOffer::class, ['server' => $door->server]), $answer['scopes'] ?? [], $answer['resources'] ?? [], $answer['tenants'] ?? []);
         // An answer that leaves out the tenant whose URL the client asked for gives it nothing there.
         if ($door === null || $grant === null || $door->narrow($grant)->isEmpty()) {
             return $this->sendBack($request, $pending->redirectUri, $pending->state, ['error' => 'access_denied']);

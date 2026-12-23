@@ -206,15 +206,15 @@ final readonly class AuthorizationServer
             ->update(['revoked_at' => Date::now()]);
     }
 
-    /** The active token that works at the URL alone, or null. */
-    public function authenticate(#[SensitiveParameter] string $bearer, string $resource): ?Token
+    /** @param list<string> $resources The URLs that the token may be for. */
+    public function authenticate(#[SensitiveParameter] string $bearer, array $resources): ?Token
     {
         if (! Secret::isOne($bearer)) {
             return null;
         }
         $token = Token::query()->with('client')->where('token_hash', Secret::hash($bearer))->first();
 
-        return $token !== null && $token->client !== null && $token->panel === $this->panel->id && $token->resource === $resource && $token->revoked_at === null && $token->expires_at->isFuture()
+        return $token !== null && $token->client !== null && $token->panel === $this->panel->id && in_array($token->resource, $resources, true) && $token->revoked_at === null && $token->expires_at->isFuture()
             && ($this->settings()->registersClients || ! $token->client->is_registered) ? $token : null;
     }
 

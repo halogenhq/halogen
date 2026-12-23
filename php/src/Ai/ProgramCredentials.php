@@ -17,14 +17,14 @@ final readonly class ProgramCredentials
 {
     public function __construct(private PanelDefinition $panel, private AccessTokens $tokens, private AuthorizationServer $clients) {}
 
-    /** @param string $resource The URL of the server that the request called. */
-    public function program(#[SensitiveParameter] string $bearer, string $resource): ?Program
+    /** @param list<string> $resources The URLs that a token for the called server names. */
+    public function program(#[SensitiveParameter] string $bearer, array $resources): ?Program
     {
         $program = $this->tokens->authenticate($this->panel, $bearer);
         if ($program !== null || $this->panel->programs->oauth === null) {
             return $program;
         }
-        $token = $this->clients->authenticate($bearer, $resource);
+        $token = $this->clients->authenticate($bearer, $resources);
         $user = $token?->user()->find($this->panel);
 
         return $token?->client === null || $user === null ? null : new Program($user, $token->grant(), "client:{$token->oauth_client_id}", $token->client->name);

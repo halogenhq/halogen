@@ -42,6 +42,14 @@ final readonly class AccountAccess
         return $this->state($user, $this->panel->url(is_scalar($segment) ? rawurlencode((string) $segment) : ''), $offer);
     }
 
+    /** Where the user's AI clients find the panel, in the tenant that they are in. */
+    public function mcpUrl(): string|Absent
+    {
+        $segment = $this->tenant->get()?->getRouteKey();
+
+        return $this->panel->programs->mcp === null ? Absent::Property : $this->panel->url((is_scalar($segment) ? rawurlencode((string) $segment).'/' : '').'mcp');
+    }
+
     /** @param string $page The URL of the user's View page. */
     public function ofRecord(Authenticatable&Model $user, string $page): AiAccessState
     {
@@ -70,6 +78,7 @@ final readonly class AccountAccess
             isOwn: $offer !== null,
             tokens: $programs->hasTokens ? array_values($this->tokens->of($this->panel->id, $user)->get()->map(fn (AccessToken $token): AccessTokenItem => $this->token($token, $user))->all()) : [],
             clientsUrl: $programs->oauth === null ? Absent::Property : "{$at}/ai-clients",
+            mcpUrl: $offer === null ? Absent::Property : $this->mcpUrl(),
             newToken: $offer === null || ! $programs->hasTokens ? Absent::Property : $this->options($offer),
             tokensUrl: $programs->hasTokens ? "{$at}/access-tokens" : Absent::Property,
         );

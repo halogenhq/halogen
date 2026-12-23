@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Wire;
 
+use Halogen\Ai\AiAccess;
 use Halogen\Api\ApiAccess;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
@@ -41,5 +42,10 @@ final class FeedUserResource extends Resource
     public function api(Columns $user): ApiAccess
     {
         return ApiAccess::read();
+    }
+
+    public function ai(Columns $user): AiAccess
+    {
+        return AiAccess::read();
     }
 }

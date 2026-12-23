@@ -87,6 +87,11 @@ final readonly class PanelDefinition
         return $packages;
     }
 
+    public function brand(): string
+    {
+        return $this->brandName ?? config()->string('app.name');
+    }
+
     public function url(string $path = ''): string
     {
         return url(trim("{$this->path}/{$path}", '/'));

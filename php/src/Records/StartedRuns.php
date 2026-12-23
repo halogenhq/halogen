@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Records;
 
 use Halogen\Ai\Program;
+use Halogen\Ai\Server;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Runs\ProgramRuns;
@@ -24,7 +25,7 @@ final readonly class StartedRuns
     public function __construct(private PanelDefinition $panel, private PanelResources $resources, private CurrentTenant $tenant, private ProgramRuns $runs, private ProgramGate $gate) {}
 
     /** A run of another user, another tenant or a resource that the token doesn't cover is a 404. */
-    public function status(Program $program, string $id): RunStatus
+    public function status(Program $program, Server $server, string $id): RunStatus
     {
         $run = $this->runs->started($id) ?? abort(404);
         $tenant = $this->tenant->get()?->getRouteKey();
@@ -36,7 +37,7 @@ final readonly class StartedRuns
         if ($ended === null) {
             return new RunStatus($run['action'], $id, $this->runs->progress($id), RunState::Queued);
         }
-        $at = new Exposed($resource, $resource->resolveApi(), $program);
+        $at = new Exposed($resource, $server->access($resource), $program);
         // The run's titles are of the resource with all of its columns.
         $showsTitles = $at->access->withheld === [] && $this->gate->reads($at, null);
 

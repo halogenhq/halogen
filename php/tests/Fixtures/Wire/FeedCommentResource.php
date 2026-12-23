@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Wire;
 
+use Halogen\Ai\AiAccess;
 use Halogen\Api\ApiAccess;
 use Halogen\Eloquent\Columns;
 use Halogen\ResourceWithoutPages;
@@ -32,5 +33,10 @@ final class FeedCommentResource extends ResourceWithoutPages
     public function api(Columns $comment): ApiAccess
     {
         return ApiAccess::read()->create()->update()->delete();
+    }
+
+    public function ai(Columns $comment): AiAccess
+    {
+        return AiAccess::read()->create()->update()->delete();
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Api;
 
 use Halogen\Ai\ProgramEntry;
+use Halogen\Ai\Server;
 use Halogen\Records\ProgramActions;
 use Halogen\Records\Selection;
 use Halogen\Schema\AcceptedRun;
@@ -22,13 +23,13 @@ final readonly class ActionController
     {
         return $call->write(function () use ($request, $call, $action): JsonResponse {
             $body = ApiCall::body($request);
-            $ran = $this->actions->run($call->at, $action, function () use ($body): Selection {
+            $ran = $this->actions->ready($call->at, $action, function () use ($body): Selection {
                 return Selection::of($body['selection'] ?? null);
             }, function () use ($body): array {
                 ApiCall::refuseOthers($body, ['selection', 'input']);
 
                 return ApiCall::object($body, 'input');
-            }, EntityTag::versions($request));
+            }, EntityTag::versions($request))->run();
             if (! is_string($ran)) {
                 return new JsonResponse($ran, headers: ['Cache-Control' => 'no-store']);
             }
@@ -42,7 +43,7 @@ final readonly class ActionController
     {
         $body = ApiCall::body($request);
 
-        return new JsonResponse(new PanelActionResult($this->actions->ofPanel(ProgramEntry::of($request), $action, function () use ($body): array {
+        return new JsonResponse(new PanelActionResult($this->actions->ofPanel(ProgramEntry::of($request), Server::Api, $action, function () use ($body): array {
             ApiCall::refuseOthers($body, ['input']);
 
             return ApiCall::object($body, 'input');

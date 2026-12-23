@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 enum Server: string
 {
+    case Mcp = 'mcp';
     case Api = 'api';
 
     /**
@@ -23,7 +24,10 @@ enum Server: string
      */
     public function access(Resource $resource): ProgramAccess
     {
-        return $resource->resolveApi();
+        return match ($this) {
+            self::Mcp => $resource->resolveAi(),
+            self::Api => $resource->resolveApi(),
+        };
     }
 
     /** The catalog's key of its name, at the panel's URL or under a tenant. */

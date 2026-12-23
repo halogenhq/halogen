@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Wire;
 
+use Halogen\Ai\AiAccess;
 use Halogen\Api\ApiAccess;
 use Halogen\Eloquent\Columns;
 use Halogen\Tests\Fixtures\Newsroom\SeriesResource;
@@ -14,5 +15,10 @@ final class WiredSeriesResource extends SeriesResource
     public function api(Columns $series): ApiAccess
     {
         return ApiAccess::read()->relationManager(SeriesTags::class)->withoutFields([$series->beat]);
+    }
+
+    public function ai(Columns $series): AiAccess
+    {
+        return AiAccess::read()->relationManager(SeriesTags::class)->withoutFields([$series->beat]);
     }
 }

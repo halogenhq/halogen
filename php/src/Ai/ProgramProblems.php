@@ -14,6 +14,7 @@ use Halogen\Relations\RelationManagers;
 use Halogen\Resource;
 use Halogen\ResourceWithoutPages;
 use Illuminate\Database\Eloquent\Model;
+use Laravel\Mcp\Facades\Mcp;
 use Laravel\Sanctum\PersonalAccessToken;
 
 /**
@@ -35,22 +36,27 @@ final class ProgramProblems
         $settings = $panel->programs;
         $problems = array_keys(array_filter([
             'accessTokens() needs Laravel Sanctum: run `composer require laravel/sanctum`.' => $settings->hasTokens && ! class_exists(PersonalAccessToken::class),
-            'api() has nothing to sign in with: add `accessTokens()` or `oauth()` to the panel.' => $settings->api !== null && ! $settings->hasTokens && $settings->oauth === null,
-            'oauth() has no server to give tokens for: add `api()` to the panel.' => $settings->oauth !== null && ! $settings->servesPrograms(),
+            'mcp() needs Laravel MCP: run `composer require laravel/mcp`.' => $settings->mcp !== null && ! class_exists(Mcp::class),
+            ...array_fill_keys(array_map(fn (Server $server): string => "{$server->value}() has nothing to sign in with: add `accessTokens()` or `oauth()` to the panel.", $settings->servers()), ! $settings->keepAccess()),
+            'oauth() has no server to give tokens for: add `api()` or `mcp()` to the panel.' => $settings->oauth !== null && ! $settings->servesPrograms(),
         ]));
         if (! $settings->servesPrograms()) {
             return $problems;
         }
         $pages = array_filter($resources, fn (Resource $resource): bool => $resource instanceof PageResource && $resource->parentResource() === null);
-        foreach ($settings->api->actions ?? [] as $class) {
-            $places = array_filter($pages, fn (Resource $page): bool => $actions->opened($page, $class) !== null);
-            if (count($places) !== 1) {
-                $problems[] = "api(): {$class} is on ".($places === [] ? 'no page of the panel and not in its user menu.' : count($places).' pages of the panel, and a program can\'t say which.');
+        foreach ($settings->servers() as $server) {
+            foreach ($settings->actionsOf($server) as $class) {
+                $places = array_filter($pages, fn (Resource $page): bool => $actions->opened($page, $class) !== null);
+                if (count($places) !== 1) {
+                    $problems[] = "{$server->value}(): {$class} is on ".($places === [] ? 'no page of the panel and not in its user menu.' : count($places).' pages of the panel, and a program can\'t say which.');
+                }
             }
         }
         foreach ($resources as $resource) {
             if (! $resource instanceof PageResource && $resource->lens() === null) {
-                array_push($problems, ...self::ofResource($resource, $managers, $actions));
+                foreach ($settings->servers() as $server) {
+                    array_push($problems, ...self::ofResource($resource, $server, $managers, $actions));
+                }
             }
         }
 
@@ -61,15 +67,15 @@ final class ProgramProblems
      * @param  \Halogen\Resource<Model>  $resource
      * @return list<string>
      */
-    private static function ofResource(Resource $resource, RelationManagers $managers, ResourceActions $actions): array
+    private static function ofResource(Resource $resource, Server $server, RelationManagers $managers, ResourceActions $actions): array
     {
-        $access = $resource->resolveApi();
+        $access = $server->access($resource);
         if (! $access->isOpen()) {
             return [];
         }
-        $at = $resource::class.'::api()';
+        $at = $resource::class.($server === Server::Mcp ? '::ai()' : '::api()');
         $problems = array_map(fn (string $problem): string => "{$at} {$problem}", array_keys(array_filter([
-            'can\'t serve ['.$resource->slug().'], which the API has of its own: give the resource another `slug()`.' => in_array($resource->slug(), self::RESERVED, true),
+            'can\'t serve ['.$resource->slug().'], which the API has of its own: give the resource another `slug()`.' => $server === Server::Api && in_array($resource->slug(), self::RESERVED, true),
             'opens delete(), and neither the rows nor a page of a record has a DeleteAction.' => $access->opens(ProgramOperation::Delete) && $resource->hasPages() && ! $actions->has($resource, 'delete'),
             'opens create(), and the resource\'s `hasCreatePage()` says that nobody creates one.' => $access->opens(ProgramOperation::Create) && ! $resource->hasCreatePage(),
             'opens a write, and the resource has no `$input`.' => ($access->opens(ProgramOperation::Create) || $access->opens(ProgramOperation::Update)) && $resource instanceof ResourceWithoutPages && $resource->input() === null && $access->input === null,

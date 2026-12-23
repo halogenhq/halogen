@@ -85,7 +85,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
         $settings = $this->panel->notifications;
 
         $panel = new Panel(
-            brandName: $this->panel->brandName ?? config()->string('app.name'),
+            brandName: $this->panel->brand(),
             catalogUrl: self::catalogUrl($this->panel, $catalog),
             density: Density::Comfortable,
             formattingLocale: $catalog->locale,

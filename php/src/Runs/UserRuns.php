@@ -105,7 +105,7 @@ final readonly class UserRuns
     }
 
     /** Whether each job has run. Laravel marks a batch as finished only where none of them failed. */
-    private static function isOver(Batch $batch): bool
+    public static function isOver(Batch $batch): bool
     {
         return $batch->pendingJobs <= $batch->failedJobs;
     }
