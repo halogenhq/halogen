@@ -11,6 +11,7 @@ use Halogen\Schema\IconElement;
 use Halogen\Schema\IconOptions;
 use Halogen\Schema\Map;
 use Halogen\Schema\WireObject;
+use Halogen\Support\JsonFiles;
 
 /**
  * Lucide's drawings, from the copy of its `icon-nodes.json` that the package ships.
@@ -22,9 +23,6 @@ final class IconDrawings
     public const string FILE = __DIR__.'/../../resources/icon-nodes.json';
 
     private const int PER_PAGE = 120;
-
-    /** @var array<string, list<array{'circle'|'ellipse'|'line'|'path'|'polygon'|'polyline'|'rect', array<string, string>}>>|null */
-    private static ?array $drawings = null;
 
     /** @return Map<list<IconElement>>|null Null where the value names no icon. */
     public static function of(mixed $value): ?Map
@@ -107,12 +105,7 @@ final class IconDrawings
     /** @return array<string, list<array{'circle'|'ellipse'|'line'|'path'|'polygon'|'polyline'|'rect', array<string, string>}>> */
     private static function drawings(): array
     {
-        if (self::$drawings === null) {
-            /** @var array<string, list<array{'circle'|'ellipse'|'line'|'path'|'polygon'|'polyline'|'rect', array<string, string>}>> $drawings */
-            $drawings = is_file(self::FILE) ? json_decode((string) file_get_contents(self::FILE), true, flags: JSON_THROW_ON_ERROR) : [];
-            self::$drawings = $drawings;
-        }
-
-        return self::$drawings;
+        /** @var array<string, list<array{'circle'|'ellipse'|'line'|'path'|'polygon'|'polyline'|'rect', array<string, string>}>> */
+        return is_file(self::FILE) ? app(JsonFiles::class)->read(self::FILE) : [];
     }
 }

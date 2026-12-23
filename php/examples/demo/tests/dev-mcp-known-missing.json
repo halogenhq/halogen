@@ -18,7 +18,10 @@
         },
         {
             "case": "The doctor finds nothing wrong",
-            "phase": "T78.27"
+            "phase": "T78.43",
+            "replace": {
+                "/answer/panels/$contains/0/untranslated": [{ "locale": "vi", "words": "$any" }]
+            }
         }
     ]
 }

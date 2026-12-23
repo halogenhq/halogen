@@ -70,12 +70,11 @@ function newsroomEditor(string $role = 'editor', array $publications = ['daily']
     return $editor;
 }
 
-it('lists the tools as every language does, but the doctor', function () {
+it('lists the tools as every language does', function () {
     /** @var object{instructions: string, tools: list<object{name: string}>} $definition */
     $definition = json_decode((string) file_get_contents(__DIR__.'/../../../conformance/dev-mcp/server.json'), flags: JSON_THROW_ON_ERROR);
-    $tools = array_values(array_filter($definition->tools, fn (object $tool): bool => $tool->name !== 'doctor'));
 
-    expect(json_encode(devServerAnswer('result.tools', 'tools/list')))->toBe(json_encode($tools))
+    expect(json_encode(devServerAnswer('result.tools', 'tools/list')))->toBe(json_encode($definition->tools))
         ->and(devServerAnswer('result.instructions', 'initialize'))->toBe($definition->instructions)
         ->and(devServerAnswer('result.serverInfo.name', 'initialize'))->toBe('halogen')
         ->and(json_encode(devServerAnswer('result.capabilities', 'initialize')))->toBe('{"tools":{"listChanged":false}}');

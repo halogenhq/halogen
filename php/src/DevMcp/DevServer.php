@@ -6,6 +6,7 @@ namespace Halogen\DevMcp;
 
 use Composer\InstalledVersions;
 use Halogen\DevMcp\Tools\DescribeResource;
+use Halogen\DevMcp\Tools\Doctor;
 use Halogen\DevMcp\Tools\ListResources;
 use Halogen\DevMcp\Tools\PageSchema;
 use Halogen\DevMcp\Tools\ReadDoc;
@@ -37,7 +38,7 @@ final class DevServer extends Server
         $this->version = InstalledVersions::getPrettyVersion('halogen/halogen') ?? 'dev';
         // The host may register the server itself.
         [$this->instructions, $this->tools] = self::isOpen()
-            ? [$definition->instructions, [SearchDocs::class, ReadDoc::class, ListResources::class, DescribeResource::class, PageSchema::class]]
+            ? [$definition->instructions, [SearchDocs::class, ReadDoc::class, ListResources::class, DescribeResource::class, PageSchema::class, Doctor::class]]
             : [$definition->closed, []];
     }
 }

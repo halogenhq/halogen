@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Halogen\Testing;
 
+use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Http\Request;
 use InvalidArgumentException;
 use Opis\JsonSchema\CompliantValidator;
 use Opis\JsonSchema\Errors\ErrorFormatter;
@@ -14,6 +16,7 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
 use stdClass;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * The cases of `conformance/http`, which every implementation of Halogen answers the same.
@@ -106,10 +109,11 @@ final readonly class HttpCases
      * Sends the case's requests in turn, and fails at the first answer that differs.
      *
      * @param  callable(string): Authenticatable  $persona  The user who first took a role.
+     * @param  (Closure(Request, (Closure(): void)|null): Response)|null  $serve  What answers a request in place of the kernel, such as a worker of Octane's. The closure it gets logs the persona in.
      */
-    public function run(string $name, Application $app, callable $persona, ?string $guard = null): void
+    public function run(string $name, Application $app, callable $persona, ?string $guard = null, ?Closure $serve = null): void
     {
-        $problem = (new HttpCase($name, $this->get($name), $app, $persona(...), $guard))->problem();
+        $problem = (new HttpCase($name, $this->get($name), $app, $persona(...), $guard, $serve))->problem();
         $phase = $this->missing[$name] ?? null;
         if ($phase !== null) {
             Assert::assertNotNull($problem, "{$name} passes: take it off the known missing cases, which list it for {$phase}.");

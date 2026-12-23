@@ -1,6 +1,7 @@
 .env
 /.phpunit.cache/
 /database/*.sqlite*
+/public/frankenphp-worker.php
 /public/storage
 /public/vendor
 /vendor/

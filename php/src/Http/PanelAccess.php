@@ -6,7 +6,6 @@ namespace Halogen\Http;
 
 use Halogen\PanelDefinition;
 use Illuminate\Auth\Access\Response;
-use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Auth\Authenticatable;
 
 /**
@@ -16,11 +15,11 @@ use Illuminate\Contracts\Auth\Authenticatable;
  */
 final readonly class PanelAccess
 {
-    public function __construct(private PanelDefinition $panel, private Gate $gate) {}
+    public function __construct(private PanelDefinition $panel, private Answers $answers) {}
 
     public function inspect(Authenticatable $user): Response
     {
-        return $this->gate->forUser($user)->inspect($this->panel->access);
+        return $this->answers->inspect($this->panel->access, user: $user);
     }
 
     public function admits(?Authenticatable $user): bool

@@ -59,4 +59,9 @@ final class ArchiveResource extends Resource
             ->poll(0)
             ->cursorPaginate();
     }
+
+    public function autosave(): int
+    {
+        return 0;
+    }
 }

@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('orders', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('customer_id')->constrained();
+            $table->foreignId('customer_id')->index()->constrained();
             $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
             $table->string('number', 20)->unique();
             $table->string('status')->default('pending');
@@ -20,12 +20,15 @@ return new class extends Migration
             $table->boolean('gift_wrap')->default(false);
             $table->time('deliver_after')->nullable();
             $table->text('notes')->nullable();
-            $table->timestamp('placed_at')->index();
+            $table->timestamp('placed_at');
             $table->timestamp('shipped_at')->nullable();
             $table->bigInteger('lock_version')->default(0);
             $table->timestamps();
 
+            // #region test-and-deploy/performance/large-tables-1
+            $table->index('placed_at');
             $table->index(['status', 'placed_at']);
+            // #endregion test-and-deploy/performance/large-tables-1
         });
     }
 };

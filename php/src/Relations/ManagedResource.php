@@ -92,6 +92,11 @@ final class ManagedResource extends Resource
         return $form->with(Group::over(RelatedRecord::ofJoinRow($this, $join->getPivotClass(), $row))->hiddenOn(Operation::Create)->columnsOf($row));
     }
 
+    public function hasStickyFormActions(): bool
+    {
+        return false;
+    }
+
     public function table(Columns $columns): Table
     {
         $table = $this->host->table($columns);

@@ -2,13 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Halogen\DevMcp;
+namespace Halogen\Http;
 
 use Halogen\Form\Field;
 use Halogen\Form\ListField;
 use Halogen\Form\RelatedRecord;
 use Halogen\Form\Repeater;
-use Halogen\Http\RelatedItems;
 use Halogen\Resource;
 use Halogen\Support\AbilityName;
 use Illuminate\Contracts\Auth\Access\Gate;
@@ -22,19 +21,24 @@ use Illuminate\Support\Str;
  */
 final readonly class PolicyMethods
 {
-    private const array ABILITIES = ['viewAny', 'view', 'create', 'update', 'delete'];
-
-    public function __construct(private Gate $gate, private RelatedItems $items) {}
+    public function __construct(private Gate $gate) {}
 
     /**
-     * @param  \Halogen\Resource<*>  $resource
+     * @param  \Halogen\Resource<Model>  $resource
      * @return list<array{ability: string, method: string}>
      */
     public function ofResource(Resource $resource): array
     {
         $methods = [];
-        foreach (self::ABILITIES as $ability) {
-            $method = $this->method($resource->model(), $ability) ?? ($ability === 'view' ? $this->method($resource->model(), 'update') : null);
+        // Each with the one that decides for a policy without it.
+        $asked = [
+            'viewAny' => null, 'create' => null, 'view' => 'update', 'update' => null, 'delete' => null,
+            ...($resource->hasTrash() ? ['restore' => null, 'forceDelete' => null] : []),
+            ...($resource->resolveExporter() === null ? [] : ['export' => 'viewAny']),
+            ...($resource->resolveImporter() === null ? [] : ['import' => 'create']),
+        ];
+        foreach ($asked as $ability => $instead) {
+            $method = $this->method($resource->model(), $ability) ?? ($instead === null ? null : $this->method($resource->model(), $instead));
             if ($method !== null) {
                 $methods[] = ['ability' => Str::snake($ability), 'method' => $method];
             }
@@ -47,10 +51,10 @@ final readonly class PolicyMethods
      * @param  \Halogen\Resource<Model>  $resource
      * @return list<array{component: string, name: string, decides: string, method: string}>
      */
-    public function ofComponents(Resource $resource): array
+    public function ofComponents(Resource $resource, RelatedItems $items): array
     {
         $model = $resource->model();
-        $methods = $this->ofFields($resource->resolveForm()->fields, $model);
+        $methods = $this->ofFields($resource->resolveForm()->fields, $model, $items);
         foreach ($resource->resolveTable()->columns as $column) {
             $methods[] = $this->item('column', $column->name(), 'visible', $model, array_filter([$column->ability]));
         }
@@ -68,7 +72,7 @@ final readonly class PolicyMethods
      * @param  class-string<Model>  $model  Whose policy decides.
      * @return list<list<array{component: string, name: string, decides: string, method: string}>>
      */
-    private function ofFields(array $fields, string $model, string $under = ''): array
+    private function ofFields(array $fields, string $model, RelatedItems $items, string $under = ''): array
     {
         $methods = [];
         foreach ($fields as $field) {
@@ -81,11 +85,11 @@ final readonly class PolicyMethods
             // The related records have a policy of their own, and the row of a join table has none.
             $holder = match (true) {
                 $field instanceof RelatedRecord && $field->manager === null,
-                $field instanceof Repeater && ! $field->isJson() && ! $field->isJoinTable => $this->items->resourceOf($field)->model(),
+                $field instanceof Repeater && ! $field->isJson() && ! $field->isJoinTable => $items->resourceOf($field)->model(),
                 default => $model,
             };
             foreach ($field->itemForms() as $form) {
-                $methods = [...$methods, ...$this->ofFields($form->form->fields, $holder, $form->schemaPath($name))];
+                $methods = [...$methods, ...$this->ofFields($form->form->fields, $holder, $items, $form->schemaPath($name))];
             }
         }
 

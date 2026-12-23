@@ -31,6 +31,7 @@ use Halogen\Tests\NewsroomTestCase;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 use function Pest\Laravel\actingAs;
@@ -408,6 +409,17 @@ it("asks another model's records of the tenant alone", function () {
     };
 
     expect([$refuses('uniqueIn', 'Ours'), $refuses('uniqueIn', 'Theirs'), $refuses('existsIn', 'Ours'), $refuses('existsIn', 'Theirs')])->toBe([true, false, false, true]);
+});
+
+it("asks an ability of the panel's access again once the tenant is known", function () {
+    [$forge, $anvil] = [publication('forge'), publication('anvil')];
+    Gate::define('open-admin', fn (): bool => app(CurrentTenant::class)->get()?->getAttribute('slug') !== 'anvil');
+    actingAs(editor($forge, $anvil));
+    $urls = fn (string $slug): mixed => data_get(get("/press/{$slug}/issues")->assertOk()->inertiaProps('panel.navigation'), '*.items.*.url');
+
+    expect($urls('forge'))->toBe(['/desk', '/press/forge/issues', '/press/forge/press'])
+        ->and($urls('anvil'))->toBeNull();
+    get('/press/anvil/press/masthead')->assertForbidden();
 });
 
 it("opens a page and shows a sidebar in the URL's tenant", function () {

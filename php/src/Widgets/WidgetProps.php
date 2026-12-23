@@ -9,6 +9,7 @@ use Halogen\Action\Input;
 use Halogen\Action\InputClass;
 use Halogen\Action\Page;
 use Halogen\Broadcasting\LivePages;
+use Halogen\Http\Answers;
 use Halogen\I18n\Timezone;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
@@ -17,7 +18,6 @@ use Halogen\Schema\Absent;
 use Halogen\Schema\Widget as Schema;
 use Halogen\Support\StoredName;
 use Halogen\Tenancy\CurrentTenant;
-use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -38,7 +38,7 @@ final readonly class WidgetProps
 
     public function __construct(
         private Application $app,
-        private Gate $gate,
+        private Answers $answers,
         private PanelDefinition $panel,
         private PanelResources $resources,
         private CurrentTenant $tenant,
@@ -110,7 +110,7 @@ final readonly class WidgetProps
      */
     private function isVisible(Placement $placed, Widget $widget, Context $context, ?string $model): bool
     {
-        if ($placed->ability !== null && ! $this->gate->allows($placed->ability, $placed->abilityModel ?? $context->subject ?? $model ?? [])) {
+        if ($placed->ability !== null && ! $this->answers->inspect($placed->ability, $placed->abilityModel ?? $context->subject ?? $model ?? [])->allowed()) {
             return false;
         }
 
@@ -120,7 +120,7 @@ final readonly class WidgetProps
 
         $resource = $this->resources->all()[$widget->resource()] ?? null;
 
-        return $resource !== null && $this->gate->allows('viewAny', $resource->model());
+        return $resource !== null && $this->answers->inspect('viewAny', $resource->model())->allowed();
     }
 
     /**

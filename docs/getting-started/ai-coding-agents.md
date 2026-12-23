@@ -159,20 +159,13 @@ You ask in your own words, and the agent chooses the tool. For example, you may 
 | `list-resources` | Lists your panels with their plugins and resources. |
 | `describe-resource` | Describes the form, table, actions and policy of one resource. |
 | `page-schema` | Describes the list, Create, Edit or View page for one user, whom the agent names by their key. |
-
-:::rust
-A sixth tool, `doctor`, runs the [health checks](../production/health-checks.md) on your panels.
-:::
-
-:::go
-A sixth tool, `doctor`, runs the [health checks](../production/health-checks.md) on your panels.
-:::
+| `doctor` | Runs the [health checks](../production/health-checks.md) on your panels. |
 
 :::php
 The tools name a policy's method in snake case. For example, `ProductPolicy::view_any` is your policy's `viewAny` method.
 :::
 
-After the agent changes your code, the server has to start again before it sees the change. Ask the agent to run :rust[`doctor` and your [tests](../testing/index.md)]:go[`doctor` and your [tests](../testing/index.md)]:php[your [tests](../testing/index.md)] before it finishes.
+After the agent changes your code, the server has to start again before it sees the change. Ask the agent to run `doctor` and your [tests](../testing/index.md) before it finishes.
 
 ## What the server shares
 
@@ -182,7 +175,7 @@ The server describes your panel, and never sends a record. The docs are part of 
 
 Times, defaults that depend on the user, and values whose name ends in a word such as `password` or `token` are masked. Your labels and help texts are sent as they are, so keep secrets out of them.
 
-No tool changes your application. :rust[To check your storage, `doctor` writes an empty file to the panel's disk and deletes it.]:go[To check your storage, `doctor` writes an empty file to the panel's disk and deletes it.]
+No tool changes your application. To check your storage, `doctor` writes an empty file to the panel's disk and deletes it.
 
 ## Fixing a problem
 

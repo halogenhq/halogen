@@ -576,6 +576,18 @@ abstract class Resource
         return null;
     }
 
+    /** How many seconds after the user's last change the edit page saves its form by itself, or null for a click on Save alone. */
+    public function autosave(): ?int
+    {
+        return null;
+    }
+
+    /** Whether the buttons of the create and edit pages stay in view at the bottom of the window. */
+    public function hasStickyFormActions(): bool
+    {
+        return true;
+    }
+
     /** Whether the View and edit pages lead to the previous and the next record of the list that they were opened from. */
     public function hasRecordNavigation(): bool
     {

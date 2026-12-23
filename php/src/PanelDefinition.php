@@ -83,6 +83,7 @@ final readonly class PanelDefinition
         public PanelPlugins $plugins,
         public Look $look,
         public bool $isBroadcasting,
+        public bool $hasReadinessRoute,
         public RedirectPage $createPageRedirect,
         public RedirectPage $editPageRedirect,
         public ?int $collaborationDrafts,

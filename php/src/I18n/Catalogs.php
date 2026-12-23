@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Halogen\I18n;
 
+use Closure;
 use Halogen\Http\Catalog;
 use Halogen\PanelDefinition;
-use Illuminate\Container\Attributes\Singleton;
+use Halogen\Support\JsonFiles;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Translation\Loader;
 use LogicException;
@@ -17,7 +19,7 @@ use LogicException;
  *
  * @internal
  */
-#[Singleton]
+#[Scoped]
 final class Catalogs
 {
     // What a panel calls its columns and its events, which Halogen can't know.
@@ -26,7 +28,30 @@ final class Catalogs
     /** @var array<string, Catalog> */
     private array $catalogs = [];
 
+    /** @var array<string, array<string, string>> */
+    private array $lines = [];
+
+    /** @var (Closure(string): void)|null */
+    private ?Closure $onMissing = null;
+
     public function __construct(private readonly Application $app) {}
+
+    /** The text as the application's file of the request's language has it, or else as it is. */
+    public function text(string $english): string
+    {
+        $line = $this->lines($this->app->getLocale())[$english] ?? null;
+        if ($line === null && $this->onMissing !== null) {
+            ($this->onMissing)($english);
+        }
+
+        return $line ?? $english;
+    }
+
+    /** @param (Closure(string): void)|null $record */
+    public function onMissing(?Closure $record): void
+    {
+        $this->onMissing = $record;
+    }
 
     public function current(): Catalog
     {
@@ -48,7 +73,6 @@ final class Catalogs
         }
         $id = "{$panel?->id} {$tag}";
         $catalog = $this->catalogs[$id] ?? $this->read($panel, $tag);
-        // A visitor may ask for any tag, and a long-lived worker keeps what is here.
         if ($catalog !== null) {
             $this->catalogs[$id] = $catalog;
         }
@@ -83,6 +107,12 @@ final class Catalogs
         return $problems;
     }
 
+    /** @return list<string> Those of the languages that Halogen speaks. */
+    public static function files(): array
+    {
+        return glob(self::path('*')) ?: [];
+    }
+
     public static function tag(string $locale): string
     {
         return str_replace('_', '-', $locale);
@@ -114,11 +144,12 @@ final class Catalogs
         if ($shipped === null && $translated === [] && $own === []) {
             return null;
         }
+        $spoken = $own + $translated;
         // A language that has no `one` never falls back to English's.
-        $english = array_filter($english, fn (string $key): bool => ! self::isForm($key, $own + $translated), ARRAY_FILTER_USE_KEY);
+        $english = array_filter($english, fn (string $key): bool => ! self::isForm($key, $spoken), ARRAY_FILTER_USE_KEY);
         $renamed = array_filter($this->own($panel, 'en'), fn (string $key): bool => preg_match(self::OPEN, $key) !== 1, ARRAY_FILTER_USE_KEY);
 
-        return new Catalog($tag, fn (): string => json_encode($own + $translated + $renamed + $english, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        return new Catalog($tag, fn (): string => json_encode($spoken + $renamed + $english, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     }
 
     /** @return array<string, string> */
@@ -130,13 +161,17 @@ final class Catalogs
     }
 
     /** @return array<string, string> What the application's `lang/{locale}.json` calls each English text. */
-    private function lines(string $locale): array
+    public function lines(string $locale): array
     {
-        /** @var Loader $loader */
-        $loader = $this->app->make('translation.loader');
+        if (! isset($this->lines[$locale])) {
+            /** @var Loader $loader */
+            $loader = $this->app->make('translation.loader');
+            /** @var array<string, string> $lines */
+            $lines = array_filter($loader->load($locale, '*', '*'), fn (mixed $line): bool => is_string($line) && $line !== '');
+            $this->lines[$locale] = $lines;
+        }
 
-        /** @var array<string, string> */
-        return array_filter($loader->load($locale, '*', '*'), fn (mixed $line): bool => is_string($line) && $line !== '');
+        return $this->lines[$locale];
     }
 
     /**
@@ -157,9 +192,7 @@ final class Catalogs
     /** @return array<string, string> */
     private static function decode(string $path): array
     {
-        $json = is_file($path) ? file_get_contents($path) : throw new LogicException("The translations [{$path}] don't exist.");
-
         /** @var array<string, string> */
-        return json_decode((string) $json, true, flags: JSON_THROW_ON_ERROR);
+        return is_file($path) ? app(JsonFiles::class)->read($path) : throw new LogicException("The translations [{$path}] don't exist.");
     }
 }
