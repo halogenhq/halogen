@@ -29,6 +29,7 @@ use Halogen\Http\StaleRecord;
 use Halogen\Http\SubNavigation;
 use Halogen\Icons\IconDrawings;
 use Halogen\PanelResources;
+use Halogen\Relations\ManagerTables;
 use Halogen\Resource;
 use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
@@ -72,6 +73,7 @@ final readonly class ResourceController
         private SavedRecord $saved,
         private FormChoices $choices,
         private SubNavigation $subNavigation,
+        private ManagerTables $managers,
         #[RouteParameter('resource')] string $resource,
     ) {
         $this->resource = $resources->get($resource);
@@ -133,13 +135,13 @@ final readonly class ResourceController
         return redirect($request->query->getBoolean('_another') ? $this->url('create') : $this->saved->url($this->resource, $record));
     }
 
-    public function show(string $record): InertiaResponse
+    public function show(Request $request, string $record): InertiaResponse
     {
         $found = $this->find($record);
         $this->access->authorize($this->resource, 'view', $found);
 
         return Inertia::render(PageComponent::ResourcesView->value, [
-            ...$this->recordProps($found, Page::View),
+            ...$this->recordProps($request, $found, Page::View),
             'canView' => true,
         ]);
     }
@@ -159,13 +161,13 @@ final readonly class ResourceController
         ))->header('Cache-Control', 'no-store');
     }
 
-    public function edit(string $record): InertiaResponse
+    public function edit(Request $request, string $record): InertiaResponse
     {
         $found = $this->find($record);
         $this->access->authorize($this->resource, 'update', $found);
 
         return Inertia::render(PageComponent::ResourcesEdit->value, [
-            ...$this->recordProps($found, Page::Edit),
+            ...$this->recordProps($request, $found, Page::Edit),
             'canView' => $this->access->allows($this->resource, 'view', $found),
             'formActions' => $this->formActions($found),
         ]);
@@ -257,19 +259,24 @@ final readonly class ResourceController
     }
 
     /** @return array<string, mixed> */
-    private function recordProps(Model $record, Page $page): array
+    private function recordProps(Request $request, Model $record, Page $page): array
     {
         $fields = $this->form->fields($this->resource, $record);
+        $header = $this->headerProps($page, $record);
+        $tabs = $this->subNavigation->of($this->resource, $record, $page);
+        $managers = $this->managers->props($request, $this->resource, $record, $page);
+        $icons = IconDrawings::in($header['headerActions'], $header['actionStates'], $tabs, $managers['relationManagers']);
 
         return [
             'resource' => $this->resource($record, $this->tables->of($this->resource)),
             'record' => fn () => $this->values->form($this->resource, $record, $fields),
             'optionLabels' => fn (): Map => $this->form->optionLabels($fields, $record),
-            ...$this->headerProps($page, $record),
-            'subNavigation' => $this->subNavigation->of($this->resource, $record, $page),
+            ...$header,
+            ...($icons === null ? [] : ['iconNodes' => $icons]),
+            'subNavigation' => $tabs,
             'headerWidgets' => [],
             'footerWidgets' => [],
-            'relationManagers' => [],
+            ...$managers,
             'downloadUrls' => new Map,
             'entryUrls' => new Map,
             'fileUrls' => new Map,

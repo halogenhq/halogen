@@ -35,7 +35,6 @@
         { "language": "php", "file": "record-navigation", "phase": "P78" },
         { "language": "php", "file": "record-peek", "phase": "P78" },
         { "language": "php", "file": "related-records", "phase": "P78" },
-        { "language": "php", "file": "relation-manager-actions", "phase": "P78" },
         { "language": "php", "file": "reordering", "phase": "P78" },
         { "language": "php", "file": "repeatable-entry", "phase": "P78" },
         { "language": "php", "file": "repeated-setters", "phase": "P78" },

@@ -31,6 +31,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  */
 abstract class Resource
 {
+    /** @use HasWriteHooks<TModel> */
+    use HasWriteHooks;
+
     /** @var class-string<TModel> */
     protected string $model;
 
@@ -135,6 +138,22 @@ abstract class Resource
     }
 
     /**
+     * The related records that a record's View and edit pages show, each manager or group of them in a tab.
+     *
+     * @return list<class-string<RelationManager<*, *>>|RelationGroup>
+     */
+    public function relationManagers(): array
+    {
+        return [];
+    }
+
+    /** Whether the form is the first of the relation managers' tabs, rather than over them. */
+    public function hasCombinedRelationManagers(): bool
+    {
+        return false;
+    }
+
+    /**
      * Edit, unless the record's tabs lead to its edit page.
      *
      * @param  Columns<TModel>  $columns
@@ -167,67 +186,21 @@ abstract class Resource
         return $query;
     }
 
-    /**
-     * Changes the values that the edit page's form starts with.
-     *
-     * @param  TModel  $record
-     * @param  array<string, mixed>  $attributes
-     * @return array<string, mixed>
-     */
-    public function mutateBeforeFill(Model $record, array $attributes): array
-    {
-        return $attributes;
-    }
-
-    /**
-     * Changes the validated values before they fill a new record.
-     *
-     * @param  array<string, mixed>  $attributes
-     * @return array<string, mixed>
-     */
-    public function mutateBeforeCreate(array $attributes): array
-    {
-        return $attributes;
-    }
-
-    /**
-     * Changes the validated values before they fill the record.
-     *
-     * @param  TModel  $record
-     * @param  array<string, mixed>  $attributes
-     * @return array<string, mixed>
-     */
-    public function mutateBeforeSave(Model $record, array $attributes): array
-    {
-        return $attributes;
-    }
-
-    /**
-     * Each hook runs in the write's transaction, which an exception rolls back.
-     *
-     * @param  TModel  $record
-     */
-    public function beforeCreate(Model $record): void {}
-
-    /** @param TModel $record */
-    public function afterCreate(Model $record): void {}
-
-    /** @param TModel $record The record with its changes, which it hasn't saved yet. */
-    public function beforeSave(Model $record): void {}
-
-    /** @param TModel $record */
-    public function afterSave(Model $record): void {}
-
-    /** @param TModel $record */
-    public function beforeDelete(Model $record): void {}
-
-    /** @param TModel $record */
-    public function afterDelete(Model $record): void {}
-
     /** @return class-string<TModel> */
     final public function model(): string
     {
         return $this->model;
+    }
+
+    /**
+     * The page of a manager that `recordSubNavigation()` lists.
+     *
+     * @param  TModel  $record
+     * @param  class-string<RelationManager<*, *>>  $manager
+     */
+    final public static function relationUrl(Model $record, string $manager): string
+    {
+        return app(PanelResources::class)->relationUrl(static::class, $record, $manager);
     }
 
     /**

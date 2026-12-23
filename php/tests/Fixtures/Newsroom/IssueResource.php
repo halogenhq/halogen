@@ -9,6 +9,7 @@ use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
+use Halogen\Navigation\SubNavigationPage;
 use Halogen\Resource;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
@@ -31,6 +32,16 @@ class IssueResource extends Resource
     public function version(Columns $issue): Column
     {
         return $issue->revision;
+    }
+
+    public function relationManagers(): array
+    {
+        return [IssueSeries::class];
+    }
+
+    public function recordSubNavigation(): array
+    {
+        return [SubNavigationPage::view(), SubNavigationPage::edit(), SubNavigationPage::relation(IssueArticles::class)];
     }
 
     public function form(Columns $issue): Form

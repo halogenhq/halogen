@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Halogen;
 
 use Halogen\I18n\Catalogs;
+use Halogen\Relations\ManagedResource;
+use Halogen\Relations\RelationManagers;
 use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Container\Container;
@@ -25,9 +27,13 @@ final class PanelResources
     /** @var array<class-string, \Halogen\Resource<Model>> */
     private readonly array $resources;
 
+    /** @var array<string, ManagedResource> */
+    private array $managed = [];
+
     public function __construct(
         private readonly PanelDefinition $panel,
         private readonly CurrentTenant $tenant,
+        private readonly RelationManagers $managers,
         Container $container,
         Declarations $declarations,
         Catalogs $catalogs,
@@ -69,7 +75,16 @@ final class PanelResources
     /** @return \Halogen\Resource<Model> */
     public function get(string $class): Resource
     {
-        return $this->resources[$class] ?? throw new LogicException("The [{$this->panel->id}] panel has no resource {$class}.");
+        return $this->resources[$class] ?? $this->managed[$class] ?? throw new LogicException("The [{$this->panel->id}] panel has no resource {$class}.");
+    }
+
+    /** Lets `get()` find the resource under the name that it answers, for the rest of the request. */
+    public function manage(ManagedResource $resource): string
+    {
+        $name = $resource->holder::class."@{$resource->registered->name}";
+        $this->managed[$name] = $resource;
+
+        return $name;
     }
 
     /**
@@ -82,8 +97,13 @@ final class PanelResources
     }
 
     /** @param \Halogen\Resource<Model> $resource */
-    public function url(Resource $resource, string $verb, ?Model $record = null): string
+    public function url(Resource $resource, string $verb, ?Model $record = null, bool $isAbsolute = false): string
     {
+        if ($resource instanceof ManagedResource) {
+            $verb = $resource->registered->isPage ? "relation.{$resource->registered->slug()}" : ($resource->ability === 'view' ? 'show' : 'edit');
+
+            return $this->url($resource->holder, $verb, $resource->owner, $isAbsolute);
+        }
         $key = $record?->getRouteKey();
         // A simple resource's list opens the modal that its query names.
         [$verb, $parameters] = match (true) {
@@ -96,7 +116,18 @@ final class PanelResources
         return route(
             "halogen.{$this->panel->id}.{$resource->slug()}.{$verb}",
             [...($tenant === null ? [] : ['tenant' => $tenant->getRouteKey()]), ...$parameters],
-            absolute: false,
+            absolute: $isAbsolute,
         );
+    }
+
+    /**
+     * @param  class-string<\Halogen\Resource<*>>  $resource
+     * @param  class-string<RelationManager<*, *>>  $manager
+     */
+    public function relationUrl(string $resource, Model $record, string $manager): string
+    {
+        $holder = $this->get($resource);
+
+        return $this->url($holder, "relation.{$this->managers->page($holder, $manager)->slug()}", $record, isAbsolute: true);
     }
 }

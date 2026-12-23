@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Halogen\Action\Definition;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
+use Halogen\Action\DetachAction;
 use Halogen\Action\Key;
 use Halogen\Action\KeyBinding;
 use Halogen\Action\RowPatch;
@@ -49,6 +50,7 @@ use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
 use Halogen\Table\QueryFilter;
 use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
 use Halogen\Tests\Fixtures\Admin;
 use Halogen\Tests\Fixtures\Agenda;
 use Halogen\Tests\Fixtures\Agenda\Talk;
@@ -386,6 +388,11 @@ it('reports what a field that chooses records cannot offer', function () {
     {
         protected string $model = Series::class;
 
+        public function recordTitle(Columns $series): Column
+        {
+            return $series->title;
+        }
+
         public function form(Columns $series): Form
         {
             /** @var RelatedColumn<BelongsToMany<Issue, Series>, string> $issue */
@@ -645,7 +652,7 @@ it('refuses an action of a page that a simple resource lacks', function () {
     };
 
     expect(array_map(fn (string $problem): string => str_replace($resource::class, 'It', $problem), problems(fn (Declarations $declarations) => $declarations->check([$resource]))))->toBe([
-        'It::recordSubNavigation(): a simple resource has no page of a record.',
+        'It::recordSubNavigation(): a simple resource has no View or edit page.',
         'It::table() recordActions: [view] opens a page that a simple resource hasn\'t. Call inModal().',
         'It::editHeaderActions(): a simple resource has no such page. Place its actions on the table or in indexHeaderActions().',
     ]);
@@ -682,4 +689,40 @@ it('refuses a tab listed twice, and more promoted filters than a list has room f
 
     expect($found(FiltersLayout::Modal))->toBe(['table(): 4 filters are promoted(). Keep three at most.', 'recordSubNavigation() lists the page [View] twice.'])
         ->and($found(FiltersLayout::AboveContent)[0])->toBe('table(): a filter is promoted(), and filtersLayout() shows it on the page already.');
+});
+
+it('names what a relation manager can\'t relate, show or run', function () {
+    $resource = new class extends IssueResource
+    {
+        public function relationManagers(): array
+        {
+            return [Faults\Relates::class, Faults\Relates::class, Faults\RelatesOne::class];
+        }
+
+        public function recordSubNavigation(): array
+        {
+            return [];
+        }
+
+        public function table(Columns $issue): Table
+        {
+            return Table::make([TextColumn::make($issue->title)])->recordActions([DetachAction::make()]);
+        }
+    };
+    $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$resource, new ArticleResource, new StaffResource], Publication::class));
+
+    expect(array_map(fn (string $problem): string => str_replace([$resource::class, 'Halogen\Tests\Fixtures\Faults\\', 'Halogen\Tests\Fixtures\Newsroom\\'], ['It', '', ''], $problem), $problems))->toBe([
+        'It::table() recordActions: [detach] works on the records of a relation: place it in a relation manager.',
+        'It: two relation managers are of [articles]. Keep one.',
+        'Relates::form(): Select [author.name] may be left blank, and its column takes no null: make the field `required()`, or give it a `default()`.',
+        'Relates::form(): TextInput [titel]: the table [articles] has no column [titel].',
+        'Relates::table(): TextColumn [source] names a column of a join row that articles() isn\'t using().',
+        'Relates::table() recordActions: [detach] needs a join table, and articles() is a HasMany.',
+        'Relates::table() recordActions: [dissociate] empties [issue_id], which holds no null.',
+        'Relates::table() recordActions: [replicate] copies a record through its resource\'s create. Place it on the related resource\'s own pages.',
+        'Relates::headerActions(): [attach] needs a join table, and articles() is a HasMany.',
+        'Relates::joinRowForm(): articles() has no join table.',
+        'Relates::form(): [author_id] opens an option form, which a relation manager\'s form can\'t. Drop createOptionForm() and editOptionForm().',
+        'RelatesOne needs a HasMany, MorphMany, BelongsToMany, MorphToMany or HasManyThrough relation, and publication() is a BelongsTo.',
+    ]);
 });

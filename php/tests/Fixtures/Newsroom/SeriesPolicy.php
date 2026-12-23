@@ -17,9 +17,9 @@ final class SeriesPolicy
         return true;
     }
 
-    public function update(): bool
+    public function update(Editor $user, ?Series $series = null): bool
     {
-        return true;
+        return $series?->desk !== 'sealed';
     }
 
     public function delete(): bool

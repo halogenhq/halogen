@@ -62,6 +62,20 @@ final readonly class ActionForm
     }
 
     /**
+     * What a link takes, by field. No action of the host's gets it.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<mixed>  $sent
+     * @return array<string, mixed>
+     *
+     * @throws ValidationException
+     */
+    public function values(Resource $resource, BoundAction $action, array $sent): array
+    {
+        return $this->form->input($resource, $this->fields($resource, $action), $sent);
+    }
+
+    /**
      * What a request takes that brings no password, because another one asked for it, or will.
      *
      * @param  \Halogen\Resource<Model>  $resource

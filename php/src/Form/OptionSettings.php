@@ -39,6 +39,9 @@ final class OptionSettings
 
     public ?Closure $createForm = null;
 
+    /** What the user reads of a record that they can't choose. */
+    public string $invalidMessage = 'validation.exists';
+
     /** @var array<string, true> The setters that the host called, which need related records. */
     public array $called = [];
 }
