@@ -128,6 +128,11 @@ final class ManagedResource extends Resource
         return $this->related->formLocked($record);
     }
 
+    public function hasActivityLog(): bool
+    {
+        return $this->related->hasActivityLog();
+    }
+
     public function tenantOwnershipRelationship(Columns $columns): ?Relation
     {
         return $this->related->resolveTenantOwnershipRelationship();

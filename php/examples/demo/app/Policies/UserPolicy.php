@@ -47,6 +47,15 @@ final class UserPolicy
         };
     }
 
+    public function resetMultiFactorAuthentication(User $user, User $member): Response
+    {
+        return match (true) {
+            $member->is($user) => Response::deny(__('Manage your own on your profile.')),
+            $user->isAdmin() => Response::allow(),
+            default => Response::deny(__('Only admins reset multi-factor authentication.')),
+        };
+    }
+
     public function changeRole(User $user, User $member): bool
     {
         return $user->isAdmin() && ! $member->is($user);
