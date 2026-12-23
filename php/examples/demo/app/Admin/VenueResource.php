@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\RelationManagers\VenueMeetups;
 use App\Enums\Amenity;
 use App\Models\Venue;
 use Halogen\Eloquent\Column;
@@ -82,5 +83,10 @@ final class VenueResource extends Resource
             TextColumn::make($venue->city)->sortable()->searchable(),
             TextColumn::make($venue->capacity)->numeric(0)->suffix(' '.__('seats'))->sortable(),
         ]);
+    }
+
+    public function relationManagers(): array
+    {
+        return [VenueMeetups::class];
     }
 }

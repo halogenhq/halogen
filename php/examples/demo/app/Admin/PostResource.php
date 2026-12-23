@@ -12,6 +12,9 @@ use App\Admin\Actions\PublishNow;
 use App\Admin\Actions\PublishSelected;
 use App\Admin\Actions\SubmitForReview;
 use App\Admin\Actions\SyncPartnerFeed;
+use App\Admin\RelationManagers\PostComments;
+use App\Admin\RelationManagers\PostIssues;
+use App\Admin\RelationManagers\PostTags;
 use App\Enums\Role;
 use App\Enums\Stage;
 use App\Enums\Visibility;
@@ -73,6 +76,8 @@ use function Halogen\Form\field;
 /** @extends \Halogen\Resource<Post> */
 final class PostResource extends Resource
 {
+    use RefusesTakenSlug;
+
     protected string $model = Post::class;
 
     private const int MAX_DRAFTS = 20;
@@ -192,7 +197,7 @@ final class PostResource extends Resource
             TextColumn::make($post->title)->description($post->excerpt)->sortable()->searchable(),
             TextColumn::make($post->slug)->toggleableHiddenByDefault(),
             TextColumn::make($post->stage)->badge()->labels(Stage::options())->colors(Stage::colors())->toggleable(),
-            TextColumn::relationship($post->user->name)->label(__('Author'))->sortable()->searchable(),
+            TextColumn::relationship($post->user->name)->label(__('Author'))->urlToRelated()->sortable()->searchable(),
             IconColumn::boolean($post->published)->alignment(Alignment::Center),
             TextColumn::make($post->published_at)->dateTime()->sortable(),
             TextColumn::make($post->expires_on)->date()->toggleableHiddenByDefault(),
@@ -254,7 +259,8 @@ final class PostResource extends Resource
                     DeleteAction::make(),
                 ]),
             ])
-            ->toolbarActions([PublishSelected::class, DeleteBulkAction::make()]);
+            ->toolbarActions([PublishSelected::class, DeleteBulkAction::make()])
+            ->emptyStateActions(SyncPartnerFeed::class);
     }
 
     public function indexHeaderActions(): array
@@ -267,7 +273,12 @@ final class PostResource extends Resource
 
     public function recordSubNavigation(): array
     {
-        return [SubNavigationPage::view(), SubNavigationPage::edit()];
+        return [SubNavigationPage::view(), SubNavigationPage::edit(), SubNavigationPage::relation(PostComments::class), SubNavigationPage::relation(PostTags::class)];
+    }
+
+    public function relationManagers(): array
+    {
+        return [PostIssues::class];
     }
 
     public function editHeaderActions(Columns $post): array
@@ -324,16 +335,6 @@ final class PostResource extends Resource
         abort_if($user instanceof User && $user->role->isWriter() && $post->getOriginal('published') === true, 409, __('An editor changes a post once it\'s published.'));
     }
 
-    public function afterCreate(Model $post): void
-    {
-        $this->refuseTakenSlug($post);
-    }
-
-    public function afterSave(Model $post): void
-    {
-        $this->refuseTakenSlug($post);
-    }
-
     /** @return array<string> */
     private function subcategories(string $category): array
     {
@@ -344,13 +345,6 @@ final class PostResource extends Resource
             ->get();
 
         return Arr::mapWithKeys($children->all(), fn (Category $child): array => [$child->id => $child->name]);
-    }
-
-    /** The model derives the slug as it saves, so only the saved post tells whether another has it. */
-    private function refuseTakenSlug(Post $post): void
-    {
-        $isTaken = Post::query()->where('publication_id', $post->publication_id)->where('slug', $post->slug)->whereKeyNot($post->id)->exists();
-        abort_if($isTaken, 409, __('Another post already has the address ":slug". Choose another title.', ['slug' => $post->slug]));
     }
 
     /**

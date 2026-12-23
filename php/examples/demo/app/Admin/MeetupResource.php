@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Admin;
 
 use App\Admin\Actions\TestStream;
+use App\Admin\RelationManagers\MeetupIssues;
 use App\Enums\Audience;
 use App\Enums\Level;
 use App\Enums\MeetupKind;
@@ -201,6 +202,11 @@ final class MeetupResource extends Resource
     public function recordSubNavigation(): array
     {
         return [SubNavigationPage::view(), SubNavigationPage::edit()];
+    }
+
+    public function relationManagers(): array
+    {
+        return [MeetupIssues::class];
     }
 
     private function nextMonth(): ReplicateAction
