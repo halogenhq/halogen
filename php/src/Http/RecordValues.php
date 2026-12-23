@@ -42,7 +42,7 @@ final readonly class RecordValues
         $names = $cells = [];
         foreach ($columns as $column) {
             $names[] = $column->column instanceof ModelColumn ? $column->name() : null;
-            $names[] = $column instanceof TextColumn ? $column->description?->name() : null;
+            $names[] = $column->description?->name();
         }
         $values = $this->attributes($record, array_values(array_filter($names, is_string(...))));
         foreach ($columns as $column) {

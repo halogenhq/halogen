@@ -834,7 +834,7 @@ final class Declarations
                 $this->named($resource, "{$at}: searchableBy()", $searched, isSearched: true);
             }
         }
-        if ($column instanceof TextColumn && $column->description !== null) {
+        if ($column->description !== null) {
             $this->named($resource, "{$at}: description()", $column->description);
         }
         if ($column->ability !== null) {

@@ -25,28 +25,13 @@ use function Illuminate\Support\enum_value;
 
 final class TextColumn extends Column
 {
-    use FormatsText;
+    use DescribesCells, FormatsText, NamesColumns;
 
     private bool $wraps = false;
 
     private ?string $placeholder = null;
 
-    private ?string $tooltip = null;
-
     private mixed $default = null;
-
-    /**
-     * @internal
-     *
-     * @var ModelColumn<Model, mixed>|null
-     */
-    public private(set) ?ModelColumn $description = null;
-
-    /** @var list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>> */
-    private array $sortedBy = [];
-
-    /** @var list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>> */
-    private array $searchedBy = [];
 
     /** @internal */
     public private(set) ?Closure $url = null;
@@ -103,76 +88,11 @@ final class TextColumn extends Column
         return new self(new Aggregate(AggregateFunction::Avg, $column));
     }
 
-    /**
-     * Sorts a computed column by the columns, in turn.
-     *
-     * @param  ModelColumn<Model, mixed>|RelatedColumn<*, mixed>  ...$columns
-     */
-    public function sortableBy(ModelColumn|RelatedColumn ...$columns): self
-    {
-        $this->sortedBy = array_values($columns);
-        $this->isSortable = true;
-
-        return $this;
-    }
-
-    /**
-     * Searches a computed column through the columns.
-     *
-     * @param  ModelColumn<Model, mixed>|RelatedColumn<*, mixed>  ...$columns
-     */
-    public function searchableBy(ModelColumn|RelatedColumn ...$columns): self
-    {
-        $this->searchedBy = array_values($columns);
-        $this->isSearchable = true;
-
-        return $this;
-    }
-
-    public function sortColumns(): array
-    {
-        return $this->isSortable && $this->column instanceof Computed ? $this->sortedBy : parent::sortColumns();
-    }
-
-    public function searchColumns(): array
-    {
-        return $this->isSearchable && $this->column instanceof Computed ? $this->searchedBy : parent::searchColumns();
-    }
-
-    /** The list's search looks in the column. */
-    public function searchable(): self
-    {
-        $this->isSearchable = true;
-
-        return $this;
-    }
-
     public function wrap(): self
     {
         $this->wraps = true;
 
         return $this;
-    }
-
-    /**
-     * Shows another column's value under this one's.
-     *
-     * @param  ModelColumn<Model, mixed>  $column
-     */
-    public function description(ModelColumn $column): self
-    {
-        $this->description = $column;
-
-        return $this;
-    }
-
-    /** @internal */
-    public function withoutDescription(): self
-    {
-        $column = clone $this;
-        $column->description = null;
-
-        return $column;
     }
 
     /**
@@ -204,13 +124,6 @@ final class TextColumn extends Column
         return $this;
     }
 
-    public function tooltip(string $tooltip): self
-    {
-        $this->tooltip = $tooltip;
-
-        return $this;
-    }
-
     /** The value that an empty one shows as. */
     public function default(mixed $value): self
     {
@@ -234,7 +147,6 @@ final class TextColumn extends Column
             ...parent::problems(),
             ...$this->formatProblems(),
             ...array_keys(array_filter([
-                'has a sortableBy() or a searchableBy(), which only a computed column takes.' => ($this->sortedBy !== [] || $this->searchedBy !== []) && ! $this->column instanceof Computed,
                 'has openUrlInNewTab() without a URL: call urlUsing().' => $this->opensInNewTab && $this->url === null,
             ])),
         ];

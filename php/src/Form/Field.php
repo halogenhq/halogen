@@ -15,8 +15,8 @@ use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
 use Halogen\I18n\Words;
 use Halogen\Schema\Absent;
-use Halogen\Schema\BuiltinComponent;
 use Halogen\Schema\Color;
+use Halogen\Schema\Component;
 use Halogen\Schema\CustomColor;
 use Halogen\Schema\CustomIcon;
 use Halogen\Schema\Derive;
@@ -131,7 +131,7 @@ abstract class Field
     abstract public function accepts(): array;
 
     /** @internal */
-    abstract public function toSchema(): BuiltinComponent;
+    abstract public function toSchema(): Component;
 
     /**
      * @internal

@@ -23,7 +23,7 @@ final class StudioPanelProvider extends PanelProvider
     public function panel(): Panel
     {
         return Panel::make('studio')->renderer(PlainRenderer::class)->accessFor('open-admin')
-            ->resources([StoryResource::class, UserResource::class, TagResource::class])
+            ->resources([StoryResource::class, UserResource::class, TagResource::class, SketchResource::class])
             ->pages([SettingsPage::class, AboutPage::class, CalendarPage::class])
             ->navigationGroups([
                 NavigationGroup::make('Newsroom')->icon(Icon::Newspaper)->collapsible(),

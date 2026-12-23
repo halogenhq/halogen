@@ -15,6 +15,8 @@ use Symfony\Component\HttpFoundation\Response;
 /** A page of the panel, as a test reads it. */
 final readonly class HalogenPage
 {
+    use AssertsCustomProps;
+
     /** @param list<string> $onceProps */
     private function __construct(
         public string $component,
