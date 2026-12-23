@@ -20,6 +20,7 @@ use Halogen\Action\RestoreAction;
 use Halogen\Action\RestoreBulkAction;
 use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
+use Halogen\Api\ApiAccess;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -98,6 +99,12 @@ final class CommentResource extends Resource implements HasNavigationBadge
         $waiting = $this->scopedQuery()->where('status', CommentStatus::Pending)->count();
 
         return $waiting === 0 ? null : new NavigationBadge((string) $waiting, Color::Warning);
+    }
+
+    /** A moderator's script sweeps the queue every hour. */
+    public function api(Columns $comment): ApiAccess
+    {
+        return ApiAccess::read()->bulkAction(ApproveSelected::class)->bulkAction(MarkSelectedAsSpam::class);
     }
 
     public function form(Columns $comment): Form

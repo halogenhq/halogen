@@ -34,6 +34,7 @@ use Halogen\Action\ExportAction;
 use Halogen\Action\ImportAction;
 use Halogen\Action\Page;
 use Halogen\Action\UrlAction;
+use Halogen\Api\ApiAccess;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -151,6 +152,12 @@ class PostResource extends Resource
     public function navigationSort(): int
     {
         return 1;
+    }
+
+    /** The search-engine script rewrites the SEO titles. What a writer earns is no script's business. */
+    public function api(Columns $post): ApiAccess
+    {
+        return ApiAccess::read()->update()->withoutFields([$post->fee]);
     }
 
     public function form(Columns $post): Form

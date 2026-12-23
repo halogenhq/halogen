@@ -296,7 +296,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.47 | **PH11's pages.** | `docs/**`'s PHP text | todo |
 | T78.48 | **AI access (P54).** See the notes below. | `php/src/Ai/**` | todo |
 | T78.49 | **The MCP server (P55).** See the notes below. | `php/src/Mcp/**` | todo |
-| T78.50 | **The HTTP API (P59),** with its OpenAPI document and API-only panels. | `php/src/Api/**` | todo |
+| T78.50 | **The HTTP API (P59),** with its OpenAPI document and API-only panels. | `php/src/Api/**` | done |
 | T78.51 | **The assistant and its screens (P56).** See the notes below. | `php/src/Assistant/**`, `php/examples/demo/app/Admin/script.json` | todo |
 | T78.52 | **PH12's pages.** | `docs/**`'s PHP text | todo |
 | T78.53 | **The first release with PHP.** See the notes below. | `release.yml` (the split and its tag), the release check | todo |
@@ -685,6 +685,17 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **P55 in PHP** on `laravel/mcp` 1.x over Streamable HTTP.
 - **The task reads** which of P55's protocol features `laravel/mcp` serves (tasks, confirmation, origin checks, limits). What it lacks is built over its public API. If it can't be, the task takes `mcp/sdk` for that server and records why under D68.
 - **The HTTP cases** of the MCP server pass, with a `php` entry for what the SDK writes apart from the others.
+
+**T78.50 notes**
+- **`api()`** on the panel serves what each resource's own `api()` opens, under the tenant and the parent that its pages have. `withoutUi()` leaves the panel no page, and `ResourceWithoutPages` leaves a resource none.
+- **The tokens** arrive with the API: `accessTokens()`, the `halogen_access_tokens` table and `access-tokens`, where the profile's section makes and revokes one. `AccessToken` extends Sanctum's model over a table of the panel's own, so a token of the host's API opens no panel and a panel's token opens no route of the host's. The profile's section, the admin's revocation, the events and the pruning are T78.48's.
+- **A request signs in** through the token alone, never a session: its expiry, its user, the panel's `accessFor()`, the verified address and the tenant are asked each time.
+- **One path** reads and writes for a page and for a program: `ListQuery`, `RecordEntries`, `RecordForm`, `RecordWriter`, `ActionRunner` and `RelationLinks`. `src/Records` adds what a program sees of it.
+- **The limits** count a user's calls across their tokens, and an address's before its token is read.
+- **A route keeps its controller,** and Octane keeps the route, so `ApiCall`, which holds the token's grant, is a method's argument and never a constructor's.
+- **`GET {api}/openapi.json`** and `halogen:openapi` write one document for every user, in English.
+- **The cases** with an admin's recovery code pass once T78.35 confirms one. Until then `tests/ApiTest.php` asserts what they ask for. The media case waits for the media resource (T78.39), and the ones that need OAuth and MCP for T78.48 and T78.49.
+- **Left:** `/search`, with the global search (T78.35).
 
 **T78.51 notes**
 - **P56 in PHP** on `laravel/ai`: the assistant's runs, approvals, conversations and screens, with The Forge's scripted provider from `script.json` as Rust's and Go's.

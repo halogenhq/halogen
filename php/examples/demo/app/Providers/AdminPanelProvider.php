@@ -11,6 +11,7 @@ use App\Admin\CategoryResource;
 use App\Admin\CommentResource;
 use App\Admin\Dashboards\AdminDashboard;
 use App\Admin\Dashboards\AudienceDashboard;
+use App\Admin\DeliveryResource;
 use App\Admin\Desk;
 use App\Admin\IssueResource;
 use App\Admin\MeetupResource;
@@ -24,6 +25,7 @@ use App\Admin\VenueResource;
 use App\Models\Post;
 use App\Models\Publication;
 use App\Models\User;
+use Halogen\Api\Api;
 use Halogen\AssetModule;
 use Halogen\Form\FormDefaults;
 use Halogen\Navigation\MenuItem;
@@ -68,9 +70,12 @@ final class AdminPanelProvider extends PanelProvider
                 VenueResource::class,
                 SubscriberResource::class,
                 IssueResource::class,
+                DeliveryResource::class,
                 StaffResource::class,
             ])
             ->pages([AdminDashboard::class, AudienceDashboard::class, SettingsPage::class])
+            ->accessTokens()
+            ->api(Api::make())
             ->databaseNotifications()
             ->broadcasting()
             // The mailing service picks up a workbook of readers' addresses the day it's exported.
