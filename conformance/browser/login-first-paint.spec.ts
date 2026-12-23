@@ -13,7 +13,7 @@ test('the login page logs in with JavaScript blocked', async ({ browser }) => {
 
     await email.fill('author@example.com');
     await page.getByLabel('Password', { exact: true }).fill('wrong-password');
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
     await expect(page, 'a refused login comes back to the form').toHaveURL(/\/admin\/login$/);
     await expect(page.getByText('These credentials do not match our records.')).toBeVisible();
     await expect(email, 'with the address as typed').toHaveValue('author@example.com');
@@ -21,7 +21,7 @@ test('the login page logs in with JavaScript blocked', async ({ browser }) => {
 
     await page.getByLabel('Password', { exact: true }).fill('password');
     await page.getByLabel('Remember me').check();
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
     await page.waitForURL('/admin/forge');
     await expect(page.locator('[data-halogen-shell="app"]'), 'the dashboard paints its shell').toBeVisible();
     await still.close();
@@ -45,6 +45,6 @@ test('the bundle takes over what the plain form holds', async ({ page, renderer 
     await expect(page.getByLabel('Email address'), 'the plain form gives way').toHaveCount(1);
     await expect(page.getByLabel('Email address'), 'what was typed stays').toHaveValue('author@example.com');
     await expect(page.getByLabel('Password', { exact: true }), 'with the focus where it was').toBeFocused();
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
     await page.waitForURL('/admin/forge');
 });

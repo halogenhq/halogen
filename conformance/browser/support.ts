@@ -337,7 +337,7 @@ export async function submitLogin(page: Page, email: string, password = 'passwor
     await page.goto('/admin/login');
     await page.getByLabel('Email address').fill(email);
     await page.getByLabel('Password', { exact: true }).fill(password);
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
 }
 
 /**

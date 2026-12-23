@@ -83,7 +83,7 @@ test("an admin revokes a contributor's token from his Staff page", async ({ brow
     await bao.goto('/admin/login');
     await bao.getByLabel('Email address').fill('contributor@example.com');
     await bao.getByLabel('Password', { exact: true }).fill('password');
-    await bao.getByRole('button', { name: 'Log in' }).click();
+    await bao.getByRole('button', { name: 'Log in', exact: true }).click();
     await bao.waitForURL('/admin/forge');
     await bao.goto(PROFILE);
     const name = `Deploy script ${run}`;

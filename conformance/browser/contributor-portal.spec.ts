@@ -30,7 +30,7 @@ async function logInToThePortal(page: Page, email: string) {
     await page.waitForURL('/login');
     await page.getByLabel('Email address').fill(email);
     await page.getByLabel('Password').fill('password');
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
     await page.waitForURL('/write/forge/drafts');
 }
 

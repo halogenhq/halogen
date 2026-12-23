@@ -49,7 +49,7 @@ function prefetchOfAnEditPage(page: Page, timeout = 2000) {
 async function submitLogin(page: Page) {
     await page.getByLabel('Email address').fill('test@example.com');
     await page.getByLabel('Password', { exact: true }).fill('password');
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
     await page.waitForURL(CHALLENGE);
     await enterRecoveryCode(page, 'admin');
 }
