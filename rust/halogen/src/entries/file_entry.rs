@@ -150,8 +150,12 @@ impl EntrySpec for FileEntrySpec {
     }
 
     /// Puts what the browser may know of each file in place of its path.
-    fn resolve<'a>(&'a self, state: &'a mut Value) -> BoxFuture<'a, ()> {
+    fn resolve<'a>(&'a self, state: &'a mut Value, private_files: bool) -> BoxFuture<'a, ()> {
         Box::pin(async move {
+            if !private_files && self.has_private_files() {
+                *state = Value::Array(Vec::new());
+                return Ok(());
+            }
             let files = state.as_array().map(Vec::as_slice).unwrap_or_default();
             let details = match &self.storage {
                 Some(storage) => {
@@ -165,6 +169,10 @@ impl EntrySpec for FileEntrySpec {
             *state = serde_json::to_value(details)?;
             Ok(())
         })
+    }
+
+    fn has_private_files(&self) -> bool {
+        self.storage.as_ref().is_some_and(|storage| !storage.is_public())
     }
 }
 

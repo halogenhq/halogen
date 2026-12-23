@@ -493,7 +493,7 @@ func (b *toolbox) deleteRecord(r *web.Request, asked deleteArguments, approved a
 		return toolReply{}, err
 	}
 	if !confirmed {
-		title, err := e.title(r, record)
+		title, err := e.viewedTitle(r, record)
 		if err != nil {
 			return toolReply{}, err
 		}

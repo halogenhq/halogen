@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\Newsletter;
 use App\Models\Customer;
 use App\Models\Product;
+use Docs\RelatedValues\Options\TagSlugs;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\CheckboxList;
 use Halogen\Form\Form;
@@ -101,5 +102,10 @@ return [
         // #region forms/checkbox-list/10
         CheckboxList::belongsToMany($product->tags->name)->columns(3)->searchable(),
         // #endregion forms/checkbox-list/10
+    ]),
+    'forms/checkbox-list/related' => Form::make([
+        // #region forms/checkbox-list/related
+        CheckboxList::related($product->input('tag_slugs'), new TagSlugs)->columns(3)->searchable(),
+        // #endregion forms/checkbox-list/related
     ]),
 ];

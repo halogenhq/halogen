@@ -23,7 +23,7 @@ final class PurgeCache extends PageAction
 
     public function definition(Definition $action): Definition
     {
-        return $action->icon(Icon::Trash)->schema(PurgeInput::class, fn (Columns $input): array => [
+        return $action->icon(Icon::Trash)->authorizationTooltip()->schema(PurgeInput::class, fn (Columns $input): array => [
             Select::make($input->store)->options(['pages' => 'Pages', 'images' => 'Images'])->required(),
         ]);
     }

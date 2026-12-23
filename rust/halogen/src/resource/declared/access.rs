@@ -34,6 +34,11 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
         }
     }
 
+    /// Whether the policy lets `user` read the entries of `record` on the Activity page.
+    pub async fn reads_activity(&self, user: &U, record: &ErasedRecord<'_>) -> laravel::Result<bool> {
+        self.policy()?.reads_activity(user, record).await
+    }
+
     /// What the policy lets `user`, or a guest, do to `record`, with or without a page for it. A resource whose
     /// policy has no `view` lets those who may update the record view it.
     pub async fn abilities(&self, user: Option<&U>, record: &ErasedRecord<'_>) -> laravel::Result<Abilities> {

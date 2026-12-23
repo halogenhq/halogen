@@ -14,6 +14,8 @@ use Halogen\Resource;
 use Halogen\Schema\RecordNavigation;
 use Halogen\Support\RecordKey;
 use Halogen\Table\Lens;
+use Halogen\Table\Nulls;
+use Halogen\Table\Ordering;
 use Halogen\Table\Pagination;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -79,15 +81,15 @@ final readonly class RecordNeighbours
      *
      * @param  \Halogen\Resource<Model>  $resource
      * @param  Builder<Model>  $matching
-     * @param  list<array{ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate, bool}>  $levels
+     * @param  list<array{ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate, bool, Ordering}>  $levels
      */
     private function around(Resource $resource, Model $record, ListTable $table, ListQuery $asked, Builder $matching, string $ability, array $levels): RecordNavigation
     {
         $columns = array_column($levels, 0);
         $listed = self::keyed($resource, $matching, $columns);
         $own = self::keyed($resource, $record->newQueryWithoutScopes()->whereKey($record->getKey()), $columns);
-        $order = array_map(fn (array $level, int $at): array => [self::name($level[0], $at), $level[1]], $levels, array_keys($levels));
-        $order[] = ['halogen_key', ListRecords::lastDirection($asked->sort, $asked) === 'desc'];
+        $order = array_map(fn (array $level, int $at): array => [self::name($level[0], $at), $level[1], $level[2]], $levels, array_keys($levels));
+        $order[] = ['halogen_key', ListRecords::lastDirection($asked->sort, $asked) === 'desc', new Ordering];
         $isText = $table->declared->pagination !== Pagination::Cursor;
         $beside = fn (bool $isNext): Query => $this->beside($matching, $listed, $own, $order, $isNext, $isText);
 
@@ -107,7 +109,7 @@ final readonly class RecordNeighbours
      * The columns that order the list, each with whether it goes down. Null for a list in groups of another value than
      * a day, by relevance or in an order of the host's own, which no column holds.
      *
-     * @return list<array{ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate, bool}>|null
+     * @return list<array{ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate, bool, Ordering}>|null
      */
     private static function levels(ListTable $table, ListQuery $asked): ?array
     {
@@ -116,13 +118,13 @@ final readonly class RecordNeighbours
         if ($asked->isByRelevance || $group !== null && (! $group->isOfDays() || $group->column instanceof RelatedColumn)) {
             return null;
         }
-        $levels = $group === null ? [] : [[$group->column, $asked->group->descending ?? false]];
+        $levels = $group === null ? [] : [[$group->column, $asked->group->descending ?? false, $table->orderingOf($group->name())]];
         foreach ($asked->sort as $level) {
             foreach ($table->sortOf($level->name, $asked->locale) as $column) {
                 if ($column instanceof Closure) {
                     return null;
                 }
-                $levels[] = [$column, $level->descending];
+                $levels[] = [$column, $level->descending, $table->orderingOf($level->name)];
             }
         }
 
@@ -157,31 +159,31 @@ final readonly class RecordNeighbours
      * Those after the page's own, or before it, from the nearest.
      *
      * @param  Builder<Model>  $of
-     * @param  list<array{string, bool}>  $order  The name of each level, and whether it goes down.
+     * @param  list<array{string, bool, Ordering}>  $order  The name of each level, and whether it goes down.
      */
     private function beside(Builder $of, Query $listed, Query $own, array $order, bool $isNext, bool $isText): Query
     {
         $wrap = fn (string $name): string => $listed->getGrammar()->wrap($name);
-        $compared = fn (string $name): string => $isText ? Dialect::caseless($of, $wrap($name)) : $wrap($name);
+        $compared = fn (string $name, Ordering $ordering): string => $isText ? Dialect::collated($of, $wrap($name), $ordering->collation) : $wrap($name);
         $query = $listed->newQuery()->select('halogen_list.halogen_key')->fromSub($listed, 'halogen_list')->crossJoinSub($own, 'halogen_own');
         $query->where(function (Query $query) use ($order, $isNext, $wrap, $compared): void {
-            foreach ($order as $at => [$name, $isDescending]) {
-                $query->orWhere(function (Query $query) use ($order, $at, $name, $isDescending, $isNext, $wrap, $compared): void {
-                    foreach (array_slice($order, 0, $at) as [$equal]) {
+            foreach ($order as $at => [$name, $isDescending, $ordering]) {
+                $query->orWhere(function (Query $query) use ($order, $at, $name, $isDescending, $ordering, $isNext, $wrap, $compared): void {
+                    foreach (array_slice($order, 0, $at) as [$equal, , $equalBy]) {
                         [$one, $own] = ["halogen_list.{$equal}", "halogen_own.{$equal}"];
-                        $query->whereRaw(new Sql("({$compared($one)} = {$wrap($own)} or ({$wrap($one)} is null and {$wrap($own)} is null))"));
+                        $query->whereRaw(new Sql("({$compared($one, $equalBy)} = {$wrap($own)} or ({$wrap($one)} is null and {$wrap($own)} is null))"));
                     }
                     [$one, $own] = ["halogen_list.{$name}", "halogen_own.{$name}"];
                     $operator = $isNext === $isDescending ? '<' : '>';
-                    // A list has the records without a value last, whichever way it goes.
-                    [$here, $there] = $isNext ? ['is null', 'is not null'] : ['is not null', 'is null'];
-                    $query->whereRaw(new Sql("({$compared($one)} {$operator} {$wrap($own)} or ({$wrap($one)} {$here} and {$wrap($own)} {$there}))"));
+                    // The records without a value are on one end, whichever way the list goes.
+                    [$here, $there] = $isNext === ($ordering->nulls === Nulls::Last) ? ['is null', 'is not null'] : ['is not null', 'is null'];
+                    $query->whereRaw(new Sql("({$compared($one, $ordering)} {$operator} {$wrap($own)} or ({$wrap($one)} {$here} and {$wrap($own)} {$there}))"));
                 });
             }
         });
-        foreach ($order as [$name, $isDescending]) {
-            $query->orderBy(new Sql("{$wrap("halogen_list.{$name}")} is null"), $isNext ? 'asc' : 'desc');
-            $query->orderBy(new Sql($compared("halogen_list.{$name}")), $isNext === $isDescending ? 'desc' : 'asc');
+        foreach ($order as [$name, $isDescending, $ordering]) {
+            $query->orderBy(new Sql("{$wrap("halogen_list.{$name}")} is null"), $isNext === ($ordering->nulls === Nulls::Last) ? 'asc' : 'desc');
+            $query->orderBy(new Sql($compared("halogen_list.{$name}", $ordering)), $isNext === $isDescending ? 'desc' : 'asc');
         }
 
         return $query;

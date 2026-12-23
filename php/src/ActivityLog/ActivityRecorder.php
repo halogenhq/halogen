@@ -16,6 +16,7 @@ use Halogen\Http\RecordForm;
 use Halogen\Http\RecordValues;
 use Halogen\Http\RelatedItems;
 use Halogen\PanelDefinition;
+use Halogen\RelatedValues\Change as RelatedChange;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Tenancy\CurrentTenant;
@@ -60,14 +61,15 @@ final readonly class ActivityRecorder
      * @param  Model|null  $before  Null for a new record.
      * @param  Model|null  $after  Null for a deleted one.
      * @param  string|null  $batch  What the records of one run share.
+     * @param  array<string, RelatedChange>  $related  What changed of the values that another table holds.
      */
-    public function write(Resource $resource, string $event, ?Model $before, ?Model $after, ?string $batch = null, ?string $restoredFrom = null): void
+    public function write(Resource $resource, string $event, ?Model $before, ?Model $after, ?string $batch = null, ?string $restoredFrom = null, array $related = []): void
     {
         $record = $after ?? $before;
         if ($record === null || ! $this->keeps($resource)) {
             return;
         }
-        $this->add($event, self::own($resource)->declaredPath(), $record, $this->changes($resource, $before, $after === null ? null : self::stored($after)), $batch, $restoredFrom);
+        $this->add($event, self::own($resource)->declaredPath(), $record, [...$this->changes($resource, $before, $after === null ? null : self::stored($after)), ...self::ofRelated($related)], $batch, $restoredFrom);
     }
 
     /**
@@ -183,13 +185,22 @@ final readonly class ActivityRecorder
     }
 
     /**
-     * Whether the record holds no value of the field's own: an input, a file or the links to other records.
+     * Whether the record holds no value of the field's own: an input, a file, the links to other records or a value of another table.
      *
      * @param  list<Field>  $fields  Those of its form.
      */
     public static function leavesOut(array $fields, Field $field): bool
     {
-        return $field->isInput() || $field instanceof FileUpload || isset(Links::of($fields)[$field->name()]) || isset(RelatedItems::of($fields)[$field->name()]);
+        return $field->isInput() || $field->related !== null || $field instanceof FileUpload || isset(Links::of($fields)[$field->name()]) || isset(RelatedItems::of($fields)[$field->name()]);
+    }
+
+    /**
+     * @param  array<string, RelatedChange>  $changes
+     * @return list<Change>
+     */
+    private static function ofRelated(array $changes): array
+    {
+        return array_map(fn (string $name, RelatedChange $change): array => ['field' => $name, 'old' => self::plain($change->old), 'new' => self::plain($change->new)], array_keys($changes), array_values($changes));
     }
 
     /** The items of a list without what the form never shows of them, such as a password. */
