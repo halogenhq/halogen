@@ -1,0 +1,77 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The recovery codes that an admin replaces are an entry of the activity log, with the address that the admin came from and without the codes.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "ip": "192.0.2.7",
+                "json": {
+                    "recovery_code": "forgeadmin-singlecode"
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin"
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/multi-factor-authentication/app/recovery-codes",
+                "ip": "192.0.2.7",
+                "from": "/admin/forge/profile",
+                "json": {}
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/forge/profile"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/activity"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": {
+                    "records": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "entry": {
+                                        "kind": "security",
+                                        "event": "recovery_codes_regenerated",
+                                        "label": "Replaced their recovery codes",
+                                        "actor": {
+                                            "name": "Linh Tran (Admin)",
+                                            "$etc": true
+                                        },
+                                        "resource": "$absent",
+                                        "recordKey": "$absent",
+                                        "changes": [
+                                            {
+                                                "field": "ip",
+                                                "label": "IP address",
+                                                "old": null,
+                                                "new": "192.0.2.7"
+                                            }
+                                        ],
+                                        "$etc": true
+                                    },
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}
