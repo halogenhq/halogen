@@ -7,6 +7,10 @@ namespace Halogen\Http;
 use DateTimeInterface;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\Entries\Entry;
+use Halogen\Entries\FileEntry;
+use Halogen\Entries\ImageEntry;
+use Halogen\Files\RecordFiles;
 use Halogen\Form\Field;
 use Halogen\Form\Link;
 use Halogen\Resource;
@@ -14,6 +18,7 @@ use Halogen\Schema\Absent;
 use Halogen\Schema\ResourceRecord;
 use Halogen\Support\RecordKey;
 use Halogen\Table\Column;
+use Halogen\Table\ImageColumn;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Date;
@@ -26,6 +31,8 @@ use Illuminate\Support\Facades\Date;
  */
 final readonly class RecordValues
 {
+    public function __construct(private RecordFiles $files) {}
+
     /**
      * @param  \Halogen\Resource<Model>  $resource
      * @param  list<Column>  $columns
@@ -40,6 +47,34 @@ final readonly class RecordValues
             if ($column->column instanceof RelatedColumn) {
                 $values[$column->name()] = $this->related($record, $column->column);
             }
+        }
+
+        // The list's images are files of its records, so each row's policy says who sees them.
+        foreach ($columns as $column) {
+            if ($column instanceof ImageColumn) {
+                $values[$column->name()] = $this->files->images($resource, $record, $column, $values[$column->name()] ?? null);
+            }
+        }
+
+        return $this->record($resource, $record, $values);
+    }
+
+    /**
+     * What the View page's entries show.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<Entry>  $entries
+     */
+    public function infolist(Resource $resource, Model $record, array $entries): ResourceRecord
+    {
+        $values = $this->attributes($record, array_map(fn (Entry $entry): string => $entry->name(), $entries));
+        foreach ($entries as $entry) {
+            $value = $values[$entry->name()] ?? null;
+            $values[$entry->name()] = match (true) {
+                $entry instanceof FileEntry => $this->files->files($resource, $record, $entry, $value),
+                $entry instanceof ImageEntry => $this->files->images($resource, $record, $entry, $value),
+                default => $value,
+            };
         }
 
         return $this->record($resource, $record, $values);

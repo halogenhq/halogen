@@ -88,6 +88,18 @@ abstract class Column
         return $this;
     }
 
+    /**
+     * What the column asks for that it can't have, for the boot check.
+     *
+     * @internal
+     *
+     * @return list<string>
+     */
+    public function problems(): array
+    {
+        return [];
+    }
+
     protected function base(CardRole|Absent $card): ColumnBase
     {
         return new ColumnBase(

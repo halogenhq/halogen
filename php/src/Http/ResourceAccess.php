@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Entries\Entry;
 use Halogen\Form\Field;
 use Halogen\Resource;
 use Halogen\Table\Column;
@@ -44,11 +45,11 @@ final readonly class ResourceAccess
     }
 
     /**
-     * Whether the user sees a field or a column. Without a record, one that its policy decides for each record stays out.
+     * Whether the user sees a field, a column or an entry. Without a record, one that its policy decides for each record stays out.
      *
      * @param  Resource<*>  $resource
      */
-    public function shows(Resource $resource, Field|Column $item, ?Model $record): bool
+    public function shows(Resource $resource, Field|Column|Entry $item, ?Model $record): bool
     {
         return $this->lets($resource, $item->ability, $record);
     }

@@ -18,6 +18,7 @@ final readonly class PanelDefinition
      * @param  string  $path  Without slashes around it, and empty at the root.
      * @param  class-string<Model&Tenant>|null  $tenant
      * @param  list<class-string<Resource<*>>>  $resources
+     * @param  string  $filesDisk  Where an upload waits for its save.
      */
     public function __construct(
         public string $id,
@@ -29,6 +30,7 @@ final readonly class PanelDefinition
         public int $loginRateLimit,
         public ?string $tenant,
         public array $resources,
+        public string $filesDisk,
     ) {}
 
     public function url(string $path = ''): string

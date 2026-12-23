@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Closure;
+use Halogen\Files\FileSaves;
 use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
 use Halogen\Form\FieldStates;
+use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Form\FormValues;
 use Halogen\Form\IconPicker;
@@ -51,6 +53,7 @@ final readonly class RecordForm
         private RecordValues $values,
         private TenantOwnership $tenant,
         private CurrentPassword $passwords,
+        private FileSaves $files,
     ) {}
 
     /**
@@ -195,7 +198,9 @@ final readonly class RecordForm
     {
         $operation = self::operation($record);
         $seen = $this->fields($resource, $record, $form);
-        $fields = array_filter($seen, fn (Field $field): bool => $field->writesOn($operation));
+        // The server alone writes the names of a file field's uploads.
+        $names = array_map(fn (Field $field): ?string => $field instanceof FileUpload ? $field->names?->name() : null, [...$resource->resolveForm()->fields, ...$seen]);
+        $fields = array_filter($seen, fn (Field $field): bool => $field->writesOn($operation) && ! in_array($field->name(), $names, true));
         $names = array_map(fn (Field $field): string => $field->name(), $fields);
         $fields = array_combine($names, $fields);
 
@@ -235,6 +240,7 @@ final readonly class RecordForm
                 $isRequired ? 'required' : 'nullable',
                 ...$field->rules(),
                 ...$this->choiceRules($field, $record, $submitted),
+                ...($field instanceof FileUpload ? [$this->fileRule($resource, $field, $record)] : []),
                 ...$field->rulesBeside($submitted),
                 ...array_map(fn (Lookup $lookup): Unique|Exists => $this->lookup($resource, $name, $lookup, $record), array_values($field->lookups)),
             ];
@@ -259,6 +265,17 @@ final readonly class RecordForm
         }
 
         return $values;
+    }
+
+    /** @param Resource<*> $resource */
+    private function fileRule(Resource $resource, FileUpload $field, ?Model $record): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($resource, $field, $record): void {
+            $problem = $this->files->problem($resource, $field, $value, $record);
+            if ($problem !== null) {
+                $fail($problem);
+            }
+        };
     }
 
     /** @param Resource<*> $resource */

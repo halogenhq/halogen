@@ -30,6 +30,8 @@ final class Panel
     /** @var list<class-string<Resource<*>>> */
     private array $resources = [];
 
+    private ?string $filesDisk = null;
+
     private function __construct(private readonly string $id)
     {
         $this->path = $id;
@@ -117,6 +119,14 @@ final class Panel
         return $this;
     }
 
+    /** The disk where an upload waits for its form's save. It has to be private. The application's default, unless set. */
+    public function filesDisk(string $disk): self
+    {
+        $this->filesDisk = $disk;
+
+        return $this;
+    }
+
     /** @internal */
     public function definition(): PanelDefinition
     {
@@ -132,6 +142,7 @@ final class Panel
             loginRateLimit: $this->loginRateLimit,
             tenant: $this->tenant,
             resources: $this->resources,
+            filesDisk: $this->filesDisk ?? config()->string('filesystems.default'),
         );
     }
 }

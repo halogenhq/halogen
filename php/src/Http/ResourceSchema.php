@@ -6,6 +6,7 @@ namespace Halogen\Http;
 
 use Closure;
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\Entries\Entry;
 use Halogen\Form\Field;
 use Halogen\Form\OfferedRecords;
 use Halogen\Resource;
@@ -18,6 +19,7 @@ use Halogen\Schema\DefaultSort;
 use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\Form;
 use Halogen\Schema\Icon;
+use Halogen\Schema\Infolist;
 use Halogen\Schema\Map;
 use Halogen\Schema\OptionModals;
 use Halogen\Schema\Resource as Schema;
@@ -25,6 +27,7 @@ use Halogen\Schema\Table;
 use Halogen\Schema\Width;
 use Halogen\Table\Column;
 use Halogen\Table\Filter;
+use Halogen\Table\ImageColumn;
 use Halogen\Table\TextColumn;
 
 /**
@@ -44,10 +47,11 @@ final readonly class ResourceSchema
      * @param  Resource<*>  $resource
      * @param  list<Field>  $fields
      * @param  (Closure(Field, OfferedRecords): OptionModals)|null  $grant  What the user may open beside each choice of related records.
+     * @param  list<Entry>|null  $entries  Those of the resource's infolist, on a page that shows it.
      */
-    public function of(Resource $resource, array $fields, ListTable $table, ?Closure $grant = null): Schema
+    public function of(Resource $resource, array $fields, ListTable $table, ?Closure $grant = null, ?array $entries = null): Schema
     {
-        return $this->schema($resource, $resource->resolveForm()->toSchema($fields, $grant), $this->table($table, $resource->resolveRecordTitle()?->name()));
+        return $this->schema($resource, $resource->resolveForm()->toSchema($fields, $grant), $this->table($table, $resource->resolveRecordTitle()?->name()), $entries === null ? null : $resource->resolveInfolist()?->toSchema($entries));
     }
 
     /**
@@ -61,7 +65,7 @@ final readonly class ResourceSchema
     }
 
     /** @param Resource<*> $resource */
-    private function schema(Resource $resource, Form $form, Table $table): Schema
+    private function schema(Resource $resource, Form $form, Table $table, ?Infolist $infolist = null): Schema
     {
         $model = new ($resource->model());
 
@@ -73,6 +77,7 @@ final readonly class ResourceSchema
             recordRouteKeyName: $model->getRouteKeyName(),
             slug: $resource->slug(),
             table: $table,
+            infolist: $infolist ?? Absent::Property,
             recordTitleAttribute: $resource->resolveRecordTitle()?->name() ?? Absent::Property,
         );
     }
@@ -137,11 +142,12 @@ final readonly class ResourceSchema
         $titled = array_find_key($columns, fn (Column $column): bool => $title !== null && ! $column->column instanceof RelatedColumn && $column->name() === $title)
             ?? array_find_key($columns, fn (Column $column): bool => $column instanceof TextColumn && ! $column->isBadge);
         $badged = array_find_key($columns, fn (Column $column, int $at): bool => $at !== $titled && $isBadge($column));
-        $cards = ($titled === null ? [] : [$titled => CardRole::Title]) + ($badged === null ? [] : [$badged => CardRole::Badge]);
+        $pictured = array_find_key($columns, fn (Column $column): bool => $column instanceof ImageColumn && ! $column->isToggledHidden);
+        $cards = ($titled === null ? [] : [$titled => CardRole::Title]) + ($badged === null ? [] : [$badged => CardRole::Badge]) + ($pictured === null ? [] : [$pictured => CardRole::Image]);
         // The columns that follow the title say most about the record.
         $after = $titled === null ? 0 : $titled + 1;
         $order = [...array_slice(array_keys($columns), $after), ...array_slice(array_keys($columns), 0, $after)];
-        $metas = array_slice(array_values(array_filter($order, fn (int $at): bool => ! isset($cards[$at]) && ! $columns[$at]->isToggledHidden)), 0, self::CARD_META);
+        $metas = array_slice(array_values(array_filter($order, fn (int $at): bool => ! isset($cards[$at]) && ! $columns[$at]->isToggledHidden && ! $columns[$at] instanceof ImageColumn)), 0, self::CARD_META);
 
         return $cards + array_fill_keys($metas, CardRole::Meta);
     }

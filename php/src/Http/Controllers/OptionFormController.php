@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http\Controllers;
 
+use Halogen\Files\RecordFiles;
 use Halogen\Form\OfferedRecords;
 use Halogen\Http\Catalog;
 use Halogen\Http\FormChoices;
@@ -47,6 +48,7 @@ final readonly class OptionFormController
         private RecordForm $form,
         private RecordValues $values,
         private RecordWriter $writer,
+        private RecordFiles $files,
         #[RouteParameter('resource')] string $resource,
     ) {
         $this->resource = $resources->get($resource);
@@ -59,8 +61,7 @@ final readonly class OptionFormController
         $fields = $this->form->fields($related, null, $offered->createForm());
 
         return response()->json(new OptionForm(
-            downloadUrls: new Map,
-            fileUrls: new Map,
+            ...$this->files->ofForm($related, null, $fields, []),
             form: $form->toSchema($fields, $this->choices->grant()),
             heading: $this->heading('resources.pages.create.title', ['label' => $related->modelLabel()]),
             optionLabels: $this->form->optionLabels($fields, null),
@@ -73,7 +74,7 @@ final readonly class OptionFormController
     {
         $attributes = $this->form->validate($request, $save->related, null, $save->offered->createForm());
 
-        return $this->choose($save, $this->writer->create($save->related, $attributes));
+        return $this->choose($save, $this->writer->create($save->related, $attributes, $save->offered->createForm()));
     }
 
     public function edit(Request $request, string $field, string $key): JsonResponse
@@ -84,8 +85,7 @@ final readonly class OptionFormController
         $values = $this->values->form($related, $record, $fields);
 
         return response()->json(new OptionForm(
-            downloadUrls: new Map,
-            fileUrls: new Map,
+            ...$this->files->ofForm($related, $record, $fields, $values->attributes),
             form: $related->resolveForm()->toSchema($fields, $this->choices->grant()),
             heading: $this->heading('resources.pages.edit.title', ['title' => $related->modelLabel()]),
             optionLabels: $this->form->optionLabels($fields, $record),

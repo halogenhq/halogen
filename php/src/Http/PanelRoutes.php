@@ -8,6 +8,7 @@ use Halogen\Http\Controllers\BulkActionController;
 use Halogen\Http\Controllers\BundleController;
 use Halogen\Http\Controllers\CatalogController;
 use Halogen\Http\Controllers\DashboardController;
+use Halogen\Http\Controllers\FileController;
 use Halogen\Http\Controllers\FormStateController;
 use Halogen\Http\Controllers\HomeController;
 use Halogen\Http\Controllers\LoginController;
@@ -16,6 +17,7 @@ use Halogen\Http\Controllers\OptionFormController;
 use Halogen\Http\Controllers\OptionsController;
 use Halogen\Http\Controllers\ResourceController;
 use Halogen\Http\Controllers\SelectTableController;
+use Halogen\Http\Controllers\UploadController;
 use Halogen\Http\Middleware\AdmitMember;
 use Halogen\Http\Middleware\AuthenticateSession;
 use Halogen\Http\Middleware\EncryptCookies;
@@ -72,6 +74,8 @@ final readonly class PanelRoutes
             ->where('file', '.*')
             ->defaults('renderer', $panel->renderer->id);
         $this->router->get("{$panel->path}/lang/{file}", CatalogController::class)->name("halogen.{$panel->id}.lang");
+        // Its URL is the permission, which the browser's viewers send without the page's headers.
+        $this->router->get("{$panel->path}/uploads/{as}", FileController::class)->whereIn('as', ['file', 'pdf', 'download'])->name("halogen.{$panel->id}.uploads.show");
 
         $this->router->prefix($panel->path)->name("halogen.{$panel->id}.")->middleware("halogen.{$panel->id}")
             ->group(function (Router $router) use ($panel): void {
@@ -101,6 +105,8 @@ final readonly class PanelRoutes
     private function pages(Router $router, PanelDefinition $panel): void
     {
         $router->get('/', DashboardController::class)->name('dashboard');
+        $router->post('uploads', UploadController::class)->name('uploads.store')
+            ->middleware(ThrottleRequests::with(UploadController::PER_MINUTE, prefix: "halogen.{$panel->id}.uploads"));
         foreach (PanelResources::build($panel, $this->container) as $class => $resource) {
             $this->resource($router, $class, $resource);
         }
