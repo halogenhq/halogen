@@ -8,9 +8,11 @@ use App\Admin\Actions\LocateOnMap;
 use App\Admin\Components\Location;
 use App\Admin\Components\MapPicker;
 use App\Admin\RelationManagers\VenueMeetups;
+use App\Admin\Widgets\VenueActivity;
 use App\Enums\Amenity;
 use App\Models\Meetup;
 use App\Models\Venue;
+use Halogen\Action\Page;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\ImageEntry;
@@ -170,6 +172,11 @@ final class VenueResource extends Resource
             TextColumn::make($venue->capacity)->numeric(0)->suffix(' '.__('seats'))->sortable(),
             Location::column($venue->location)->toggleableHiddenByDefault(),
         ]);
+    }
+
+    public function footerWidgets(): array
+    {
+        return [VenueActivity::make()->on(Page::View)];
     }
 
     public function relationManagers(): array

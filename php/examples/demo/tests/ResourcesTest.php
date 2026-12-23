@@ -121,7 +121,7 @@ it('keeps a colleague who still writes', function () {
 it('lets no member in before they verify their address', function () {
     actingAs(User::query()->where('email', 'invited@example.com')->firstOrFail());
 
-    get('/admin/forge')->assertForbidden();
+    get('/admin/forge')->assertRedirect('/admin/verify-email');
 });
 
 it('keeps a meetup on Hanoi time, and its stream key out of the page and the database', function () {
@@ -364,7 +364,7 @@ it('groups the desks in the sidebar, and counts what waits at them', function ()
     expect(array_map(fn (array $group): array => [$group['label'], ...array_column($group['items'], 'label')], $groups))->toBe([
         ['Newsroom', 'Posts', 'New post', 'Comments'],
         ['Events', 'Meetups', 'Venues'],
-        ['Audience', 'Subscribers', 'Issues'],
+        ['Audience', 'Overview', 'Subscribers', 'Issues'],
         ['Administration', 'Staff', 'Website', 'Analytics'],
     ])->and($page->inertiaProps('panel.navigation.0.items.0.children.0.label'))->toBe('Categories');
 });

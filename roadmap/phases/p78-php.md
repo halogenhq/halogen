@@ -267,8 +267,8 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.18 | **Rich text, Markdown, repeaters and builders (P31, P32).** | `php/src/RichContent/**`, `src/Form/{RichEditor,MarkdownEditor,Repeater,Builder}*` | done |
 | T78.19 | **Infolists, navigation and pages (P33, P23, P34),** with `make:halogen-page` and `make:halogen-component`. | `php/src/{Entries,Navigation}/**`, `src/Page*` | done but for what the notes leave to other tasks |
 | T78.20 | **PH4's pages and Shop's content,** as T70.16. | `docs/**`'s PHP text, `php/examples/shop/**` | done but for what the notes leave to other tasks |
-| T78.21 | **Widgets and notifications (P11, P13),** on Laravel's notifications and the database channel. | `php/src/{Widgets,Notifications}/**` | todo |
-| T78.22 | **Account pages, imports and exports (P14, P17).** See the notes below. | `php/src/{Accounts,Imports,Export}/**` | todo |
+| T78.21 | **Widgets and notifications (P11, P13),** on Laravel's notifications and the database channel. | `php/src/{Widgets,Notifications}/**` | done but for what the notes leave to other tasks |
+| T78.22 | **Account pages, imports and exports (P14, P17).** See the notes below. | `php/src/{Accounts,Imports,Export,Transfers}/**` | done but for what the notes leave to other tasks |
 | T78.23 | **Hardening and the plugin API (P36, P18 T18.1–T18.3).** | `php/src/{Plugin*,BootChecks*}` | todo |
 | T78.24 | **PH5's pages.** | `docs/**`'s PHP text, `php/examples/shop/**` | todo |
 | T78.25 | **Every engine (P45),** with D41's search and sort on PostgreSQL, MySQL, MariaDB and SQLite. | `php/src/Database/**`, CI's engines for PHP | todo |
@@ -400,7 +400,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Left for the tasks that own the builders:** cells that write (T78.30).
 - **A meetup's stream key is encrypted,** since the boot check refuses a `password()` that the database would hold as typed.
 - **Left out of the schema until the task that reads them:** the second factors, passkeys and GitHub's address (T78.35, T78.37), the portal's language (T78.39) and the search indexes (T78.25). A task adds its columns with its seed, and keeps the keys.
-- **`viewPanel` refuses a member whose address isn't verified,** since the page that asks for it comes with T78.22. Admins and editors log in with their password alone until T78.35.
+- **`viewPanel` refuses a member whose address isn't verified,** whom the panel sends to the page that asks for it. Admins and editors log in with their password alone until T78.35.
 - **`Relation::enforceMorphMap()`** gives the polymorphic types the names that the wire has, `post` and `meetup`.
 - **What the cases changed in the engine:** a write answers `302`, which Inertia's middleware makes `303` for a visit. A resource names its version's column. The navigation leaves the dashboard out, since the renderer leads with it. A logged-in user has the user menu, and so the logout. A file beside the messages that isn't a module is a `404`. A record carries `$title` only where it lacks its title's column, as the contract says.
 
@@ -452,7 +452,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **An action on one record or on none takes uploads,** each for its own modal. The run stores them, and deletes them again where it fails. Its modal starts without files and takes no path. The boot check refuses a file field in a bulk action, whose records would share the file, and in one that downloads, which runs on a later request.
 - **A copy of a record has none of its files,** since each belongs to one record.
 - **An image column of a related record needs a public disk,** since the related record's policy decides on its files.
-- **Left for the tasks that own the rest:** a CDN's origin in the panel's policy, a public `filesDisk()` and a quota of waiting uploads (T78.26); uploads in a page's form (T78.22); `cardImage()`, with the other card places (T78.29); the row expansion's files, which go through `RecordFiles` (T78.14).
+- **Left for the tasks that own the rest:** a CDN's origin in the panel's policy, a public `filesDisk()` and a quota of waiting uploads (T78.26); `cardImage()`, with the other card places (T78.29); the row expansion's files, which go through `RecordFiles` (T78.14).
 
 **T78.10 notes**
 - **Precognition** runs on `HandlePrecognitiveRequests` with the panel's rules, and a passed form still runs Halogen's own checks, as Go's routes do. The `precognition/**` cases hold all three languages to one answer.
@@ -466,7 +466,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Laravel's `TrimStrings` and `ConvertEmptyStringsToNull`** are global. The routes that take a form skip the first, since a field trims for itself unless it has `withoutTrim()`.
 - **Not in PHP:** `after_state_hydrated`, since `formatStateUsing()` reads the same JSON value, and a setter that makes a field live without a closure to run.
 - **Parity.** `live-fields` leaves PHP's known-missing list. The suite compares `field-presentation`'s and `conditions`' cases that PHP builds. T78.11 builds the rest.
-- **In The Forge:** each rule that the magazine asks for, and T78.9's fields, on the nine resources. The current password belongs to the profile (T78.22).
+- **In The Forge:** each rule that the magazine asks for, and T78.9's fields, on the nine resources. The current password belongs to the profile.
 - **Left for their tasks:** a resource's own rules, which read the record beside the fields. `rule()` takes a closure until a resource needs one.
 
 **T78.11 notes**
@@ -486,7 +486,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **An action's modal is a form.** Its closure returns fields and layouts, so conditions, abilities, hidden fields, form defaults, zones and a wizard's `afterValidation()` work as on a page. The boot check walks it. Only a resource's create and edit pages run form actions.
 - **In The Forge:** six forms take their layouts. The panel is in Hanoi's zone and in the language of the staff member, or of a guest's browser. Meetups and issues show Hanoi time in the list as in the form, whoever reads them.
 - **The Forge's copies.** CI copies its Vietnamese words and its panel messages from the Rust Forge. The messages go to `resources/messages`, since Laravel reads `resources/lang` in place of `lang` where it exists.
-- **Left for their tasks:** the current password and a section that an ability hides, on the profile (T78.22); the user menu's languages, translated fields and how each language writes amounts (T78.39).
+- **Left for their tasks:** the user menu's languages, translated fields and how each language writes amounts (T78.39).
 
 **T78.13 notes**
 - **Done:** actions on a record, on a selection, on the resource and by URL, their modals, footers, groups and downloads, the built-in ones with a copy, and `make:halogen-action`. `record-actions`, `toolbar-actions`, `optimistic-actions` and `action-presentation` left PHP's list. `php/tests/Http/{ActionTest,BulkActionTest,TenantActionTest}.php` cover the runs, the last between two tenants.
@@ -499,7 +499,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The input** reaches no event, no log line of Halogen's and no session: a refused form flashes none of it. A download waits in the cache encrypted, for five minutes and one visit of the user who ran it. A query that fails still logs its bindings, as Laravel does for any write.
 - **An action's URL** is relative, or its scheme is `http`, `https`, `mailto` or `tel`. A run that leads elsewhere fails, and a link of a record's shows nothing.
 - **Differs from Rust and Go:** `optimistic()` and `optimisticUsing()` are two setters, since one reads no record. `make:halogen-action` writes a test with `--test`, where Rust's always does, and takes no `--test` beside `--page`.
-- **For the tasks that own them:** a notification's `runUrl` (T78.21), the password confirmation (T78.22), the restore and the force delete (T78.31), and queued actions (T78.34). `withoutDatabaseTransactions()` waits for a use.
+- **For the tasks that own them:** the restore and the force delete (T78.31), and queued actions (T78.34). `withoutDatabaseTransactions()` waits for a use.
 - **A modal's form** takes every rule and state of T78.10. `ActionRequest` and `BulkActionRequest` authorize an action and answer its live validation, as `RecordSave` does for a page, and `.../actions/{action}/form-state` runs its live fields. Both spend the 60 live requests of the pages. Its routes keep the spaces of a text, and its options write no session.
 - **A field that `editableFor()` locks** shows read-only in the modal, sends nothing to the action and offers no options.
 - **`currentPassword()` in a modal** is `TextInput::make($input->input('current_password'))`, which needs no parameter of the input's constructor. It spends the five tries of the forms, before the run's transaction. A download asks for it once and keeps it out of the cache, and a footer's action never sees its parent's.
@@ -562,7 +562,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **An asset module** is a file of the host's `public` directory, served at its content's hash, with `elements.js` naming the components that it registers. The boot check compares that list with what the panel shows.
 - **The generators print what to add to the panel,** and edit no provider. `make:halogen-component` writes the element, its value's schema and its types, and reads the renderer's stubs, which CI copies to `php/react/stubs`.
 - **In The Forge:** infolists of posts, meetups, venues and subscribers, the five desks, the badges, Settings in the Website cluster, the map's three components and the user menu. The settings are one row of a table of their own, since the Settings plugin has no PHP half. The cache's purge, the index's rebuild and Invite staff wait for queued actions (T78.34) and invitations (T78.35).
-- **For the tasks that own them:** a host's field that uploads (T78.26); a page's upload, which the boot check refuses, since a page has no record to keep the file for (T78.22, whose profile page needs one); widgets on a page (T78.21); the profile and registration pages (T78.22); a plugin's asset modules (T78.23); the expanded row, which reads its infolist through `RecordEntries` (T78.29); cells that a component writes (T78.30); a tenant's pages and an amount's locale on an entry (T78.39); and `ProgressEntry`, `SparklineEntry` and peeks (T78.42).
+- **For the tasks that own them:** a host's field that uploads (T78.26); a plugin's asset modules (T78.23); the expanded row, which reads its infolist through `RecordEntries` (T78.29); cells that a component writes (T78.30); a tenant's pages and an amount's locale on an entry (T78.39); and `ProgressEntry`, `SparklineEntry` and peeks (T78.42).
 
 **T78.15 notes**
 - **Done:** relation managers over `HasMany`, `MorphMany`, `BelongsToMany` and `HasManyThrough`, as tabs or groups of the record's pages or on a page of their own; associate, dissociate, attach and detach, on a record and on a selection; the join row's form; a tab's badge and visibility; `isEager()`; the empty state's actions; `make:halogen-relation-manager`; and the test kit.
@@ -571,14 +571,41 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A manager is a class** that extends `RelationManager<Owner, Related>`. `relationship()` names the relation from the owner's columns, so analysis checks it.
 - **The boot check** refuses what a manager can't run: `ReplicateAction`, a download and a select's option form.
 - **The test kit** starts at `$this->panel('admin', $tenant)`. `resource()` and `relationManager()` visit pages, validate, write and run actions, and what a page shows is asserted on it. A failed assertion says what the page has. Fields' conditions are read as the browser reads them.
-- **The Forge's cases elsewhere:** `relation-managers/owner-scope` (T78.22), `has-many-through` and `lists/url-to-related` (T78.30), and `thread-without-create` (T78.31).
-- **Left for their tasks:** the export of a staff member's posts (T78.22); a create that the application replaces, which reuses a tag (T78.31).
+- **The Forge's cases elsewhere:** `owner-scope`, `has-many-through` and `lists/url-to-related` (T78.30), and `thread-without-create` (T78.31).
+- **Left for their tasks:** a create that the application replaces, which reuses a tag (T78.31).
 - **Not in PHP:** a relation that links one record twice.
 - **In The Forge:** the posts, reviews and beats of the staff, a post's comments, tags and issues, a meetup's issues, a section's comments and a venue's meetups.
 
+**T78.21 notes**
+- **Done, widgets:** stats, charts, tables and custom widgets; counts, sums, averages and extremes with a comparison, ranges and targets; trends from the minute to the year; partitions by a column or a relation; dashboards with filters, the panel's home among them; widgets on a resource's list and its record's pages; `eager()`, `poll()`, `cache()`, `visibleFor()`; `make:halogen-widget`, `make:halogen-dashboard`; and the test kit.
+- **Done, notifications:** toasts with actions, the bell on Laravel PHP's `database` channel, `runUrl()`, `halogen:install --notifications`, and the test kit over `Notification::fake()`.
+- **A dashboard is a page.** `pages()` takes it, with no setter of its own. An empty `slug()` makes it the home, and `widgets()` of the panel adds to the home alone.
+- **A refused filter** leaves the widgets on the filters' defaults, and the form keeps the value with its error. The query string alone sets a filter.
+- **Periods** follow `app.timezone`, and a stat's ranges UTC, as the contract says.
+- **A cached widget** is kept by tenant, locale, zone, filters and the page. Laravel PHP's `Cache::flexible()` refreshes it.
+- **The bell** shows a user their own notifications of the type `halogen`, whichever tenant they were about. They stay until the user removes them. A host prunes the table on its own schedule.
+- **`runUrl()` isn't signed.** The run authorizes, limits and locks as a press on the page does. It refuses an action with a form.
+- **A morph map** that a host enforces names its user model too, since a notification stores the user's type.
+- **Left for their tasks:** a table widget's summaries (T78.30), widgets that follow a record's changes and broadcast toasts (T78.33), and in The Forge `AgendaOverview` (T78.31) and `IssueReach`, which follows a send (T78.34).
+
 **T78.22 notes**
-- **Accounts** run on Laravel PHP's guards, password broker and `MustVerifyEmail`, with `pragmarx/google2fa` and `web-auth/webauthn-lib` where the account pages need them. Halogen's own pages and flows stay: Fortify is a host's choice, not Halogen's.
-- **Workbooks** read and write through `openspout/openspout`, in place of Rust's crate and Go's `excelize`.
+- **Done, accounts:** the login page, the password reset, the registration, the verified address, the profile with its password form, the password confirmation and the account's deletion, each with its page to extend; a page's `FileUpload`; and `make:halogen-page --profile` and `--registration`.
+- **Done, exports and imports:** CSV and workbooks, streamed or queued, on a list and on a relation manager; dialogs with options; `make:halogen-exporter` and `make:halogen-importer`, which add the method to the resource.
+- **Accounts** run on Laravel PHP's guards, password broker, `MustVerifyEmail` and events. Halogen's own pages and flows stay: Fortify is a host's choice, not Halogen's. `pragmarx/google2fa` and `web-auth/webauthn-lib` come with the second factors (T78.35).
+- **A reset asked for** answers the same for an unknown address, a refused user and one mailed a minute ago, within a timebox of 500 ms. A registration does tell that an address is taken, at two tries a minute.
+- **A password update** rotates the remember token and ends the user's other sessions. The host's own `web` routes end them only with Laravel's `AuthenticateSession`.
+- **Reset links** take their host from the request, so a host sets `TrustHosts`.
+- **An email change** asks for the current password where the form declares it, as The Forge's profile does. The address waits for no link (T78.37).
+- **Workbooks** read and write through `openspout/openspout` 5, which a host requires itself. `composer.json` suggests it.
+- **A CSV streams** up to `maxRows()`. Its link works once, for five minutes, for the user and the list that asked. A larger file and a workbook go through the queue and need `databaseNotifications()`.
+- **A queued run** is a batch of Laravel PHP's. Each job asks for the panel, the tenant, the owner and the policy again, and refuses an export whose columns changed since it started. A host keeps the queue's `retry_after` above the export's `timeout()`.
+- **A list's query that the export can't read whole** is refused, where Rust and Go export what they read of it.
+- **An imported row** goes through the form, the policy and the hooks. It writes a field that the page only shows, as Go does, and never one that the policy keeps from the user. A blank cell of a created record takes the form's default.
+- **`halogen_import_rows`** holds what came of each row, in the row's transaction, so a job that runs again writes none twice. This needs the model on the default connection. `halogen:prune` deletes what no import reads.
+- **An import that fails** for another reason than a row's own tries each chunk three times, then says "Import stopped". The written rows stay.
+- **The files** are on a private disk, under a path hashed from the panel, the user, the list, the tenant and the owner. `exportsRetention()` keeps them seven days.
+- **In The Forge:** both profiles, the writers' portal with its sign-up at `/write`, Change role behind a confirmed password, the mailing list's export and import, the partners' feed, and the export of the posts and of a writer's posts.
+- **Left for their tasks:** the second factors, passkeys and social login (T78.35); an email change that waits for its link (T78.37); an import's retry, cancel and progress (T78.34); the export of the agenda's programme (T78.31); a translated column of a file (T78.39); and `relation-managers/owner-scope`, which writes a cell (T78.30).
 
 **T78.26 notes**
 - **The session lock** is Laravel's route session blocking on the panel's write routes. The task checks that it covers what Rust's `BlockSession` and Go's `SessionLock` cover, and the HTTP cases decide.

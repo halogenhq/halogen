@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\SubscriberStatus;
+use App\Notifications\ConfirmSubscription;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Notifications\Notifiable;
 
 final class Subscriber extends Model
 {
+    use Notifiable;
+
     /** @return BelongsTo<Publication, $this> */
     public function publication(): BelongsTo
     {
@@ -23,6 +27,12 @@ final class Subscriber extends Model
         'events' => 'Meetups and events',
         'careers' => 'Careers',
     ];
+
+    /** Mails the link that confirms the reader's address. */
+    public function sendConfirmation(): void
+    {
+        $this->notify(new ConfirmSubscription);
+    }
 
     protected function casts(): array
     {

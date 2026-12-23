@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Admin\Actions;
 
+use App\Admin\Plural;
 use App\Models\Post;
 use App\Models\User;
 use Halogen\Action\ActionResult;
@@ -52,6 +53,6 @@ final class ClearMyDrafts extends PageAction
             return $drafts->count();
         }, attempts: 3);
 
-        return ActionResult::success(trans_choice('Deleted :count drafts.', $count));
+        return ActionResult::success(Plural::of($count, 'Deleted :count draft.', 'Deleted :count drafts.'));
     }
 }

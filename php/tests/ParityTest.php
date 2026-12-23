@@ -20,7 +20,12 @@ use Halogen\Tests\Parity\Corpus;
 use Halogen\Tests\Parity\Declarations;
 use Halogen\Tests\Parity\Infolists;
 use Halogen\Tests\Parity\Post;
+use Halogen\Tests\Parity\Widgets;
 use Halogen\Tests\TestCase;
+use Halogen\Widgets\Context;
+use Halogen\Widgets\Placement;
+use Halogen\Widgets\Widget;
+use Halogen\Widgets\WidgetProps;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 
@@ -53,7 +58,7 @@ function driftFrom(string $file, string $part, array $built): array
 }
 
 it('builds each corpus file, or lists the phase that will', function () {
-    $built = array_keys([...Declarations::forms(), ...Declarations::resources(), ...Infolists::whole(), ...Declarations::managers(), 'resource-names' => []]);
+    $built = array_keys([...Declarations::forms(), ...Declarations::resources(), ...Infolists::whole(), ...Declarations::managers(), ...Widgets::files(), 'resource-names' => [], 'dashboards' => []]);
     $missing = array_column(Corpus::missing(), 'file');
 
     expect(collect([...$built, ...$missing])->sort()->values()->all())->toBe(collect(Corpus::files())->sort()->values()->all())
@@ -61,7 +66,7 @@ it('builds each corpus file, or lists the phase that will', function () {
 });
 
 it('accepts a difference only with a note, in a file that it builds', function () {
-    $built = array_keys([...Declarations::forms(), ...Declarations::resources(), ...Infolists::whole(), ...Declarations::managers()]);
+    $built = array_keys([...Declarations::forms(), ...Declarations::resources(), ...Infolists::whole(), ...Declarations::managers(), ...Widgets::files()]);
 
     expect(array_filter(Corpus::accepted(), fn (array $entry): bool => trim($entry['note']) === '' || ! in_array($entry['file'], $built, true)))->toBe([]);
 });
@@ -70,13 +75,30 @@ it('builds the forms of the corpus', function (string $file) {
     $forms = array_map(Corpus::form(...), Declarations::forms()[$file]);
 
     expect(driftFrom($file, 'form', $forms))->toBe([]);
-})->with(array_values(array_diff(Corpus::files(), ['resource-names', ...array_keys([...Declarations::resources(), ...Infolists::whole(), ...Declarations::managers()])], array_column(Corpus::missing(), 'file')))); // A relation needs the application, which starts after the data sets.
+})->with(array_values(array_diff(Corpus::files(), ['resource-names', 'dashboards', ...array_keys([...Declarations::resources(), ...Infolists::whole(), ...Declarations::managers(), ...Widgets::files()])], array_column(Corpus::missing(), 'file')))); // A relation needs the application, which starts after the data sets.
 
 it('builds the forms of a file whose other cases wait', function (string $file) {
     foreach (Declarations::partialForms()[$file] as $case => $form) {
         expect(Corpus::differences(Corpus::cases($file)[$case]['form'], Corpus::form($form)))->toBe([]);
     }
 })->with(array_keys(Declarations::partialForms()));
+
+it('builds the widgets of the corpus and their data', function (string $file) {
+    $widgets = $data = [];
+    foreach (Widgets::files()[$file] as $case) {
+        // The corpus leaves out what each kind of widget gets on a page, its width and when it loads, and an icon's drawing is no builder's.
+        $widgets[] = array_map(fn (Widget $widget): array => array_diff_key(
+            Corpus::decode(WidgetProps::schema(new Placement($widget::class), $widget, new Context)),
+            ['columnSpan' => true, 'whenVisible' => true],
+        ), $case);
+        $data[] = Corpus::decode(array_combine(
+            array_map(fn (Widget $widget): string => $widget->name(), $case),
+            array_map(fn (Widget $widget): array => array_diff_key(Corpus::decode($widget->data(new Context(filter: 'quarter'), request())), ['iconNodes' => true]), $case),
+        ));
+    }
+
+    expect(driftFrom($file, 'widgets', $widgets))->toBe([])->and(driftFrom($file, 'data', $data))->toBe([]);
+})->with(array_keys(Widgets::files()));
 
 it('builds the infolists of the corpus', function (string $file) {
     expect(driftFrom($file, 'infolist', array_map(Corpus::infolist(...), Infolists::whole()[$file])))->toBe([]);

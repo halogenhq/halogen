@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http\Controllers;
 
+use Halogen\Accounts\PasswordConfirmation;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BuiltinAction;
 use Halogen\Action\FooterAction;
@@ -44,6 +45,7 @@ use Halogen\Schema\ActionModal;
 use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
 use Halogen\Schema\Status;
+use Halogen\Support\RecordKey;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Container\Attributes\RouteParameter;
 use Illuminate\Database\Eloquent\Model;
@@ -72,6 +74,7 @@ final readonly class ActionController
         private RecordForm $records,
         private RecordValues $values,
         private RecordEntries $entries,
+        private PasswordConfirmation $confirmation,
         #[RouteParameter('resource')] string $resource,
     ) {
         $this->resource = $resources->get($resource);
@@ -81,6 +84,7 @@ final readonly class ActionController
     {
         $bound = $asked->action;
         $found = $asked->record ?? throw new LogicException('The route of a record\'s action names its record.');
+        $this->confirmation->checkAction($request, $bound, (string) RecordKey::of($found->getRouteKey()));
         if ($this->resource instanceof ManagedResource && $bound->definition instanceof BuiltinAction) {
             return $this->manage($this->resource, $writer, $saved, $links, $bound, $found);
         }
@@ -111,6 +115,7 @@ final readonly class ActionController
     public function resource(Request $request, ActionRequest $asked, RelationLinks $links): Response
     {
         $bound = $asked->action;
+        $this->confirmation->checkAction($request, $bound);
         if ($this->resource instanceof ManagedResource && $bound->definition instanceof BuiltinAction) {
             // Create opens a form, which `store` takes.
             abort_unless($bound->definition instanceof LinkAction, 404);

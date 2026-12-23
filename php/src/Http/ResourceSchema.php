@@ -6,6 +6,7 @@ namespace Halogen\Http;
 
 use Closure;
 use Halogen\Action\BoundAction;
+use Halogen\Action\BoundActions;
 use Halogen\Action\Page;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Form\Field;
@@ -19,8 +20,10 @@ use Halogen\Schema\ActionItem;
 use Halogen\Schema\Breadcrumb;
 use Halogen\Schema\CardRole;
 use Halogen\Schema\DefaultSort;
+use Halogen\Schema\Exporter;
 use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\Form;
+use Halogen\Schema\Importer;
 use Halogen\Schema\Infolist;
 use Halogen\Schema\Map;
 use Halogen\Schema\OptionModals;
@@ -44,7 +47,7 @@ final readonly class ResourceSchema
     // What a card shows under its title.
     private const int CARD_META = 2;
 
-    public function __construct(private ResourceActions $actions, private ActionSchema $actionSchema) {}
+    public function __construct(private ResourceActions $actions, private ActionSchema $actionSchema, private TransferSchema $transfers) {}
 
     /**
      * @param  \Halogen\Resource<*>  $resource
@@ -65,7 +68,7 @@ final readonly class ResourceSchema
             array_filter($this->actions->ofHeader($resource, Page::Index)->all(), fn (BoundAction $action): bool => $action->handler !== null && in_array($action->handler::class, $offered, true)),
         ));
 
-        return $this->schema($resource, $resource->resolveForm()->toSchema($form, $grant), $this->table($table, $resource->resolveRecordTitle()?->name(), $rows, $toolbar, $header, $empty), $viewed, $breadcrumbs);
+        return $this->schema($resource, $resource->resolveForm()->toSchema($form, $grant), $this->table($table, $resource->resolveRecordTitle()?->name(), $rows, $toolbar, $header, $empty, exporter: $this->transfers->exporter($resource), importer: $this->transfers->importer($resource)), $viewed, $breadcrumbs);
     }
 
     /**
@@ -76,6 +79,16 @@ final readonly class ResourceSchema
     public function choosing(Resource $resource, ListTable $table): Schema
     {
         return $this->schema($resource, new Form(new Map(['default' => 1]), []), $this->table($table, $resource->resolveRecordTitle()?->name(), [], [], [], isChoosing: true));
+    }
+
+    /**
+     * The resource's table on another page, with no form and nothing on several records.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function inWidget(Resource $resource, ListTable $table, BoundActions $rows): Schema
+    {
+        return $this->schema($resource, new Form(new Map(['default' => 1]), []), $this->table($table, $resource->resolveRecordTitle()?->name(), $this->actionSchema->of($resource, $rows), [], []));
     }
 
     /**
@@ -110,7 +123,7 @@ final readonly class ResourceSchema
      * @param  list<ActionItem>  $headerActions
      * @param  list<string>  $emptyStateActions
      */
-    private function table(ListTable $table, ?string $title, array $recordActions, array $toolbarActions, array $headerActions, array $emptyStateActions = [], bool $isChoosing = false): Table
+    private function table(ListTable $table, ?string $title, array $recordActions, array $toolbarActions, array $headerActions, array $emptyStateActions = [], bool $isChoosing = false, Exporter|Absent $exporter = Absent::Property, Importer|Absent $importer = Absent::Property): Table
     {
         $columns = $table->columns;
         $declared = $table->declared;
@@ -136,7 +149,9 @@ final readonly class ResourceSchema
             emptyStateDescription: $declared->emptyStateDescription ?? Absent::Property,
             emptyStateHeading: $declared->emptyStateHeading ?? Absent::Property,
             emptyStateIcon: $declared->emptyStateIcon ?? Absent::Property,
+            exporter: $exporter,
             filtersFormWidth: $declared->filtersFormWidth ?? ($declared->filtersLayout === FiltersLayout::Modal ? Width::Lg : Width::Sm),
+            importer: $importer,
             pollingInterval: $isChoosing || $declared->pollingSeconds === null ? Absent::Property : $declared->pollingSeconds * 1000,
             recordActionsPosition: $declared->recordActionsPosition ?? Absent::Property,
             searchLabels: $table->searchLabels ?? Absent::Property,

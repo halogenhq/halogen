@@ -9,6 +9,7 @@ use Halogen\Action\Definition;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\EditAction;
+use Halogen\Action\Page;
 use Halogen\Action\ReplicateAction;
 use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
@@ -19,6 +20,7 @@ use Halogen\Form\Select;
 use Halogen\Form\TextInput;
 use Halogen\Form\Toggle;
 use Halogen\Resource;
+use Halogen\Schema\ContainerSize;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Tests\Fixtures\Models\Post;
@@ -75,6 +77,20 @@ final class StoryResource extends Resource
             ])
             ->toolbarActions([PublishSelected::class, PublishTogether::class, Digest::class, DeleteBulkAction::make()])
             ->emptyStateActions(SyncFeed::class);
+    }
+
+    public function headerWidgets(): array
+    {
+        return [
+            StoryFigures::make()->on(Page::Index)->cache(60, 600),
+            StoryTrend::make()->on(Page::Index)->poll(30)->columnSpan(['default' => 1, 'xl' => 2])->visibleFrom(ContainerSize::Md)->placeholderHeight(320)->visibleFor('feature'),
+            Byline::make()->on(Page::View, Page::Edit)->eager()->visibleFor('viewFee'),
+        ];
+    }
+
+    public function footerWidgets(): array
+    {
+        return [LatestStories::make()->on(Page::View)];
     }
 
     public function indexHeaderActions(): array

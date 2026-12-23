@@ -1,0 +1,67 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Admin\Dashboards;
+
+use App\Admin\Widgets\AudienceOverview;
+use App\Admin\Widgets\NewSubscribers;
+use App\Admin\Widgets\NextMeetup;
+use App\Admin\Widgets\PendingComments;
+use App\Admin\Widgets\PostsByCategory;
+use App\Admin\Widgets\WriterFees;
+use App\Models\Post;
+use App\Models\Subscriber;
+use Halogen\Dashboard;
+use Halogen\Eloquent\Columns;
+use Halogen\Form\DateRangePicker;
+use Halogen\Form\Form;
+use Halogen\Form\Select;
+
+/**
+ * The editor-in-chief's morning.
+ *
+ * @extends Dashboard<DashboardFilters>
+ */
+final class AdminDashboard extends Dashboard
+{
+    protected string $filters = DashboardFilters::class;
+
+    public function ability(): string
+    {
+        return 'view-panel';
+    }
+
+    public function slug(): string
+    {
+        return '';
+    }
+
+    /** They look at the same days and section each morning, from wherever they open the panel. */
+    public function shouldPersistFilters(): bool
+    {
+        return true;
+    }
+
+    public function filtersForm(Columns $filters): Form
+    {
+        return Form::make([
+            DateRangePicker::make($filters->from, $filters->to)->label(__('Days'))->startLabel(__('From'))->endLabel(__('To'))->withoutTime(),
+            Select::relationship((new Columns(Post::class))->category->name)->label(__('Section'))->placeholder(__('Every section'))->visibleFor('view-sections'),
+        ])->columns(2);
+    }
+
+    public function widgets(): array
+    {
+        return [
+            // The morning's figures show with the page.
+            AudienceOverview::make()->eager()->columnSpanFull(),
+            WriterFees::make()->visibleFor('viewFee', Post::class),
+            // Counting the subscribers by day is expensive, and changes slowly.
+            NewSubscribers::make()->visibleFor('viewAny', Subscriber::class)->cache(600, 3600),
+            PostsByCategory::class,
+            PendingComments::make()->poll(30)->placeholderHeight(320),
+            NextMeetup::class,
+        ];
+    }
+}

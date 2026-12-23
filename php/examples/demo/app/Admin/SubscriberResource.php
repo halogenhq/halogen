@@ -4,26 +4,42 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\Widgets\AudienceGrowth;
+use App\Admin\Widgets\SubscribersByStatus;
 use App\Enums\SubscriberStatus;
 use App\Models\Subscriber;
+use Halogen\Action\DeleteBulkAction;
+use Halogen\Action\ExportBulkAction;
+use Halogen\Action\Page;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\TextEntry;
+use Halogen\Export\Csv;
+use Halogen\Export\ExportColumn;
+use Halogen\Export\Exporter;
+use Halogen\Export\Xlsx;
 use Halogen\Form\CheckboxList;
 use Halogen\Form\Form;
 use Halogen\Form\Hidden;
 use Halogen\Form\Select;
 use Halogen\Form\TextInput;
+use Halogen\Form\Toggle;
+use Halogen\Imports\ImportColumn;
+use Halogen\Imports\Importer;
 use Halogen\Resource;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
+use Halogen\Schema\Operation;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+
+use function Halogen\Form\field;
 
 /** @extends \Halogen\Resource<Subscriber> */
 final class SubscriberResource extends Resource
@@ -78,6 +94,13 @@ final class SubscriberResource extends Resource
                 ->columns(2)
                 ->columnSpanFull(),
             Hidden::make($subscriber->source)->default('panel'),
+            Toggle::make($subscriber->input('send_confirmation'))
+                ->label(__('Send confirmation email'))
+                ->helperText(__('Mails the link that confirms the address, as the website does.'))
+                ->default(true)
+                ->visibleOn(Operation::Create)
+                ->visibleWhen(field($subscriber->status)->eq(SubscriberStatus::Pending))
+                ->columnSpanFull(),
         ])->columns(2);
     }
 
@@ -104,7 +127,64 @@ final class SubscriberResource extends Resource
         ])->filters([
             SelectFilter::enum($subscriber->status)->default(SubscriberStatus::Subscribed)->alwaysVisible(),
             TernaryFilter::nullable($subscriber->confirmed_at)->label(__('Confirmed'))->default(true),
+        ])->toolbarActions([ExportBulkAction::make(), DeleteBulkAction::make()]);
+    }
+
+    /** The newsletter's mailing service takes a workbook. A sponsor's report shows who reads the edition, and not how to write to them. */
+    public function export(Columns $subscriber): Exporter
+    {
+        return Exporter::make([
+            ExportColumn::make($subscriber->email)->stateUsing(
+                fn (Subscriber $subscriber, SubscriberExportOptions $options): string => $options->mask_addresses ? self::masked($subscriber->email) : $subscriber->email,
+            ),
+        ])->formats(new Xlsx, new Csv)->options(SubscriberExportOptions::class, fn (Columns $options): array => [
+            Toggle::make($options->mask_addresses)
+                ->label(__('Mask the addresses'))
+                ->helperText(__("For a sponsor's report. The mailing service needs the whole addresses.")),
         ]);
+    }
+
+    /** The sign-up sheets of the meetups and the lists of partner newsletters, whose English headers map in every language. */
+    public function import(Columns $subscriber): Importer
+    {
+        return Importer::make([
+            ImportColumn::make($subscriber->email)->requiredMapping()->guess('E-mail', 'Email address')->example('ann@example.com'),
+            ImportColumn::make($subscriber->first_name)->requiredMapping()->guess('First name')->example('Ann'),
+            // A sheet without the last name of a reader on the list keeps the one that they have.
+            ImportColumn::make($subscriber->last_name)->ignoreBlankState()->guess('Last name')->example('Lee'),
+            ImportColumn::make($subscriber->interests)->label(__('Editions'))->guess('Editions')->example('weekly, events'),
+            ImportColumn::make($subscriber->locale)->label(__('Language'))->guess('Language')->example('en'),
+        ])
+            ->resolveRecord($subscriber->email)
+            ->fillOnCreate($subscriber->source, 'import')
+            ->fillOnCreate($subscriber->status, SubscriberStatus::Pending)
+            ->fillOnCreateUsing($subscriber->input('send_confirmation'), fn (SubscriberImportOptions $options): bool => $options->send_confirmation)
+            ->options(SubscriberImportOptions::class, fn (Columns $options): array => [
+                Toggle::make($options->send_confirmation)
+                    ->label(__('Send the confirmation email'))
+                    ->helperText(__('Each new address in the file gets an email, and its reader gets the newsletter once they follow the link in it.')),
+            ]);
+    }
+
+    public function mutateBeforeCreate(array $attributes): array
+    {
+        if (($attributes['send_confirmation'] ?? false) === true) {
+            // The mail's link needs the reader, and the queue may be quicker than the transaction.
+            DB::afterCommit(fn () => $this->scopedQuery()->where('email', $attributes['email'])->firstOrFail()->sendConfirmation());
+        }
+
+        return $attributes;
+    }
+
+    public function headerWidgets(): array
+    {
+        return [AudienceGrowth::make()->on(Page::Index), SubscribersByStatus::make()->on(Page::Index)];
+    }
+
+    /** Such as m•••@example.com. */
+    private static function masked(string $email): string
+    {
+        return Str::substr($email, 0, 1).'•••@'.Str::after($email, '@');
     }
 
     /** @return list<string> */

@@ -1,0 +1,383 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Widgets;
+
+use Carbon\CarbonImmutable;
+use DateTimeInterface;
+use Halogen\Eloquent\Column;
+use Halogen\Eloquent\Moments;
+use Halogen\Http\SafeUrl;
+use Halogen\Schema\Absent;
+use Halogen\Schema\Color;
+use Halogen\Schema\CustomColor;
+use Halogen\Schema\CustomIcon;
+use Halogen\Schema\FormattedValue;
+use Halogen\Schema\Icon;
+use Halogen\Schema\Map;
+use Halogen\Schema\NumberFormat;
+use Halogen\Schema\ProgressThreshold;
+use Halogen\Schema\Stat as Schema;
+use Halogen\Schema\StatComparison;
+use Halogen\Schema\StatProgress;
+use Halogen\Support\Codes;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use InvalidArgumentException;
+use LogicException;
+
+/**
+ * A figure with its label, and what tells more of it.
+ *
+ * @template TModel of Model
+ */
+final class Stat
+{
+    /** @var array{Column<Model, mixed>, StatRange}|null */
+    private ?array $compared = null;
+
+    /** @var list<StatRange> */
+    private array $ranges = [];
+
+    private ?string $description = null;
+
+    private Icon|CustomIcon|null $descriptionIcon = null;
+
+    /** @var array<string, FormattedValue> */
+    private array $descriptionValues = [];
+
+    private Icon|CustomIcon|null $icon = null;
+
+    private ?string $url = null;
+
+    private Color|CustomColor|null $color = null;
+
+    private Color|CustomColor|null $descriptionColor = null;
+
+    private Color|CustomColor|null $chartColor = null;
+
+    /** @var list<int|float> */
+    private array $chart = [];
+
+    private ?NumberFormat $numeric = null;
+
+    private int|float|string|null $target = null;
+
+    /** @var array<int, Color|CustomColor> */
+    private array $thresholds = [];
+
+    /** @param int|float|string|Formatted|array{Calculation, Builder<TModel>}|null $value */
+    private function __construct(private readonly string $label, private readonly int|float|string|Formatted|array|null $value) {}
+
+    /**
+     * A figure that the host computes. A text shows as it is, and an exact number as text shows as a number.
+     *
+     * @return self<never>
+     */
+    public static function make(string $label, int|float|string|Formatted|null $value): self
+    {
+        /** @var self<never> */
+        return new self($label, $value);
+    }
+
+    /**
+     * @template TOf of Model
+     *
+     * @param  Builder<TOf>  $query
+     * @return self<TOf>
+     */
+    public static function count(string $label, Builder $query): self
+    {
+        return new self($label, [new Calculation(Figure::Count), $query]);
+    }
+
+    /**
+     * @template TOf of Model
+     *
+     * @param  Builder<TOf>  $query
+     * @param  Column<TOf, int|float|numeric-string>  $column
+     * @return self<TOf>
+     */
+    public static function sum(string $label, Builder $query, Column $column): self
+    {
+        return new self($label, [new Calculation(Figure::Sum, $column), $query]);
+    }
+
+    /**
+     * @template TOf of Model
+     *
+     * @param  Builder<TOf>  $query
+     * @param  Column<TOf, int|float|numeric-string>  $column
+     * @return self<TOf>
+     */
+    public static function avg(string $label, Builder $query, Column $column): self
+    {
+        return new self($label, [new Calculation(Figure::Average, $column), $query]);
+    }
+
+    /**
+     * @template TOf of Model
+     *
+     * @param  Builder<TOf>  $query
+     * @param  Column<TOf, int|float|numeric-string>  $column
+     * @return self<TOf>
+     */
+    public static function min(string $label, Builder $query, Column $column): self
+    {
+        return new self($label, [new Calculation(Figure::Min, $column), $query]);
+    }
+
+    /**
+     * @template TOf of Model
+     *
+     * @param  Builder<TOf>  $query
+     * @param  Column<TOf, int|float|numeric-string>  $column
+     * @return self<TOf>
+     */
+    public static function max(string $label, Builder $query, Column $column): self
+    {
+        return new self($label, [new Calculation(Figure::Max, $column), $query]);
+    }
+
+    /**
+     * Keeps the figure to the rows of the last days, and compares it with that of as many days before them.
+     *
+     * @param  Column<TModel, DateTimeInterface>  $date
+     * @return $this
+     */
+    public function comparePrevious(Column $date, int $days): self
+    {
+        $this->compared = [$date, StatRange::days($days)];
+
+        return $this;
+    }
+
+    /**
+     * What the user picks from in place of the days of `comparePrevious()`, which are one of them. The stats of a widget
+     * share the pick.
+     *
+     * @return $this
+     */
+    public function ranges(StatRange ...$ranges): self
+    {
+        $this->ranges = array_values($ranges);
+
+        return $this;
+    }
+
+    /** @return $this */
+    public function icon(Icon|CustomIcon $icon): self
+    {
+        $this->icon = $icon;
+
+        return $this;
+    }
+
+    /**
+     * @param  string|ListUrl<*>  $url
+     * @return $this
+     */
+    public function url(string|ListUrl $url): self
+    {
+        $this->url = SafeUrl::check((string) $url);
+
+        return $this;
+    }
+
+    /** @return $this */
+    public function description(string $description): self
+    {
+        $this->description = $description;
+
+        return $this;
+    }
+
+    /** @return $this */
+    public function descriptionIcon(Icon|CustomIcon $icon): self
+    {
+        $this->descriptionIcon = $icon;
+
+        return $this;
+    }
+
+    /**
+     * What `:name` stands for in the description.
+     *
+     * @return $this
+     */
+    public function descriptionValue(string $name, Formatted $value): self
+    {
+        $this->descriptionValues[$name] = $value->value;
+
+        return $this;
+    }
+
+    /** @return $this */
+    public function color(Color|CustomColor $color): self
+    {
+        $this->color = $color;
+
+        return $this;
+    }
+
+    /** @return $this */
+    public function descriptionColor(Color|CustomColor $color): self
+    {
+        $this->descriptionColor = $color;
+
+        return $this;
+    }
+
+    /** @return $this */
+    public function chartColor(Color|CustomColor $color): self
+    {
+        $this->chartColor = $color;
+
+        return $this;
+    }
+
+    /**
+     * A line under the figure.
+     *
+     * @param  list<int|float|TrendValue>  $points
+     * @return $this
+     */
+    public function chart(array $points): self
+    {
+        $this->chart = array_map(fn (int|float|TrendValue $point): int|float => $point instanceof TrendValue ? $point->value : $point, $points);
+
+        return $this;
+    }
+
+    /**
+     * An amount in the currency of an ISO 4217 code, in the page's language or in a locale such as `vi-VN`.
+     *
+     * @return $this
+     */
+    public function money(string $currency, ?string $locale = null): self
+    {
+        $currency = strtoupper($currency);
+
+        if (! Codes::isCurrency($currency)) {
+            throw new InvalidArgumentException("The [{$this->label}] stat has the currency [{$currency}], which isn't an ISO 4217 code.");
+        }
+
+        return $this->format(new NumberFormat(currency: $currency, locale: $locale ?? Absent::Property));
+    }
+
+    /** @return $this */
+    public function numeric(?int $decimalPlaces = null, ?string $locale = null): self
+    {
+        return $this->format(new NumberFormat(decimalPlaces: $decimalPlaces ?? Absent::Property, locale: $locale ?? Absent::Property));
+    }
+
+    /**
+     * Fills a bar as the figure nears it.
+     *
+     * @return $this
+     */
+    public function target(int|float|string|null $target): self
+    {
+        $this->target = $target ?? 0;
+
+        return $this;
+    }
+
+    /**
+     * The color of the bar from a share of the target up, in percent.
+     *
+     * @return $this
+     */
+    public function threshold(int $from, Color|CustomColor $color): self
+    {
+        $this->thresholds[$from] = $color;
+
+        return $this;
+    }
+
+    /**
+     * Warns as the figure nears its target, as the use of a quota does.
+     *
+     * @return $this
+     */
+    public function lowerIsBetter(): self
+    {
+        return $this->threshold(75, Color::Warning)->threshold(100, Color::Danger);
+    }
+
+    /** @internal */
+    public function toSchema(?string $picked = null): Schema
+    {
+        [$value, $comparison, $range] = is_array($this->value) ? $this->figure($this->value[0], $this->value[1], $picked) : [$this->value, null, null];
+        ksort($this->thresholds);
+
+        if ($this->target === null && $this->thresholds !== []) {
+            throw new LogicException("The [{$this->label}] stat colors a bar that it lacks: give it a `target()`.");
+        }
+
+        return new Schema(
+            label: $this->label,
+            value: $value instanceof Formatted ? $value->value->value : $value,
+            chart: $this->chart ?: Absent::Property,
+            chartColor: $this->chartColor ?? Absent::Property,
+            color: $this->color ?? Absent::Property,
+            comparison: $comparison ?? Absent::Property,
+            description: $this->description ?? Absent::Property,
+            descriptionColor: $this->descriptionColor ?? Absent::Property,
+            descriptionIcon: $this->descriptionIcon ?? Absent::Property,
+            descriptionValues: $this->descriptionValues === [] ? Absent::Property : new Map($this->descriptionValues),
+            icon: $this->icon ?? Absent::Property,
+            numeric: $this->numeric ?? Absent::Property,
+            progress: $this->target === null ? Absent::Property : new StatProgress(
+                $this->target,
+                array_map(fn (Color|CustomColor $color, int $from): ProgressThreshold => new ProgressThreshold($color, $from), $this->thresholds, array_keys($this->thresholds)) ?: Absent::Property,
+            ),
+            range: $range ?? Absent::Property,
+            ranges: $range === null ? Absent::Property : array_map(fn (StatRange $offered): string => $offered->value, $this->ranges),
+            url: $this->url ?? Absent::Property,
+            valueFormat: $value instanceof Formatted ? $value->value->format : Absent::Property,
+        );
+    }
+
+    /** @return $this */
+    private function format(NumberFormat $format): self
+    {
+        if ($this->value instanceof Formatted) {
+            throw new LogicException("The [{$this->label}] stat's value is a moment, a size or a length of time, which has a format of its own.");
+        }
+
+        $this->numeric = $format;
+
+        return $this;
+    }
+
+    /**
+     * @param  Builder<TModel>  $query
+     * @return array{int|float|string|null, StatComparison|null, string|null}
+     */
+    private function figure(Calculation $calculation, Builder $query, ?string $picked): array
+    {
+        if ($this->compared === null) {
+            if ($this->ranges !== []) {
+                throw new LogicException("The [{$this->label}] stat offers ranges of no date: name it with `comparePrevious()`.");
+            }
+
+            return [$calculation->value($query), null, null];
+        }
+
+        [$date, $default] = $this->compared;
+        $offered = array_map(fn (StatRange $range): string => $range->value, $this->ranges);
+
+        if ($offered !== [] && ! in_array($default->value, $offered, true)) {
+            throw new LogicException("The [{$this->label}] stat opens on {$default->value}, which its `ranges()` lack.");
+        }
+
+        $range = in_array($picked, $offered, true) ? StatRange::of((string) $picked) : $default;
+        $now = CarbonImmutable::now();
+        [$current, $previous] = array_map(fn (array $span) => $calculation->value(Moments::between($query, $date, ...$span)), [$range->current($now), $range->previous($now)]);
+        $change = $current === null || $previous === null || $previous == 0 ? null : ((float) $current - (float) $previous) / abs((float) $previous);
+
+        return [$current, new StatComparison($change, $range->length($now)), $offered === [] ? null : $range->value];
+    }
+}

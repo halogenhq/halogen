@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Admin\Actions;
 
+use App\Admin\PostResource;
 use App\Enums\Stage;
 use App\Models\Post;
 use Halogen\Action\Action;
@@ -15,10 +16,13 @@ use Halogen\Action\KeyBinding;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\DateTimePicker;
 use Halogen\Notification;
+use Halogen\NotificationAction;
 use Halogen\Schema\Color;
+use Halogen\Schema\Icon;
 use Halogen\Schema\Status;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 
 /** @extends Action<Post, PublishInput> */
 final class Publish extends Action
@@ -61,6 +65,17 @@ final class Publish extends Action
             'lock_version' => $record->lock_version + 1,
         ])->save();
 
-        return ActionResult::notify(Notification::make(__('Published.'))->body($record->title)->status(Status::Success));
+        $author = $record->user;
+        if ($author !== null && ! $author->is(Auth::user())) {
+            PostResource::about($record, Notification::make(fn (): string => __('Published'))->status(Status::Success)->icon(Icon::Send))->sendToDatabase($author);
+        }
+
+        return ActionResult::notify(
+            Notification::make(__('Published.'))
+                ->body($record->title)
+                ->status(Status::Success)
+                ->persistent()
+                ->actions([NotificationAction::make(__('View post'))->url(PostResource::viewUrl($record))]),
+        );
     }
 }

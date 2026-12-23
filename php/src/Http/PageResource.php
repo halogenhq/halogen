@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Dashboard;
 use Halogen\Eloquent\Columns;
 use Halogen\Events\PageActionRan;
 use Halogen\Events\ResourceActionRan;
@@ -15,6 +16,10 @@ use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Operation;
 use Halogen\Table\Table;
+use Halogen\Widgets\NoFilters;
+use Halogen\Widgets\Placement;
+use Halogen\Widgets\Widget;
+use Halogen\Widgets\WidgetProps;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
@@ -30,7 +35,26 @@ final class PageResource extends Resource
 {
     protected string $model = NoRecord::class;
 
-    public function __construct(public readonly PanelPage $page) {}
+    /** @var list<Placement<NoFilters>> */
+    public readonly array $added;
+
+    /** @param list<class-string<Widget<NoFilters>>|Placement<NoFilters>> $added The panel's own widgets, on its home. */
+    public function __construct(public readonly PanelPage $page, array $added = [])
+    {
+        $this->added = WidgetProps::placed($added);
+    }
+
+    /** @return list<Placement<NoFilters>> Those of the panel that the page neither has nor leaves out. */
+    public function panelWidgets(): array
+    {
+        if (! $this->page instanceof Dashboard) {
+            return [];
+        }
+        $own = array_map(fn (Placement $placed): string => $placed->widget()->name(), WidgetProps::placed($this->page->widgets()));
+        $without = $this->page->withoutPanelWidgets();
+
+        return array_values(array_filter($this->added, fn (Placement $placed): bool => ! in_array($placed->widget, $without, true) && ! in_array($placed->widget()->name(), $own, true)));
+    }
 
     /**
      * What the host declared: the resource, or the page that this stands for.
@@ -60,7 +84,11 @@ final class PageResource extends Resource
 
     public function form(Columns $columns): Form
     {
-        return $this->page instanceof Page ? $this->page->resolveForm() : Form::make([]);
+        return match (true) {
+            $this->page instanceof Page => $this->page->resolveForm(),
+            $this->page instanceof Dashboard => $this->page->resolveFilters(),
+            default => Form::make([]),
+        };
     }
 
     public function table(Columns $columns): Table

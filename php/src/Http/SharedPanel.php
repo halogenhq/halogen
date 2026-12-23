@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Closure;
+use Halogen\Accounts\EmailVerification;
 use Halogen\I18n\Timezone;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
@@ -33,13 +34,16 @@ use Illuminate\Support\Facades\Auth as Guard;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\OnceProp;
+use Inertia\ProvidesInertiaProperties;
+use Inertia\RenderContext;
+use LogicException;
 
 /**
  * The props of every page.
  *
  * @internal
  */
-final readonly class SharedPanel
+final readonly class SharedPanel implements ProvidesInertiaProperties
 {
     public function __construct(
         private PanelDefinition $panel,
@@ -50,6 +54,8 @@ final readonly class SharedPanel
         private AssetModules $modules,
         private CurrentTenant $tenant,
         private Membership $membership,
+        private EmailVerification $verification,
+        private UserNotifications $notifications,
     ) {}
 
     public function auth(): Auth
@@ -70,6 +76,7 @@ final readonly class SharedPanel
         $catalog = Catalog::current();
         $user = Guard::user();
         $isMember = $user !== null && $this->isMember($user);
+        $settings = $this->panel->notifications;
 
         $panel = new Panel(
             brandName: $this->panel->brandName ?? config()->string('app.name'),
@@ -82,8 +89,10 @@ final readonly class SharedPanel
             sidebar: $this->panel->sidebar->toSchema($request->cookie('sidebar_state') === 'false'),
             timezone: Timezone::current(),
             assetModules: $this->modules->schemas() ?: Absent::Property,
-            loginUrl: $user === null ? $this->panel->url('login') : Absent::Property,
+            loginUrl: $user === null ? $this->panel->loginUrl() : Absent::Property,
+            databaseNotifications: $isMember && $settings->isStored ? $settings->toSchema($this->panel->shell) : Absent::Property,
             hasNavigationBadges: $isMember && $this->navigation->hasBadges($user) ?: Absent::Property,
+            notificationsPosition: $settings->toasts ?? Absent::Property,
             tenant: $this->panel->tenant === null ? Absent::Property : $this->tenant(),
         );
 
@@ -97,6 +106,21 @@ final readonly class SharedPanel
             ...($isMember && ! isset($this->panel->shell['withoutNavigation']) ? ['navigation' => self::kept('navigation', fn (): array => $this->navigation->groups($user))] : []),
             ...($user === null ? [] : ['userMenu' => self::kept('userMenu', fn (): UserMenu => $isMember ? $this->navigation->userMenu($user) : new UserMenu)]),
         ];
+    }
+
+    /**
+     * The bell's, for a user whom the page knows by then.
+     *
+     * @return array<string, mixed>
+     */
+    public function toInertiaProperties(RenderContext $context): array
+    {
+        $user = Guard::user();
+
+        return $user !== null && $this->panel->notifications->isStored && $this->isMember($user) ? [
+            'unreadDatabaseNotificationsCount' => fn (): ?int => $this->notifications->unread($user),
+            'databaseNotifications' => $this->notifications->page($user, $context->request),
+        ] : [];
     }
 
     /**
@@ -147,7 +171,7 @@ final readonly class SharedPanel
 
     private function isMember(?Authenticatable $user): bool
     {
-        return $this->access->admits($user) && ($this->panel->tenant === null || $this->tenant->get() !== null);
+        return $this->access->admits($user) && ! $this->verification->holds($user) && ($this->panel->tenant === null || $this->tenant->get() !== null);
     }
 
     private static function kept(string $name, Closure $of): OnceProp
@@ -175,11 +199,17 @@ final readonly class SharedPanel
         $id = RecordKey::of($user->getAuthIdentifier());
         $attribute = fn (string $name): ?string => $user instanceof Model && is_string($value = $user->getAttribute($name)) ? $value : null;
 
+        $accounts = $this->panel->accounts;
+        $avatar = $accounts->userAvatar === null ? null : ($accounts->userAvatar)($user);
+        if ($avatar !== null && ! SafeUrl::isSafe($avatar)) {
+            throw new LogicException('userAvatarUsing() can give only a relative URL, or one whose scheme is http or https.');
+        }
+
         return new PanelUser(
-            avatarUrl: null,
+            avatarUrl: $avatar,
             email: $attribute('email'),
             id: $id,
-            name: $attribute('name') ?? $attribute('email') ?? (string) $id,
+            name: $accounts->userName !== null ? ($accounts->userName)($user) : $attribute('name') ?? $attribute('email') ?? (string) $id,
         );
     }
 

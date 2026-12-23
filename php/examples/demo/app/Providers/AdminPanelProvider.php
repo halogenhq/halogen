@@ -8,9 +8,12 @@ use App\Admin\Actions\ClearMyDrafts;
 use App\Admin\AgendaItemResource;
 use App\Admin\CategoryResource;
 use App\Admin\CommentResource;
+use App\Admin\Dashboards\AdminDashboard;
+use App\Admin\Dashboards\AudienceDashboard;
 use App\Admin\Desk;
 use App\Admin\IssueResource;
 use App\Admin\MeetupResource;
+use App\Admin\Pages\ProfilePage;
 use App\Admin\Pages\SettingsPage;
 use App\Admin\PostResource;
 use App\Admin\StaffResource;
@@ -19,6 +22,7 @@ use App\Admin\TagResource;
 use App\Admin\VenueResource;
 use App\Models\Post;
 use App\Models\Publication;
+use App\Models\User;
 use Halogen\AssetModule;
 use Halogen\Form\FormDefaults;
 use Halogen\Navigation\MenuItem;
@@ -39,6 +43,12 @@ final class AdminPanelProvider extends PanelProvider
             ->renderer(React::class)
             ->accessFor('view-panel')
             ->tenant(Publication::class)
+            ->userNameUsing(fn (User $user): string => "{$user->name} ({$user->role->label()})")
+            ->userAvatarUsing(fn (User $user): ?string => $user->avatarUrl())
+            ->passwordReset()
+            ->emailVerification()
+            ->profile(ProfilePage::class)
+            ->accountDeletionFor('delete-own-account')
             ->formDefaults(FormDefaults::make()->withoutSeconds())
             // The newsroom's zone. A colleague elsewhere reads their own.
             ->timezone('Asia/Ho_Chi_Minh')
@@ -58,7 +68,10 @@ final class AdminPanelProvider extends PanelProvider
                 IssueResource::class,
                 StaffResource::class,
             ])
-            ->pages([SettingsPage::class])
+            ->pages([AdminDashboard::class, AudienceDashboard::class, SettingsPage::class])
+            ->databaseNotifications()
+            // The mailing service picks up a workbook of readers' addresses the day it's exported.
+            ->exportsRetention(2)
             // Each role works at one or two desks, and few open Administration.
             ->navigationGroups([
                 NavigationGroup::make(Desk::Newsroom->value)->icon(Icon::Newspaper)->collapsible(),
@@ -84,7 +97,7 @@ final class AdminPanelProvider extends PanelProvider
             // It leaves an editor's form and its aside the window's width beside the sidebar.
             ->subNavigationPosition(SubNavigationPosition::Top)
             ->assetModules([
-                AssetModule::make('/build/halogen-extensions/extensions.js')->components(['MapPicker', 'LocationColumn', 'LocationEntry']),
+                AssetModule::make('/build/halogen-extensions/extensions.js')->components(['MapPicker', 'LocationColumn', 'LocationEntry', 'NextMeetup']),
             ]);
     }
 }

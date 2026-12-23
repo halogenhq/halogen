@@ -34,6 +34,8 @@ final class Definition extends Modal
 
     public private(set) bool $isConfirmed = false;
 
+    public private(set) bool $isPasswordConfirmed = false;
+
     public private(set) bool $isDestructive = false;
 
     /** @var class-string<TInput>|null */
@@ -115,7 +117,7 @@ final class Definition extends Modal
      */
     public function isOfForm(): bool
     {
-        return $this->input === null && ! $this->isVersioned && ! $this->isDownload && $this->keyBindings === [] && $this->footerActions === [] && $this->optimistic === null
+        return $this->input === null && ! $this->isPasswordConfirmed && ! $this->isVersioned && ! $this->isDownload && $this->keyBindings === [] && $this->footerActions === [] && $this->optimistic === null
             && array_all([$this->visible, $this->disabled, $this->labelOf, $this->iconOf, $this->colorOf, $this->badgeOf, $this->modalHeadingOf, $this->modalDescriptionOf, $this->optimisticOf, $this->content], fn (?Closure $asked): bool => $asked === null);
     }
 
@@ -138,6 +140,14 @@ final class Definition extends Modal
     public function requiresConfirmation(): static
     {
         $this->isConfirmed = true;
+
+        return $this;
+    }
+
+    /** Asks for the user's password before a run, unless they confirmed it lately, as `passwordConfirmation()` says. */
+    public function requiresPasswordConfirmation(): static
+    {
+        $this->isPasswordConfirmed = true;
 
         return $this;
     }

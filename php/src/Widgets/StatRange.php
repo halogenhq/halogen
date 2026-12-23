@@ -7,56 +7,76 @@ namespace Halogen\Widgets;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 
-/**
- * What a stat's range covers up to a moment, and the span before it, each from its first moment to the one after its last.
- *
- * @internal
- */
+/** The span up to the current moment, in UTC, that a stat covers and compares with the one before it. */
 final readonly class StatRange
 {
-    private CarbonImmutable $now;
+    private function __construct(public string $value) {}
 
-    public function __construct(private string $range, CarbonImmutable $now)
+    public static function days(int $days): self
     {
-        if (preg_match('/^([1-9][0-9]*d|mtd|ytd)$/D', $range) !== 1) {
-            throw new InvalidArgumentException("[{$range}] is no range. Give `30d`, `mtd` or `ytd`.");
-        }
-        $this->now = $now->utc();
+        return self::of("{$days}d");
     }
 
-    /** @return array{CarbonImmutable, CarbonImmutable} */
-    public function current(): array
+    public static function monthToDate(): self
     {
-        return [$this->start($this->now), $this->now];
+        return new self('mtd');
     }
 
-    /** @return array{CarbonImmutable, CarbonImmutable} */
-    public function previous(): array
+    public static function yearToDate(): self
     {
-        $end = match ($this->range) {
-            'mtd' => $this->now->subMonthNoOverflow(),
-            'ytd' => $this->now->subYearNoOverflow(),
-            default => $this->now->subDays($this->days()),
+        return new self('ytd');
+    }
+
+    /** @internal As the contract spells it. */
+    public static function of(string $value): self
+    {
+        return preg_match('/^([1-9][0-9]*d|mtd|ytd)$/D', $value) === 1
+            ? new self($value)
+            : throw new InvalidArgumentException("[{$value}] is no range of a stat, which covers one day or more.");
+    }
+
+    /**
+     * @internal From its first moment to the one after its last.
+     *
+     * @return array{CarbonImmutable, CarbonImmutable}
+     */
+    public function current(CarbonImmutable $now): array
+    {
+        return [$this->start($now->utc()), $now->utc()];
+    }
+
+    /**
+     * @internal
+     *
+     * @return array{CarbonImmutable, CarbonImmutable}
+     */
+    public function previous(CarbonImmutable $now): array
+    {
+        $end = match ($this->value) {
+            'mtd' => $now->utc()->subMonthNoOverflow(),
+            'ytd' => $now->utc()->subYearNoOverflow(),
+            default => $now->utc()->subDays((int) $this->value),
         };
 
         return [$this->start($end), $end];
     }
 
-    public function days(): int
+    /** @internal How many each span covers, or how many the month or the year has had. */
+    public function length(CarbonImmutable $now): int
     {
-        return match ($this->range) {
-            'mtd' => $this->now->day,
-            'ytd' => $this->now->dayOfYear,
-            default => (int) $this->range,
+        return match ($this->value) {
+            'mtd' => $now->utc()->day,
+            'ytd' => $now->utc()->dayOfYear,
+            default => (int) $this->value,
         };
     }
 
     private function start(CarbonImmutable $end): CarbonImmutable
     {
-        return match ($this->range) {
+        return match ($this->value) {
             'mtd' => $end->startOfMonth(),
             'ytd' => $end->startOfYear(),
-            default => $end->subDays($this->days()),
+            default => $end->subDays((int) $this->value),
         };
     }
 }

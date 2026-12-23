@@ -16,13 +16,19 @@ use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
 use Halogen\Entries\Infolist;
+use Halogen\Export\Exporter;
 use Halogen\Form\Form;
+use Halogen\Http\ResourceActions;
 use Halogen\I18n\Words;
+use Halogen\Imports\Importer;
 use Halogen\Navigation\JoinsCluster;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Support\Name;
 use Halogen\Table\Table;
 use Halogen\Tenancy\TenantOwnership;
+use Halogen\Widgets\NoFilters;
+use Halogen\Widgets\Placement;
+use Halogen\Widgets\Widget;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -46,6 +52,26 @@ abstract class Resource
 
     /** @param Columns<TModel> $columns */
     abstract public function table(Columns $columns): Table;
+
+    /**
+     * What the user downloads of the list. `Exporter::make()` holds the list's own columns.
+     *
+     * @param  Columns<TModel>  $columns
+     */
+    public function export(Columns $columns): ?Exporter
+    {
+        return null;
+    }
+
+    /**
+     * What a file of the user's writes.
+     *
+     * @param  Columns<TModel>  $columns
+     */
+    public function import(Columns $columns): ?Importer
+    {
+        return null;
+    }
 
     /**
      * What the View page shows of a record, in place of its form.
@@ -179,6 +205,22 @@ abstract class Resource
     }
 
     /**
+     * The widgets over the resource's list and its record's pages. `on()` keeps one to some of them.
+     *
+     * @return list<class-string<Widget<NoFilters>>|Placement<NoFilters>>
+     */
+    public function headerWidgets(): array
+    {
+        return [];
+    }
+
+    /** @return list<class-string<Widget<NoFilters>>|Placement<NoFilters>> */
+    public function footerWidgets(): array
+    {
+        return [];
+    }
+
+    /**
      * Edit, unless the record's tabs lead to its edit page.
      *
      * @param  Columns<TModel>  $columns
@@ -263,6 +305,21 @@ abstract class Resource
     }
 
     /**
+     * The URL that runs one of the resource's record actions, for a button of a notification. It opens no form, and the
+     * run asks the action's own authorization of whoever presses it.
+     *
+     * @param  TModel  $record
+     * @param  class-string<Action<*, *>>  $action
+     */
+    final public static function runUrl(Model $record, string $action): string
+    {
+        $resources = app(PanelResources::class);
+        $resource = $resources->get(static::class);
+
+        return $resources->url($resource, 'record-action', $record, ['action' => app(ResourceActions::class)->runnable($resource, $action)]);
+    }
+
+    /**
      * What `query()` leaves the user of the request's tenant's records, for a query of your own.
      *
      * @return Builder<TModel>
@@ -291,6 +348,18 @@ abstract class Resource
     final public function resolveTable(): Table
     {
         return $this->table(new Columns($this->model));
+    }
+
+    /** @internal */
+    final public function resolveExporter(): ?Exporter
+    {
+        return $this->export(new Columns($this->model));
+    }
+
+    /** @internal */
+    final public function resolveImporter(): ?Importer
+    {
+        return $this->import(new Columns($this->model));
     }
 
     /**

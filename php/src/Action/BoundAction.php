@@ -51,7 +51,7 @@ final readonly class BoundAction
     public function label(): string
     {
         return $this->definition->label ?? ($this->definition instanceof BuiltinAction
-            ? Catalog::current()->message("actions.{$this->name}")
+            ? Catalog::current()->message(($this->definition instanceof TransferAction ? 'table.' : 'actions.').$this->name)
             : Words::text((new Name($this->name))->label()));
     }
 
