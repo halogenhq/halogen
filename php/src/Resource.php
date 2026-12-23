@@ -24,6 +24,7 @@ use Halogen\Imports\Importer;
 use Halogen\Navigation\JoinsCluster;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Relations\ManagedResource;
+use Halogen\Schema\Width;
 use Halogen\Support\Name;
 use Halogen\Table\Lens;
 use Halogen\Table\Table;
@@ -511,6 +512,12 @@ abstract class Resource
     public function createPageRedirect(Model $record): RedirectPage
     {
         return RedirectPage::Edit;
+    }
+
+    /** How wide the content of the resource's pages is at most, or null for the panel's width. */
+    public function maxContentWidth(): ?Width
+    {
+        return null;
     }
 
     /** Whether the View and edit pages lead to the previous and the next record of the list that they were opened from. */

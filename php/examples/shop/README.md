@@ -35,6 +35,8 @@ A page of `docs/` shows a region of a PHP file, between `// #region <id>` and `/
 | `app` | Shop itself. A few pages show its own files |
 | `docs/actions`, `docs/customization`, `docs/forms`, `docs/infolists`, `docs/panels`, `docs/resources`, `docs/tables`, `docs/widgets` | One file for each page. It returns the form, the table, the infolist, the actions, the notifications or the widgets of each sample |
 | `docs/app` | The samples that are whole classes, such as a panel, a resource, an action or a policy |
+| `docs/plugins` | The Stock alerts and Low stock plugins of the docs |
+| `docs/themes/soft`, `docs/svelte` | A theme and a renderer, each as a package would hold it |
 | `docs/models`, `docs/mail`, `docs/notifications`, `docs/routes`, `docs/database` | The models, the mail, the notifications, the scheduled tasks, the tables and the factories that only the samples use, with the reader's own migrations in `docs/database/samples` |
 
 ## Run the tests

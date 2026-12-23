@@ -54,7 +54,7 @@ final class PanelResources
         $this->resources = self::build($panel, $container);
         if (config()->boolean('app.debug')) {
             $modules = new AssetModules($panel);
-            $declarations->check([...$this->resources, ...AccountResource::of($panel, $container)], $panel->tenant, [...AccountProblems::of($panel), ...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...$modules->problems(), ...$transfers->declared($panel, $this->resources)], $modules, $panel->filesDisk, $panel->notifications->isStored);
+            $declarations->check([...$this->resources, ...AccountResource::of($panel, $container)], $panel->tenant, [...AccountProblems::of($panel), ...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...$modules->problems(), ...$panel->look->fileProblems(), ...$transfers->declared($panel, $this->resources)], $modules, $panel->filesDisk, $panel->notifications->isStored, $panel->look->colors()->registered());
         }
     }
 
@@ -63,6 +63,7 @@ final class PanelResources
     {
         /** @var array<class-string, \Halogen\Resource<Model>> $resources */
         $resources = [];
+        $panel->plugins->bind($container, $container->make(Panels::class)->all());
         $slugs = array_fill_keys(self::RESERVED, 'the panel');
         foreach ($panel->resources as $class) {
             /** @var \Halogen\Resource<Model> $resource */

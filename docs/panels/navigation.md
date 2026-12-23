@@ -232,17 +232,27 @@ A [page](custom-pages.md) joins with its `cluster` method as well:
 
 ### Letting the application choose
 
-If you write a [plugin](../plugins/build-a-plugin.md), you don't know which cluster the application has. You may let it choose. Keep a :rust[`Placement`]:go[`halogen.Placement`] on the plugin, and pass it to what you register using :rust[`placement`]:go[the `Placement` method]:
+If you write a [plugin](../plugins/build-a-plugin.md), you don't know which cluster the application has. You may let it choose. :rust[Keep a `Placement` on the plugin, and pass it to what you register using `placement`:]:go[Keep a `halogen.Placement` on the plugin, and pass it to what you register using the `Placement` method:]:php[Keep the cluster on the plugin:]
 
 ::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/clusters-4]{meta='title="src/admin/plugins/low_stock.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/navigation/clusters/plugins/low_stock.go#panels/navigation/clusters-4]{meta='title="admin/plugins/low_stock.go"'}
+
+::include[../../php/examples/shop/docs/plugins/LowStock.php#panels/navigation/clusters-4]{meta='title="app/Plugins/LowStock.php"'}
+
+:::php
+What the plugin registers may take the plugin in its constructor, and return the cluster:
+:::
+
+::include[../../php/examples/shop/docs/plugins/LowStockDashboard.php#panels/navigation/clusters-4]{meta='title="app/Plugins/LowStockDashboard.php"'}
 
 The application then names its cluster when it adds the plugin:
 
 ::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/plugin-cluster]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/navigation/clusters/placed/panel.go#panels/navigation/plugin-cluster]{meta='title="admin/panel.go"'}
+
+::include[../../php/examples/shop/docs/app/Navigation/Snippets.php#panels/navigation/plugin-cluster]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
 ### Placing the cluster's menu
 

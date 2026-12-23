@@ -33,10 +33,10 @@ final readonly class Csv implements Format
         return true;
     }
 
-    public function write(mixed $to, array $header, iterable $rows): void
+    public function write(mixed $to, array $columns, iterable $rows): void
     {
         fwrite($to, File::BOM);
-        File::write($to, self::texts($header));
+        File::write($to, array_map(fn (ExportedColumn $column): string => File::protect($column->label), $columns));
         foreach ($rows as $cells) {
             File::write($to, self::texts($cells));
         }

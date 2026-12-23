@@ -269,12 +269,12 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.20 | **PH4's pages and Shop's content,** as T70.16. | `docs/**`'s PHP text, `php/examples/shop/**` | done but for what the notes leave to other tasks |
 | T78.21 | **Widgets and notifications (P11, P13),** on Laravel's notifications and the database channel. | `php/src/{Widgets,Notifications}/**` | done but for what the notes leave to other tasks |
 | T78.22 | **Account pages, imports and exports (P14, P17).** See the notes below. | `php/src/{Accounts,Imports,Export,Transfers}/**` | done but for what the notes leave to other tasks |
-| T78.23 | **Hardening and the plugin API (P36, P18 T18.1–T18.3).** | `php/src/{Plugin*,BootChecks*}` | todo |
+| T78.23 | **Hardening and the plugin API (P36, P18 T18.1–T18.3).** | `php/src/{Plugin*,BootChecks*}` | done but for what the notes leave to other tasks |
 | T78.24 | **PH5's pages.** | `docs/**`'s PHP text, `php/examples/shop/**` | done but for what the notes leave to other tasks |
 | T78.25 | **Every engine (P45),** with D41's search and sort on PostgreSQL, MySQL, MariaDB and SQLite. | `php/src/Database/**`, CI's engines for PHP | todo |
 | T78.26 | **Security and reliability (P46).** See the notes below. | `php/src/Http/Middleware/**`, `src/Security/**` | todo |
 | T78.27 | **Request efficiency, diagnostics, operability and the per-request boot (P47, P52, P41, P38 T38.2 and T38.4, P63's and P42's server halves).** See the notes below. | `php/src/Console/{Cache,Doctor}*`, `src/Renderer*`, `bench.yml`'s PHP legs | todo |
-| T78.28 | **PH6's pages.** | `docs/**`'s PHP text | todo |
+| T78.28 | **PH6's pages.** | `docs/**`'s PHP text | in part, see the notes |
 | T78.29 | **Table layouts and query power (P48, P49).** | `php/src/Table/**` | todo |
 | T78.30 | **Custom data and large tables (P26, P40).** | `php/src/Table/**`, `src/Database/**` | todo |
 | T78.31 | **Soft deletes and resource structure (P37, P50).** | `php/src/**` (resource structure) | done |
@@ -288,7 +288,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.39 | **Record stores, panels and tenancy, locales (P62, P16, P35 T35.6–T35.8).** | `php/src/{Tenancy,I18n}/**` | todo |
 | T78.40 | **PH9's pages.** | `docs/**`'s PHP text | todo |
 | T78.41 | **The plugin platform (P65).** See the notes below. | `php/src/Plugin*`, `stubs/plugin`, the template's `php/` half | todo |
-| T78.42 | **The later waves' server work:** what P72 to P77 and the competitor gaps' tasks added on the server, ported as G10 ported W to Z. | `php/src/**` | todo |
+| T78.42 | **The later waves' server work:** what P72 to P77 and the competitor gaps' tasks added on the server, ported as G10 ported W to Z. With them, what the docs of T78.24 found and no other task names: widgets and tables on a custom page, custom filters, a value kept in another table, `stripCharacters()` on tags, the test kit's helpers for exports, imports and a format of one's own, `Form::disabledWhen()` and a hidden top bar. | `php/src/**` | todo |
 | T78.43 | **The Forge whole and the browser suite.** Every row of the coverage map placed in PHP, and the browser suite with `HALOGEN_LANGUAGE=php`. | `php/examples/demo/**`, `conformance/browser/forge.ts` | todo |
 | T78.44 | **The last pages,** `getting-started/coming-from-filament` and the tutorial over PHP Shop among them. | `docs/**`'s PHP text, `php/examples/shop/**` | todo |
 | T78.45 | **The official plugins (P66).** See the notes below. | each plugin's `php/` | todo |
@@ -456,6 +456,21 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Faults that the samples found in the package,** each fixed with a test: a nested resource stopped the boot of a panel without tenants, and an action that is `undoable()` on the queue passed the boot check and offered nothing.
 - **Sections that wait at T78.32,** which PHP has no builder of: the nested list as a manager of its parent, a record page's heading and URL, and replacing an update, a delete or one action's write.
 - **A list's pause button** (`pollingToggle()`) comes with T78.29. The page on realtime names it in Rust and Go alone.
+
+**T78.23 notes**
+- **A plugin** implements `Halogen\Plugin`: `id()`, `schema()` and `register(Panel $panel)`. `plugins()` registers each as it is called, so its links follow those that the panel added before it. Its migrations, config, catalogs, commands and listeners come from its service provider, which Laravel discovers.
+- **Its classes take it in their constructors,** and return its settings from `cluster()` or `navigationGroup()`. That is PHP's `Placement`. Each panel binds its own plugins and forgets another panel's.
+- **Refused in every environment, as the panel is built:** an ID that isn't in kebab case or is there twice, another version of the schema or of the theme contract, a setting of one value that two owners set, two packages under one namespace, and a setting of who enters the panel or where it is, which only the application makes. The files, the components and the names of colors are checked while `APP_DEBUG` is on and by `assertPanelBoots()`.
+- **`AssetModule::embedded()`** serves the types that a page loads from one directory of a package at `/vendor/{namespace}/{file}`, outside the session. Its URL carries a hash of its content, and the import map gives its chunks theirs. A page loads the modules whose components it shows.
+- **The look:** the logos, icons, manifest, colors, fonts, density, modes, the environment's badge, icon sets, themes and a compiled stylesheet. PHP derives the same shades as Rust and Go, which `PaletteTest` holds. A color, an address, a height and a font's name are checked before the page's CSS or HTML takes them.
+- **A resource's `maxContentWidth()`** came with the docs, which found it missing.
+- **In The Forge:** the brand, the house style as `themes/forge`, the writers' blue, and the Redirects plugin in `plugins/redirects` with its list, Check a link and Search Console. Its banner, its download, its column of posts and its elements wait for T78.35 and T78.45.
+- **The small gaps of T78.24:** `requiresPasswordConfirmation()` on a form's action, the confirmation of a user without a password by a recent login, a stable name for each column that `Format::write` gets, and `formatUsing()` for each item of a list.
+- **For the tasks that own them:** the host's origins in the policy, such as a CDN's (T78.26); the doctor's list of plugins (T78.27); render hooks, routes, stylesheets, boot hooks and search providers of a plugin (T78.35), whose hooks' components join the walk in `ShownComponents`; and the generators with `assertThemeConforms` and `assertIconSetConforms` (T78.41).
+
+**T78.28 notes**
+- **Done:** `customization/index`, `customization/design-tokens`, `customization/themes`, `panels/appearance`, `plugins/index` and the plugin's cluster in `panels/navigation`. Testing and releasing a theme wait for T78.41.
+- **Shop** has the Stock alerts and Low stock plugins, a theme and a renderer in `docs`, and `AppearanceTest` runs them.
 
 **T78.17 notes**
 - **Done:** `FileUpload` with its uploads, `ImageColumn`, `FileEntry`, `ImageEntry` and the infolist that holds them, the file viewer's details, `halogen:prune`, and The Forge's covers, portraits, slides and photos with the seed's files.

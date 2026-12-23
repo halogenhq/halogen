@@ -8,10 +8,36 @@
             <script type="importmap" nonce="{{ Vite::cspNonce() }}">{!! $imports !!}</script>
         @endif
         <link rel="stylesheet" href="{{ $bundle->versionedUrl('fonts.css') }}">
-        <link rel="stylesheet" href="{{ $bundle->versionedUrl('app.css') }}">
+        <link rel="stylesheet" href="{{ $stylesheet }}">
         @foreach ($stylesheets as $url)
             <link rel="stylesheet" href="{{ $url }}">
         @endforeach
+        @if ($hasModulesToCome)
+            <meta name="halogen-module-stylesheets" content="">
+        @endif
+        @foreach ($presets as $url)
+            <link rel="stylesheet" href="{{ $url }}">
+        @endforeach
+        @if ($look->favicon !== null)
+            <link rel="icon" href="{{ $look->favicon }}">
+        @endif
+        @if ($look->touchIcon !== null)
+            <link rel="apple-touch-icon" href="{{ $look->touchIcon }}">
+        @endif
+        @if ($manifest !== null)
+            <link rel="manifest" href="{{ $manifest }}">
+        @endif
+        @if ($look->themeColor !== null)
+            <meta name="theme-color" content="{{ $appearance->isDark ? $look->themeColor->dark : $look->themeColor->light }}" data-light="{{ $look->themeColor->light }}" data-dark="{{ $look->themeColor->dark }}">
+        @endif
+        @foreach ($look->fonts as $font)
+            @if ($font->url !== null)
+                <link rel="stylesheet" href="{{ $font->url }}">
+            @endif
+        @endforeach
+        @if ($css !== '')
+            <style nonce="{{ Vite::cspNonce() }}">{!! $css !!}</style>
+        @endif
         @foreach ($preloads as $url)
             <link rel="modulepreload" href="{{ $url }}" nonce="{{ Vite::cspNonce() }}">
         @endforeach

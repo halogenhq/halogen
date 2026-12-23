@@ -34,10 +34,13 @@
     },
     "autoload-dev": {
         "psr-4": {
+            "Acme\\SoftTheme\\": "docs/themes/soft/src/",
+            "Acme\\Svelte\\": "docs/svelte/src/",
             "App\\Events\\": "docs/events/",
             "App\\Mail\\": "docs/mail/",
             "App\\Models\\": "docs/models/",
             "App\\Notifications\\": "docs/notifications/",
+            "App\\Plugins\\": "docs/plugins/",
             "Database\\Factories\\": "docs/database/factories/",
             "Docs\\": "docs/app/",
             "Tests\\": "tests/"

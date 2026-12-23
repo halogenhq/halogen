@@ -1,0 +1,20 @@
+{
+    "name": "halogen/redirects",
+    "description": "Redirects for Halogen panels: a renamed post keeps its old link.",
+    "license": "MIT",
+    "type": "library",
+    "require": {
+        "php": "^8.4",
+        "halogen/halogen": "dev-main"
+    },
+    "autoload": {
+        "psr-4": {
+            "Halogen\\Redirects\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": ["Halogen\\Redirects\\RedirectsServiceProvider"]
+        }
+    }
+}
