@@ -613,7 +613,7 @@ it('lists what keeps an action from a form, and a form from a modal', function (
         'table() recordActions: [plan]: two fields write [link] on one page. Keep one, or hide one there.',
         'table() recordActions: [plan]: Section runs on no record, and Halogen\Tests\Fixtures\Agenda\TalkPolicy::pay() takes one.',
         'table() recordActions: [plan]: Tabs has no tab.',
-        "table() recordActions: [plan]: only the form of a resource's create and edit pages runs its layouts' actions. Remove them.",
+        "table() recordActions: [plan]: only the form of a resource's create and edit pages runs actions on what it holds. Remove them.",
         'table() recordActions: [plan]: the conditions that hide or disable [title] and [link] read these fields themselves, so the form never settles which of them it submits.',
     ]);
 });

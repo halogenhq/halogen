@@ -8,11 +8,13 @@ use Closure;
 use Halogen\Action\ActionKind;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
+use Halogen\Action\ClientAction;
 use Halogen\Action\HasDefinition;
 use Halogen\Action\Item;
 use Halogen\Action\Page;
 use Halogen\Action\SaveSectionAction;
 use Halogen\Action\UrlAction;
+use Halogen\Form\Field;
 use Halogen\Form\Layout;
 use Halogen\Form\ShownForm;
 use Halogen\Resource;
@@ -47,14 +49,14 @@ final readonly class ResourceActions
     }
 
     /**
-     * Those of a layout.
+     * Those of a form that the server runs.
      *
      * @param  \Halogen\Resource<*>  $resource
      * @param  list<Item|class-string<HasDefinition<*, *>>>  $items
      */
     public function inLayout(Resource $resource, array $items): BoundActions
     {
-        return BoundActions::of(array_values(array_filter($items, fn (Item|string $item): bool => ! $item instanceof SaveSectionAction)), $resource->model(), $this->container, isOfRecords: false);
+        return BoundActions::of(array_values(array_filter($items, fn (Item|string $item): bool => ! $item instanceof SaveSectionAction && ! $item instanceof ClientAction)), $resource->model(), $this->container, isOfRecords: false);
     }
 
     /**
@@ -66,7 +68,9 @@ final readonly class ResourceActions
     {
         $layouts = array_filter($resource->resolveForm()->layouts(), fn (Layout $layout): bool => $layout->isSeen($form) && ! in_array($operation, $layout->shown->hiddenOn, true));
 
-        return $this->inLayout($resource, array_merge([], ...array_map(fn (Layout $layout): array => $layout->actions(), array_values($layouts))));
+        $fields = array_filter($form->fields(), fn (Field $field): bool => $field->showsOn($operation));
+
+        return $this->inLayout($resource, array_merge([], ...array_map(fn (Layout|Field $part): array => $part->actions(), [...array_values($fields), ...array_values($layouts)])));
     }
 
     /**

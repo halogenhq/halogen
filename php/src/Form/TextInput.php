@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Halogen\Form;
 
 use Closure;
+use Halogen\Action\FormAction;
 use Halogen\Action\Input;
+use Halogen\Action\Item;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Schema\Absent;
@@ -290,6 +292,30 @@ final class TextInput extends Field
     public function suffix(string $suffix): self
     {
         $this->suffix = $suffix;
+
+        return $this;
+    }
+
+    /**
+     * Adds an action inside the input's box, before the text.
+     *
+     * @param  Item|class-string<FormAction<*>>  $action
+     */
+    public function prefixAction(Item|string $action): self
+    {
+        $this->prefixActions[] = $action;
+
+        return $this;
+    }
+
+    /**
+     * Adds an action inside the input's box, after the text.
+     *
+     * @param  Item|class-string<FormAction<*>>  $action
+     */
+    public function suffixAction(Item|string $action): self
+    {
+        $this->suffixActions[] = $action;
 
         return $this;
     }

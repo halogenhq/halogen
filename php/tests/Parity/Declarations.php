@@ -9,6 +9,7 @@ use Closure;
 use Halogen\Action\Action;
 use Halogen\Action\ActionGroup;
 use Halogen\Action\BulkAction;
+use Halogen\Action\ClientAction;
 use Halogen\Action\Definition;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
@@ -17,6 +18,7 @@ use Halogen\Action\Item;
 use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Columns;
+use Halogen\Form\Actions;
 use Halogen\Form\Checkbox;
 use Halogen\Form\CheckboxList;
 use Halogen\Form\CodeEditor;
@@ -75,6 +77,7 @@ use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
 use Halogen\Tests\Parity\Actions\Archive;
 use Halogen\Tests\Parity\Actions\ArchiveSelected;
+use Halogen\Tests\Parity\Actions\CheckLinks;
 use Halogen\Tests\Parity\Actions\DraftSelected;
 use Halogen\Tests\Parity\Actions\Duplicate;
 use Halogen\Tests\Parity\Actions\Feature;
@@ -83,6 +86,8 @@ use Halogen\Tests\Parity\Actions\HandOver;
 use Halogen\Tests\Parity\Actions\Pin;
 use Halogen\Tests\Parity\Actions\Publish;
 use Halogen\Tests\Parity\Actions\PublishSelected;
+use Halogen\Tests\Parity\Actions\ShortenTitle;
+use Halogen\Tests\Parity\Actions\SuggestKeywords;
 use Halogen\Tests\Parity\Actions\Unpublish;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Date;
@@ -101,6 +106,16 @@ final class Declarations
 
         return [
             ...Layouts::forms(),
+            'form-actions' => [
+                Form::make([
+                    TextInput::make($post->title)->hintAction(ShortenTitle::class),
+                    TextInput::make($post->slug)
+                        ->hintAction(ClientAction::set('Generate from title', $post->slug, $post->title, Derive::Slug))
+                        ->suffixAction(ClientAction::copy('Copy slug', $post->slug)->icon(Icon::Copy)->iconButton()),
+                    TextInput::make($post->keywords)->nullable()->prefixAction(SuggestKeywords::class),
+                    Actions::make([CheckLinks::class]),
+                ]),
+            ],
             'select' => [
                 Form::make([
                     Select::make($post->status)->options(['draft' => 'Draft', 'review' => 'In review', 'published' => 'Published'])->required()->default('draft'),

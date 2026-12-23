@@ -9,6 +9,7 @@ use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
 use Halogen\Action\BoundGroup;
 use Halogen\Action\BuiltinAction;
+use Halogen\Action\ClientAction;
 use Halogen\Action\HasDefinition;
 use Halogen\Action\Item;
 use Halogen\Action\KeyBinding;
@@ -71,9 +72,11 @@ final readonly class ActionSchema
     public function drawn(Resource $resource, array $items): array
     {
         return array_merge([], ...array_map(
-            fn (Item|string $item): array => $item instanceof SaveSectionAction
-                ? [SectionAction::SaveSection]
-                : array_map(fn (BoundAction $action): FormAction => new FormAction($this->action($resource, $action)), $this->actions->inLayout($resource, [$item])->all()),
+            fn (Item|string $item): array => match (true) {
+                $item instanceof SaveSectionAction => [SectionAction::SaveSection],
+                $item instanceof ClientAction => [$item->toSchema()],
+                default => array_map(fn (BoundAction $action): FormAction => new FormAction($this->action($resource, $action)), $this->actions->inLayout($resource, [$item])->all()),
+            },
             $items,
         ));
     }

@@ -436,12 +436,12 @@ final class Declarations
     /** @param Resource<*> $resource */
     private function formActions(string $at, Resource $resource, Form $form, bool $isPage): void
     {
-        $items = array_merge([], ...array_map(fn (Layout $layout): array => $layout->actions(), $form->layouts()));
+        $items = array_merge([], ...array_map(fn (Field|Layout $part): array => $part->actions(), [...$form->fields, ...$form->layouts()]));
         if ($items === []) {
             return;
         }
         if (! $isPage) {
-            $this->problems[] = "{$at}: only the form of a resource's create and edit pages runs its layouts' actions. Remove them.";
+            $this->problems[] = "{$at}: only the form of a resource's create and edit pages runs actions on what it holds. Remove them.";
 
             return;
         }

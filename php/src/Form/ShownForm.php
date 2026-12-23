@@ -105,7 +105,7 @@ readonly class ShownForm
     public function draw(array $components): array
     {
         return array_values(array_filter(array_map(
-            fn (Field|FormComponent $component): ?Component => $component instanceof Field ? $this->field($component)?->toSchema() : $component->toSchema($this),
+            fn (Field|FormComponent $component): ?Component => $component instanceof Field ? $this->field($component)?->withActions($this)->toSchema() : $component->toSchema($this),
             $components,
         )));
     }
