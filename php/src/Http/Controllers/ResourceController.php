@@ -153,11 +153,15 @@ final readonly class ResourceController
         $this->access->authorize($this->resource, 'create');
         $this->items->authorizeNew($this->resource);
         $fields = $this->form->starting($this->resource, $request->query->all()['fill'] ?? null);
+        $tabs = $this->navigation->clusterProps($this->resource);
+        $header = $this->headerProps(Page::Create, null);
+        $icons = IconDrawings::in($header['headerActions'], $header['actionStates'], $tabs['subNavigation'] ?? []);
 
         return Inertia::render(PageComponent::ResourcesCreate->value, [
             'resource' => $this->once($this->schema->of($this->resource, $this->actionSchema->form($this->resource, $fields, null), $this->tables->of($this->resource), $this->choices->grant(), breadcrumbs: $this->navigation->breadcrumbs($this->resource))),
-            ...$this->navigation->clusterProps($this->resource),
-            ...$this->headerProps(Page::Create, null),
+            ...$tabs,
+            ...$header,
+            ...($icons === null ? [] : ['iconNodes' => $icons]),
             'formActions' => $this->formActions(null),
             'optionLabels' => fn (): Map => $this->form->optionLabels($fields, null),
         ]);

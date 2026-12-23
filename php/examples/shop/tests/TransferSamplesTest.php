@@ -190,7 +190,7 @@ it('writes a format of its own', function () {
     $product = Product::query()->with('category')->firstOrFail();
     $line = trim(download('products', ['format' => 'json-lines', 'keys' => [$product->slug]])->assertOk()->assertDownload('products.jsonl')->streamedContent());
 
-    expect(json_decode($line, true))->toEqual(['Name' => $product->name, 'Category' => $product->category?->name, 'Price (USD)' => (float) $product->price, 'Stock' => $product->stock]);
+    expect(json_decode($line, true))->toEqual(['name' => $product->name, 'category__name' => $product->category?->name, 'price' => (float) $product->price, 'stock' => $product->stock]);
 });
 
 it('writes a workbook and a queued file behind the bell', function (Resource $sample, array $asked, string $disk) {

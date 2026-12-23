@@ -1,0 +1,6 @@
+/* url(ignored.png) */
+@import url(https://fonts.example.com/soft.css);
+@font-face { font-family: 'Soft'; src: url(data:font/woff2;base64,AAAA); }
+.a { background: url(/images/a.png); }
+.b { background: url(../theme/theme.css); }
+.c { background: url('missing.png'); content: "url(quoted.png)"; }

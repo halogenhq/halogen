@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Appearance\Look;
 use Halogen\Schema\ThemeMode;
 use Illuminate\Http\Request;
 
@@ -25,10 +26,11 @@ final readonly class Appearance
 
     public bool $isDark;
 
-    public function __construct(Request $request)
+    public function __construct(Request $request, Look $look)
     {
-        $chosen = $request->cookie(self::COOKIE);
-        $this->mode = (is_string($chosen) ? ThemeMode::tryFrom($chosen) : null) ?? ThemeMode::System;
+        // A user may have chosen before the panel took the choice away.
+        $chosen = $look->isModeFixed ? null : $request->cookie(self::COOKIE);
+        $this->mode = (is_string($chosen) ? ThemeMode::tryFrom($chosen) : null) ?? $look->mode;
         $scheme = $request->header(self::HINT) ?? $request->cookie(self::SCHEME_COOKIE);
         $this->isDark = match ($this->mode) {
             ThemeMode::Dark => true,

@@ -81,7 +81,7 @@ import { colorClass } from '@halogenhq/core';
 
 The second value says how the color is used, such as `solid`, `subtle` or `text`. These classes read variables that start with `--tone`. Halogen sets them for each element, so don't use them in a theme that you share.
 
-After you change a color, check its contrast in both modes. Text needs at least 4.5 to 1. Edges of fields, focus rings and charts need 3 to 1. Halogen's [own list](https://github.com/halogenhq/halogen/blob/main/packages/core/css/contrast.json) names the pairs to check, and [the theme test](themes.md#testing-the-theme) measures them for you.
+After you change a color, check its contrast in both modes. Text needs at least 4.5 to 1. Edges of fields, focus rings and charts need 3 to 1. Halogen's [own list](https://github.com/halogenhq/halogen/blob/main/packages/core/css/contrast.json) :rust[names the pairs to check, and [the theme test](themes.md#testing-the-theme) measures them for you]:go[names the pairs to check, and [the theme test](themes.md#testing-the-theme) measures them for you]:php[names the pairs to check].
 
 ## Density
 

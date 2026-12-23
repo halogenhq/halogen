@@ -10,6 +10,7 @@ use Halogen\PanelDefinition;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
+use Stringable;
 
 /**
  * Whether the user showed lately that it's them, and where they go on once they did.
@@ -32,7 +33,7 @@ final readonly class PasswordConfirmation
     public function isRecent(Request $request): bool
     {
         $confirmed = $request->session()->get(self::CONFIRMED);
-        if (! is_array($confirmed) || ($confirmed['user'] ?? null) !== $this->user() || ! is_int($confirmed['at'] ?? null)) {
+        if (! is_array($confirmed) || ($confirmed['user'] ?? null) !== self::user($this->panel->guard, Auth::id()) || ! is_int($confirmed['at'] ?? null)) {
             return false;
         }
         $age = now()->getTimestamp() - $confirmed['at'];
@@ -42,7 +43,12 @@ final readonly class PasswordConfirmation
 
     public function confirm(Request $request): void
     {
-        $request->session()->put(self::CONFIRMED, ['user' => $this->user(), 'at' => now()->getTimestamp()]);
+        self::confirmUser($request, $this->panel->guard, Auth::id());
+    }
+
+    public static function confirmUser(Request $request, string $guard, mixed $id): void
+    {
+        $request->session()->put(self::CONFIRMED, ['user' => self::user($guard, $id), 'at' => now()->getTimestamp()]);
     }
 
     /**
@@ -109,8 +115,8 @@ final readonly class PasswordConfirmation
         return $kept === [] ? $page : "{$page}?".http_build_query($kept, encoding_type: PHP_QUERY_RFC3986);
     }
 
-    private function user(): string
+    private static function user(string $guard, mixed $id): string
     {
-        return "{$this->panel->guard}:".Auth::id();
+        return "{$guard}:".(is_scalar($id) || $id instanceof Stringable ? $id : '');
     }
 }

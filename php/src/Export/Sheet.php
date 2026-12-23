@@ -43,10 +43,10 @@ final readonly class Sheet
         return array_map(fn (SheetColumn $column): string => $column->name, $this->columns);
     }
 
-    /** @return list<Cell> */
-    public function header(): array
+    /** @return list<ExportedColumn> */
+    public function exported(): array
     {
-        return array_map(fn (SheetColumn $column): Cell => new Cell($column->label), $this->columns);
+        return array_map(fn (SheetColumn $column): ExportedColumn => new ExportedColumn($column->name, $column->label), $this->columns);
     }
 
     /** @return list<ColumnSchema> */

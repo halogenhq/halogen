@@ -7,6 +7,8 @@ namespace Docs\Navigation;
 use App\Admin\CustomerResource;
 use App\Admin\OrderResource;
 use App\Models\User;
+use App\Plugins\LowStock;
+use Docs\Navigation\Cluster\CatalogCluster;
 use Halogen\Navigation\NavigationGroup;
 use Halogen\Panel;
 use Halogen\React\React;
@@ -55,6 +57,16 @@ final class Snippets
             ->accessFor('view-panel')
             ->subNavigationPosition(SubNavigationPosition::Top);
         // #endregion panels/navigation/clusters-5
+    }
+
+    public static function placed(): Panel
+    {
+        // #region panels/navigation/plugin-cluster
+        return Panel::make('admin')
+            ->renderer(React::class)
+            ->accessFor('view-panel')
+            ->plugins([LowStock::make()->cluster(CatalogCluster::class)]);
+        // #endregion panels/navigation/plugin-cluster
     }
 
     public static function plain(): Panel
