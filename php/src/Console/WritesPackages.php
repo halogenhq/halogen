@@ -100,6 +100,8 @@ trait WritesPackages
             'readme_checkout' => $halogen->commit === null ? '' : "\n\nNo release of Halogen has what the package needs yet, so `composer.json` reads a checkout of [its repository](https://github.com/halogenhq/halogen) in `.halogen`, at the commit that the `php` workflow names. Require the release once it is out, and drop `repositories` and the workflow's checkout.",
             'readme_engines' => '',
             'extra' => '',
+            'renderers' => '',
+            'mode' => $kind === 'plugin' ? '' : "\n      mode: ".Str::kebab($kind),
         ];
     }
 
@@ -118,6 +120,7 @@ trait WritesPackages
             'CHANGELOG.md' => 'plugin/changelog.md',
             'LICENSE' => 'plugin/license',
             '.github/dependabot.yml' => 'plugin/dependabot.yml',
+            '.github/workflows/compatibility.yml' => 'plugin/compatibility.yml',
             '.github/workflows/php.yml' => 'package/ci.yml',
             '.github/workflows/release.yml' => 'plugin/release.yml',
             '.github/workflows/zizmor.yml' => 'plugin/zizmor.yml',
@@ -149,7 +152,7 @@ trait WritesPackages
     private function withParts(array $values, array $parts): array
     {
         $filled = [];
-        foreach (['readme_languages' => ['package/readme.language.md'], ...$parts] as $place => $stubs) {
+        foreach (['readme_languages' => ['package/readme.language.md'], 'compatibility_languages' => ['package/compatibility.yml'], ...$parts] as $place => $stubs) {
             $texts = array_map(fn (string $stub): string => rtrim($this->fill($stub, $values), "\n"), $stubs);
             $filled[$place] = implode($place === 'release_jobs' ? "\n\n" : "\n", $texts);
         }
