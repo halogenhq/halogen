@@ -6,6 +6,7 @@ parameters:
         - docs/announcements/database/migrations
         - docs/database/migrations
     configDirectories:
+        - docs/maintenance-banner/config
         - docs/plugins/config
     paths:
         - app

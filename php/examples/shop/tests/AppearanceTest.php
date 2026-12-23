@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Acme\MaintenanceBanner\MaintenanceBanner;
+use Acme\MaintenanceBanner\MaintenanceBannerServiceProvider;
 use Acme\Svelte\Svelte;
 use App\Enums\ProductStatus;
 use App\Enums\Role;
@@ -33,6 +35,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Tests\Samples\Stepper;
 use Tests\ServesPanel;
+use Tests\TestCase;
 
 use function Pest\Laravel\get;
 
@@ -121,6 +124,22 @@ it('refuses a plugin that the panel has', function () {
     $panel = (new Added\AdminPanelProvider(app()))->panel()->plugins([StockAlerts::make()]);
 
     expect(fn () => $panel->definition())->toThrow(InvalidDeclarations::class, '[stock-alerts] is added twice');
+});
+
+it('shows the message of the banner above every page', function () {
+    app()->register(MaintenanceBannerServiceProvider::class);
+    $hooks = function (): array {
+        ServesPanel::serve(ServesPanel::panel()->plugins([MaintenanceBanner::make()]));
+        ServesPanel::signIn(Role::Staff);
+
+        return decoded(get('/admin')->assertOk()->inertiaProps('panel.renderHooks') ?? []);
+    };
+    expect($hooks())->toBe([]);
+
+    config(['maintenance-banner.message' => 'Back at noon.']);
+    expect($hooks())->toEqual([['hook' => 'contentBefore', 'component' => 'MaintenanceBannerNotice', 'props' => ['message' => 'Back at noon.']]]);
+    TestCase::assertPluginConforms('maintenance-banner', dirname(__DIR__).'/docs/maintenance-banner/resources/js/halogen');
+    get('/vendor/maintenance-banner/maintenance-banner.js')->assertOk();
 });
 
 it('lists the tags of the model that the application names', function () {
