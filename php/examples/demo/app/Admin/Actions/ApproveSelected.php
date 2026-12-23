@@ -16,6 +16,8 @@ final class ApproveSelected extends BulkAction
 {
     use Moderation;
 
+    protected string $model = Comment::class;
+
     public function definition(Definition $action): Definition
     {
         return $this->moderates($action, CommentStatus::Approved)->label(__('Approve'))->pastLabel(__('Approved'));
