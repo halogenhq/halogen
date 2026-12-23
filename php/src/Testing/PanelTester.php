@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Testing;
 
 use Closure;
+use Halogen\Accounts\MultiFactor\SecondFactorSession;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Schema\Absent;
@@ -104,6 +105,9 @@ final readonly class PanelTester
     {
         // What another user's pages kept, such as the hash of their password.
         Session::flush();
+        if ($this->panel->accounts->multiFactor !== null) {
+            Session::put(SecondFactorSession::passed($this->panel->guard, $user));
+        }
         ($this->signIn)($user, $this->panel->guard);
     }
 

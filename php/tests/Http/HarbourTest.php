@@ -547,3 +547,14 @@ describe('an impersonation', function () {
             ->and(ActivityLogEntry::query()->where('event', 'updated')->orderBy('id')->pluck('user_id')->all())->toBe([(string) $ada->id, (string) $bob->id, (string) $ada->id]);
     });
 });
+
+it('smoke tests a resource past the second factor', function () {
+    /** @var HarbourTestCase $this */
+    $ada = Sailor::join(with: ['app_authentication_secret' => SAILOR_SECRET]);
+    Gate::before(fn (): bool => true);
+    // The form asks for the name alone.
+    Sailor::creating(fn (Sailor $sailor) => $sailor->forceFill(['email' => "{$sailor->name}@example.com", 'password' => 'secret-password']));
+
+    $this->panel('harbour')->resource(SailorResource::class)->assertWorks($ada, fn (): Sailor => Sailor::join('bob'));
+    expect(Sailor::query()->pluck('name')->all())->toBe(['ada', 'bob']);
+});
