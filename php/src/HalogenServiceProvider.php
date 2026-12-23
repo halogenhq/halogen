@@ -7,12 +7,14 @@ namespace Halogen;
 use Halogen\Console\ActionMakeCommand;
 use Halogen\Console\ClusterMakeCommand;
 use Halogen\Console\ComponentMakeCommand;
+use Halogen\Console\DashboardMakeCommand;
 use Halogen\Console\InstallCommand;
 use Halogen\Console\PageMakeCommand;
 use Halogen\Console\PruneCommand;
 use Halogen\Console\RelationManagerMakeCommand;
 use Halogen\Console\ResourceMakeCommand;
 use Halogen\Console\UserMakeCommand;
+use Halogen\Console\WidgetMakeCommand;
 use Halogen\Http\LiveRequests;
 use Halogen\Http\RootView;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
@@ -33,7 +35,7 @@ final class HalogenServiceProvider extends ServiceProvider
         // A field trims its own text, unless it says otherwise.
         TrimStrings::skipWhen(fn (Request $request): bool => ! $request->isMethodSafe() && $this->takesForm($request));
         if ($this->app->runningInConsole()) {
-            $this->commands([ActionMakeCommand::class, ClusterMakeCommand::class, ComponentMakeCommand::class, InstallCommand::class, PageMakeCommand::class, PruneCommand::class, RelationManagerMakeCommand::class, ResourceMakeCommand::class, UserMakeCommand::class]);
+            $this->commands([ActionMakeCommand::class, ClusterMakeCommand::class, ComponentMakeCommand::class, DashboardMakeCommand::class, InstallCommand::class, PageMakeCommand::class, PruneCommand::class, RelationManagerMakeCommand::class, ResourceMakeCommand::class, UserMakeCommand::class, WidgetMakeCommand::class]);
             $this->publishes([dirname(__DIR__).'/stubs' => $this->app->basePath('stubs/halogen')], 'halogen-stubs');
         }
     }
