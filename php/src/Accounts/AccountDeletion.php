@@ -14,17 +14,21 @@ use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\Request;
 use LogicException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /** @internal */
 final readonly class AccountDeletion
 {
-    public function __construct(private PanelDefinition $panel, private Gate $gate) {}
+    public function __construct(private PanelDefinition $panel, private Gate $gate, private Impersonation $impersonation, private Request $request) {}
 
     /** Why the user may not delete their account, or null where they may. */
     public function denial(Authenticatable $user): ?string
     {
+        if ($this->impersonation->isActive($this->request)) {
+            return Catalog::current()->message('auth.account_deletion.impersonating');
+        }
         $ability = $this->panel->accounts->deletionAbility;
         $answer = $ability === null ? null : $this->gate->forUser($user)->inspect($ability, $user);
 

@@ -61,7 +61,7 @@
     { "language": "php", "page": "reference/panel-methods", "task": "T78.44" },
     { "language": "php", "page": "reference/resource-methods", "task": "T78.44" },
     { "language": "php", "page": "resources/activity-log", "task": "T78.36" },
-    { "language": "php", "page": "resources/custom-data-sources", "task": "T78.40" },
+    { "language": "php", "page": "resources/custom-data-sources", "task": "T78.39" },
     { "language": "php", "page": "resources/editing-records", "section": "allowing-one-save-to-overwrite-another", "task": "T78.32" },
     { "language": "php", "page": "resources/editing-records", "section": "saving-automatically", "task": "T78.28" },
     { "language": "php", "page": "resources/global-search", "task": "T78.36" },
@@ -111,9 +111,7 @@
     { "language": "php", "page": "tables/text-column", "section": "running-an-action-from-a-cell", "task": "T78.32" },
     { "language": "php", "page": "tables/text-column", "section": "showing-formatted-text", "task": "T78.32" },
     { "language": "php", "page": "tables/text-column", "section": "sorting-codes", "task": "T78.32" },
-    { "language": "php", "page": "testing/actions-and-accounts", "section": "acting-as-another-user", "task": "T78.40" },
     { "language": "php", "page": "testing/actions-and-accounts", "section": "answering-the-second-step", "task": "T78.36" },
-    { "language": "php", "page": "testing/actions-and-accounts", "section": "changing-an-email-address", "task": "T78.40" },
     { "language": "php", "page": "testing/actions-and-accounts", "section": "logging-in-with-a-passkey", "task": "T78.36" },
     { "language": "php", "page": "testing/actions-and-accounts", "section": "skipping-the-second-step", "task": "T78.36" },
     { "language": "php", "page": "testing/index", "section": "comparing-the-panel-with-the-database", "task": "T78.28" },
@@ -131,13 +129,9 @@
     { "language": "php", "page": "tutorial/testing-and-shipping", "task": "T78.44" },
     { "language": "php", "page": "users/authorization", "section": "guest-access", "task": "T78.32" },
     { "language": "php", "page": "users/authorization", "section": "list-the-abilities-that-the-panel-checks", "task": "T78.36" },
-    { "language": "php", "page": "users/impersonation", "task": "T78.40" },
-    { "language": "php", "page": "users/login", "section": "logging-in-with-a-username", "task": "T78.40" },
     { "language": "php", "page": "users/multi-factor-authentication", "task": "T78.36" },
     { "language": "php", "page": "users/policies", "section": "letting-guests-read", "task": "T78.32" },
     { "language": "php", "page": "users/policies", "section": "revoking-a-colleagues-ai-access", "task": "T78.52" },
-    { "language": "php", "page": "users/profile", "section": "email-change", "task": "T78.40" },
-    { "language": "php", "page": "users/social-login", "task": "T78.40" },
-    { "language": "php", "page": "users/tenancy", "section": "from-another-service", "task": "T78.40" }
+    { "language": "php", "page": "users/tenancy", "section": "from-another-service", "task": "T78.39" }
   ]
 }

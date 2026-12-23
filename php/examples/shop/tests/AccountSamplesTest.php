@@ -16,6 +16,8 @@ use Docs\Users\PasswordReset;
 use Docs\Users\Profile;
 use Docs\Users\Registration;
 use Docs\Users\Snippets;
+use Halogen\Accounts\EmailChangeLink;
+use Halogen\Accounts\EmailChangeNotice;
 use Halogen\Accounts\ResetPasswordLink;
 use Halogen\Accounts\VerifyEmailLink;
 use Halogen\Action\HasDefinition;
@@ -23,13 +25,19 @@ use Halogen\Events\AccountDeleted;
 use Halogen\Panel;
 use Halogen\Resource;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Sleep;
+use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\User as SocialUser;
 use Tests\ActionSampleResource;
+use Tests\Samples\Team;
 use Tests\ServesPanel;
 
 use function Pest\Laravel\assertAuthenticatedAs;
@@ -165,7 +173,7 @@ it('edits the profile that the preview shows', function (Panel $panel, string $i
         ->and($shown->inertiaProps('panel.userMenu.groups.0.0.url'))->toBe('/admin/profile');
 })->with([
     [fn (): Panel => Snippets::profile(), 'profile-page'],
-    [fn (): Panel => ServesPanel::panel()->profile(Profile\Email\ProfilePage::class), '2'],
+    [fn (): Panel => Snippets::emailChange()->profile(Profile\Email\ProfilePage::class), '2'],
 ]);
 
 it('saves the name of the user', function () {
@@ -176,20 +184,67 @@ it('saves the name of the user', function () {
     expect(member(Role::Staff)->name)->toBe('Sam');
 });
 
-it('asks for the password before the address changes, and has the address verified', function () {
-    ServesPanel::serve(ServesPanel::panel()->profile(Profile\Email\ProfilePage::class)->emailVerification());
+it('asks for the password before it mails the links of another address', function () {
+    ServesPanel::serve(Snippets::emailChange()->profile(Profile\Email\ProfilePage::class));
     ServesPanel::signIn(Role::Staff);
     $staff = member(Role::Staff);
+    $email = $staff->email;
 
-    patch('/admin/profile', ['name' => 'Sam', 'email' => $staff->email])->assertSessionHasNoErrors();
-    expect($staff->refresh()->hasVerifiedEmail())->toBeTrue();
+    patch('/admin/profile', ['name' => 'Sam', 'email' => $email])->assertSessionHasNoErrors();
     patchJson('/admin/profile', ['name' => 'Sam', 'email' => 'sam@example.com'])->assertJsonValidationErrors('current_password');
-    patchJson('/admin/profile', ['name' => 'Sam', 'email' => member(Role::Admin)->email, 'current_password' => 'password'])->assertJsonValidationErrors('email');
+    Notification::assertNothingSent();
 
     patch('/admin/profile', ['name' => 'Sam', 'email' => 'sam@example.com', 'current_password' => 'password'])->assertSessionHasNoErrors();
-    expect($staff->refresh()->only(['email', 'email_verified_at']))->toBe(['email' => 'sam@example.com', 'email_verified_at' => null]);
-    Notification::assertSentTo($staff, VerifyEmailLink::class);
-    get('/admin/profile')->assertRedirect('/admin/verify-email');
+    expect($staff->refresh()->only(['name', 'email']))->toBe(['name' => 'Sam', 'email' => $email]);
+    Notification::assertSentOnDemandTimes(EmailChangeLink::class);
+    Notification::assertSentOnDemandTimes(EmailChangeNotice::class);
+});
+
+it('logs in with a username', function () {
+    Schema::table('users', fn (Blueprint $table) => $table->string('username')->nullable()->unique());
+    $staff = member(Role::Staff);
+    $staff->forceFill(['username' => 'sam'])->save();
+    ServesPanel::serve(Snippets::username());
+
+    expect(decoded(get('/admin/login')->assertOk()->inertiaProps('form')))->toEqual(formScene('users-and-access/login/login-field'));
+    postJson('/admin/login', ['username' => $staff->email, 'password' => 'password'])->assertJsonValidationErrors('username');
+    post('/admin/login', ['username' => 'sam', 'password' => 'password'])->assertRedirect('/admin');
+    assertAuthenticatedAs($staff);
+});
+
+it('logs in the user whose address GitHub verified', function () {
+    ServesPanel::serve(Snippets::socialLogin());
+    expect(get('/admin/login')->inertiaProps())->not->toHaveKey('socialProviders');
+
+    config(['services.github.client_id' => 'shop', 'services.github.client_secret' => 'secret']);
+    expect(get('/admin/login')->inertiaProps('socialProviders'))->toHaveCount(1);
+    foreach (['nobody@example.com' => '/admin/login', member(Role::Staff)->email => '/admin'] as $email => $to) {
+        Socialite::fake('github', SocialUser::fake(['id' => '1234', 'email' => $email]));
+        get('/admin/auth/github/callback')->assertRedirect($to);
+    }
+    assertAuthenticatedAs(member(Role::Staff));
+});
+
+it('names the buttons of the providers', function () {
+    config(['services' => array_fill_keys(['google', 'gitlab'], ['client_id' => 'shop', 'client_secret' => 'secret', 'redirect' => null])]);
+    ServesPanel::serve(Snippets::socialButtons());
+
+    expect(get('/admin/login')->inertiaProps('socialProviders'))->toBe([
+        ['label' => 'Shop account', 'name' => 'google', 'url' => 'http://localhost/admin/auth/google/redirect', 'icon' => 'key-round'],
+        ['label' => 'GitLab', 'name' => 'gitlab', 'url' => 'http://localhost/admin/auth/gitlab/redirect'],
+    ]);
+    expect(get('/admin/auth/gitlab/redirect')->headers->get('Location'))->toContain('scope=read_user+read_api');
+});
+
+it('offers an admin to act as the staff of the team', function () {
+    Team::serve();
+    ServesPanel::signIn(Role::Admin);
+    $list = get('/admin/team')->assertOk();
+    $table = ['columns', 'recordActions'];
+
+    expect(Arr::only(decoded($list->inertiaProps('resource.table')), $table))->toEqual(Arr::only(decoded(data_get(json_decode((string) file_get_contents(scene('users-and-access/impersonation/2'))), 'resource.table')), $table));
+    $admin = User::factory()->create(['role' => Role::Admin]);
+    postJson("/admin/team/{$admin->id}/actions/impersonate")->assertForbidden();
 });
 
 it('asks for the password again before it cancels an order', function (string $action) {

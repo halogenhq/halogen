@@ -6,6 +6,7 @@ namespace Halogen\Http;
 
 use Closure;
 use Halogen\Accounts\EmailVerification;
+use Halogen\Accounts\Impersonation;
 use Halogen\Accounts\MultiFactor\SecondFactors;
 use Halogen\Broadcasting\LivePages;
 use Halogen\Broadcasting\ReverbServer;
@@ -22,6 +23,7 @@ use Halogen\Schema\BroadcastEvent;
 use Halogen\Schema\CreatableResource;
 use Halogen\Schema\Density;
 use Halogen\Schema\ErrorNotification;
+use Halogen\Schema\Impersonation as ImpersonationSchema;
 use Halogen\Schema\Map;
 use Halogen\Schema\NavigationBadge;
 use Halogen\Schema\Panel;
@@ -70,15 +72,17 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
         private LivePages $live,
         private PanelHome $home,
         private SecondFactors $factors,
+        private Impersonation $impersonation,
         private Palette $palette,
         private RenderHooks $hooks,
     ) {}
 
-    public function auth(): Auth
+    public function auth(Request $request): Auth
     {
         $user = Guard::user();
+        $stopUrl = $this->impersonation->stopUrl($request);
 
-        return new Auth($user === null ? null : $this->user($user));
+        return new Auth($user === null ? null : $this->user($user), $stopUrl === null ? Absent::Property : new ImpersonationSchema($stopUrl));
     }
 
     /**
@@ -100,7 +104,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
             density: Density::Comfortable,
             formattingLocale: FormattingLocale::current(),
             locale: $catalog->locale,
-            loginField: 'email',
+            loginField: $this->panel->accounts->loginField,
             path: $this->path(),
             sidebar: $this->panel->sidebar->toSchema($request->cookie('sidebar_state') === 'false'),
             timezone: Timezone::current(),
@@ -269,7 +273,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
             avatarUrl: $avatar,
             email: $attribute('email'),
             id: $id,
-            name: $accounts->userName !== null ? ($accounts->userName)($user) : $attribute('name') ?? $attribute('email') ?? (string) $id,
+            name: $accounts->userName !== null ? ($accounts->userName)($user) : $attribute('name') ?? $attribute($accounts->loginField) ?? (string) $id,
         );
     }
 

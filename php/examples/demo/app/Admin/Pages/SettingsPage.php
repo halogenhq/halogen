@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Admin\Pages;
 
+use App\Admin\Actions\InviteStaff;
 use App\Admin\Actions\PurgeCache;
 use App\Admin\Actions\SendTestEmail;
 use App\Admin\Clusters\WebsiteCluster;
 use App\Models\PublicationSettings;
+use Halogen\Action\ActionGroup;
 use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\CodeEditor;
@@ -52,7 +54,7 @@ final class SettingsPage extends FormPage
 
     public function headerActions(): array
     {
-        return [PurgeCache::class];
+        return [ActionGroup::make([InviteStaff::class, PurgeCache::class])->label(__('Tools'))->icon(Icon::Wrench)->button()->outlined()];
     }
 
     public function form(Columns $settings): Form

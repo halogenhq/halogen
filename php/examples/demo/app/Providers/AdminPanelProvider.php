@@ -31,6 +31,7 @@ use App\Models\User;
 use Halogen\Accounts\AppAuthentication;
 use Halogen\Accounts\EmailAuthentication;
 use Halogen\Accounts\MultiFactorAuthentication;
+use Halogen\Accounts\SocialProvider;
 use Halogen\ActivityLog\ActivityLog;
 use Halogen\AssetModule;
 use Halogen\Discussions\DiscussionReason;
@@ -80,6 +81,9 @@ final class AdminPanelProvider extends PanelProvider
             ->passwordReset()
             ->emailVerification()
             ->profile(ProfilePage::class)
+            ->emailChangeVerification()
+            ->impersonation()
+            ->socialLogin([SocialProvider::make('github')])
             ->accountDeletionFor('delete-own-account')
             ->multiFactorAuthentication(MultiFactorAuthentication::make()
                 ->app(AppAuthentication::make()->recoverable())

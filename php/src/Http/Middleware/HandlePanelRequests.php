@@ -12,6 +12,7 @@ use Halogen\Http\Failure;
 use Halogen\Http\PanelStylesheets;
 use Halogen\Http\SharedPanel;
 use Halogen\PanelDefinition;
+use Halogen\Schema\Auth;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -56,7 +57,7 @@ final class HandlePanelRequests extends Middleware
     {
         return [
             ...parent::share($request),
-            'auth' => $this->shared->auth(...),
+            'auth' => fn (): Auth => $this->shared->auth($request),
             'panel' => fn (): array => $this->shared->panel($request),
             $this->shared,
             // The tenant menu asks for them as it opens.

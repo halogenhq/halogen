@@ -27,12 +27,14 @@ use Halogen\Http\Controllers\DashboardController;
 use Halogen\Http\Controllers\DatabaseNotificationController;
 use Halogen\Http\Controllers\DiscussionController;
 use Halogen\Http\Controllers\EditorController;
+use Halogen\Http\Controllers\EmailChangeController;
 use Halogen\Http\Controllers\EmailVerificationController;
 use Halogen\Http\Controllers\ExportController;
 use Halogen\Http\Controllers\FileController;
 use Halogen\Http\Controllers\FormStateController;
 use Halogen\Http\Controllers\GlobalSearchController;
 use Halogen\Http\Controllers\HomeController;
+use Halogen\Http\Controllers\ImpersonationController;
 use Halogen\Http\Controllers\ImportController;
 use Halogen\Http\Controllers\LocaleController;
 use Halogen\Http\Controllers\LoginController;
@@ -53,6 +55,7 @@ use Halogen\Http\Controllers\RelationManagerController;
 use Halogen\Http\Controllers\RelationPageController;
 use Halogen\Http\Controllers\ResourceController;
 use Halogen\Http\Controllers\SelectTableController;
+use Halogen\Http\Controllers\SocialLoginController;
 use Halogen\Http\Controllers\TenantBillingController;
 use Halogen\Http\Controllers\ThemeController;
 use Halogen\Http\Controllers\TransferOptionsController;
@@ -65,6 +68,7 @@ use Halogen\Http\Middleware\BindParent;
 use Halogen\Http\Middleware\BindRelationManager;
 use Halogen\Http\Middleware\ConfirmBeforeFactorChange;
 use Halogen\Http\Middleware\EncryptCookies;
+use Halogen\Http\Middleware\EndRefusedImpersonation;
 use Halogen\Http\Middleware\HandlePanelRequests;
 use Halogen\Http\Middleware\IdentifyTenant;
 use Halogen\Http\Middleware\KeepPageOfEndedSession;
@@ -112,6 +116,7 @@ final readonly class PanelRoutes
         StartSession::class,
         ShareErrorsFromSession::class,
         AuthenticateSession::class,
+        EndRefusedImpersonation::class,
         UseLocale::class,
         KeepPageOfEndedSession::class,
         // Outside the checks after it, whose refusals it answers.
@@ -166,6 +171,14 @@ final readonly class PanelRoutes
                     });
                     $this->added($router, $panel->extensions->routes);
                     $this->visitors($router, $panel);
+                    if ($panel->accounts->impersonates) {
+                        // Before what the panel asks of the user, whom it may refuse meanwhile.
+                        $router->delete('impersonation', [ImpersonationController::class, 'destroy'])->name('impersonation.destroy');
+                    }
+                    if ($panel->accounts->verifiesEmailChanges) {
+                        // The old address's link, whose reader may have lost their account.
+                        $router->get('email-change/revert', [EmailChangeController::class, 'revert'])->name('email-change.revert');
+                    }
                     if ($panel->accounts->multiFactor !== null) {
                         $router->prefix('multi-factor-authentication/challenge')->name('multi-factor-authentication.challenge')->controller(MultiFactorChallengeController::class)->group(function (Router $router): void {
                             $router->get('', 'show');
@@ -218,6 +231,10 @@ final readonly class PanelRoutes
         if ($panel->accounts->login !== null) {
             $router->get('login', [LoginController::class, 'show'])->name('login');
             $router->post('login', [LoginController::class, 'store'])->name('login.store');
+            if ($panel->accounts->socialProviders !== []) {
+                $router->get('auth/{provider}/redirect', [SocialLoginController::class, 'create'])->name('social-login');
+                $router->get('auth/{provider}/callback', [SocialLoginController::class, 'store'])->name('social-login.store');
+            }
             if ($panel->accounts->hasPasskeyLogin) {
                 $router->get('login/passkey', [PasskeyLoginController::class, 'create'])->name('login.passkey')
                     ->middleware(ThrottleRequests::with(PasskeyLoginController::OPTIONS_PER_MINUTE, prefix: "halogen.{$panel->id}.passkey"));
@@ -301,6 +318,12 @@ final readonly class PanelRoutes
 
     private function inside(Router $router, PanelDefinition $panel): void
     {
+        if ($panel->accounts->verifiesEmailChanges) {
+            $router->get('email-change/verify', [EmailChangeController::class, 'verify'])->name('email-change.verify');
+        }
+        if ($panel->accounts->impersonates) {
+            $router->get('impersonation/{user}', [ImpersonationController::class, 'store'])->name('impersonation.store');
+        }
         if ($panel->tenant === null) {
             $this->pages($router, $panel);
 
