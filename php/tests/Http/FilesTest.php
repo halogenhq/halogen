@@ -22,6 +22,7 @@ use League\Flysystem\Filesystem;
 use League\Flysystem\Local\LocalFilesystemAdapter as Adapter;
 
 use function Pest\Laravel\actingAs;
+use function Pest\Laravel\freezeSecond;
 use function Pest\Laravel\get;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\json;
@@ -206,6 +207,7 @@ it('serves a PDF in a page of its own, without a session', function () {
 });
 
 it('serves no link that the panel did not write, or that is over', function () {
+    freezeSecond();
     [$paper] = archive(isSecret: false);
     actingAs(user('editor'));
     $url = shownAt("/archive/papers/{$paper}/edit", 'fileUrls', 'cover', kept('covers', 'a', 'png'));
