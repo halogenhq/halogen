@@ -127,7 +127,7 @@ impl EntrySpec for SparklineEntrySpec {
         })
     }
 
-    fn resolve<'a>(&'a self, state: &'a mut Value) -> BoxFuture<'a, ()> {
+    fn resolve<'a>(&'a self, state: &'a mut Value, _: bool) -> BoxFuture<'a, ()> {
         Box::pin(async move {
             if let Source::Loaded(load) = &self.source {
                 *state = load(state.take()).await?;

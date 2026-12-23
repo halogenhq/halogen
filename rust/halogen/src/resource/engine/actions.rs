@@ -21,7 +21,7 @@ use crate::form::{FieldAccess, StoredFiles, UploadTarget, detach_files};
 use crate::http::precognition::Precognition;
 use crate::macro_support::{boxed, dispatch_write, written_by};
 use crate::resource::pages::replicated;
-use crate::resource::{BoxFuture, ErasedRecord, SavedRecord, Write, WriteKind};
+use crate::resource::{BoxFuture, ErasedRecord, RecordAbility, SavedRecord, Write, WriteKind};
 use crate::schema::BuiltinActionName;
 use crate::table::option_text;
 use crate::trace::Trace;
@@ -287,6 +287,7 @@ async fn run_on_related(
     // A check is authorized as the run is, and stops before it writes.
     if input.is_check() {
         let record = trace.query(find(engine, key)).await?;
+        refuse_other_spelling(engine, &record, key)?;
         trace.authorize(run.authorize(&record)).await?;
         if dissociates {
             refuse_locked(engine, &record).await?;
@@ -298,6 +299,7 @@ async fn run_on_related(
     }
     transaction(engine.source(), database_transactions, async || {
         let mut record = find_locked(engine, key).await?.ok_or_else(|| laravel::abort(404))?;
+        refuse_other_spelling(engine, &record, key)?;
         trace.authorize(run.authorize(&record)).await?;
         if dissociates {
             refuse_locked(engine, &record).await?;
@@ -320,6 +322,16 @@ async fn run_on_related(
         Ok(ActionResult::none())
     })
     .await
+}
+
+// A key's type may read a text that isn't how the key is written, such as ` 7`. A program that sends both would run on
+// the record twice.
+fn refuse_other_spelling(engine: &dyn ResourceEngine, record: &ErasedRecord<'_>, key: &str) -> laravel::Result<()> {
+    if engine.source().record().route_key_of(record)? == key {
+        Ok(())
+    } else {
+        Err(laravel::abort(404))
+    }
 }
 
 async fn authorize(
@@ -743,8 +755,9 @@ pub fn run_bulk<'a, U: PanelUser>(
     Box::pin(async move {
         let Selected { keys, versions, input } = selected;
         action.throttle(user, engine.slug(), input.check.as_ref()).await?;
+        let names_viewed = input.names_viewed;
         let run = action.prepare(user, input).await?.versions(versions);
-        run_on_keys(&*engine, &run, keys, database_transactions).await
+        run_on_keys(&*engine, &run, keys, database_transactions, names_viewed).await
     })
 }
 
@@ -787,6 +800,7 @@ fn run_on_keys<'a>(
     run: &'a dyn BulkRuns,
     keys: &'a [String],
     database_transactions: bool,
+    names_viewed: bool,
 ) -> BoxFuture<'a, BulkOutcome> {
     Box::pin(async move {
         let (slug, source) = (engine.slug(), engine.source());
@@ -833,14 +847,18 @@ fn run_on_keys<'a>(
             };
             let mut found = Vec::new();
             for record in records.iter(slug) {
-                found.push((source.record().route_key_of(&record)?, record));
+                let key = source.record().route_key_of(&record)?;
+                // Another spelling of a key, which its type also reads, stays rejected.
+                if chunk.contains(&key) {
+                    found.push((key, record));
+                }
             }
             found.sort_by_key(|(key, _)| chunk.iter().position(|selected| selected == key));
             for (key, record) in found {
                 if !together {
                     queued::record_started(&key).await;
                 }
-                let title = match title_of(engine, &record) {
+                let title = match named(engine, &record, names_viewed).await {
                     Ok(title) => title,
                     Err(error) if together => return Err(error),
                     Err(error) => {
@@ -928,6 +946,17 @@ async fn run_all(
         }
         Err(error) => outcome.fail_all(allowed, &error),
     }
+}
+
+async fn named(
+    engine: &dyn ResourceEngine,
+    record: &ErasedRecord<'_>,
+    names_viewed: bool,
+) -> laravel::Result<Option<String>> {
+    if names_viewed && !engine.allows(record, RecordAbility::View).await?.allowed() {
+        return Ok(None);
+    }
+    title_of(engine, record)
 }
 
 // The title that the outcome and the toasts name `record` by: the one that the resource's `record_title` gives it, or

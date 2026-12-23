@@ -60,7 +60,7 @@ final readonly class RelatedItems
                 continue;
             }
             // A page's data stands for its record, where every field is of an input.
-            $value = $field->isInput() && ! $record instanceof NoRecord ? null : $record->getAttribute($field->name());
+            $value = $field->related !== null || $field->isInput() && ! $record instanceof NoRecord ? null : $record->getAttribute($field->name());
             $values[$field->name()] = $value instanceof Arrayable ? $value->toArray() : $value;
             if ($field instanceof FileUpload && $field->names !== null) {
                 $values[$field->names->name()] = $record->getAttribute($field->names->name());

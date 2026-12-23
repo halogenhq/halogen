@@ -11,6 +11,7 @@ use Halogen\Form\Select;
 use Halogen\Form\TextInput;
 use Halogen\Resource;
 use Halogen\Schema\Icon;
+use Halogen\Table\Collation;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use SortDirection;
@@ -96,8 +97,8 @@ final class RedirectResource extends Resource
     public function table(Columns $redirect): Table
     {
         return Table::make([
-            TextColumn::make($redirect->from_path)->label(__('Old link'))->searchable()->sortable()->copyable(),
-            TextColumn::make($redirect->to_path)->label(__('Leads to'))->searchable(),
+            TextColumn::make($redirect->from_path)->label(__('Old link'))->searchable()->withoutSearchFolding()->sortable()->sortCollation(Collation::Binary)->copyable(),
+            TextColumn::make($redirect->to_path)->label(__('Leads to'))->searchable()->withoutSearchFolding(),
             TextColumn::make($redirect->status)->label(__('Redirect status'))->badge(),
             TextColumn::make($redirect->created_at)->label(__('Kept'))->since()->sortable(),
         ])->defaultSort($redirect->created_at, SortDirection::Descending);

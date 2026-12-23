@@ -41,13 +41,10 @@ final class SparklineEntry extends Entry
      */
     public static function loaded(string $name, Closure $load): self
     {
-        return new self(new Computed($name, function (Model $record) use ($load): mixed {
-            /** @var Collection<int, TModel> $records */
-            $records = new Collection([$record]);
-            /** @var array-key $key */
-            $key = $record->getKey();
-            $loaded = $load($records);
-            $values = (is_array($loaded) ? $loaded : iterator_to_array($loaded))[$key] ?? null;
+        $loaded = Computed::loaded($name, $load)->state;
+
+        return new self(new Computed($name, function (Model $record) use ($loaded): mixed {
+            $values = $loaded($record);
 
             return is_iterable($values) ? iterator_to_array($values, false) : null;
         }));

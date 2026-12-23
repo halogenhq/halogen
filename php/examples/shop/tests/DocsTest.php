@@ -80,6 +80,7 @@ $classes = [
     Authorization\CustomerResource::class,
     Authorization\OrderResource::class,
     Authorization\ProductResource::class,
+    Docs\Databases\OrderResource::class,
     Hooks\CategoryResource::class,
     Hooks\CustomerResource::class,
     Hooks\Extra\OrderResource::class,
@@ -105,7 +106,6 @@ $classes = [
     Pages\Unpaid\OrderResource::class,
     Pages\Version\OrderResource::class,
     Resources\CustomerResource::class,
-    PhotoResource::class,
     Tables\Board\OrderResource::class,
     Tables\Calendar\ProductResource::class,
     Tables\ClientSide\CategoryResource::class,
@@ -114,6 +114,7 @@ $classes = [
     Tables\Reordering\CategoryResource::class,
     Tables\Reordering\HookedCategoryResource::class,
     Tables\Tabs\OrderResource::class,
+    PhotoResource::class,
 ];
 
 it('declares what a panel can serve', function (string $class) {

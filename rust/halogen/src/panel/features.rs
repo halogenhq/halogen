@@ -113,8 +113,10 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Lists the [`activity_log`](Self::activity_log)'s entries on the panel's Activity page, at
     /// `{panel}/activity`, for the users whom `ability`, a policy method without a record such as
     /// `AdminPolicy::view_activity`, allows. The page leaves out the entries of the records that the
-    /// user may not `view`. Its item follows the navigation's other items, in the group without a
-    /// label, unless [`NavigationItem::activity`](crate::NavigationItem::activity) places it, and
+    /// user may not `view` or whose policy's `view_activity` refuses them, and under a tenant those of
+    /// no record and no tenant, such as a login, whose user may not access it. Its item follows the
+    /// navigation's other items, in the group without a label, unless
+    /// [`NavigationItem::activity`](crate::NavigationItem::activity) places it, and
     /// [`ActivityUrl`](crate::activity_log::ActivityUrl) links to it with its filters set. The panel
     /// fails to boot when it keeps no activity log.
     pub fn activity_log_page<F, M>(mut self, ability: F) -> Self

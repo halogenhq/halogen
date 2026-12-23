@@ -24,3 +24,21 @@ it('shows an editor why they can\'t change an admin\'s', function () {
     get("/admin/forge/staff/{$admin->id}/contact-details")->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('page.submitDenial', 'Only admins edit another admin.'));
     patchJson("/admin/forge/staff/{$admin->id}/contact-details", ['email' => 'moved@example.com'])->assertForbidden();
 });
+
+it('shows an admin alone what a role gives a colleague', function () {
+    actAs(Role::Admin);
+    $author = User::query()->where('role', Role::Author)->firstOrFail();
+    $path = "/admin/forge/staff/{$author->id}/access";
+
+    expect(get($path)->assertOk()->inertiaProps('record.abilities'))->toMatchArray([
+        'The Forge · Gate::view_panel' => 'Allowed',
+        'The Forge · Gate::view_activity' => 'Denied',
+        'posts · PostPolicy::create' => 'Allowed',
+        'posts · PostPolicy::update' => 'Depends on the record',
+        'staff · UserPolicy::view_access' => 'Depends on the record',
+        'staff · UserPolicy::assign_role' => 'Denied',
+        'Settings · Gate::update_settings' => 'Denied',
+    ]);
+    actAs(Role::Editor);
+    get($path)->assertForbidden();
+});

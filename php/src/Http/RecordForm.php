@@ -114,7 +114,7 @@ final readonly class RecordForm
     public function starting(Resource $resource, mixed $fill): array
     {
         return array_map(fn (Field $field): Field => is_array($fill) && array_key_exists($field->name(), $fill) && $field->writesOn(Operation::Create)
-            && ! $field->isInput() && ! $field->isWriteOnly() && ! $field instanceof ListField && ! $field instanceof FileUpload
+            && ! $field->isInput() && $field->related === null && ! $field->isWriteOnly() && ! $field instanceof ListField && ! $field instanceof FileUpload
             ? $field->startingWith($fill[$field->name()])
             : $field, $this->fields($resource, null));
     }
@@ -288,6 +288,9 @@ final readonly class RecordForm
         if (is_a($input, Input::class, true)) {
             return InputClass::held($input, $field->name(), $field->store($state));
         }
+        if ($field->related !== null) {
+            return RelatedFields::cast($field, $field->store($state))->getAttribute($field->name());
+        }
         if ($field->isWriteOnly() || $field->isInput() || ! is_a($input, Model::class, true)) {
             return $state;
         }
@@ -313,6 +316,9 @@ final readonly class RecordForm
         }
         if ($field->isInput() || ! is_a($model, Model::class, true)) {
             return $value;
+        }
+        if ($field->related !== null) {
+            return $this->values->attributes(RelatedFields::cast($field, $value), [$field->name()])[$field->name()] ?? null;
         }
 
         return $this->values->encoded($field->column->holder()->forceFill([$field->name() => $value]), [$field])[$field->name()] ?? null;

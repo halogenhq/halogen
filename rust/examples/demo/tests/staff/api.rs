@@ -83,6 +83,33 @@ async fn the_drafts_that_a_script_releases_are_told_in_one_event(app: Applicatio
     Ok(())
 }
 
+#[laravel::test(app = with_reviewers)]
+async fn a_script_releases_a_draft_by_the_key_as_it_is_written(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let reviewer = staff(Role::Author).await?;
+    let mut post = draft(&editor, "Rust 1.92 lands").await?;
+    post.update().reviewer_id(Some(reviewer.id)).await?;
+
+    let answer = app
+        .halogen()
+        .tenant(&forge)
+        .api(&editor)
+        .scopes([Scope::Read, Scope::Write])
+        .request(
+            Method::DELETE,
+            &format!("/reviewers/{}/relationships/reviewed_posts", reviewer.id),
+        )
+        .json(json!({ "keys": [format!("+{}", post.id), post.id.to_string()] }))
+        .await;
+    answer.assert_ok();
+
+    let records = answer.json()["records"].clone();
+    assert_eq!(records[0]["outcome"], "rejected", "{records}");
+    assert_eq!(records[1]["outcome"], "succeeded", "{records}");
+    Ok(())
+}
+
 /// The sections' own resource may keep their titles from the API.
 #[laravel::test(app = with_reviewers)]
 async fn a_script_that_takes_beats_away_reads_no_title_of_theirs(app: Application) -> laravel::Result<()> {

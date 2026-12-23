@@ -211,8 +211,8 @@ pub(crate) fn activity_reach(user: &Path) -> TokenStream {
                     .collect();
                 let mut reach = ::std::collections::BTreeMap::new();
                 for model in scoped(user, scope).filter(meta.key.is_in(parsed.clone())).get().await? {
-                    let state = if allows(scope, user, &model, ::halogen::RecordAbility::View).await?.allowed() {
-                        let record = ::halogen::ErasedRecord::new(::halogen::Resource::identity(resource).slug(), &model);
+                    let record = ::halogen::ErasedRecord::new(::halogen::Resource::identity(resource).slug(), &model);
+                    let state = if resource.reads_activity(user, &record).await? {
                         ActivityReach::Viewable {
                             route_key: resource.facts.record_pages.view.then(|| route_key_of(&model)).transpose()?,
                             pages: ::halogen::macro_support::opened_pages(resource, user, &record).await?,

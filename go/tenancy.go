@@ -48,6 +48,7 @@ type members interface {
 	membership(ctx context.Context, user auth.Authenticatable, key string) (tenant.Current, bool, error)
 	// record is a pointer to a tenant, and one of another model gives false.
 	currentOf(record any) (tenant.Current, bool, error)
+	isMember(ctx context.Context, user auth.Authenticatable, record any) (bool, error)
 }
 
 // Tenant gives the panel tenants of the model T, such as publications, as
@@ -289,6 +290,15 @@ func (t *tenants[T]) membership(ctx context.Context, user auth.Authenticatable, 
 	}
 
 	return tenant.Current{}, false, nil
+}
+
+func (t *tenants[T]) isMember(ctx context.Context, user auth.Authenticatable, record any) (bool, error) {
+	typed, ok := record.(*T)
+	if !ok {
+		return false, nil
+	}
+
+	return user.(tenancy.HasTenants[T]).CanAccessTenant(ctx, typed)
 }
 
 func (t *tenants[T]) currentOf(record any) (tenant.Current, bool, error) {

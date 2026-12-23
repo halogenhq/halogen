@@ -14,6 +14,7 @@ use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
 use Halogen\I18n\Words;
+use Halogen\RelatedValues\RelatedValue;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Color;
 use Halogen\Schema\Component;
@@ -45,6 +46,15 @@ abstract class Field
     private array $layoutAbilities = [];
 
     public private(set) ?string $editableAbility = null;
+
+    /**
+     * What keeps the field's value where the record has no column of it.
+     *
+     * @internal
+     *
+     * @var RelatedValue<Model, mixed>|null
+     */
+    public protected(set) ?RelatedValue $related = null;
 
     public private(set) bool $isRequired = false;
 
@@ -671,7 +681,7 @@ abstract class Field
     public function mayWriteNull(): bool
     {
         // A blank password on an edit keeps the record's.
-        $operations = $this->isInput() ? [] : ($this->isWriteOnly() ? [Operation::Create] : [Operation::Create, Operation::Edit]);
+        $operations = $this->isInput() || $this->related !== null ? [] : ($this->isWriteOnly() ? [Operation::Create] : [Operation::Create, Operation::Edit]);
 
         return ($this->blank() === null || $this->isWriteOnly()) && ! $this->hasDefault() && $this->requiredWhen === null
             && array_any($operations, fn (Operation $operation): bool => $this->writesOn($operation) && ! $this->requiresOn($operation));
@@ -841,7 +851,16 @@ abstract class Field
     /** @internal Whether the form takes the value and no record holds it. */
     public function isInput(): bool
     {
-        return $this->column instanceof Column && ($this->column->isInput || $this->column->isOfAction());
+        return $this->related === null && $this->column instanceof Column && ($this->column->isInput || $this->column->isOfAction());
+    }
+
+    /** @param RelatedValue<*, *> $value */
+    protected function keptBy(RelatedValue $value): static
+    {
+        /** @var RelatedValue<Model, mixed> $value */
+        $this->related = $value;
+
+        return $this;
     }
 
     protected function setDefault(mixed $value): static
@@ -898,7 +917,11 @@ abstract class Field
 
     protected function cast(): ?string
     {
-        return $this->column instanceof Column ? $this->column->cast() : ModelCast::of(new ($this->column->model()), $this->column->name());
+        return match (true) {
+            $this->related !== null => $this->related->cast(),
+            $this->column instanceof Column => $this->column->cast(),
+            default => ModelCast::of(new ($this->column->model()), $this->column->name()),
+        };
     }
 
     protected function kind(): ?ValueKind

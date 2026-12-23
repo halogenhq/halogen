@@ -8,6 +8,7 @@ use Halogen\Eloquent\Columns;
 use Halogen\Schema\Alignment;
 use Halogen\Schema\ContainerSize;
 use Halogen\Schema\VerticalAlignment;
+use Halogen\Table\Nulls;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
@@ -111,5 +112,10 @@ return [
         TextColumn::make($order->status)->badge()->cardBadge(),
         TextColumn::make($order->total)->money('USD')->cardMeta(),
         // #endregion tables/column-basics/17
+    ]),
+    'tables/column-basics/16' => Table::make([
+        // #region tables/column-basics/16
+        TextColumn::make($order->shipped_at)->dateTime()->sortable()->sortNulls(Nulls::First),
+        // #endregion tables/column-basics/16
     ]),
 ];

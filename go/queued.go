@@ -79,6 +79,9 @@ type queuedRun struct {
 	// WithoutTitles keeps the records' titles from the program that started
 	// the run, whose access keeps fields out.
 	WithoutTitles bool `json:"withoutTitles,omitzero"`
+	// NamesViewed keeps the title of each record that the user may not view
+	// from that program.
+	NamesViewed bool `json:"namesViewed,omitzero"`
 	// Queue and Timeout are the action's, which each job takes as its own: its
 	// timeout in nanoseconds, as a time.Duration counts them, since JSON has no
 	// duration type.
@@ -211,6 +214,7 @@ func (pg *resourcePages) enqueue(r *web.Request, asked actionRun, kind queuedKin
 		Timeout:      int64(action.Timeout),
 		// The program that asked may not read the records.
 		WithoutTitles: asked.withoutTitles,
+		NamesViewed:   pg.namesViewed,
 	}
 	if kind == queuedRecord {
 		run.Version = asked.version
@@ -462,6 +466,7 @@ func reachRun(ctx context.Context, run *queuedRun, user auth.Authenticatable) (*
 		}
 		pages = mp.resourcePages
 	}
+	pages.namesViewed = run.NamesViewed
 
 	return pages, req, nil
 }
