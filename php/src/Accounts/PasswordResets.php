@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Accounts;
 
+use Halogen\Ai\ActingPrograms;
 use Halogen\Http\PanelAccess;
 use Halogen\PanelDefinition;
 use Illuminate\Auth\Events\PasswordReset;
@@ -33,6 +34,7 @@ final readonly class PasswordResets
         private Hasher $hasher,
         private Timebox $timebox,
         private Application $app,
+        private ActingPrograms $programs,
     ) {}
 
     /** Emails a link to the account's address. Whether it did is nobody's to know. */
@@ -62,26 +64,35 @@ final readonly class PasswordResets
         }, $this->panel->accounts->timeboxMilliseconds * 1000);
     }
 
-    /** @return bool Whether the link worked. It works once. */
-    public function reset(string $email, #[SensitiveParameter] string $token, #[SensitiveParameter] string $password): bool
+    /** @return bool|null Whether the user's access tokens and connected clients ended with it, or null for a link that doesn't work. It works once. */
+    public function reset(string $email, #[SensitiveParameter] string $token, #[SensitiveParameter] string $password): ?bool
     {
-        return $this->timebox->call(function (Timebox $timebox) use ($email, $token, $password): bool {
+        return $this->timebox->call(function (Timebox $timebox) use ($email, $token, $password): ?bool {
+            $ended = false;
             $status = $this->user($email) === null ? null
-                : $this->broker()->reset(['email' => $email, 'token' => $token, 'password' => $password], $this->store(...));
+                : $this->broker()->reset(['email' => $email, 'token' => $token, 'password' => $password], function (CanResetPassword $user, #[SensitiveParameter] string $password) use (&$ended): void {
+                    $ended = $this->store($user, $password);
+                });
             if ($status !== PasswordBroker::PASSWORD_RESET) {
-                return false;
+                return null;
             }
             $timebox->returnEarly();
 
-            return true;
+            return $ended;
         }, $this->panel->accounts->timeboxMilliseconds * 1000);
     }
 
-    private function store(CanResetPassword $user, #[SensitiveParameter] string $password): void
+    // Whoever took over the account may have made a token or connected a client, which outlive its sessions.
+    private function store(CanResetPassword $user, #[SensitiveParameter] string $password): bool
     {
-        self::write($user, $this->hasher->make($password));
         assert($user instanceof Authenticatable);
+        self::write($user, $this->hasher->make($password));
+        assert($user instanceof Model);
+        // In no transaction, since a token issued before its commit would still find the client's consent.
+        $ended = $this->programs->end($user);
         event(new PasswordReset($user));
+
+        return $ended;
     }
 
     /** A new remember token, since a cookie of the old one logs in wherever no middleware compares the password. */

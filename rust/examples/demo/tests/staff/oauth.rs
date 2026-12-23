@@ -13,15 +13,17 @@ use app::models::{OauthClient, OauthToken, Publication, Role, User};
 use halogen::ai::oauth::{ACCESS_TOKEN_LIFETIME, OauthTokenRow};
 use halogen::ai::{Grant, Oauth, Scope, Tool};
 use halogen::events::{
-    AiClientAuthorized, AiClientRevoked, AiScopeElevated, AuthorizationDenied, Origin, RecordUpdated,
+    AccessTokenRevoked, AiClientAuthorized, AiClientRevoked, AiScopeElevated, AuthorizationDenied, Origin,
+    RecordUpdated,
 };
 use halogen::store::OauthStore;
 use halogen::testing::prelude::*;
 use halogen::testing::{McpResponse, app_authentication_code, assert_security_event, assert_write_event};
-use laravel::event;
+use laravel::auth::ResetPasswordEmail;
 use laravel::http::client;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
+use laravel::{event, mail};
 use serde_json::{Value, json};
 use tokio::sync::Notify;
 
@@ -1107,6 +1109,74 @@ async fn revoking_a_connection_or_a_token_stops_it_at_the_next_call(app: Applica
             .assert_ok();
     }
     call(&app, &linh, access_token).await.assert_status(401);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_password_reset_ends_the_tokens_and_clients_of_its_user_alone(app: Application) -> laravel::Result<()> {
+    let (writer, colleague) = (staff(Role::Author).await?, staff(Role::Author).await?);
+    let (events, mail) = (event::fake(), mail::fake());
+    let (client_id, tokens) = connect(&app, &writer, "read").await;
+    let code = read_code(&app, &writer, &client_id).await;
+    let (_, theirs) = connect(&app, &colleague, "read").await;
+    for (path, name) in [("/admin", "newsroom"), ("/write", "portal")] {
+        app.post(format!("{path}/forge/access-tokens"))
+            .acting_as_past_challenge(&writer)
+            .with_password_confirmed(&writer)
+            .json(json!({ "name": name, "scopes": ["read"], "expiresInDays": 30 }))
+            .await
+            .assert_ok();
+    }
+
+    app.post("/admin/forgot-password")
+        .json(json!({ "email": writer.email }))
+        .await
+        .assert_status(302);
+    let token = mail.queued::<ResetPasswordEmail>()[0].mailable().token.clone();
+    app.post("/admin/reset-password")
+        .json(json!({
+            "email": writer.email,
+            "token": token,
+            "password": "new-password",
+            "password_confirmation": "new-password",
+        }))
+        .await
+        .assert_redirect_to("/admin/login");
+
+    call(&app, &writer, text(&tokens, "access_token"))
+        .await
+        .assert_status(401);
+    app.post("/admin/oauth/token")
+        .form(json!({
+            "grant_type": "refresh_token",
+            "client_id": client_id,
+            "refresh_token": tokens["refresh_token"],
+            "resource": MCP,
+        }))
+        .await
+        .assert_status(400)
+        .assert_json_path("error", "invalid_grant");
+    exchange(&app, &client_id, &code, VERIFIER)
+        .await
+        .assert_status(400)
+        .assert_json_path("error", "invalid_grant");
+    call(&app, &colleague, text(&theirs, "access_token")).await.assert_ok();
+
+    let mut ended: Vec<(String, String)> = events
+        .dispatched::<AccessTokenRevoked>()
+        .iter()
+        .filter(|event| event.actor == json!(writer.id) && event.user == json!(writer.id))
+        .map(|event| (event.panel.clone(), event.name.clone()))
+        .collect();
+    ended.sort();
+    assert_eq!(
+        ended,
+        [("/admin", "newsroom"), ("/write", "portal")].map(|(panel, name)| (panel.to_owned(), name.to_owned()))
+    );
+    assert_eq!(events.dispatched::<AiClientRevoked>().len(), 1);
+    assert_security_event::<AiClientRevoked>(&events, |event| {
+        event.panel == "/admin" && event.client == client_id && event.actor == json!(writer.id)
+    });
     Ok(())
 }
 

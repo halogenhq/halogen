@@ -10,10 +10,12 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/eventtest"
 	"go.laravel.com/httpclienttest"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
@@ -22,6 +24,7 @@ import (
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
+	"demo/admin"
 	"demo/models"
 	"demo/tests"
 )
@@ -751,6 +754,56 @@ func TestRevokingAConnectionOrATokenStopsItAtTheNextCall(t *testing.T) {
 	}{{claude.id, "unknown-token", false}, {other.id, tokens.AccessToken, false}, {claude.id, tokens.AccessToken, true}} {
 		client.NewBrowser().Post("/admin/oauth/revoke", url.Values{"client_id": {sent.client}, "token": {sent.token}}).AssertOK()
 		assertAccepted(t, client, tokens.AccessToken, !sent.stops)
+	}
+}
+
+func TestAPasswordResetEndsTheTokensAndClientsOfItsUserAlone(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	events := eventtest.New(client)
+	emails := mailtest.New(client)
+	claude := connects(t, client, models.RoleAuthor)
+	tokens, code := claude.tokens("read"), claude.code("read")
+	user, colleague := claude.user.AuthIdentifier(), tests.Staff(t, ctx, models.RoleEditor).AuthIdentifier()
+	created := map[string]ai.CreatedAccessToken{}
+	for _, token := range []struct{ name, panel, user string }{
+		{"newsroom", "/admin", user}, {"portal", "/write", user}, {"expired", "/admin", user}, {"colleague's", "/admin", colleague},
+	} {
+		var err error
+		if created[token.name], err = admin.AccessTokens.Create(ctx, token.panel, token.user, ai.TokenOptions{Name: token.name, Grant: ai.NewGrant(ai.ScopeRead)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := db.Table("halogen_access_tokens").WhereEq("id", created["expired"].ID).Update(ctx, db.Values{"expires_at": time.Now().Add(-time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
+
+	guest := client.Client.NewBrowser().WithoutRedirects()
+	guest.From("/admin/forgot-password").PostJSON("/admin/forgot-password", map[string]any{"email": claude.user.Email}).AssertRedirect("/admin/forgot-password")
+	link := emails.Queued[auth.ResetPasswordEmail]()[0].Mailable.URL
+	guest.PostJSON("/admin/reset-password", map[string]any{
+		"email": claude.user.Email, "token": guest.Get(link).AssertOK().Prop[string]("token"),
+		"password": "a-new-password", "password_confirmation": "a-new-password",
+	}).AssertRedirect("/admin/login")
+
+	assertAccepted(t, client, tokens.AccessToken, false)
+	claude.refresh(tokens.RefreshToken).AssertStatus(http.StatusBadRequest)
+	claude.exchange(code).AssertStatus(http.StatusBadRequest)
+	assertAccepted(t, client, created["newsroom"].PlainText(), false)
+	assertAccepted(t, client, created["colleague's"].PlainText(), true)
+	var ended []string
+	for _, e := range events.Dispatched[ai.AccessTokenRevoked]() {
+		if e.Actor != user || e.User != user {
+			t.Errorf("the reset ended %+v", e)
+		}
+		ended = append(ended, e.Panel+" "+e.Name)
+	}
+	slices.Sort(ended)
+	if !slices.Equal(ended, []string{"/admin newsroom", "/write portal"}) {
+		t.Errorf("the reset ended %v", ended)
+	}
+	if disconnected := events.Dispatched[ai.ClientRevoked](); len(disconnected) != 1 || disconnected[0].Panel != "/admin" || disconnected[0].Client != claude.id {
+		t.Errorf("the reset disconnected %+v", disconnected)
 	}
 }
 

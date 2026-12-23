@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Halogen\ActivityLog\ActivityLogEntry;
 use Halogen\Ai\AccessToken;
 use Halogen\Ai\AccessTokens;
+use Halogen\Ai\ActingPrograms;
 use Halogen\Ai\Grant;
 use Halogen\Ai\OAuth\Client;
 use Halogen\Ai\OAuth\Code;
@@ -420,6 +421,38 @@ it('gives no token beyond the consent as it is now', function () {
 
     askToken(['grant_type' => 'refresh_token', 'client_id' => $client, 'refresh_token' => $tokens['refresh_token']])->assertJsonPath('error', 'invalid_grant');
     expect(Token::query()->whereNull('revoked_at')->count())->toBe(0);
+});
+
+it('ends what acts for a user in every panel, and nobody else\'s', function () {
+    Event::fake([AccessTokenRevoked::class, AiClientRevoked::class]);
+    $desk = new Desk;
+    $client = registered();
+    $tokens = tokensFor($desk->ada, $client);
+    $code = cameBack((string) get(authorizeUrl($client))->headers->get('Location'))['code'];
+    $access = app(AccessTokens::class);
+    $create = fn (Editor $user, string $panel, string $name): AccessToken => $access->create($panel, $user, $name, Grant::make(AiScope::Read))->token;
+    $wire = $create($desk->ada, 'wire', 'Wire');
+    $feed = $create($desk->ada, 'feed', 'Feed');
+    $expired = $create($desk->ada, 'wire', 'Expired');
+    $expired->forceFill(['expires_at' => now()->subMinute()])->save();
+    $colleague = $create(WireTestCase::editor(), 'wire', 'Colleague');
+    // Another type's user with the same key.
+    $reader = $create($desk->ada, 'wire', 'Reader');
+    $reader->forceFill(['tokenable_type' => 'reader'])->save();
+
+    expect(app(ActingPrograms::class)->end($desk->ada))->toBeTrue()
+        ->and(AccessToken::query()->pluck('name')->sort()->values()->all())->toBe(['Colleague', 'Expired', 'Reader']);
+    WireTestCase::wire($tokens['access_token'], 'GET', '/wire/forge/api/articles')->assertUnauthorized();
+    askToken(['grant_type' => 'refresh_token', 'client_id' => $client, 'refresh_token' => $tokens['refresh_token']])->assertJsonPath('error', 'invalid_grant');
+    exchange($client, $code)->assertJsonPath('error', 'invalid_grant');
+    $id = (string) $desk->ada->id;
+    Event::assertDispatchedTimes(AccessTokenRevoked::class, 2);
+    foreach ([$wire, $feed] as $token) {
+        Event::assertDispatched(AccessTokenRevoked::class, fn (AccessTokenRevoked $event): bool => $event->token === $token->id && $event->panel === $token->panel && $event->actor === $id && $event->user === $id);
+    }
+    Event::assertDispatchedTimes(AiClientRevoked::class, 1);
+    Event::assertDispatched(AiClientRevoked::class, fn (AiClientRevoked $event): bool => $event->client === $client && $event->panel === 'wire' && $event->actor === $id);
+    expect(app(ActingPrograms::class)->end($desk->ada))->toBeFalse();
 });
 
 it('shows where the user goes back to', function () {

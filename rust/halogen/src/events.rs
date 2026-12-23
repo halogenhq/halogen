@@ -633,8 +633,8 @@ impl SecurityEvent for PasswordResetRequested {
     }
 }
 
-/// A user set a new password through a reset link, which logged them out of their other sessions.
-/// Logged at `info`.
+/// A user set a new password through a reset link, which logged them out of their other sessions and
+/// ends their access tokens and connected clients. Logged at `info`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
 pub struct PasswordReset {
     /// The path of the panel, such as `/admin`.
@@ -1022,8 +1022,8 @@ impl SecurityEvent for AccessTokenCreated {
     }
 }
 
-/// A user revoked one of their personal access tokens, or an admin revoked another user's. Logged at
-/// `info`.
+/// A user revoked one of their personal access tokens, or ended it with a reset of their password, or
+/// an admin revoked another user's. Logged at `info`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
 pub struct AccessTokenRevoked {
     /// The path of the panel, such as `/admin`.
@@ -1087,8 +1087,8 @@ impl SecurityEvent for AiClientAuthorized {
     }
 }
 
-/// A user revoked an AI client's access to their account, or an admin revoked it, which revoked the
-/// client's tokens. Logged at `info`.
+/// A user revoked an AI client's access to their account, or ended it with a reset of their password,
+/// or an admin revoked it, which revoked the client's tokens. Logged at `info`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
 pub struct AiClientRevoked {
     /// The path of the panel, such as `/admin`.
