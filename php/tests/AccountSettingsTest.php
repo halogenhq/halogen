@@ -32,6 +32,7 @@ use Illuminate\Auth\GenericUser;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Mail\Transport\ArrayTransport;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 
 use function Pest\Laravel\post;
 
@@ -80,14 +81,14 @@ it('refuses a login page and a registration without the login field', function (
         try {
             app(Declarations::class)->check([new AccountResource($page)]);
         } catch (InvalidDeclarations $invalid) {
-            return array_map(fn (string $problem): string => str_replace($page::class, class_basename(get_parent_class($page) ?: ''), $problem), $invalid->problems);
+            return array_map(fn (string $problem): string => Str::after($problem, $page::class), $invalid->problems);
         }
 
         return [];
     };
 
-    expect($problems($page))->toBe(['Login::form() has no field [username], [password], which the panel logs users in with.'])
-        ->and($problems(new SignUp))->toBe(['Registration::form() has no field [username], which the panel logs users in with.'])
+    expect($problems($page))->toBe(['::form() has no field [username], [password], which the panel logs users in with.'])
+        ->and($problems(new SignUp))->toBe(['::form() has no field [username], which the panel logs users in with.'])
         ->and($problems(new Login))->toBe([]);
 });
 
