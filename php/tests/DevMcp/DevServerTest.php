@@ -15,6 +15,7 @@ use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Newsroom\Issue;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
+use Halogen\Tests\MigratedTables;
 use Halogen\Tests\NewsroomTestCase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
@@ -149,6 +150,7 @@ it("leaves the application as it was, and an error's words in its log", function
         ->and(app()->isShared(ResourceAccess::class))->toBeFalse();
 
     Schema::drop('publication_user');
+    MigratedTables::$paths = [];
     expect(newsroomPage('content.0.text', $user))->toBe("The tool failed. The application's log has the error.");
 });
 
