@@ -1,0 +1,3 @@
+kind: Security
+body: "The consent page of an app that registered itself shows the host that the user is sent back to. It showed that of the first address that the app registered. This affects panels that turn on dynamic client registration."
+time: 2026-12-23T05:50:10.000000+07:00

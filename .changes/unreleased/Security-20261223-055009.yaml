@@ -1,0 +1,3 @@
+kind: Security
+body: "When a user's new consent to an app leaves out a scope that the app had, the tokens it had before stop working, and a refresh never keeps a scope that the consent lacks. This affects panels with tenants and an OAuth server."
+time: 2026-12-23T05:50:09.000000+07:00
