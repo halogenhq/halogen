@@ -238,9 +238,26 @@ final readonly class AuthorizationServer
     }
 
     /**
-     * @return array{Token, array<string, int|string>}
+     * A token that the identity provider gives, without a refresh token, so that the provider is asked again each hour.
+     *
+     * @return array<string, int|string>
+     *
+     * @throws OAuthError
      */
-    private function mint(UserKey $user, Client $client, Grant $grant, string $resource): array
+    public function issueFor(UserKey $user, Client $client, Grant $grant, string $issuer, string $resource): array
+    {
+        $own = $this->consent($user, $client, Server::Mcp);
+        if ($own === null) {
+            $this->keep($user, $client, Server::Mcp, $grant, $issuer);
+        }
+        // The tenants that the user limited the client to hold, whoever grants it access.
+        [$token, $answer] = $this->mint($user, $client, $own === null ? $grant : $grant->inTenants($own->tenants), $resource, isRefreshed: false);
+
+        return $this->held($token, $client, $answer);
+    }
+
+    /** @return array{Token, array<string, int|string>} */
+    private function mint(UserKey $user, Client $client, Grant $grant, string $resource, bool $isRefreshed = true): array
     {
         [$access, $refresh] = [Secret::make(), Secret::make()];
         $token = Token::query()->create([
@@ -250,16 +267,16 @@ final readonly class AuthorizationServer
             'resource' => $resource,
             ...Token::columns($grant),
             'token_hash' => Secret::hash($access),
-            'refresh_hash' => Secret::hash($refresh),
+            'refresh_hash' => $isRefreshed ? Secret::hash($refresh) : null,
             'expires_at' => Date::now()->addMinutes(self::ACCESS_MINUTES),
-            'refresh_expires_at' => Date::now()->addDays(self::REFRESH_DAYS),
+            'refresh_expires_at' => $isRefreshed ? Date::now()->addDays(self::REFRESH_DAYS) : null,
         ]);
 
         return [$token, [
             'access_token' => $access,
             'token_type' => 'Bearer',
             'expires_in' => self::ACCESS_MINUTES * 60,
-            'refresh_token' => $refresh,
+            ...($isRefreshed ? ['refresh_token' => $refresh] : []),
             'scope' => implode(' ', $grant->abilities()),
         ]];
     }

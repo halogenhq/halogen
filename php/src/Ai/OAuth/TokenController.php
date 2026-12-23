@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Ai\OAuth;
 
+use Halogen\PanelDefinition;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -14,11 +15,13 @@ final class TokenController
     private const int MOST = 64 * 1024;
 
     /** The token endpoint (RFC 6749, section 3.2). */
-    public function issue(Request $request, AuthorizationServer $server): JsonResponse
+    public function issue(Request $request, AuthorizationServer $server, EnterpriseGrant $enterprise, PanelDefinition $panel): JsonResponse
     {
         $sent = self::form($request);
-        // A request that anyone may send makes the server read no document.
-        $client = $server->knownClient($sent->get('client_id'));
+        // An identity provider's client may come before its document was ever read. For no other request that anyone may send
+        // does the server read one.
+        $isAsserted = $sent->get('grant_type') === EnterpriseGrant::TYPE && ($panel->programs->oauth->identityProvider ?? null) !== null;
+        $client = $isAsserted ? $server->client($sent->get('client_id')) : $server->knownClient($sent->get('client_id'));
         OAuthLimits::hit($client);
         $resource = rtrim($sent->get('resource'), '/');
         $tokens = match ($sent->get('grant_type')) {
@@ -30,8 +33,11 @@ final class TokenController
             'refresh_token' => $sent->get('refresh_token') === ''
                 ? throw OAuthError::request('the request has no `refresh_token`')
                 : $server->refresh($client, $sent->get('refresh_token'), $sent->get('scope') === '' ? null : AuthorizationRequest::grant($sent->get('scope')), $resource),
+            EnterpriseGrant::TYPE => $sent->get('assertion') === ''
+                ? throw OAuthError::request('the request has no `assertion`')
+                : $enterprise->issue($client, $sent->get('assertion'), $request->ip()),
             '' => throw OAuthError::request('the request has no `grant_type`'),
-            default => throw OAuthError::make('unsupported_grant_type', 'the server issues tokens for authorization codes and refresh tokens'),
+            default => throw OAuthError::make('unsupported_grant_type', 'the server issues tokens for authorization codes, refresh tokens and identity providers\' assertions'),
         };
 
         return new JsonResponse($tokens, headers: ['Cache-Control' => 'no-store']);

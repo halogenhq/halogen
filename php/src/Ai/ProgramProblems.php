@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Ai;
 
+use Firebase\JWT\JWT;
 use Halogen\Action\ActionKind;
 use Halogen\Action\BoundAction;
 use Halogen\Http\PageResource;
@@ -36,6 +37,8 @@ final class ProgramProblems
         $settings = $panel->programs;
         $problems = array_keys(array_filter([
             'accessTokens() needs Laravel Sanctum: run `composer require laravel/sanctum`.' => $settings->hasTokens && ! class_exists(PersonalAccessToken::class),
+            'identityProvider() needs php-jwt: run `composer require firebase/php-jwt`.' => ($settings->oauth->identityProvider ?? null) !== null && ! class_exists(JWT::class),
+            'identityProvider() gives tokens of the MCP server alone: add `mcp()` to the panel.' => ($settings->oauth->identityProvider ?? null) !== null && $settings->mcp === null,
             'mcp() needs Laravel MCP: run `composer require laravel/mcp`.' => $settings->mcp !== null && ! class_exists(Mcp::class),
             ...array_fill_keys(array_map(fn (Server $server): string => "{$server->value}() has nothing to sign in with: add `accessTokens()` or `oauth()` to the panel.", $settings->servers()), ! $settings->keepAccess()),
             'oauth() has no server to give tokens for: add `api()` or `mcp()` to the panel.' => $settings->oauth !== null && ! $settings->servesPrograms(),

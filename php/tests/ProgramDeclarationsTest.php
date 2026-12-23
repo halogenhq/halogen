@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Halogen\Ai\AiAccess;
+use Halogen\Ai\IdentityProvider;
+use Halogen\Ai\OAuthServer;
 use Halogen\Ai\ProgramProblems;
 use Halogen\Api\Api;
 use Halogen\Api\ApiAccess;
@@ -12,6 +14,7 @@ use Halogen\Mcp\Mcp;
 use Halogen\Panel;
 use Halogen\PanelResources;
 use Halogen\Relations\RelationManagers;
+use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Newsroom\ArticleResource;
 use Halogen\Tests\Fixtures\Newsroom\SeriesTags;
 use Halogen\Tests\Fixtures\Studio\PurgeCache;
@@ -54,6 +57,15 @@ it('reports what a resource opens and the MCP server can\'t serve', function () 
     expect($problems)->toHaveCount(2)
         ->and($problems[0])->toStartWith('mcp(): ')->toContain('PurgeCache is on no page of the panel')
         ->and($problems[1])->toContain('::ai() opens ')->toContain('SeriesTags, which `relationManagers()` doesn\'t list.');
+});
+
+it('reports an identity provider without the MCP server that its tokens are for', function () {
+    $oauth = OAuthServer::make()->identityProvider(IdentityProvider::make('https://idp.example', 'https://idp.example/keys'));
+
+    expect(programProblems(Panel::make('one')->accessFor('open-admin')->renderer(PlainRenderer::class)->accessTokens()->oauth($oauth)->api(Api::make())))
+        ->toBe(['identityProvider() gives tokens of the MCP server alone: add `mcp()` to the panel.'])
+        ->and(fn () => IdentityProvider::make('https://idp.example', 'http://idp.example/keys'))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => IdentityProvider::make('https://idp.example', 'https://idp.example/keys')->algorithms('HS256'))->toThrow(InvalidArgumentException::class);
 });
 
 it('reports what a resource opens and the API can\'t serve', function () {

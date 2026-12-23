@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Wire;
 
+use Halogen\Ai\IdentityProvider;
 use Halogen\Ai\OAuthServer;
 use Halogen\Api\Api;
 use Halogen\Mcp\Mcp;
@@ -24,7 +25,7 @@ final class WirePanelProvider extends PanelProvider
         return Panel::make('wire')->renderer(PlainRenderer::class)->accessFor('open-admin')->tenant(Publication::class)
             ->profile(WiredProfile::class)
             ->accessTokens()
-            ->oauth(OAuthServer::make()->dynamicClientRegistration())
+            ->oauth(OAuthServer::make()->dynamicClientRegistration()->identityProvider(IdentityProvider::make('https://idp.example', 'https://idp.example/keys')->tenant('acme')))
             ->maxTokenLifetime(90)
             ->api(Api::make()->rateLimit(20)->writeRateLimit(6)->action(ClearReports::class))
             ->mcp(Mcp::make()->rateLimit(20)->writeRateLimit(6)->allowedOrigins('https://claude.ai:443')->action(ClearReports::class))

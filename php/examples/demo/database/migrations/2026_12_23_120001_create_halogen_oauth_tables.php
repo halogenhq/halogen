@@ -34,6 +34,12 @@ return new class extends Migration
             $table->timestamps();
             $table->unique(['panel', 'user_type', 'user_id', 'oauth_client_id', 'server'], 'halogen_oauth_consents_unique');
         });
+        Schema::create('halogen_oauth_identities', function (Blueprint $table): void {
+            $table->ulid('id')->primary();
+            $table->string('identity_hash', 64)->unique();
+            $table->morphs('user');
+            $table->timestamp('created_at')->nullable();
+        });
         Schema::create('halogen_oauth_codes', function (Blueprint $table): void {
             $table->ulid('id')->primary();
             $this->grant($table);
@@ -57,7 +63,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        foreach (['tokens', 'codes', 'consents', 'clients'] as $table) {
+        foreach (['tokens', 'codes', 'identities', 'consents', 'clients'] as $table) {
             Schema::dropIfExists("halogen_oauth_{$table}");
         }
     }

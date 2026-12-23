@@ -295,7 +295,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.46 | **The development server (P57)** on `laravel/mcp`'s `Mcp::local`, with the tools, inputs and outputs of `conformance/dev-mcp/server.json`, and the Boost skill. | `php/src/DevMcp/**`, `php/resources/boost/**` | todo |
 | T78.47 | **PH11's pages.** | `docs/**`'s PHP text | todo |
 | T78.48 | **AI access (P54).** See the notes below. | `php/src/Ai/**` | done |
-| T78.49 | **The MCP server (P55).** See the notes below. | `php/src/Mcp/**` | todo |
+| T78.49 | **The MCP server (P55).** See the notes below. | `php/src/Mcp/**`, `php/src/Ai/Tools/**` | done |
 | T78.50 | **The HTTP API (P59),** with its OpenAPI document and API-only panels. | `php/src/Api/**` | done |
 | T78.51 | **The assistant and its screens (P56).** See the notes below. | `php/src/Assistant/**`, `php/examples/demo/app/Admin/script.json` | todo |
 | T78.52 | **PH12's pages.** | `docs/**`'s PHP text | todo |
@@ -707,12 +707,17 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A client's document** is read over HTTPS from a public address, which `CURLOPT_RESOLVE` pins to the one that was checked. No redirect, no proxy, 5 KB and 5 seconds.
 - **`AiAccess`** places the section on the profile. The View page of the panel's users shows it to whom the policy's `revokeAiAccess` lets, and `accessTokens()` and `oauth()` add its two routes there.
 - **The events:** `AccessTokenCreated`, `AccessTokenRevoked`, `AiClientAuthorized`, `AiClientRevoked` and `AiScopeElevated`. `halogen:prune` deletes what stopped working over a day ago.
-- **Left:** Enterprise-Managed Authorization and `AiGrantRefused` come with the MCP server that they are for (T78.49). The consent page refuses an impersonator once PHP has impersonation (T78.37). No page sends an ability's name yet, so the conversion of camel case waits for the first that does.
+- **Left:** The consent page refuses an impersonator once PHP has impersonation (T78.37). No page sends an ability's name yet, so the conversion of camel case waits for the first that does.
 
 **T78.49 notes**
-- **P55 in PHP** on `laravel/mcp` 1.x over Streamable HTTP.
-- **The task reads** which of P55's protocol features `laravel/mcp` serves (tasks, confirmation, origin checks, limits). What it lacks is built over its public API. If it can't be, the task takes `mcp/sdk` for that server and records why under D68.
-- **The HTTP cases** of the MCP server pass, with a `php` entry for what the SDK writes apart from the others.
+- **`mcp()`** serves P55's tools at `{panel}/{tenant}/mcp`, on `laravel/mcp` 1.x over Streamable HTTP. The panel's own URL runs no call when the panel has tenants, and gives the OAuth metadata.
+- **`laravel/mcp` serves the protocol:** the transport, the versions, the headers and the errors. Halogen adds its methods through the server's `addMethod`: `tools/list` by the token's grant, `tools/call` with the user's confirmation, and `tasks/get` and `tasks/cancel` over a queued run. The origins and the limits are middleware. `mcp/sdk` wasn't needed.
+- **Nothing opens by default.** A resource without `ai()` is closed to AI clients, as one without `api()` is to programs. Each of The Forge's resources states what it opens.
+- **The tools** in `src/Ai/Tools` name no protocol, so the assistant takes them (T78.51). They read and write through `src/Records`, as the API does.
+- **A confirmation** is sealed with the user, the credential, the panel, the tenant and the arguments, and works once.
+- **`identityProvider()`** on `OAuthServer` is Enterprise-Managed Authorization, for this server alone. `firebase/php-jwt` verifies the signature, and Halogen checks the claims. A user is linked by a verified address, then by the provider's subject in `halogen_oauth_identities`.
+- **The HTTP cases** of the server pass but four. `blank-choice` and `oauth-metadata` have a `php` entry.
+- **Left:** `search-records`, with the global search (T78.35), and the three cases that sign in an admin by a recovery code. `tests/McpTest.php` asserts what they ask for. The groups and summaries of a list come with the table's own, the origin of a logged change with the activity log (T78.35), and `tools-run-under-a-title` waits for the roles' page (T78.45). `oauth-consent-while-impersonating` waits for T78.37.
 
 **T78.50 notes**
 - **`api()`** on the panel serves what each resource's own `api()` opens, under the tenant and the parent that its pages have. `withoutUi()` leaves the panel no page, and `ResourceWithoutPages` leaves a resource none.
@@ -722,7 +727,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The limits** count a user's calls across their tokens, and an address's before its token is read.
 - **A route keeps its controller,** and Octane keeps the route, so `ApiCall`, which holds the token's grant, is a method's argument and never a constructor's.
 - **`GET {api}/openapi.json`** and `halogen:openapi` write one document for every user, in English.
-- **The cases** with an admin's recovery code pass once T78.35 confirms one. Until then `tests/ApiTest.php` asserts what they ask for. The media case waits for the media resource (T78.39), and the ones that need OAuth and MCP for T78.48 and T78.49.
+- **The cases** with an admin's recovery code pass once T78.35 confirms one. Until then `tests/ApiTest.php` asserts what they ask for. The media case waits for the media resource (T78.39).
 - **Left:** `/search`, with the global search (T78.35).
 
 **T78.51 notes**

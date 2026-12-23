@@ -20,6 +20,7 @@
         "symfony/html-sanitizer": "^8.2.2"
     },
     "require-dev": {
+        "firebase/php-jwt": "^7.3",
         "giggsey/libphonenumber-for-php-lite": "^9.0.40",
         "larastan/larastan": "3.16.0",
         "laravel/mcp": "^1.4",
@@ -35,11 +36,13 @@
         "pusher/pusher-php-server": "^7.3"
     },
     "conflict": {
+        "firebase/php-jwt": "<7.3",
         "laravel/mcp": "<1.4",
         "laravel/sanctum": "<4.5",
         "openspout/openspout": "<5.16.1"
     },
     "suggest": {
+        "firebase/php-jwt": "Verifies what an identityProvider() signs (^7.3).",
         "giggsey/libphonenumber-for-php-lite": "Reads the phone numbers of a PhoneInput (^9.0.40).",
         "openspout/openspout": "Writes and reads the Excel workbooks of exports and imports (^5.16.1).",
         "laravel/mcp": "Serves the panel to AI clients with mcp() (^1.4).",

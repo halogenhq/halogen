@@ -16,6 +16,9 @@ final class OAuthServer
     /** @internal */
     public private(set) bool $registersClients = false;
 
+    /** @internal */
+    public private(set) ?IdentityProvider $identityProvider = null;
+
     public static function make(): self
     {
         return new self;
@@ -25,6 +28,18 @@ final class OAuthServer
     public function dynamicClientRegistration(): self
     {
         $this->registersClients = true;
+
+        return $this;
+    }
+
+    /**
+     * Lets the organization's identity provider give a client a token of the MCP server for a user, who sees no consent page.
+     * The user is the one whom the provider named before, or whose verified email address it asserts. It needs
+     * `firebase/php-jwt`, and null leaves it off.
+     */
+    public function identityProvider(?IdentityProvider $provider): self
+    {
+        $this->identityProvider = $provider;
 
         return $this;
     }
