@@ -70,6 +70,20 @@ it('tells two old links apart that differ by case alone', function () {
         ->and($paths('sort=from_path'))->toBe(['/posts/Banh-mi', '/posts/banh-mi', '/posts/bánh-mì']);
 });
 
+it('names the post that kept each link, whose title the application reads', function () {
+    actingAs(persona(Role::Editor));
+    $post = Post::query()->where('publication_id', 1)->firstOrFail();
+    Redirect::query()->delete();
+    $kept = Redirect::query()->create(['post_id' => $post->id, 'from_path' => '/posts/old', 'to_path' => '/posts/new']);
+    Redirect::query()->create(['from_path' => '/rss', 'to_path' => '/feed']);
+    $page = get('/admin/forge/website/redirects')->assertOk();
+
+    expect(collect((array) $page->inertiaProps('resource.table.columns'))->last())->toMatchArray(['name' => 'post', 'label' => 'Bài viết', 'placeholder' => 'Do biên tập viên thêm', 'toggledHiddenByDefault' => true]);
+    $states = get('/admin/forge/website/redirects', ['X-Inertia' => 'true', 'X-Inertia-Version' => $page->inertiaPage()['version'], 'X-Inertia-Partial-Component' => 'Halogen/Resources/Index', 'X-Inertia-Partial-Data' => 'lazyStates']);
+    expect($states->json("props.lazyStates.{$kept->id}.post"))->toBe($post->title)
+        ->and(array_filter((array) $states->json('props.lazyStates.*.post')))->toHaveCount(1);
+});
+
 it('leaves the links to those who keep them', function (Role $role, int $list, int $store) {
     actingAs(persona($role));
 
