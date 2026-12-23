@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen;
 
+use Halogen\Accounts\RecentLogin;
 use Halogen\Accounts\SendEmailVerificationNotification;
 use Halogen\Ai\OAuth\OAuthLimits;
 use Halogen\Api\ApiLimits;
@@ -24,6 +25,7 @@ use Halogen\Console\UserMakeCommand;
 use Halogen\Console\WidgetMakeCommand;
 use Halogen\Http\LiveRequests;
 use Halogen\Http\RootView;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Listeners\SendEmailVerificationNotification as Listener;
 use Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
@@ -52,6 +54,7 @@ final class HalogenServiceProvider extends ServiceProvider
         RateLimiter::for(ApiLimits::OF_USER, ApiLimits::ofUser(...));
         RateLimiter::for(OAuthLimits::OF_TOKENS, OAuthLimits::ofTokens(...));
         RateLimiter::for(OAuthLimits::OF_REGISTRATIONS, OAuthLimits::ofRegistrations(...));
+        Event::listen(Login::class, RecentLogin::class);
         Event::listen(WriteAnnouncer::EVENTS, [WriteAnnouncer::class, 'handle']);
         // A field trims its own text, unless it says otherwise.
         // A stored block's empty text isn't null, which its class may refuse.

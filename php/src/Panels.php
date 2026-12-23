@@ -33,6 +33,21 @@ final class Panels
         return array_values($this->panels);
     }
 
+    /** @return list<array{'circle'|'ellipse'|'line'|'path'|'polygon'|'polyline'|'rect', array<string, string>}>|null What a panel's icon set draws under the name. */
+    public function drawing(string $name): ?array
+    {
+        foreach ($this->panels as $panel) {
+            foreach ($panel->look->iconSets as $set) {
+                $drawing = $set->drawing($name);
+                if ($drawing !== null) {
+                    return $drawing;
+                }
+            }
+        }
+
+        return null;
+    }
+
     public function renderer(string $id): ?RendererBundle
     {
         return array_find($this->panels, fn (PanelDefinition $panel): bool => $panel->renderer?->id === $id)?->renderer;

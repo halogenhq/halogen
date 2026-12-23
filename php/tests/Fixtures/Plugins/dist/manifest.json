@@ -1,0 +1,4 @@
+{
+    "resources/js/redirects.ts": { "file": "redirects.js", "isEntry": true, "imports": ["_shared.js"] },
+    "_shared.js": { "file": "assets/shared.js" }
+}

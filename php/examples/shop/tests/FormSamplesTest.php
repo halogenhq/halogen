@@ -33,6 +33,7 @@ use Tests\SampleResource;
 use Tests\TestCase;
 
 use function Pest\Laravel\actingAs;
+use function Pest\Laravel\post;
 use function Pest\Laravel\postJson;
 
 // The samples of docs/app that the pages of the forms show.
@@ -121,6 +122,17 @@ it('capitalizes a SKU', function (string $action) {
     actingAs(member(Role::Staff));
     postJson('/admin/products/form-actions/normalize-sku', ['action' => 'create', 'state' => ['sku' => 'aud-1001']])->assertForbidden();
 })->with([Forms\NormalizeSku::class, Forms\Availability\NormalizeSku::class]);
+
+it('asks for the password before it capitalizes a SKU', function () {
+    $product = new Columns(Product::class);
+    serves(ProductResource::class, new SampleResource(Form::make([TextInput::make($product->sku)->required()->prefixAction(Forms\Password\NormalizeSku::class)])));
+    actingAs(member(Role::Admin));
+    $run = fn () => postJson('/admin/products/form-actions/normalize-sku', ['action' => 'create', 'state' => ['sku' => 'aud-1001']]);
+
+    $run()->assertStatus(423);
+    post('/admin/confirm-password', ['password' => 'password']);
+    $run()->assertOk()->assertJsonPath('state.sku', 'AUD-1001');
+});
 
 it('starts a UPS tracking number, and ships the order', function () {
     /** @var TestCase $this */

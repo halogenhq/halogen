@@ -94,7 +94,7 @@ By default, the items are separated by a comma and a space.
 A value may also have no column of the model behind it. Use `ExportColumn::computed` to give it a name and a function.
 :::
 
-To change only the text of a value, use :rust[`format_with`]:go[`FormatFunc`]:php[`formatUsing`]. It receives the value in place of the record:rust[, and runs once for each item of a list]:go[, and runs once for each item of a list]:php[. For a list, that is the whole array].
+To change only the text of a value, use :rust[`format_with`]:go[`FormatFunc`]:php[`formatUsing`]. It receives the value in place of the record, and runs once for each item of a list.:php[ An empty value stays empty.]
 
 ### Counting and adding up related records
 
@@ -210,9 +210,9 @@ If a spreadsheet will open the file, check the `protected` flag of each column a
 :::
 
 :::php
-The header and each row are lists of `Cell`. The `value` method returns a number for an amount and text for the rest. If a spreadsheet will open the file, write `safeText` instead, which adds the single quote where it's needed.
+Each `ExportedColumn` has a `name` that stays the same and a `label` in the user's language. Use the name for keys that another system reads.
 
-The header holds the labels, which follow the user's language. If another system reads them, give those columns a fixed `label`.
+A row is a list of `Cell`. The `value` method returns a number for an amount and text for the rest. If a spreadsheet will open the file, write `safeText` instead, which adds the single quote where it's needed.
 :::
 
 Then offer the format like any other:

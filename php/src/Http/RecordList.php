@@ -10,7 +10,6 @@ use Halogen\Eloquent\Trash;
 use Halogen\Icons\IconDrawings;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
-use Halogen\Schema\Icon;
 use Halogen\Schema\IconElement;
 use Halogen\Schema\Map;
 use Halogen\Schema\RecordAbility;
@@ -150,7 +149,7 @@ final class RecordList
         $values = $names === [] ? [] : array_map(fn (ResourceRecord $row): array => array_intersect_key($row->attributes, array_flip($names)), $this->rows());
         $named = array_filter(Arr::flatten($values), is_string(...));
 
-        return IconDrawings::in($this->actions(), array_map(Icon::tryFrom(...), array_values($named))) ?? new Map;
+        return IconDrawings::in($this->actions(), array_map(IconDrawings::icon(...), array_values($named))) ?? new Map;
     }
 
     /**

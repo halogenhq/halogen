@@ -23,8 +23,8 @@ interface Format
 
     /**
      * @param  resource  $to
-     * @param  list<Cell>  $header
+     * @param  list<ExportedColumn>  $columns
      * @param  iterable<list<Cell>>  $rows
      */
-    public function write(mixed $to, array $header, iterable $rows): void;
+    public function write(mixed $to, array $columns, iterable $rows): void;
 }

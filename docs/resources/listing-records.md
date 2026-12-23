@@ -23,7 +23,7 @@ Use :rust[`tabs`]:go[`Tabs`]:php[`tabs`] to put these choices above the table. G
 
 ::include[../../php/examples/shop/docs/app/Pages/Tabs/OrderResource.php#resources/pages/3]{meta='title="app/Admin/OrderResource.php"'}
 
-Choosing **Pending** keeps the same columns and shows just the orders waiting for payment.:rust[ If you need a different set of columns as well, you may give the resource a [lens](lenses.md).]:go[ If you need a different set of columns as well, you may give the resource a [lens](lenses.md).]
+Choosing **Pending** keeps the same columns and shows just the orders waiting for payment. If you need a different set of columns as well, you may give the resource a [lens](lenses.md).
 
 You may also choose which [columns](../tables/columns.md) to [search](../tables/searching.md) or show a count beside each [tab](../tables/tabs-and-saved-views.md).
 
@@ -57,17 +57,13 @@ If you configure [imports and exports](exporting.md), both actions appear in the
 
 By default, each row's menu offers **Edit** and **Delete**. The toolbar offers **Delete** when someone selects records. You may replace these lists using :rust[`record_actions`]:go[`RecordActions`]:php[`recordActions`] and :rust[`toolbar_actions`]:go[`ToolbarActions`]:php[`toolbarActions`].
 
-:::rust
 For example, a resource that [keeps deleted records](deleting-records.md) can offer **Restore** in both places:
-:::
-
-:::go
-For example, a resource that [keeps deleted records](deleting-records.md) can offer **Restore** in both places:
-:::
 
 ::include[../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/listing-records/restore]{meta='title="src/admin/resources/customers.rs" preview="The Customers list with Ethan Carter selected and Restore, Delete and Force delete buttons above the table."'}
 
 ::include[../../go/examples/shop/docs/resources/soft-deletes/admin/customers.go#resources/listing-records/restore]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/app/Trash/CustomerResource.php#resources/listing-records/restore]{meta='title="app/Admin/CustomerResource.php"'}
 
 ## Showing a summary
 
@@ -105,11 +101,13 @@ If the user can do something to fill the list, use `EmptyStateAction` to offer a
 
 ## Making room for more columns
 
-By default, the resource uses the panel's content width. You may let its pages fill the window using :rust[`max_content_width`]:go[`MaxContentWidth`]:
+By default, the resource uses the panel's content width. You may let its pages fill the window using :rust[`max_content_width`]:go[`MaxContentWidth`]:php[`maxContentWidth`]:
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/pages/5]{meta='title="src/admin/resources/orders.rs" preview="The Orders list using the full page width for the Number column."'}
 
 ::include[../../go/examples/shop/docs/resources/pages/width/orders.go#resources/pages/5]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/app/Appearance/OrderResource.php#resources/pages/5]{meta='title="app/Admin/OrderResource.php"'}
 
 To change the title, subheading or last breadcrumb, use [page headings](labels-and-urls.md#name-individual-records).
 
@@ -210,7 +208,7 @@ These methods arrange the list and extend the resources on a panel.
 | Rows | `record_actions`, `toolbar_actions` | `RecordActions`, `ToolbarActions` | `recordActions`, `toolbarActions` | Choose row and bulk actions. |
 | Summaries | `header_widgets`, `footer_widgets`, `on` | `HeaderWidgets`, `FooterWidgets`, `On` | | Put widgets above or below the list. |
 | Empty list | `empty_state_heading`, `empty_state_description`, `empty_state_icon`, `empty_state_action` | `EmptyStateHeading`, `EmptyStateDescription`, `EmptyStateIcon`, `EmptyStateAction` | `emptyStateHeading`, `emptyStateDescription`, `emptyStateIcon` | Explain an empty table and offer a header action. |
-| Width | `max_content_width` | `MaxContentWidth` | | Override the panel's width. |
+| Width | `max_content_width` | `MaxContentWidth` | `maxContentWidth` | Override the panel's width. |
 | Modals | `simple`, `slide_over`, `modal_width` | `Simple`, `SlideOver`, `ModalWidth` | `isSimple`, `slideOver`, `modalWidth` | Create and edit over the list. |
 | Repeat entry | `without_create_another` | `WithoutCreateAnother` | | Hide **Create & create another**. |
 | Registrations | `resources_with` | `ResourcesFunc` | | Extend each resource on the panel. |

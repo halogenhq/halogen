@@ -82,7 +82,7 @@ A [simple resource](listing-records.md#simple-resources) already opens Create an
 
 Open an order from the **Pending** tab. On View or Edit, choose **Next record** (`J`) or **Previous record** (`K`). You can keep going across page boundaries without returning to the table.
 
-The [list parameter](../shared/records-and-queries.md) in the URL remembers the tab, search, filters, grouping, sort and [lens](lenses.md). You may reload the page or share the link. Neither button appears without `list` or on a [record store](custom-data-sources.md).
+The [list parameter](../shared/records-and-queries.md) in the URL remembers the tab, search, filters, grouping, sort and [lens](lenses.md). You may reload the page or share the link. Neither button appears without `list`:rust[ or on a [record store](custom-data-sources.md)]:go[ or on a [record store](custom-data-sources.md)].
 
 Halogen looks up the neighbouring records after the page opens. It uses the reader's tenant, [scope](../users/authorization.md) and :rust[`view_any`]:go[`ViewAny`]:php[`viewAny`] permission.
 
@@ -90,21 +90,31 @@ View skips orders the reader can't view. Edit skips orders they can't update. If
 
 ### Reading your position
 
-The header shows a position such as **2 of 40**. Halogen hides the total if it exceeds 10,000, then hides the position if it also exceeds that limit. If you set a lower limit using :rust[`count_limit`]:go[`CountLimit`]:php[`countLimit`] on the [table](../tables/index.md), it applies to both numbers. For example, you may set the limit explicitly on the Customers list:
+The header shows a position such as **2 of 40**. Halogen hides the total if it exceeds 10,000, then hides the position if it also exceeds that limit.
+
+:::rust
+If you set a lower limit using `count_limit` on the [table](../tables/index.md), it applies to both numbers. For example, you may set the limit explicitly on the Customers list:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/search/pagination-2]
+:::
+
+:::go
+If you set a lower limit using `CountLimit` on the [table](../tables/index.md), it applies to both numbers. For example, you may set the limit explicitly on the Customers list:
 
 ::include[../../go/examples/shop/docs/tables/search/pagination/admin/tables.go#tables/search/pagination-2]{meta='title="admin/customers.go"'}
+:::
 
-If you sort by a column and an order leaves **Pending**, you lose its position but can still move to its neighbours. For named sorts and searches ordered by relevance, navigation covers the first 1,000 records.
+If you sort by a column and an order leaves **Pending**, you lose its position but can still move to its neighbours.:rust[ For named sorts and searches ordered by relevance, navigation covers the first 1,000 records.]:go[ For named sorts and searches ordered by relevance, navigation covers the first 1,000 records.]:php[ If the `query` of your resource sets an order of its own, navigation covers the first 1,000 records.]
 
 ### Hiding the navigation buttons
 
-If your team handles one customer per call, you may hide both buttons using :rust[`without_record_navigation`]:go[`WithoutRecordNavigation`]:php[`withoutRecordNavigation`]. You can then use `J` and `K` as shortcuts for actions:
+If your team handles one customer per call, you may hide both buttons:rust[ using `without_record_navigation`]:go[ using `WithoutRecordNavigation`]:php[ by returning `false` from `hasRecordNavigation`]. You can then use `J` and `K` as shortcuts for actions:
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/pages/view-page-without-record-navigation]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/pages/view-page/customers/customers.go#resources/pages/view-page-without-record-navigation]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/app/Pages/Focused/CustomerResource.php#resources/pages/view-page-without-record-navigation]{meta='title="app/Admin/CustomerResource.php"'}
 
 ## Available methods
 
@@ -120,4 +130,4 @@ These methods control how your team reads a record.
 | Row | `record_actions`, `add_with::<ViewAction>`, `in_modal` | `RecordActions`, `NewViewAction`, `InModal` | `recordActions`, `ViewAction`, `inModal` | Open View over the list. |
 | List access | `view_any` | `ViewAny` | `viewAny` | Decide who may browse the list. |
 | Position | `count_limit` | `CountLimit` | | Limit how far the table counts. |
-| Navigation | `without_record_navigation` | `WithoutRecordNavigation` | | Remove both buttons and their shortcuts. |
+| Navigation | `without_record_navigation` | `WithoutRecordNavigation` | `hasRecordNavigation` | Remove both buttons and their shortcuts. |

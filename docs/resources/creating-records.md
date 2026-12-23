@@ -56,19 +56,33 @@ If your team usually adds one record at a time, use `WithoutCreateAnother` on th
 
 ## Choosing where to go after creation
 
-By default, Halogen opens the record for editing. To return to the list instead, use :rust[`create_page_redirect`]:go[`CreatePageRedirectFunc`]. The method receives the customer you just created:
+By default, Halogen opens the record for editing. To return to the list instead, use :rust[`create_page_redirect`]:go[`CreatePageRedirectFunc`]:php[`createPageRedirect`]. The method receives the customer you just created:
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/pages/create-page-1]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/pages/create-page/admin/customers.go#resources/pages/create-page-1]{meta='title="admin/customers.go"'}
 
-To choose a default for every resource, use :rust[`resource_create_page_redirect`]:go[`ResourceCreatePageRedirect`] on the panel. This example opens View after creation and returns to the list after an edit:
+::include[../../php/examples/shop/docs/app/Pages/Redirect/CustomerResource.php#resources/pages/create-page-1]{meta='title="app/Admin/CustomerResource.php"'}
+
+:::rust
+To choose a default for every resource, use `resource_create_page_redirect` on the panel. This example opens View after creation and returns to the list after an edit:
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/pages/edit-page-2]{meta='title="src/admin/mod.rs"'}
+
+The resource's choice takes precedence over the panel's default. If the user can't open the requested page, Halogen tries Edit, then View, then the list.
+:::
+
+:::go
+To choose a default for every resource, use `ResourceCreatePageRedirect` on the panel. This example opens View after creation and returns to the list after an edit:
 
 ::include[../../go/examples/shop/docs/resources/pages/edit-page/admin/panel.go#resources/pages/edit-page-2]{meta='title="admin/panel.go"'}
 
 The resource's choice takes precedence over the panel's default. If the user can't open the requested page, Halogen tries Edit, then View, then the list.
+:::
+
+:::php
+You may also return `RedirectPage::View`. If the user can't open the requested page, Halogen tries Edit, then View, then the list.
+:::
 
 ## Changing the confirmation
 
@@ -99,5 +113,5 @@ These methods control the Create page and what happens when the form succeeds.
 | Header | `create_header_actions` | `CreateHeaderActions` | `createHeaderActions` | Offer actions above the form. |
 | Link | `add_resource_url`, `ResourceUrlAction::new`, `url_with` | `NewResourceURLAction`, `URLFunc` | `UrlAction::make`, `url` | Build a link without a record. |
 | Repeat entry | `without_create_another` | `WithoutCreateAnother` | | Remove the second Create button. |
-| Destination | `create_page_redirect`, `resource_create_page_redirect` | `CreatePageRedirectFunc`, `ResourceCreatePageRedirect` | | Choose a page for this resource or the whole panel. |
+| Destination | `create_page_redirect`, `resource_create_page_redirect` | `CreatePageRedirectFunc`, `ResourceCreatePageRedirect` | `createPageRedirect` | Choose a page for this resource or the whole panel. |
 | Confirmation | `created_notification` | `CreatedNotificationFunc` | | Change or omit the success notification. |

@@ -27,6 +27,7 @@ use Halogen\Imports\Importer;
 use Halogen\Navigation\JoinsCluster;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Relations\ManagedResource;
+use Halogen\Schema\Width;
 use Halogen\Support\Name;
 use Halogen\Table\Computed;
 use Halogen\Table\Lens;
@@ -590,6 +591,12 @@ abstract class Resource
         return RedirectPage::Edit;
     }
 
+    /** How wide the content of the resource's pages is at most, or null for the panel's width. */
+    public function maxContentWidth(): ?Width
+    {
+        return null;
+    }
+
     /** Whether the View and edit pages lead to the previous and the next record of the list that they were opened from. */
     public function hasRecordNavigation(): bool
     {
@@ -809,6 +816,18 @@ abstract class Resource
     {
         // A nested record is of its parent's tenant.
         return $this->tenantOwnershipRelationship(new Columns($this->model)) ?? ($this->isScopedToTenant() ? $this->resolveParentRelationship() : null);
+    }
+
+    /**
+     * Whether the resource itself names what holds its tenant, which a nested one leaves to its parent.
+     *
+     * @internal
+     */
+    final public function namesTenant(): bool
+    {
+        $own = $this instanceof ManagedResource ? $this->related : $this;
+
+        return $own->tenantOwnershipRelationship(new Columns($own->model)) !== null;
     }
 
     /** @return Relation<BelongsTo<*, *>>|null */

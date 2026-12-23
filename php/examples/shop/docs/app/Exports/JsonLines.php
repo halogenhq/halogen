@@ -6,6 +6,7 @@ namespace Docs\Exports;
 
 // #region resources/exports/4
 use Halogen\Export\Cell;
+use Halogen\Export\ExportedColumn;
 use Halogen\Export\Format;
 
 /** One JSON object a line, which the warehouse's stock system reads. */
@@ -36,12 +37,12 @@ final readonly class JsonLines implements Format
         return true;
     }
 
-    public function write(mixed $to, array $header, iterable $rows): void
+    public function write(mixed $to, array $columns, iterable $rows): void
     {
-        $labels = array_map(fn (Cell $cell): string => $cell->text, $header);
+        $names = array_map(fn (ExportedColumn $column): string => $column->name, $columns);
         foreach ($rows as $cells) {
             $values = array_map(fn (Cell $cell): int|float|string => $cell->value(), $cells);
-            fwrite($to, json_encode(array_combine($labels, $values), JSON_THROW_ON_ERROR)."\n");
+            fwrite($to, json_encode(array_combine($names, $values), JSON_THROW_ON_ERROR)."\n");
         }
     }
 }

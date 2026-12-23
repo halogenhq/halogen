@@ -29,7 +29,6 @@ final readonly class CellText
         $separator = $own->separator ?? ', ';
         $value ??= $column->text?->default instanceof Absent ? null : $column->text?->default;
         $text = match (true) {
-            $own?->format !== null => self::plain(($own->format)($value, $this->options), $separator),
             is_array($value) && array_is_list($value) => implode($separator, array_map(fn (mixed $item): string => $this->item($column, $item, $separator), $value)),
             default => $this->item($column, $value, $separator),
         };
@@ -44,6 +43,9 @@ final readonly class CellText
 
     private function item(SheetColumn $column, mixed $value, string $separator): string
     {
+        if ($column->own?->format !== null && $value !== null) {
+            return self::plain(($column->own->format)($value, $this->options), $separator);
+        }
         $format = $column->text?->textFormat;
         if ($format === null || $value === null || $value === '') {
             return self::plain($value, $separator);

@@ -131,7 +131,7 @@ it('streams what the list shows, for a spreadsheet to read', function () {
 
     expect($rows)->toBe([
         ['Reference', 'Email', 'Status', 'Total (EUR)', 'Weight', 'Cost', 'Packer', 'Sent on', 'Paid at', 'Labels', 'Is gift', 'Formula'],
-        ['F-2', 'f-2@example.com', 'On its way', '123450', '2.0 kg', '7', 'Ada Lovelace', '2026-12-01', '2026-12-02T03:04:05Z', 'a | b', 'true', '=1+1'],
+        ['F-2', 'f-2@example.com', 'On its way', '123450', '2.0 kg', '7', 'Ada Lovelace', '2026-12-01', '2026-12-02T03:04:05Z', '#a | #b', 'true', '=1+1'],
         ['F-1', '\'=HYPERLINK("x")@example.com', 'To pack', '0', '', '', '', '', '', '', 'false', '=1+2'],
     ]);
     Event::assertDispatched(fn (ExportDownloaded $event): bool => $event->panel === 'depot' && $event->resource === OrderResource::class && $event->actor === $editor->id);

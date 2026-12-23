@@ -8,6 +8,7 @@ use App\Admin\Actions\ClearMyDrafts;
 use App\Admin\AgendaItemResource;
 use App\Admin\ArchivedPostResource;
 use App\Admin\CategoryResource;
+use App\Admin\Clusters\WebsiteCluster;
 use App\Admin\CommentResource;
 use App\Admin\Dashboards\AdminDashboard;
 use App\Admin\Dashboards\AudienceDashboard;
@@ -28,6 +29,7 @@ use App\Models\User;
 use Halogen\Ai\OAuthServer;
 use Halogen\Api\Api;
 use Halogen\AssetModule;
+use Halogen\EnvironmentIndicator;
 use Halogen\Form\FormDefaults;
 use Halogen\Navigation\MenuItem;
 use Halogen\Navigation\NavigationGroup;
@@ -35,9 +37,13 @@ use Halogen\Navigation\NavigationItem;
 use Halogen\Panel;
 use Halogen\PanelProvider;
 use Halogen\React\React;
+use Halogen\Redirects\Redirects;
 use Halogen\Schema\Icon;
+use Halogen\Schema\IconAlias;
 use Halogen\Schema\SubNavigationPosition;
+use Halogen\ThemeColor;
 use Illuminate\Http\Request;
+use Themes\Forge\ForgeTheme;
 
 final class AdminPanelProvider extends PanelProvider
 {
@@ -47,6 +53,21 @@ final class AdminPanelProvider extends PanelProvider
             ->renderer(React::class)
             ->accessFor('view-panel')
             ->tenant(Publication::class)
+            ->brandLogo('/logo.svg')
+            ->darkModeBrandLogo('/logo-dark.svg')
+            ->brandLogoHeight('2rem')
+            // The anvil alone, where the sidebar collapsed to its icons has no room for the wordmark.
+            ->brandLogoCollapsed('/logo-mark.svg')
+            ->favicon('/favicon.ico')
+            // Staff add the panel to their phones' home screens, where it opens as an app in the page's colors.
+            ->touchIcon('/apple-touch-icon.png')
+            ->manifest()
+            ->themeColor(ThemeColor::make('#fafaf9')->dark('#10110f'))
+            // Staff tell a laptop's newsroom from the public deployment, the one that runs in production, where a visitor
+            // reads that it's the demo.
+            ->environmentIndicatorUsing(fn (string $environment): EnvironmentIndicator => $environment === 'production' ? EnvironmentIndicator::make('Demo') : EnvironmentIndicator::of($environment))
+            // The way home in the sidebar wears the anvil of the magazine's logo, in the line of the panel's other icons.
+            ->icon(IconAlias::DashboardNavigationItem, Icon::Anvil)
             ->userNameUsing(fn (User $user): string => "{$user->name} ({$user->role->label()})")
             ->userAvatarUsing(fn (User $user): ?string => $user->avatarUrl())
             ->passwordReset()
@@ -104,9 +125,14 @@ final class AdminPanelProvider extends PanelProvider
                     ->group(Desk::Administration->value)
                     ->visibleFor('view-analytics'),
             ])
+            // The plugin keeps the old links of the posts. Its pages join the website's settings.
+            ->plugins([Redirects::make()->cluster(WebsiteCluster::class)])
             ->userMenuItems([MenuItem::action(ClearMyDrafts::class)])
             // It leaves an editor's form and its aside the window's width beside the sidebar.
             ->subNavigationPosition(SubNavigationPosition::Top)
+            // The month grid and the map need utilities that no component of the renderer uses.
+            ->theme('/build/halogen/theme.css')
+            ->themePreset(ForgeTheme::make())
             ->assetModules([
                 AssetModule::make('/build/halogen-extensions/extensions.js')->components(['MapPicker', 'LocationColumn', 'LocationEntry', 'NextMeetup']),
             ]);

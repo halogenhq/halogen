@@ -175,6 +175,7 @@ final readonly class PageController
             persistFilters: $page->shouldPersistFilters() ?: Absent::Property,
         );
         unset($header['headerActions']);
+        $navigation = $this->navigationProps($page->title());
 
         return Inertia::render(PageComponent::Dashboard->value, [
             'dashboard' => $dashboard,
@@ -184,8 +185,8 @@ final readonly class PageController
             ...$header,
             ...$data,
             ...$addedData,
-            ...$this->navigationProps($page->title()),
-            ...self::icons($schema, $dashboard->headerActions, $header['actionStates'], $shown),
+            ...$navigation,
+            ...self::icons($schema, $dashboard->headerActions, $header['actionStates'], $shown, $navigation),
         ]);
     }
 
