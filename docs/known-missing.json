@@ -92,7 +92,6 @@
     { "language": "php", "page": "resources/lifecycle-hooks", "section": "deleting-a-record", "task": "T78.32" },
     { "language": "php", "page": "resources/lifecycle-hooks", "section": "changing-one-action", "task": "T78.32" },
     { "language": "php", "page": "resources/listing-records", "section": "extend-several-lists", "task": "T78.36" },
-    { "language": "php", "page": "resources/listing-records", "section": "making-room-for-more-columns", "task": "T78.32" },
     { "language": "php", "page": "resources/nested-resources", "section": "list-the-records-in-a-relation-manager", "task": "T78.32" },
     { "language": "php", "page": "resources/record-pages", "section": "writing-the-heading", "task": "T78.32" },
     { "language": "php", "page": "resources/record-pages", "section": "linking-to-the-page", "task": "T78.32" },

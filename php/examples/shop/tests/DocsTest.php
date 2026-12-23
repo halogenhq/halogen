@@ -16,6 +16,7 @@ use App\Models\Redemption;
 use App\Models\Store;
 use App\Models\Supplier;
 use App\Models\User;
+use Docs\Appearance\OrderResource;
 use Docs\Authorization;
 use Docs\Hooks;
 use Docs\Installation\AdminPanelProvider;
@@ -131,6 +132,7 @@ it('builds the page that the preview shows', function (string $class, string $id
             ->and(data_get($schema, 'table.columns'))->toEqual($scene['resource']['table']['columns']);
     }
 })->with([
+    [OrderResource::class, 'resources/pages/5'],
     [Authorization\OrderResource::class, 'users-and-access/authorization/field-authorization-1'],
     [Hooks\Fill\OrderResource::class, 'resources/lifecycle-hooks/4'],
     [Trash\CustomerResource::class, 'resources/soft-deletes/3'],
