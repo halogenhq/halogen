@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\Role;
+use App\Models\User;
+use Tests\TestCase;
+
+pest()->extend(TestCase::class)->in('.');
+
+// Where the preview that the docs draw of a sample is frozen.
+function scene(string $id): string
+{
+    return dirname(__DIR__, 4)."/conformance/previews/{$id}.json";
+}
+
+/** @return array<array-key, mixed> */
+function decoded(mixed $value): array
+{
+    /** @var array<array-key, mixed> */
+    return json_decode((string) json_encode($value), associative: true);
+}
+
+function member(Role $role): User
+{
+    return User::query()->where('role', $role)->oldest('id')->firstOrFail();
+}

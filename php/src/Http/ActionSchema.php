@@ -89,7 +89,7 @@ final readonly class ActionSchema
     {
         $seen = array_filter($action->fields, fn (Field $field): bool => $this->access->shows($resource, $field, null));
 
-        return array_values(array_map(fn (Field $field): Field => $this->access->edits($resource, $field, null) ? $field : $field->readOnly(), $seen));
+        return array_values(array_map(fn (Field $field): Field => $this->access->edits($resource, $field, null) ? $field : $field->lock(), $seen));
     }
 
     /**

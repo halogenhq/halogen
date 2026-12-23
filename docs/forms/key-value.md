@@ -20,7 +20,9 @@ A key-value field edits pairs of text in two columns. It suits data whose names 
 
 ::include[../../go/examples/shop/docs/forms/tags-input/key-value/admin/products.go#forms/tags-input/key-value-1]{meta='title="admin/products.go"'}
 
-The pairs are saved as a JSON object, such as `{"Weight": "250 g"}`. :rust[The column's type is `Json<BTreeMap<String, String>>`, or an `Option` of it.]:go[The field's type is `db.JSON[map[string]string]`, or a pointer to it.]
+::include[../../php/examples/shop/docs/forms/key-value.php#forms/tags-input/key-value-1]{meta='title="app/Admin/ProductResource.php"'}
+
+The pairs are saved as a JSON object, such as `{"Weight": "250 g"}`. :rust[The column's type is `Json<BTreeMap<String, String>>`, or an `Option` of it.]:go[The field's type is `db.JSON[map[string]string]`, or a pointer to it.]:php[Your model casts the column to `array`.]
 
 Halogen leaves out a row without a key. If two rows have the same key, the last one is saved.
 
@@ -41,61 +43,73 @@ error[E0277]: a key-value field can't edit a column of type `Option<String>`
 If you pass a pointer to a field of another type, the panel fails to start.
 :::
 
+:::php
+If the column has another type, the panel fails to start.
+:::
+
 If each row needs more than two inputs, or a number or a date, use a [repeater](repeater.md). Like every field, a key-value field has methods for its [label, help and required mark](fields.md).
 
 ## Naming the columns
 
-The two columns are headed "Key" and "Value". You may choose clearer words using :rust[`key_label` and `value_label`]:go[`KeyLabel` and `ValueLabel`].
+The two columns are headed "Key" and "Value". You may choose clearer words using :rust[`key_label` and `value_label`]:go[`KeyLabel` and `ValueLabel`]:php[`keyLabel` and `valueLabel`].
 
-To show an example in empty inputs, use :rust[`key_placeholder` and `value_placeholder`]:go[`KeyPlaceholder` and `ValuePlaceholder`]:
+To show an example in empty inputs, use :rust[`key_placeholder` and `value_placeholder`]:go[`KeyPlaceholder` and `ValuePlaceholder`]:php[`keyPlaceholder` and `valuePlaceholder`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/key_value.rs#forms/tags-input/key-value-labels]{meta='title="src/admin/resources/products.rs" preview="Columns headed Specification and Detail, with an empty row suggesting Weight and 250 g."'}
 
 ::include[../../go/examples/shop/docs/forms/tags-input/key-value/admin/products.go#forms/tags-input/key-value-labels]{meta='title="admin/products.go"'}
 
+::include[../../php/examples/shop/docs/forms/key-value.php#forms/tags-input/key-value-labels]{meta='title="app/Admin/ProductResource.php"'}
+
 ## Limiting what your team may change
 
 ### Keeping the same keys
 
-Sometimes your application decides the keys and your team only fills in the values. You may remove the button that adds a row using :rust[`without_adding`]:go[`WithoutAdding`]. The :rust[`without_deleting`]:go[`WithoutDeleting`] method removes the buttons that delete one, and :rust[`without_editing_keys`]:go[`WithoutEditingKeys`] locks the keys:
+Sometimes your application decides the keys and your team only fills in the values. You may remove the button that adds a row using :rust[`without_adding`]:go[`WithoutAdding`]:php[`withoutAdding`]. The :rust[`without_deleting`]:go[`WithoutDeleting`]:php[`withoutDeleting`] method removes the buttons that delete one, and :rust[`without_editing_keys`]:go[`WithoutEditingKeys`]:php[`withoutEditingKeys`] locks the keys:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/key_value.rs#forms/tags-input/key-value-3]{meta='title="src/admin/resources/products.rs" preview="Rows whose keys are locked, without buttons to add or delete a row."'}
 
 ::include[../../go/examples/shop/docs/forms/tags-input/key-value/admin/products.go#forms/tags-input/key-value-3]{meta='title="admin/products.go"'}
 
+::include[../../php/examples/shop/docs/forms/key-value.php#forms/tags-input/key-value-3]{meta='title="app/Admin/ProductResource.php"'}
+
 You may use each method on its own. If your team can still add rows, they may type a key in the rows they add.
 
 ### Keeping the same values
 
-To lock the values instead, use :rust[`without_editing_values`]:go[`WithoutEditingValues`]:
+To lock the values instead, use :rust[`without_editing_values`]:go[`WithoutEditingValues`]:php[`withoutEditingValues`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/key_value.rs#forms/tags-input/key-value-fixed-values]{meta='title="src/admin/resources/products.rs" preview="Rows whose values are locked, with keys that can be edited."'}
 
 ::include[../../go/examples/shop/docs/forms/tags-input/key-value/admin/products.go#forms/tags-input/key-value-fixed-values]{meta='title="admin/products.go"'}
 
-These four methods only change what the form offers. The server saves the pairs that a request sends, so someone who writes their own request may still change the keys and values. To check the pairs on the server, add a [validation rule](validation.md). To keep a user from changing the field at all, use :rust[`editable_for`]:go[`EditableFor`] as on [any field](fields.md#deciding-who-may-see-or-change-a-field).
+::include[../../php/examples/shop/docs/forms/key-value.php#forms/tags-input/key-value-fixed-values]{meta='title="app/Admin/ProductResource.php"'}
+
+These four methods only change what the form offers. The server saves the pairs that a request sends, so someone who writes their own request may still change the keys and values. To check the pairs on the server, add a [validation rule](validation.md). To keep a user from changing the field at all, use :rust[`editable_for`]:go[`EditableFor`]:php[`editableFor`] as on [any field](fields.md#deciding-who-may-see-or-change-a-field).
 
 ## Keeping the rows in order [#pairs-in-order]
 
-A JSON object doesn't keep the order of its keys. If the order matters, save the pairs as a list. :rust[Give the column the type `Json<Vec<(String, String)>>`.]:go[Give the field the type `db.JSON[[][2]string]`.]
+A JSON object doesn't keep the order of its keys. If the order matters, save the pairs as a list. :rust[Give the column the type `Json<Vec<(String, String)>>`.]:go[Give the field the type `db.JSON[[][2]string]`.]:php[Call the `reorderable` method, and the column holds a list such as `[["Monday", "9 to 5"]]`.]
 
-Your team may then drag the rows by their handles, or move them from the keyboard with Space and the arrow keys. To add buttons that move a row up or down, use :rust[`reorderable_with_buttons`]:go[`ReorderableWithButtons`]:
+Your team may then drag the rows by their handles, or move them from the keyboard with Space and the arrow keys. To add buttons that move a row up or down, use :rust[`reorderable_with_buttons`]:go[`ReorderableWithButtons`]:php[`reorderableWithButtons`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/key_value.rs#forms/tags-input/key-value-support-hours]{meta='title="src/admin/pages/settings.rs" preview="Support hours in order, with a handle and two arrow buttons on each row."'}
 
 ::include[../../go/examples/shop/docs/forms/tags-input/key-value/admin/products.go#forms/tags-input/key-value-support-hours]{meta='title="admin/settings.go"'}
 
-:rust[This method only compiles on a list of pairs.]:go[On a map, this method stops the panel from starting.]
+::include[../../php/examples/shop/docs/forms/key-value.php#forms/tags-input/key-value-support-hours]{meta='title="app/Admin/SettingResource.php"'}
+
+:rust[This method only compiles on a list of pairs.]:go[On a map, this method stops the panel from starting.]:php[You don't need to call both methods.]
 
 ## Available methods
 
 A key-value field also has the [methods fields share](fields.md).
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Pairs | `KeyValue::new` | `NewKeyValue` | Edit pairs of text. |
-| Headings | `key_label`, `value_label` | `KeyLabel`, `ValueLabel` | Name the two columns. |
-| Examples | `key_placeholder`, `value_placeholder` | `KeyPlaceholder`, `ValuePlaceholder` | Fill empty inputs with an example. |
-| Rows | `without_adding`, `without_deleting` | `WithoutAdding`, `WithoutDeleting` | Remove the buttons that add or delete rows. |
-| Inputs | `without_editing_keys`, `without_editing_values` | `WithoutEditingKeys`, `WithoutEditingValues` | Lock the keys or the values in the form. |
-| Order | `reorderable_with_buttons` | `ReorderableWithButtons` | Add buttons that move a row. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Pairs | `KeyValue::new` | `NewKeyValue` | `KeyValue::make` | Edit pairs of text. |
+| Headings | `key_label`, `value_label` | `KeyLabel`, `ValueLabel` | `keyLabel`, `valueLabel` | Name the two columns. |
+| Examples | `key_placeholder`, `value_placeholder` | `KeyPlaceholder`, `ValuePlaceholder` | `keyPlaceholder`, `valuePlaceholder` | Fill empty inputs with an example. |
+| Rows | `without_adding`, `without_deleting` | `WithoutAdding`, `WithoutDeleting` | `withoutAdding`, `withoutDeleting` | Remove the buttons that add or delete rows. |
+| Inputs | `without_editing_keys`, `without_editing_values` | `WithoutEditingKeys`, `WithoutEditingValues` | `withoutEditingKeys`, `withoutEditingValues` | Lock the keys or the values in the form. |
+| Order | `reorderable_with_buttons` | `ReorderableWithButtons` | `reorderable`, `reorderableWithButtons` | Add buttons that move a row. |

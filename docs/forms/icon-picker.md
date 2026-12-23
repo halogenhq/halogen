@@ -21,11 +21,13 @@ An icon picker lets your team choose an icon by looking at it. For example, each
 
 ::include[../../go/examples/shop/docs/forms/slider/icon-picker/admin/categories.go#forms/icon-picker/1]{meta='title="admin/categories.go"'}
 
-The picker offers every [Lucide](https://lucide.dev/icons/) icon. If you've added [icon sets](../panels/appearance.md#icon-sets) to the panel, theirs come first. Your team may search by the words of an icon's name, such as "shopping bag".
+::include[../../php/examples/shop/docs/forms/icon-picker.php#forms/icon-picker/1]{meta='title="app/Admin/CategoryResource.php"'}
 
-Halogen saves the name in a text column, such as `headphones`. The name of an icon from a set starts with `custom:`, as in `custom:shop-icons-mark`. When the form is submitted, the server rejects a name that has no drawing.
+The picker offers every [Lucide](https://lucide.dev/icons/) icon. :rust[If you've added [icon sets](../panels/appearance.md#icon-sets) to the panel, theirs come first.]:go[If you've added [icon sets](../panels/appearance.md#icon-sets) to the panel, theirs come first.] Your team may search by the words of an icon's name, such as "shopping bag".
 
-If the column is nullable and the field isn't required, the input also has a button to clear the icon.
+Halogen saves the name in a text column, such as `headphones`. :rust[The name of an icon from a set starts with `custom:`, as in `custom:shop-icons-mark`.]:go[The name of an icon from a set starts with `custom:`, as in `custom:shop-icons-mark`.] When the form is submitted, the server rejects a name that has no drawing.
+
+:rust[If the column is nullable and the field isn't required,]:go[If the column is nullable and the field isn't required,]:php[If you call the `nullable` method,] the input also has a button to clear the icon.
 
 Like every field, an icon picker has methods for its [label, help and required mark](fields.md).
 
@@ -41,34 +43,44 @@ On the View page, an [icon entry](../infolists/icon-entry.md#showing-a-stored-ic
 
 ## Limiting the icons
 
-Your store may only have room for a few icons that look good together. Pass them to the :rust[`only`]:go[`Only`] method:
+Your store may only have room for a few icons that look good together. Pass them to the :rust[`only`]:go[`Only`]:php[`only`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/slider/icon_picker.rs#forms/icon-picker/only]{meta='title="src/admin/resources/categories.rs" preview="An open Icon picker offering headphones, a speaker, a watch and a camera."'}
 
 ::include[../../go/examples/shop/docs/forms/slider/icon-picker/admin/categories.go#forms/icon-picker/only]{meta='title="admin/categories.go"'}
 
+::include[../../php/examples/shop/docs/forms/icon-picker.php#forms/icon-picker/only]{meta='title="app/Admin/CategoryResource.php"'}
+
 The picker shows them in this order, and the server rejects any other icon.
 
+:::rust
 You may also list an icon that your own [frontend code registers](../panels/appearance.md#icon-sets). The server doesn't know these icons, so the picker only offers them when you name them here.
+:::
+
+:::go
+You may also list an icon that your own [frontend code registers](../panels/appearance.md#icon-sets). The server doesn't know these icons, so the picker only offers them when you name them here.
+:::
 
 ## Setting a default value
 
-You may start the create page with an icon using the :rust[`default`]:go[`Default`] method:
+You may start the create page with an icon using the :rust[`default`]:go[`Default`]:php[`default`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/slider/icon_picker.rs#forms/icon-picker/default]{meta='title="src/admin/resources/categories.rs" preview="An Icon input holding a package on the create page."'}
 
 ::include[../../go/examples/shop/docs/forms/slider/icon-picker/admin/categories.go#forms/icon-picker/default]{meta='title="admin/categories.go"'}
 
+::include[../../php/examples/shop/docs/forms/icon-picker.php#forms/icon-picker/default]{meta='title="app/Admin/CategoryResource.php"'}
+
 If you limit the icons, the default must be one of them, or the panel fails to start.
 
-If the icon depends on who opens the form, pass a function to :rust[`default_with`]:go[`DefaultFunc`]. You may read about [defaults](fields.md#setting-a-default) on the fields page.
+If the icon depends on who opens the form, pass a function to :rust[`default_with`]:go[`DefaultFunc`]:php[`defaultUsing`]. You may read about [defaults](fields.md#setting-a-default) on the fields page.
 
 ## Available methods
 
 An icon picker also has the [methods fields share](fields.md).
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Icon | `IconPicker::new` | `NewIconPicker` | Pick an icon and save its name. |
-| Choices | `only` | `Only` | Offer these icons in this order and reject any other. |
-| Initial value | `default`, `default_with` | `Default`, `DefaultFunc` | Prefill the create page. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Icon | `IconPicker::new` | `NewIconPicker` | `IconPicker::make` | Pick an icon and save its name. |
+| Choices | `only` | `Only` | `only` | Offer these icons in this order and reject any other. |
+| Initial value | `default`, `default_with` | `Default`, `DefaultFunc` | `default`, `defaultUsing` | Prefill the create page. |

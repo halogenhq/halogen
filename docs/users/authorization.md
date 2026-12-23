@@ -17,7 +17,9 @@ Once a user is in your panel, you decide what they may do there. Each resource h
 
 ::include[../../go/examples/shop/docs/users-and-access/authorization/policies/products.go#users-and-access/authorization/1]{meta='title="policies/products.go"'}
 
-You pass the policy to the resource, with :rust[`policy = ProductPolicy`]:go[the `Policy` method]. Halogen then hides the buttons that a user may not press. It asks the policy again on the server, so nobody gets around it by sending the request themselves.
+::include[../../php/examples/shop/docs/app/Policies/ProductPolicy.php#users-and-access/authorization/1]{meta='title="app/Policies/ProductPolicy.php"'}
+
+:rust[You pass the policy to the resource, with `policy = ProductPolicy`.]:go[You pass the policy to the resource, with the `Policy` method.]:php[Laravel finds the policy by the name of the model, so you don't have to register it.] Halogen then hides the buttons that a user may not press. It asks the policy again on the server, so nobody gets around it by sending the request themselves.
 
 The answer may change while a user is working. If they lose the right to edit while a form is open, the save fails.
 
@@ -33,21 +35,29 @@ To choose who may open the panel in the first place, read about [panel access](i
 
 ### Checking the record
 
-Some answers depend on the record. For example, an order may only ship while it is still open. The policy receives the order, so you may look at it:
+Some answers depend on the record. :rust[For example, an order may only ship while it is still open.]:go[For example, an order may only ship while it is still open.]:php[For example, an order may only change while it is still open.] The policy receives the order, so you may look at it:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/authorization-1]{meta='title="src/models/order.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/authorization/order-policy/admin/orders.go#users-and-access/authorization/authorization-1]{meta='title="admin/orders.go"'}
 
-The last question, :rust[`ship`]:go[`ShipOrder`], is one of your own. Ask it from the :rust[`authorize`]:go[`Authorize`] method of the [action](../actions/index.md) that ships the order.
+::include[../../php/examples/shop/docs/app/Policies/OrderPolicy.php#users-and-access/authorization/authorization-1]{meta='title="app/Policies/OrderPolicy.php"'}
+
+:::rust
+The last question, `ship`, is one of your own. Ask it from the `authorize` method of the [action](../actions/index.md) that ships the order.
+:::
+
+:::go
+The last question, `ShipOrder`, is one of your own. Ask it from the `Authorize` method of the [action](../actions/index.md) that ships the order.
+:::
 
 When a user selects several records, such as ten orders to delete, Halogen checks each one. If your policy queries the database, it does so once for each record.
 
 ### Explaining a refusal
 
-You may answer with a plain yes or no. To tell the user why, answer with :rust[`Access::deny`]:go[`auth.Deny`] and a sentence, as in the examples above. The user reads it when they try.
+You may answer with a plain yes or no. To tell the user why, answer with :rust[`Access::deny`]:go[`auth.Deny`]:php[`Response::deny`] and a sentence, as in the examples above. The user reads it when they try.
 
-A refusal is a `403`. If the user shouldn't know that the record exists, use :rust[`Access::deny_as_not_found`]:go[`auth.DenyAsNotFound`], which answers with a `404`.
+A refusal is a `403`. If the user shouldn't know that the record exists, use :rust[`Access::deny_as_not_found`]:go[`auth.DenyAsNotFound`]:php[`Response::denyAsNotFound`], which answers with a `404`.
 
 :::rust
 A policy method may be async, and it may return a `bool`, an `Access`, or a `Result` of either.
@@ -57,15 +67,21 @@ A policy method may be async, and it may return a `bool`, an `Access`, or a `Res
 An ability returns `nil` to allow. For a plain yes or no, use `auth.Allow` with a condition. If a query fails, return its error.
 :::
 
+:::php
+A policy method returns a `bool` or a `Response`, as in the rest of your application. A guest, or an ability that the policy doesn't have, is refused.
+:::
+
 ## Limiting the records a user reaches [#scoping]
 
 ### Changing the query [#reachable-records]
 
-Sometimes a user shouldn't see a record at all. You may narrow the resource's query using the :rust[`query`]:go[`QueryFunc`] method. In this example, archived products only exist for the admins:
+Sometimes a user shouldn't see a record at all. You may narrow the resource's query using the :rust[`query`]:go[`QueryFunc`]:php[`query`] method. In this example, archived products only exist for the admins:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/scoping-1]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/authorization/scoping/admin/products.go#users-and-access/authorization/scoping-1]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/app/Authorization/ProductResource.php#users-and-access/authorization/scoping-1]{meta='title="app/Admin/ProductResource.php"'}
 
 The list, the search, every page of a record and every save start from this query. If a user opens the address of a record outside it, they get a `404`.
 
@@ -75,27 +91,33 @@ The scope also applies to selects. If another form picks a product, it only offe
 
 ### Using the scope in your own code [#reuse-the-scope-in-your-own-code]
 
-If you count or report on records yourself, start from the resource's :rust[`scoped_query`]:go[`ScopedQuery`] method. A query on the model would count the records that the user can't see:
+If you count or report on records yourself, start from the resource's :rust[`scoped_query`]:go[`ScopedQuery`]:php[`scopedQuery`] method. A query on the model would count the records that the user can't see:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/scoping-2]{meta='title="src/admin/stock.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/authorization/scoping/admin/stock.go#users-and-access/authorization/scoping-2]{meta='title="admin/stock.go"'}
 
+::include[../../php/examples/shop/docs/app/Authorization/Stock.php#users-and-access/authorization/scoping-2]{meta='title="app/Reports/Stock.php"'}
+
 If the resource belongs to a [tenant](tenancy.md), call this method inside the tenant's pages. It then only returns that tenant's records.
 
-This query ignores what the user searched or filtered on the list. In a widget, you may use :rust[`Context::scope`]:go[`Context.Scope`] for the scope and :rust[`table_query`]:go[`TableQuery`] for the list's filters. You may read about both on the [widgets page](../widgets/index.md).
+This query ignores what the user searched or filtered on the list.:rust[ In a widget, you may use `Context::scope` for the scope and `table_query` for the list's filters. You may read about both on the [widgets page](../widgets/index.md).]:go[ In a widget, you may use `Context.Scope` for the scope and `TableQuery` for the list's filters. You may read about both on the [widgets page](../widgets/index.md).]
 
 ## Limiting the fields [#field-authorization]
 
 ### Hiding a field
 
-A user may read a customer without seeing their phone number. You may hide a field from some users using the :rust[`visible_for`]:go[`VisibleFor`] method:
+A user may read a customer without seeing their phone number. :rust[You may hide a field from some users using the `visible_for` method:]:go[You may hide a field from some users using the `VisibleFor` method:]:php[You may hide a field from some users by passing one of the policy's abilities to `visibleFor`:]
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/authorization-2]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/authorization/order-policy/admin/customers.go#users-and-access/authorization/authorization-2]{meta='title="admin/customers.go"'}
 
-The value never leaves the server, so the user can't find it in the page's source either. If the phone number is also a column of the table or an entry of the View page, call the same method there.
+::include[../../php/examples/shop/docs/app/Authorization/CustomerResource.php#users-and-access/authorization/authorization-2]{meta='title="app/Admin/CustomerResource.php"'}
+
+::include[../../php/examples/shop/docs/app/Policies/CustomerPolicy.php#users-and-access/authorization/authorization-2]{meta='title="app/Policies/CustomerPolicy.php"'}
+
+The value never leaves the server, so the user can't find it in the page's source either. :rust[If the phone number is also a column of the table or an entry of the View page, call the same method there.]:go[If the phone number is also a column of the table or an entry of the View page, call the same method there.]:php[If the phone number is also a column of the table, call the same method there.]
 
 :::warning
 Other ways of hiding a field only change how the page looks. A column that disappears on a phone, or a field that depends on [another field](../forms/conditional-fields.md), still sends its value.
@@ -103,13 +125,17 @@ Other ways of hiding a field only change how the page looks. A column that disap
 
 ### Making a field read-only
 
-If a user may see a value but not change it, use the :rust[`editable_for`]:go[`EditableFor`] method. In this example, the staff see the status, and don't see the shipping date:
+If a user may see a value but not change it, use the :rust[`editable_for`]:go[`EditableFor`]:php[`editableFor`] method. In this example, the staff see the status, and don't see the shipping date:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/field-authorization-1]{meta='title="src/admin/resources/orders.rs" preview="An order form as the staff see it: a Number field, a locked Status field, and no shipping date."'}
 
 ::include[../../go/examples/shop/docs/users-and-access/authorization/field-authorization/admin/orders.go#users-and-access/authorization/field-authorization-1]{meta='title="admin/orders.go"'}
 
-If the request changes a field that the user may not change, Halogen ignores that value. It isn't validated or saved, and on Create the field's default isn't saved either. The :rust[`dehydrated_when_hidden`]:go[`DehydratedWhenHidden`] method doesn't change this.
+::include[../../php/examples/shop/docs/app/Authorization/OrderResource.php#users-and-access/authorization/field-authorization-1]{meta='title="app/Admin/OrderResource.php"'}
+
+::include[../../php/examples/shop/docs/app/Policies/OrderPolicy.php#users-and-access/authorization/field-authorization-1]{meta='title="app/Policies/OrderPolicy.php"'}
+
+If the request changes a field that the user may not change, Halogen ignores that value. It isn't validated or saved, and on Create the field's default isn't saved either. The :rust[`dehydrated_when_hidden`]:go[`DehydratedWhenHidden`]:php[`dehydratedWhenHidden`] method doesn't change this.
 
 ### Hiding several fields
 
@@ -121,11 +147,13 @@ You may put the fields in a section, and call :rust[`visible_for`]:go[`VisibleFo
 
 ### Setting a value on the server
 
-Some values shouldn't come from the browser, such as the time an order was placed. The :rust[`Hidden::fill_on_create`]:go[`FillOnCreateFunc`] method :go[of a hidden field] sets the value as the record is created:
+Some values shouldn't come from the browser, such as the time an order was placed. :rust[The `Hidden::fill_on_create` method sets the value as the record is created:]:go[The `FillOnCreateFunc` method of a hidden field sets the value as the record is created:]:php[The resource's `mutateBeforeCreate` [hook](../resources/lifecycle-hooks.md) sets the value as the record is created:]
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/field-authorization-4]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/authorization/field-authorization/admin/placement.go#users-and-access/authorization/field-authorization-4]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/app/Authorization/OrderResource.php#users-and-access/authorization/field-authorization-4]{meta='title="app/Admin/OrderResource.php"'}
 
 ### Locking a whole form or table
 
@@ -239,28 +267,28 @@ It is a good idea to test what a guest may open, and that the other pages stay c
 
 These belong to the panel:
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Answer first | `authorize_with` | `AuthorizeFunc` | Answer before the policies, such as from roles. |
-| Names | `ability!` | `ability.New`, `ability.NewRecord`, `AccessAbility` | Name a check of your own. |
-| List | `abilities`, `allows` | `Abilities`, `Allows` | List the checks, and ask one for a user. |
-| Guests | `guest_access` | `GuestAccess` | Let resources open to people without an account. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Answer first | `authorize_with` | `AuthorizeFunc` |  | Answer before the policies, such as from roles. |
+| Names | `ability!` | `ability.New`, `ability.NewRecord`, `AccessAbility` |  | Name a check of your own. |
+| List | `abilities`, `allows` | `Abilities`, `Allows` |  | List the checks, and ask one for a user. |
+| Guests | `guest_access` | `GuestAccess` |  | Let resources open to people without an account. |
 
 These belong to a resource:
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Policy | `policy` | `Policy` | Decide what each user may do. |
-| Records | `query` | `QueryFunc` | Choose the records that a user reaches. |
-| Your own query | `scoped_query` | `ScopedQuery` | Start a query from the records that a user reaches. |
-| Rules | `rules` | `RulesFunc` | Add validation that depends on the user. |
-| Lock | `form_locked` | `FormLockedFunc` | Stop changes to some records. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Policy | `policy` | `Policy` | The model's policy | Decide what each user may do. |
+| Records | `query` | `QueryFunc` | `query` | Choose the records that a user reaches. |
+| Your own query | `scoped_query` | `ScopedQuery` | `scopedQuery` | Start a query from the records that a user reaches. |
+| Rules | `rules` | `RulesFunc` |  | Add validation that depends on the user. |
+| Lock | `form_locked` | `FormLockedFunc` |  | Stop changes to some records. |
 
 These belong to fields, columns, entries and tables:
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Hidden | `visible_for` | `VisibleFor` | Leave the value out for some users. |
-| Read-only | `editable_for` | `EditableFor` | Show a field that some users can't change. |
-| Set on the server | `Hidden::fill_on_create` | `FillOnCreateFunc` | Set a value as the record is created. |
-| Read-only table | `read_only_for` | `ReadOnlyFor` | Remove a table's actions for some users. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Hidden | `visible_for` | `VisibleFor` | `visibleFor` | Leave the value out for some users. |
+| Read-only | `editable_for` | `EditableFor` | `editableFor` | Show a field that some users can't change. |
+| Set on the server | `Hidden::fill_on_create` | `FillOnCreateFunc` | `mutateBeforeCreate` | Set a value as the record is created. |
+| Read-only table | `read_only_for` | `ReadOnlyFor` |  | Remove a table's actions for some users. |

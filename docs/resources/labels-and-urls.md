@@ -15,11 +15,15 @@ filament: Resource
 
 By default, Halogen names a resource after its model. For example, the `User` model gives you a list called **Users** at `/admin/users`.
 
-If your team calls each user a team member, you may change the singular and plural names using :rust[`model_label`]:go[`ModelLabel`] and :rust[`plural_model_label`]:go[`PluralModelLabel`]. Use :rust[`navigation_label`]:go[`NavigationLabel`] for the sidebar and :rust[`slug`]:go[`Slug`] for the URL:
+If your team calls each user a team member, you may change the singular and plural names using :rust[`model_label`]:go[`ModelLabel`]:php[`modelLabel`] and :rust[`plural_model_label`]:go[`PluralModelLabel`]:php[`pluralModelLabel`]. Use :rust[`navigation_label`]:go[`NavigationLabel`]:php[`navigationLabel`] for the sidebar and :rust[`slug`]:go[`Slug`]:php[`slug`] for the URL:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/1]{meta='title="src/admin/resources/team.rs" preview="A Team list with a searchable Name column showing Olivia Martin and Sam Rivera."'}
 
 ::include[../../go/examples/shop/docs/resources/labels-and-urls/admin/team.go#resources/labels-and-urls/1]{meta='title="admin/team.go"'}
+
+::include[../../php/examples/shop/docs/app/Labels/UserResource.php#resources/labels-and-urls/1]{meta='title="app/Admin/UserResource.php"'}
+
+::include[../../php/examples/shop/docs/app/Policies/UserPolicy.php#resources/labels-and-urls/1]{meta='title="app/Policies/UserPolicy.php"'}
 
 The resource uses **team member** for one person and **Team** for the list. The model keeps its name. You may change the labels again without changing the URL.:go[ To read them in your own code, use `Labels()` on the resource. Its `In` method translates them for the current request.]
 
@@ -75,13 +79,19 @@ For a [nested resource](managing-relationships.md), use :rust[`navigation_badge`
 
 ## Naming individual records [#name-individual-records]
 
-By default, a record's title is its route key, the value that identifies it in a URL. Use :rust[`record_title_attribute`]:go[`RecordTitleAttribute`] to show a column such as the team member's name instead, as in the first example.
+By default, a record's title is its route key, the value that identifies it in a URL. Use :rust[`record_title_attribute`]:go[`RecordTitleAttribute`]:php[`recordTitle`] to show a column such as the team member's name instead, as in the first example.
 
-If you need more than one column, use :rust[`record_title`]:go[`RecordTitleFunc`]. Load any relationships you read in the title using :rust[`query`]:go[`QueryFunc`]. Here the order number and customer name appear together:
+:::rust
+If you need more than one column, use `record_title`. Load any relationships you read in the title using `query`. Here the order number and customer name appear together:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/5]{meta='title="src/admin/resources/orders.rs" preview="A View page titled Order #10263 for Ethan Carter with the order number below."'}
+:::
+
+:::go
+If you need more than one column, use `RecordTitleFunc`. Load any relationships you read in the title using `QueryFunc`. Here the order number and customer name appear together:
 
 ::include[../../go/examples/shop/docs/resources/labels-and-urls/title/orders.go#resources/labels-and-urls/5]{meta='title="admin/orders.go"'}
+:::
 
 ### Changing page headings
 
@@ -125,7 +135,7 @@ Register both resources using `Resources`. Call `IndexURL` on the queue to link 
 
 ## Linking to a resource [#linking]
 
-A resource's slug names the list. The route key identifies one record. For example, the store uses :rust[`#[model(route_key = "number")]`]:go[`RouteKeyName`] to identify orders by number.
+A resource's slug names the list. The route key identifies one record. For example, the store uses :rust[`#[model(route_key = "number")]`]:go[`RouteKeyName`]:php[`getRouteKeyName`] to identify orders by number.
 
 These paths start at the panel's URL:
 
@@ -142,6 +152,10 @@ Pass `ResourcePage::Index`, `Create`, `View` or `Edit` to `url`. For View and Ed
 
 :::go
 Use `IndexURL`, `CreateURL`, `ViewURL` or `EditURL`. Pass the record to View and Edit so Halogen can read its route key:
+:::
+
+:::php
+The pages are named routes. Each name holds the panel's ID and the resource's slug, as in `halogen.admin.orders.index`. The other pages end in `create`, `show` and `edit`. For View and Edit, pass the record, as in `route('halogen.admin.orders.edit', ['record' => $order])`.
 :::
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/routes-2]{meta='title="src/admin/links.rs"'}
@@ -162,7 +176,7 @@ error[E0308]: mismatched types
 Pass `&product.slug` instead.
 :::
 
-The destination checks [scope and permission](../users/authorization.md) when someone follows a link. A key outside the scope returns `404`. You may use the same URL in a notification:
+The destination checks [scope and permission](../users/authorization.md) when someone follows a link. A key outside the scope returns `404`.:rust[ You may use the same URL in a notification:]:go[ You may use the same URL in a notification:]
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/linking-1]{meta='title="src/notifications.rs"'}
 
@@ -178,13 +192,27 @@ By default, `url` builds a link in the `Admin` panel. Use `url_in` with another 
 By default, links use the request's panel. Pass a panel to `IndexURLIn`, `CreateURLIn`, `ViewURLIn` or `EditURLIn` to choose another one:
 :::
 
+:::php
+The route's name says which panel it belongs to. In the warehouse panel, for example, the list of orders is `halogen.warehouse.orders.index`.
+:::
+
 ::include[../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/linking-3]{meta='title="src/admin/links.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/labels-and-urls/linking/admin/links.go#resources/labels-and-urls/linking-3]{meta='title="admin/links.go"'}
 
-A [tenant](../users/tenancy.md) may change the path or the host. :go[Outside a request, use the panel's `InTenant` to get a context for the tenant. ]A [nested resource](nested-resources.md#linking-from-elsewhere) also needs its parent: :rust[pass the parent's route key as the first argument of `url`]:go[call `Under` with the parent record first, as in `items.Under(order).IndexURL(ctx)`].
+:::rust
+A [tenant](../users/tenancy.md) may change the path or the host. A [nested resource](nested-resources.md#linking-from-elsewhere) also needs its parent: pass the parent's route key as the first argument of `url`.
+:::
 
-For a [simple resource](listing-records.md#simple-resources), the helpers link to the list with `?create=1` or `?edit={key}` to open the corresponding modal.
+:::go
+A [tenant](../users/tenancy.md) may change the path or the host. Outside a request, use the panel's `InTenant` to get a context for the tenant. A [nested resource](nested-resources.md#linking-from-elsewhere) also needs its parent: call `Under` with the parent record first, as in `items.Under(order).IndexURL(ctx)`.
+:::
+
+:::php
+In a panel with [tenants](../users/tenancy.md), pass the tenant too, as in `route('halogen.admin.orders.index', ['tenant' => $store])`.
+:::
+
+For a [simple resource](listing-records.md#simple-resources), :rust[the helpers link to the list with `?create=1` or `?edit={key}` to open the corresponding modal.]:go[the helpers link to the list with `?create=1` or `?edit={key}` to open the corresponding modal.]:php[link to the list and add `?create=1` or `?edit={key}` to open the modal.]
 
 ### Opening an action
 
@@ -214,19 +242,35 @@ Anyone who sees the URL can read `fill[customer_id]`. Only put values in the URL
 
 ## Registering routes [#routes]
 
-Register the panel with your application. Halogen uses :rust[`routing().routes()`]:go[`app.Bare`] so it can run its own middleware:
+:::rust
+Register the panel with your application. Halogen uses `routing().routes()` so it can run its own middleware:
+:::
+
+:::go
+Register the panel with your application. Halogen uses `app.Bare` so it can run its own middleware:
+:::
+
+:::php
+The panel's [provider](../panels/index.md) registers its routes. Halogen runs its own middleware on them, so you don't add them to your `web` group.
+:::
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/routes-1]{meta='title="src/app.rs"'}
 
 ::include[../../go/examples/shop/bootstrap/app.go#resources/labels-and-urls/routes-1]{meta='title="bootstrap/app.go"'}
 
-Wrapping the panel in a second Inertia middleware can cause an asset version conflict on every visit. Use :rust[`middleware`]:go[`Middleware`] for all [panel routes](../panels/index.md) and :rust[`auth_middleware`]:go[`AuthMiddleware`] for routes behind the login. If guests may read a resource, it runs for them too, without a user. You may set a [language](../panels/languages.md) with :rust[`locale`]:go[`Locale`] or choose one per request with :rust[`locale_with`]:go[`LocaleFunc`].
+:::rust
+Wrapping the panel in a second Inertia middleware can cause an asset version conflict on every visit. Use `middleware` for all [panel routes](../panels/index.md) and `auth_middleware` for routes behind the login. If guests may read a resource, it runs for them too, without a user. You may set a [language](../panels/languages.md) with `locale` or choose one per request with `locale_with`.
+:::
+
+:::go
+Wrapping the panel in a second Inertia middleware can cause an asset version conflict on every visit. Use `Middleware` for all [panel routes](../panels/index.md) and `AuthMiddleware` for routes behind the login. If guests may read a resource, it runs for them too, without a user. You may set a [language](../panels/languages.md) with `Locale` or choose one per request with `LocaleFunc`.
+:::
 
 ### Keeping links stable
 
 Halogen splits capitals at word boundaries and pluralizes the last word of the model name. For example, `OrderItem` gives `order-items` and `HTTPLog` gives `http-logs`.
 
-To keep a path when you rename a model, set the slug explicitly. Use lowercase ASCII letters and digits joined by single hyphens. Halogen refuses duplicate and reserved paths such as `uploads` and `global-search`. You may check tenant slugs with :rust[`tenancy::is_reserved_slug`]:go[`tenancy.IsReservedSlug`].
+To keep a path when you rename a model, set the slug explicitly. Use lowercase ASCII letters and digits joined by single hyphens. Halogen refuses duplicate and reserved paths such as :rust[`uploads` and `global-search`]:go[`uploads` and `global-search`]:php[`login` and `lang`].:rust[ You may check tenant slugs with `tenancy::is_reserved_slug`.]:go[ You may check tenant slugs with `tenancy.IsReservedSlug`.]
 
 :::rust
 For [pages](../panels/custom-pages.md), set `slug` on a schema page or `SLUG` on a custom page. Link to either with `url` or `url_in`. A cluster's `slug` fixes the shared prefix. Set `#[action(id = "..")]` and `#[widget(name = "..")]` to keep action links and widget names stable.
@@ -242,32 +286,32 @@ See the [route catalogue](../shared/routes.md) for account pages, assets, health
 
 These methods name resources, build links and keep paths stable across the panel.
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Labels | `model_label`, `plural_model_label`, `navigation_label` | `ModelLabel`, `PluralModelLabel`, `NavigationLabel`, `Labels` | Name one record, the list and the sidebar item. |
-| Path | `slug` | `Slug` | Set a stable URL segment. |
-| Groups | `navigation_groups`, `navigation_group` | `NavigationGroups`, `NavigationGroup` | Order groups and choose one. |
-| Placement | `navigation_parent_item`, `navigation_sort` | `NavigationParentItem`, `NavigationSort` | Nest or order items. |
-| Icons | `navigation_icon`, `navigation_active_icon` | `NavigationIcon`, `NavigationActiveIcon` | Set the usual and active icons. |
-| Visibility | `navigation = false` | `WithoutNavigation` | Keep the routes and hide the item. |
-| Cluster | `cluster` | `Cluster` | Share a path and navigation. |
-| Count | `navigation_badge`, `scoped_query` | `NavigationBadgeFunc`, `ParentNavigationBadgeFunc`, `ScopedQuery` | Count records for the user or parent. |
-| Title | `record_title_attribute`, `record_title` | `RecordTitleAttribute`, `RecordTitleFunc` | Use a column or compose a title. |
-| Scope | `query` | `QueryFunc` | Load relationships or restrict a registration. |
-| Headings | `page_heading`, `record_heading` | `PageHeadingFunc`, `RecordHeadingFunc` | Customize the title, heading, subheading and breadcrumb. |
-| Configuration | `configuration`, `configured_table`, `has_create_page` | `Clone`, `Table`, `WithoutCreatePage` | Vary the list and creation by registration. |
-| Registration | `resource`, `with_configuration`, `configured_resource` | `Resources` | Register the default and the alternative. |
-| Registration links | `configured_url`, `configured_url_in` | `IndexURL`, `IndexURLIn` | Link to the queue. |
-| Page | `url` | `IndexURL`, `CreateURL`, `ViewURL`, `EditURL` | Build a link to a resource page. |
-| [Related records](record-pages.md#linking-to-the-related-records) | `relation_url`, `relation_url_in` | `RelationURL`, `RelationURLIn` | Link to a manager's page of a record. |
-| Nested page | `url` | `Under` | Name the parent when you link to a nested page. |
-| Other panel | `url_in` | `IndexURLIn`, `CreateURLIn`, `ViewURLIn`, `EditURLIn` | Choose the panel explicitly. |
-| Action | `action_url`, `NotificationAction::run` | `ActionURL`, `RunURL` | Open a modal or run an action from a notification. |
-| Initial values | `create_url_with` | `CreateURL` | Fill in a field from the link. |
-| Route key | `#[model(route_key = …)]` | `RouteKeyName` | Choose the value that identifies a record. |
-| Tenant paths | `tenancy::is_reserved_slug` | `tenancy.IsReservedSlug` | Check whether a tenant may use a path. |
-| Middleware | `middleware`, `auth_middleware` | `Middleware`, `AuthMiddleware` | Run middleware on all routes or on those behind the login. |
-| Language | `locale`, `locale_with` | `Locale`, `LocaleFunc` | Choose the language for the panel or request. |
-| Page and cluster paths | `slug`, `SLUG` | `Slug` | Fix the path of a page or cluster. |
-| Page links | `url`, `url_in` | `URL`, `URLIn`, `PageURL`, `PageURLIn` | Link to a schema or custom page. |
-| Action and widget names | `id`, `name` | `Name` | Keep the same identifier through a rename. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Labels | `model_label`, `plural_model_label`, `navigation_label` | `ModelLabel`, `PluralModelLabel`, `NavigationLabel`, `Labels` | `modelLabel`, `pluralModelLabel`, `navigationLabel` | Name one record, the list and the sidebar item. |
+| Path | `slug` | `Slug` | `slug` | Set a stable URL segment. |
+| Groups | `navigation_groups`, `navigation_group` | `NavigationGroups`, `NavigationGroup` |  | Order groups and choose one. |
+| Placement | `navigation_parent_item`, `navigation_sort` | `NavigationParentItem`, `NavigationSort` |  | Nest or order items. |
+| Icons | `navigation_icon`, `navigation_active_icon` | `NavigationIcon`, `NavigationActiveIcon` |  | Set the usual and active icons. |
+| Visibility | `navigation = false` | `WithoutNavigation` |  | Keep the routes and hide the item. |
+| Cluster | `cluster` | `Cluster` |  | Share a path and navigation. |
+| Count | `navigation_badge`, `scoped_query` | `NavigationBadgeFunc`, `ParentNavigationBadgeFunc`, `ScopedQuery` |  | Count records for the user or parent. |
+| Title | `record_title_attribute`, `record_title` | `RecordTitleAttribute`, `RecordTitleFunc` | `recordTitle` | Use a column or compose a title. |
+| Scope | `query` | `QueryFunc` | `query` | Load relationships or restrict a registration. |
+| Headings | `page_heading`, `record_heading` | `PageHeadingFunc`, `RecordHeadingFunc` |  | Customize the title, heading, subheading and breadcrumb. |
+| Configuration | `configuration`, `configured_table`, `has_create_page` | `Clone`, `Table`, `WithoutCreatePage` |  | Vary the list and creation by registration. |
+| Registration | `resource`, `with_configuration`, `configured_resource` | `Resources` |  | Register the default and the alternative. |
+| Registration links | `configured_url`, `configured_url_in` | `IndexURL`, `IndexURLIn` |  | Link to the queue. |
+| Page | `url` | `IndexURL`, `CreateURL`, `ViewURL`, `EditURL` | `route` | Build a link to a resource page. |
+| [Related records](record-pages.md#linking-to-the-related-records) | `relation_url`, `relation_url_in` | `RelationURL`, `RelationURLIn` |  | Link to a manager's page of a record. |
+| Nested page | `url` | `Under` |  | Name the parent when you link to a nested page. |
+| Other panel | `url_in` | `IndexURLIn`, `CreateURLIn`, `ViewURLIn`, `EditURLIn` | `route` | Choose the panel explicitly. |
+| Action | `action_url`, `NotificationAction::run` | `ActionURL`, `RunURL` |  | Open a modal or run an action from a notification. |
+| Initial values | `create_url_with` | `CreateURL` |  | Fill in a field from the link. |
+| Route key | `#[model(route_key = …)]` | `RouteKeyName` | `getRouteKeyName` | Choose the value that identifies a record. |
+| Tenant paths | `tenancy::is_reserved_slug` | `tenancy.IsReservedSlug` |  | Check whether a tenant may use a path. |
+| Middleware | `middleware`, `auth_middleware` | `Middleware`, `AuthMiddleware` |  | Run middleware on all routes or on those behind the login. |
+| Language | `locale`, `locale_with` | `Locale`, `LocaleFunc` |  | Choose the language for the panel or request. |
+| Page and cluster paths | `slug`, `SLUG` | `Slug` |  | Fix the path of a page or cluster. |
+| Page links | `url`, `url_in` | `URL`, `URLIn`, `PageURL`, `PageURLIn` |  | Link to a schema or custom page. |
+| Action and widget names | `id`, `name` | `Name` |  | Keep the same identifier through a rename. |

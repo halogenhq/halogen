@@ -1,0 +1,11 @@
+parameters:
+    level: max
+    parseModelCastsMethod: true
+    databaseMigrationsPath:
+        - database/migrations
+        - docs/database/migrations
+    paths:
+        - app
+        - database
+        - docs
+        - tests
