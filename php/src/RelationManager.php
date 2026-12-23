@@ -186,6 +186,7 @@ abstract class RelationManager
         /** @var class-string<Model> $owner */
         $isThrough = is_a($this->resolveRelationship($owner)->relationType(), HasManyThrough::class, true);
 
+        // Nothing says which of the records between them a new one joins.
         return $this->headerActions(new Columns($related)) ?? ($isThrough ? [] : [CreateAction::make()]);
     }
 }

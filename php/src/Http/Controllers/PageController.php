@@ -118,7 +118,7 @@ final readonly class PageController
         $schema = new Schema(
             form: $this->resource->resolveForm()->toSchema($shown),
             slug: $this->resource->path(),
-            title: $page->title(),
+            title: ($page instanceof OfRecord ? $page->heading($mounted) : null) ?? $page->title(),
             headerActions: $header['headerActions'] ?: Absent::Property,
             maxContentWidth: $page->maxContentWidth() ?? Absent::Property,
             subheading: $page->subheading() ?? Absent::Property,

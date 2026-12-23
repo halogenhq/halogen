@@ -180,7 +180,9 @@ Send a `DELETE` to the address to test a user who closes the message. For any ot
 :::
 
 :::php
-If your action [can be undone](../actions/results-and-undo.md), read the address of the button from the session, at `inertia.flash_data.toasts.0.actions.0.runUrl`. Then send a `POST` to it as the same user, and check the record.
+If your action [can be undone](../actions/results-and-undo.md), get the address of the button with `undoUrl`. Then send a `POST` to it as the same user, and check the record.
+
+Send a `DELETE` to the address to test a user who closes the message. For any other button in a message, use `toastActionUrl`. Check that a button is missing with `assertNoToastAction`.
 :::
 
 ### Testing a queued action
@@ -193,7 +195,7 @@ A [queued action](../actions/queued-actions.md) runs later, in the background. :
 
 ::include[../../php/examples/shop/tests/Samples/ArchiveProductsTest.php#testing/actions-and-accounts/queued-action]{meta='title="tests/Feature/ArchiveProductsTest.php"'}
 
-:rust[A bulk action has one job for each record, unless it handles the whole selection at once.]:go[A bulk action has one job for each record, unless it handles the whole selection at once.]:php[A bulk action has one job for every 100 records, unless it handles the whole selection at once.] The last step sends the notification.
+A bulk action has one job for every 100 records, unless it handles the whole selection at once. The last step sends the notification.
 
 :::rust
 For an action of a page, use `queued_page_run`. For one of a relation manager, use `queued_relation_manager_run`.
@@ -505,7 +507,7 @@ If a store [has to pay](../users/tenant-domains-and-billing.md) first, the brows
 | Look of a button | `assert_action_has_label`, `assert_action_has_color` | `AssertActionHasLabel` | | Check the label or the color. |
 | Message | `assert_notified`, `assert_notification`, `assert_not_notified`, `assert_partial` | `AssertNotified`, `AssertNotification`, `AssertNotNotified`, `Toasts` | `assertNotified`, `assertNotNotified`, `assertSaved` | Check the message after a request. |
 | Stopped action | `assert_action_halted` | `AssertActionHalted` | | Check that the action stopped. |
-| Undo | `undo_url`, `undo`, `forget_undo`, `toast_action_url`, `assert_no_toast_action` | `UndoURL`, `ToastActionURL`, `AssertNoToastAction` | The address | Test the buttons in a message. |
+| Undo | `undo_url`, `undo`, `forget_undo`, `toast_action_url`, `assert_no_toast_action` | `UndoURL`, `ToastActionURL`, `AssertNoToastAction` | `undoUrl`, `toastActionUrl`, `assertNoToastAction` | Test the buttons in a message. |
 | Queued action | `assert_action_queued`, `assert_bulk_batch`, `queued_run`, `queued_page_run`, `queued_relation_manager_run` | `AssertActionQueued`, `AssertBulkBatch`, `QueuedRun`, `QueuedRelationManagerRun`, `QueuedRunFinish`, `RunBatchFinally`, `AssertQueuedOutcome` | `assertActionQueued` | Run an action's jobs in the test. |
 | Events | `assert_write_event`, `assert_security_event` | `AssertWriteEvent`, `AssertActionEvent`, `AssertSecurityEvent` | `Event::assertDispatched` | Check an event. |
 | Activity log | `assert_activity_logged`, `assert_activity_not_logged` | `AssertActivityLogged`, `AssertActivityNotLogged`, `AssertActivityQueued` | `assertActivityLogged`, `assertActivityNotLogged` | Check the log of a record. |
