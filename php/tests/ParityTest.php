@@ -15,8 +15,11 @@ use Halogen\Table\ColorColumn;
 use Halogen\Table\TextColumn;
 use Halogen\Tests\Parity\Corpus;
 use Halogen\Tests\Parity\Declarations;
+use Halogen\Tests\Parity\Infolists;
 use Halogen\Tests\Parity\Post;
 use Halogen\Tests\TestCase;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
 
 use function Halogen\Form\field;
 
@@ -25,12 +28,12 @@ uses(TestCase::class);
 /**
  * What the builders give each case of a corpus file, after its accepted differences.
  *
- * @param  list<array<array-key, mixed>>  $built
+ * @param  array<int, array<array-key, mixed>>  $built
  * @return array<string, array{expected: mixed, built: mixed}>
  */
 function driftFrom(string $file, string $part, array $built): array
 {
-    $expected = array_map(fn (array $case): mixed => $case[$part], Corpus::cases($file));
+    $expected = array_map(fn (array $case): mixed => $case[$part], array_filter(Corpus::cases($file), fn (array $case): bool => isset($case[$part])));
     $differences = Corpus::differences($expected, $built);
     foreach (Corpus::accepted() as $accepted) {
         foreach ($accepted['file'] === $file ? $accepted['replace'] : [] as $pointer => $value) {
@@ -45,7 +48,7 @@ function driftFrom(string $file, string $part, array $built): array
 }
 
 it('builds each corpus file, or lists the phase that will', function () {
-    $built = array_keys([...Declarations::forms(), ...Declarations::resources()]);
+    $built = array_keys([...Declarations::forms(), ...Declarations::resources(), ...Infolists::whole(), ...Declarations::managers(), 'resource-names' => []]);
     $missing = array_column(Corpus::missing(), 'file');
 
     expect(collect([...$built, ...$missing])->sort()->values()->all())->toBe(collect(Corpus::files())->sort()->values()->all())
@@ -53,7 +56,7 @@ it('builds each corpus file, or lists the phase that will', function () {
 });
 
 it('accepts a difference only with a note, in a file that it builds', function () {
-    $built = array_keys([...Declarations::forms(), ...Declarations::resources()]);
+    $built = array_keys([...Declarations::forms(), ...Declarations::resources(), ...Infolists::whole(), ...Declarations::managers()]);
 
     expect(array_filter(Corpus::accepted(), fn (array $entry): bool => trim($entry['note']) === '' || ! in_array($entry['file'], $built, true)))->toBe([]);
 });
@@ -62,13 +65,29 @@ it('builds the forms of the corpus', function (string $file) {
     $forms = array_map(Corpus::form(...), Declarations::forms()[$file]);
 
     expect(driftFrom($file, 'form', $forms))->toBe([]);
-})->with(array_values(array_diff(Corpus::files(), array_keys(Declarations::resources()), array_column(Corpus::missing(), 'file')))); // A relation needs the application, which starts after the data sets.
+})->with(array_values(array_diff(Corpus::files(), ['resource-names', ...array_keys([...Declarations::resources(), ...Infolists::whole(), ...Declarations::managers()])], array_column(Corpus::missing(), 'file')))); // A relation needs the application, which starts after the data sets.
 
 it('builds the forms of a file whose other cases wait', function (string $file) {
     foreach (Declarations::partialForms()[$file] as $case => $form) {
         expect(Corpus::differences(Corpus::cases($file)[$case]['form'], Corpus::form($form)))->toBe([]);
     }
 })->with(array_keys(Declarations::partialForms()));
+
+it('builds the infolists of the corpus', function (string $file) {
+    expect(driftFrom($file, 'infolist', array_map(Corpus::infolist(...), Infolists::whole()[$file])))->toBe([]);
+})->with(array_keys(Infolists::whole()));
+
+it('builds the infolists of a file whose other cases wait', function (string $file) {
+    foreach (Infolists::partial()[$file] as $case => $infolist) {
+        expect(Corpus::differences(Corpus::cases($file)[$case]['infolist'], Corpus::infolist($infolist)))->toBe([]);
+    }
+})->with(array_keys(Infolists::partial()));
+
+it('builds the plain entries beside a rich text', function () {
+    $components = array_slice((array) data_get(Corpus::cases('entry-presentation'), '0.infolist.components'), 1);
+
+    expect(Corpus::differences($components, Corpus::infolist(Infolists::presented())['components']))->toBe([]);
+});
 
 it('builds the conditions of the corpus', function () {
     $post = new Columns(Post::class);
@@ -97,14 +116,22 @@ it('joins conditions of one kind, and takes back a negation', function () {
 });
 
 it('builds the lists of the corpus', function (string $file) {
+    // A relation manager sends the header's actions that its policy allows.
+    Gate::before(fn (?Model $user): bool => true);
     // The corpus names the record's title and lays the cards out as those of a resource without one. The icons' drawings are no builder's.
     $resources = array_map(
         fn ($resource) => [...array_diff_key(Corpus::decode(app(ResourceSchema::class)->of($resource, new ShownForm([], fn (): bool => true), app(ListTables::class)->of($resource))), ['iconNodes' => true]), 'recordTitleAttribute' => 'title'],
-        Declarations::resources()[$file],
+        Declarations::resources()[$file] ?? Declarations::managers()[$file](),
     );
 
     expect(driftFrom($file, 'resource', $resources))->toBe([]);
-})->with(array_keys(Declarations::resources()));
+})->with(array_keys([...Declarations::resources(), ...Declarations::managers()]));
+
+it('names a resource by the rule', function () {
+    $resource = Corpus::decode(app(ResourceSchema::class)->of(Declarations::named(), new ShownForm([], fn (): bool => true), app(ListTables::class)->of(Declarations::named())));
+
+    expect(driftFrom('resource-names', 'resource', [array_diff_key($resource, ['iconNodes' => true])]))->toBe([]);
+});
 
 it('builds a column of a file whose other cases wait', function () {
     $post = new Columns(Post::class);

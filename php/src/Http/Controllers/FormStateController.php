@@ -9,10 +9,10 @@ use Halogen\Action\BoundAction;
 use Halogen\Action\FormAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Events\ActionRan;
-use Halogen\Events\ResourceActionRan;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\ActionThrottle;
 use Halogen\Http\LiveForm;
+use Halogen\Http\PageResource;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordQuery;
 use Halogen\Http\ResourceAccess;
@@ -55,13 +55,13 @@ final readonly class FormStateController
     {
         $record = $this->saved($request);
 
-        return $this->live->answer($request, $this->resource, $this->form->fields($this->resource, $record), self::operation($record));
+        return $this->live->answer($request, $this->resource, $this->form->fields($this->resource, $record), $this->operation($record));
     }
 
     public function run(Request $request, ActionSchema $schema, ResourceActions $actions, ActionThrottle $throttle, PanelDefinition $panel, #[RouteParameter('action')] string $action): JsonResponse
     {
         $record = $this->saved($request);
-        $operation = self::operation($record);
+        $operation = $this->operation($record);
         $seen = $this->form->fields($this->resource, $record);
         $bound = $actions->ofForm($this->resource, $schema->form($this->resource, $seen, $record), $operation)->find($action);
         $handler = $bound?->handler;
@@ -70,10 +70,10 @@ final readonly class FormStateController
         $throttle->attempt($this->resource, $bound, $record);
 
         $state = $this->live->state($request, $this->resource, $seen, $operation);
-        $result = $handler->handle($state, new Columns($this->resource->model()));
+        $result = $handler->handle($state, new Columns($handler->model()));
         $redirect = self::redirect($bound, $result);
         event($record === null
-            ? new ResourceActionRan($panel->id, $this->resource::class, $bound->name, Auth::id())
+            ? PageResource::ran($panel->id, $this->resource, $bound->name)
             : new ActionRan($panel->id, $this->resource::class, $record, $bound->name, Auth::id(), []));
 
         return response()->json(new FormActionResult(
@@ -83,21 +83,30 @@ final readonly class FormStateController
         ));
     }
 
-    /** The record of an edit page's form, or null for a create page's, once the user may save it. */
+    /** The record of an edit page's form, or null for another page's, once the user may save it. */
     private function saved(Request $request): ?Model
     {
+        if ($this->resource instanceof PageResource) {
+            $this->access->authorize($this->resource, 'update');
+
+            return null;
+        }
         $request->validate(['action' => 'required|in:create,update']);
         $isCreate = $request->string('action')->value() === 'create';
         $key = $request->input('key');
         $record = $isCreate ? null : RecordQuery::ofRoute($this->resource, is_scalar($key) ? (string) $key : '')->firstOrFail();
-        $this->access->authorize($this->resource, $isCreate ? 'create' : 'update', $record);
+        $this->access->authorizeSave($this->resource, $record);
 
         return $record;
     }
 
-    private static function operation(?Model $record): Operation
+    private function operation(?Model $record): Operation
     {
-        return $record === null ? Operation::Create : Operation::Edit;
+        return match (true) {
+            $this->resource instanceof PageResource => $this->resource->operation(),
+            $record === null => Operation::Create,
+            default => Operation::Edit,
+        };
     }
 
     private static function redirect(BoundAction $action, ?ActionResult $result): ?string

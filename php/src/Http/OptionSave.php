@@ -31,6 +31,7 @@ final class OptionSave implements ValidatesWhenResolved
     public function __construct(
         private readonly PanelResources $resources,
         private readonly FormChoices $choices,
+        private readonly ResourceAccess $access,
         private readonly RecordForm $form,
         private readonly Request $request,
         #[RouteParameter('resource')] private readonly string $resource,
@@ -47,6 +48,9 @@ final class OptionSave implements ValidatesWhenResolved
             ListQuery::text($this->request->query('parent')),
         );
         $this->record = $this->key === null ? null : $this->choices->editable($this->offered, $this->related, $this->key);
+        if ($this->record !== null) {
+            $this->access->refuseLocked($this->related, $this->record);
+        }
         $this->form->submit($this->request, $this->related, $this->record, $this->key === null ? $this->offered->createForm() : null);
     }
 }

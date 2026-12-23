@@ -35,6 +35,12 @@ final class TagResource extends Resource
         return $tag->publication;
     }
 
+    /** Editors reach the tags from the header of the posts' list. */
+    public function hasNavigation(): bool
+    {
+        return false;
+    }
+
     public function form(Columns $tag): Form
     {
         return Form::make([

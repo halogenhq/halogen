@@ -121,7 +121,12 @@ func drafts(t *testing.T) *halogen.Resource[draft, user] {
 }
 
 func list(resource *halogen.Resource[draft, user], query string) schema.TableQuery {
-	return hooks(resource).Query(web.NewRequest(httptest.NewRequest(http.MethodGet, "/admin/drafts?"+query, nil)))
+	read, err := hooks(resource).Query(web.NewRequest(httptest.NewRequest(http.MethodGet, "/admin/drafts?"+query, nil)))
+	if err != nil {
+		panic(err)
+	}
+
+	return read
 }
 
 func TestAListWithoutASortTakesItsDefaultSort(t *testing.T) {

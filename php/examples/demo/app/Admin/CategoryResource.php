@@ -4,7 +4,14 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\RelationManagers\SectionComments;
 use App\Models\Category;
+use Halogen\Action\ActionGroup;
+use Halogen\Action\ClientAction;
+use Halogen\Action\DeleteAction;
+use Halogen\Action\EditAction;
+use Halogen\Action\UrlAction;
+use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -14,8 +21,10 @@ use Halogen\Form\IconPicker;
 use Halogen\Form\RuleKind;
 use Halogen\Form\Select;
 use Halogen\Form\TextInput;
+use Halogen\Navigation\SubNavigationPage;
 use Halogen\Resource;
 use Halogen\Schema\Derive;
+use Halogen\Schema\Icon;
 use Halogen\Table\ColorColumn;
 use Halogen\Table\IconColumn;
 use Halogen\Table\Table;
@@ -42,6 +51,26 @@ final class CategoryResource extends Resource
         return $category->publication;
     }
 
+    public function navigationGroup(): string
+    {
+        return Desk::Newsroom->value;
+    }
+
+    public function navigationIcon(): Icon
+    {
+        return Icon::Folder;
+    }
+
+    public function navigationSort(): int
+    {
+        return 3;
+    }
+
+    public function navigationParentItem(): string
+    {
+        return PostResource::class;
+    }
+
     public function form(Columns $category): Form
     {
         return Form::make([
@@ -53,6 +82,8 @@ final class CategoryResource extends Resource
             TextInput::make($category->slug)
                 ->deriveFrom($category->name, Derive::Slug)
                 ->hint(__('Follows the name until you edit it'))
+                // A renamed section takes a slug of its new name again.
+                ->hintAction(ClientAction::set('Generate from name', $category->slug, $category->name, Derive::Slug)->label(__('Generate from name')))
                 ->prefix('/categories/')
                 ->required()
                 ->maxLength(255)
@@ -79,6 +110,19 @@ final class CategoryResource extends Resource
             TextColumn::make($category->slug),
             ColorColumn::make($category->color)->label(__('Accent'))->copyable(),
             TextColumn::count($category->posts)->label(__('Posts'))->sortable(),
-        ])->defaultSort($category->position);
+        ])->defaultSort($category->position)->recordActions([ActionGroup::make([
+            ViewAction::make()->inModal(),
+            UrlAction::make('Comments')
+                ->label(__('Comments'))
+                ->icon(Icon::MessageSquare)
+                ->urlUsing(fn (Category $category): string => self::relationUrl($category, SectionComments::class)),
+            EditAction::make(),
+            DeleteAction::make(),
+        ])]);
+    }
+
+    public function recordSubNavigation(): array
+    {
+        return [SubNavigationPage::relation(SectionComments::class)];
     }
 }

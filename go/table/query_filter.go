@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
-	"strings"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/model"
@@ -355,7 +354,7 @@ func filterJSON(value schema.FilterValue, t reflect.Type) (any, bool) {
 	case value.Fields != nil:
 		fields := map[string]any{}
 		for key, field := range value.Fields {
-			decoded, ok := filterJSON(field, memberType(t, key))
+			decoded, ok := filterJSON(field, bind.MemberType(t, key))
 			if !ok {
 				return nil, false
 			}
@@ -369,25 +368,6 @@ func filterJSON(value schema.FilterValue, t reflect.Type) (any, bool) {
 	}
 
 	return decode(value.Value, t)
-}
-
-func memberType(t reflect.Type, key string) reflect.Type {
-	switch {
-	case t == nil:
-		return nil
-	case t.Kind() == reflect.Map:
-		return t.Elem()
-	case t.Kind() != reflect.Struct:
-		return nil
-	}
-	for field := range t.Fields() {
-		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
-		if name == key || (name == "" && field.Name == key) {
-			return field.Type
-		}
-	}
-
-	return nil
 }
 
 func chips(ctx context.Context, name string, indicators []*Indicator, probe *bind.Probe) ([]schema.FilterIndicator, error) {

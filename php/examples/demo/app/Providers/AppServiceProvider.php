@@ -17,5 +17,9 @@ final class AppServiceProvider extends ServiceProvider
     {
         Relation::enforceMorphMap(['post' => Post::class, 'meetup' => Meetup::class]);
         Gate::define('view-panel', [AdminPolicy::class, 'viewPanel']);
+        Gate::define('view-analytics', [AdminPolicy::class, 'viewAnalytics']);
+        Gate::define('view-settings', [AdminPolicy::class, 'viewSettings']);
+        Gate::define('update-settings', [AdminPolicy::class, 'updateSettings']);
+        Gate::define('clear-drafts', [AdminPolicy::class, 'clearDrafts']);
     }
 }

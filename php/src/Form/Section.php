@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Form;
 
+use Halogen\Action\Action;
 use Halogen\Action\FormAction;
 use Halogen\Action\Item;
 use Halogen\Action\SaveSectionAction;
@@ -11,6 +12,7 @@ use Halogen\Schema\Absent;
 use Halogen\Schema\CustomIcon;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Section as Schema;
+use Halogen\Support\Name;
 
 /** Groups fields under a heading. */
 final class Section extends Layout
@@ -35,7 +37,9 @@ final class Section extends Layout
 
     private false|Absent $grow = Absent::Property;
 
-    /** @var list<Item|class-string<FormAction<*>>> */
+    private ?string $lazy = null;
+
+    /** @var list<Item|class-string<FormAction<*>|Action<*, *>>> */
     private array $headerActions = [];
 
     /** @var list<Item|class-string<FormAction<*>>> */
@@ -109,6 +113,15 @@ final class Section extends Layout
         return $this->collapsible();
     }
 
+    /** Loads its entries once it scrolls into view. An infolist's section alone takes it. */
+    public function lazy(): self
+    {
+        $this->lazy = (new Name($this->heading))->id();
+        $this->shown->loadWith($this->lazy);
+
+        return $this;
+    }
+
     /** Keeps it as wide as its content in a Flex, beside what takes the rest. */
     public function withoutGrow(): self
     {
@@ -117,7 +130,7 @@ final class Section extends Layout
         return $this;
     }
 
-    /** @param list<Item|class-string<FormAction<*>>> $actions Beside the heading. */
+    /** @param list<Item|class-string<FormAction<*>|Action<*, *>>> $actions Beside the heading. An infolist's section takes the resource's record actions. */
     public function headerActions(array $actions): self
     {
         $this->headerActions = $actions;
@@ -136,6 +149,11 @@ final class Section extends Layout
     public function actions(): array
     {
         return [...$this->headerActions, ...$this->footerActions];
+    }
+
+    public function recordActions(): array
+    {
+        return $this->headerActions;
     }
 
     public function misuses(): array
@@ -162,9 +180,10 @@ final class Section extends Layout
             description: $this->description,
             footerActions: $form->actions($this->footerActions),
             grow: $this->grow,
-            headerActions: $form->formActions($this->headerActions),
+            headerActions: $form->headerActions($this->headerActions),
             icon: $this->icon,
             inlineLabel: $this->inlineLabel,
+            lazy: $this->lazy ?? Absent::Property,
             persistCollapsed: $this->persistCollapsed,
             secondary: $this->secondary,
         );

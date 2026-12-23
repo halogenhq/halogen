@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(health: '/up')
+    ->withSchedule(fn (Schedule $schedule) => $schedule->command('halogen:prune')->daily())
     ->withMiddleware()
     ->withExceptions()
     ->create();

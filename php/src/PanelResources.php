@@ -4,7 +4,13 @@ declare(strict_types=1);
 
 namespace Halogen;
 
+use Halogen\Http\AssetModules;
+use Halogen\Http\PageResource;
+use Halogen\Http\UserMenuPage;
 use Halogen\I18n\Catalogs;
+use Halogen\Navigation\NavigationProblems;
+use Halogen\Relations\ManagedResource;
+use Halogen\Relations\RelationManagers;
 use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Container\Container;
@@ -20,56 +26,103 @@ use LogicException;
 final class PanelResources
 {
     // The panel's own pages.
-    private const array RESERVED = ['lang', 'login', 'logout'];
+    private const array RESERVED = ['lang', 'login', 'logout', 'uploads', 'user-menu'];
 
     /** @var array<class-string, \Halogen\Resource<Model>> */
     private readonly array $resources;
 
+    /** @var array<string, ManagedResource> */
+    private array $managed = [];
+
     public function __construct(
         private readonly PanelDefinition $panel,
         private readonly CurrentTenant $tenant,
+        private readonly RelationManagers $managers,
         Container $container,
         Declarations $declarations,
         Catalogs $catalogs,
     ) {
         $this->resources = self::build($panel, $container);
         if (config()->boolean('app.debug')) {
-            $declarations->check($this->resources, $panel->tenant, $catalogs->problems($panel));
+            $modules = new AssetModules($panel);
+            $declarations->check($this->resources, $panel->tenant, [...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...$modules->problems()], $modules, $panel->filesDisk);
         }
     }
 
-    /** @return array<class-string, \Halogen\Resource<Model>> */
+    /** @return array<class-string, \Halogen\Resource<Model>> The resources, then the pages. */
     public static function build(PanelDefinition $panel, Container $container): array
     {
+        /** @var array<class-string, \Halogen\Resource<Model>> $resources */
         $resources = [];
         $slugs = array_fill_keys(self::RESERVED, 'the panel');
         foreach ($panel->resources as $class) {
             /** @var \Halogen\Resource<Model> $resource */
             $resource = $container->make($class);
-            $slug = $resource->slug();
-            if (preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $slug) !== 1) {
-                throw new LogicException("The slug [{$slug}] of {$class} isn't in kebab case.");
-            }
-            if (isset($slugs[$slug])) {
-                throw new LogicException("{$class} has the slug [{$slug}], which {$slugs[$slug]} has. Give it a `slug()` of its own.");
-            }
-            $slugs[$slug] = $class;
             $resources[$class] = $resource;
+        }
+        foreach ($panel->pages as $class) {
+            /** @var PanelPage $page */
+            $page = $container->make($class);
+            $resources[$class] = new PageResource($page);
+        }
+        foreach ($resources as $class => $resource) {
+            $cluster = ($resource instanceof PageResource ? $resource->page : $resource)->cluster();
+            if ($cluster !== null) {
+                self::requireKebab(Cluster::of($cluster)->slug(), $cluster);
+                self::claim($slugs, Cluster::of($cluster)->slug(), $cluster);
+            }
+            self::requireKebab($resource->slug(), $class);
+            self::claim($slugs, $resource->path(), $class);
+        }
+        $actions = $panel->navigation->menuActions();
+        if ($actions !== []) {
+            $resources[UserMenuPage::class] = new PageResource(new UserMenuPage($panel->access, $actions));
         }
 
         return $resources;
     }
 
+    /** @param array<string, string> $slugs What has each. */
+    private static function claim(array &$slugs, string $slug, string $class): void
+    {
+        if (($slugs[$slug] ?? $class) !== $class) {
+            throw new LogicException("{$class} has the slug [{$slug}], which {$slugs[$slug]} has. Give it a `slug()` of its own.");
+        }
+        $slugs[$slug] = $class;
+    }
+
+    private static function requireKebab(string $slug, string $class): void
+    {
+        if (preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $slug) !== 1) {
+            throw new LogicException("The slug [{$slug}] of {$class} isn't in kebab case.");
+        }
+    }
+
     /** @return array<class-string, \Halogen\Resource<Model>> */
     public function all(): array
     {
-        return $this->resources;
+        return array_filter($this->resources, fn (Resource $resource): bool => ! $resource instanceof PageResource);
+    }
+
+    /** @return array<class-string, PageResource> */
+    public function pages(): array
+    {
+        return array_filter($this->resources, fn (Resource $resource): bool => $resource instanceof PageResource && ! $resource->page instanceof UserMenuPage);
     }
 
     /** @return \Halogen\Resource<Model> */
     public function get(string $class): Resource
     {
-        return $this->resources[$class] ?? throw new LogicException("The [{$this->panel->id}] panel has no resource {$class}.");
+        return $this->resources[$class] ?? $this->managed[$class] ?? throw new LogicException("The [{$this->panel->id}] panel has no resource or page {$class}.");
+    }
+
+    /** Lets `get()` find the resource under the name that it answers, for the rest of the request. */
+    public function manage(ManagedResource $resource): string
+    {
+        $name = $resource->holder::class."@{$resource->registered->name}";
+        $this->managed[$name] = $resource;
+
+        return $name;
     }
 
     /**
@@ -81,22 +134,57 @@ final class PanelResources
         return array_find($this->resources, fn (Resource $resource): bool => $resource->model() === $model);
     }
 
-    /** @param \Halogen\Resource<Model> $resource */
-    public function url(Resource $resource, string $verb, ?Model $record = null): string
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<string, mixed>  $query
+     */
+    public function url(Resource $resource, string $verb, ?Model $record = null, array $query = [], bool $isAbsolute = false): string
     {
+        if ($resource instanceof ManagedResource) {
+            $verb = $resource->registered->isPage ? "relation.{$resource->registered->slug()}" : ($resource->ability === 'view' ? 'show' : 'edit');
+
+            return $this->url($resource->holder, $verb, $resource->owner, isAbsolute: $isAbsolute);
+        }
         $key = $record?->getRouteKey();
         // A simple resource's list opens the modal that its query names.
         [$verb, $parameters] = match (true) {
+            $resource instanceof PageResource => [$verb, []],
             $resource->isSimple() && $verb === 'create' => ['index', ['create' => 1]],
             $resource->isSimple() && $verb === 'edit' => ['index', ['edit' => $key]],
             default => [$verb, $key === null ? [] : ['record' => $key]],
         };
+        $isMenu = $resource instanceof PageResource && $resource->page instanceof UserMenuPage;
+
+        return $this->route($isMenu ? 'dashboard' : self::routeName($resource).".{$verb}", [...$query, ...$parameters], $isAbsolute);
+    }
+
+    public function clusterUrl(Cluster $cluster): string
+    {
+        return $this->route($cluster->slug());
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    public static function routeName(Resource $resource): string
+    {
+        return str_replace('/', '.', $resource->path());
+    }
+
+    /** @param array<string, mixed> $parameters */
+    private function route(string $name, array $parameters = [], bool $isAbsolute = false): string
+    {
         $tenant = $this->tenant->get();
 
-        return route(
-            "halogen.{$this->panel->id}.{$resource->slug()}.{$verb}",
-            [...($tenant === null ? [] : ['tenant' => $tenant->getRouteKey()]), ...$parameters],
-            absolute: false,
-        );
+        return route("halogen.{$this->panel->id}.{$name}", [...($tenant === null ? [] : ['tenant' => $tenant->getRouteKey()]), ...$parameters], $isAbsolute);
+    }
+
+    /**
+     * @param  class-string<\Halogen\Resource<*>>  $resource
+     * @param  class-string<RelationManager<*, *>>  $manager
+     */
+    public function relationUrl(string $resource, Model $record, string $manager): string
+    {
+        $holder = $this->get($resource);
+
+        return $this->url($holder, "relation.{$this->managers->page($holder, $manager)->slug()}", $record, isAbsolute: true);
     }
 }

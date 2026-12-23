@@ -15,8 +15,10 @@ use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
+use Halogen\Entries\Infolist;
 use Halogen\Form\Form;
 use Halogen\I18n\Words;
+use Halogen\Navigation\JoinsCluster;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Support\Name;
 use Halogen\Table\Table;
@@ -31,6 +33,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  */
 abstract class Resource
 {
+    /** @use HasWriteHooks<TModel> */
+    use HasWriteHooks;
+
+    use JoinsCluster;
+
     /** @var class-string<TModel> */
     protected string $model;
 
@@ -39,6 +46,16 @@ abstract class Resource
 
     /** @param Columns<TModel> $columns */
     abstract public function table(Columns $columns): Table;
+
+    /**
+     * What the View page shows of a record, in place of its form.
+     *
+     * @param  Columns<TModel>  $columns
+     */
+    public function infolist(Columns $columns): ?Infolist
+    {
+        return null;
+    }
 
     /** The resource's place in the panel's URLs. */
     public function slug(): string
@@ -84,7 +101,18 @@ abstract class Resource
         return null;
     }
 
-    /** Whether the list creates and edits the records in a modal, and they have no pages of their own. */
+    /**
+     * Why the record can't change, or null where it can. The Edit page shows its form read-only under the reason, and a
+     * save answers 409 with it. A save asks again on the locked row.
+     *
+     * @param  TModel  $record
+     */
+    public function formLocked(Model $record): ?string
+    {
+        return null;
+    }
+
+    /** Whether the list creates and edits the records in a modal. Their View page stays, where the policy has `view()`. */
     public function isSimple(): bool
     {
         return false;
@@ -135,6 +163,22 @@ abstract class Resource
     }
 
     /**
+     * The related records that a record's View and edit pages show, each manager or group of them in a tab.
+     *
+     * @return list<class-string<RelationManager<*, *>>|RelationGroup>
+     */
+    public function relationManagers(): array
+    {
+        return [];
+    }
+
+    /** Whether the form is the first of the relation managers' tabs, rather than over them. */
+    public function hasCombinedRelationManagers(): bool
+    {
+        return false;
+    }
+
+    /**
      * Edit, unless the record's tabs lead to its edit page.
      *
      * @param  Columns<TModel>  $columns
@@ -168,66 +212,54 @@ abstract class Resource
     }
 
     /**
-     * Changes the values that the edit page's form starts with.
+     * The list's URL in the panel of the request, under its tenant.
      *
-     * @param  TModel  $record
-     * @param  array<string, mixed>  $attributes
-     * @return array<string, mixed>
+     * @param  array<string, mixed>  $query
      */
-    public function mutateBeforeFill(Model $record, array $attributes): array
+    final public static function indexUrl(array $query = []): string
     {
-        return $attributes;
+        return self::pageUrl('index', query: $query);
     }
 
-    /**
-     * Changes the validated values before they fill a new record.
-     *
-     * @param  array<string, mixed>  $attributes
-     * @return array<string, mixed>
-     */
-    public function mutateBeforeCreate(array $attributes): array
+    /** @param array<string, mixed> $query What the form starts with goes in `fill`, as in `['fill' => ['post_id' => $post->id]]`. */
+    final public static function createUrl(array $query = []): string
     {
-        return $attributes;
+        return self::pageUrl('create', query: $query);
     }
 
-    /**
-     * Changes the validated values before they fill the record.
-     *
-     * @param  TModel  $record
-     * @param  array<string, mixed>  $attributes
-     * @return array<string, mixed>
-     */
-    public function mutateBeforeSave(Model $record, array $attributes): array
+    final public static function viewUrl(Model $record): string
     {
-        return $attributes;
+        return self::pageUrl('show', $record);
     }
 
-    /**
-     * Each hook runs in the write's transaction, which an exception rolls back.
-     *
-     * @param  TModel  $record
-     */
-    public function beforeCreate(Model $record): void {}
+    final public static function editUrl(Model $record): string
+    {
+        return self::pageUrl('edit', $record);
+    }
 
-    /** @param TModel $record */
-    public function afterCreate(Model $record): void {}
+    /** @param array<string, mixed> $query */
+    private static function pageUrl(string $verb, ?Model $record = null, array $query = []): string
+    {
+        $resources = app(PanelResources::class);
 
-    /** @param TModel $record The record with its changes, which it hasn't saved yet. */
-    public function beforeSave(Model $record): void {}
-
-    /** @param TModel $record */
-    public function afterSave(Model $record): void {}
-
-    /** @param TModel $record */
-    public function beforeDelete(Model $record): void {}
-
-    /** @param TModel $record */
-    public function afterDelete(Model $record): void {}
+        return $resources->url($resources->get(static::class), $verb, $record, $query, isAbsolute: true);
+    }
 
     /** @return class-string<TModel> */
     final public function model(): string
     {
         return $this->model;
+    }
+
+    /**
+     * The page of a manager that `recordSubNavigation()` lists.
+     *
+     * @param  TModel  $record
+     * @param  class-string<RelationManager<*, *>>  $manager
+     */
+    final public static function relationUrl(Model $record, string $manager): string
+    {
+        return app(PanelResources::class)->relationUrl(static::class, $record, $manager);
     }
 
     /**
@@ -244,6 +276,11 @@ abstract class Resource
 
         // The tenant's condition comes last, past what `query()` can loosen.
         return app(TenantOwnership::class)->scope($this, Eloquent\Conditions::grouped($query));
+    }
+
+    final public function resolveInfolist(): ?Infolist
+    {
+        return $this->infolist(new Columns($this->model));
     }
 
     final public function resolveForm(): Form

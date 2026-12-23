@@ -5,18 +5,23 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Closure;
+use Halogen\Action\BoundAction;
+use Halogen\Action\Page;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Form\Field;
 use Halogen\Form\OfferedRecords;
 use Halogen\Form\ShownForm;
 use Halogen\Icons\IconDrawings;
+use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\ActionItem;
+use Halogen\Schema\Breadcrumb;
 use Halogen\Schema\CardRole;
 use Halogen\Schema\DefaultSort;
 use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\Form;
+use Halogen\Schema\Infolist;
 use Halogen\Schema\Map;
 use Halogen\Schema\OptionModals;
 use Halogen\Schema\Resource as Schema;
@@ -44,13 +49,23 @@ final readonly class ResourceSchema
     /**
      * @param  \Halogen\Resource<*>  $resource
      * @param  (Closure(Field, OfferedRecords): OptionModals)|null  $grant  What the user may open beside each choice of related records.
+     * @param  list<Breadcrumb>  $breadcrumbs  The clusters that hold the resource.
+     * @param  ViewedRecord|null  $viewed  What the resource's infolist shows of a record, with the drawings of its values' icons.
      */
-    public function of(Resource $resource, ShownForm $form, ListTable $table, ?Closure $grant = null): Schema
+    public function of(Resource $resource, ShownForm $form, ListTable $table, ?Closure $grant = null, ?ViewedRecord $viewed = null, array $breadcrumbs = []): Schema
     {
         $rows = $this->actionSchema->of($resource, $this->actions->ofRows($resource));
         $toolbar = $this->actionSchema->of($resource, $this->actions->ofToolbar($resource));
+        // A page gets its header's actions apart from the table.
+        $header = $resource instanceof ManagedResource ? $this->actionSchema->offered($resource, $this->actions->ofHeader($resource, Page::Index)) : [];
 
-        return $this->schema($resource, $resource->resolveForm()->toSchema($form, $grant), $this->table($table, $resource->resolveRecordTitle()?->name(), $rows, $toolbar));
+        $offered = $table->declared->emptyStateActions;
+        $empty = $offered === [] ? [] : array_values(array_map(
+            fn (BoundAction $action): string => $action->name,
+            array_filter($this->actions->ofHeader($resource, Page::Index)->all(), fn (BoundAction $action): bool => $action->handler !== null && in_array($action->handler::class, $offered, true)),
+        ));
+
+        return $this->schema($resource, $resource->resolveForm()->toSchema($form, $grant), $this->table($table, $resource->resolveRecordTitle()?->name(), $rows, $toolbar, $header, $empty), $viewed, $breadcrumbs);
     }
 
     /**
@@ -60,13 +75,19 @@ final readonly class ResourceSchema
      */
     public function choosing(Resource $resource, ListTable $table): Schema
     {
-        return $this->schema($resource, new Form(new Map(['default' => 1]), []), $this->table($table, $resource->resolveRecordTitle()?->name(), [], [], isChoosing: true));
+        return $this->schema($resource, new Form(new Map(['default' => 1]), []), $this->table($table, $resource->resolveRecordTitle()?->name(), [], [], [], isChoosing: true));
     }
 
-    /** @param Resource<*> $resource */
-    private function schema(Resource $resource, Form $form, Table $table): Schema
+    /**
+     * @param  Resource<*>  $resource
+     * @param  list<Breadcrumb>  $breadcrumbs
+     */
+    private function schema(Resource $resource, Form $form, Table $table, ?ViewedRecord $viewed = null, array $breadcrumbs = []): Schema
     {
         $model = new ($resource->model());
+        $infolist = $viewed->infolist ?? Absent::Property;
+        $drawn = $viewed?->states->iconNodes;
+        $icons = [...IconDrawings::in($form, $table, $infolist)->entries ?? [], ...$drawn instanceof Map ? $drawn->entries : []];
 
         return new Schema(
             form: $form,
@@ -74,9 +95,11 @@ final readonly class ResourceSchema
             navigationLabel: $resource->navigationLabel(),
             pluralModelLabel: $resource->pluralModelLabel(),
             recordRouteKeyName: $model->getRouteKeyName(),
-            slug: $resource->slug(),
+            slug: $resource->path(),
             table: $table,
-            iconNodes: IconDrawings::in($form, $table) ?? Absent::Property,
+            breadcrumbs: $breadcrumbs ?: Absent::Property,
+            iconNodes: $icons === [] ? Absent::Property : new Map($icons),
+            infolist: $infolist,
             recordTitleAttribute: $resource->resolveRecordTitle()?->name() ?? Absent::Property,
         );
     }
@@ -84,8 +107,10 @@ final readonly class ResourceSchema
     /**
      * @param  list<ActionItem>  $recordActions
      * @param  list<ActionItem>  $toolbarActions
+     * @param  list<ActionItem>  $headerActions
+     * @param  list<string>  $emptyStateActions
      */
-    private function table(ListTable $table, ?string $title, array $recordActions, array $toolbarActions, bool $isChoosing = false): Table
+    private function table(ListTable $table, ?string $title, array $recordActions, array $toolbarActions, array $headerActions, array $emptyStateActions = [], bool $isChoosing = false): Table
     {
         $columns = $table->columns;
         $declared = $table->declared;
@@ -98,7 +123,7 @@ final readonly class ResourceSchema
             filters: array_map(fn (Filter $filter) => $filter->toSchema(), $table->filters),
             filtersFormColumns: $declared->filtersFormColumns ?? new Map(['default' => 1, 'md' => 2, '2xl' => 3, '4xl' => 4]),
             filtersLayout: $declared->filtersLayout,
-            headerActions: [],
+            headerActions: $headerActions,
             maxSelectableRecords: $declared->maxSelectableRecords,
             paginationPageOptions: $declared->pageSizes,
             recordActions: $recordActions,
@@ -107,6 +132,7 @@ final readonly class ResourceSchema
             defaultSort: $sorts[0] ?? Absent::Property,
             defaultSortThen: array_slice($sorts, 1) ?: Absent::Property,
             defaultTab: $declared->defaultTab !== null && $table->tab(null)?->name === $declared->defaultTab ? $declared->defaultTab : Absent::Property,
+            emptyStateActions: $emptyStateActions ?: Absent::Property,
             emptyStateDescription: $declared->emptyStateDescription ?? Absent::Property,
             emptyStateHeading: $declared->emptyStateHeading ?? Absent::Property,
             emptyStateIcon: $declared->emptyStateIcon ?? Absent::Property,

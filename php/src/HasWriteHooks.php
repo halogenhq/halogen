@@ -1,0 +1,68 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen;
+
+use Illuminate\Database\Eloquent\Model;
+
+/** @template TModel of Model */
+trait HasWriteHooks
+{
+    /**
+     * Changes the values that the form starts with on a record.
+     *
+     * @param  TModel  $record
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
+    public function mutateBeforeFill(Model $record, array $attributes): array
+    {
+        return $attributes;
+    }
+
+    /**
+     * Changes the validated values before they fill a new record.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
+    public function mutateBeforeCreate(array $attributes): array
+    {
+        return $attributes;
+    }
+
+    /**
+     * Changes the validated values before they fill the record.
+     *
+     * @param  TModel  $record
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
+    public function mutateBeforeSave(Model $record, array $attributes): array
+    {
+        return $attributes;
+    }
+
+    /**
+     * Each hook runs in the write's transaction, which an exception rolls back.
+     *
+     * @param  TModel  $record
+     */
+    public function beforeCreate(Model $record): void {}
+
+    /** @param TModel $record */
+    public function afterCreate(Model $record): void {}
+
+    /** @param TModel $record The record with its changes, which it hasn't saved yet. */
+    public function beforeSave(Model $record): void {}
+
+    /** @param TModel $record */
+    public function afterSave(Model $record): void {}
+
+    /** @param TModel $record */
+    public function beforeDelete(Model $record): void {}
+
+    /** @param TModel $record */
+    public function afterDelete(Model $record): void {}
+}

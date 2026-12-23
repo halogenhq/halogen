@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Halogen\Form;
 
 use Closure;
+use Halogen\Eloquent\Column;
+use Halogen\Entries\Entry;
 use Halogen\Schema\Absent;
-use Halogen\Schema\BuiltinComponent;
+use Halogen\Schema\Component;
 use Halogen\Schema\Form as Schema;
 use Halogen\Schema\Map;
 use Halogen\Schema\OptionModals;
+use Halogen\Schema\Status;
 use Halogen\Schema\Width;
 use Halogen\Support\Responsive;
 
@@ -39,6 +42,14 @@ final class Form
             fn (Field|FormComponent $component): array => $component instanceof Field ? [$component] : $component->fields(),
             $components,
         ));
+        // An entry of a field's column shows the value to those who see the field.
+        foreach (Entry::within($components) as $entry) {
+            foreach ($this->fields as $field) {
+                if ($entry->column instanceof Column && $field->name() === $entry->name()) {
+                    array_map($entry->shown->for(...), $field->abilitiesToSee());
+                }
+            }
+        }
     }
 
     /** @param list<Field|FormComponent> $components */
@@ -83,11 +94,23 @@ final class Form
     }
 
     /**
+     * Those that its layouts hold too.
+     *
+     * @internal
+     *
+     * @return list<Entry>
+     */
+    public function entries(): array
+    {
+        return Entry::within($this->components);
+    }
+
+    /**
      * What the user sees of it, without the form around it.
      *
      * @internal
      *
-     * @return list<BuiltinComponent>
+     * @return list<Component>
      */
     public function draw(ShownForm $form): array
     {
@@ -101,7 +124,7 @@ final class Form
      */
     public function toSchema(ShownForm $form, ?Closure $grant = null): Schema
     {
-        if ($grant !== null) {
+        if ($grant !== null && $form->lockReason === null) {
             foreach ($form->fields() as $field) {
                 if ($field instanceof OpensRecords) {
                     $field->grant($grant);
@@ -109,10 +132,12 @@ final class Form
             }
         }
         $components = $this->draw($form);
+        $locked = $form->lockReason === null ? [] : $form->draw([Callout::make($form->lockReason)->status(Status::Warning)]);
 
         return new Schema(
             columns: $this->columns ?? new Map($components === [] ? [] : ['default' => 1, 'md' => 2]),
-            components: $components,
+            components: [...$locked, ...$components],
+            locked: $locked === [] ? Absent::Property : true,
             maxWidth: $this->maxWidth,
             tableOfContents: $this->tableOfContents,
         );
@@ -122,7 +147,7 @@ final class Form
      * @param  list<Field|FormComponent>  $components
      * @return list<Layout>
      */
-    private static function layoutsOf(array $components): array
+    public static function layoutsOf(array $components): array
     {
         return array_merge([], ...array_map(
             fn (Field|FormComponent $component): array => $component instanceof Layout ? [$component, ...self::layoutsOf($component->components())] : [],

@@ -17,6 +17,7 @@ use Halogen\Http\ListRecords;
 use Halogen\Http\ListTables;
 use Halogen\Notification;
 use Halogen\PanelResources;
+use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Status;
 use Halogen\Support\RecordKey;
@@ -48,6 +49,9 @@ final readonly class BulkActionController
     {
         $bound = $asked->action;
         $keys = $this->selected($request);
+        if ($keys === null) {
+            return $this->refused('bulk_actions.stale_list');
+        }
         if ($request->request->get('all') === true && $bound->isVersioned()) {
             return $this->refused('bulk_actions.requires_selection');
         }
@@ -61,6 +65,9 @@ final readonly class BulkActionController
             return $this->answer->of($request, $this->resource, $outcome);
         }
         $outcome->toast()->send();
+        if ($this->resource instanceof ManagedResource) {
+            return $this->answer->back($this->resource);
+        }
         $list = $this->resources->url($this->resource, 'index');
 
         return parse_url(url()->previous(), PHP_URL_PATH) === parse_url($list, PHP_URL_PATH) ? redirect()->back(fallback: $list) : redirect($list);
@@ -90,11 +97,11 @@ final readonly class BulkActionController
 
     /**
      * The route keys of the records that the user ticked, or of those that the list's query matches but the ones that
-     * they unticked. One more than the limit tells that there are too many.
+     * they unticked. One more than the limit tells that there are too many. Null where the list doesn't read the whole query.
      *
-     * @return list<string>
+     * @return list<string>|null
      */
-    private function selected(Request $request): array
+    private function selected(Request $request): ?array
     {
         $sent = $request->request->all();
         $keys = $this->keys($sent, 'keys');
@@ -107,6 +114,9 @@ final readonly class BulkActionController
             throw new BadRequestHttpException('A selection is `keys`, or `all` with an optional `except`.');
         }
         $table = $this->tables->of($this->resource);
+        if (! ListQuery::readsWhole($request, $table)) {
+            return null;
+        }
         $query = ListRecords::matching($this->resource, $this->resource->scopedQuery(), $table, ListQuery::read($request, $table));
         $key = $query->getModel()->getRouteKeyName();
         $unticked = array_filter($except ?? [], fn (string $one): bool => Conditions::takesKey($query->getModel(), $key, $one));

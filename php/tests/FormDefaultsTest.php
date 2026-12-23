@@ -32,7 +32,7 @@ it('gives each field what the panel sets for its forms, unless the field says ot
         ->and($settings(DateTimePicker::make($talk->starts_at)))->toEqual(['liveValidation' => true, 'withoutSeconds' => true])
         ->and($settings(TimePicker::make($talk->title)))->toEqual(['liveValidation' => true, 'withoutSeconds' => true])
         ->and($settings(DateTimePicker::make($talk->starts_at)->withoutTime()))->toBe(['liveValidation' => true])
-        ->and($settings(DateTimePicker::make($talk->starts_at)->seconds()->withoutLiveValidation()))->toBe(['liveValidation' => false]);
+        ->and($settings(DateTimePicker::make($talk->starts_at)->seconds()->withoutLiveValidation()))->toBe([]);
     foreach (DateRangePicker::make($talk->starts_at, $talk->starts_at)->seconds()->fields() as $end) {
         expect($settings($end))->toBe(['liveValidation' => true]);
     }

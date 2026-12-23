@@ -1,0 +1,123 @@
+<?php
+
+declare(strict_types=1);
+
+use Halogen\Events\PageActionRan;
+use Halogen\Events\PageSaved;
+use Halogen\Tests\Fixtures\Models\Status;
+use Halogen\Tests\Fixtures\Studio\CalendarPage;
+use Halogen\Tests\Fixtures\Studio\SettingsData;
+use Halogen\Tests\Fixtures\Studio\SettingsPage;
+use Halogen\Tests\StudioTestCase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Session;
+use Inertia\Testing\AssertableInertia;
+
+use function Pest\Laravel\actingAs;
+use function Pest\Laravel\from;
+use function Pest\Laravel\get;
+use function Pest\Laravel\patch;
+use function Pest\Laravel\patchJson;
+use function Pest\Laravel\postJson;
+
+uses(StudioTestCase::class);
+
+it('shows what a page mounts to those who may read it, and why they can\'t save it', function () {
+    actingAs(user('admin'));
+    $page = get('/studio/site/settings')->assertOk();
+    propsOf($page, 'PagesShowProps');
+    expect($page->inertiaProps('page'))->toMatchArray(['slug' => 'site/settings', 'title' => 'Settings', 'submit' => true])
+        ->and($page->inertiaProps('page.headerActions.0.name'))->toBe('purge-cache')
+        ->and($page->inertiaProps('record'))->toBe([
+            'length' => '9 letters', 'name' => 'The Forge', 'tagline' => 'Written well', 'opens_on' => null, 'status' => 'draft', 'is_open' => true, 'version' => app(SettingsPage::class)->version(),
+        ])
+        ->and($page->inertiaProps('formActions'))->toBe(['shout' => []])
+        ->and($page->inertiaProps('breadcrumbs'))->toBe([['title' => 'Site', 'url' => '/studio/site'], ['title' => 'Settings']])
+        ->and($page->inertiaProps('subNavigation.0.isActive'))->toBeTrue();
+
+    Session::flush();
+    actingAs(user('editor', 'editor@example.com'));
+    $read = get('/studio/site/settings')->assertOk();
+    propsOf($read, 'PagesShowProps');
+    expect($read->inertiaProps('page.submitDenial'))->toBe('Only admins change the settings.')
+        ->and((array) $read->inertiaProps('page'))->not->toHaveKey('submit')
+        ->and((array) $read->inertiaProps('record'))->not->toHaveKeys(['version', 'fee', 'api_key'])
+        ->and($read->inertiaProps('formActions'))->toBe([]);
+    patchJson('/studio/site/settings', ['name' => 'Mine'])->assertForbidden();
+    postJson('/studio/site/settings/form-state', ['field' => 'name', 'state' => ['name' => 'x']])->assertForbidden();
+    postJson('/studio/site/settings/form-actions/shout', ['state' => []])->assertForbidden();
+
+    Session::flush();
+    actingAs(user('writer', 'writer@example.com'));
+    get('/studio/site/settings')->assertForbidden();
+});
+
+it('saves what the user changed of a page, and keeps the rest', function () {
+    Event::fake([PageSaved::class]);
+    actingAs(user('admin'));
+    from('/studio/site/settings')->patch('/studio/site/settings', ['name' => '  Anvil ', 'is_open' => false, 'tagline' => 'Ignored', 'opens_on' => '2027-01-02', 'status' => 'published', 'fee' => 9, 'version' => app(SettingsPage::class)->version()])
+        ->assertRedirect('/studio/site/settings')->assertInertiaFlash('toasts.0.title', 'Saved.');
+
+    /** @var SettingsData $saved */
+    $saved = Cache::get('settings');
+    expect([$saved->name, $saved->is_open, $saved->tagline, $saved->opens_on?->toDateString(), $saved->status, $saved->fee])
+        ->toBe(['Anvil', false, 'Written well', '2027-01-02', Status::Published, 5]);
+    Event::assertDispatched(fn (PageSaved $event): bool => $event->changed === ['name', 'opens_on', 'status', 'is_open'] && $event->page === SettingsPage::class);
+});
+
+it('refuses what a page\'s form doesn\'t take', function () {
+    actingAs(user('admin'));
+    patchJson('/studio/site/settings', ['name' => str_repeat('a', 21), 'status' => 'lost'])->assertUnprocessable()->assertJsonValidationErrors(['name', 'status']);
+    patchJson('/studio/site/settings', ['name' => ''], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'name'])->assertUnprocessable()->assertJsonValidationErrors(['name']);
+    patchJson('/studio/site/settings', ['name' => 'Anvil'], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'name'])->assertNoContent();
+    expect(Cache::get('settings'))->toBeNull();
+});
+
+it('writes nothing over another save, and tells what that one wrote', function () {
+    actingAs(user('admin'));
+    $version = app(SettingsPage::class)->version();
+    Cache::forever('settings', new SettingsData('Theirs'));
+    from('/studio/site/settings')->patch('/studio/site/settings', ['name' => 'Mine', 'version' => $version])
+        ->assertRedirect('/studio/site/settings')
+        ->assertInertiaFlash('conflict.theirs.name', 'Theirs')
+        ->assertInertiaFlash('conflict.version', app(SettingsPage::class)->version())
+        ->assertInertiaFlashMissing('toasts');
+    expect(app(SettingsPage::class)->mount()->name)->toBe('Theirs');
+});
+
+it('runs the live fields and the actions of a page\'s form', function () {
+    Event::fake([PageActionRan::class]);
+    actingAs(user('admin'));
+    postJson('/studio/site/settings/form-state', ['field' => 'name', 'state' => ['name' => 'Anvil', 'is_open' => true]])->assertOk()->assertJsonPath('state.tagline', 'About Anvil');
+    postJson('/studio/site/settings/form-actions/shout', ['state' => ['name' => 'Anvil']])->assertOk()->assertJsonPath('state.name', 'ANVIL');
+    from('/studio/site/settings')->post('/studio/site/settings/actions/purge-cache', ['store' => 'images'])->assertRedirect('/studio/site/settings')->assertInertiaFlash('toasts.0.title', 'Purged images');
+    Event::assertDispatched(fn (PageActionRan $event): bool => $event->action === 'shout' && $event->page === SettingsPage::class);
+    Event::assertDispatched(fn (PageActionRan $event): bool => $event->action === 'purge-cache');
+});
+
+it('shows a page without a submit read-only, from its defaults', function () {
+    actingAs(user('writer'));
+    $page = get('/studio/about')->assertOk();
+    propsOf($page, 'PagesShowProps');
+    expect((array) $page->inertiaProps('page'))->toHaveKey('subheading', 'What runs here');
+    expect((array) $page->inertiaProps('page'))->not->toHaveKeys(['submit', 'submitDenial']);
+    expect((array) $page->inertiaProps())->not->toHaveKeys(['record', 'breadcrumbs']);
+    patch('/studio/about', ['release' => '3'])->assertMethodNotAllowed();
+});
+
+it('shows a page of the host\'s, whose handlers its ability keeps too', function () {
+    actingAs(user('admin'));
+    $page = get('/studio/calendar?month=2027-01')->assertOk();
+    propsOf($page, 'HostPageProps');
+    $page->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->component('Calendar')->where('title', 'Calendar')->where('props.month', '2027-01')->where('maxContentWidth', 'full')->has('headerActions', 1)->etc());
+    postJson('/studio/calendar/move-event', ['day' => '2027-01-03'])->assertOk()->assertExactJson(['moved' => '2027-01-03']);
+    postJson('/studio/calendar/move-event', [])->assertUnprocessable();
+    expect(CalendarPage::url(['month' => '2027-02']))->toBe('http://localhost/studio/calendar?month=2027-02')
+        ->and(CalendarPage::handlerUrl('move-event'))->toBe('http://localhost/studio/calendar/move-event');
+
+    Session::flush();
+    actingAs(user('writer', 'writer@example.com'));
+    get('/studio/calendar')->assertForbidden();
+    postJson('/studio/calendar/move-event', ['day' => '2027-01-03'])->assertForbidden();
+});

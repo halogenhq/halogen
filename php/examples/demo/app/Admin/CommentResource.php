@@ -23,6 +23,7 @@ use Halogen\Form\Form;
 use Halogen\Form\Select;
 use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
+use Halogen\HasNavigationBadge;
 use Halogen\Resource;
 use Halogen\Schema\Color;
 use Halogen\Schema\ContainerSize;
@@ -37,7 +38,7 @@ use Halogen\Table\TextColumn;
 use SortDirection;
 
 /** @extends \Halogen\Resource<Comment> */
-final class CommentResource extends Resource
+final class CommentResource extends Resource implements HasNavigationBadge
 {
     protected string $model = Comment::class;
 
@@ -54,6 +55,28 @@ final class CommentResource extends Resource
     public function tenantOwnershipRelationship(Columns $comment): Relation
     {
         return $comment->post;
+    }
+
+    public function navigationGroup(): string
+    {
+        return Desk::Newsroom->value;
+    }
+
+    public function navigationIcon(): Icon
+    {
+        return Icon::MessageSquare;
+    }
+
+    public function navigationSort(): int
+    {
+        return 2;
+    }
+
+    public function navigationBadge(): ?NavigationBadge
+    {
+        $waiting = $this->scopedQuery()->where('status', CommentStatus::Pending)->count();
+
+        return $waiting === 0 ? null : new NavigationBadge((string) $waiting, Color::Warning);
     }
 
     public function form(Columns $comment): Form
@@ -74,11 +97,7 @@ final class CommentResource extends Resource
             TextColumn::make($comment->author_name)->label(__('Author'))->searchable()->description($comment->author_email),
             TextColumn::make($comment->body)->searchable()->wrap()->lineClamp(2),
             TextColumn::relationship($comment->post->title)->label(__('Post'))->limit(40),
-            TextColumn::make($comment->status)->badge()->labels(CommentStatus::options())->colors([
-                CommentStatus::Pending->value => Color::Warning,
-                CommentStatus::Approved->value => Color::Success,
-                CommentStatus::Spam->value => Color::Danger,
-            ]),
+            TextColumn::make($comment->status)->badge()->labels(CommentStatus::options())->colors(CommentStatus::colors()),
             // A narrow list leaves the room to the comment.
             TextColumn::make($comment->created_at)->label(__('Received'))->since()->sortable()->visibleFrom(ContainerSize::FiveXl),
         ])->filters([
@@ -120,11 +139,7 @@ final class CommentResource extends Resource
     public function indexHeaderActions(): array
     {
         return [
-            UrlAction::make('Pending')->label(__('Pending'))->url('?tab=pending')->visibleFor('create')->countBadgeUsing(function (): ?NavigationBadge {
-                $waiting = $this->scopedQuery()->where('status', CommentStatus::Pending)->count();
-
-                return $waiting === 0 ? null : new NavigationBadge((string) $waiting, Color::Warning);
-            }),
+            UrlAction::make('Pending')->label(__('Pending'))->url('?tab=pending')->visibleFor('create')->countBadgeUsing($this->navigationBadge(...)),
         ];
     }
 

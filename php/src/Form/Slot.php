@@ -16,15 +16,19 @@ use Halogen\Schema\Icon;
 /** What a field shows after its label or under its input. */
 final class Slot
 {
-    private Icon|CustomIcon|null $icon = null;
-
     private Color|CustomColor|null $color = null;
 
-    private function __construct(private readonly string|Markdown|null $text) {}
+    private function __construct(private readonly string|Markdown|null $text, private Icon|CustomIcon|null $icon = null) {}
 
     public static function text(string|Markdown $text): self
     {
         return new self($text);
+    }
+
+    /** An icon alone. */
+    public static function icon(Icon|CustomIcon $icon): self
+    {
+        return new self(null, $icon);
     }
 
     /** How many characters the value has, out of its `maxLength()`, as the user types. It goes under an input. */
@@ -33,7 +37,8 @@ final class Slot
         return new self(null);
     }
 
-    public function icon(Icon|CustomIcon $icon): self
+    /** Shows an icon before the text. */
+    public function prefixIcon(Icon|CustomIcon $icon): self
     {
         $this->icon = $icon;
 
@@ -50,13 +55,13 @@ final class Slot
     /** @internal */
     public function countsCharacters(): bool
     {
-        return $this->text === null;
+        return $this->text === null && $this->icon === null;
     }
 
     /** @internal */
     public function toSchema(): FieldSlot
     {
-        return $this->text === null
+        return $this->countsCharacters()
             ? new FieldSlotCharacterCount
             : new FieldSlotText(
                 color: $this->color ?? Absent::Property,

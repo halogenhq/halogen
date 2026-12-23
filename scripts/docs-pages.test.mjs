@@ -760,6 +760,19 @@ test("a page renders each language’s blocks, spans, includes and links", () =>
       "",
     ].join("\n"),
   );
+  const twoFiles = [
+    '::include[../../rust/examples/shop/src/a.rs#widgets/stats/1]{meta=\'title="a.rs" preview="Cards."\'}',
+    "::include[../../php/examples/shop/a.php#widgets/stats/1]{meta='title=\"a.php\"'}",
+    "::include[../../php/examples/shop/b.php#widgets/stats/1]{meta='title=\"b.php\"'}",
+    "",
+  ].join("\n\n");
+  assert.equal(
+    render(twoFiles, "php", file).trim(),
+    [
+      "::include[../../php/examples/shop/a.php#widgets/stats/1]{meta='title=\"a.php\"'}",
+      '::include[../../php/examples/shop/b.php#widgets/stats/1]{meta=\'title="b.php" preview="Cards."\'}',
+    ].join("\n\n"),
+  );
   assert.equal(
     render("See [routes](../reference/routes.rust.md).\n", "go", file),
     "See [routes](../reference/routes.go.md).\n",

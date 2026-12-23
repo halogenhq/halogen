@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
 
 /**
@@ -22,6 +23,8 @@ use Illuminate\Support\Collection;
 #[Hidden(['password', 'remember_token'])]
 final class User extends Authenticatable implements HasDefaultTenant, HasTenants
 {
+    use Notifiable;
+
     public function isAdmin(): bool
     {
         return $this->role === Role::Admin;
@@ -61,10 +64,20 @@ final class User extends Authenticatable implements HasDefaultTenant, HasTenants
         return $this->hasMany(Post::class);
     }
 
-    /** @return BelongsToMany<Category, $this> */
+    /**
+     * The posts that they review.
+     *
+     * @return HasMany<Post, $this>
+     */
+    public function reviewedPosts(): HasMany
+    {
+        return $this->hasMany(Post::class, 'reviewer_id');
+    }
+
+    /** @return BelongsToMany<Category, $this, Beat> */
     public function categories(): BelongsToMany
     {
-        return $this->belongsToMany(Category::class);
+        return $this->belongsToMany(Category::class)->using(Beat::class);
     }
 
     /** @return BelongsToMany<Publication, $this> */

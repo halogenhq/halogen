@@ -12,13 +12,15 @@ filament: EditRecord
 
 ## Introduction
 
-When someone opens a record for editing, Halogen checks the :rust[`update`]:go[`Update`] ability and fills the [resource's form](index.md) with its values. The same form is used on Create. You may [show different fields](../forms/conditional-fields.md) on each page.
+When someone opens a record for editing, Halogen checks the :rust[`update`]:go[`Update`]:php[`update`] ability and fills the [resource's form](index.md) with its values. The same form is used on Create. You may [show different fields](../forms/conditional-fields.md) on each page.
 
-By default, the Edit page offers **View** and **Delete** above the form. **View** stays out when the record's [tabs](record-pages.md) already lead to the View page. You may replace these actions using :rust[`edit_header_actions`]:go[`EditHeaderActions`]. For example, your team may want to cancel an order while it's still open:
+By default, the Edit page offers **View** and **Delete** above the form.:rust[ **View** stays out when the record's [tabs](record-pages.md) already lead to the View page.]:go[ **View** stays out when the record's [tabs](record-pages.md) already lead to the View page.] You may replace these actions using :rust[`edit_header_actions`]:go[`EditHeaderActions`]:php[`editHeaderActions`]. For example, your team may want to cancel an order while it's still open:
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/pages/edit-page-5]{meta='title="src/admin/resources/orders.rs" preview="Order 10265 with a Cancel order button and a menu above the Number field."'}
 
 ::include[../../go/examples/shop/docs/resources/pages/edit-page/admin/orders.go#resources/pages/edit-page-5]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/app/Policies/OrderPolicy.php#resources/pages/edit-page-5]{meta='title="app/Policies/OrderPolicy.php"'}
 
 Include **Delete** in the list if you want to keep it. Here the action checks the order's status before letting someone cancel it.
 
@@ -46,13 +48,15 @@ The button submits the section's fields and the record's version. Halogen valida
 
 ## Adjusting the form width
 
-A form is up to [48 rem wide](../forms/layout.md#limiting-the-width-of-the-form) by default. You may make a short form narrower using :rust[`max_width`]:go[`MaxWidth`]:
+A form is up to [48 rem wide](../forms/layout.md#limiting-the-width-of-the-form) by default. You may make a short form narrower using :rust[`max_width`]:go[`MaxWidth`]:php[`maxWidth`]:
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/pages/edit-page-4]{meta='title="src/admin/resources/customers.rs" preview="A form for Ethan Carter with Name, Email and Country in a limited width."'}
 
 ::include[../../go/examples/shop/docs/resources/pages/edit-page/admin/customers.go#resources/pages/edit-page-4]{meta='title="admin/customers.go"'}
 
-The form width and the [position of the buttons](creating-records.md#arranging-the-form) apply to both Create and Edit.
+::include[../../php/examples/shop/docs/resources/editing-records.php#resources/pages/edit-page-4]{meta='title="app/Admin/CustomerResource.php"'}
+
+:rust[The form width and the [position of the buttons](creating-records.md#arranging-the-form) apply]:go[The form width and the [position of the buttons](creating-records.md#arranging-the-form) apply]:php[The form width applies] to both Create and Edit.
 
 ## Choosing where to go after saving
 
@@ -98,11 +102,21 @@ An [automatic save](../forms/drafts-and-autosave.md) runs the same checks as a m
 
 Suppose Olivia and Sam both open an order. Olivia adds a delivery note and saves first. Sam's form still has the version he opened.
 
-When Sam saves, Halogen leaves Olivia's changes intact. The form combines changes to different fields. If both people changed the note, Sam may choose **Keep mine** or **Take theirs**. An automatic save can open the same dialog.
+When Sam saves, Halogen leaves Olivia's changes intact. The form combines changes to different fields. If both people changed the note, Sam may choose **Keep mine** or **Take theirs**.:rust[ An automatic save can open the same dialog.]:go[ An automatic save can open the same dialog.]
 
 ### Counting saves
 
+:::rust
 By default, Halogen uses `updated_at` when available. Otherwise, it calculates a hash from the edit fields. If the form edits related records, the version covers their values too. Two quick saves can share a timestamp, and a hash misses changes outside those fields.
+:::
+
+:::go
+By default, Halogen uses `updated_at` when available. Otherwise, it calculates a hash from the edit fields. If the form edits related records, the version covers their values too. Two quick saves can share a timestamp, and a hash misses changes outside those fields.
+:::
+
+:::php
+By default, Halogen compares `updated_at` and a hash of the fields and links that the form edits. Two quick saves can share a timestamp, and the hash misses changes outside those fields.
+:::
 
 If you need to distinguish every save, add a counter that starts at zero:
 
@@ -110,21 +124,27 @@ If you need to distinguish every save, add a counter that starts at zero:
 
 ::include[../../go/examples/shop/database/migrations/migrations.go#resources/lifecycle-hooks/stale-saves-1]{meta='title="database/migrations/migrations.go"'}
 
-Add :rust[`lock_version: i64`]:go[`LockVersion int64`] to the model and point :rust[`version`]:go[`Version`] at it:
+::include[../../php/examples/shop/docs/database/samples/2026_12_24_000000_add_lock_version_to_orders_table.php#resources/lifecycle-hooks/stale-saves-1]{meta='title="database/migrations/2026_12_24_000000_add_lock_version_to_orders_table.php"'}
+
+:rust[Add `lock_version: i64` to the model and point `version` at it:]:go[Add `LockVersion int64` to the model and point `Version` at it:]:php[Then return the column from the `version` method of your resource:]
 
 ::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/stale-saves-2]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/lifecycle-hooks/stale-saves/admin/orders.go#resources/lifecycle-hooks/stale-saves-2]{meta='title="admin/orders.go"'}
 
+::include[../../php/examples/shop/docs/app/Pages/Version/OrderResource.php#resources/lifecycle-hooks/stale-saves-2]{meta='title="app/Admin/OrderResource.php"'}
+
 Leave the counter out of the form, and don't name a field `version`, since Halogen uses that name for the check. Halogen increments it when saving. Remember to increment it in other code that changes the same record.
 
 ### Checking a version in an action
 
-If an action depends on what the user saw, use :rust[`requires_version`]:go[`RequiresVersion`]. For example, someone issuing a refund should review the order again if its total has changed:
+If an action depends on what the user saw, use :rust[`requires_version`]:go[`RequiresVersion`]:php[`requiresVersion`]. For example, someone issuing a refund should review the order again if its total has changed:
 
 ::include[../../rust/examples/shop/docs/actions/src/results.rs#actions/results/optimistic-4]{meta='title="src/admin/actions/refund_order.rs"'}
 
 ::include[../../go/examples/shop/docs/actions/results/optimistic/refund_order.go#actions/results/optimistic-4]{meta='title="admin/refund_order.go"'}
+
+::include[../../php/examples/shop/docs/app/Pages/Version/RefundOrder.php#actions/results/optimistic-4]{meta='title="app/Admin/Actions/RefundOrder.php"'}
 
 If you call the action from your own client, send the version back exactly as you received it.
 
@@ -152,15 +172,15 @@ Submit two edits with the same version. Check that Sam sees Olivia's note and th
 
 These methods control the Edit page and its saves.
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Permission | `update` | `Update` | Decide who may edit the record. |
-| Header | `edit_header_actions` | `EditHeaderActions` | Replace View and Delete. |
-| Lock | `form_locked` | `FormLockedFunc` | Explain why the form is read-only and refuse updates. |
-| Section | `footer_actions`, `SaveSectionAction` | `FooterActions`, `NewSaveSectionAction` | Save one section on Edit. |
-| Width | `max_width` | `MaxWidth` | Set the form's width. |
-| Destination | `edit_page_redirect`, `resource_edit_page_redirect` | `EditPageRedirectFunc`, `ResourceEditPageRedirect` | Choose a page for this resource or the panel. |
-| Confirmation | `saved_notification` | `SavedNotificationFunc` | Change or omit the notification. |
-| Automatic saves | `autosave` | `Autosave` | Set how long to wait after a change. |
-| Conflicts | `version`, `without_version_check` | `Version`, `WithoutVersionCheck` | Use a counter or turn off version checks. |
-| Action | `requires_version` | `RequiresVersion` | Check the version the user saw. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Permission | `update` | `Update` | `update` | Decide who may edit the record. |
+| Header | `edit_header_actions` | `EditHeaderActions` | `editHeaderActions` | Replace View and Delete. |
+| Lock | `form_locked` | `FormLockedFunc` | | Explain why the form is read-only and refuse updates. |
+| Section | `footer_actions`, `SaveSectionAction` | `FooterActions`, `NewSaveSectionAction` | | Save one section on Edit. |
+| Width | `max_width` | `MaxWidth` | `maxWidth` | Set the form's width. |
+| Destination | `edit_page_redirect`, `resource_edit_page_redirect` | `EditPageRedirectFunc`, `ResourceEditPageRedirect` | | Choose a page for this resource or the panel. |
+| Confirmation | `saved_notification` | `SavedNotificationFunc` | | Change or omit the notification. |
+| Automatic saves | `autosave` | `Autosave` | | Set how long to wait after a change. |
+| Conflicts | `version`, `without_version_check` | `Version`, `WithoutVersionCheck` | `version` | Use a counter or turn off version checks. |
+| Action | `requires_version` | `RequiresVersion` | `requiresVersion` | Check the version the user saw. |

@@ -1,0 +1,26 @@
+<?php
+
+namespace {{ namespace }};
+
+use Halogen\CustomPage;
+use Illuminate\Http\Request;
+
+class {{ class }} extends CustomPage
+{
+    public function ability(): string
+    {
+        return '{{ ability }}';
+    }
+
+    public function component(): string
+    {
+        return '{{ component }}';
+    }
+
+    public function props(Request $request): array
+    {
+        return [
+            //
+        ];
+    }
+}

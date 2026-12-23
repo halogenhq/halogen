@@ -21,10 +21,12 @@ use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Newsroom\Issue;
 use Halogen\Tests\Fixtures\Newsroom\IssueResource;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
+use Halogen\Tests\Fixtures\Newsroom\SeriesResource;
 use Halogen\Tests\Fixtures\Newsroom\StaffResource;
 use Halogen\Tests\Fixtures\Newsroom\Tag;
 use Halogen\Tests\Fixtures\Newsroom\TagResource;
 use Halogen\Tests\Fixtures\Newsroom\Venue;
+use Halogen\Tests\Fixtures\Newsroom\VenueResource;
 use Halogen\Tests\NewsroomTestCase;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -324,7 +326,7 @@ it("refuses resources that don't say whose their records are", function () {
         ->and(faults([new IssueResource], null))->toContain('the panel has no tenants')
         ->and(faults([new ArticleResource, new StaffResource]))->toContain('no resource of the panel says which tenant owns a '.Issue::class)
         ->and(faults([new ArticleResource, new IssueResource]))->toContain('[author.name]: the panel has no resource of '.Editor::class)
-        ->and(faults([new ArticleResource, new IssueResource, new StaffResource]))->toBe('');
+        ->and(faults([new ArticleResource, new IssueResource, new StaffResource, new SeriesResource, new TagResource, new VenueResource]))->toBe('');
 });
 
 it('leaves a panel without tenants as it is', function () {
@@ -407,4 +409,17 @@ it("asks another model's records of the tenant alone", function () {
     };
 
     expect([$refuses('uniqueIn', 'Ours'), $refuses('uniqueIn', 'Theirs'), $refuses('existsIn', 'Ours'), $refuses('existsIn', 'Theirs')])->toBe([true, false, false, true]);
+});
+
+it("opens a page and shows a sidebar in the URL's tenant", function () {
+    config(['inertia.testing.ensure_pages_exist' => false]);
+    [$forge, $anvil, $attic] = [publication('forge'), publication('anvil'), publication('attic')];
+    actingAs(editor($forge, $anvil));
+    $page = get('/press/anvil/press/masthead')->assertOk();
+
+    expect($page->inertiaProps('props'))->toBe(['tenant' => $anvil->name, 'url' => 'http://localhost/press/anvil/press/masthead'])
+        ->and(data_get($page->inertiaProps('panel.navigation'), '*.items.*.url'))->toBe(['/desk', '/press/anvil/issues', '/press/anvil/press'])
+        ->and($page->inertiaProps('panel.navigation.1.label'))->toBe('Print');
+    get('/press/anvil/press')->assertRedirect('/press/anvil/press/masthead');
+    get("/press/{$attic->slug}/press/masthead")->assertNotFound();
 });

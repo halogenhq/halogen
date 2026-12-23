@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Form;
 
+use Closure;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Expr;
 use Halogen\Schema\Operation;
@@ -23,6 +24,16 @@ final class Shown
     /** @var list<Operation> */
     public private(set) array $hiddenOn = [];
 
+    /**
+     * What an infolist's entries and layouts ask of the record.
+     *
+     * @var list<Closure>
+     */
+    public private(set) array $conditions = [];
+
+    /** The section that loads its entries as it scrolls into view. */
+    public private(set) ?string $lazy = null;
+
     public private(set) ?Expr $visibleWhen = null;
 
     public private(set) ?Expr $hiddenWhen = null;
@@ -30,6 +41,16 @@ final class Shown
     public function for(string $ability): void
     {
         $this->abilities[] = $ability;
+    }
+
+    public function if(Closure $condition): void
+    {
+        $this->conditions[] = $condition;
+    }
+
+    public function loadWith(string $section): void
+    {
+        $this->lazy ??= $section;
     }
 
     public function hideOn(Operation ...$operations): void
@@ -52,6 +73,10 @@ final class Shown
     {
         array_map($this->for(...), $outer->abilities);
         $this->hideOn(...$outer->hiddenOn);
+        array_map($this->if(...), $outer->conditions);
+        if ($outer->lazy !== null) {
+            $this->lazy = $outer->lazy;
+        }
         if ($outer->visibleWhen !== null) {
             $this->showWhen($outer->visibleWhen);
         }

@@ -6,6 +6,7 @@ namespace Halogen\Tests\Parity;
 
 use Halogen\Action\SaveSectionAction;
 use Halogen\Eloquent\Columns;
+use Halogen\Entries\TextEntry;
 use Halogen\Form\Callout;
 use Halogen\Form\DateTimePicker;
 use Halogen\Form\EmptyState;
@@ -71,7 +72,7 @@ final class Layouts
                         ->helperText(Markdown::make('Read [the style guide](https://theforge.test/style).')),
                 ]),
                 1 => Form::make([
-                    TextInput::make($post->slug)->required()->withoutRequiredMark()->afterLabel(Slot::text('Public')->icon(Icon::Globe)->color(Color::Info)),
+                    TextInput::make($post->slug)->required()->withoutRequiredMark()->afterLabel(Slot::text('Public')->prefixIcon(Icon::Globe)->color(Color::Info)),
                     TextInput::make($post->excerpt)->nullable()->maxLength(160)->belowContent(Slot::characterCount()),
                 ]),
                 2 => Form::make([
@@ -134,20 +135,6 @@ final class Layouts
                     Section::make('Search')->footerActions([SaveSectionAction::make()])->schema([TextInput::make($post->keywords)->nullable()]),
                 ]),
             ],
-        ];
-    }
-
-    /**
-     * Those of a file whose other case waits for an entry in a form (T78.19).
-     *
-     * @return array<string, array<int, Form>>
-     */
-    public static function partialForms(): array
-    {
-        $post = new Columns(Post::class);
-        $user = new Columns(User::class);
-
-        return [
             'form-layouts' => [
                 Form::make([
                     Section::make('Publishing')->description('When readers see the post.')->schema([Toggle::make($post->published)]),
@@ -193,6 +180,10 @@ final class Layouts
                         Step::make('Draft')->description('What the post says.')->icon(Icon::Pencil)->schema([TextInput::make($post->title)->required()]),
                         Step::make('Publish')->schema([Toggle::make($post->published)]),
                     ]),
+                ]),
+                Form::make([
+                    TextEntry::make($post->created_at)->label('Created')->dateTime(),
+                    TextInput::make($post->title),
                 ]),
             ],
         ];
