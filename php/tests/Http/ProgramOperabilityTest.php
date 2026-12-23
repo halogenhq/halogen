@@ -3,12 +3,15 @@
 declare(strict_types=1);
 
 use Halogen\Doctor\Checkup;
+use Halogen\Tests\MigratedTables;
 use Halogen\Tests\WireTestCase;
 use Illuminate\Support\Facades\Schema;
 
 use function Pest\Laravel\get;
 
 uses(WireTestCase::class);
+
+afterEach(fn () => MigratedTables::$paths = []);
 
 /** @return list<string> What the doctor finds on the panel itself. */
 function findingsOf(string $panel): array
