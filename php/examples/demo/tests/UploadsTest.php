@@ -84,3 +84,14 @@ it("shows a venue's photos and facts beside the meetups held there", function ()
         ->and($page->inertiaProps('relationManagers.0.name'))->toBe('meetups')
         ->and($page->inertiaProps())->toHaveKey('relationManager:meetups');
 });
+
+it("keeps a writer's abandoned drafts under 64 MB", function () {
+    Storage::fake('local');
+    actingAs(member(Role::Editor));
+    $send = fn () => post('/admin/forge/uploads?resource=posts&field=cover', ['file' => new UploadedFile(database_path('seeders/media/covers/hanoi-meetup.jpg'), 'cover.jpg', test: true)], ['Accept' => 'application/json']);
+    $send()->assertOk();
+    $disk = Storage::disk('local');
+    $disk->put($disk->allFiles('halogen-tmp')[0].'-draft', str_repeat('.', 64 * 1024 * 1024 - 1));
+
+    $send()->assertUnprocessable()->assertJsonValidationErrors('file');
+});

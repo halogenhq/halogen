@@ -6,9 +6,11 @@ namespace Halogen\Http\Controllers;
 
 use Halogen\Accounts\AccountForm;
 use Halogen\Accounts\LoginFlow;
+use Halogen\Accounts\SocialLogin;
 use Halogen\Http\Catalog;
 use Halogen\Http\LoginThrottle;
 use Halogen\Http\PanelGuard;
+use Halogen\Icons\IconDrawings;
 use Halogen\PanelDefinition;
 use Halogen\Schema\PageComponent;
 use Illuminate\Auth\Events\Lockout;
@@ -23,13 +25,18 @@ final readonly class LoginController
 {
     public function __construct(private PanelDefinition $panel, private AccountForm $form) {}
 
-    public function show(): Response
+    public function show(SocialLogin $social): Response
     {
         $accounts = $this->panel->accounts;
+        $buttons = $social->buttons();
+        $form = $this->form->schema($this->form->page($accounts->login));
+        $icons = IconDrawings::in($form, $buttons);
 
         return Inertia::render(PageComponent::AuthLogin->value, [
-            'form' => $this->form->schema($this->form->page($accounts->login)),
+            'form' => $form,
             'url' => $this->panel->url('login'),
+            ...($icons === null ? [] : ['iconNodes' => $icons]),
+            ...($buttons === [] ? [] : ['socialProviders' => $buttons]),
             ...($accounts->registration === null ? [] : ['registrationUrl' => $this->panel->url('register')]),
             ...($accounts->hasPasskeyLogin ? ['passkeyLoginUrl' => $this->panel->url('login/passkey')] : []),
             ...($accounts->resetsPasswords() ? ['requestPasswordResetUrl' => $this->panel->url('forgot-password')] : []),
@@ -41,15 +48,15 @@ final readonly class LoginController
         $catalog = Catalog::current();
         $page = $this->form->page($this->panel->accounts->login);
         $data = $this->form->data($page, $request->request->all());
-        $wait = $throttle->attempt($request, $data->email);
+        $wait = $throttle->attempt($request, $data->login);
         if ($wait !== null) {
             event(new Lockout($request));
-            throw ValidationException::withMessages(['email' => $catalog->choice('auth.throttled', $wait)]);
+            throw ValidationException::withMessages([$this->panel->accounts->loginField => $catalog->choice('auth.throttled', $wait)]);
         }
         $page->authenticate($request, $data);
-        $user = $guard->check($data->email, $data->password, $data->remember)
-            ?? throw ValidationException::withMessages(['email' => $catalog->message('auth.login.failed')]);
-        $throttle->forgive($request, $data->email);
+        $user = $guard->check($data->login, $data->password, $data->remember)
+            ?? throw ValidationException::withMessages([$this->panel->accounts->loginField => $catalog->message('auth.login.failed')]);
+        $throttle->forgive($request, $data->login);
 
         return $flow->afterPassword($request, $user, $data->remember);
     }

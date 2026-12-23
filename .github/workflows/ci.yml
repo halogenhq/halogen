@@ -277,15 +277,17 @@ jobs:
     if: needs.changes.outputs.composer == 'true'
     permissions:
       contents: read
+      packages: read
     uses: ./.github/workflows/php.yml
     with:
       round: lint
 
   php-test:
-    needs: [changes, frontend]
+    needs: [changes, frontend, images]
     if: ${{ !cancelled() && needs.changes.outputs.php == 'true' }}
     permissions:
       contents: read
+      packages: read
     uses: ./.github/workflows/php.yml
     with:
       round: test

@@ -4,13 +4,19 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\I18n\Timezone;
+use Halogen\Schema\Absent;
+use Halogen\Schema\CalendarView;
 use Halogen\Schema\FilterValue;
+use Halogen\Schema\ListLayout;
 use Halogen\Schema\Map;
+use Halogen\Schema\SearchMode;
 use Halogen\Schema\SortLevel;
 use Halogen\Schema\TableQuery;
+use Halogen\Table\FieldsFilter;
 use Halogen\Table\Filter;
-use Halogen\Table\Pagination;
 use Halogen\Table\Tab;
+use Halogen\Table\ValueFilter;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Cursor;
@@ -28,9 +34,20 @@ final readonly class ListQuery
 
     private const int MAX_SORTS = 5;
 
+    // As deep as five levels of a query builder's rules nest.
+    private const int MAX_DEPTH = 16;
+
+    private const int MAX_FIELDS = 1000;
+
     /**
      * @param  array<string, string|list<string>>  $filters
      * @param  list<SortLevel>  $sort
+     * @param  array<string, string>  $searchColumns
+     * @param  array<string, array<mixed>>  $fields  The filters by an object of values.
+     * @param  ListLayout|null  $layout  What the list shows in place of its rows.
+     * @param  bool  $isByRelevance  Whether the most relevant records to the search come first.
+     * @param  int|null  $total  How many records another page of the list counted.
+     * @param  array<int>  $limits  How many records each column of the board shows, by its value.
      */
     private function __construct(
         public ?int $page,
@@ -42,6 +59,15 @@ final readonly class ListQuery
         public ?Cursor $cursor,
         private ?string $sealed,
         private string $order,
+        public ?SortLevel $group = null,
+        public array $searchColumns = [],
+        public array $fields = [],
+        public ?ListLayout $layout = null,
+        public ?CalendarView $calendar = null,
+        public ?string $date = null,
+        public array $limits = [],
+        public ?int $total = null,
+        public bool $isByRelevance = false,
     ) {}
 
     /**
@@ -54,29 +80,48 @@ final readonly class ListQuery
         $asked += $opens;
         $perPage = self::whole($asked['per_page'] ?? null);
 
-        $isByCursor = $table->declared->pagination === Pagination::Cursor;
+        $isByCursor = $table->declared->pagination->isByCursor();
+        // The layouts are the page's own list's.
+        $layout = $namespace === null ? self::layout($table, $asked['layout'] ?? null) : null;
+        $search = $table->searched === [] ? null : self::text(mb_substr(self::text($asked['search'] ?? null) ?? '', 0, self::MAX_SEARCH));
+        $group = match (true) {
+            $layout !== null => null,
+            array_key_exists('group', $asked) => self::group($table, self::text($asked['group'])),
+            default => $table->defaultGroup(),
+        };
         $sort = self::sort($table, self::text($asked['sort'] ?? null) ?? '');
-        $order = $request->path()."?{$namespace}?".implode(',', array_map(fn (SortLevel $level): string => ($level->descending ? '-' : '').$level->name, $sort));
+        $isByRelevance = $table->searchMode === SearchMode::FullText && $search !== null && $group === null && $sort === [];
+        $sort = $sort === [] && ! $isByRelevance ? $table->defaultSort() : $sort;
+        $order = $request->path()."?{$namespace}?".implode(',', array_map(fn (?SortLevel $level): string => $level === null ? '' : ($level->descending ? '-' : '').$level->name, [$group, ...$sort]));
         $sealed = $isByCursor ? self::text($asked['cursor'] ?? null) : null;
         $cursor = $sealed === null ? null : self::open($sealed, $order);
 
         return new self(
-            page: $isByCursor ? null : self::whole($asked['page'] ?? null),
-            perPage: $perPage === null || in_array($perPage, $table->declared->pageSizes, true) ? $perPage : $table->declared->defaultPageSize(),
-            search: $table->searched === [] ? null : self::text(mb_substr(self::text($asked['search'] ?? null) ?? '', 0, self::MAX_SEARCH)),
+            page: $isByCursor || $layout !== null ? null : self::whole($asked['page'] ?? null),
+            perPage: $perPage === null || in_array($perPage, $table->declared->pageSizes(), true) ? $perPage : $table->declared->defaultPageSize(),
+            search: $search,
             filters: self::filters($table, $asked),
             sort: $sort,
             tab: $table->tab(self::text($asked['tab'] ?? null)),
             cursor: $cursor,
             sealed: $cursor === null ? null : $sealed,
             order: $order,
+            group: $group,
+            searchColumns: self::searchColumns($table, $asked['search_columns'] ?? null),
+            fields: self::fields($table, $asked['filter'] ?? null),
+            layout: $layout,
+            calendar: $layout === ListLayout::Calendar ? CalendarView::tryFrom(self::text($asked['calendar'] ?? null) ?? '') ?? $table->calendar?->view() : null,
+            date: $layout === ListLayout::Calendar ? self::day($asked['date'] ?? null) : null,
+            limits: $layout === ListLayout::Board ? self::limits($asked['limits'] ?? null) : [],
+            total: self::whole($asked['total'] ?? null),
+            isByRelevance: $isByRelevance,
         );
     }
 
-    /** The first page alone, of so many records. */
-    public function first(?int $records): self
+    /** The first page alone. */
+    public function first(): self
     {
-        return new self(null, $records ?? $this->perPage, $this->search, $this->filters, $this->sort, $this->tab, null, null, $this->order);
+        return new self(null, $this->perPage, $this->search, $this->filters, $this->sort, $this->tab, null, null, $this->order, $this->group, $this->searchColumns, $this->fields, $this->layout, $this->calendar, $this->date, $this->limits, isByRelevance: $this->isByRelevance);
     }
 
     /**
@@ -89,13 +134,14 @@ final readonly class ListQuery
         $search = self::text($asked['search'] ?? null);
         $tab = self::text($asked['tab'] ?? null);
         $filters = $asked['filter'] ?? [];
+        $searches = $asked['search_columns'] ?? [];
 
         return self::isParsed($request->server->getString('QUERY_STRING'))
             && ($search === null || $table->searched !== [] && mb_strlen($search) <= self::MAX_SEARCH)
             && ($tab === null || array_any($table->tabs, fn (Tab $one): bool => $one->name === $tab))
-            // A list has no other layout, and no column that searches on its own.
-            && ! self::holdsText($asked['layout'] ?? null)
-            && ! self::holdsText($asked['search_columns'] ?? null)
+            && (! self::holdsText($asked['layout'] ?? null) || self::layout($table, $asked['layout']) !== null)
+            && is_array($searches)
+            && array_all($searches, fn (mixed $value, int|string $name): bool => ! self::holdsText($value) || is_string($value) && mb_strlen($value) <= self::MAX_SEARCH && $table->searchedAlone((string) $name) !== [])
             && is_array($filters)
             && array_all($filters, fn (mixed $value, int|string $name): bool => ! self::holdsText($value) || self::readsFilter($table, (string) $name, $value));
     }
@@ -117,7 +163,12 @@ final readonly class ListQuery
     private static function readsFilter(ListTable $table, string $name, mixed $value): bool
     {
         $filter = array_find($table->filters, fn (Filter $filter): bool => $filter->name === $name);
-        $read = $filter === null ? null : self::filter($filter, $value);
+        if ($filter instanceof FieldsFilter) {
+            $read = is_array($value) && self::isBounded($value) ? $filter->read(self::cleaned($value)) : null;
+
+            return $read !== null && count(Arr::flatten($read)) === count(Arr::flatten(self::cleaned((array) $value)));
+        }
+        $read = $filter instanceof ValueFilter ? self::filter($filter, $value) : null;
         $values = array_unique(array_filter(array_map(self::text(...), Arr::flatten([$value])), is_string(...)));
 
         return $read !== null && count((array) $read) === count($values);
@@ -147,15 +198,42 @@ final readonly class ListQuery
     {
         return new TableQuery(
             cursor: $this->sealed,
-            filters: new Map(array_map(fn (string|array $value): FilterValue => new FilterValue($value), $this->filters)),
-            group: null,
+            filters: new Map([...array_map(fn (string|array $value): FilterValue => new FilterValue($value), $this->filters), ...array_map(self::value(...), $this->fields)]),
+            group: $this->group,
             page: $this->page,
             perPage: $this->perPage,
             search: $this->search,
-            searchColumns: new Map,
+            searchColumns: new Map($this->searchColumns),
             sort: $this->sort,
             tab: $this->tab?->name,
+            calendar: $this->calendar ?? Absent::Property,
+            date: $this->date ?? Absent::Property,
+            layout: $this->layout ?? Absent::Property,
+            limits: $this->limits === [] ? Absent::Property : new Map($this->limits),
         );
+    }
+
+    private static function layout(ListTable $table, mixed $asked): ?ListLayout
+    {
+        return match ($layout = ListLayout::tryFrom(self::text($asked) ?? '')) {
+            ListLayout::Board => $table->board === null ? null : $layout,
+            ListLayout::Calendar => $table->calendar === null ? null : $layout,
+            default => null,
+        };
+    }
+
+    /** The date, or today in the user's time zone for text that is none. */
+    private static function day(mixed $asked): string
+    {
+        $isDay = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', self::text($asked) ?? '', $found) === 1 && (int) $found[1] > 0 && checkdate((int) $found[2], (int) $found[3], (int) $found[1]);
+
+        return $isDay ? $found[0] : now(Timezone::current())->format('Y-m-d');
+    }
+
+    /** @return array<int> */
+    private static function limits(mixed $asked): array
+    {
+        return array_filter(array_map(self::whole(...), is_array($asked) ? $asked : []), is_int(...));
     }
 
     /** Without the bytes that a database refuses. */
@@ -188,6 +266,9 @@ final readonly class ListQuery
         $values = is_array($asked['filter'] ?? null) ? $asked['filter'] : [];
         $filters = [];
         foreach ($table->filters as $filter) {
+            if (! $filter instanceof ValueFilter) {
+                continue;
+            }
             $value = $isAsked ? self::filter($filter, $values[$filter->name] ?? null) : $filter->initial();
             if ($value !== null) {
                 $filters[$filter->name] = $value;
@@ -197,14 +278,123 @@ final readonly class ListQuery
         return $filters;
     }
 
+    /**
+     * What a query string sets of the list's state that a view keeps, without its page: no part that the table lacks, and none
+     * that it leaves to the table's defaults.
+     */
+    public static function kept(ListTable $table, string $query): string
+    {
+        // PHP warns of the pairs past its limit.
+        parse_str(implode('&', array_slice(explode('&', $query), 0, (int) ini_get('max_input_vars'))), $asked);
+        $read = self::read(Request::create('/', parameters: $asked), $table);
+        $levels = fn (SortLevel ...$levels): string => implode(',', array_map(fn (SortLevel $level): string => ($level->descending ? '-' : '').$level->name, $levels));
+        $sorts = array_filter(explode(',', self::text($asked['sort'] ?? null) ?? ''), fn (string $level): bool => $table->sortOf(ltrim(trim($level), '-')) !== []);
+        $group = self::text($asked['group'] ?? null);
+        $filters = self::pairs('filter', [...$read->filters, ...$read->fields]);
+        $pairs = [
+            ...($read->search === null ? [] : [['search', $read->search]]),
+            ...self::pairs('search_columns', $read->searchColumns),
+            ...($sorts === [] ? [] : [['sort', $levels(...$read->sort)]]),
+            ...(array_key_exists('group', $asked) && ($group === null || $read->group !== null) ? [['group', $read->group === null ? '' : $levels($read->group)]] : []),
+            ...($read->layout === null ? [] : [['layout', $read->layout->value]]),
+            ...($read->calendar === null || $read->calendar === $table->calendar?->view() ? [] : [['calendar', $read->calendar->value]]),
+            ...($read->perPage === null ? [] : [['per_page', (string) $read->perPage]]),
+            ...($read->tab === null || $read->tab->name !== self::text($asked['tab'] ?? null) ? [] : [['tab', $read->tab->name]]),
+            ...(array_key_exists('filter', $asked) ? ($filters === [] ? [['filter[]', '']] : $filters) : []),
+        ];
+
+        return implode('&', array_map(fn (array $pair): string => urlencode($pair[0]).'='.urlencode($pair[1]), $pairs));
+    }
+
+    /**
+     * @param  array<mixed>  $values
+     * @return list<array{string, string}>
+     */
+    private static function pairs(string $prefix, array $values): array
+    {
+        $isList = array_is_list($values) && ! array_any($values, fn (mixed $one): bool => is_array($one));
+        $pairs = [];
+        foreach ($values as $key => $value) {
+            $name = $isList ? "{$prefix}[]" : "{$prefix}[{$key}]";
+            array_push($pairs, ...is_array($value) ? self::pairs($name, $value) : (is_string($value) ? [[$name, $value]] : []));
+        }
+
+        return $pairs;
+    }
+
     /** @return string|list<string>|null */
-    private static function filter(Filter $filter, mixed $value): string|array|null
+    private static function filter(ValueFilter $filter, mixed $value): string|array|null
     {
         $asked = is_array($value) && array_is_list($value)
             ? array_values(array_filter(array_map(self::text(...), $value), is_string(...)))
             : self::text($value);
 
         return $asked === null || $asked === [] ? null : $filter->read($asked);
+    }
+
+    /** @return array<string, array<mixed>> */
+    private static function fields(ListTable $table, mixed $asked): array
+    {
+        $fields = [];
+        foreach ($table->filters as $filter) {
+            $value = is_array($asked) ? $asked[$filter->name] ?? null : null;
+            $read = $filter instanceof FieldsFilter && is_array($value) && self::isBounded($value) ? $filter->read(self::cleaned($value)) : null;
+            if ($read !== null) {
+                $fields[$filter->name] = $read;
+            }
+        }
+
+        return $fields;
+    }
+
+    /** @param array<mixed> $value */
+    private static function isBounded(array $value, int $depth = 1): bool
+    {
+        return $depth <= self::MAX_DEPTH && count($value, COUNT_RECURSIVE) <= self::MAX_FIELDS && array_all($value, fn (mixed $one): bool => ! is_array($one) || self::isBounded($one, $depth + 1));
+    }
+
+    /**
+     * Without the texts that are empty.
+     *
+     * @param  array<mixed>  $value
+     * @return array<mixed>
+     */
+    private static function cleaned(array $value): array
+    {
+        $isList = array_is_list($value) && ! array_any($value, fn (mixed $one): bool => is_array($one));
+        $value = array_filter(array_map(fn (mixed $one): string|array|null => is_array($one) ? self::cleaned($one) : self::text($one), $value), fn (string|array|null $one): bool => $one !== null && $one !== []);
+
+        return $isList ? array_values($value) : $value;
+    }
+
+    private static function value(mixed $value): FilterValue
+    {
+        return new FilterValue(match (true) {
+            ! is_array($value) => is_string($value) ? $value : '',
+            array_is_list($value) && ! array_any($value, fn (mixed $one): bool => is_array($one)) => array_values(array_filter($value, is_string(...))),
+            default => new Map(array_map(self::value(...), $value)),
+        });
+    }
+
+    /** @return array<string, string> */
+    private static function searchColumns(ListTable $table, mixed $asked): array
+    {
+        $searches = [];
+        foreach (is_array($asked) ? $asked : [] as $name => $value) {
+            $search = self::text(mb_substr(self::text($value) ?? '', 0, self::MAX_SEARCH));
+            if ($search !== null && $table->searchedAlone((string) $name) !== []) {
+                $searches[(string) $name] = $search;
+            }
+        }
+
+        return $searches;
+    }
+
+    private static function group(ListTable $table, ?string $asked): ?SortLevel
+    {
+        $name = ltrim((string) $asked, '-');
+
+        return $table->group($name) === null ? null : new SortLevel(str_starts_with((string) $asked, '-'), $name);
     }
 
     /** @return list<SortLevel> */
@@ -218,9 +408,8 @@ final readonly class ListQuery
                 $levels[$name] ??= new SortLevel(str_starts_with($level, '-'), $name);
             }
         }
-        $levels = array_slice(array_values($levels), 0, self::MAX_SORTS);
 
-        return $levels === [] ? $table->defaultSort() : $levels;
+        return array_slice(array_values($levels), 0, self::MAX_SORTS);
     }
 
     public static function whole(mixed $value): ?int

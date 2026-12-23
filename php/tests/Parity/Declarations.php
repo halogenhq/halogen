@@ -29,6 +29,8 @@ use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
+use Halogen\Entries\Infolist;
+use Halogen\Entries\TextEntry;
 use Halogen\Form\Actions;
 use Halogen\Form\Checkbox;
 use Halogen\Form\CheckboxList;
@@ -62,35 +64,68 @@ use Halogen\Resource;
 use Halogen\Schema\ActionSize;
 use Halogen\Schema\Autocapitalize;
 use Halogen\Schema\Autocomplete;
+use Halogen\Schema\CalendarView;
 use Halogen\Schema\Color;
 use Halogen\Schema\ColorFormat;
 use Halogen\Schema\ContainerSize;
 use Halogen\Schema\CustomColor;
+use Halogen\Schema\DateStyle;
 use Halogen\Schema\Derive;
 use Halogen\Schema\DropdownPlacement;
 use Halogen\Schema\FiltersLayout;
+use Halogen\Schema\FontFamily;
+use Halogen\Schema\FontWeight;
 use Halogen\Schema\GridDirection;
 use Halogen\Schema\Icon;
 use Halogen\Schema\IconPosition;
+use Halogen\Schema\IconSize;
 use Halogen\Schema\Language;
 use Halogen\Schema\NavigationBadge;
 use Halogen\Schema\Operation;
 use Halogen\Schema\PanelLayout;
 use Halogen\Schema\PhoneFormat;
 use Halogen\Schema\RecordActionsPosition;
+use Halogen\Schema\RecordClick;
 use Halogen\Schema\SelectPosition;
 use Halogen\Schema\SplitKey;
+use Halogen\Schema\TableDensity;
+use Halogen\Schema\TextSize;
 use Halogen\Schema\Width;
+use Halogen\Table\Average;
+use Halogen\Table\Board;
+use Halogen\Table\Calendar;
+use Halogen\Table\CheckboxColumn;
+use Halogen\Table\ColorColumn;
+use Halogen\Table\Column;
 use Halogen\Table\Column as TableColumn;
+use Halogen\Table\ColumnGroup;
+use Halogen\Table\Count;
+use Halogen\Table\CustomSummary;
 use Halogen\Table\DateFilter;
 use Halogen\Table\Filter;
+use Halogen\Table\FiltersGrid;
+use Halogen\Table\FiltersSection;
+use Halogen\Table\FormFilter;
+use Halogen\Table\Group;
 use Halogen\Table\IconColumn;
 use Halogen\Table\ImageColumn;
+use Halogen\Table\Panel;
+use Halogen\Table\QueryBuilder;
 use Halogen\Table\QueryFilter;
+use Halogen\Table\Range;
+use Halogen\Table\SelectColumn;
+use Halogen\Table\SelectConstraint;
 use Halogen\Table\SelectFilter;
+use Halogen\Table\Split;
+use Halogen\Table\Stack;
+use Halogen\Table\Sum;
+use Halogen\Table\Tab;
 use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
+use Halogen\Table\TextConstraint;
+use Halogen\Table\TextInputColumn;
+use Halogen\Table\ToggleColumn;
 use Halogen\Tests\Parity\Actions\Archive;
 use Halogen\Tests\Parity\Actions\ArchiveSelected;
 use Halogen\Tests\Parity\Actions\CheckLinks;
@@ -109,6 +144,7 @@ use Halogen\Tests\Parity\Trash\PostResource;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 
 use function Halogen\Form\field;
 
@@ -609,6 +645,138 @@ final class Declarations
                     IconColumn::boolean($post->featured)->trueIcon(Icon::Star)->trueColor(new CustomColor('teal')),
                 ]),
             ],
+            'column-presentation' => [
+                self::columns(fn (Columns $post): array => [
+                    TextColumn::make($post->title)->size(TextSize::Lg)->weight(FontWeight::Bold)->cardTitle(),
+                    TextColumn::make($post->slug)->fontFamily(FontFamily::Mono)->cardMeta(),
+                    TextColumn::make($post->content)->markdown()->lineClamp(2)->cardMeta(),
+                    TextColumn::make($post->excerpt)->words(3),
+                    TextColumn::make($post->created_at)->since()->dateTooltip(),
+                    TextColumn::make($post->published_at)->dateTime()->dateStyle(DateStyle::Long)->timezone('America/New_York'),
+                    TextColumn::make($post->tags)->bulleted()->limitList(1)->expandableLimitedList(),
+                    TextColumn::make($post->keywords)->separator()->badge()->cardBadge(),
+                    TextColumn::make($post->fee_cents)->label('Fee')->money('USD')->divideBy(100),
+                    TextColumn::make($post->views)->numeric()->compact()->locale('en-US'),
+                ]),
+                self::columns(fn (Columns $post): array => [
+                    TextColumn::make($post->title)->descriptionUsing(fn (Post $post): ?string => $post->excerpt),
+                    TextColumn::make($post->status)->badge()->colorUsing(fn (): Color => Color::Warning)->iconUsing(fn (): Icon => Icon::Clock),
+                    IconColumn::boolean($post->featured)->tooltipUsing(fn (): string => 'On the front page'),
+                ]),
+                self::columns(fn (Columns $post): array => [
+                    TextColumn::make($post->title),
+                    IconColumn::make($post->channels)->icons(['email' => Icon::Mail, 'web' => Icon::Globe])->size(IconSize::Lg)->wrap(),
+                    ImageColumn::make($post->gallery)->decorative()->stacked()->limit(2)->imageWidth(32)->square()->ring(3)->overlap(12)->wrap(),
+                    ColorColumn::make($post->accent_color)->copyable(),
+                ]),
+            ],
+            'table-options' => [
+                self::list(fn (Columns $post): Table => Table::make([
+                    TextColumn::make($post->title),
+                    ColumnGroup::make('Publishing', [IconColumn::boolean($post->published), TextColumn::make($post->status)->action(Archive::class)])->wrapHeader(),
+                ])->recordActions([Archive::class])->toolbarActions([])->heading('Moderation queue')->description('What waits for an editor.')
+                    ->striped()->columnBorders()->recordColorUsing(fn (Post $post): ?Color => $post->featured ? Color::Warning : null)),
+                self::titled(fn (Table $table, Columns $post): Table => $table
+                    ->expand(Infolist::make([TextEntry::make($post->excerpt)]))->recordClick(RecordClick::Expand)->expandSingle()),
+            ],
+            'table-layout' => [
+                self::toggled(fn (Table $table): Table => $table->selectable()->density(TableDensity::Comfortable)->withoutQueryPersistence()),
+                self::toggled(fn (Table $table): Table => $table),
+                self::rows(),
+            ],
+            'table-cards' => [self::cards(), self::cards()],
+            'table-pagination' => [
+                self::titled(fn (Table $table): Table => $table->extremePaginationLinks()),
+                self::titled(fn (Table $table): Table => $table->paginated([10, 25])->allPaginationPageOption()),
+                self::toolbar(PublishSelected::class),
+            ],
+            'table-counts' => [
+                self::titled(fn (Table $table): Table => $table->countLimit(100)),
+                self::columns(fn (Columns $post): array => [TextColumn::make($post->title)->searchable()]),
+            ],
+            'lazy-column-state' => [
+                self::columns(fn (Columns $post): array => [TextColumn::make($post->title)->cardTitle(), TextColumn::computed('reach', fn (Post $post): string => 'Trending')->lazy()->cardMeta()]),
+            ],
+            'table-query' => [
+                self::grouped(fn (Group $group): Group => $group->collapsible()),
+                self::grouped(fn (Group $group): Group => $group->collapsible()),
+                self::grouped(fn (Group $group): Group => $group->collapsed()),
+                self::titled(fn (Table $table): Table => $table->tabs([Tab::make('all'), Tab::make('drafts')->badgeCount()->badgeColor(Color::Warning)])->defaultTab('drafts')),
+                self::list(fn (Columns $post): Table => Table::make([TextColumn::make($post->title)->searchable(), TextColumn::make($post->status)->searchableIndividually()])
+                    ->recordActions([])->toolbarActions([])->searchDebounce(250)),
+            ],
+            'editable-columns' => [self::list(fn (Columns $post): Table => Table::make([
+                TextColumn::make($post->title)->cardTitle(),
+                ToggleColumn::make($post->featured)->onIcon(Icon::Star)->onColor(Color::Success)->cardMeta(),
+                CheckboxColumn::make($post->published)->withoutOptimistic()->cardMeta(),
+                SelectColumn::make($post->status)->options(['draft' => 'Draft', 'published' => 'Published', 'archived' => 'Archived'])->disabledOptions('archived')->placeholder('No status'),
+                SelectColumn::make($post->author_id)->label('Author')->options(['3' => 'Ada', '4' => 'Linus'])->searchableOptions(),
+                TextInputColumn::make($post->reading_time)->nullable()->placeholder('0')->suffix('min'),
+                TextInputColumn::make($post->fee)->nullable()->step(0.01)->prefix('$')->suffixIcon(Icon::Tag)->suffixIconColor(Color::Gray),
+            ])->recordActions([])->toolbarActions([]))],
+            'select-column-relationship' => [self::list(fn (Columns $post): Table => Table::make([
+                TextColumn::make($post->title),
+                SelectColumn::relationship($post->author->name)->label('Author'),
+            ])->recordActions([])->toolbarActions([]))],
+            'board' => [
+                self::titled(fn (Table $table, Columns $post): Table => $table->board(Board::make($post->stage)->columns(['draft' => 'Draft', 'ready' => 'Ready'])
+                    ->colors(['draft' => Color::Gray, 'ready' => Color::Success])->icons(['draft' => Icon::PencilLine, 'ready' => Icon::CircleCheck]))),
+                self::titled(fn (Table $table, Columns $post): Table => $table->board(Board::relationship($post->author->name))),
+            ],
+            'calendar' => [
+                self::titled(fn (Table $table, Columns $post): Table => $table->calendar(Calendar::make($post->published_at)->title($post->title))),
+                self::titled(fn (Table $table, Columns $post): Table => $table->calendar(Calendar::make($post->embargo_on)->defaultView(CalendarView::Agenda)->withoutMoves())),
+            ],
+            'reordering' => array_fill(0, 2, self::titled(fn (Table $table, Columns $post): Table => $table->defaultSort($post->position)->withoutPagination()->reorderable($post->position))),
+            'summaries' => [
+                self::footed(fn (Columns $post): array => [
+                    TextColumn::make($post->title)->cardTitle(),
+                    TextColumn::make($post->fee)->money('USD')->summarize(Sum::make()->label('Total fees'), Average::make())->cardMeta(),
+                    TextColumn::make($post->reading_time)->numeric(0)->suffix(' min')->summarize(Range::make())->cardMeta(),
+                ]),
+                self::footed(fn (Columns $post): array => [TextColumn::make($post->title)->cardTitle(), TextColumn::make($post->fee)->money('USD')->summarize(Sum::make())->cardMeta()], true),
+                self::footed(fn (Columns $post): array => [
+                    TextColumn::make($post->title)->summarize(CustomSummary::make('first_title', DB::raw('min(title)'))->plain())->cardTitle(),
+                    TextColumn::make($post->fee)->money('USD')->summarize(CustomSummary::make('unpaid', DB::raw('sum(case when published then 0 else fee end)')))->cardMeta(),
+                ]),
+            ],
+            'icon-counts' => [
+                self::footed(fn (Columns $post): array => [
+                    TextColumn::make($post->title)->cardTitle(),
+                    IconColumn::boolean($post->published)->labels([true => 'Live', false => 'Not live'])->summarize(Count::make()->icons())->cardMeta(),
+                ]),
+                self::footed(fn (Columns $post): array => [
+                    TextColumn::make($post->title)->cardTitle(),
+                    IconColumn::make($post->status)->icons(['draft' => Icon::Pencil, 'published' => Icon::Check])->labels(['draft' => 'Draft', 'published' => 'Published'])
+                        ->iconOnly()->summarize(Count::make()->icons()->label('Posts'))->cardMeta(),
+                ], true),
+            ],
+            'saved-views' => [self::footed(fn (Columns $post): array => [TextColumn::make($post->title), TextColumn::make($post->status)->sortable()])],
+            'filter-forms' => [
+                self::titled(fn (Table $table, Columns $post): Table => $table->filters([
+                    SelectFilter::make($post->status)->options(['draft' => 'Draft', 'published' => 'Published'])->alwaysVisible(),
+                    TernaryFilter::make($post->featured),
+                    QueryBuilder::make()->label('Segment')->alwaysVisible()->constraints([
+                        TextConstraint::make($post->title),
+                        SelectConstraint::make($post->status)->options(['draft' => 'Draft', 'published' => 'Published']),
+                    ]),
+                ])->filtersLayout(FiltersLayout::BeforeContentCollapsible)->deferFilters()
+                    ->filtersFormSchema([FiltersSection::make('Rules', ['builder'])->description('Posts that match every rule.')->collapsible()])),
+                self::titled(fn (Table $table, Columns $post): Table => $table->filters([
+                    TernaryFilter::make($post->featured),
+                    FormFilter::make('reading_time', ReadingTime::class, fn (Columns $input): array => [
+                        TextInput::make($input->min)->label('From')->integer()->nullable(),
+                        TextInput::make($input->max)->label('To')->integer()->nullable(),
+                    ])->queryUsing(fn (): null => null),
+                ])->filtersLayout(FiltersLayout::BelowContent)->filtersFormSchema([FiltersGrid::make(['reading_time'])])),
+                self::titled(fn (Table $table, Columns $post): Table => $table->filters([
+                    SelectFilter::make($post->status)->options(['draft' => 'Draft', 'published' => 'Published'])->alwaysVisible(),
+                    TernaryFilter::make($post->featured)->promoted(),
+                ])->filtersLayout(FiltersLayout::Modal)->filtersFormWidth(Width::Xl)->filtersFormMaxHeight('24rem')),
+            ],
+            'table-lazy-loaded' => [
+                self::titled(fn (Table $table): Table => $table->lazyLoaded()),
+            ],
             'cell-links' => [
                 self::columns(fn (Columns $post): array => [
                     TextColumn::make($post->title),
@@ -819,6 +987,55 @@ final class Declarations
     private static function stages(Columns $post): SelectFilter
     {
         return SelectFilter::make($post->status)->options(['draft' => 'Draft', 'published' => 'Published'])->multiple();
+    }
+
+    /**
+     * @param  Closure(Table, Columns<Post>): Table  $laidOut
+     * @return resource<Post>
+     */
+    private static function titled(Closure $laidOut): Resource
+    {
+        return self::list(fn (Columns $post): Table => $laidOut(Table::make([TextColumn::make($post->title)])->recordActions([])->toolbarActions([]), $post));
+    }
+
+    /**
+     * @param  Closure(Columns<Post>): list<Column>  $columns
+     * @return resource<Post>
+     */
+    private static function footed(Closure $columns, bool $isGrouped = false): Resource
+    {
+        return self::list(fn (Columns $post): Table => Table::make($columns($post))->recordActions([])->toolbarActions([])->groups($isGrouped ? [Group::make($post->status)] : []));
+    }
+
+    /**
+     * @param  Closure(Table): Table  $laidOut
+     * @return resource<Post>
+     */
+    private static function toggled(Closure $laidOut): Resource
+    {
+        return self::list(fn (Columns $post): Table => $laidOut(Table::make([TextColumn::make($post->title), TextColumn::make($post->status)->toggleable()])->recordActions([])->toolbarActions([])));
+    }
+
+    /**
+     * @param  Closure(Group): Group  $grouped
+     * @return resource<Post>
+     */
+    private static function grouped(Closure $grouped): Resource
+    {
+        return self::list(fn (Columns $post): Table => Table::make([TextColumn::make($post->title)->sortable(), TextColumn::make($post->status)->sortable()])
+            ->recordActions([])->toolbarActions([])->groups([$grouped(Group::make($post->status))]));
+    }
+
+    /** @return resource<Post> */
+    private static function cards(): Resource
+    {
+        return self::list(fn (Columns $post): Table => Table::make([
+            Split::make([
+                Stack::make([TextColumn::make($post->title)->sortable()->cardTitle(), TextColumn::make($post->status)->cardMeta()]),
+                TextColumn::make($post->reading_time)->suffix(' min')->grow()->cardMeta(),
+            ])->from(ContainerSize::Sm),
+            Panel::make([TextColumn::make($post->excerpt)])->collapsed(),
+        ])->contentGrid(['default' => 1, 'md' => 2])->recordActions([])->toolbarActions([]));
     }
 
     /** @return resource<Post> */

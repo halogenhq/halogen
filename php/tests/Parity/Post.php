@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
  * @property string $title
  * @property string $slug
  * @property string $status
+ * @property string $stage
  * @property string|null $excerpt
  * @property string|null $keywords
  * @property string|null $category
@@ -27,6 +28,10 @@ use Illuminate\Support\Carbon;
  * @property bool $sponsored
  * @property float|null $fee
  * @property int|null $reading_time
+ * @property int $fee_cents
+ * @property int $views
+ * @property int $position
+ * @property Carbon $created_at
  * @property int $author_id
  * @property string|null $accent_color
  * @property string|null $content

@@ -38,23 +38,29 @@ Links appear on the page as you add features. [Password Reset](password-reset.md
 :::
 
 :::php
-Links appear on the page as you add features. [Password Reset](password-reset.md) adds "Forgot password?", and [Registration](registration.md) adds "Sign up".
+Links appear on the page as you add features. [Password Reset](password-reset.md) adds "Forgot password?", [Registration](registration.md) adds "Sign up", and [Social Login](social-login.md) adds a button for each provider.
 :::
 
 ## Logging in with a username
 
-By default, users log in with their email address. If your team uses something shorter, choose another column. Add it to your users table in a migration, as in :rust[`table.string("username").unique()`]:go[`table.String("username").Unique()`], because each login must name one user.:go[ Your user model needs the field too, as in `Username string`.]
+By default, users log in with their email address. If your team uses something shorter, choose another column. Add it to your users table in a migration, as in :rust[`table.string("username").unique()`]:go[`table.String("username").Unique()`]:php[`$table->string('username')->unique()`], because each login must name one user.:go[ Your user model needs the field too, as in `Username string`.]
 
-:rust[Mark its field with `#[auth(username)]` on your user model:]:go[Name it with the panel's `LoginField` method:]
+:rust[Mark its field with `#[auth(username)]` on your user model:]:go[Name it with the panel's `LoginField` method:]:php[Name it with the panel's `loginField` method:]
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/login.rs#users-and-access/login/login-field]{meta='title="src/models/user.rs" preview="A login form with a Username field in place of the email address, a Password field and a Remember me checkbox."'}
 
 ::include[../../go/examples/shop/docs/users-and-access/login/field/panel.go#users-and-access/login/login-field]{meta='title="admin/panel.go"'}
 
+::include[../../php/examples/shop/docs/app/Users/Snippets.php#users-and-access/login/login-field]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
 The form then shows a "Username" field.:rust[ The attribute sets the model's `Authenticatable::LOGIN_FIELD`, which Halogen reads.]
 
 :::go
 If the rest of your application logs users in by that column too, also set `Username` on the `auth.Session` in `bootstrap/app.go`.
+:::
+
+:::php
+A [registration page](registration.md) of the panel needs the field too, or your application doesn't start. The `make:halogen-user` command asks for the username of each user it creates.
 :::
 
 ## Staying logged in
@@ -138,7 +144,7 @@ Choose a time longer than your slowest login. When a login overruns it, the pane
 
 ## Changing the login form
 
-You may add to the form, or arrange it your own way. :rust[Implement the `Login` trait, whose `form` method receives the panel's own fields as `LoginFields`.]:go[Create a page with `accounts.NewLogin` and build its form with the `Form` method, which receives the panel's own fields as `accounts.LoginFields`.]:php[Extend `Halogen\Accounts\Login`, whose `email`, `password` and `remember` methods give you the panel's own fields, and return the form you want.] This page starts with a notice for people who came here by mistake:
+You may add to the form, or arrange it your own way. :rust[Implement the `Login` trait, whose `form` method receives the panel's own fields as `LoginFields`.]:go[Create a page with `accounts.NewLogin` and build its form with the `Form` method, which receives the panel's own fields as `accounts.LoginFields`.]:php[Extend `Halogen\Accounts\Login`, whose `login`, `password` and `remember` methods give you the panel's own fields, and return the form you want.] This page starts with a notice for people who came here by mistake:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/login.rs#users-and-access/login/customize-auth-pages-1]{meta='title="src/admin/login.rs" preview="The login form under an information notice for the team of the shop, which says Ask an admin for an account."'}
 
@@ -174,7 +180,7 @@ Your form may hold fields of its own. :rust[Declare them in a type, then add the
 
 ::include[../../php/examples/shop/docs/app/Users/Login/Acknowledge/TeamLogin.php#users-and-access/login/customize-auth-pages-5]{meta='title="app/Admin/Pages/TeamLogin.php"'}
 
-Halogen validates your fields together with its own. Don't name a field `password`, `remember` or :rust[like the login column]:go[like the login column]:php[`email`], because the panel uses these names.
+Halogen validates your fields together with its own. Don't name a field `password`, `remember` or :rust[like the login column]:go[like the login column]:php[like the login column], because the panel uses these names.
 
 ### Checking the request first
 
@@ -188,7 +194,7 @@ You may refuse a login before Halogen looks at the password. Use :rust[the trait
 
 This check runs once the fields are valid. :rust[Its first argument holds the values of your own fields.]:go[Its second argument holds the values of your own fields.]:php[Its request holds the values of your own fields.] Each refusal counts as a failed login.
 
-If you need to change what the user typed, call :rust[`dehydrate_state_with`]:go[`DehydrateStateFunc`]:php[`dehydrateStateUsing`] on the :rust[login]:go[login]:php[email] field. Halogen looks for the account with the changed value.
+If you need to change what the user typed, call :rust[`dehydrate_state_with`]:go[`DehydrateStateFunc`]:php[`dehydrateStateUsing`] on the login field. Halogen looks for the account with the changed value.
 
 ## Using your application's login page
 
@@ -223,7 +229,7 @@ Your access rule, email verification and second factors still apply. A panel wit
 ::::
 
 :::php
-When your page has checked who the user is, log them in with `Auth::login`. Then return `redirect()->intended('/admin')`, which sends them back to the page they asked for. Your access rule and [email verification](registration.md#email-verification) still apply.
+When your page has checked who the user is, log them in with `Auth::login`. Then return `redirect()->intended('/admin')`, which sends them back to the page they asked for. Your access rule, [email verification](registration.md#email-verification) and second factors still apply. A panel without its login page can't offer [social login](social-login.md) or passkeys on it.
 :::
 
 ## Listening for logins
@@ -251,8 +257,8 @@ Signing up also logs the user in, but dispatches [`Registered`](registration.md#
 :::php
 - `Login` after a login. Its `remember` property says whether the user checked "Remember me".
 - `Logout` after they leave.
-- `Failed` when the login form refuses someone.
-- `Lockout` when a login is over a limit.
+- `Failed` when the login form or a [social login](social-login.md) refuses someone.
+- `Lockout` when one of these two is over a limit.
 :::
 
 ## Available methods
@@ -261,7 +267,7 @@ These are the methods of the panel:
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
-| Login column | `#[auth(username)]` | `LoginField` |  | Choose the column users log in with. |
+| Login column | `#[auth(username)]` | `LoginField` | `loginField` | Choose the column users log in with. |
 | Reveal button | `without_revealable_passwords` | `WithoutRevealablePasswords` | `withoutRevealablePasswords` | Remove the button that shows a password. |
 | Network limit | `login_rate_limit` | `LoginRateLimit` | `loginRateLimit` | Set how many logins may fail from one network. |
 | Answer time | `timebox` | `Timebox` |  | Set the least time a login takes. |

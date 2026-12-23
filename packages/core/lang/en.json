@@ -114,6 +114,7 @@
     "activity.event.delete": "Deleted",
     "activity.event.replicate": "Replicated",
     "activity.event.restore": "Restored",
+    "activity.event.reorder": "Reordered",
     "activity.event.force-delete": "Deleted permanently",
     "activity.event.attach": "Attached",
     "activity.event.detach": "Detached",

@@ -18,12 +18,14 @@
         "league/commonmark": "^2.8.1",
         "nesbot/carbon": "^3.8.4",
         "pragmarx/google2fa": "^9.1",
-        "symfony/html-sanitizer": "^8.2.2"
+        "symfony/html-sanitizer": "^8.2.2",
+        "symfony/polyfill-intl-normalizer": "^1.36"
     },
     "require-dev": {
         "giggsey/libphonenumber-for-php-lite": "^9.0.40",
         "larastan/larastan": "3.16.0",
         "laravel/pint": "1.33.0",
+        "laravel/socialite": "^5.33",
         "openspout/openspout": "^5.16.1",
         "opis/json-schema": "^2.6.3",
         "orchestra/testbench": "^11.4",
@@ -35,10 +37,12 @@
         "web-auth/webauthn-lib": "^5.3.18"
     },
     "conflict": {
+        "laravel/socialite": "<5.33",
         "openspout/openspout": "<5.16.1"
     },
     "suggest": {
         "giggsey/libphonenumber-for-php-lite": "Reads the phone numbers of a PhoneInput (^9.0.40).",
+        "laravel/socialite": "Logs a panel's users in with GitHub, Google and other accounts, by socialLogin() (^5.33).",
         "openspout/openspout": "Writes and reads the Excel workbooks of exports and imports (^5.16.1).",
         "opis/json-schema": "Checks the panel's pages against Halogen's contract in your tests (^2.6).",
         "pusher/pusher-php-server": "Sends what a panel with broadcasting() tells its open pages, through Reverb (^7.2).",

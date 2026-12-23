@@ -496,6 +496,62 @@ func StoreForm(ctx context.Context, session string, target files.Target, written
 	return settled, written, nil
 }
 
+// Detach empties the fields of inputs that take uploads in the struct that
+// record points to, and those of their lists' items: no file, and an editor's
+// content without its attached images.
+func Detach(ctx context.Context, inputs []bind.Input, record reflect.Value) error {
+	for _, input := range inputs {
+		if !TakesUploads(input) {
+			continue
+		}
+		field := record.Elem().FieldByIndex(input.Field.Index)
+		value, err := plain(field.Interface())
+		if err != nil {
+			return err
+		}
+		if value, err = detached(ctx, input, value); err != nil {
+			return err
+		}
+		if err := setPlain(field, value); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func detached(ctx context.Context, input bind.Input, value any) (any, error) {
+	if input.Upload == nil {
+		for at, entry := range input.Items.In(input.Field.Column, value) {
+			kind, item, _, _, ok := itemOf(input, entry, "", at)
+			if !ok {
+				continue
+			}
+			for _, nested := range kind.Inputs {
+				held, ok := item[nested.Field.Column]
+				if !ok || !TakesUploads(nested) {
+					continue
+				}
+				left, err := detached(ctx, nested, held)
+				if err != nil {
+					return nil, err
+				}
+				item[nested.Field.Column] = left
+			}
+		}
+		return value, nil
+	}
+	if input.Content != nil {
+		base, err := attachmentBase(ctx, input)
+		return richtext.Detach(input.Content.Format, value, base), err
+	}
+	if _, list := value.([]any); list {
+		return []any{}, nil
+	}
+
+	return nil, nil
+}
+
 // A model's JSON leaves out the columns that it hides, such as a password, so only the files come from it.
 func keepValues(children *bind.Children, submitted, stored reflect.Value) {
 	if children.One() {
