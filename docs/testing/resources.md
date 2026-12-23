@@ -456,11 +456,13 @@ The file describes the form and the table, not the records. It leaves out the ch
 
 ### Testing an export
 
-Check the rows of the file, and use an `ExportChoice` for the columns and records that the user picks:
+:rust[Check the rows of the file, and use an `ExportChoice` for the columns and records that the user picks:]:go[Check the rows of the file, and use an `ExportChoice` for the columns and records that the user picks:]:php[Send the request of the export dialog. It answers with a link to the file, so open the link and check what the file holds:]
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_resources/exports_and_imports.rs#test-and-deploy/test-resources/exports-and-imports-1]{meta='title="tests/exports.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-resources/exports-and-imports/tests/exports_test.go#test-and-deploy/test-resources/exports-and-imports-1]{meta='title="tests/exports_test.go"'}
+
+::include[../../php/examples/shop/tests/Samples/ExportOrdersTest.php#test-and-deploy/test-resources/exports-and-imports-1]{meta='title="tests/Feature/ExportOrdersTest.php"'}
 
 :::rust
 The search and the filters of `app.halogen()` also apply to the export. If the dialog offers formats or options, set them with `format` and `options` on the `ExportChoice`. To test the download itself, use `export` or `export_with`.
@@ -470,20 +472,36 @@ The search and the filters of `app.halogen()` also apply to the export. If the d
 Set the search and the filters with `Query`. If the user picks all rows but a few, name those few in `Except`. If the dialog offers formats or options, set `Format` and `Options`. To test the download itself, use `Export`, and read the file with `ReadCSV`.
 :::
 
+:::php
+These fields of the request choose what the file holds. Leave one out to keep what the dialog starts with:
+
+- `query` is the query string of the list, with its search, filters, sort and tab.
+- `columns` lists the names of the columns.
+- `keys` lists the selected records by the key in their address. To export all but a few, name those few in `except`.
+- `format` is the ID of the format, such as `xlsx`.
+- `options` holds the answers to the questions of the dialog.
+:::
+
 ### Testing an export in the queue
 
+:::rust
 A large export runs [in the queue](../production/queues-and-files.md). It starts with one job, the plan, which chooses the records and queues the jobs that write them. Fake the queue, start the export and follow these steps:
 
-:::rust
 1. Run the job that `queued_export_plan` returns.
 2. Check the number of jobs it sent with `assert_export_queued`.
 3. Run the jobs that `queued_export` returns, then its last step.
 :::
 
 :::go
+A large export runs [in the queue](../production/queues-and-files.md). It starts with one job, the plan, which chooses the records and queues the jobs that write them. Fake the queue, start the export and follow these steps:
+
 1. Run the job that `QueuedExportPlan` returns.
 2. Check the number of jobs it sent with `AssertExportQueued`, and run them.
 3. Call `RunBatchThen` if they succeeded, or `RunBatchCatch` if one failed. Then run the job that `QueuedExportFinish` returns.
+:::
+
+:::php
+A large export runs [in the queue](../production/queues-and-files.md). Your tests use Laravel's `sync` connection by default, which runs every job before the request ends. Call `Notification::fake()`, start the export and check that the user hears of the file with `assertDatabaseNotificationSent($user, 'Export ready')`.
 :::
 
 ### Testing a format of your own
@@ -494,33 +512,41 @@ After an export, check the columns and the number of rows with :rust[`assert_wro
 
 ### Testing an import
 
-Test one row first, without a file. Include a row that must be refused, and check the reason:
+:rust[Test one row first, without a file. Include a row that must be refused, and check the reason:]:go[Test one row first, without a file. Include a row that must be refused, and check the reason:]:php[Send a small file with a row that must be refused. Then check the records and the message that the user finds under the bell:]
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_resources/exports_and_imports.rs#test-and-deploy/test-resources/exports-and-imports-2]{meta='title="tests/imports.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-resources/exports-and-imports/tests/rows_test.go#test-and-deploy/test-resources/exports-and-imports-2]{meta='title="tests/rows_test.go"'}
 
-The import may have options of its own. Pass them with :rust[`options` on the `ImportMapping`]:go[`ImportRowWith`, or `ImportWith` for a file].
+:rust[The import may have options of its own. Pass them with `options` on the `ImportMapping`.]:go[The import may have options of its own. Pass them with `ImportRowWith`, or `ImportWith` for a file.]
 
-Then send a whole file once:
+:rust[Then send a whole file once:]:go[Then send a whole file once:]
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_resources/exports_and_imports.rs#test-and-deploy/test-resources/exports-and-imports-3]{meta='title="tests/imports.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-resources/exports-and-imports/tests/imports_test.go#test-and-deploy/test-resources/exports-and-imports-3]{meta='title="tests/imports_test.go"'}
 
+::include[../../php/examples/shop/tests/Samples/ImportCustomersTest.php#test-and-deploy/test-resources/exports-and-imports-3]{meta='title="tests/Feature/ImportCustomersTest.php"'}
+
 :::go
 With a fake queue, check the import with `AssertImportQueued`.
 :::
 
-An import that [survives a restart](../production/queues-and-files.md#preparing-for-imports) runs as a workflow. Start it in the test with :rust[`run_import_workflow`]:go[`RunImportWorkflow`]. It runs until it waits for its jobs, so your test continues it:
+:::php
+The `mapping` field holds the file's header for each column of the import. Leave it out if the import finds them by itself. If the dialog asks for options, send them as JSON in `options`.
+:::
 
 :::rust
+An import that [survives a restart](../production/queues-and-files.md#preparing-for-imports) runs as a workflow. Start it in the test with `run_import_workflow`. It runs until it waits for its jobs, so your test continues it:
+
 1. Before you start it, give the step `dispatch batch 0` an ID with `with_step`. This stands in for the jobs of the first rows.
 2. Check with `assert_waiting_for` that the import waits for them. Pass it the `batch_token(0)` of the import.
 3. Continue with `resume` and the same token, then check the end with `assert_completed`.
 :::
 
 :::go
+An import that [survives a restart](../production/queues-and-files.md#preparing-for-imports) runs as a workflow. Start it in the test with `RunImportWorkflow`. It runs until it waits for its jobs, so your test continues it:
+
 1. Fake the queue, and run the jobs of the batch that `AssertImportQueued` returns.
 2. Call `RunBatchFinally` with this batch.
 3. Call `Advance` on the workflow, then `AssertCompleted`.
@@ -606,10 +632,10 @@ If a [render hook](../customization/render-hooks.md) computes its values on each
 | Row permissions | `assert_record_allowed`, `assert_record_forbidden` | `AssertRecordAllowed`, `AssertRecordForbidden` | `assertRecordAllowed`, `assertRecordForbidden` | Check what the user may do with a row. |
 | Cell permissions | | `AssertCellEnabled`, `AssertCellDisabled`, `AssertCellLabel` | | Check one cell. |
 | Snapshot | `assert_schema_snapshot` | `AssertSchemaSnapshot` | | Compare what a role sees with a file. |
-| Export | `export`, `export_with`, `export_rows`, `export_rows_with` | `Export`, `ExportRows`, `ReadCSV` | | Test an export. |
-| Queued export | `assert_export_queued`, `queued_export_plan`, `queued_export` | `AssertExportQueued`, `QueuedExportPlan`, `QueuedExportFinish`, `RunBatchThen`, `RunBatchCatch` | | Test an export in the queue. |
+| Export | `export`, `export_with`, `export_rows`, `export_rows_with` | `Export`, `ExportRows`, `ReadCSV` | The address | Test an export. |
+| Queued export | `assert_export_queued`, `queued_export_plan`, `queued_export` | `AssertExportQueued`, `QueuedExportPlan`, `QueuedExportFinish`, `RunBatchThen`, `RunBatchCatch` | `assertDatabaseNotificationSent` | Test an export in the queue. |
 | Export format | `FakeExportFormat`, `assert_wrote`, `assert_nothing_written` | `NewFakeExportFormat`, `AssertWrote`, `AssertNothingWritten` | | Stand in for your own format. |
-| Import | `import`, `import_row` | `Import`, `ImportWith`, `ImportRow`, `ImportRowWith`, `AssertImportQueued` | | Test an import. |
+| Import | `import`, `import_row` | `Import`, `ImportWith`, `ImportRow`, `ImportRowWith`, `AssertImportQueued` | The address | Test an import. |
 | Import workflow | `run_import_workflow` | `RunImportWorkflow` | | Run a durable import, up to its next jobs. |
 | Pages | `page`, `submit`, `record_page`, `submit_record_page` | `Get`, `Patch` | `get` | Open and save a page. |
 | Widgets | `widget_data`, `assert_widget_visible`, `assert_widget_hidden` | `StatsOverviewData`, `ChartData`, `TableWidgetData`, `CustomWidgetData`, `AssertWidgetVisible`, `AssertWidgetHidden` | | Check a widget. |
