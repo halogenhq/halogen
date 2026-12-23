@@ -51,6 +51,7 @@ jobs:
     needs: copies
     permissions:
       contents: read
+      packages: read
     uses: ./.github/workflows/php.yml
     with:
       round: full
