@@ -26,7 +26,7 @@ function programProblems(Panel $panel): array
 }
 
 it('asks for the tokens that an API reads', function () {
-    expect(programProblems(Panel::make('one')->accessFor('open-admin')->withoutUi()->api(Api::make())))->toBe(['api() has nothing to sign in with: add `accessTokens()` to the panel.']);
+    expect(programProblems(Panel::make('one')->accessFor('open-admin')->withoutUi()->api(Api::make())))->toBe(['api() has nothing to sign in with: add `accessTokens()` or `oauth()` to the panel.']);
 });
 
 it('reports what a resource opens and the API can\'t serve', function () {

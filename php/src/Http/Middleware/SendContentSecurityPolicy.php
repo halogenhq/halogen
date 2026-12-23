@@ -19,14 +19,14 @@ final readonly class SendContentSecurityPolicy
     /** @param Closure(Request): Response $next */
     public function handle(Request $request, Closure $next): Response
     {
-        $policy = $this->policy(Vite::useCspNonce());
+        $nonce = Vite::useCspNonce();
         $response = $next($request);
-        $response->headers->set('Content-Security-Policy', $policy);
+        $response->headers->set('Content-Security-Policy', $this->policy($nonce, $response->headers->get('X-Frame-Options') === 'DENY'));
 
         return $response;
     }
 
-    private function policy(string $nonce): string
+    private function policy(string $nonce, bool $isUnframed): string
     {
         $assets = $this->assetOrigin();
         $styles = "'self' 'nonce-{$nonce}'{$assets}";
@@ -43,7 +43,7 @@ final readonly class SendContentSecurityPolicy
             "object-src 'none'",
             "base-uri 'none'",
             "form-action 'self'",
-            "frame-ancestors 'self'",
+            $isUnframed ? "frame-ancestors 'none'" : "frame-ancestors 'self'",
         ]);
     }
 

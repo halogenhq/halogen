@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Halogen\Api\Middleware;
 
 use Closure;
-use Halogen\Ai\AccessTokens;
+use Halogen\Ai\ProgramCredentials;
 use Halogen\Ai\ProgramEntry;
+use Halogen\Api\ApiRoutes;
 use Halogen\Api\Challenge;
-use Halogen\PanelDefinition;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Symfony\Component\HttpFoundation\Response;
@@ -16,13 +16,13 @@ use Symfony\Component\HttpFoundation\Response;
 /** @internal */
 final readonly class AuthenticateProgram
 {
-    public function __construct(private PanelDefinition $panel, private AccessTokens $tokens, private ProgramEntry $entry) {}
+    public function __construct(private ProgramCredentials $credentials, private ProgramEntry $entry) {}
 
     /** @param Closure(Request): Response $next */
     public function handle(Request $request, Closure $next): Response
     {
         $bearer = (string) $request->bearerToken();
-        $program = $bearer === '' ? null : $this->tokens->authenticate($this->panel, $bearer);
+        $program = $bearer === '' ? null : $this->credentials->program($bearer, url(ApiRoutes::root($request)));
         if ($program === null) {
             throw Challenge::unauthorized($request, $bearer !== '');
         }

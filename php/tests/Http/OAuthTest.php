@@ -1,0 +1,321 @@
+<?php
+
+declare(strict_types=1);
+
+use Halogen\Ai\AccessTokens;
+use Halogen\Ai\Grant;
+use Halogen\Ai\OAuth\Client;
+use Halogen\Ai\OAuth\Code;
+use Halogen\Ai\OAuth\Dns;
+use Halogen\Ai\OAuth\Token;
+use Halogen\Events\AccessTokenCreated;
+use Halogen\Events\AccessTokenRevoked;
+use Halogen\Events\AiClientAuthorized;
+use Halogen\Events\AiClientRevoked;
+use Halogen\Events\AiScopeElevated;
+use Halogen\Schema\AiScope;
+use Halogen\Testing\HalogenPage;
+use Halogen\Tests\Fixtures\Newsroom\Editor;
+use Halogen\Tests\Fixtures\Wire\Desk;
+use Halogen\Tests\WireTestCase;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\Response;
+
+use function Pest\Laravel\actingAs;
+use function Pest\Laravel\call;
+use function Pest\Laravel\delete;
+use function Pest\Laravel\flushSession;
+use function Pest\Laravel\get;
+use function Pest\Laravel\post;
+use function Pest\Laravel\postJson;
+use function Pest\Laravel\travel;
+use function Pest\Laravel\withCredentials;
+
+uses(WireTestCase::class);
+
+const CALLBACK = 'http://127.0.0.1:3000/callback';
+const FORGE_API = 'http://localhost/wire/forge/api';
+
+function registered(): string
+{
+    $id = postJson('/wire/oauth/register', ['client_name' => 'Claude', 'redirect_uris' => [CALLBACK]])->assertCreated()->json('client_id');
+
+    return is_string($id) ? $id : '';
+}
+
+/** In a session of their own, which their cookie names. */
+function signIn(Editor $user): void
+{
+    flushSession();
+    withCredentials()->withCookie(config()->string('session.cookie'), Str::random(40));
+    actingAs($user);
+}
+
+/** @param array<string, string> $changes */
+function authorizeUrl(string $client, array $changes = []): string
+{
+    return '/wire/oauth/authorize?'.http_build_query(array_filter([
+        'response_type' => 'code', 'client_id' => $client, 'redirect_uri' => CALLBACK, 'state' => 'xyz', 'scope' => 'read',
+        'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', str_repeat('v', 43), true)), '+/', '-_'), '='),
+        'code_challenge_method' => 'S256', 'resource' => FORGE_API, ...$changes,
+    ]));
+}
+
+/** @return array<string, string> What the client reads of where the user came back. */
+function cameBack(string $url): array
+{
+    expect($url)->toStartWith(CALLBACK.'?');
+    parse_str((string) parse_url($url, PHP_URL_QUERY), $answer);
+
+    /** @var array<string, string> */
+    return $answer;
+}
+
+/**
+ * The page's request, answered.
+ *
+ * @param  array<string, mixed>  $answer
+ * @return array<string, string>
+ */
+function answered(string $url, array $answer): array
+{
+    $page = HalogenPage::from(get($url)->assertOk());
+    post('/wire/confirm-password', ['password' => 'secret-password'])->assertRedirect();
+
+    return cameBack((string) postJson('/wire/oauth/authorize', ['request' => $page->props->request, 'allow' => true, 'scopes' => ['read'], ...$answer])->assertStatus(303)->headers->get('Location'));
+}
+
+/**
+ * @param  array<string, string>  $form
+ * @return TestResponse<Response>
+ */
+function askToken(array $form, string $endpoint = 'token'): TestResponse
+{
+    return call('POST', "/wire/oauth/{$endpoint}", server: ['CONTENT_TYPE' => 'application/x-www-form-urlencoded'], content: http_build_query($form));
+}
+
+/** @return TestResponse<Response> */
+function exchange(string $client, string $code, string $resource = FORGE_API): TestResponse
+{
+    return askToken(['grant_type' => 'authorization_code', 'client_id' => $client, 'code' => $code, 'redirect_uri' => CALLBACK, 'code_verifier' => str_repeat('v', 43), 'resource' => $resource]);
+}
+
+/** @return array{access_token: string, refresh_token: string, scope: string} */
+function tokensFor(Editor $user, string $client, string $scope = 'read'): array
+{
+    signIn($user);
+    $back = answered(authorizeUrl($client, ['scope' => $scope]), ['scopes' => array_map(fn (string $one): string => explode(':', $one)[0], explode(' ', $scope))]);
+    /** @var array{access_token: string, refresh_token: string, scope: string} */
+    $tokens = exchange($client, $back['code'])->assertOk()->json();
+
+    return $tokens;
+}
+
+it('lets a client work where and as far as the user allowed it', function () {
+    Event::fake([AiClientAuthorized::class, AiScopeElevated::class]);
+    $desk = new Desk;
+    $client = registered();
+    signIn($desk->ada);
+    $page = HalogenPage::from(get(authorizeUrl($client, ['scope' => 'read write:articles']))->assertOk()
+        ->assertHeader('X-Frame-Options', 'DENY')->assertHeader('Cache-Control', 'no-store, private'));
+    expect($page->component)->toBe('Halogen/OAuth/Authorize')
+        ->and(data_get($page->props, 'client.host'))->toBe('127.0.0.1')
+        ->and(data_get($page->props, 'server.label'))->toBe('HTTP API of Forge')
+        ->and(data_get($page->props, 'scopes.*.scope'))->toBe(['read', 'write'])
+        ->and(data_get($page->props, 'selectedResources'))->toBe(['articles'])
+        ->and(data_get($page->props, 'isStepUp'))->toBeFalse();
+
+    $back = answered(authorizeUrl($client, ['scope' => 'read write:articles delete']), ['scopes' => ['read', 'write']]);
+    expect($back)->toHaveKeys(['code', 'state', 'iss'])->and($back['state'])->toBe('xyz')->and($back['iss'])->toBe('http://localhost/wire');
+    $tokens = exchange($client, $back['code'])->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertJsonPath('scope', 'read write:articles')->assertJsonPath('expires_in', 3600)->json();
+    $token = data_get($tokens, 'access_token');
+    assert(is_string($token));
+
+    WireTestCase::wire($token, 'GET', '/wire/forge/api/articles')->assertOk();
+    WireTestCase::wire($token, 'PATCH', "/wire/forge/api/issues/{$desk->issue->id}", ['attributes' => ['title' => 'X']], ['If-Match' => '*'])->assertForbidden();
+    WireTestCase::wire($token, 'DELETE', "/wire/forge/api/articles/{$desk->article->id}", headers: ['If-Match' => '*'])->assertForbidden();
+    // Bound to one tenant's API.
+    WireTestCase::wire($token, 'GET', '/wire/anvil/api/articles')->assertUnauthorized();
+    Event::assertDispatched(AiClientAuthorized::class, fn (AiClientAuthorized $event): bool => $event->client === $client && $event->abilities === ['read', 'write:articles']);
+
+    // What the user allowed already asks for nothing.
+    expect(cameBack((string) get(authorizeUrl($client))->assertStatus(303)->headers->get('Location')))->toHaveKey('code');
+    $wider = HalogenPage::from(get(authorizeUrl($client, ['scope' => 'read delete']))->assertOk());
+    expect(data_get($wider->props, 'isStepUp'))->toBeTrue()->and(data_get($wider->props, 'scopes.*.isGranted'))->toBe([true, false]);
+    answered(authorizeUrl($client, ['scope' => 'read delete']), ['scopes' => ['read', 'delete']]);
+    Event::assertDispatched(AiScopeElevated::class, fn (AiScopeElevated $event): bool => $event->added === ['delete']);
+});
+
+it('spends a code once and only as it was asked', function () {
+    $desk = new Desk;
+    [$client, $other] = [registered(), registered()];
+    signIn($desk->ada);
+    $code = fn (): string => answered(authorizeUrl($client, ['prompt' => 'x', 'scope' => 'read']), [])['code'];
+    $spent = $code();
+    exchange($client, $spent)->assertOk();
+    exchange($client, $spent)->assertStatus(400)->assertJsonPath('error', 'invalid_grant');
+    // The consent holds, so the page asks no more.
+    $next = fn (): string => cameBack((string) get(authorizeUrl($client))->headers->get('Location'))['code'];
+    exchange($other, $next())->assertJsonPath('error', 'invalid_grant');
+    exchange($client, $next(), 'http://localhost/wire/anvil/api')->assertJsonPath('error', 'invalid_target');
+    askToken(['grant_type' => 'authorization_code', 'client_id' => $client, 'code' => $next(), 'redirect_uri' => CALLBACK, 'code_verifier' => str_repeat('w', 43), 'resource' => FORGE_API])->assertJsonPath('error', 'invalid_grant');
+    $late = $next();
+    travel(6)->minutes();
+    exchange($client, $late)->assertJsonPath('error', 'invalid_grant');
+    expect(Token::query()->count())->toBe(1);
+});
+
+it('rotates a refresh token, and ends every token of a client that sends one again', function () {
+    $desk = new Desk;
+    $client = registered();
+    $first = tokensFor($desk->ada, $client, 'read write');
+    $refresh = fn (string $token, string $scope = ''): TestResponse => askToken(['grant_type' => 'refresh_token', 'client_id' => $client, 'refresh_token' => $token, 'scope' => $scope]);
+    $refresh($first['refresh_token'], 'read delete')->assertJsonPath('error', 'invalid_scope');
+    $second = $refresh($first['refresh_token'], 'read')->assertOk()->assertJsonPath('scope', 'read')->json();
+    [$access, $next] = [data_get($second, 'access_token'), data_get($second, 'refresh_token')];
+    assert(is_string($access) && is_string($next));
+    WireTestCase::wire($first['access_token'], 'GET', '/wire/forge/api/articles')->assertUnauthorized();
+    WireTestCase::wire($access, 'GET', '/wire/forge/api/articles')->assertOk();
+
+    $refresh($first['refresh_token'])->assertJsonPath('error', 'invalid_grant');
+    WireTestCase::wire($access, 'GET', '/wire/forge/api/articles')->assertUnauthorized();
+    $refresh($next)->assertJsonPath('error', 'invalid_grant');
+});
+
+it('keeps no secret, and expires what a client holds', function () {
+    $desk = new Desk;
+    $tokens = tokensFor($desk->ada, registered());
+    $row = Token::query()->firstOrFail();
+    expect($row->token_hash)->toBe(hash('sha256', $tokens['access_token']))->and($row->toArray())->not->toHaveKeys(['token_hash', 'refresh_hash']);
+    travel(61)->minutes();
+    WireTestCase::wire($tokens['access_token'], 'GET', '/wire/forge/api/articles')->assertUnauthorized();
+    travel(32)->days();
+    Artisan::call('halogen:prune');
+    expect(Token::query()->count())->toBe(0)->and(Code::query()->count())->toBe(0);
+});
+
+it('ends a client\'s own token and says nothing of others', function () {
+    $desk = new Desk;
+    [$client, $other] = [registered(), registered()];
+    $token = tokensFor($desk->ada, $client)['access_token'];
+    askToken(['client_id' => $other, 'token' => $token], 'revoke')->assertOk();
+    WireTestCase::wire($token, 'GET', '/wire/forge/api/articles')->assertOk();
+    askToken(['client_id' => $client, 'token' => $token], 'revoke')->assertOk();
+    WireTestCase::wire($token, 'GET', '/wire/forge/api/articles')->assertUnauthorized();
+});
+
+it('sends nobody to a redirect URI that the client did not register', function () {
+    $desk = new Desk;
+    $client = registered();
+    signIn($desk->ada);
+    get(authorizeUrl($client, ['redirect_uri' => 'https://evil.example/callback']))->assertStatus(400)->assertHeaderMissing('Location');
+    $refused = fn (string $name, string $value): string => cameBack((string) get(authorizeUrl($client, [$name => $value]))->assertStatus(303)->headers->get('Location'))['error'];
+    expect($refused('code_challenge_method', 'plain'))->toBe('invalid_request')
+        ->and($refused('scope', 'read admin'))->toBe('invalid_scope')
+        ->and($refused('resource', 'https://evil.example/api'))->toBe('invalid_target')
+        ->and($refused('response_type', 'token'))->toBe('unsupported_response_type');
+});
+
+it('asks another session, a stale page and a denial for nothing', function () {
+    $desk = new Desk;
+    $client = registered();
+    signIn($desk->ada);
+    $request = HalogenPage::from(get(authorizeUrl($client)))->props->request;
+    $answer = ['request' => $request, 'allow' => false];
+    signIn($desk->ada);
+    postJson('/wire/oauth/authorize', $answer)->assertStatus(400);
+    signIn(WireTestCase::editor('editor', $desk->forge));
+    postJson('/wire/oauth/authorize', $answer)->assertStatus(400);
+    signIn($desk->ada);
+    $request = HalogenPage::from(get(authorizeUrl($client)))->props->request;
+    $answer = ['request' => $request, 'allow' => false];
+    // Allowing waits for the password, and denying doesn't.
+    postJson('/wire/oauth/authorize', ['request' => $request, 'allow' => true, 'scopes' => ['read']])->assertStatus(423);
+    expect(cameBack((string) postJson('/wire/oauth/authorize', $answer)->assertStatus(303)->headers->get('Location'))['error'])->toBe('access_denied');
+    postJson('/wire/oauth/authorize', $answer)->assertStatus(400);
+    // A forged answer gets no scope beyond the client's request.
+    expect(answered(authorizeUrl($client), ['scopes' => ['write', 'delete']])['error'])->toBe('access_denied');
+});
+
+it('keeps a consent to the tenants that the user chose', function () {
+    $desk = new Desk;
+    $client = registered();
+    signIn($desk->ada);
+    $chosen = answered(authorizeUrl($client), ['tenants' => [(string) $desk->forge->id]]);
+    exchange($client, $chosen['code'])->assertOk();
+    $page = HalogenPage::from(get(authorizeUrl($client, ['resource' => 'http://localhost/wire/anvil/api']))->assertOk());
+    expect(data_get($page->props, 'selectedTenants'))->toBe([(string) $desk->forge->id]);
+    expect(answered(authorizeUrl($client, ['resource' => 'http://localhost/wire/anvil/api']), ['tenants' => [(string) $desk->forge->id]])['error'])->toBe('access_denied');
+});
+
+it('reads a client\'s metadata document from a public address alone', function () {
+    $desk = new Desk;
+    signIn($desk->ada);
+    $url = 'https://app.example/client.json';
+    $dns = Mockery::mock(Dns::class);
+    $dns->allows('addresses')->andReturnValues([['93.184.215.14', '10.0.0.1'], ['93.184.215.14']]);
+    app()->instance(Dns::class, $dns);
+    Http::preventStrayRequests();
+    Http::fake([$url => Http::sequence()->push(['client_id' => 'https://other.example/client.json', 'redirect_uris' => [CALLBACK]])->push(['client_id' => $url, 'client_name' => 'App', 'logo_uri' => 'http://app.example/logo.png', 'redirect_uris' => [CALLBACK]])]);
+
+    get(authorizeUrl($url))->assertStatus(400);
+    Http::assertNothingSent();
+    get(authorizeUrl($url))->assertStatus(400);
+    $page = HalogenPage::from(get(authorizeUrl($url))->assertOk());
+    expect(data_get($page->props, 'client.name'))->toBe('App')->and(data_get($page->props, 'client.host'))->toBe('app.example')->and(data_get($page->props, 'client.logoUri'))->toBeNull();
+    get(authorizeUrl($url))->assertOk();
+    Http::assertSentCount(2);
+});
+
+it('shows a user their tokens and clients, which they end', function () {
+    Event::fake([AccessTokenCreated::class, AccessTokenRevoked::class, AiClientRevoked::class]);
+    $desk = new Desk;
+    $client = registered();
+    $connected = tokensFor($desk->ada, $client);
+    $token = app(AccessTokens::class)->create('wire', $desk->ada, 'Script', Grant::make(AiScope::Read)->only(['articles']))->token;
+    $page = HalogenPage::from(get('/wire/forge/profile')->assertOk());
+    $state = data_get($page->props, 'aiAccess');
+    expect(data_get($state, 'isOwn'))->toBeTrue()
+        ->and(data_get($state, 'tokens.0.grant.resources'))->toBe(['Articles'])
+        ->and(data_get($state, 'clients.0.servers.0.label'))->toBe('HTTP API')
+        ->and(data_get($state, 'newToken.defaultExpiresInDays'))->toBe(30)
+        ->and(data_get($state, 'clientsUrl'))->toBe('http://localhost/wire/forge/ai-clients');
+
+    $row = Client::query()->where('client_id', $client)->firstOrFail();
+    signIn(WireTestCase::editor('editor', $desk->forge));
+    delete("/wire/forge/ai-clients/{$row->id}")->assertNotFound();
+    signIn($desk->ada);
+    delete("/wire/forge/access-tokens/{$token->id}")->assertRedirect();
+    delete("/wire/forge/ai-clients/{$row->id}")->assertRedirect();
+    WireTestCase::wire($connected['access_token'], 'GET', '/wire/forge/api/articles')->assertUnauthorized();
+    askToken(['grant_type' => 'refresh_token', 'client_id' => $client, 'refresh_token' => $connected['refresh_token']])->assertJsonPath('error', 'invalid_grant');
+    $ada = (string) $desk->ada->id;
+    Event::assertDispatched(AccessTokenCreated::class, fn (AccessTokenCreated $event): bool => $event->actor === $ada && $event->abilities === ['read:articles']);
+    Event::assertDispatched(AccessTokenRevoked::class, fn (AccessTokenRevoked $event): bool => $event->actor === $ada && $event->token === $token->id);
+    Event::assertDispatched(AiClientRevoked::class, fn (AiClientRevoked $event): bool => $event->user === $ada && $event->client === $client);
+});
+
+it('lets whom the policy names end another user\'s access', function () {
+    $desk = new Desk;
+    $client = registered();
+    $connected = tokensFor($desk->ada, $client);
+    $token = app(AccessTokens::class)->create('wire', $desk->ada, 'Script', Grant::make(AiScope::Read))->token;
+    $row = Client::query()->where('client_id', $client)->firstOrFail();
+    $staff = "/wire/forge/staff/{$desk->ada->id}";
+    signIn(WireTestCase::editor('editor', $desk->forge));
+    expect(HalogenPage::from(get($staff)->assertOk())->props->aiAccess)->toBeNull();
+    delete("{$staff}/access-tokens/{$token->id}")->assertForbidden();
+    delete("{$staff}/ai-clients/{$row->id}")->assertForbidden();
+
+    signIn(WireTestCase::editor('chief', $desk->forge));
+    $state = HalogenPage::from(get($staff)->assertOk())->props->aiAccess;
+    expect(data_get($state, 'isOwn'))->toBeFalse()->and(data_get($state, 'newToken'))->toBeNull()->and(data_get($state, 'tokensUrl'))->toBe("http://localhost{$staff}/access-tokens");
+    delete("{$staff}/access-tokens/{$token->id}")->assertRedirect();
+    delete("{$staff}/access-tokens/{$token->id}")->assertNotFound();
+    delete("{$staff}/ai-clients/{$row->id}")->assertRedirect();
+    WireTestCase::wire($connected['access_token'], 'GET', '/wire/forge/api/articles')->assertUnauthorized();
+});

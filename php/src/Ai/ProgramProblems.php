@@ -35,7 +35,8 @@ final class ProgramProblems
         $settings = $panel->programs;
         $problems = array_keys(array_filter([
             'accessTokens() needs Laravel Sanctum: run `composer require laravel/sanctum`.' => $settings->hasTokens && ! class_exists(PersonalAccessToken::class),
-            'api() has nothing to sign in with: add `accessTokens()` to the panel.' => $settings->api !== null && ! $settings->hasTokens,
+            'api() has nothing to sign in with: add `accessTokens()` or `oauth()` to the panel.' => $settings->api !== null && ! $settings->hasTokens && $settings->oauth === null,
+            'oauth() has no server to give tokens for: add `api()` to the panel.' => $settings->oauth !== null && ! $settings->servesPrograms(),
         ]));
         if (! $settings->servesPrograms()) {
             return $problems;

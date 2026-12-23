@@ -30,6 +30,7 @@ use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
 use Halogen\Form\Actions;
+use Halogen\Form\AiAccess;
 use Halogen\Form\Checkbox;
 use Halogen\Form\CheckboxList;
 use Halogen\Form\CodeEditor;
@@ -123,6 +124,7 @@ final class Declarations
         $article = new Columns(Article::class);
 
         return [
+            'ai-access' => [Form::make([AiAccess::make()])],
             'file-upload' => [
                 Form::make([
                     FileUpload::make($post->cover)->image()->maxSize(2048),

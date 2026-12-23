@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Halogen\Ai;
 
 use DateTimeInterface;
+use Halogen\Ai\OAuth\UserKey;
+use Halogen\Events\AccessTokenCreated;
+use Halogen\Events\AccessTokenRevoked;
 use Halogen\PanelDefinition;
 use Halogen\Panels;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -55,6 +58,7 @@ final readonly class AccessTokens
             'expires_at' => $expires,
         ])->saveOrFail();
         $plain = self::PREFIX.$token->id.$secret;
+        event(new AccessTokenCreated($panel, (string) $token->tokenable_id, $token->id, $name, $grant->abilities(), $grant->tenants, $expires));
 
         return new NewAccessToken($plain.hash('crc32b', $plain), $token);
     }
@@ -76,7 +80,24 @@ final readonly class AccessTokens
     /** Whether the user had the token. A program that holds it is refused from its next request on. */
     public function revoke(string $panel, Authenticatable&Model $user, string $id): bool
     {
-        return Str::isUlid($id) && $this->of($panel, $user)->whereKey(Str::lower($id))->delete() > 0;
+        $id = Str::lower($id);
+        if (! Str::isUlid($id) || $this->of($panel, $user)->whereKey($id)->delete() === 0) {
+            return false;
+        }
+        $actor = Auth::user();
+        event(new AccessTokenRevoked($panel, $actor === null ? null : UserKey::of($actor)->id, UserKey::of($user)->id, $id));
+
+        return true;
+    }
+
+    /**
+     * @internal
+     *
+     * @return int How many expired over a day ago, and are gone.
+     */
+    public static function prune(): int
+    {
+        return AccessToken::query()->where('expires_at', '<', Date::now()->subDay())->toBase()->delete();
     }
 
     /**
@@ -95,8 +116,8 @@ final readonly class AccessTokens
             return null;
         }
         $grant = Grant::parse($token->abilities, $token->tenants);
-        $user = Auth::createUserProvider(config()->string("auth.guards.{$panel->guard}.provider"))?->retrieveById($token->tokenable_id);
-        if ($grant === null || ! $user instanceof Model || $user->getMorphClass() !== $token->tokenable_type) {
+        $user = new UserKey($token->tokenable_type, (string) $token->tokenable_id)->find($panel);
+        if ($grant === null || $user === null) {
             return null;
         }
         if ($token->last_used_at === null || $token->last_used_at->isBefore(Date::now()->subMinute())) {

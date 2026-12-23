@@ -10,6 +10,7 @@ use Halogen\Accounts\Login;
 use Halogen\Accounts\Registration;
 use Halogen\Accounts\RequestPasswordReset;
 use Halogen\Accounts\ResetPassword;
+use Halogen\Ai\OAuthServer;
 use Halogen\Ai\ProgramSettings;
 use Halogen\Api\Api;
 use Halogen\Form\FormDefaults;
@@ -114,6 +115,8 @@ final class Panel
     private bool $hasUi = true;
 
     private ?Api $api = null;
+
+    private ?OAuthServer $oauth = null;
 
     private bool $hasTokens = false;
 
@@ -652,6 +655,17 @@ final class Panel
         return $this;
     }
 
+    /**
+     * Lets apps such as Claude connect with OAuth 2.1 instead of a token that the user copies. The user chooses on a page
+     * of the panel what the app may do as them. Migrate its tables with the `halogen-ai-migrations` tag.
+     */
+    public function oauth(OAuthServer $server): self
+    {
+        $this->oauth = $server;
+
+        return $this;
+    }
+
     /** Serves programs alone: the panel has no page, no login and no renderer. */
     public function withoutUi(): self
     {
@@ -663,7 +677,7 @@ final class Panel
     /** @internal */
     public function definition(): PanelDefinition
     {
-        $programs = new ProgramSettings($this->api, $this->hasTokens, $this->maxTokenLifetime);
+        $programs = new ProgramSettings($this->api, $this->hasTokens, $this->maxTokenLifetime, $this->oauth);
         $this->refuseUiOfPrograms($programs);
 
         return new PanelDefinition(
@@ -714,6 +728,7 @@ final class Panel
             'widgets()' => $this->widgets !== [],
             'navigationItems()' => $this->navigationItems !== [],
             'userMenuItems()' => $this->userMenu !== [],
+            'oauth()' => $this->oauth !== null,
             'broadcasting()' => $this->isBroadcasting,
             'its accounts' => array_diff_key($this->accounts, ['verifiesEmail' => true]) !== [],
         ]));

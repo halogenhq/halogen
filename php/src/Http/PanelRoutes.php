@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Ai\OAuth\ConsentController;
+use Halogen\Ai\OAuth\OAuthRoutes;
 use Halogen\Api\ApiRoutes;
 use Halogen\Cluster;
 use Halogen\CustomPage;
@@ -11,6 +13,7 @@ use Halogen\Dashboard;
 use Halogen\FormPage;
 use Halogen\Http\Controllers\AccessTokenController;
 use Halogen\Http\Controllers\ActionController;
+use Halogen\Http\Controllers\AiClientController;
 use Halogen\Http\Controllers\BroadcastingController;
 use Halogen\Http\Controllers\BulkActionController;
 use Halogen\Http\Controllers\BundleController;
@@ -97,7 +100,7 @@ final readonly class PanelRoutes
         SubstituteBindings::class,
     ];
 
-    public function __construct(private Router $router, private Container $container, private RelationManagers $managers, private ApiRoutes $api) {}
+    public function __construct(private Router $router, private Container $container, private RelationManagers $managers, private ApiRoutes $api, private OAuthRoutes $oauth) {}
 
     public function group(PanelDefinition $panel): void
     {
@@ -108,6 +111,9 @@ final readonly class PanelRoutes
     {
         if ($panel->programs->api !== null) {
             $this->api->register($panel);
+        }
+        if ($panel->programs->oauth !== null) {
+            $this->oauth->register($panel);
         }
         if ($panel->renderer === null) {
             return;
@@ -168,6 +174,10 @@ final readonly class PanelRoutes
     {
         $router->get('confirm-password', [ConfirmPasswordController::class, 'show'])->name('confirm-password');
         $router->post('confirm-password', [ConfirmPasswordController::class, 'store'])->name('confirm-password.store');
+        if ($panel->programs->oauth !== null) {
+            $router->get('oauth/authorize', [ConsentController::class, 'show'])->name('oauth.authorize');
+            $router->post('oauth/authorize', [ConsentController::class, 'store'])->name('oauth.authorize.store');
+        }
         if ($panel->tenant === null) {
             $this->pages($router, $panel);
 
@@ -190,6 +200,9 @@ final readonly class PanelRoutes
             $router->post('access-tokens', [AccessTokenController::class, 'store'])->name('access-tokens.store');
             $router->delete('access-tokens/{token}', [AccessTokenController::class, 'destroy'])->name('access-tokens.destroy');
         }
+        if ($panel->programs->oauth !== null) {
+            $router->delete('ai-clients/{client}', [AiClientController::class, 'destroy'])->name('ai-clients.destroy');
+        }
         $router->post('uploads', UploadController::class)->name('uploads.store')
             ->middleware(ThrottleRequests::with(UploadController::PER_MINUTE, prefix: "halogen.{$panel->id}.uploads"));
         $resources = PanelResources::build($panel, $this->container);
@@ -201,7 +214,7 @@ final readonly class PanelRoutes
                 ! $resource->hasPages() => null,
                 $resource instanceof PageResource => $this->page($router, $class, $resource, $panel),
                 $resource->lens() !== null => $this->lens($router, $class, $resource, $resource->lens()),
-                default => $this->resource($router, $class, $resource),
+                default => $this->resource($router, $class, $resource, $panel),
             };
         }
         foreach (array_unique(array_filter(array_map(fn (Resource $resource): ?string => $resource->cluster(), $resources))) as $cluster) {
@@ -227,11 +240,17 @@ final readonly class PanelRoutes
      * @param  class-string  $class
      * @param  \Halogen\Resource<Model>  $resource
      */
-    private function resource(Router $router, string $class, Resource $resource): void
+    private function resource(Router $router, string $class, Resource $resource, PanelDefinition $panel): void
     {
         $parent = $resource->parentResource();
         if ($parent === null) {
             $this->records($router, $class, $resource, $resource->path());
+            if (MemberRecord::isOf($resource, $panel)) {
+                self::name([
+                    ...($panel->programs->hasTokens ? ['access-tokens.destroy' => $router->delete("{$resource->path()}/{record}/access-tokens/{token}", [AccessTokenController::class, 'destroyOf'])] : []),
+                    ...($panel->programs->oauth === null ? [] : ['ai-clients.destroy' => $router->delete("{$resource->path()}/{record}/ai-clients/{client}", [AiClientController::class, 'destroyOf'])]),
+                ], $class, $resource);
+            }
 
             return;
         }

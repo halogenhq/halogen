@@ -14,17 +14,14 @@ final readonly class Grant
     private const string SLUG = '/^[a-z0-9]+(?:-[a-z0-9]+)*$/D';
 
     /**
-     * @param  list<AiScope>  $scopes
-     * @param  list<string>|null  $resources  Their slugs, or null for every resource.
+     * @param  list<string>  $abilities  Such as `read` or `read:posts`, each once and none that a wider one covers.
      * @param  list<string>|null  $tenants  Their keys, or null for each that the user belongs to.
      */
-    private function __construct(public array $scopes, public ?array $resources = null, public ?array $tenants = null) {}
+    private function __construct(private array $abilities, public ?array $tenants = null) {}
 
     public static function make(AiScope $scope, AiScope ...$others): self
     {
-        $scopes = [$scope, ...$others];
-
-        return new self(array_values(array_filter(AiScope::cases(), fn (AiScope $one): bool => in_array($one, $scopes, true))));
+        return self::of(array_map(fn (AiScope $one): string => $one->value, [$scope, ...array_values($others)]));
     }
 
     /**
@@ -40,7 +37,7 @@ final readonly class Grant
             }
         }
 
-        return new self($this->scopes, array_values(array_unique($resources)), $this->tenants);
+        return $this->within($resources);
     }
 
     /**
@@ -50,40 +47,26 @@ final readonly class Grant
      */
     public function onlyTenants(array $tenants): self
     {
-        return new self($this->scopes, $this->resources, array_map(self::tenantKey(...), $tenants));
+        return $this->inTenants(array_map(self::tenantKey(...), $tenants));
     }
 
     /**
-     * What a stored token holds, or null for anything that isn't Halogen's.
+     * What a stored token or a client's `scope` holds, or null for anything that isn't Halogen's.
      *
      * @internal
      *
      * @param  array<mixed>  $abilities
      * @param  list<string>|null  $tenants
      */
-    public static function parse(array $abilities, ?array $tenants): ?self
+    public static function parse(array $abilities, ?array $tenants = null): ?self
     {
-        $scopes = $resources = [];
-        foreach ($abilities as $ability) {
+        $known = array_values(array_filter($abilities, function (mixed $ability): bool {
             $parts = is_string($ability) ? explode(':', $ability, 2) : [''];
-            [$scope, $slug] = [AiScope::tryFrom($parts[0]), $parts[1] ?? null];
-            if ($scope === null || $slug !== null && preg_match(self::SLUG, $slug) !== 1) {
-                return null;
-            }
-            $scopes[$scope->value] = $scope;
-            $resources[$scope->value][] = $slug;
-        }
-        if ($scopes === []) {
-            return null;
-        }
-        // Each scope of a token holds the same resources.
-        $held = array_values($resources)[0];
-        $isWhole = in_array(null, $held, true);
-        if (array_any($resources, fn (array $own): bool => $own !== $held) || $isWhole && $held !== [null]) {
-            return null;
-        }
 
-        return new self(array_values($scopes), $isWhole ? null : array_values(array_filter($held, is_string(...))), $tenants);
+            return AiScope::tryFrom($parts[0]) !== null && (! isset($parts[1]) || preg_match(self::SLUG, $parts[1]) === 1);
+        }));
+
+        return $known === [] || count($known) !== count($abilities) ? null : self::of(array_filter($known, is_string(...)), $tenants);
     }
 
     /**
@@ -93,9 +76,42 @@ final readonly class Grant
      */
     public function abilities(): array
     {
-        return array_merge(...array_map(fn (AiScope $scope): array => $this->resources === null
-            ? [$scope->value]
-            : array_map(fn (string $slug): string => "{$scope->value}:{$slug}", $this->resources), $this->scopes));
+        return $this->abilities;
+    }
+
+    /**
+     * @internal
+     *
+     * @return list<AiScope>
+     */
+    public function scopes(): array
+    {
+        return array_values(array_filter(AiScope::cases(), fn (AiScope $scope): bool => array_any($this->abilities, fn (string $ability): bool => self::scopeOf($ability) === $scope->value)));
+    }
+
+    /**
+     * @internal
+     *
+     * @return list<string>|null The slugs that it names, or null where a scope of it covers every resource.
+     */
+    public function resources(): ?array
+    {
+        $slugs = [];
+        foreach ($this->abilities as $ability) {
+            $slug = explode(':', $ability, 2)[1] ?? null;
+            if ($slug === null) {
+                return null;
+            }
+            $slugs[$slug] = $slug;
+        }
+
+        return array_values($slugs);
+    }
+
+    /** @internal */
+    public function isEmpty(): bool
+    {
+        return $this->abilities === [] || $this->tenants === [];
     }
 
     /**
@@ -105,7 +121,7 @@ final readonly class Grant
      */
     public function covers(AiScope $scope, ?string $slug): bool
     {
-        return in_array($scope, $this->scopes, true) && ($this->resources === null || $slug !== null && in_array($slug, $this->resources, true));
+        return in_array($scope->value, $this->abilities, true) || $slug !== null && in_array("{$scope->value}:{$slug}", $this->abilities, true);
     }
 
     /**
@@ -115,7 +131,7 @@ final readonly class Grant
      */
     public function needed(AiScope $scope, ?string $slug): string
     {
-        return $this->resources === null || $slug === null ? $scope->value : "{$scope->value}:{$slug}";
+        return $slug === null || $this->resources() === null ? $scope->value : "{$scope->value}:{$slug}";
     }
 
     /** @internal */
@@ -124,11 +140,118 @@ final readonly class Grant
         return $this->tenants === null || $tenant !== null && in_array(self::tenantKey($tenant), $this->tenants, true);
     }
 
+    /**
+     * Whether the other lets a program do all that this one does, wherever it does.
+     *
+     * @internal
+     */
+    public function isWithin(self $other): bool
+    {
+        return $this->beyond($other)->abilities === [];
+    }
+
+    /**
+     * Whether the other works in every tenant where this one does.
+     *
+     * @internal
+     */
+    public function reachesNoFurther(self $other): bool
+    {
+        return $other->tenants === null || $this->tenants !== null && array_diff($this->tenants, $other->tenants) === [];
+    }
+
+    /**
+     * What it lets a program do that the other doesn't.
+     *
+     * @internal
+     */
+    public function beyond(self $other): self
+    {
+        return $this->reachesNoFurther($other)
+            ? new self(array_values(array_filter($this->abilities, fn (string $ability): bool => ! in_array($ability, $other->abilities, true) && ! in_array(self::scopeOf($ability), $other->abilities, true))), $this->tenants)
+            : $this;
+    }
+
+    /**
+     * With the other's scopes, in this one's tenants.
+     *
+     * @internal
+     */
+    public function with(self $other): self
+    {
+        return self::of([...$this->abilities, ...$other->abilities], $this->tenants);
+    }
+
+    /**
+     * @internal
+     *
+     * @param  list<string>  $scopes
+     */
+    public function onlyScopes(array $scopes): self
+    {
+        return new self(array_values(array_filter($this->abilities, fn (string $ability): bool => in_array(self::scopeOf($ability), $scopes, true))), $this->tenants);
+    }
+
+    /**
+     * @internal
+     *
+     * @param  list<string>  $slugs
+     */
+    public function within(array $slugs): self
+    {
+        $kept = [];
+        foreach ($this->abilities as $ability) {
+            foreach ($slugs as $slug) {
+                if (! str_contains($ability, ':')) {
+                    $kept[] = "{$ability}:{$slug}";
+                } elseif (str_ends_with($ability, ":{$slug}")) {
+                    $kept[] = $ability;
+                }
+            }
+        }
+
+        return self::of($kept, $this->tenants);
+    }
+
+    /**
+     * @internal
+     *
+     * @param  list<string>|null  $keys
+     */
+    public function inTenants(?array $keys): self
+    {
+        return match (true) {
+            $keys === null => $this,
+            $this->tenants === null => new self($this->abilities, array_values(array_unique($keys))),
+            default => new self($this->abilities, array_values(array_intersect($this->tenants, $keys))),
+        };
+    }
+
     /** @internal */
     public static function tenantKey(Model $tenant): string
     {
         $key = $tenant->getKey();
 
         return is_scalar($key) ? (string) $key : throw new InvalidArgumentException('A tenant without a key is none that a grant can name.');
+    }
+
+    /**
+     * @param  array<string>  $abilities
+     * @param  list<string>|null  $tenants
+     */
+    private static function of(array $abilities, ?array $tenants = null): self
+    {
+        $kept = [];
+        foreach (AiScope::cases() as $scope) {
+            $own = array_filter($abilities, fn (string $ability): bool => self::scopeOf($ability) === $scope->value);
+            array_push($kept, ...in_array($scope->value, $own, true) ? [$scope->value] : array_values(array_unique($own)));
+        }
+
+        return new self($kept, $tenants);
+    }
+
+    private static function scopeOf(string $ability): string
+    {
+        return explode(':', $ability, 2)[0];
     }
 }

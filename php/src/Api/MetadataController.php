@@ -23,6 +23,7 @@ final readonly class MetadataController
     {
         return new JsonResponse([
             'resource' => url(ApiRoutes::root($request)),
+            'authorization_servers' => $this->panel->programs->oauth === null ? [] : [$this->panel->url()],
             'scopes_supported' => array_column(AiScope::cases(), 'value'),
             'bearer_methods_supported' => ['header'],
             'resource_name' => ($this->panel->brandName ?? config()->string('app.name')).' API',

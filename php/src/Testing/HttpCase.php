@@ -111,7 +111,11 @@ final class HttpCase
         $url = $this->absolute($path).($query === [] ? '' : '?'.http_build_query($query));
         $headers = $this->headers($step);
         $form = array_map($this->text(...), (array) ($step->form ?? []));
-        $body = isset($step->json) ? (string) json_encode($this->matcher->filledJson($step->json)) : $this->text($step->body ?? '');
+        $body = match (true) {
+            isset($step->json) => (string) json_encode($this->matcher->filledJson($step->json)),
+            $form !== [] && ! isset($step->files) => http_build_query($form),
+            default => $this->text($step->body ?? ''),
+        };
 
         $response = $this->dispatch($persona, $this->text($step->method), $url, $headers, $form, $this->files($step), $body, $this->text($step->ip ?? '127.0.0.1'));
         for ($followed = 0; ($step->followRedirects ?? false) === true && $response->isRedirect() && $followed < self::REDIRECTS; $followed++) {

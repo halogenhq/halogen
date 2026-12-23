@@ -11,6 +11,7 @@ use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Schema\AiScope;
+use Halogen\Schema\AiTenantOption;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tenancy\Membership;
 use Halogen\Tenancy\Tenant;
@@ -93,6 +94,12 @@ final class TokenOffer
         return $this->tenants;
     }
 
+    /** @return list<AiTenantOption> */
+    public function tenantOptions(): array
+    {
+        return array_map(fn (Model&Tenant $tenant): AiTenantOption => new AiTenantOption($tenant->tenantName(), Grant::tenantKey($tenant)), array_values($this->tenants));
+    }
+
     /** @return non-empty-list<int> In days. */
     public function lifetimes(): array
     {
@@ -146,7 +153,10 @@ final class TokenOffer
      */
     private function opened(Resource $resource): array
     {
-        return array_filter($this->panel->programs->api === null ? [] : [$resource->resolveApi()], fn (ProgramAccess $access): bool => $access->isOpen());
+        return array_values(array_filter(
+            array_map(fn (Server $server): ProgramAccess => $server->access($resource), $this->panel->programs->servers()),
+            fn (ProgramAccess $access): bool => $access->isOpen(),
+        ));
     }
 
     private function offer(AiScope ...$scopes): void
