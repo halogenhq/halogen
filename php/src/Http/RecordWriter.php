@@ -85,7 +85,10 @@ final readonly class RecordWriter
             $resource->afterCreate($record);
             $this->hand($resource, $record, $attributes);
             $this->tenant->check($resource, $record);
-            $this->log->write($resource, LoggedEvent::Created->value, null, $record);
+            // A record that createRecord() found was there before.
+            if ($record->wasRecentlyCreated) {
+                $this->log->write($resource, LoggedEvent::Created->value, null, $record);
+            }
 
             return [$record, [...$links, ...self::toldOf($resource, $lists)]];
         });
