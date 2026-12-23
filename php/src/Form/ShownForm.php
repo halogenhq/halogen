@@ -5,19 +5,23 @@ declare(strict_types=1);
 namespace Halogen\Form;
 
 use Closure;
+use Halogen\Action\Action;
 use Halogen\Action\FormAction;
 use Halogen\Action\Item;
+use Halogen\Entries\Entry;
 use Halogen\Schema\Absent;
-use Halogen\Schema\BuiltinComponent;
+use Halogen\Schema\Component;
+use Halogen\Schema\EntryAction;
 use Halogen\Schema\FormAction as Schema;
 use Halogen\Schema\SectionAction;
+use Halogen\Schema\SectionHeaderAction;
 
 /**
  * What the user sees of a form.
  *
  * @internal
  */
-final readonly class ShownForm
+readonly class ShownForm
 {
     /** @var array<string, Field> */
     private array $fields;
@@ -72,13 +76,36 @@ final readonly class ShownForm
     }
 
     /**
+     * Those of a section's header.
+     *
+     * @param  list<Item|class-string<FormAction<*>|Action<*, *>>>  $actions
+     * @return list<SectionHeaderAction>|Absent
+     */
+    public function headerActions(array $actions): array|Absent
+    {
+        return $this->formActions(array_values(array_filter($actions, fn (Item|string $action): bool => $action instanceof Item || is_a($action, FormAction::class, true))));
+    }
+
+    /** The action beside an entry's value, which an infolist alone shows. */
+    public function suffix(Entry $entry): EntryAction|Absent
+    {
+        return Absent::Property;
+    }
+
+    /** What a repeated entry shows of each of its items, whose own conditions read the item. */
+    public function ofItems(): self
+    {
+        return new self([], $this->allows);
+    }
+
+    /**
      * @param  list<Field|FormComponent>  $components
-     * @return list<BuiltinComponent>
+     * @return list<Component>
      */
     public function draw(array $components): array
     {
         return array_values(array_filter(array_map(
-            fn (Field|FormComponent $component): ?BuiltinComponent => $component instanceof Field ? $this->field($component)?->toSchema() : $component->toSchema($this),
+            fn (Field|FormComponent $component): ?Component => $component instanceof Field ? $this->field($component)?->toSchema() : $component->toSchema($this),
             $components,
         )));
     }

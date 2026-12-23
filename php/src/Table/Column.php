@@ -7,7 +7,6 @@ namespace Halogen\Table;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\AggregateFunction;
 use Halogen\Eloquent\Column as ModelColumn;
-use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
 use Halogen\I18n\Words;
@@ -193,29 +192,6 @@ abstract class Column
             visibleFrom: $this->visibleFrom ?? Absent::Property,
             width: $this->width ?? Absent::Property,
         );
-    }
-
-    /**
-     * One wire object for each value. An array's key can't be a boolean, and PHP turns the digits of a text into a number.
-     *
-     * @template TShown
-     * @template TObject of object
-     *
-     * @param  array<TShown>  $shown
-     * @param  callable(mixed, TShown): TObject  $make
-     * @return list<TObject>|Absent
-     */
-    protected function byValue(array $shown, callable $make): array|Absent
-    {
-        $cast = $this->column instanceof ModelColumn ? $this->column->cast() : null;
-        $kind = $cast === null ? null : ValueKind::ofCast($cast);
-        $values = array_map(fn (int|string $key): mixed => match ($kind) {
-            ValueKind::Boolean => (bool) $key,
-            ValueKind::Text => ModelCast::isIntegerEnum((string) $cast) ? $key : (string) $key,
-            default => $key,
-        }, array_keys($shown));
-
-        return $shown === [] ? Absent::Property : array_map($make, $values, array_values($shown));
     }
 
     /**

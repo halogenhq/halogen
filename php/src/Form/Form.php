@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace Halogen\Form;
 
 use Closure;
+use Halogen\Entries\Entry;
 use Halogen\Schema\Absent;
-use Halogen\Schema\BuiltinComponent;
+use Halogen\Schema\Component;
 use Halogen\Schema\Form as Schema;
 use Halogen\Schema\Map;
 use Halogen\Schema\OptionModals;
@@ -83,11 +84,23 @@ final class Form
     }
 
     /**
+     * Those that its layouts hold too.
+     *
+     * @internal
+     *
+     * @return list<Entry>
+     */
+    public function entries(): array
+    {
+        return Entry::within($this->components);
+    }
+
+    /**
      * What the user sees of it, without the form around it.
      *
      * @internal
      *
-     * @return list<BuiltinComponent>
+     * @return list<Component>
      */
     public function draw(ShownForm $form): array
     {
@@ -122,7 +135,7 @@ final class Form
      * @param  list<Field|FormComponent>  $components
      * @return list<Layout>
      */
-    private static function layoutsOf(array $components): array
+    public static function layoutsOf(array $components): array
     {
         return array_merge([], ...array_map(
             fn (Field|FormComponent $component): array => $component instanceof Layout ? [$component, ...self::layoutsOf($component->components())] : [],

@@ -1,0 +1,400 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Support;
+
+use Halogen\Eloquent\Aggregate;
+use Halogen\Eloquent\Column as ModelColumn;
+use Halogen\Eloquent\RelatedColumn;
+use Halogen\Eloquent\Relation;
+use Halogen\I18n\Timezone;
+use Halogen\Schema\Absent;
+use Halogen\Schema\CodeKind;
+use Halogen\Schema\Color;
+use Halogen\Schema\CustomColor;
+use Halogen\Schema\CustomIcon;
+use Halogen\Schema\DateFormat;
+use Halogen\Schema\DateStyle;
+use Halogen\Schema\FontFamily;
+use Halogen\Schema\FontWeight;
+use Halogen\Schema\Icon;
+use Halogen\Schema\NumberFormat;
+use Halogen\Schema\PhoneFormat;
+use Halogen\Schema\TextFormat;
+use Halogen\Schema\TextSize;
+use Halogen\Schema\ValueColor;
+use Halogen\Schema\ValueLabel;
+use Halogen\Table\Computed;
+use InvalidArgumentException;
+
+/**
+ * How a column and an entry show a value as text.
+ *
+ * @internal
+ */
+trait FormatsText
+{
+    /** @internal */
+    public private(set) bool $isBadge = false;
+
+    private ?DateFormat $format = null;
+
+    private ?string $timezone = null;
+
+    private ?NumberFormat $numeric = null;
+
+    private ?CodeKind $nameOf = null;
+
+    private ?PhoneFormat $phone = null;
+
+    private ?string $prefix = null;
+
+    private ?string $suffix = null;
+
+    private Icon|CustomIcon|null $icon = null;
+
+    private Color|CustomColor|null $color = null;
+
+    /** @var array<Color|CustomColor> */
+    private array $colors = [];
+
+    /** @var array<string> */
+    private array $labels = [];
+
+    private bool $isCopyable = false;
+
+    private ?int $limit = null;
+
+    private ?int $lineClamp = null;
+
+    private bool $isList = false;
+
+    private ?int $listLimit = null;
+
+    private bool $isBulleted = false;
+
+    private bool $isExpandable = false;
+
+    private ?string $separator = null;
+
+    private ?int $words = null;
+
+    private ?TextSize $size = null;
+
+    private ?FontWeight $weight = null;
+
+    private ?FontFamily $fontFamily = null;
+
+    private ?DateStyle $dateStyle = null;
+
+    private ?DateStyle $timeStyle = null;
+
+    private ?DateFormat $dateTooltip = null;
+
+    public function badge(): static
+    {
+        $this->isBadge = true;
+
+        return $this;
+    }
+
+    public function date(): static
+    {
+        $this->format = DateFormat::Date;
+
+        return $this;
+    }
+
+    public function dateTime(): static
+    {
+        $this->format = DateFormat::DateTime;
+
+        return $this;
+    }
+
+    /** Shows its times in this IANA zone, such as `Asia/Ho_Chi_Minh`, wherever the user is. */
+    public function timezone(string $timezone): static
+    {
+        if (! Timezone::isKnown($timezone)) {
+            throw new InvalidArgumentException("[{$timezone}] is no time zone that PHP knows.");
+        }
+        $this->timezone = $timezone;
+
+        return $this;
+    }
+
+    /** How long ago the time was. */
+    public function since(): static
+    {
+        $this->format = DateFormat::Since;
+
+        return $this;
+    }
+
+    /** An amount in the currency of an ISO 4217 code. */
+    public function money(string $currency): static
+    {
+        $this->numeric = new NumberFormat(currency: $currency);
+
+        return $this;
+    }
+
+    /** A number in the page's locale. */
+    public function numeric(?int $decimalPlaces = null): static
+    {
+        $this->numeric = new NumberFormat(decimalPlaces: $decimalPlaces ?? Absent::Property);
+
+        return $this;
+    }
+
+    /** Shows a country's name in place of its ISO 3166-1 code. */
+    public function countryName(): static
+    {
+        $this->nameOf = CodeKind::Country;
+
+        return $this;
+    }
+
+    /** Shows a currency's name in place of its ISO 4217 code. */
+    public function currencyName(): static
+    {
+        $this->nameOf = CodeKind::Currency;
+
+        return $this;
+    }
+
+    /** Shows a language's name in place of its code. */
+    public function languageName(): static
+    {
+        $this->nameOf = CodeKind::Language;
+
+        return $this;
+    }
+
+    /** Shows a time zone's name in place of its IANA name. */
+    public function timeZoneName(): static
+    {
+        $this->nameOf = CodeKind::TimeZone;
+
+        return $this;
+    }
+
+    /** Shows a number in E.164 as people write it, with a link that calls it. */
+    public function phone(PhoneFormat $format = PhoneFormat::International): static
+    {
+        $this->phone = $format;
+
+        return $this;
+    }
+
+    public function prefix(string $prefix): static
+    {
+        $this->prefix = $prefix;
+
+        return $this;
+    }
+
+    public function suffix(string $suffix): static
+    {
+        $this->suffix = $suffix;
+
+        return $this;
+    }
+
+    public function icon(Icon|CustomIcon $icon): static
+    {
+        $this->icon = $icon;
+
+        return $this;
+    }
+
+    public function color(Color|CustomColor $color): static
+    {
+        $this->color = $color;
+
+        return $this;
+    }
+
+    /** @param array<Color|CustomColor> $colors By value, over `color()`. */
+    public function colors(array $colors): static
+    {
+        $this->colors = array_replace($this->colors, $colors);
+
+        return $this;
+    }
+
+    /** @param array<string> $labels By value, in place of the value. */
+    public function labels(array $labels): static
+    {
+        $this->labels = array_replace($this->labels, $labels);
+
+        return $this;
+    }
+
+    public function copyable(): static
+    {
+        $this->isCopyable = true;
+
+        return $this;
+    }
+
+    public function limit(int $characters): static
+    {
+        $this->limit = $characters;
+
+        return $this;
+    }
+
+    public function lineClamp(int $lines): static
+    {
+        $this->lineClamp = $lines;
+
+        return $this;
+    }
+
+    /** Shows each value of a list. */
+    public function list(): static
+    {
+        $this->isList = true;
+
+        return $this;
+    }
+
+    /** Shows the first values of a list, and how many more there are. */
+    public function limitList(int $values): static
+    {
+        $this->isList = true;
+        $this->listLimit = $values;
+
+        return $this;
+    }
+
+    /** The time of day alone. */
+    public function time(): static
+    {
+        $this->format = DateFormat::Time;
+
+        return $this;
+    }
+
+    /** How long the date is, as in `2 November 2026`, and in what detail. */
+    public function dateStyle(DateStyle $style): static
+    {
+        $this->dateStyle = $style;
+
+        return $this;
+    }
+
+    public function timeStyle(DateStyle $style): static
+    {
+        $this->timeStyle = $style;
+
+        return $this;
+    }
+
+    /** Shows the time in this format on hover, such as the full one of what `since()` shortens. */
+    public function dateTooltip(DateFormat $format = DateFormat::DateTime): static
+    {
+        $this->dateTooltip = $format;
+
+        return $this;
+    }
+
+    public function size(TextSize $size): static
+    {
+        $this->size = $size;
+
+        return $this;
+    }
+
+    public function weight(FontWeight $weight): static
+    {
+        $this->weight = $weight;
+
+        return $this;
+    }
+
+    public function fontFamily(FontFamily $family): static
+    {
+        $this->fontFamily = $family;
+
+        return $this;
+    }
+
+    /** Shows the first words. */
+    public function words(int $words): static
+    {
+        $this->words = $words;
+
+        return $this;
+    }
+
+    /** Splits a text into the values of a list. */
+    public function separator(string $separator = ','): static
+    {
+        $this->separator = $separator;
+
+        return $this;
+    }
+
+    /** Shows each value of a list beside a bullet. */
+    public function bulleted(): static
+    {
+        $this->isBulleted = true;
+
+        return $this;
+    }
+
+    /** Opens the values that `limitList()` keeps back. */
+    public function expandableLimitedList(): static
+    {
+        $this->isExpandable = true;
+
+        return $this;
+    }
+
+    /** @return list<string> */
+    private function formatProblems(): array
+    {
+        return array_keys(array_filter([
+            'has a limitList() of no values.' => $this->listLimit !== null && $this->listLimit < 1,
+            'has expandableLimitedList() without a limitList().' => $this->isExpandable && $this->listLimit === null,
+        ]));
+    }
+
+    /** @param ModelColumn<*, mixed>|RelatedColumn<*, mixed>|Relation<*>|Aggregate|Computed $of */
+    private function toFormat(ModelColumn|RelatedColumn|Relation|Aggregate|Computed $of, bool|Absent $wrap): TextFormat
+    {
+        return new TextFormat(
+            badge: $this->isBadge ?: Absent::Property,
+            bulleted: $this->isBulleted ?: Absent::Property,
+            color: $this->color ?? Absent::Property,
+            colors: ByValue::of($of, $this->colors, fn (mixed $value, Color|CustomColor $color) => new ValueColor($color, $value)),
+            copyable: $this->isCopyable ?: Absent::Property,
+            dateStyle: $this->dateStyle ?? Absent::Property,
+            dateTooltip: $this->dateTooltip ?? Absent::Property,
+            expandableLimitedList: $this->isExpandable ?: Absent::Property,
+            fontFamily: $this->fontFamily ?? Absent::Property,
+            format: $this->format ?? Absent::Property,
+            icon: $this->icon ?? Absent::Property,
+            labels: ByValue::of($of, $this->labels, fn (mixed $value, string $label) => new ValueLabel($label, $value)),
+            limit: $this->limit ?? Absent::Property,
+            limitList: $this->listLimit ?? Absent::Property,
+            lineClamp: $this->lineClamp ?? Absent::Property,
+            list: $this->isList ?: Absent::Property,
+            nameOf: $this->nameOf ?? Absent::Property,
+            numeric: $this->numeric ?? Absent::Property,
+            phone: $this->phone ?? Absent::Property,
+            prefix: $this->prefix ?? Absent::Property,
+            separator: $this->separator ?? Absent::Property,
+            size: $this->size ?? Absent::Property,
+            suffix: $this->suffix ?? Absent::Property,
+            timeStyle: $this->timeStyle ?? Absent::Property,
+            timezone: $this->timezone ?? Absent::Property,
+            weight: $this->weight ?? Absent::Property,
+            words: $this->words ?? Absent::Property,
+            wrap: $wrap,
+        );
+    }
+}

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Halogen\Form;
 
+use Closure;
 use Halogen\Schema\Expr;
 use Halogen\Schema\Operation;
+use Illuminate\Database\Eloquent\Model;
 
 /** @internal */
 trait TakesVisibility
@@ -19,6 +21,20 @@ trait TakesVisibility
     public function visibleFor(string $ability): static
     {
         $this->shown->for($ability);
+
+        return $this;
+    }
+
+    /**
+     * Shows it, with its entries, on the records that the closure returns true for. An infolist's layout alone takes it.
+     *
+     * @template TModel of Model
+     *
+     * @param  Closure(TModel): bool  $visible
+     */
+    public function visibleUsing(Closure $visible): static
+    {
+        $this->shown->if($visible);
 
         return $this;
     }
