@@ -15,7 +15,6 @@ use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Dashboards\ClearReports;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Halogen\Tests\Fixtures\Newsroom\StaffResource;
-use Halogen\Tests\Fixtures\Newsroom\TagResource;
 
 /** A panel whose publications' records programs read and write. */
 final class WirePanelProvider extends PanelProvider
@@ -30,6 +29,6 @@ final class WirePanelProvider extends PanelProvider
             ->api(Api::make()->rateLimit(20)->writeRateLimit(6)->action(ClearReports::class))
             ->mcp(Mcp::make()->rateLimit(20)->writeRateLimit(6)->allowedOrigins('https://claude.ai:443')->action(ClearReports::class))
             ->userMenuItems([MenuItem::action(ClearReports::class)])
-            ->resources([WiredArticleResource::class, WiredIssueResource::class, WiredSeriesResource::class, TagResource::class, StaffResource::class]);
+            ->resources([WiredArticleResource::class, WiredIssueResource::class, WiredSeriesResource::class, WiredTagResource::class, StaffResource::class]);
     }
 }

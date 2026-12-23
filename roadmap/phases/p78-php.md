@@ -720,7 +720,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 **T78.49 notes**
 - **`mcp()`** serves P55's tools at `{panel}/{tenant}/mcp`, on `laravel/mcp` 1.x over Streamable HTTP. The panel's own URL runs no call when the panel has tenants, and gives the OAuth metadata.
 - **`laravel/mcp` serves the protocol:** the transport, the versions, the headers and the errors. Halogen adds its methods through the server's `addMethod`: `tools/list` by the token's grant, `tools/call` with the user's confirmation, and `tasks/get` and `tasks/cancel` over a queued run. The origins and the limits are middleware. `mcp/sdk` wasn't needed.
-- **Nothing opens by default.** A resource without `ai()` is closed to AI clients, as one without `api()` is to programs. Each of The Forge's resources states what it opens.
+- **AI clients read by default** (D49), and `AiAccess::none()` closes a resource. Writes and actions open one by one, and the API opens nothing by itself.
 - **The tools** in `src/Ai/Tools` name no protocol, so the assistant takes them (T78.51). They read and write through `src/Records`, as the API does.
 - **A confirmation** is sealed with the user, the credential, the panel, the tenant and the arguments, and works once.
 - **`identityProvider()`** on `OAuthServer` is Enterprise-Managed Authorization, for this server alone. `firebase/php-jwt` verifies the signature, and Halogen checks the claims. A user is linked by a verified address, then by the provider's subject in `halogen_oauth_identities`.

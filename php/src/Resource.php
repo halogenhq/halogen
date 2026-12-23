@@ -501,14 +501,14 @@ abstract class Resource
     }
 
     /**
-     * What the resource opens to AI clients, through the panel's MCP server, which is nothing unless it says so. A call runs
-     * as the user of its token, under the policy, the tenant and the form's rules.
+     * What the resource opens to AI clients, through the panel's MCP server. They read it unless it says otherwise, and
+     * `AiAccess::none()` closes it. A call runs as the user of its token, under the policy, the tenant and the form's rules.
      *
      * @param  Columns<TModel>  $columns
      */
     public function ai(Columns $columns): AiAccess
     {
-        return AiAccess::none();
+        return AiAccess::read();
     }
 
     /** @internal */

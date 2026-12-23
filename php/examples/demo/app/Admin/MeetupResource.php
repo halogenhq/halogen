@@ -23,7 +23,6 @@ use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\EditAction;
 use Halogen\Action\ReplicateAction;
-use Halogen\Ai\AiAccess;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\FileEntry;
@@ -117,11 +116,6 @@ final class MeetupResource extends Resource implements HasNavigationBadge
         $meetups = $this->scopedQuery()->whereNull('cancelled_at')->whereBetween('starts_at', [now(), now()->addWeek()])->count();
 
         return $meetups === 0 ? null : new NavigationBadge((string) $meetups, tooltip: __('Meetups this week'));
-    }
-
-    public function ai(Columns $meetup): AiAccess
-    {
-        return AiAccess::read();
     }
 
     public function form(Columns $meetup): Form

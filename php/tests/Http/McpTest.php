@@ -92,7 +92,7 @@ it('lists the tools that the token and the policies leave', function () {
     expect($names(WireTestCase::token($desk->ada)))->toBe(['describe-resources', 'list-records', 'get-record', 'create-record', 'update-record', 'delete-record', 'run-action'])
         ->and($names(WireTestCase::token($desk->ada, grant: Grant::make(AiScope::Read))))->toBe(['describe-resources', 'list-records', 'get-record']);
     mcp(WireTestCase::token($desk->ada), 'tools/list')
-        ->assertJsonPath('result.tools.1.inputSchema.properties.resource.enum', ['articles', 'issues', 'series'])
+        ->assertJsonPath('result.tools.1.inputSchema.properties.resource.enum', ['articles', 'issues', 'series', 'staff'])
         ->assertJsonPath('result.tools.1.annotations.readOnlyHint', true)
         ->assertJsonPath('result.tools.5.annotations.destructiveHint', true);
 });
@@ -111,7 +111,7 @@ it('describes what the caller reaches', function () {
     $token = WireTestCase::token($desk->ada);
     $of = fn (string $slug, string $path): mixed => tool($token, 'describe-resources', ['resource' => $slug])->json("result.structuredContent.resources.0.{$path}");
     tool($token, 'describe-resources')->assertOk()
-        ->assertJsonPath('result.structuredContent.resources.*.resource', ['articles', 'issues', 'series'])
+        ->assertJsonPath('result.structuredContent.resources.*.resource', ['articles', 'issues', 'series', 'staff'])
         ->assertJsonPath('result.structuredContent.panelActions', []);
 
     expect($of('articles', 'actions.*.name'))->toEqualCanonicalizing(['move', 'move-selected', 'feature-selected', 'delete'])
@@ -119,7 +119,7 @@ it('describes what the caller reaches', function () {
         ->and($of('articles', 'create.required'))->toBe(['title', 'issue_id', 'author_id'])
         ->and($of('articles', 'create.properties.title.maxLength'))->toBe(120)
         ->and($of('articles', 'filters.properties.section.oneOf'))->toBe([['const' => 'news', 'title' => 'News'], ['const' => 'culture', 'title' => 'Culture']])
-        ->and($of('articles', 'fields.*.relatedResource'))->toBe([null, 'issues', null])
+        ->and($of('articles', 'fields.*.relatedResource'))->toBe([null, 'issues', 'staff'])
         ->and($of('issues', 'fields.*.name'))->toBe(['title'])
         ->and($of('series', 'fields.*.name'))->toBe(['title', 'issue_id', 'parent_id', 'tags', 'editors', 'lead_type', 'lead_id', 'desk', 'city', 'icon'])
         ->and($of('series', 'relationships.0.actions'))->toBe(['attach', 'detach'])
@@ -140,7 +140,7 @@ it("reads the caller's own records alone", function () {
     $missing = tool($token, 'get-record', ['resource' => 'articles', 'key' => '999'])->assertJsonPath('result.structuredContent.error', 'not_found');
     expect(tool($token, 'get-record', ['resource' => 'articles', 'key' => (string) $desk->foreign->id])->json('result'))->toBe($missing->json('result'));
     $get = ['resource' => 'articles', 'key' => $desk->article->id];
-    tool($token, 'get-record', $get)->assertJsonPath('result.structuredContent.related', [['field' => 'issue_id', 'resource' => 'issues', 'key' => (string) $desk->issue->id]]);
+    tool($token, 'get-record', $get)->assertJsonPath('result.structuredContent.related', [['field' => 'issue_id', 'resource' => 'issues', 'key' => (string) $desk->issue->id], ['field' => 'author_id', 'resource' => 'staff', 'key' => (string) $desk->ada->id]]);
     tool($token, 'get-record', [...$get, 'field' => 'title'])->assertJsonPath('result.structuredContent.value', 'Borrowing');
     tool($token, 'get-record', ['resource' => 'issues', 'key' => $desk->issue->id, 'field' => 'note'])->assertJsonPath('result.structuredContent.error', 'invalid');
     tool($token, 'list-records', ['resource' => 'articles', 'nope' => 1])->assertJsonPath('result.structuredContent.error', 'invalid');

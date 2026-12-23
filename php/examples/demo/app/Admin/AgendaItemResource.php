@@ -12,7 +12,6 @@ use Halogen\Action\EditAction;
 use Halogen\Action\ExportAction;
 use Halogen\Action\Page;
 use Halogen\Action\ViewAction;
-use Halogen\Ai\AiAccess;
 use Halogen\Api\ApiAccess;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
@@ -71,11 +70,6 @@ final class AgendaItemResource extends Resource implements HasNavigationBadge
         $unconfirmed = $this->scopedQuery()->where('confirmed', false)->count();
 
         return $unconfirmed === 0 ? null : new NavigationBadge((string) $unconfirmed, color: Color::Warning);
-    }
-
-    public function ai(Columns $item): AiAccess
-    {
-        return AiAccess::read();
     }
 
     /** The venue's screen shows the programme. */

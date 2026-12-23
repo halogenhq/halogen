@@ -11,7 +11,6 @@ use App\Models\Post;
 use App\Models\User;
 use Halogen\Action\Definition;
 use Halogen\Action\DeleteAction;
-use Halogen\Ai\AiAccess;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -79,11 +78,6 @@ final class DraftResource extends Resource
     public function query(Builder $query): Builder
     {
         return $query->where('user_id', Auth::id())->where('published', false);
-    }
-
-    public function ai(Columns $post): AiAccess
-    {
-        return AiAccess::read();
     }
 
     public function form(Columns $post): Form
