@@ -8,8 +8,13 @@ describe('fieldWidth', () => {
             'max-w-field-money',
         );
         expect(fieldWidth({ type: 'number', suffix: 'min' })).toBe('max-w-field-number');
+        expect(fieldWidth({ type: 'number', placeholder: 'Unlimited' })).toBe('max-w-field-number');
         expect(fieldWidth({ maxLength: 2 })).toBe('max-w-field-code');
         expect(fieldWidth({ maxLength: 8 })).toBe('max-w-field-code');
+    });
+
+    it('widens a number for a placeholder that its width would cut', () => {
+        expect(fieldWidth({ type: 'number', placeholder: 'Không giới hạn' })).toBe('max-w-field-money');
     });
 
     it('lets other text span its column', () => {
