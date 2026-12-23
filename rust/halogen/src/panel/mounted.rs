@@ -4,6 +4,7 @@ use std::sync::{Arc, LazyLock, PoisonError, RwLock};
 
 use super::AnyPanel;
 use crate::PanelUser;
+use crate::ai::oauth::sites::{Place, Site, Sites, TenantSites};
 use crate::boot::{short, short_name};
 use crate::console::{PanelDoctor, PanelFiles, PanelSsr};
 #[cfg(feature = "dev-mcp")]
@@ -27,7 +28,7 @@ pub(crate) fn current_id() -> Option<String> {
 pub(crate) const CURRENT_URL: &str = "halogen.panel_url";
 
 #[derive(Default)]
-pub(crate) struct Panels(RwLock<Vec<Mounted>>);
+pub(crate) struct Panels(RwLock<Vec<Mounted>>, Arc<Sites>);
 
 struct Mounted {
     user: TypeId,
@@ -90,6 +91,20 @@ impl Panels {
         for other in panels.iter().filter(|other| other.path == path) {
             other.shares_path.store(true, Ordering::Relaxed);
             panel.shares_path.store(true, Ordering::Relaxed);
+        }
+        let index = self.1.add(Site {
+            domain: domain.clone(),
+            path: path.clone(),
+            tenants: panel.tenancy.is_enabled().then(|| TenantSites {
+                domain: panel.tenancy.domain.as_deref().map(str::to_owned),
+                prefix: panel.tenancy.route_prefix.as_deref().map(str::to_owned),
+            }),
+        });
+        if let Some(oauth) = &panel.ai.oauth {
+            oauth.is_at(Place {
+                sites: Arc::clone(&self.1),
+                index,
+            });
         }
         panels.push(Mounted {
             user: TypeId::of::<U>(),

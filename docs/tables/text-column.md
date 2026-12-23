@@ -508,17 +508,13 @@ You may include a name in the table's [search](searching.md) using :rust[`search
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/5]{meta='title="app/Admin/CustomerResource.php"'}
 
-:::rust
-By default, the search [ignores case and accents](searching.md#accents-and-capital-letters). If they distinguish one product code from another, use `without_search_folding`:
+By default, the search [ignores case and accents](searching.md#accents-and-capital-letters). If they distinguish one product code from another, use :rust[`without_search_folding`]:go[`WithoutSearchFolding`]:php[`withoutSearchFolding`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/6]
-:::
-
-:::go
-By default, the search [ignores case and accents](searching.md#accents-and-capital-letters). If they distinguish one product code from another, use `WithoutSearchFolding`:
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/6]{meta='title="admin/columns.go"'}
-:::
+
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/6]{meta='title="app/Admin/ProductResource.php"'}
 
 To give a column a search box of its own, use :rust[`searchable_individually`]:go[`SearchableIndividually`]:php[`searchableIndividually`]. The column still takes part in the table's search:
 
@@ -538,11 +534,13 @@ If you want to search a phone number only from its own box, add :rust[`without_g
 
 ### Sorting codes
 
-By default, text sorts alphabetically, with upper and lower case together. To distinguish them when [sorting](columns.md#sorting-and-searching) a code, use :rust[`sort_collation`]:go[`SortCollation`] with binary collation:
+By default, text sorts alphabetically, with upper and lower case together. To distinguish them when [sorting](columns.md#sorting-and-searching) a code, use :rust[`sort_collation`]:go[`SortCollation`]:php[`sortCollation`] with binary collation:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/4]
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/4]{meta='title="admin/columns.go"'}
+
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/4]{meta='title="app/Admin/ProductResource.php"'}
 
 ### Showing translated text
 
@@ -641,8 +639,8 @@ A text column also has the [methods that columns share](columns.md). See [relati
 | Items | `list`, `bulleted`, `separator` | `List`, `Bulleted`, `Separator` | `list`, `bulleted`, `separator` | Put items on separate lines, add bullets or split text. |
 | Long lists | `limit_list`, `expandable_limited_list` | `LimitList`, `ExpandableLimitedList` | `limitList`, `expandableLimitedList` | Count the remaining items or let users reveal them. |
 | Rich text | `markdown`, `html` | `Markdown`, `HTML` | `markdown`, `html` | Show sanitized Markdown or HTML. |
-| Search | `without_search_folding`, `searchable_individually`, `without_global_search` | `WithoutSearchFolding`, `SearchableIndividually`, `WithoutGlobalSearch` | `searchableIndividually`, `withoutListSearch` | Keep case and accents or use a separate search box. |
-| Order | `sort_collation` | `SortCollation` | | Choose how the database compares text. |
+| Search | `without_search_folding`, `searchable_individually`, `without_global_search` | `WithoutSearchFolding`, `SearchableIndividually`, `WithoutGlobalSearch` | `withoutSearchFolding`, `searchableIndividually`, `withoutListSearch` | Keep case and accents or use a separate search box. |
+| Order | `sort_collation` | `SortCollation` | `sortCollation` | Choose how the database compares text. |
 | Translation | `translatable` | `Translatable` | `translatable` | Read a translation in the selected language. |
 | Help | `tooltip`, `tooltip_with` | `Tooltip`, `TooltipFunc` | `tooltip`, `tooltipUsing` | Explain a value on hover or focus. |
 | Clipboard | `copyable` | `Copyable` | `copyable` | Add a copy button. |

@@ -21,6 +21,9 @@ use Halogen\Form\ListField;
 use Halogen\Http\FormRules;
 use Halogen\Http\Links;
 use Halogen\I18n\Translations;
+use Halogen\RelatedValues\HeldValue;
+use Halogen\RelatedValues\OffersOptions;
+use Halogen\RelatedValues\RelatedValue;
 use Halogen\Schema\Operation;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
@@ -28,6 +31,7 @@ use Halogen\Table\TextColumn;
 use Halogen\Widgets\RelatedTrend;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\JsonSchema\JsonSchemaTypeFactory;
 use JsonSerializable;
 use ReflectionClass;
 use ReflectionNamedType;
@@ -207,6 +211,9 @@ final class JsonSchemas
     /** @return JsonSchema */
     public static function ofField(Field $field): array
     {
+        if ($field->related !== null) {
+            return self::ofRelated($field->name(), $field->related);
+        }
         if ($field->isTranslatable()) {
             return self::ofLanguages();
         }
@@ -228,6 +235,19 @@ final class JsonSchemas
         return is_a($holder, Input::class, true)
             ? self::ofType(InputClass::types($holder)[$field->name()] ?? null)
             : (is_a($holder, Model::class, true) ? self::ofColumn(new $holder, $field->column->name()) : []);
+    }
+
+    /**
+     * @param  RelatedValue<Model, mixed>  $value
+     * @return JsonSchema
+     */
+    private static function ofRelated(string $name, RelatedValue $value): array
+    {
+        $said = $value->schema(new JsonSchemaTypeFactory)?->toArray();
+
+        return $said ?? ($value instanceof OffersOptions
+            ? ['type' => 'array', 'items' => ['type' => 'string']]
+            : self::ofColumn(HeldValue::of($name, $value->cast()), $name));
     }
 
     /** @return JsonSchema */

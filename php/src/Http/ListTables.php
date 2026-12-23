@@ -66,7 +66,7 @@ final readonly class ListTables
             $columns[] = $column->description !== null && ! $isOpen($column->description) ? $column->withoutDescription() : $column;
         }
 
-        $extra = array_values(array_filter($table->searchable, $isOpen));
+        $extra = self::compared($table, array_values(array_filter($table->searchable, $isOpen)));
         $searched = [...array_merge(...array_map(fn (Column $column): array => $column->isInListSearch ? $column->searchColumns() : [], $columns)), ...$extra];
         // What an index, an engine or the host finds in a withheld column would tell its value.
         $isWithheld = count($searched) < count($table->searchable) + array_sum(array_map(fn (Column $column): int => $column->isInListSearch ? count($column->searchColumns()) : 0, $table->columns));
@@ -149,7 +149,22 @@ final readonly class ListTables
      */
     public function open(Resource $resource, array $columns): array
     {
-        return array_values(array_filter($columns, $this->isOpen($resource, $this->columns($resource, $this->access->table($resource)))));
+        $table = $this->access->table($resource);
+
+        return self::compared($table, array_values(array_filter($columns, $this->isOpen($resource, $this->columns($resource, $table)))));
+    }
+
+    /**
+     * The columns as the table's own search compares their text.
+     *
+     * @param  list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>  $columns
+     * @return list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>
+     */
+    private static function compared(Table $table, array $columns): array
+    {
+        $exact = array_merge([], ...array_map(fn (Column $column): array => $column->exactColumns(), $table->columns));
+
+        return array_map(fn (ModelColumn|RelatedColumn $column): ModelColumn|RelatedColumn => in_array($column, $exact) ? $column->exactly() : $column, $columns);
     }
 
     /**

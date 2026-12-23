@@ -20,6 +20,7 @@ use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Entries\Infolist;
+use Halogen\ResourceAdditions;
 use Halogen\Schema;
 use Halogen\Schema\Color;
 use Halogen\Schema\ColumnLayout;
@@ -34,6 +35,7 @@ use Halogen\Schema\SearchMode;
 use Halogen\Schema\TableDensity;
 use Halogen\Schema\Width;
 use Halogen\Support\Responsive;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -280,7 +282,7 @@ final class Table
      *
      * @var list<Column>
      */
-    public readonly array $columns;
+    public private(set) array $columns;
 
     /** @internal */
     public private(set) ?Board $board = null;
@@ -300,9 +302,9 @@ final class Table
     private bool $hasOwnToolbarActions = false;
 
     /** @param list<Laid> $laid */
-    private function __construct(private readonly array $laid)
+    private function __construct(private array $laid)
     {
-        $this->columns = array_merge([], ...array_map(fn (Laid $part): array => $part->columns(), $laid));
+        $this->columns = self::columnsOf($laid);
         $this->recordActions = [ActionGroup::make([EditAction::make(), DeleteAction::make()])];
         $this->toolbarActions = [DeleteBulkAction::make()];
     }
@@ -458,8 +460,9 @@ final class Table
      * searchable column searches the others by the text that they contain.
      *
      * @template TModel of Model
+     * @template TUser of Authenticatable
      *
-     * @param  Closure(Builder<TModel>, string): mixed  $search
+     * @param  Closure(Builder<TModel>, string, TUser): mixed  $search
      */
     public function searchUsing(Closure $search): self
     {
@@ -606,6 +609,28 @@ final class Table
         }
 
         return $table;
+    }
+
+    /** @internal The table with what the panel adds to several resources. */
+    public function adding(ResourceAdditions $additions): self
+    {
+        $table = clone $this;
+        $table->laid = [...$this->laid, ...$additions->columns];
+        $table->columns = self::columnsOf($table->laid);
+        $table->filters = [...$this->filters, ...$additions->filters];
+        $table->recordActions = [...$this->recordActions, ...$additions->recordActions];
+        $table->toolbarActions = [...$this->toolbarActions, ...$additions->bulkActions];
+
+        return $table;
+    }
+
+    /**
+     * @param  list<Laid>  $laid
+     * @return list<Column>
+     */
+    private static function columnsOf(array $laid): array
+    {
+        return array_merge([], ...array_map(fn (Laid $part): array => $part->columns(), $laid));
     }
 
     /** @internal The table with nothing that changes a record. */

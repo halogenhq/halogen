@@ -25,6 +25,8 @@ A count tells you how many orders a customer has placed, but not whether they st
 
 The line has no axes or numbers. If your team needs to read the values, use a [chart](../widgets/charts.md). Someone who uses a screen reader hears the lowest, the highest and the last value.
 
+The line includes every related record that isn't in the trash, even those the user may not view.:rust[ In a panel with tenants, it also includes related records of other tenants.]:go[ In a panel with tenants, it also includes related records of other tenants.]
+
 One query reads the orders of every customer on the page, so a long page doesn't mean a query for each row.
 
 :::go

@@ -88,11 +88,10 @@ final readonly class PasswordResets
         assert($user instanceof Authenticatable);
         self::write($user, $this->hasher->make($password));
         assert($user instanceof Model);
-        // In no transaction, since a token issued before its commit would still find the client's consent.
-        $ended = $this->programs->end($user);
         event(new PasswordReset($user));
 
-        return $ended;
+        // In no transaction, since a token issued before its commit would still find the client's consent.
+        return $this->programs->end($user);
     }
 
     /** A new remember token, since a cookie of the old one logs in wherever no middleware compares the password. */

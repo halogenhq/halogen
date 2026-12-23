@@ -18,6 +18,7 @@ import (
 	"math"
 	"path"
 	"strings"
+	"sync"
 	"time"
 
 	"go.laravel.com/crypt"
@@ -63,6 +64,25 @@ func (s Storage) IsPublic() bool {
 	}
 
 	return s.Disk == "public"
+}
+
+type viewerKey struct{}
+
+// ForViewer returns a context on which the entries of a record show its private
+// files only when canView, asked once for them all, says that the user may view
+// the record. On any other context, the caller has asked the policy.
+func ForViewer(ctx context.Context, canView func() (bool, error)) context.Context {
+	return context.WithValue(ctx, viewerKey{}, sync.OnceValues(canView))
+}
+
+// IsShown reports whether an entry on ctx shows the files.
+func (s Storage) IsShown(ctx context.Context) (bool, error) {
+	canView, ok := ctx.Value(viewerKey{}).(func() (bool, error))
+	if !ok || s.IsPublic() {
+		return true, nil
+	}
+
+	return canView()
 }
 
 // Use returns the disk, in the application on each method's context.

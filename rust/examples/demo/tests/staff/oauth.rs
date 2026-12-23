@@ -9,17 +9,22 @@ use app::admin::profile::ProfilePage;
 use app::admin::resources::PostResource;
 use std::time::Duration;
 
-use app::models::{OauthClient, OauthToken, Publication, Role, User};
-use halogen::ai::oauth::{ACCESS_TOKEN_LIFETIME, OauthTokenRow};
-use halogen::ai::{Grant, Oauth, Scope, Tool};
+use app::models::{OauthClient, OauthConsent, OauthToken, Publication, Role, User};
+use app::policies::AdminPolicy;
+use halogen::ai::oauth::{ACCESS_TOKEN_LIFETIME, Consent, OauthTokenRow};
+use halogen::ai::{Grant, Mcp, Oauth, Scope, Tool};
 use halogen::events::{
     AccessTokenRevoked, AiClientAuthorized, AiClientRevoked, AiScopeElevated, AuthorizationDenied, Origin,
     RecordUpdated,
 };
+use halogen::schema::props::AiAccessState;
 use halogen::store::OauthStore;
 use halogen::testing::prelude::*;
 use halogen::testing::{McpResponse, app_authentication_code, assert_security_event, assert_write_event};
+use halogen::{Panel, PanelId, ability};
+use halogen_react::React;
 use laravel::auth::ResetPasswordEmail;
+use laravel::db::Json;
 use laravel::http::client;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -418,6 +423,192 @@ async fn a_client_that_linh_keeps_in_the_forge_stays_there_as_it_refreshes_and_s
         status_in(&app, &linh, text(&narrower, "access_token"), &anvil).await,
         404
     );
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_consent_that_loses_a_scope_stops_the_tokens_that_hold_it(app: Application) -> laravel::Result<()> {
+    let (forge, anvil) = (forge().await?, anvil().await?);
+    let linh = staff(Role::Admin).await?;
+    let client_id = register(&app).await;
+    let visit = async |scope: &str| {
+        app.get(authorize_url(&client_id, scope))
+            .acting_as_past_challenge(&linh)
+            .await
+    };
+    let (in_forge, in_both) = ([forge.id.to_string()], [forge.id.to_string(), anvil.id.to_string()]);
+    let code = code_of(&allow_in(&app, &linh, &visit("read delete").await, &["read", "delete"], &in_forge).await);
+    let first = exchange(&app, &client_id, &code, VERIFIER).await.json();
+    assert_eq!(status_in(&app, &linh, text(&first, "access_token"), &forge).await, 200);
+
+    // The answer for further titles leaves Delete, which its page doesn't show, out of the consent.
+    code_of(&allow_in(&app, &linh, &visit("read write").await, &["read", "write"], &in_both).await);
+    assert_eq!(status_in(&app, &linh, text(&first, "access_token"), &forge).await, 401);
+    refresh(&app, &client_id, &first)
+        .await
+        .assert_status(400)
+        .assert_json_path("error", "invalid_grant");
+    Ok(())
+}
+
+async fn refresh(app: &Application, client_id: &str, tokens: &Value) -> TestResponse {
+    app.post("/admin/oauth/token")
+        .form(json!({
+            "grant_type": "refresh_token", "client_id": client_id, "refresh_token": tokens["refresh_token"],
+            "resource": MCP,
+        }))
+        .await
+}
+
+#[laravel::test]
+async fn a_refresh_token_keeps_no_scope_that_the_consent_lacks(app: Application) -> laravel::Result<()> {
+    let linh = staff(Role::Admin).await?;
+    let (client_id, tokens) = connect(&app, &linh, "read delete").await;
+    let mut consent = OauthConsent::query()
+        .filter(OauthConsent::user_id.eq(linh.id))
+        .first_or_fail()
+        .await?;
+    consent.update().scopes(Json("read".parse::<Grant>().unwrap())).await?;
+
+    refresh(&app, &client_id, &tokens)
+        .await
+        .assert_status(400)
+        .assert_json_path("error", "invalid_grant");
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_consent_page_names_the_host_that_the_code_goes_to(app: Application) -> laravel::Result<()> {
+    let linh = staff(Role::Admin).await?;
+    let registered = app
+        .post("/admin/oauth/register")
+        .json(json!({
+            "client_name": "Claude",
+            "redirect_uris": ["https://claude.ai/api/mcp/auth_callback", CALLBACK],
+        }))
+        .await
+        .json();
+    app.get(authorize_url(text(&registered, "client_id"), "read"))
+        .acting_as_past_challenge(&linh)
+        .await
+        .assert_halogen()
+        .equals("client.host", "127.0.0.1")
+        .equals("redirectUri", CALLBACK);
+
+    // The profile doesn't know which of them the consent was for, so it names both.
+    connect_to(&app, text(&registered, "client_id"), &linh, "read").await;
+    let access = profile_access(&app, &linh).await?;
+    assert_eq!(access.clients[0].host.as_deref(), Some("claude.ai, 127.0.0.1"));
+    Ok(())
+}
+
+async fn profile_access(app: &Application, user: &User) -> laravel::Result<AiAccessState> {
+    let page = app
+        .halogen()
+        .tenant(&forge().await?)
+        .page::<ProfilePage>()
+        .acting_as_past_challenge(user)
+        .await;
+    Ok(page
+        .assert_halogen()
+        .ai_access()
+        .expect("the profile shows the AI access"))
+}
+
+/// The newsroom's desk, a second staff panel that keeps its consents and its tokens in the first one's tables.
+struct Desk;
+
+impl PanelId for Desk {
+    const ID: &'static str = "desk";
+}
+
+fn with_a_desk() -> Application {
+    app::testing::configure()
+        .with_providers(|providers| {
+            providers.add(
+                Panel::new(ability!(AdminPolicy::view_panel))
+                    .id::<Desk>()
+                    .path("/desk")
+                    .renderer::<React>()
+                    .oauth::<OauthClient>()
+                    .dynamic_client_registration()
+                    .mcp(Mcp::new()),
+            );
+        })
+        .create()
+}
+
+#[laravel::test(app = with_a_desk)]
+async fn a_panel_lists_revokes_and_refreshes_its_own_connections_alone(app: Application) -> laravel::Result<()> {
+    const DESK_MCP: &str = "http://localhost/desk/mcp";
+    let linh = staff(Role::Admin).await?;
+    let (client_id, newsroom) = connect(&app, &linh, "read").await;
+    let in_the_forge = app
+        .get(authorize_at(&client_id, "read", FORGE_MCP))
+        .acting_as_past_challenge(&linh)
+        .await;
+    let in_the_forge = exchange_at(&app, &client_id, &code_of(&in_the_forge), VERIFIER, FORGE_MCP).await;
+    in_the_forge.assert_ok();
+    let in_the_forge = in_the_forge.json();
+
+    let client = <OauthClient as OauthStore<User>>::client(&client_id).await?.unwrap();
+    let read = || "read".parse::<Grant>().unwrap();
+    let consent = Consent {
+        resource: DESK_MCP.to_owned(),
+        grant: read(),
+        issuer: None,
+    };
+    <OauthClient as OauthStore<User>>::save_consent(&linh, &client.id, consent).await?;
+    let desk = Oauth::<User>::of::<OauthClient>()
+        .issue(&linh, &client, read(), DESK_MCP, false)
+        .await?;
+    let desk = serde_json::to_value(&desk)?;
+    let desk_status = async || {
+        let panel = app.halogen().panel::<Desk>();
+        let answer = panel
+            .mcp(&linh)
+            .token(text(&desk, "access_token"))
+            .call("tools/list", json!({}))
+            .await;
+        answer.status().as_u16()
+    };
+    assert_eq!(desk_status().await, 200);
+
+    // Neither panel's token endpoint takes the other's refresh token, which works at its own.
+    refresh(&app, &client_id, &desk)
+        .await
+        .assert_status(400)
+        .assert_json_path("error", "invalid_grant")
+        .assert_json_path("error_description", "the refresh token was issued by another panel");
+    assert_eq!(desk_status().await, 200);
+    app.post("/desk/oauth/token")
+        .form(json!({
+            "grant_type": "refresh_token",
+            "client_id": client_id,
+            "refresh_token": text(&newsroom, "refresh_token"),
+        }))
+        .await
+        .assert_status(400)
+        .assert_json_path("error", "invalid_grant");
+    let newsroom = refresh(&app, &client_id, &newsroom).await;
+    newsroom.assert_ok();
+    let newsroom = newsroom.json();
+
+    let access = profile_access(&app, &linh).await?;
+    assert_eq!(access.clients.len(), 1);
+    assert_eq!(access.clients[0].servers.len(), 1);
+    app.delete(format!("{}/{}", access.clients_url.unwrap(), access.clients[0].id))
+        .acting_as_past_challenge(&linh)
+        .from("http://localhost/admin/forge/profile")
+        .await
+        .assert_redirect_back();
+    for tokens in [&newsroom, &in_the_forge] {
+        call(&app, &linh, text(tokens, "access_token")).await.assert_status(401);
+    }
+    assert_eq!(desk_status().await, 200);
+    let left = Oauth::<User>::of::<OauthClient>().connected_clients(&linh).await?;
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].resource, DESK_MCP);
     Ok(())
 }
 

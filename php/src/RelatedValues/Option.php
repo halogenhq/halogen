@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\RelatedValues;
+
+/** An option of a related value. */
+final class Option
+{
+    /** @internal */
+    public private(set) ?string $description = null;
+
+    /** @internal */
+    public private(set) bool $isDisabled = false;
+
+    private function __construct(public readonly string $value, public readonly string $label) {}
+
+    public static function make(string $value, string $label): self
+    {
+        return new self($value, $label);
+    }
+
+    public function description(string $description): self
+    {
+        $this->description = $description;
+
+        return $this;
+    }
+
+    /** Shows the option without offering it. A save refuses it too, unless the record holds it. */
+    public function disabled(): self
+    {
+        $this->isDisabled = true;
+
+        return $this;
+    }
+}

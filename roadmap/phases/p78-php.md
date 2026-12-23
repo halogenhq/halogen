@@ -322,7 +322,6 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Done: the wire types.** Every definition of `contract/v1` has a class, an enum or an interface in `Halogen\Schema`, is a type that PHP has, or is in `Definitions::UNTYPED` with its reason. The suite compares each class's properties with its definition, and round-trips samples written from every schema, the corpus and the presence cases.
 - **The paginators have no type of Halogen's.** Laravel's own write the four shapes, which the suite checks, so a page's `records` takes Laravel's paginator contracts.
 - **Done: the vectors** of names, labels, ability names, stored names, averages, stat ranges, expressions, field states, icon search, icon sets and validation messages.
-- **Left:** an ability whose PHP method is in camel case and whose wire name is in snake case takes its conversion with the grants (T78.48), the first to put one on the wire.
 - **Plurals** come from Doctrine's English inflector, which Laravel's `Str::plural()` uses too. A host that calls `Pluralizer::useLanguage()` would otherwise change the slugs that Halogen derives.
 - **Opis against Ajv:** 54,487 verdicts on the cases and on broken copies of them (a value set to null, removed, retyped, or an unknown property added) had no disagreement. That ran once, in a scratch directory. In CI each validator accepts the same cases in its own suite, so a disagreement on a case fails one of them.
 - **Reading JSON** is the tests' alone. The types have no named constructor from JSON until a request needs one.
@@ -462,7 +461,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Shop** runs every sample. `SamplesTest` compares each with its frozen scene, `ListLayoutsTest` serves the whole resources, and `docs/database/samples` holds the migrations of a trigram index, a full-text index and a stored vector, for PostgreSQL alone.
 - **PHP's own rules, which the pages state:** a full-text search on SQLite works like the default mode, and on PostgreSQL its columns may hold no `null` without `searchVector()`; `searchEngine()` takes a function that returns keys, as Scout does; and a column that loads a page of values also loads in a relation manager and a table widget.
 - **Faults that the samples found in the package:** a reorderable board that `only()` narrows passed the boot check; a grid of cards and of filters with one count took it at every width; an icon column refused a collection of enum cases in PHPStan; and a column with a search box of its own alone was named in the list's placeholder.
-- **Left to T78.42,** since PHP lacks them: `sortNulls()`, `sortCollation()`, `withoutSearchFolding()`, a filter's options by user, a calendar widget, headings of a resource's pages, a save without the version check, guests, an entry that loads its value from a service, and the test kit's helpers for saved views.
+- **Left to T78.42,** since PHP lacks them: a calendar widget, headings of a resource's pages, a save without the version check, guests, and the test kit's helpers for saved views.
 
 **T78.36 notes**
 - **Pages:** global search, the command palette, the activity log, multi-factor authentication with passkeys, render hooks, routes, the code that runs at boot and a panel's stylesheet, with the test kit's sections on each. Shop runs every sample, and `web-auth/webauthn-lib` is in its `require-dev` for the passkeys.
@@ -480,7 +479,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **`AssetModule::embedded()`** serves the types that a page loads from one directory of a package at `/vendor/{namespace}/{file}`, outside the session. Its URL carries a hash of its content, and the import map gives its chunks theirs. A page loads the modules whose components it shows.
 - **The look:** the logos, icons, manifest, colors, fonts, density, modes, the environment's badge, icon sets, themes and a compiled stylesheet. PHP derives the same shades as Rust and Go, which `PaletteTest` holds. A color, an address, a height and a font's name are checked before the page's CSS or HTML takes them.
 - **A resource's `maxContentWidth()`** came with the docs, which found it missing.
-- **In The Forge:** the brand, the house style as `themes/forge`, the writers' blue, and the Redirects plugin in `plugins/redirects` with its list, Check a link, Search Console, the banner of a post's old links, the notice of the broken ones and their download. Its column of posts waits for T78.45.
+- **In The Forge:** the brand, the house style as `themes/forge`, the writers' blue, and the Redirects plugin in `plugins/redirects` with its list, Check a link, Search Console, the banner of a post's old links, the notice of the broken ones and their download. The application gives its list the column of posts.
 - **The small gaps of T78.24:** `requiresPasswordConfirmation()` on a form's action, the confirmation of a user without a password by a recent login, a stable name for each column that `Format::write` gets, and `formatUsing()` for each item of a list.
 - **A theme** and `stylesheet()` load only the application's own files, whatever origins the panel's policy allows.
 
@@ -611,7 +610,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **An asset module** is a file of the host's `public` directory, served at its content's hash, with `elements.js` naming the components that it registers. The boot check compares that list with what the panel shows.
 - **The generators print what to add to the panel,** and edit no provider. `make:halogen-component` writes the element, its value's schema and its types, and reads the renderer's stubs, which CI copies to `php/react/stubs`.
 - **In The Forge:** infolists of posts, meetups, venues and subscribers, the five desks, the badges, Settings in the Website cluster, the map's three components and the user menu. The settings are one row of a table of their own, since the Settings plugin has no PHP half. The index's rebuild waits for T78.36. Invite staff has its repeater and isn't placed.
-- **For the tasks that own them:** a host's field that uploads (T78.42, with the values kept in another table); and a tenant's pages and an amount's locale on an entry (T78.39).
+- **For the tasks that own them:** a tenant's pages and an amount's locale on an entry (T78.39).
 
 **T78.15 notes**
 - **Done:** relation managers over `HasMany`, `MorphMany`, `BelongsToMany` and `HasManyThrough`, as tabs or groups of the record's pages or on a page of their own; associate, dissociate, attach and detach, on a record and on a selection; the join row's form; a tab's badge and visibility; `isEager()`; the empty state's actions; `make:halogen-relation-manager`; and the test kit.
@@ -865,7 +864,19 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The first paint:** `Http\FirstPaint` draws the sidebar, or the login as a plain form, until the bundle runs, with the markup and the rules of the other languages' root views. A refused plain login keeps the address and "Remember me" for the next page alone, never the password. The specs `first-paint` and `login-first-paint` of the browser suite run with T78.43.
 - **`timebox()`** takes milliseconds, 500 unless set, for the login's password step, a passkey, a social login and a password reset. A plugin may set it where the panel doesn't. `plugins/build-a-plugin` lists it with `formDefaults()` once T78.47 writes the page.
 - **An import or an export on the toolbar** sends `resourceAction`, so that the list doesn't wait for a selection.
-- **Left in this task,** besides what the T78.32 notes list: a change of several lists at once, the list of the abilities that a panel checks, and a value kept in another table, which takes a field's load, save, check, version, import, copy, search, options and uploads, a host's own field that uploads among them. Tags and Media (T78.45) need it. Four sections of the docs wait for it.
+- **A value kept in another table:** `RelatedValue`, an abstract class with `cast()`, `load()` and `save()`. `check()`, `version()`, `replicate()`, `schema()` and `problems()` have defaults, and `SearchesOptions`, `OffersOptions` and `ImportsValue` are interfaces. `CustomField::related()` and `CheckboxList::related()` take one, with the field named by `input()`. Tags, Media library and Permissions (T78.45) build on it.
+- **`cast()` stands for the type** that Rust and Go read from the value's own: the wire, the rules, the API and MCP read it, and `schema()` says more of an array.
+- **`load()` answers by the record's key,** as `TextColumn::loaded()` takes it, so a column, an entry and a field share one method. `TextEntry::loaded()`, `CustomEntry::loaded()` and `CustomColumn::loaded()` came with it. An entry reads no field of the form, so it takes a `visibleFor()` of its own.
+- **Inside a check,** a `ValidationException` places an error, at `tags.2` for an item. The user comes from `Auth`, and the locale from the application.
+- **A panel without pages** boots with components that no asset module lists, since it draws none.
+- **Shop's reorder point** is `App\Plugins\ReorderPoints` with the small plugin `ProductReorderPoints`, until T78.47 writes the Stock alerts plugin whole.
+- **A closure that reads the user** takes them as its last argument, as `canMoveUsing()`, `searchUsing()`, `optionsUsing()` of a filter and `authorizeUsing()` do. Laravel's container would give the user of the default guard. A guest has none, so the panel answers for them: no result, no option, no move.
+- **The name of a check** is `Policy::method` in snake case, from the policy's class without its namespace. An ability of `Gate::define()` is `Gate::view_panel`. An optional method, such as `export`, has a name where the policy has it.
+- **`authorizeUsing()`** runs in `Http\Answers`, so that the pages, the API, MCP and the jobs all ask it. It grants nothing that no policy and no gate has, and `readOnlyFor()` and a required second factor leave it out. `Gate::before()` would run for the whole application.
+- **`PanelAbilities`** lists the checks with `Authorization\AbilityList`, which walks what the panel declares.
+- **Impersonation** asks `canImpersonate()` of the user, which has no name to grant.
+- **`resourcesUsing()`** adds the columns, filters and actions that a table takes, so PHP has no classes such as `PanelColumn`. The closure runs with `table()`, since labels are in the user's language. An action whose `$model` is `Model::class` runs on every resource, and its `model()` says which.
+- **Left in this task:** what the T78.32 notes list.
 
 **T78.41 notes**
 - **Done:** `make:halogen-plugin`, `make:halogen-theme` and `make:halogen-icon-set`; `assertPluginConforms`, `assertThemeConforms` and `assertIconSetConforms`; the PHP leg of `full.yml`'s `plugin` job; and the docs of testing and releasing a plugin, a theme and an icon set.

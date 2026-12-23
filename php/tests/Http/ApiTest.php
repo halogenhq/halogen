@@ -8,6 +8,7 @@ use Halogen\Ai\AccessToken;
 use Halogen\Ai\AccessTokens;
 use Halogen\Ai\Grant;
 use Halogen\Api\ApiAccess;
+use Halogen\Authorization\PolicyAbility;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\SparklineEntry;
@@ -15,6 +16,7 @@ use Halogen\Entries\TextEntry;
 use Halogen\Events\AuthorizationDenied;
 use Halogen\Form\Form;
 use Halogen\Http\Answers;
+use Halogen\Panels;
 use Halogen\Schema\AiScope;
 use Halogen\Table\QueryFilter;
 use Halogen\Table\SelectFilter;
@@ -40,6 +42,7 @@ use Halogen\Tests\Fixtures\Wire\Desk;
 use Halogen\Tests\Fixtures\Wire\WiredArticleResource;
 use Halogen\Tests\Fixtures\Wire\WiredIssueResource;
 use Halogen\Tests\WireTestCase;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -96,6 +99,14 @@ it('stops at once for a user who loses the panel', function () {
     $desk = new Desk;
     $token = WireTestCase::token($desk->ada);
     $desk->ada->update(['role' => 'reader']);
+
+    WireTestCase::wire($token, 'GET', '/wire/forge/api/articles')->assertForbidden();
+});
+
+it('asks what answers before the policies', function () {
+    $desk = new Desk;
+    $token = WireTestCase::token($desk->ada);
+    app(Panels::class)->get('wire')->extensions->authorizers = [fn (Authenticatable $user, PolicyAbility $ability): ?bool => $ability->name === 'DeskPolicy::view_any' ? false : null];
 
     WireTestCase::wire($token, 'GET', '/wire/forge/api/articles')->assertForbidden();
 });

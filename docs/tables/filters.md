@@ -94,13 +94,15 @@ This works on a column or a relationship, as long as the filter takes one value.
 
 ### Loading the choices [#options_with]
 
-If the choices come from your database, use the :rust[`options_with`]:go[`OptionsFunc`] method. The function receives the user and runs on each visit:
+If the choices come from your database, use the :rust[`options_with`]:go[`OptionsFunc`]:php[`optionsUsing`] method. The function receives the user and runs on each visit:
 
 ::include[../../rust/examples/shop/docs/tables-filters/src/filters/select_filter.rs#tables/filters/options-with]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/filters/select-filter/admin/filters.go#tables/filters/options-with]{meta='title="admin/orders.go"'}
 
-Use only one of :rust[`options`, `enum_options` and `options_with`]:go[`Options`, `EnumOptions` and `OptionsFunc`] on a filter.
+::include[../../php/examples/shop/docs/tables/filters.php#tables/filters/options-with]{meta='title="app/Admin/OrderResource.php"'}
+
+Use only one of :rust[`options`, `enum_options` and `options_with`]:go[`Options`, `EnumOptions` and `OptionsFunc`]:php[`options`, `SelectFilter::enum` and `optionsUsing`] on a filter.
 
 :::warning
 The choices don't limit what a user may read, because a URL can hold a value that isn't among them. Set that limit in your [resource's scope](../resources/index.md).
@@ -456,7 +458,7 @@ These methods go on a filter:
 | In view | `always_visible` | `AlwaysVisible` | `alwaysVisible` | Keep the filter in view and move others under **Add filter**. |
 | Beside the search | `promoted` | `Promoted` | `promoted` | Give the filter a button of its own. |
 | Default | `default` | `Default` | `default` | Turn the filter on when the table opens. |
-| Choices | `options`, `enum_options`, `options_with` | `Options`, `EnumOptions`, `OptionsFunc` | `options`, `SelectFilter::enum` | List the choices of a select filter or load them. |
+| Choices | `options`, `enum_options`, `options_with` | `Options`, `EnumOptions`, `OptionsFunc` | `options`, `SelectFilter::enum`, `optionsUsing` | List the choices of a select filter or load them. |
 | Several values | `multiple` | `Multiple` | `multiple` | Let your team choose more than one value. |
 | Placeholder | `placeholder` | `Placeholder` | `placeholder` | Change the text of the choice that clears the filter. |
 | No value | `empty_option`, `empty_option_label` | `EmptyOption`, `EmptyOptionLabel` | `emptyOption`, `emptyOptionLabel` | Offer the records without a value, under a label. |

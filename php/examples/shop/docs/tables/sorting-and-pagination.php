@@ -5,7 +5,10 @@ declare(strict_types=1);
 use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Order;
+use App\Models\Product;
 use Halogen\Eloquent\Columns;
+use Halogen\Table\Collation;
+use Halogen\Table\Nulls;
 use Halogen\Table\Sort;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
@@ -14,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 
 $category = new Columns(Category::class);
 $order = new Columns(Order::class);
+$product = new Columns(Product::class);
 $customer = new Columns(Customer::class);
 
 // #region tables/search/sort-1
@@ -137,4 +141,15 @@ return [
     'tables/search/pagination-2' => $countedInPart,
     'tables/search/pagination-5' => $scrolled,
     'tables/sorting-and-pagination/lazy-loaded' => $lazy,
+    'tables/search/sort-4' => Table::make([
+        TextColumn::make($order->number),
+        // #region tables/search/sort-4
+        TextColumn::make($order->shipped_at)->dateTime()->sortable()->sortNulls(Nulls::First),
+        // #endregion tables/search/sort-4
+    ]),
+    'tables/search/sort-5' => Table::make([
+        // #region tables/search/sort-5
+        TextColumn::make($product->sku)->sortable()->sortCollation(Collation::Binary),
+        // #endregion tables/search/sort-5
+    ]),
 ];

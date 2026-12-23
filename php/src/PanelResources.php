@@ -81,11 +81,14 @@ final class PanelResources
         if ($hasHome && $panel->serving->homeUrl !== null) {
             throw new LogicException("The [{$panel->id}] panel has a home dashboard and a homeUrl(), which leads away from it. Keep one of them.");
         }
-        if ($panel->widgets !== [] && ! $hasHome) {
+        if ($panel->needsHome && ! $hasHome) {
             throw new LogicException("The [{$panel->id}] panel has widgets() and no home to show them on. Add a Dashboard whose slug() is empty to its pages().");
         }
         foreach ($resources as $class => $resource) {
             self::nest($resource, $class, $resources);
+        }
+        foreach ($panel->resources as $class) {
+            $resources[$class]->addUsing($panel->extensions->additions);
         }
         foreach ($resources as $class => $resource) {
             foreach ($resource->resolveLenses() as $lens) {
@@ -191,6 +194,12 @@ final class PanelResources
     public function all(): array
     {
         return array_filter($this->resources, fn (Resource $resource): bool => ! $resource instanceof PageResource && $resource->lens() === null);
+    }
+
+    /** @return array<class-string, \Halogen\Resource<Model>> The pages, the lenses and what holds the panel's own actions too. */
+    public function everything(): array
+    {
+        return $this->resources;
     }
 
     /** @param class-string $class The resource's. */

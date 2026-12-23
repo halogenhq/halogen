@@ -57,7 +57,8 @@ pub enum Selection {
 impl Selection {
     // Its keys without repeats, or of every record that `query` matches within the resource's scope but `except`'s, in key
     // order. A key of `except` that the scope doesn't hold, or that isn't a key at all, is ignored, so that the run never
-    // tells whether such a record exists. `None` when the selection holds more than `max` records.
+    // tells whether such a record exists. `None` when the selection holds more than `max` records, or leaves more of them
+    // out.
     pub(crate) async fn resolve<U: Send + Sync + 'static>(
         &self,
         resource: &dyn Resource<U>,
@@ -68,9 +69,13 @@ impl Selection {
         let keys = match self {
             Self::Keys(keys) => distinct(keys),
             Self::All { except } => {
+                let except = distinct(except);
+                if except.len() as u64 > max {
+                    return Ok(None);
+                }
                 resource
                     .reads()
-                    .matching_keys(user, query, distinct(except), max.saturating_add(1))
+                    .matching_keys(user, query, except, max.saturating_add(1))
                     .await?
             }
         };

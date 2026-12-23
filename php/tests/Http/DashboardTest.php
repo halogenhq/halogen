@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Halogen\Tests\DashboardTestCase;
+use Halogen\Tests\Fixtures\Dashboards\ClearReports;
 use Halogen\Tests\Fixtures\Dashboards\PendingComments;
 use Halogen\Tests\Fixtures\Dashboards\PostsOverview;
 use Halogen\Tests\Fixtures\Dashboards\ReportFigures;
@@ -124,9 +125,13 @@ it('runs an action of the header under its own ability', function () {
 it('reads widgets through the test kit', function () {
     /** @var DashboardTestCase $this */
     actingAs(user('editor'));
-    $this->panel()->get('reports')->assertWidgetVisible(ReportFigures::class)->assertWidgetHidden(PendingComments::class);
+    $this->panel()->get('reports')->assertWidgetVisible(ReportFigures::class)->assertWidgetHidden(PendingComments::class)->assertPageActionHidden(ClearReports::class);
 
     expect($this->panel()->widgetData(ReportFigures::class, 'reports?filters[limit]=3'))->toHaveKey('stats.4.value', 3)
         ->and($this->panel()->widgetData(PostsOverview::class))->toHaveKey('stats.0.value', 112)
-        ->and(fn () => $this->panel()->get()->assertWidgetVisible(ReportFigures::class))->toThrow(ExpectationFailedException::class, 'should show the widget [report-figures]');
+        ->and(fn () => $this->panel()->get()->assertWidgetVisible(ReportFigures::class))->toThrow(ExpectationFailedException::class, 'should show the widget [report-figures]')
+        ->and(fn () => $this->panel()->get('reports')->assertPageActionVisible(ClearReports::class))->toThrow(ExpectationFailedException::class, 'should have the page action [clear-reports]');
+    Session::flush();
+    actingAs(user('admin', 'admin@example.com'));
+    $this->panel()->get('reports')->assertPageActionVisible(ClearReports::class)->assertPageActionEnabled(ClearReports::class);
 });

@@ -89,7 +89,7 @@ QUEUE_CONNECTION=database
 ```
 
 - `APP_NAME` is the panel's name, unless you set another with :rust[`brand_name`]:go[`BrandName`]:php[`brandName`].
-- `APP_URL` is the address in your emails and notifications. Use the public one, with `https`.
+- `APP_URL` is the address in your emails and notifications. Use the public one, with `https`. The [identity provider](../ai-and-api/oauth.md#enterprise) of your company uses it too.
 - `APP_KEY` must be the same on every server and stay the same between releases. To change it, keep the old key in `APP_PREVIOUS_KEYS`.
 
 You also need :rust[`DATABASE_URL`]:go[`DATABASE_URL`]:php[the `DB_*` variables of your database] and the settings your [plugins](../plugins/index.md) ask for.

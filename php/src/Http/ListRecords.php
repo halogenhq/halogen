@@ -22,6 +22,7 @@ use Halogen\Table\Computed;
 use Halogen\Table\FieldsFilter;
 use Halogen\Table\Filter;
 use Halogen\Table\Group;
+use Halogen\Table\Ordering;
 use Halogen\Table\Tab;
 use Halogen\Table\TrashedFilter;
 use Halogen\Table\ValueFilter;
@@ -162,7 +163,7 @@ final class ListRecords
     {
         $group = $table->group($asked->group?->name);
         if ($group !== null) {
-            self::orderByGroup($resource, $query, $group, $asked->group?->descending ? SortDirection::Descending : SortDirection::Ascending);
+            self::orderByGroup($resource, $query, $group, $asked->group?->descending ? SortDirection::Descending : SortDirection::Ascending, $table->orderingOf($group->name()));
         }
         // The records that are as relevant, such as those found by a related column, follow the list's own order.
         $levels = $asked->isByRelevance ? $table->defaultSort() : $asked->sort;
@@ -172,7 +173,7 @@ final class ListRecords
         }
         foreach ($levels as $level) {
             foreach ($table->sortOf($level->name, $asked->locale) as $column) {
-                self::orderBy($resource, $query, $column, $level->descending ? SortDirection::Descending : SortDirection::Ascending);
+                self::orderBy($resource, $query, $column, $level->descending ? SortDirection::Descending : SortDirection::Ascending, $table->orderingOf($level->name));
             }
         }
 
@@ -304,7 +305,7 @@ final class ListRecords
      * @param  Builder<TModel>  $query
      * @param  ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Closure(Builder<TModel>, SortDirection): mixed  $column
      */
-    private static function orderBy(Resource $resource, Builder $query, ModelColumn|RelatedColumn|Aggregate|Closure $column, SortDirection $direction): void
+    private static function orderBy(Resource $resource, Builder $query, ModelColumn|RelatedColumn|Aggregate|Closure $column, SortDirection $direction, Ordering $ordering): void
     {
         if ($column instanceof Closure) {
             $column($query, $direction);
@@ -317,11 +318,11 @@ final class ListRecords
             return;
         }
         if ($column instanceof ModelColumn) {
-            Dialect::orderBy($query, $column->name(), $direction);
+            Dialect::orderBy($query, $column->name(), $direction, $ordering);
 
             return;
         }
-        self::orderByRelated($resource, $query, $column->relation(), $column->name(), $direction);
+        self::orderByRelated($resource, $query, $column->relation(), $column->name(), $direction, $ordering);
     }
 
     /**
@@ -330,11 +331,11 @@ final class ListRecords
      * @param  \Halogen\Resource<*>  $resource
      * @param  Builder<TModel>  $query
      */
-    private static function orderByRelated(Resource $resource, Builder $query, string $relation, string $column, SortDirection $direction): void
+    private static function orderByRelated(Resource $resource, Builder $query, string $relation, string $column, SortDirection $direction, Ordering $ordering = new Ordering): void
     {
         $value = self::related($resource, $query, $relation, $column);
 
-        Dialect::orderByValue($query, "({$value->toSql()})", $direction, $value->getBindings());
+        Dialect::orderByValue($query, "({$value->toSql()})", $direction, $value->getBindings(), $ordering);
     }
 
     /**
@@ -381,10 +382,10 @@ final class ListRecords
      * @param  \Halogen\Resource<*>  $resource
      * @param  Builder<TModel>  $query
      */
-    private static function orderByGroup(Resource $resource, Builder $query, Group $group, SortDirection $direction): void
+    private static function orderByGroup(Resource $resource, Builder $query, Group $group, SortDirection $direction, Ordering $ordering): void
     {
         if ($group->column instanceof RelatedColumn) {
-            self::orderBy($resource, $query, $group->column, $direction);
+            self::orderBy($resource, $query, $group->column, $direction, $ordering);
             self::orderByRelated($resource, $query, $group->column->relation(), $group->column->belongsTo()->getOwnerKeyName(), $direction);
 
             return;
@@ -393,7 +394,7 @@ final class ListRecords
         if ($group->values() !== null) {
             Dialect::orderByPlace($query, $name, $group->values(), $direction);
         }
-        Dialect::orderBy($query, $group->column->name(), $direction);
+        Dialect::orderBy($query, $group->column->name(), $direction, $ordering);
         if (! $group->isOfDays()) {
             Dialect::orderExactly($query, $name, $direction);
         }

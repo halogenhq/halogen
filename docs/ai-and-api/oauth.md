@@ -80,14 +80,14 @@ The page only lists the scopes that this user [may use](access-tokens.md#choosin
 
 If they choose **Allow**, the app gets access. The panel first asks them to [confirm who they are](../users/profile.md#what-counts-as-a-confirmation), unless they did so recently. An admin who is [acting as a colleague](../users/impersonation.md) can't allow an app, and gets a `403`.
 
-If the app asks for more later, the page asks again. If the user takes a tenant away at that point, the tokens the app had before stop working.
+If the app asks for more later, the page asks again. If the answer leaves out a tenant that the app had, the app loses it. If it leaves out a scope, the app keeps that scope, unless the answer also adds a tenant. When the app loses a tenant or a scope, the tokens it had before stop working. To take away a scope, choose **Revoke** and connect the app again.
 
-Each app appears under **Connected clients** on the user's [profile page](access-tokens.md#let-users-create-tokens). **Revoke** disconnects it from the MCP server and the HTTP API at once. A [password reset](../users/password-reset.md#access-tokens-and-connected-apps) disconnects all of them.
+Each app appears under **Connected clients** on the user's [profile page](access-tokens.md#let-users-create-tokens), with its address. An app that registered itself may have several, and the list shows them all. **Revoke** disconnects it from the panel's MCP server and HTTP API at once. If several panels share the tables, each one lists and disconnects its own. A [password reset](../users/password-reset.md#access-tokens-and-connected-apps) disconnects every app in all of them.
 
 The MCP server and the HTTP API are allowed separately. If a user connects an app to the first, it can't use the second until they allow that too.
 
 :::rust
-To do the same in code, use `Oauth::<User>::of::<OauthClient>()`. Its `connected_clients` method lists the apps of a user, and `revoke_client` disconnects one.
+To do the same in code, use `Oauth::<User>::of::<OauthClient>()`. Its `connected_clients` method lists the apps of a user in every panel that shares the tables, and `revoke_client` disconnects one from all of them.
 :::
 
 ## Accepting apps that register themselves
@@ -169,7 +169,7 @@ Both addresses accept 60 requests per minute from one network, and registration 
 If your company uses an identity provider, it can allow an AI app for everyone at once. Your team then doesn't see the page that asks. This works for the MCP server only, and the provider and the app must both support it.
 
 :::rust
-You turn it on in your `.env` file:
+You turn it on in your `.env` file. `APP_URL` must be the panel's public address, because the provider's tokens name it:
 
 ```ini {title=".env"}
 HALOGEN_MCP_IDP_ISSUER=https://login.example.com
@@ -186,7 +186,7 @@ HALOGEN_MCP_IDP_TENANT=acme
 :::
 
 :::go
-You turn it on in your `.env` file:
+You turn it on in your `.env` file. `APP_URL` must be the panel's public address, because the provider's tokens name it:
 
 ```ini {title=".env"}
 HALOGEN_MCP_IDP_ISSUER=https://login.example.com
@@ -225,7 +225,7 @@ Your user type must implement `auth.MustVerifyEmail`.
 
 The first time, the panel looks for a user with the same email address. The address must be verified on both sides. After that, it recognizes the person by the provider, the company and the ID they have there, even if their address changes.
 
-Such an app can only read unless the provider allows more. To disconnect it for good, revoke it in the panel and at the provider, or the provider will let it in again.
+Such an app can only read unless the provider allows more. If the provider later allows less, a token the app already has keeps its scopes until it ends, within the hour. **Revoke** on the profile page stops it at once. To disconnect the app for good, revoke it in the panel and at the provider, or the provider will let it in again.
 
 ### Checking the provider's token
 
@@ -233,7 +233,8 @@ If you set up the provider's side, these are the rules the panel checks. The app
 
 - The type is `oauth-id-jag+jwt`, and the issuer and the tenant are the ones you set.
 - The only audience is the panel, such as `https://shop.example.com/admin`, and the `client_id` is the app's.
-- If it has a `resource`, it names the panel's MCP server.
+- If it has a `resource`, it names the panel's MCP server, such as `https://shop.example.com/admin/mcp`.
+- Both use the scheme, host and port of `APP_URL`, even if your application answers on other addresses too. If the panel has a domain of its own, it takes the place of the host. A path in `APP_URL` is ignored, and so is a default port.
 - It has a `jti` that was never used before. If your application runs on several servers, they must share a cache to check this.
 - It has a `sub`, an `iat` and an `exp` that is within an hour. If it has an `nbf`, that time must have come. The panel accepts clocks that differ by up to 60 seconds.
 - If it has a `scope`, at least one of its scopes is one the panel knows. The others are ignored.
