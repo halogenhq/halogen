@@ -2,8 +2,18 @@
 
 declare(strict_types=1);
 
+use Halogen\Action\Page;
 use Halogen\ActivityLog\ActivityLog;
 use Halogen\Eloquent\Columns;
+use Halogen\Eloquent\Relation;
+use Halogen\Entries\Infolist;
+use Halogen\Entries\RepeatableEntry;
+use Halogen\Entries\SparklineEntry;
+use Halogen\Entries\TextEntry;
+use Halogen\Form\Form;
+use Halogen\Form\Repeater;
+use Halogen\Form\Select;
+use Halogen\Form\TextInput;
 use Halogen\GlobalSearch\GlobalSearch;
 use Halogen\InvalidDeclarations;
 use Halogen\Navigation\MenuItem;
@@ -17,13 +27,18 @@ use Halogen\Schema\Icon;
 use Halogen\Table\SelectColumn;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Table;
+use Halogen\Table\TextInputColumn;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
+use Halogen\Tests\Fixtures\Newsroom\Article;
 use Halogen\Tests\Fixtures\Newsroom\ArticleResource;
+use Halogen\Tests\Fixtures\Newsroom\ArticleTable;
 use Halogen\Tests\Fixtures\Newsroom\ClosePublication;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
+use Halogen\Tests\Fixtures\Newsroom\Issue;
 use Halogen\Tests\Fixtures\Newsroom\IssueResource;
 use Halogen\Tests\Fixtures\Newsroom\MastheadPage;
+use Halogen\Tests\Fixtures\Newsroom\Move;
 use Halogen\Tests\Fixtures\Newsroom\OpenPublication;
 use Halogen\Tests\Fixtures\Newsroom\Paywall;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
@@ -47,6 +62,7 @@ use function Pest\Laravel\getJson;
 use function Pest\Laravel\patchJson;
 use function Pest\Laravel\post;
 use function Pest\Laravel\postJson;
+use function Pest\Laravel\travelTo;
 
 uses(NewsroomTestCase::class);
 
@@ -251,20 +267,80 @@ it('asks a tenant to pay for what a resource says, and for what it reads through
     {
         public function table(Columns $article): Table
         {
-            return Table::make([SelectColumn::relationship($article->issue->title)])->filters([SelectFilter::relationship($article->issue->title)]);
+            return Table::make([SelectColumn::relationship($article->issue->title)])->filters([SelectFilter::relationship($article->issue->title)])->recordActions([Move::class]);
         }
     });
     tenantPanel(fn (Panel $panel) => $panel->tenantBillingProvider(Paywall::class));
     $anvil = publication('anvil');
-    issue($anvil, 'Autumn');
-    actingAs(editor($anvil));
+    $editor = editor($anvil);
+    $article = Article::query()->create(['issue_id' => issue($anvil, 'Autumn')->id, 'author_id' => $editor->id, 'title' => 'Hello']);
+    actingAs($editor);
 
     get('/desk/anvil/venues')->assertOk();
     get('/desk/anvil/articles')->assertOk();
     get('/desk/anvil/issues')->assertRedirect('/desk/anvil/billing');
     getJson('/desk/anvil/articles/fields/issue_id/options?search=')->assertStatus(402);
-    getJson('/desk/anvil/articles/filters/issue_id/options?search=')->assertStatus(402);
+    getJson('/desk/anvil/articles/filters/issue/options?search=')->assertStatus(402);
     getJson('/desk/anvil/articles/columns/issue_id/options')->assertStatus(402);
+    getJson("/desk/anvil/articles/{$article->id}/actions/move/fields/issue_id/options")->assertStatus(402);
+});
+
+it('asks a tenant to pay for a choice wherever the panel offers it, and for nothing beside it', function () {
+    app()->bind(StaffResource::class, fn () => new class extends StaffResource
+    {
+        public function requiresTenantSubscription(): bool
+        {
+            return true;
+        }
+    });
+    app()->bind(IssueResource::class, fn () => new class extends IssueResource
+    {
+        public function form(Columns $issue): Form
+        {
+            return Form::make([
+                TextInput::make($issue->title)->required(),
+                Repeater::hasMany($issue->articles, fn (Columns $article): array => [
+                    TextInput::make($article->title)->required(),
+                    Select::relationship($article->author->name)->required()->createOptionForm()->tableSelect(),
+                ]),
+            ]);
+        }
+    });
+    app()->bind(ArticleResource::class, fn () => new class extends ArticleResource
+    {
+        public function table(Columns $article): Table
+        {
+            return Table::make([TextInputColumn::make($article->title)])->filters([SelectFilter::relationship($article->author->name)->preload()]);
+        }
+    });
+    tenantPanel(fn (Panel $panel) => $panel->tenantBillingProvider(Paywall::class));
+    [$forge, $anvil] = [publication('forge'), publication('anvil')];
+    $editor = editor($forge, $anvil);
+    actingAs($editor);
+
+    foreach ([[$forge, 200], [$anvil, 402]] as [$publication, $status]) {
+        $issue = issue($publication, 'Autumn');
+        $article = Article::query()->create(['issue_id' => $issue->id, 'author_id' => $editor->id, 'title' => 'Hello']);
+        $desk = "/desk/{$publication->slug}";
+        foreach ([
+            "{$desk}/issues/fields/articles.author_id/options",
+            "{$desk}/issues/fields/articles.author_id/table",
+            "{$desk}/issues/fields/articles.author_id/option-form",
+            "{$desk}/issues/{$issue->id}/relations/articles/fields/author_id/options",
+            "{$desk}/articles/filters/author/options",
+        ] as $url) {
+            expect(getJson($url)->getStatusCode())->toBe($status, $url);
+        }
+
+        $filters = data_get(wire(propsOf(get("{$desk}/articles"), 'ResourcesIndexProps')), 'filters');
+        expect(str_contains((string) json_encode($filters), $editor->name))->toBe($status === 200);
+        patchJson("{$desk}/articles/{$article->id}/columns/title", ['value' => 'Renamed'])->assertRedirect("http://localhost{$desk}/articles");
+        expect($article->refresh()->title)->toBe('Renamed');
+        $author = editor($publication);
+        $saved = patchJson("{$desk}/articles/{$article->id}", ['title' => 'Again', 'issue_id' => $issue->id, 'author_id' => $author->id]);
+        $status === 200 ? $saved->assertRedirect() : $saved->assertJsonValidationErrorFor('author_id');
+        patchJson("{$desk}/articles/{$article->id}", ['title' => 'Again', 'issue_id' => $issue->id, 'author_id' => $article->refresh()->author_id])->assertRedirect();
+    }
 });
 
 it('keeps the views that a user saves to the tenant, those of everyone too', function () {
@@ -385,3 +461,158 @@ it('refuses what only a panel with tenants has', function () {
 it('refuses two panels of one address', function () {
     tenantPanel(fn (Panel $panel) => $panel->path('newsroom'));
 })->throws(LogicException::class, 'have the same address [/newsroom]');
+
+it('keeps what a tenant has to pay for from the pages of other records', function () {
+    travelTo('2026-03-15 12:00:00');
+    app()->bind(ArticleResource::class, fn () => new class extends ArticleResource
+    {
+        public function requiresTenantSubscription(): bool
+        {
+            return true;
+        }
+
+        public function infolist(Columns $article): Infolist
+        {
+            return Infolist::make([TextEntry::make($article->title)]);
+        }
+
+        public function headerWidgets(): array
+        {
+            return [];
+        }
+    });
+    app()->bind(SeriesResource::class, fn () => new class extends SeriesResource
+    {
+        public function requiresTenantSubscription(): bool
+        {
+            return true;
+        }
+    });
+    app()->bind(IssueResource::class, fn () => new class extends IssueResource
+    {
+        public function infolist(Columns $issue): Infolist
+        {
+            return Infolist::make([
+                TextEntry::make($issue->title),
+                TextEntry::count($issue->articles),
+                SparklineEntry::trend($issue->articles->created_at)->last(2),
+                RepeatableEntry::relationship($issue->articles)->schema(Article::class, fn (Columns $article): array => [TextEntry::make($article->title)]),
+            ]);
+        }
+
+        public function headerWidgets(): array
+        {
+            return [ArticleTable::make()->on(Page::View)->eager()];
+        }
+    });
+    tenantPanel(fn (Panel $panel) => $panel->tenantBillingProvider(Paywall::class));
+    [$forge, $anvil] = [publication('forge'), publication('anvil')];
+    $editor = editor($forge, $anvil);
+    $issues = array_map(fn (Publication $publication): Issue => issue($publication, 'Autumn'), ['forge' => $forge, 'anvil' => $anvil]);
+    foreach ($issues as $issue) {
+        Article::query()->create(['issue_id' => $issue->id, 'author_id' => $editor->id, 'title' => 'Hello']);
+    }
+    actingAs($editor);
+
+    $page = function (string $in) use ($issues): array {
+        $props = wire(propsOf(get("/desk/{$in}/issues/{$issues[$in]->id}")->assertOk(), 'ResourcesViewProps'));
+
+        return array_map(fn (string $at): mixed => data_get($props, $at), ['record.articles_count', 'record.articles_trend_created_at', 'record.articles.*.values.title', 'relationManagers.*.name', 'headerWidgets.*.component']);
+    };
+    expect($page('forge'))->toBe([1, [0, 1], ['Hello'], ['series'], ['TableWidget']])
+        ->and($page('anvil'))->toBe([null, null, [], [], []]);
+});
+
+it('peeks at a record of the tenant that the tenant has paid for', function () {
+    app()->bind(IssueResource::class, fn () => new class extends IssueResource
+    {
+        public function requiresTenantSubscription(): bool
+        {
+            return true;
+        }
+
+        public function infolist(Columns $issue): Infolist
+        {
+            return Infolist::make([TextEntry::make($issue->title)]);
+        }
+    });
+    app()->bind(ArticleResource::class, fn () => new class extends ArticleResource
+    {
+        public function infolist(Columns $article): Infolist
+        {
+            return Infolist::make([TextEntry::relationship($article->issue->title)->peek()]);
+        }
+    });
+    tenantPanel(fn (Panel $panel) => $panel->tenantBillingProvider(Paywall::class));
+    [$forge, $anvil] = [publication('forge'), publication('anvil')];
+    $editor = editor($forge, $anvil);
+    actingAs($editor);
+    $peeks = [];
+    foreach ([$forge, $anvil] as $publication) {
+        $issue = issue($publication, 'Autumn');
+        $article = Article::query()->create(['issue_id' => $issue->id, 'author_id' => $editor->id, 'title' => 'Hello']);
+        $peeks[$publication->slug] = data_get(wire(propsOf(get("/desk/{$publication->slug}/articles/{$article->id}")->assertOk(), 'ResourcesViewProps')), 'record.$peeks.issue__title');
+        getJson("/desk/{$publication->slug}/issues/{$issue->id}/peek")->assertStatus($publication->is($forge) ? 200 : 402);
+        // Another tenant's record.
+        getJson('/desk/forge/issues/'.issue($anvil, 'Embargoed')->id.'/peek')->assertNotFound();
+    }
+
+    expect($peeks['forge'])->toEndWith('/peek')->and($peeks['anvil'])->toBeNull();
+});
+
+it('asks a tenant to pay for what is nested under a resource that it pays for', function () {
+    app()->bind(IssueResource::class, fn () => new class extends IssueResource
+    {
+        public function requiresTenantSubscription(): bool
+        {
+            return true;
+        }
+
+        public function relationManagers(): array
+        {
+            return [];
+        }
+
+        public function recordSubNavigation(): array
+        {
+            return [];
+        }
+    });
+    app()->bind(ArticleResource::class, fn () => new class extends ArticleResource
+    {
+        public function parentRelationship(Columns $article): Relation
+        {
+            return $article->issue;
+        }
+
+        public function globalSearch(Columns $article): GlobalSearch
+        {
+            return GlobalSearch::make([$article->title]);
+        }
+    });
+    Gate::define('view-activity', fn (): bool => true);
+    tenantPanel(fn (Panel $panel) => $panel->tenantBillingProvider(Paywall::class)->activityLog()->activityLogPageFor('view-activity'));
+    [$forge, $anvil] = [publication('forge'), publication('anvil')];
+    $editor = editor($forge, $anvil);
+    foreach ([$forge, $anvil] as $publication) {
+        $article = Article::query()->create(['issue_id' => issue($publication, 'Spring')->id, 'author_id' => $editor->id, 'title' => 'Hello']);
+        app(ActivityLog::class)->record('counted', ArticleResource::class, $article, $editor->id, $publication, 'desk');
+    }
+    actingAs($editor);
+
+    $found = fn (string $in): mixed => data_get(getJson("/desk/{$in}/global-search?search=Hello")->assertOk()->json(), '*.results.*.title');
+    $logged = fn (string $in): mixed => data_get(wire(propsOf(get("/desk/{$in}/activity"), 'ActivityIndexProps')), 'records.data.*.event');
+    expect([$found('forge'), $found('anvil')])->toBe([['Hello'], []])
+        ->and([$logged('forge'), $logged('anvil')])->toBe([['counted'], []]);
+});
+
+it('leaves out a tenant whose key no host can name', function () {
+    tenantPanel(fn (Panel $panel) => $panel->tenantDomain('{tenant}.press.test')->domain('press.test')->path('desk'));
+    $audio = publication('Audio');
+    actingAs(editor($audio, publication('forge')));
+
+    get('http://press.test/desk')->assertRedirect('http://forge.press.test/desk');
+    get('http://Audio.press.test/desk')->assertNotFound();
+    get('http://forge.press.test/desk', ['X-Inertia' => 'true', 'X-Inertia-Version' => version('desk'), 'X-Inertia-Partial-Component' => 'Halogen/Dashboard', 'X-Inertia-Partial-Data' => 'tenants'])
+        ->assertJsonPath('props.tenants', []);
+});

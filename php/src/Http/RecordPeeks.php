@@ -8,6 +8,7 @@ use Halogen\Eloquent\RelatedColumn;
 use Halogen\Entries\TextEntry;
 use Halogen\PanelResources;
 use Halogen\Resource;
+use Halogen\Tenancy\Subscription;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -17,7 +18,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 final readonly class RecordPeeks
 {
-    public function __construct(private PanelResources $resources, private ResourceAccess $access) {}
+    public function __construct(private PanelResources $resources, private ResourceAccess $access, private Subscription $subscription) {}
 
     /** Of an entry whose related record its infolist has loaded. */
     public function url(TextEntry $entry, Model $record): ?string
@@ -37,7 +38,7 @@ final readonly class RecordPeeks
      */
     public function of(Resource $resource, Model $record, array $entries): ?string
     {
-        if ($resource->resolveInfolist() === null || $resource->parentResource() !== null || ! $this->access->allows($resource, 'view', $record)) {
+        if ($resource->resolveInfolist() === null || $resource->parentResource() !== null || ! $this->access->allows($resource, 'view', $record) || ! $this->subscription->opens($resource)) {
             return null;
         }
         $query = implode('&', array_map(fn (string $entry): string => 'entries%5B%5D='.rawurlencode($entry), $entries));

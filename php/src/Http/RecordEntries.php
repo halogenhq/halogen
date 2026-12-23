@@ -340,7 +340,7 @@ final readonly class RecordEntries
         foreach ($aggregates as $aggregate) {
             $relation = $record->{$aggregate->relation()}();
             $related = $relation instanceof EloquentRelation ? $this->resources->ofModel($relation->getRelated()::class) : null;
-            if ($related !== null && ! $this->access->allows($related, 'viewAny')) {
+            if ($related !== null && ! $this->access->shares($related)) {
                 $withheld[] = $aggregate->name();
 
                 continue;
@@ -369,11 +369,11 @@ final readonly class RecordEntries
             $one = $relation->getResults();
             $resource = $one instanceof Model ? $this->resources->ofModel($one::class) : null;
 
-            return $one instanceof Model && ($resource === null || $this->access->allows($resource, 'viewAny') && $resource->scopedQuery()->whereKey($one->getKey())->exists()) ? $one : null;
+            return $one instanceof Model && ($resource === null || $this->access->shares($resource) && $resource->scopedQuery()->whereKey($one->getKey())->exists()) ? $one : null;
         }
         $resource = $this->resources->ofModel($relation->getRelated()::class);
         if ($resource !== null) {
-            if (! $this->access->allows($resource, 'viewAny')) {
+            if (! $this->access->shares($resource)) {
                 return null;
             }
             // The record names the one that it belongs to in the trash too.

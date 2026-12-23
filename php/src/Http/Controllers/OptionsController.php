@@ -67,9 +67,7 @@ final readonly class OptionsController
 
             return response()->json($options);
         }
-        if ($this->related->resourceOf($offered) === null) {
-            throw new AuthorizationException;
-        }
+        $this->related->authorized($offered);
 
         return response()->json($keys === null ? $this->related->options($offered, $search) : $this->related->chosen($offered, $keys));
     }

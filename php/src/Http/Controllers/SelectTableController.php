@@ -24,7 +24,6 @@ use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\SelectOption;
 use Halogen\Schema\SelectTable;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Container\Attributes\RouteParameter;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
@@ -62,7 +61,7 @@ final readonly class SelectTableController
         $offered = $picker instanceof RecordsSelect ? $picker->relatedRecords() : null;
         abort_unless($offered?->settings->opensTable ?? false, 404);
 
-        return $this->answer($request, $offered, $this->related->resourceOf($offered) ?? throw new AuthorizationException);
+        return $this->answer($request, $offered, $this->related->authorized($offered));
     }
 
     /** @param \Halogen\Resource<Model> $related */

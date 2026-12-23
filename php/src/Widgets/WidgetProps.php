@@ -10,6 +10,7 @@ use Halogen\Action\InputClass;
 use Halogen\Action\Page;
 use Halogen\Broadcasting\LivePages;
 use Halogen\Http\Answers;
+use Halogen\Http\ResourceAccess;
 use Halogen\I18n\Timezone;
 use Halogen\Page as FormPage;
 use Halogen\PanelDefinition;
@@ -40,6 +41,7 @@ final readonly class WidgetProps
     public function __construct(
         private Application $app,
         private Answers $answers,
+        private ResourceAccess $access,
         private PanelDefinition $panel,
         private PanelResources $resources,
         private CurrentTenant $tenant,
@@ -137,7 +139,7 @@ final readonly class WidgetProps
 
         $resource = $this->resources->all()[$widget->resource()] ?? null;
 
-        return $resource !== null && $this->answers->inspect('viewAny', $resource->model())->allowed();
+        return $resource !== null && $this->access->shares($resource);
     }
 
     /**

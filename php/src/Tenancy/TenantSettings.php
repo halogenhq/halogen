@@ -64,10 +64,12 @@ final class TenantSettings
         return $this->domain !== null ? '' : '/'.($this->routePrefix === null ? '' : "{$this->routePrefix}/").$key;
     }
 
-    /** A tenant whose key is no label of a host has no address of its own. */
+    /** A tenant whose key is no label of a host, in the lowercase that a browser sends, has no address of its own. */
     public function hasAddress(Model $tenant): bool
     {
-        return $this->domain === null || self::isHostLabel($this->keyOf($tenant));
+        $key = $this->keyOf($tenant);
+
+        return $this->domain === null || self::isHostLabel($key) && $key === strtolower($key);
     }
 
     /** @return list<Item|class-string<PageAction<*>>> */

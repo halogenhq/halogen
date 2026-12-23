@@ -20,6 +20,7 @@ use Halogen\Schema\PresenceMember;
 use Halogen\Table\Lens;
 use Halogen\Table\Table;
 use Halogen\Tenancy\CurrentTenant;
+use Halogen\Tenancy\Subscription;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Broadcasting\Factory;
@@ -38,7 +39,7 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
  */
 final readonly class BroadcastingController
 {
-    public function __construct(private PanelDefinition $panel, private Panels $panels, private PanelResources $resources, private NestedResources $nested, private ResourceAccess $access, private CurrentTenant $tenant, private DocumentAccess $documents) {}
+    public function __construct(private PanelDefinition $panel, private Panels $panels, private PanelResources $resources, private NestedResources $nested, private ResourceAccess $access, private CurrentTenant $tenant, private DocumentAccess $documents, private Subscription $subscription) {}
 
     public function __invoke(Request $request, Factory $broadcasting, SharedPanel $shared): JsonResponse
     {
@@ -86,7 +87,7 @@ final readonly class BroadcastingController
         try {
             $resource = $this->nested->at($slug);
             $query = $resource?->scopedQuery();
-            if ($resource === null || $query === null) {
+            if ($resource === null || $query === null || ! $this->subscription->opens($resource)) {
                 return false;
             }
             $this->documents->join($resource, RecordQuery::whereKeyIs($query, $query->getModel()->getKeyName(), $key), $field);
@@ -112,7 +113,7 @@ final readonly class BroadcastingController
             $tables = [$resource->resolveTable(), ...array_map(fn (Lens $lens): Table => $lens->resolveTable(), $resource->resolveLenses())];
             $followed = array_map(fn (array $event): string => $channels->host($event[1]), array_merge(...array_map(fn (Table $table): array => $table->liveEvents, $tables)));
 
-            return in_array($name, $followed, true) && $this->access->allows($resource, 'viewAny');
+            return in_array($name, $followed, true) && $this->access->shares($resource);
         });
     }
 
@@ -142,7 +143,9 @@ final readonly class BroadcastingController
     {
         $slug = $channels->slugOf($name);
         try {
-            return $slug === null ? null : $this->nested->at($slug);
+            $resource = $slug === null ? null : $this->nested->at($slug);
+
+            return $resource === null || ! $this->subscription->opens($resource) ? null : $resource;
         } catch (AuthorizationException|ModelNotFoundException) {
             return null;
         }

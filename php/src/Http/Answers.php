@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Closure;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Auth\Access\Gate;
@@ -13,7 +14,7 @@ use Illuminate\Support\Facades\Auth;
 use WeakMap;
 
 /**
- * What the gate answers. A page asks the same of a record for its row, its actions and its form, so a request that only
+ * What the gate and the billing provider answer. A page asks the same of a record for its row, its actions and its form, so a request that only
  * reads asks once. A write and a job ask each time, since what they change may change the answer.
  *
  * @internal
@@ -27,6 +28,8 @@ final class Answers
     /** @var WeakMap<Model, array<string, Response>> */
     private WeakMap $ofRecords;
 
+    private ?bool $isSubscribed = null;
+
     public function __construct(private readonly Gate $gate)
     {
         $this->ofRecords = new WeakMap;
@@ -36,6 +39,17 @@ final class Answers
     {
         $this->kept = $isRead ? [] : null;
         $this->ofRecords = new WeakMap;
+        $this->isSubscribed = null;
+    }
+
+    /**
+     * What the billing provider says of the current tenant.
+     *
+     * @param  Closure(): bool  $ask
+     */
+    public function isSubscribed(Closure $ask): bool
+    {
+        return $this->kept === null ? $ask() : $this->isSubscribed ??= $ask();
     }
 
     /** @param Model|class-string|array{} $subject */

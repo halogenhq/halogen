@@ -28,7 +28,7 @@ final readonly class RelatedTrends
     {
         $relation = (new ($trend->model()))->{$trend->date->relation()}();
         $resource = $relation instanceof Relation ? $this->resources->ofModel($relation->getRelated()::class) : null;
-        $isListed = $resource === null || $this->access->allows($resource, 'viewAny');
+        $isListed = $resource === null || $this->access->shares($resource);
         $figures = $records === [] || ! $isListed ? [] : $trend->read($records, function (Builder $query) use ($resource): void {
             if ($resource !== null) {
                 RecordEntries::keepReached($query, $resource->scopedQuery());

@@ -5,26 +5,22 @@ declare(strict_types=1);
 namespace Halogen\Http\Middleware;
 
 use Closure;
-use Halogen\Form\ChoosesRecords;
-use Halogen\Form\MorphKey;
-use Halogen\Http\Catalog;
 use Halogen\Http\SessionUse;
 use Halogen\Notification;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
+use Halogen\Relations\RegisteredManager;
 use Halogen\Relations\RelationManagers;
-use Halogen\Resource;
 use Halogen\Schema\Status;
-use Halogen\Table\SelectFilter;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tenancy\Subscription;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Leads the users of a tenant that hasn't paid from what needs a subscription to its billing page.
+ * Leads the users of a tenant that hasn't paid from a page that needs a subscription to its billing page. What a page offers
+ * of another resource asks `ResourceAccess::shares()`.
  *
  * @internal
  */
@@ -40,7 +36,7 @@ final readonly class RequireTenantSubscription
         if (! $this->isRequired($request) || $this->subscription->isActive()) {
             return $next($request);
         }
-        $message = Catalog::current()->message('tenancy.billing.unsubscribed', ['tenant' => $tenant->tenantName()]);
+        $message = $this->subscription->refusal();
         if (SessionUse::isReload($request)) {
             // The toast would be lost in it.
             return Inertia::location($request->fullUrl());
@@ -59,41 +55,8 @@ final readonly class RequireTenantSubscription
         }
         $resource = $this->resources->get($class);
 
-        return array_any($this->reached($resource, $request), $this->subscription->requires(...));
-    }
+        $manager = array_find($this->managers->of($resource), fn (RegisteredManager $one): bool => $one->name === $request->route('relation'));
 
-    /**
-     * What the request reads: the resource, those above it, the one that a relation relates and those that a field chooses from.
-     *
-     * @param  \Halogen\Resource<Model>  $resource
-     * @return list<\Halogen\Resource<Model>>
-     */
-    private function reached(Resource $resource, Request $request): array
-    {
-        $reached = [$resource, $resource->parentResource()];
-        $relation = $request->route('relation');
-        if (is_string($relation)) {
-            foreach ($this->managers->of($resource) as $manager) {
-                if ($manager->name === $relation) {
-                    $reached[] = $this->resources->ofModel($manager->related());
-                }
-            }
-        }
-        if (array_any(['field', 'filter', 'column'], fn (string $name): bool => $request->route($name) !== null)) {
-            $chosen = [...$resource->resolveForm()->fields, ...$resource->resolveTable()->filters];
-            foreach ($chosen as $item) {
-                $offers = match (true) {
-                    $item instanceof MorphKey => array_values($item->types),
-                    $item instanceof ChoosesRecords => [$item->relatedRecords()],
-                    $item instanceof SelectFilter => [$item->offeredRecords()],
-                    default => [],
-                };
-                foreach (array_filter($offers) as $offered) {
-                    $reached[] = $this->resources->ofModel($offered->model);
-                }
-            }
-        }
-
-        return array_values(array_filter($reached));
+        return array_any(array_filter([$resource, $manager === null ? null : $this->resources->ofModel($manager->related())]), $this->subscription->requires(...));
     }
 }

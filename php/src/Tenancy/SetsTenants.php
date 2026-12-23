@@ -55,7 +55,8 @@ trait SetsTenants
 
     /**
      * Answers each tenant on a host of its own, in place of a path. The panel's own pages, such as the login, stay on the
-     * panel's `domain()`, or on that of `APP_URL`.
+     * panel's `domain()`, or on that of `APP_URL`. A browser sends the host in lowercase, so a tenant whose key has a capital
+     * has no address.
      *
      * @param  string  $domain  Such as `{tenant}.shop.example.com`, where `{tenant}` is the model's route key.
      */
