@@ -148,3 +148,17 @@ it('refuses a selection that is too large, malformed or of a list that the user 
     postJson('/admin/posts/bulk-actions/delete', ['all' => true])->assertForbidden();
     assertDatabaseCount('posts', 1);
 });
+
+it('counts the records left out that the user may not view, and names none of them', function () {
+    [$one, $two] = [article(['title' => 'Sealed']), article(['title' => 'Open'])];
+    Gate::before(fn ($user, string $ability, array $on): ?bool => match (true) {
+        $ability === 'delete' && ($on[0] ?? null) instanceof Post, $ability === 'view' && ($on[0] ?? null) instanceof Post && $on[0]->title === 'Sealed' => false,
+        default => null,
+    });
+    actingAs(user('admin'));
+
+    bulkDelete(['keys' => keysOf($one)]);
+    expect(toasted()['body'])->toBe('1 skipped.');
+    bulkDelete(['keys' => keysOf($two)]);
+    expect(toasted()['body'])->toBe('Open skipped.');
+});

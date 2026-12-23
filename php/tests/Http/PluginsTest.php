@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Halogen\Accounts\MultiFactorAuthentication;
+use Halogen\Ai\OAuthServer;
+use Halogen\Api\Api;
 use Halogen\AssetModule;
 use Halogen\Colors;
 use Halogen\Declarations;
@@ -11,6 +13,7 @@ use Halogen\HookComponent;
 use Halogen\Http\AssetModules;
 use Halogen\Http\ShownComponents;
 use Halogen\InvalidDeclarations;
+use Halogen\Mcp\Mcp;
 use Halogen\Panel;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
@@ -100,6 +103,11 @@ it('refuses a plugin that another one, the panel or this Halogen cannot stand be
     "the panel's reports" => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->contentSecurityPolicyReportToPanel())], fn (Panel $panel) => $panel->contentSecurityPolicyReportTo('https://reports.example.com')), 'plugins(): [redirects] sets contentSecurityPolicyReportTo(), which the panel sets too.'],
     'account deletion' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->accountDeletionFor('anyone'))]), 'sets accountDeletion(), which only the application may.'],
     "the panel's colors, set after it" => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->colors(Colors::make()))], fn (Panel $panel) => $panel->colors(Colors::make())), 'plugins(): [redirects] sets colors(), which the panel sets too. Keep one of them.'],
+    'an MCP server' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->mcp(Mcp::make()))]), 'sets mcp(), which only the application may.'],
+    'an API' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->api(Api::make()))]), 'sets api(), which only the application may.'],
+    'a login of apps' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->oauth(OAuthServer::make()))]), 'sets oauth(), which only the application may.'],
+    'access tokens' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->accessTokens())]), 'sets accessTokens(), which only the application may.'],
+    'tokens that live longer' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->maxTokenLifetime(3650))]), 'sets maxTokenLifetime(), which only the application may.'],
     "another's name" => [fn () => plugged([new Redirects('one', also: fn (Panel $panel) => $panel->brandName('One')), new Redirects('two', also: fn (Panel $panel) => $panel->brandName('Two'))]), 'plugins(): [two] sets brandName(), which [one] sets too. Keep one of them.'],
     "the panel's page after a create" => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->resourceCreatePageRedirect(RedirectPage::Index))], fn (Panel $panel) => $panel->resourceCreatePageRedirect(RedirectPage::View)), 'plugins(): [redirects] sets resourceCreatePageRedirect(), which the panel sets too. Keep one of them.'],
     "another's page after a save" => [fn () => plugged([new Redirects('one', also: fn (Panel $panel) => $panel->resourceEditPageRedirect(RedirectPage::Index)), new Redirects('two', also: fn (Panel $panel) => $panel->resourceEditPageRedirect(RedirectPage::View))]), 'plugins(): [two] sets resourceEditPageRedirect(), which [one] sets too. Keep one of them.'],

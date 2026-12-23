@@ -1,0 +1,135 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Ai;
+
+use Firebase\JWT\JWT;
+use Halogen\Action\ActionKind;
+use Halogen\Action\BoundAction;
+use Halogen\Ai\OAuth\Client;
+use Halogen\Ai\OAuth\Code;
+use Halogen\Ai\OAuth\Consent;
+use Halogen\Ai\OAuth\Identity;
+use Halogen\Ai\OAuth\Token;
+use Halogen\Http\PageResource;
+use Halogen\Http\ResourceActions;
+use Halogen\PanelDefinition;
+use Halogen\PanelResources;
+use Halogen\Relations\RegisteredManager;
+use Halogen\Relations\RelationManagers;
+use Halogen\Resource;
+use Halogen\ResourceWithoutPages;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Schema;
+use Laravel\Mcp\Facades\Mcp;
+use Laravel\Sanctum\PersonalAccessToken;
+
+/**
+ * What a panel opens to programs that it can't serve, for the boot check.
+ *
+ * @internal
+ */
+final class ProgramProblems
+{
+    // What the API itself has under its root.
+    private const array RESERVED = ['actions', 'runs', 'search'];
+
+    /**
+     * @param  array<\Halogen\Resource<Model>>  $resources
+     * @return list<string>
+     */
+    public static function of(PanelDefinition $panel, array $resources, RelationManagers $managers, ResourceActions $actions): array
+    {
+        $settings = $panel->programs;
+        $problems = array_keys(array_filter([
+            'accessTokens() needs Laravel Sanctum: run `composer require laravel/sanctum`.' => $settings->hasTokens && ! class_exists(PersonalAccessToken::class),
+            'identityProvider() needs php-jwt: run `composer require firebase/php-jwt`.' => ($settings->oauth->identityProvider ?? null) !== null && ! class_exists(JWT::class),
+            'identityProvider() gives tokens of the MCP server alone: add `mcp()` to the panel.' => ($settings->oauth->identityProvider ?? null) !== null && $settings->mcp === null,
+            'mcp() needs Laravel MCP: run `composer require laravel/mcp`.' => $settings->mcp !== null && ! class_exists(Mcp::class),
+            ...array_fill_keys(array_map(fn (Server $server): string => "{$server->value}() has nothing to sign in with: add `accessTokens()` or `oauth()` to the panel.", $settings->servers()), ! $settings->keepAccess()),
+            'oauth() has no server to give tokens for: add `api()` or `mcp()` to the panel.' => $settings->oauth !== null && ! $settings->servesPrograms(),
+        ]));
+        if (! $settings->servesPrograms()) {
+            return $problems;
+        }
+        $pages = PanelResources::pagesOf($resources);
+        foreach ($settings->servers() as $server) {
+            foreach ($settings->actionsOf($server) as $class) {
+                $places = array_filter($pages, fn (Resource $page): bool => $actions->opened($page, $class) !== null);
+                if (count($places) !== 1) {
+                    $problems[] = "{$server->value}(): {$class} is on ".($places === [] ? 'no page of the panel and not in its user menu.' : count($places).' pages of the panel, and a program can\'t say which.');
+                }
+            }
+        }
+        foreach ($resources as $resource) {
+            if (! $resource instanceof PageResource && $resource->lens() === null) {
+                foreach ($settings->servers() as $server) {
+                    array_push($problems, ...self::ofResource($resource, $server, $managers, $actions));
+                }
+            }
+        }
+
+        return $problems;
+    }
+
+    /** @return list<string> The tables that the panel's tokens need and the database lacks. */
+    public static function migrated(PanelDefinition $panel): array
+    {
+        $tables = [
+            ...($panel->programs->hasTokens ? ['halogen_access_tokens'] : []),
+            ...($panel->programs->oauth === null ? [] : array_map(fn (string $class): string => (new $class)->getTable(), [Client::class, Consent::class, Identity::class, Code::class, Token::class])),
+        ];
+
+        return array_values(array_map(
+            fn (string $table): string => "The database has no table [{$table}]: run `php artisan vendor:publish --tag=halogen-ai-migrations`, then `php artisan migrate`.",
+            array_filter($tables, fn (string $table): bool => ! Schema::hasTable($table)),
+        ));
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return list<string>
+     */
+    private static function ofResource(Resource $resource, Server $server, RelationManagers $managers, ResourceActions $actions): array
+    {
+        $access = $server->access($resource);
+        if (! $access->isOpen()) {
+            return [];
+        }
+        $at = $resource::class.($server === Server::Mcp ? '::ai()' : '::api()');
+        $problems = array_map(fn (string $problem): string => "{$at} {$problem}", array_keys(array_filter([
+            'can\'t serve ['.$resource->slug().'], which the API has of its own: give the resource another `slug()`.' => $server === Server::Api && in_array($resource->slug(), self::RESERVED, true),
+            'opens delete(), and neither the rows nor a page of a record has a DeleteAction.' => $access->opens(ProgramOperation::Delete) && $resource->hasPages() && ! $actions->has($resource, 'delete'),
+            'opens create(), and the resource\'s `hasCreatePage()` says that nobody creates one.' => $access->opens(ProgramOperation::Create) && ! $resource->hasCreatePage(),
+            'opens a write, and the resource has no `$input`.' => ($access->opens(ProgramOperation::Create) || $access->opens(ProgramOperation::Update)) && $resource instanceof ResourceWithoutPages && $resource->input() === null && $access->input === null,
+        ])));
+        $names = [];
+        foreach ($access->actions as $class) {
+            $action = $actions->opened($resource, $class);
+            $reason = match (true) {
+                $action === null => 'which no place of the resource has.',
+                ! self::runs($action) => 'which only the panel\'s pages run.',
+                isset($names[$action->name]) => "whose name [{$action->name}] another one has.",
+                default => null,
+            };
+            if ($reason !== null) {
+                $problems[] = "{$at} opens {$class}, {$reason}";
+            }
+            $names[$action->name ?? ''] = true;
+        }
+        $registered = array_map(fn (RegisteredManager $one): string => $one->manager::class, $managers->of($resource));
+        foreach (array_diff($access->relationManagers, $registered) as $class) {
+            $problems[] = "{$at} opens {$class}, which `relationManagers()` doesn't list.";
+        }
+
+        return $problems;
+    }
+
+    private static function runs(BoundAction $action): bool
+    {
+        return $action->handler !== null
+            ? in_array($action->kind, [ActionKind::Record, ActionKind::Resource, ActionKind::Bulk], true)
+            : $action->kind === ActionKind::Bulk && array_any(['delete', 'restore', 'force-delete'], $action->isBuiltin(...));
+    }
+}

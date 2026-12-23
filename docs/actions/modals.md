@@ -75,6 +75,8 @@ An AI assistant may run your actions through the [MCP server](../ai-and-api/mcp-
 
 ::include[../../go/examples/shop/docs/actions/modals/appearance/cancel_order.go#actions/modals/destructive]{meta='title="admin/cancel_order.go"'}
 
+::include[../../php/examples/shop/docs/app/Modals/Destructive/CancelOrder.php#actions/modals/destructive]{meta='title="app/Admin/Actions/CancelOrder.php"'}
+
 This changes nothing in the panel.
 
 ## Collecting input
@@ -249,4 +251,4 @@ An action also has the [methods for its button](index.md#available-methods).
 | Side sheet | `slide_over` | `SlideOver` | `slideOver` | Open the modal from the side. |
 | Clicks outside | `without_closing_by_clicking_away` | `WithoutClosingByClickingAway` | `withoutClosingByClickingAway` | Keep the modal open. |
 | Second button | `extra_footer_action` | `ExtraFooterAction` | `extraFooterAction`, `FooterAction` | Offer another action in the footer. |
-| MCP warning | `destructive` | `Destructive` | | Tell an MCP client that the action is hard to take back. |
+| MCP warning | `destructive` | `Destructive` | `destructive` | Tell an MCP client that the action is hard to take back. |

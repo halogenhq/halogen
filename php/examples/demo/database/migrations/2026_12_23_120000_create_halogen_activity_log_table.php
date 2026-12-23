@@ -19,6 +19,7 @@ return new class extends Migration
             $table->string('event');
             $table->ulid('batch')->nullable()->index();
             $table->string('tenant')->nullable();
+            $table->json('origin')->nullable();
             $table->json('changes');
             $table->ulid('restored_from')->nullable();
             $table->timestamp('created_at')->index();

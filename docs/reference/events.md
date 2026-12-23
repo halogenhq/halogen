@@ -18,7 +18,7 @@ api:
 
 Halogen dispatches an event when someone saves a record, runs an action, logs in, changes how they log in or downloads an export. You may listen to these events with an ordinary :rust[[Laravel listener](https://laravel.com/rust/docs/0.x/events)]:go[[Laravel listener](https://laravel.com/go/docs/0.x/events)]:php[[Laravel listener](https://laravel.com/docs/13.x/events)].
 
-These events only cover work done through a panel:rust[, its API or an AI app]:go[, its API or an AI app]. If your own code saves a model, Laravel dispatches the model's events instead.
+These events only cover work done through a panel, its API or an AI app. If your own code saves a model, Laravel dispatches the model's events instead.
 
 ## Listening for a write
 
@@ -187,12 +187,12 @@ The origin tells you whether the user clicked in the panel or let something else
 
 | Origin | The change came from |
 |---|---|
-| :rust[`Origin::Panel`]:go[An empty `Kind`] | The panel's own pages. |
-| :rust[`Origin::Mcp`]:go[`schema.ActivityOriginKindMCP`] | An AI app, with its name and the ID of its token. |
-| :rust[`Origin::Api`]:go[`schema.ActivityOriginKindAPI`] | The HTTP API, with the client's name and the ID of its token. |
-| :rust[`Origin::Assistant`]:go[`schema.ActivityOriginKindAssistant`] | The panel's assistant, with the ID of the conversation. |
+| :rust[`Origin::Panel`]:go[An empty `Kind`]:php[`null`] | The panel's own pages. |
+| :rust[`Origin::Mcp`]:go[`schema.ActivityOriginKindMCP`]:php[`ActivityOriginKind::Mcp`] | An AI app, with its name and the ID of its token. |
+| :rust[`Origin::Api`]:go[`schema.ActivityOriginKindAPI`]:php[`ActivityOriginKind::Api`] | The HTTP API, with the client's name and the ID of its token. |
+| :rust[`Origin::Assistant`]:go[`schema.ActivityOriginKindAssistant`]:php[`ActivityOriginKind::Assistant`] | The panel's assistant, with the ID of the conversation. |
 
-You may read the origin anywhere in your code with :rust[`Origin::current()`]:go[`halogen.OriginOf(ctx)`]. A queued job keeps the origin of the request that started it. :rust[When you match on it, add a `_` arm, since more kinds may follow.]
+You may read the origin anywhere in your code with :rust[`Origin::current()`]:go[`halogen.OriginOf(ctx)`]:php[`Origin::current()`]. A queued job keeps the origin of the request that started it.:php[ The `kind` is the one in the table, and `client` and `token` hold the name and the ID.] :rust[When you match on it, add a `_` arm, since more kinds may follow.]
 
 ## Security events [#security-events]
 
@@ -398,14 +398,14 @@ These events cover [access tokens](../ai-and-api/access-tokens.md) and [connecte
 
 | Event | Sent when | Holds |
 |---|---|---|
-| `AccessTokenCreated` | A user creates a token. | :rust[`actor`, `token`, `name`, `grant`, `expires_at`, `ip`]:go[`Actor`, `Token`, `Name`, `Grant`, `ExpiresAt`, `IP`] |
-| `AccessTokenRevoked` | Someone revokes a token. | :rust[`actor`, `user`, `token`, `name`, `ip`]:go[`Actor`, `User`, `Token`, `Name`, `IP`] |
-| :rust[`AiClientAuthorized`]:go[`ClientAuthorized`] | A user connects an app. | :rust[`actor`, `client`, `name`, `grant`, `issuer`, `ip`]:go[`Actor`, `Client`, `Name`, `Grant`, `Issuer`, `IP`] |
-| :rust[`AiClientRevoked`]:go[`ClientRevoked`] | Someone disconnects an app. | :rust[`actor`, `user`, `client`, `name`, `ip`]:go[`Actor`, `User`, `Client`, `Name`, `IP`] |
-| :rust[`AiScopeElevated`]:go[`ScopeElevated`] | A user gives an app more access than it had. | :rust[`actor`, `client`, `name`, `added`, `ip`]:go[`Actor`, `Client`, `Name`, `Added`, `IP`] |
-| :rust[`AiGrantRefused`]:go[`GrantRefused`] | Halogen refuses a login from your [identity provider](../ai-and-api/oauth.md#enterprise). | :rust[`issuer`, `client`, `reason`, `ip`]:go[`Issuer`, `Client`, `Reason`, `IP`] |
+| `AccessTokenCreated` | A user creates a token. | :rust[`actor`, `token`, `name`, `grant`, `expires_at`, `ip`]:go[`Actor`, `Token`, `Name`, `Grant`, `ExpiresAt`, `IP`]:php[`actor`, `token`, `name`, `abilities`, `tenants`, `expiresAt`, `ip`] |
+| `AccessTokenRevoked` | Someone revokes a token. | :rust[`actor`, `user`, `token`, `name`, `ip`]:go[`Actor`, `User`, `Token`, `Name`, `IP`]:php[`actor`, `user`, `token`, `name`, `ip`] |
+| :rust[`AiClientAuthorized`]:go[`ClientAuthorized`]:php[`AiClientAuthorized`] | A user connects an app. | :rust[`actor`, `client`, `name`, `grant`, `issuer`, `ip`]:go[`Actor`, `Client`, `Name`, `Grant`, `Issuer`, `IP`]:php[`actor`, `client`, `name`, `abilities`, `tenants`, `issuer`, `ip`] |
+| :rust[`AiClientRevoked`]:go[`ClientRevoked`]:php[`AiClientRevoked`] | Someone disconnects an app. | :rust[`actor`, `user`, `client`, `name`, `ip`]:go[`Actor`, `User`, `Client`, `Name`, `IP`]:php[`actor`, `user`, `client`, `name`, `ip`] |
+| :rust[`AiScopeElevated`]:go[`ScopeElevated`]:php[`AiScopeElevated`] | A user gives an app more access than it had. | :rust[`actor`, `client`, `name`, `added`, `ip`]:go[`Actor`, `Client`, `Name`, `Added`, `IP`]:php[`actor`, `client`, `name`, `added`, `tenants`, `ip`] |
+| :rust[`AiGrantRefused`]:go[`GrantRefused`]:php[`AiGrantRefused`] | Halogen refuses a login from your [identity provider](../ai-and-api/oauth.md#enterprise). | :rust[`issuer`, `client`, `reason`, `ip`]:go[`Issuer`, `Client`, `Reason`, `IP`]:php[`issuer`, `client`, `reason`, `ip`] |
 
-The token and the app are given by their IDs, and :rust[`name`]:go[`Name`] is what people call them. An app chooses its own name, so check the ID if you need to be sure. The :rust[`ip`]:go[`IP`] is empty if your own code creates or revokes a token outside a request. When one user revokes the access of another, the actor is the one who did it. The last event is logged as a warning.
+The token and the app are given by their IDs, and :rust[`name`]:go[`Name`]:php[`name`] is what people call them. An app chooses its own name, so check the ID if you need to be sure. The :rust[`ip`]:go[`IP`]:php[`ip`] is empty if your own code creates or revokes a token outside a request. When one user revokes the access of another, the actor is the one who did it. The last event is logged as a warning.
 
 ### Laravel's own events
 

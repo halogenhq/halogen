@@ -114,7 +114,9 @@ A script or an AI assistant may run your action and need more than a message. Us
 
 ::include[../../go/examples/shop/docs/actions/results/outcomes/outcomes.go#actions/results-and-undo/data]{meta='title="admin/book_pickup.go"'}
 
-The [HTTP API](../ai-and-api/http-api.md) and the [MCP server](../ai-and-api/mcp-server.md) include these values in their answer. The panel doesn't send them to the browser, and the toast doesn't show them. Anyone who may run the action through the API can read them, so leave out anything private. If the values can't be written as JSON, the answer is `500`. In your own code, read them back with :rust[`data_value`]:go[`DataValue`]:php[`dataValue`].
+::include[../../php/examples/shop/docs/app/Results/Data/BookPickup.php#actions/results-and-undo/data]{meta='title="app/Admin/Actions/BookPickup.php"'}
+
+The [HTTP API](../ai-and-api/http-api.md) and the [MCP server](../ai-and-api/mcp-server.md) include these values in their answer. The panel doesn't send them to the browser, and the toast doesn't show them. Anyone who may run the action through the API can read them, so leave out anything private. If the values can't be written as JSON, the answer is `500`. In your own code, read them back with :rust[`data_value`]:go[`DataValue`]:php[the result's `data` property].
 
 ### Reporting changes outside the record
 

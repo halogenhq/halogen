@@ -53,7 +53,11 @@
             "response": {
                 "status": 200,
                 "headers": { "cache-control": "private, no-cache" },
-                "json": { "data": "$any", "$etc": true }
+                "json": { "data": "$any", "$etc": true },
+                "php": {
+                    "replace": { "/headers/cache-control": "no-cache, private" },
+                    "note": "Symfony sorts the directives of every Cache-Control."
+                }
             }
         },
         {

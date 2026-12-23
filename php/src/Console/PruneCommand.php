@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Halogen\Console;
 
+use Halogen\Ai\AccessTokens;
+use Halogen\Ai\OAuth\AuthorizationServer;
+use Halogen\Ai\ProgramSettings;
 use Halogen\Collaboration\Drafts;
 use Halogen\Discussions\Messages;
 use Halogen\Files\Uploads;
@@ -22,7 +25,7 @@ final class PruneCommand extends Command
 {
     protected $signature = 'halogen:prune';
 
-    protected $description = 'Delete the uploads that no form saved within a day, the files of exports and imports, the drafts and the entries of the activity log past their retention, and the messages about records that are gone';
+    protected $description = 'Delete the uploads that no form saved within a day, the files of exports and imports, the drafts and the entries of the activity log past their retention, the messages about records that are gone, and the tokens that stopped working over a day ago';
 
     public function handle(Panels $panels, TransferProblems $transfers, ImportReceipts $receipts, Messages $messages, Drafts $drafts, Container $container): int
     {
@@ -49,6 +52,14 @@ final class PruneCommand extends Command
             }
         }
         $receipts->prune(max(array_map(fn (PanelDefinition $panel): int => $panel->exportsRetention, $panels->all()) ?: [1]));
+
+        $programs = array_map(fn (PanelDefinition $panel): ProgramSettings => $panel->programs, $panels->all());
+        if (array_any($programs, fn (ProgramSettings $settings): bool => $settings->hasTokens)) {
+            $this->components->info(sprintf('Deleted %d access tokens that expired.', AccessTokens::prune()));
+        }
+        if (array_any($programs, fn (ProgramSettings $settings): bool => $settings->oauth !== null)) {
+            $this->components->info(sprintf('Deleted %d codes and tokens of connected apps.', AuthorizationServer::prune()));
+        }
 
         return self::SUCCESS;
     }

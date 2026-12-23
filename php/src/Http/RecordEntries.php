@@ -80,6 +80,22 @@ final readonly class RecordEntries
         );
     }
 
+    /**
+     * The states with those of the sections that a page loads as they show.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function whole(Resource $resource, Infolist $infolist, Model $record): EntryStates
+    {
+        $viewed = $this->infolist($resource, $infolist, $record);
+        $values = $viewed->states->values->entries;
+        foreach ($viewed->lazy as $section) {
+            $values = [...$values, ...$this->section($resource, $infolist, $record, $section)->values->entries];
+        }
+
+        return new EntryStates($viewed->states->urls, new Map($values));
+    }
+
     /** @param \Halogen\Resource<Model> $resource */
     public function section(Resource $resource, Infolist $infolist, Model $record, string $section): EntryStates
     {

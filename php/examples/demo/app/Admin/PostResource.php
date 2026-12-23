@@ -35,6 +35,9 @@ use Halogen\Action\ExportAction;
 use Halogen\Action\ImportAction;
 use Halogen\Action\Page;
 use Halogen\Action\UrlAction;
+use Halogen\Ai\ActionTool;
+use Halogen\Ai\AiAccess;
+use Halogen\Api\ApiAccess;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -191,6 +194,24 @@ class PostResource extends Resource
     public function navigationSort(): int
     {
         return 1;
+    }
+
+    /** An editor's AI client checks the posts, tags them and publishes the ready ones. What a writer earns never reaches one. */
+    public function ai(Columns $post): AiAccess
+    {
+        return AiAccess::read()
+            ->update()
+            ->actionTool(Publish::class, ActionTool::make()->description('Publishes the post for readers: now, or at `published_at` when the editor gives a time.'))
+            ->bulkAction(PublishSelected::class)
+            ->relationManager(PostTags::class)
+            ->withoutFields([$post->fee])
+            ->description("The magazine's articles, from a writer's draft through review to publication.");
+    }
+
+    /** The search-engine script rewrites the SEO titles. What a writer earns is no script's business. */
+    public function api(Columns $post): ApiAccess
+    {
+        return ApiAccess::read()->update()->withoutFields([$post->fee]);
     }
 
     public function globalSearch(Columns $post): GlobalSearch

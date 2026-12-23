@@ -16,7 +16,11 @@ abstract class TestCase extends BaseTestCase
         // The limit of an export's download goes on after its test.
         set_time_limit(0);
         $app = parent::createApplication();
-        $app->afterResolving('migrator', fn (Migrator $migrator) => $migrator->path($app->basePath('docs/database/migrations')));
+        $app->afterResolving('migrator', function (Migrator $migrator) use ($app): void {
+            $migrator->path($app->basePath('docs/database/migrations'));
+            // Those that `halogen:install --ai` publishes.
+            $migrator->path($app->basePath('../../database/ai'));
+        });
 
         return $app;
     }

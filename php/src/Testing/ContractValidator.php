@@ -31,7 +31,7 @@ final class ContractValidator
         foreach (self::FRAMEWORK_PROPS as $name) {
             unset($props->{$name});
         }
-        $definition = str_replace(['Halogen/', '/'], '', $page->component).'Props';
+        $definition = str_replace(['Halogen/', '/', 'OAuth'], ['', '', 'Oauth'], $page->component).'Props';
         $problems = $isPartial
             ? self::partial($definition, $props)
             : self::problems("pages.schema.json#/\$defs/{$definition}", $props, 'props');

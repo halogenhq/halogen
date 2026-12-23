@@ -7,6 +7,7 @@ namespace App\Write;
 use App\Models\User;
 use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
+use Halogen\Form\AiAccess;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
 use Halogen\FormPage;
@@ -40,6 +41,7 @@ final class ProfilePage extends FormPage
     {
         return Form::make([
             TextInput::make($byline->name)->required()->maxLength(255)->helperText(__('Printed under your articles.')),
+            AiAccess::make(),
         ]);
     }
 

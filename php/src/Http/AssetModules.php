@@ -23,10 +23,11 @@ final readonly class AssetModules
     public function __construct(private PanelDefinition $panel)
     {
         // Both would register the same names.
-        $covered = array_map(fn (AssetModule $module): ?string => $module->plugin, array_filter($panel->assetModules, fn (AssetModule $module): bool => $module->renderer === $panel->renderer->id));
+        $renderer = $panel->renderer?->id;
+        $covered = array_map(fn (AssetModule $module): ?string => $module->plugin, array_filter($panel->assetModules, fn (AssetModule $module): bool => $module->renderer === $renderer));
         $this->modules = array_values(array_filter($panel->assetModules, fn (AssetModule $module): bool => $module->renderer === null
             ? $module->plugin === null || ! in_array($module->plugin, $covered, true)
-            : $module->renderer === $panel->renderer->id));
+            : $module->renderer === $renderer));
     }
 
     /** Changes with each file that a page loads. */
@@ -131,6 +132,7 @@ final readonly class AssetModules
     private function problemsOf(AssetModule $module): array
     {
         $at = "assetModules(): [{$module->url}]";
+        $renderer = $this->panel->renderer?->id;
         $problems = [];
         foreach ([$module->url, ...$module->stylesheets] as $url) {
             $problem = match (true) {
@@ -153,8 +155,8 @@ final readonly class AssetModules
         if ($module->schema !== null && $module->schema !== Panel::SCHEMA) {
             $problems[] = "{$at} was built for version {$module->schema} of the schema, and this Halogen draws version ".Panel::SCHEMA.'. Build it again.';
         }
-        if ($module->plugin === null && $module->renderer !== null && $module->renderer !== $this->panel->renderer->id) {
-            $problems[] = "{$at} is written for the renderer [{$module->renderer}], and [{$this->panel->renderer->id}] draws the panel.";
+        if ($module->plugin === null && $module->renderer !== null && $module->renderer !== $renderer) {
+            $problems[] = "{$at} is written for the renderer [{$module->renderer}], and [{$renderer}] draws the panel.";
         }
 
         return $problems;

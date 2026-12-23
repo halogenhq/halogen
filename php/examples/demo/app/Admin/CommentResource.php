@@ -21,6 +21,8 @@ use Halogen\Action\RestoreAction;
 use Halogen\Action\RestoreBulkAction;
 use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
+use Halogen\Ai\AiAccess;
+use Halogen\Api\ApiAccess;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -106,6 +108,24 @@ final class CommentResource extends Resource implements HasNavigationBadge
         $waiting = $this->scopedQuery()->where('status', CommentStatus::Pending)->count();
 
         return $waiting === 0 ? null : new NavigationBadge((string) $waiting, Color::Warning);
+    }
+
+    /** A moderator clears the pending queue with an AI client. A reader's email stays with the moderators. */
+    public function ai(Columns $comment): AiAccess
+    {
+        return AiAccess::read()
+            ->update()
+            ->delete()
+            ->bulkAction(ApproveSelected::class)
+            ->bulkAction(MarkSelectedAsSpam::class)
+            ->bulkAction(DeleteBulkAction::class)
+            ->withoutFields([$comment->author_email]);
+    }
+
+    /** A moderator's script sweeps the queue every hour. */
+    public function api(Columns $comment): ApiAccess
+    {
+        return ApiAccess::read()->bulkAction(ApproveSelected::class)->bulkAction(MarkSelectedAsSpam::class);
     }
 
     public function form(Columns $comment): Form

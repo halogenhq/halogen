@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Halogen\Console;
 
 use Halogen\HalogenServiceProvider;
-use Halogen\PanelDefinition;
 use Halogen\Testing\InteractsWithPanels;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\ServiceProvider;
@@ -48,14 +47,16 @@ trait WritesPackages
         return Str::chopEnd($url, '.git');
     }
 
-    private function packagePanel(): ?PanelDefinition
+    private function packagePanel(): ?DrawnPanel
     {
         $panel = $this->panel();
-        if ($panel === null) {
-            $this->components->error("No panel has the ID [{$this->panelId()}]: name one with --panel, whose renderer the tests draw with.");
+        if ($panel?->renderer === null || $panel->rendererClass === null) {
+            $this->components->error("No panel has the ID [{$this->panelId()}] and pages: name one with --panel, whose renderer the tests draw with.");
+
+            return null;
         }
 
-        return $panel;
+        return new DrawnPanel($panel->id, $panel->renderer, $panel->rendererClass);
     }
 
     /**
@@ -63,7 +64,7 @@ trait WritesPackages
      * @param  string  $adds  How a panel adds the package, such as `plugins([Redirects::make()])`.
      * @return array<string, string>
      */
-    private function packageValues(PackageName $name, string $kind, string $title, string $adds, PanelDefinition $panel, string $repository): array
+    private function packageValues(PackageName $name, string $kind, string $title, string $adds, DrawnPanel $panel, string $repository): array
     {
         $halogen = HalogenRequirement::installed();
 
