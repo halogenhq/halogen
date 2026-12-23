@@ -16,8 +16,8 @@ use WeakMap;
 
 /**
  * What the gate and the billing provider answer. A page asks the same of a record for its row, its actions and its form, so
- * a request that only reads asks once, for each user and each tenant. A write and a job ask each time, since what they change
- * may change the answer.
+ * a request that only reads asks the gate once, for each user and each tenant. A write and a job ask it each time, since what
+ * they change may change the answer. The provider answers once for each tenant.
  *
  * @internal
  */
@@ -52,7 +52,7 @@ final class Answers
      */
     public function isSubscribed(Closure $ask): bool
     {
-        return $this->kept === null ? $ask() : $this->areSubscribed[(string) json_encode($this->tenantKey(), JSON_THROW_ON_ERROR)] ??= $ask();
+        return $this->areSubscribed[(string) json_encode($this->tenantKey(), JSON_THROW_ON_ERROR)] ??= $ask();
     }
 
     /** @param Model|class-string|array{} $subject */

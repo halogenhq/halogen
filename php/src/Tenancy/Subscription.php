@@ -33,7 +33,17 @@ final readonly class Subscription
     {
         $settings = $this->settings();
 
-        return $settings?->billing !== null && array_any(
+        return $settings !== null && self::isPaid($settings, $resource);
+    }
+
+    /**
+     * Whether some tenant would have to, for what describes the panel to every user.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public static function isPaid(TenantSettings $settings, Resource $resource): bool
+    {
+        return $settings->billing !== null && array_any(
             array_filter([$resource, $resource->parentResource()]),
             fn (Resource $one): bool => $one->requiresTenantSubscription() ?? $settings->requiresSubscription,
         );

@@ -36,6 +36,7 @@ use Halogen\Schema\AiScope;
 use Halogen\Schema\Operation;
 use Halogen\Schema\Outcome;
 use Halogen\Schema\RecordOutcome;
+use Halogen\Tenancy\Subscription;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
@@ -61,6 +62,7 @@ final readonly class ProgramActions
         private ActionThrottle $throttle,
         private ActionForm $form,
         private ActionQueue $queue,
+        private Subscription $subscription,
     ) {}
 
     /**
@@ -122,6 +124,7 @@ final readonly class ProgramActions
         if (! $program->grant->covers(AiScope::Actions, null)) {
             throw new InsufficientScope(AiScope::Actions->value);
         }
+        $this->subscription->authorize($page);
         $this->access->authorize($page, 'viewAny');
         $this->access->authorizeAction($page, $action, null);
         $this->refuseWhatPagesTake($page, $action);

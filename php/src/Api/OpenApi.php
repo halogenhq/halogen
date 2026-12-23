@@ -8,6 +8,7 @@ use Composer\InstalledVersions;
 use Halogen\Action\ActionKind;
 use Halogen\Ai\ProgramOperation;
 use Halogen\Ai\Server;
+use Halogen\Ai\ServerAddress;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Records\Exposed;
@@ -15,6 +16,7 @@ use Halogen\Records\JsonSchemas;
 use Halogen\Records\ProgramActions;
 use Halogen\Records\ProgramRelations;
 use Halogen\Schema\Operation;
+use Halogen\Tenancy\Subscription;
 use Illuminate\Contracts\Foundation\Application;
 use RuntimeException;
 
@@ -78,14 +80,14 @@ final readonly class OpenApi
                 'responses' => self::responses([200 => self::json('The results by resource, as the panel\'s global search groups them.', ['type' => 'array', 'items' => self::ref('GlobalSearchResultGroup')])], [401, 429]),
             ];
         }
-        foreach (array_keys($this->actions->openedOfPanel(Server::Api)) as $name) {
-            $paths["/actions/{$name}"]['post'] = [
+        foreach ($this->actions->openedOfPanel(Server::Api) as $name => [$page]) {
+            $paths["/actions/{$name}"]['post'] = self::gated(Subscription::isPaid($this->panel->tenancy, $page), [
                 'tags' => ['actions'],
                 'summary' => "Run `{$name}`",
                 'operationId' => "actions.{$name}",
                 'requestBody' => self::body(self::closed(['input' => ['type' => 'object', 'description' => 'The action\'s input, as its modal takes it.']])),
                 'responses' => self::responses([200 => self::json('The action\'s data.', self::ref('PanelActionResult'))], [401, 403, 404, 406, 422, 423, 429]),
-            ];
+            ]);
         }
         if ($hasActions) {
             $paths['/runs/{id}']['get'] = [
@@ -96,14 +98,13 @@ final readonly class OpenApi
                 'responses' => self::responses([200 => self::json('The run\'s status and, once it ended, its outcome on each record.', self::ref('RunStatus'))], [401, 404, 405, 429]),
             ];
         }
-        $root = url(ApiRoutes::path($this->panel));
+        $root = ServerAddress::url(ApiRoutes::path($this->panel), $this->panel->tenantHost());
 
         return [
             'openapi' => '3.1.0',
             'info' => ['title' => "{$this->panel->brand()} API", 'version' => InstalledVersions::getPrettyVersion('halogen/halogen') ?? 'dev'],
-            // The URL keeps the braces of its variable.
             'servers' => [$this->panel->tenant === null ? ['url' => $root] : [
-                'url' => str_replace(['%7B', '%7D'], ['{', '}'], $root),
+                'url' => $root,
                 'variables' => ['tenant' => ['default' => '', 'description' => 'The tenant\'s segment, as its URLs in the panel have it.']],
             ]],
             'security' => [['bearer' => []]],
@@ -133,6 +134,7 @@ final readonly class OpenApi
         $record = "{$base}/{key}";
         $key = self::parameter('path', 'key', 'The record\'s key.');
         $read = self::ref("{$slug}.record");
+        $isPaid = Subscription::isPaid($this->panel->tenancy, $at->resource);
         $verbs = [
             [ProgramOperation::ViewAny, $base, 'get', $this->list($at)],
             [ProgramOperation::Create, $base, 'post', $this->operation($at, 'create', "Create one of the {$slug}", [
@@ -157,11 +159,11 @@ final readonly class OpenApi
         $paths = [];
         foreach ($verbs as [$operation, $path, $method, $described]) {
             if ($at->access->opens($operation)) {
-                $paths[$path][$method] = $described;
+                $paths[$path][$method] = self::gated($isPaid, $described);
             }
         }
         foreach ($this->actions->opened($at) as $name => $action) {
-            $paths["{$base}/actions/{$name}"]['post'] = $this->overVersion($at, self::IF_MATCH_RUN, "actions.{$name}", "Run `{$name}`", [], self::body(self::closed([
+            $paths["{$base}/actions/{$name}"]['post'] = self::gated($isPaid, $this->overVersion($at, self::IF_MATCH_RUN, "actions.{$name}", "Run `{$name}`", [], self::body(self::closed([
                 'selection' => $action->kind === ActionKind::Bulk ? self::selection() : [
                     ...self::closed(['keys' => [...self::keys(), 'maxItems' => 1]]),
                     'description' => 'The record to run on, or none for an action of the resource as a whole.',
@@ -173,21 +175,22 @@ final readonly class OpenApi
                     ...self::json('The run is queued: its status is at `Location`, which `run` repeats.', self::ref('AcceptedRun')),
                     'headers' => ['Location' => ['description' => 'The URL of the run, `{api}/runs/{id}`.', 'required' => true, 'schema' => ['type' => 'string']]],
                 ],
-            ], [401, 403, 404, 406, 409, 422, 423, 429]);
+            ], [401, 403, 404, 406, 409, 422, 423, 429]));
         }
         foreach ($this->relations->opened($at) as $relation) {
             $keys = [...self::keys(), 'minItems' => 1];
+            $isRelationPaid = $isPaid || Subscription::isPaid($this->panel->tenancy, $this->relations->relatedBy($at, $relation));
             $paths["{$record}/relationships/{$relation}"] = [
-                'post' => $this->operation($at, "relationships.{$relation}.attach", "Attach records of `{$relation}`", [
+                'post' => self::gated($isRelationPaid, $this->operation($at, "relationships.{$relation}.attach", "Attach records of `{$relation}`", [
                     'parameters' => [$key],
                     'requestBody' => self::body(self::closed(['keys' => $keys, 'input' => ['type' => 'object', 'description' => 'The join row\'s input, as the attach form takes it.']], ['keys'])),
                     'responses' => self::responses([204 => ['description' => 'The records are linked as asked.']], [401, 403, 404, 422, 429]),
-                ]),
-                'delete' => $this->operation($at, "relationships.{$relation}.detach", "Detach records of `{$relation}`", [
+                ])),
+                'delete' => self::gated($isRelationPaid, $this->operation($at, "relationships.{$relation}.detach", "Detach records of `{$relation}`", [
                     'parameters' => [$key],
                     'requestBody' => self::body(self::closed(['keys' => $keys], ['keys'])),
                     'responses' => self::responses([200 => self::json('The outcome of each record.', self::ref('ActionRunResult'))], [401, 403, 404, 422, 429]),
-                ]),
+                ])),
             ];
         }
 
@@ -249,6 +252,18 @@ final readonly class OpenApi
         $own = $rest['parameters'] ?? [];
 
         return ['tags' => [$slug], 'summary' => $summary, 'operationId' => "{$slug}.{$id}", ...$rest, 'parameters' => [...$parent, ...$own]];
+    }
+
+    /**
+     * @param  Json  $operation
+     * @return Json With the answer to a tenant that has yet to pay.
+     */
+    private static function gated(bool $isPaid, array $operation): array
+    {
+        /** @var array<int, Json> $answers */
+        $answers = (array) $operation['responses'];
+
+        return $isPaid ? [...$operation, 'responses' => self::responses($answers, [402])] : $operation;
     }
 
     /** @return Json */
