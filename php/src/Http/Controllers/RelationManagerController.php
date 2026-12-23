@@ -6,7 +6,9 @@ namespace Halogen\Http\Controllers;
 
 use Halogen\Action\EditAction;
 use Halogen\Action\ViewAction;
+use Halogen\Http\ActionSchema;
 use Halogen\Http\Catalog;
+use Halogen\Http\RecordEntries;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordQuery;
 use Halogen\Http\RecordSave;
@@ -17,6 +19,7 @@ use Halogen\Http\StaleRecord;
 use Halogen\Notification;
 use Halogen\PanelResources;
 use Halogen\Relations\ManagedResource;
+use Halogen\Schema\Operation;
 use Halogen\Schema\Status;
 use Illuminate\Container\Attributes\RouteParameter;
 use Illuminate\Http\JsonResponse;
@@ -40,6 +43,8 @@ final readonly class RelationManagerController
         private RecordForm $form,
         private RecordValues $values,
         private RecordWriter $writer,
+        private RecordEntries $entries,
+        private ActionSchema $schema,
         #[RouteParameter('resource')] string $resource,
     ) {
         $managed = $resources->get($resource);
@@ -61,10 +66,14 @@ final readonly class RelationManagerController
         $this->access->authorize($this->resource, $isViewing ? 'view' : 'update', $found);
         abort_unless($this->resource->offers($isViewing ? ViewAction::class : EditAction::class, $found), 403);
         $fields = $this->form->fields($this->resource, $found);
+        $form = $this->resource->resolveForm();
+        $entries = $this->entries->form($this->resource, $form->entries(), $found, $isViewing ? Operation::View : Operation::Edit);
+        $shown = $isViewing ? null : $this->schema->editForm($this->resource, $fields, $found);
 
         return response()->json([
-            'record' => $this->values->form($this->resource, $found, $fields),
+            'record' => $this->values->form($this->resource, $found, $fields, $entries->values->entries),
             'optionLabels' => $this->form->optionLabels($fields, $found),
+            ...($shown?->lockReason === null ? [] : ['lockedForm' => $form->toSchema($shown)]),
         ])->header('Cache-Control', 'no-store');
     }
 

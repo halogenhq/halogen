@@ -8,15 +8,21 @@ use App\Admin\OrderItemResource;
 use App\Admin\OrderResource;
 use App\Admin\ProductResource;
 use App\Admin\TagResource;
+use App\Models\Customer;
 use App\Models\User;
+use Docs\Policies\CustomerPolicy;
 use Halogen\Declarations;
+use Halogen\Entries\Infolist;
 use Halogen\Form\Form;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\FormChoices;
 use Halogen\Http\ListTables;
+use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceSchema;
 use Halogen\Resource;
 use Halogen\Table\Table;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Tests\SampleResource;
 
 use function Pest\Laravel\actingAs;
@@ -25,7 +31,7 @@ use function Pest\Laravel\actingAs;
 function samples(): array
 {
     $samples = [];
-    foreach ([...glob(dirname(__DIR__).'/docs/forms/*.php') ?: [], ...glob(dirname(__DIR__).'/docs/tables/*.php') ?: []] as $file) {
+    foreach (glob(dirname(__DIR__).'/docs/{forms,tables,infolists,resources}/*.php', GLOB_BRACE) ?: [] as $file) {
         preg_match_all('/^ *\/\/ #region (\S+)$/m', (string) file_get_contents($file), $regions);
         foreach ($regions[1] as $id) {
             $samples["{$id} in ".basename($file)] = [$file, $id];
@@ -35,9 +41,9 @@ function samples(): array
     return $samples;
 }
 
-function sample(string $file, string $id): Form|Table
+function sample(string $file, string $id): Form|Table|Infolist
 {
-    /** @var array<string, Form|Table> $samples */
+    /** @var array<string, Form|Table|Infolist> $samples */
     $samples = require $file;
 
     return $samples[$id];
@@ -55,6 +61,13 @@ function others(SampleResource $resource): array
     return array_values(array_filter($resources, fn (Resource $other): bool => $other->model() !== $resource->model()));
 }
 
+beforeEach(function () {
+    // The app of a sample that stores its files on S3 requires the driver's package, which Shop does without.
+    Storage::fake('s3');
+    Gate::policy(User::class, CustomerPolicy::class);
+    Gate::policy(Customer::class, CustomerPolicy::class);
+});
+
 it('declares what the panel can serve', function (string $file, string $id) {
     $resource = new SampleResource(sample($file, $id));
     // No table holds the models of docs/app.
@@ -71,12 +84,20 @@ it('declares what the panel can serve', function (string $file, string $id) {
 it('builds what its preview shows', function (string $file, string $id) {
     // A request makes the panel current, as the fields of related records need.
     actingAs(User::query()->where('email', 'admin@example.com')->firstOrFail())->get('/admin/orders');
-    /** @var array{form?: mixed, resource?: array{form?: mixed, table: array<string, mixed>}} $expected */
+    /** @var array{form?: mixed, resource?: array{form?: mixed, table: array<string, mixed>}, infolist?: mixed} $expected */
     $expected = decoded(json_decode((string) file_get_contents(scene($id))));
     $sample = sample($file, $id);
     $resource = new SampleResource($sample);
     if ($sample instanceof Form) {
-        expect(decoded($sample->toSchema(app(ActionSchema::class)->form($resource, $sample->fields, null), app(FormChoices::class)->grant())))->toEqual($expected['form'] ?? $expected['resource']['form'] ?? null);
+        // The scene holds the region alone, without the country's field that its options come from.
+        $fields = $id === 'forms/select/empty-message' ? array_slice($sample->fields, 1) : $sample->fields;
+        expect(decoded($sample->toSchema(app(ActionSchema::class)->form($resource, $fields, null), app(FormChoices::class)->grant())))->toEqual($expected['form'] ?? $expected['resource']['form'] ?? null);
+
+        return;
+    }
+
+    if ($sample instanceof Infolist) {
+        expect(decoded($sample->toSchema(app(ResourceAccess::class)->infolist($resource, new ($resource->model()), fn (): array => []))))->toEqual($expected['infolist'] ?? null);
 
         return;
     }

@@ -1,0 +1,1 @@
+// Registers the host's components and pages with the panel, which loads it through `assetModules()`.

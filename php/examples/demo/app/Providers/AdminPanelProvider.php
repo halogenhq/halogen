@@ -4,20 +4,30 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Admin\Actions\ClearMyDrafts;
 use App\Admin\CategoryResource;
 use App\Admin\CommentResource;
+use App\Admin\Desk;
 use App\Admin\IssueResource;
 use App\Admin\MeetupResource;
+use App\Admin\Pages\SettingsPage;
 use App\Admin\PostResource;
 use App\Admin\StaffResource;
 use App\Admin\SubscriberResource;
 use App\Admin\TagResource;
 use App\Admin\VenueResource;
+use App\Models\Post;
 use App\Models\Publication;
+use Halogen\AssetModule;
 use Halogen\Form\FormDefaults;
+use Halogen\Navigation\MenuItem;
+use Halogen\Navigation\NavigationGroup;
+use Halogen\Navigation\NavigationItem;
 use Halogen\Panel;
 use Halogen\PanelProvider;
 use Halogen\React\React;
+use Halogen\Schema\Icon;
+use Halogen\Schema\SubNavigationPosition;
 use Illuminate\Http\Request;
 
 final class AdminPanelProvider extends PanelProvider
@@ -45,6 +55,34 @@ final class AdminPanelProvider extends PanelProvider
                 SubscriberResource::class,
                 IssueResource::class,
                 StaffResource::class,
+            ])
+            ->pages([SettingsPage::class])
+            // Each role works at one or two desks, and few open Administration.
+            ->navigationGroups([
+                NavigationGroup::make(Desk::Newsroom->value)->icon(Icon::Newspaper)->collapsible(),
+                NavigationGroup::make(Desk::Events->value)->icon(Icon::CalendarDays)->collapsible(),
+                NavigationGroup::make(Desk::Audience->value)->icon(Icon::Mail)->collapsible(),
+                NavigationGroup::make(Desk::Administration->value)->icon(Icon::Settings)->collapsed(),
+            ])
+            ->navigationItems([
+                NavigationItem::make('New post')
+                    ->urlUsing(fn (): string => PostResource::createUrl())
+                    ->icon(Icon::FilePlus)
+                    ->group(Desk::Newsroom->value)
+                    ->sort(1)
+                    ->visibleFor('create', Post::class),
+                NavigationItem::make('Analytics')
+                    ->url('https://analytics.google.com/')
+                    ->openUrlInNewTab()
+                    ->icon(Icon::ChartLine)
+                    ->group(Desk::Administration->value)
+                    ->visibleFor('view-analytics'),
+            ])
+            ->userMenuItems([MenuItem::action(ClearMyDrafts::class)])
+            // It leaves an editor's form and its aside the window's width beside the sidebar.
+            ->subNavigationPosition(SubNavigationPosition::Top)
+            ->assetModules([
+                AssetModule::make('/build/halogen-extensions/extensions.js')->components(['MapPicker', 'LocationColumn', 'LocationEntry']),
             ]);
     }
 }

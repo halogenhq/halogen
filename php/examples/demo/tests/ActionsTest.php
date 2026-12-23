@@ -9,8 +9,11 @@ use App\Models\Comment;
 use App\Models\Meetup;
 use App\Models\Post;
 use App\Models\User;
+use App\Notifications\TestEmail;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification as NotificationFacade;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
@@ -113,4 +116,45 @@ it("asks a meetup's stream whether it answers", function () {
     }
     $run(['online' => true])->assertUnprocessable()->assertJsonPath('message', "Enter the stream's https:// address first.");
     Http::assertSentCount(2);
+});
+
+it('mails the editor from the contact address that the form holds, five times an hour', function () {
+    NotificationFacade::fake();
+    $editor = actAs(Role::Editor);
+    $run = fn (string $address) => postJson('/admin/forge/website/settings/form-actions/send-test-email', ['action' => 'update', 'state' => ['site_name' => 'The Forge', 'contact_email' => $address]]);
+
+    $run('nobody')->assertUnprocessable()->assertJsonValidationErrors('contact_email');
+    foreach (range(1, 4) as $ignored) {
+        $run('desk@example.com')->assertOk()->assertJsonPath('notification.status', 'success');
+    }
+    NotificationFacade::assertSentTo($editor, TestEmail::class, fn (TestEmail $email): bool => $email->toMail($editor)->from === ['desk@example.com', null]);
+    $run('desk@example.com')->assertTooManyRequests();
+    NotificationFacade::assertSentTimes(TestEmail::class, 4);
+});
+
+it("clears a writer's drafts of the title, and nobody else's", function () {
+    $writer = actAs(Role::Author);
+    $published = $writer->posts()->where('published', true)->count();
+    $others = Post::query()->whereNot('user_id', $writer->id)->count();
+
+    postJson('/admin/forge/user-menu/actions/clear-my-drafts')->assertRedirect();
+    expect($writer->posts()->where('published', false)->count())->toBe(0)
+        ->and($writer->posts()->count())->toBe($published)
+        ->and(Post::query()->whereNot('user_id', $writer->id)->count())->toBe($others);
+
+    actAs(Role::Editor);
+    postJson('/admin/forge/user-menu/actions/clear-my-drafts')->assertForbidden();
+});
+
+it('pins a venue where OpenStreetMap finds its address', function () {
+    actAs(Role::Moderator);
+    $run = fn (array $state) => postJson('/admin/forge/venues/form-actions/locate-on-map', ['action' => 'create', 'state' => $state]);
+    Http::fakeSequence('nominatim.openstreetmap.org/*')->push([['lat' => '21.0245', 'lon' => '105.8532']])->push([])->pushStatus(500);
+    $address = ['address' => '12 Hang Bai', 'city' => 'Hanoi', 'country_code' => 'VN'];
+
+    $run($address)->assertOk()->assertJsonPath('state.location', ['lat' => 21.0245, 'lng' => 105.8532]);
+    $run($address)->assertOk()->assertJsonPath('notification.status', 'warning');
+    $run($address)->assertServiceUnavailable();
+    $run(['city' => 'Hanoi'])->assertUnprocessable();
+    Http::assertSent(fn (Request $request): bool => $request['countrycodes'] === 'vn' && $request->hasHeader('User-Agent', config()->string('app.name').' ('.config()->string('app.url').')'));
 });

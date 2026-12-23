@@ -4,12 +4,21 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Parity;
 
+use Halogen\Action\Action;
+use Halogen\Action\BoundAction;
+use Halogen\Action\BoundActions;
 use Halogen\Action\FormAction;
 use Halogen\Action\Item;
+use Halogen\Action\UrlAction;
+use Halogen\Entries\Infolist;
+use Halogen\Entries\ShownInfolist;
 use Halogen\Form\Form;
 use Halogen\Form\ShownForm;
 use Halogen\Http\ActionSchema;
+use Halogen\Schema\Absent;
+use Halogen\Schema\EntryAction;
 use Halogen\Schema\FormAction as FormActionSchema;
+use Halogen\Schema\RecordActionState;
 use Halogen\Schema\SectionAction;
 use Halogen\Tests\Contract\Contract;
 use stdClass;
@@ -64,6 +73,26 @@ final class Corpus
     public static function form(Form $form): array
     {
         return self::decode($form->toSchema(new ShownForm($form->fields, fn (): bool => true, self::actions(...))));
+    }
+
+    /** @return array<array-key, mixed> */
+    public static function infolist(Infolist $infolist): array
+    {
+        return self::decode($infolist->toSchema(new ShownInfolist(new Post, fn (): bool => true, self::recordActions(...))));
+    }
+
+    /**
+     * @param  list<Item|class-string<Action<*, *>>>  $items
+     * @return list<EntryAction>
+     */
+    private static function recordActions(array $items): array
+    {
+        return array_map(function (BoundAction $action): EntryAction {
+            $url = $action->definition instanceof UrlAction ? $action->definition->url : null;
+            $url = $url === null ? null : $url(new Post);
+
+            return new EntryAction(app(ActionSchema::class)->one(Declarations::posts(), $action), new RecordActionState(url: is_string($url) ? $url : Absent::Property));
+        }, BoundActions::of($items, Post::class, app())->all());
     }
 
     /**

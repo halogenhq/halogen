@@ -6,7 +6,9 @@ namespace Halogen\Action;
 
 use Closure;
 use Halogen\Eloquent\Columns;
+use Halogen\Entries\Infolist;
 use Halogen\Form\Field;
+use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Http\Catalog;
 use Halogen\I18n\Words;
@@ -69,6 +71,18 @@ final readonly class BoundAction
         return $footer === null ? null : new self($footer->name, $footer->kind, $footer->definition, $footer->handler, $footer->form, $footer->footers, $this);
     }
 
+    /** The name that a request gives the action, after the one whose modal offers it. */
+    public function path(): string
+    {
+        return $this->parent === null ? $this->name : "{$this->parent->name}.{$this->name}";
+    }
+
+    /** Whether a user can upload a file in its modal, which is stored as the action runs. */
+    public function takesUploads(): bool
+    {
+        return in_array($this->kind, [ActionKind::Record, ActionKind::Resource], true) && ! $this->own()?->isDownload;
+    }
+
     /** @param array<string, mixed> $values */
     public function input(#[SensitiveParameter] array $values): Input
     {
@@ -83,6 +97,14 @@ final readonly class BoundAction
         $own = $this->own();
 
         return $own?->selected === null || $own->input === null ? null : ($own->selected)(new Columns($own->input))->name();
+    }
+
+    /** What the modal shows of the record. */
+    public function content(): ?Infolist
+    {
+        $content = $this->own()?->content;
+
+        return $content === null || $this->handler === null ? null : $content(new Columns($this->handler->model()));
     }
 
     public function isVersioned(): bool
@@ -128,10 +150,11 @@ final readonly class BoundAction
                 || $asksRecord($own?->disabled) || $asksRecord($this->pageBadge())
                 || $this->definition instanceof UrlAction && $asksRecord($this->definition->url)),
             'can\'t download a file: one record\'s action alone can.' => $own?->isDownload && $this->kind !== ActionKind::Record,
+            'has a FileUpload, which an action on one record or on none can take, and one that downloads can\'t.' => ! $this->takesUploads() && array_any($this->fields, fn (Field $field): bool => $field instanceof FileUpload),
             'can\'t be atomic(): it runs once.' => $own?->isAtomic && ! $this->handler instanceof BulkAction,
             'has requiresVersion(), and runs on no record.' => $isRecordless && $this->isVersioned(),
             'reads its modal from one record, and runs on none, or on many.' => $this->kind !== ActionKind::Record
-                && ($own?->fill !== null || $own?->modalHeadingOf !== null || $own?->modalDescriptionOf !== null || $this->footers !== []),
+                && ($own?->fill !== null || $own?->modalHeadingOf !== null || $own?->modalDescriptionOf !== null || $own?->content !== null || $this->footers !== []),
             'reads the ticked rows with accessSelectedRecords(), which a record\'s action alone can.' => $own?->selected !== null && $this->kind !== ActionKind::Record,
             'runs on the form as the user fills it in, with a confirmation at most: keep its modal\'s schema() and closures, its version, download, footer, key bindings, count and row patch out of its definition.' => $this->kind === ActionKind::Form
                 && $own !== null && ! $own->isOfForm(),

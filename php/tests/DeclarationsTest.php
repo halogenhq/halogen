@@ -17,6 +17,11 @@ use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\Relation;
+use Halogen\Entries\Infolist;
+use Halogen\Entries\KeyValueEntry;
+use Halogen\Entries\RepeatableEntry;
+use Halogen\Entries\TableColumn;
+use Halogen\Entries\TextEntry;
 use Halogen\Form\Callout;
 use Halogen\Form\CheckboxList;
 use Halogen\Form\ColorPicker;
@@ -178,10 +183,10 @@ it('lists what contradicts in a list', function () {
         'table(): TextColumn [byline]: searchableBy() [author.password] would tell what User hides.',
         "table(): IconColumn [comments_exists] can't be sortable(). Of what the database computes, a list sorts by a count alone.",
         'table(): ImageColumn [fee] takes text or JSON, and the column holds a number.',
-        'table(): ImageColumn [fee] has images without a text: call alt(), or decorative() where the row says what they show.',
+        'table(): ImageColumn [fee] has images without a text: call alt(), or decorative() where the page says what they show.',
         'table(): ImageColumn [id] takes JSON, and the column holds a number.',
         'table(): ImageColumn [id] has images with a text that are decorative() too. Keep one.',
-        'table(): ImageColumn [id] has a limit() of no images.',
+        'table(): ImageColumn [id] has a size or a limit() under one.',
         'table(): DateFilter [title] takes a date, and the column holds text.',
         'table(): QueryFilter [mine] has no query to keep: call queryUsing().',
         'table(): TernaryFilter [long] has no query to keep: call queryUsing().',
@@ -615,7 +620,7 @@ it('lists what keeps an action from a form, and a form from a modal', function (
         'table() recordActions: [plan]: two fields write [link] on one page. Keep one, or hide one there.',
         'table() recordActions: [plan]: Section runs on no record, and Halogen\Tests\Fixtures\Agenda\TalkPolicy::pay() takes one.',
         'table() recordActions: [plan]: Tabs has no tab.',
-        "table() recordActions: [plan]: only the form of a resource's create and edit pages runs its layouts' actions. Remove them.",
+        "table() recordActions: [plan]: only the form of a resource's create and edit pages, and that of a FormPage, runs actions on what it holds. Remove them.",
         'table() recordActions: [plan]: the conditions that hide or disable [title] and [link] read these fields themselves, so the form never settles which of them it submits.',
     ]);
 });
@@ -647,13 +652,12 @@ it('refuses an action of a page that a simple resource lacks', function () {
 
         public function recordSubNavigation(): array
         {
-            return [SubNavigationPage::view()];
+            return [SubNavigationPage::view(), SubNavigationPage::edit()];
         }
     };
 
     expect(array_map(fn (string $problem): string => str_replace($resource::class, 'It', $problem), problems(fn (Declarations $declarations) => $declarations->check([$resource]))))->toBe([
-        'It::recordSubNavigation(): a simple resource has no View or edit page.',
-        'It::table() recordActions: [view] opens a page that a simple resource hasn\'t. Call inModal().',
+        'It::recordSubNavigation(): a simple resource has no edit page.',
         'It::editHeaderActions(): a simple resource has no such page. Place its actions on the table or in indexHeaderActions().',
     ]);
 });
@@ -691,6 +695,69 @@ it('refuses a tab listed twice, and more promoted filters than a list has room f
         ->and($found(FiltersLayout::AboveContent)[0])->toBe('table(): a filter is promoted(), and filtersLayout() shows it on the page already.');
 });
 
+it('reports what an infolist shows and cannot, on a page, in a modal and in a form', function () {
+    $resource = new /** @extends resource<Post> */ class extends Resource
+    {
+        protected string $model = Post::class;
+
+        public function form(Columns $post): Form
+        {
+            return Form::make([
+                TextEntry::relationship($post->author->name),
+                TextEntry::make($post->title)->suffixAction(Desk\Publish::class),
+                Section::make('Later')->lazy()->schema([TextEntry::make($post->status)->visibleUsing(fn (Post $post): bool => true)]),
+            ]);
+        }
+
+        public function infolist(Columns $post): Infolist
+        {
+            return Infolist::make([
+                Section::make('Title')->schema([TextInput::make($post->title)]),
+                TextEntry::make($post->title)->openUrlInNewTab()->visibleFor('proofread'),
+                TextEntry::computed('title', fn (Post $post): string => $post->title),
+                KeyValueEntry::make(new Column(Post::class, 'status')),
+                TextEntry::make($post->fee)->suffixAction(Desk\Retitle::class),
+                Section::make('Comments')->headerActions([Desk\Publish::class, UrlAction::make('Read')])->footerActions([Agenda\Praise::class])->schema([
+                    RepeatableEntry::relationship($post->comments)->schema(Post::class, fn (Columns $item): array => [TextEntry::count($item->comments)])->table([]),
+                    RepeatableEntry::make($post->settings)->schema(Comment::class, fn (Columns $item): array => [TextEntry::make($item->body), TextEntry::make($item->id)])->table([TableColumn::make('Text')]),
+                ]),
+            ]);
+        }
+
+        public function table(Columns $post): Table
+        {
+            return Table::make([])->recordActions([
+                Desk\Publish::class,
+                Desk\Settle::using(fn (Definition $action): Definition => $action->content(fn (Columns $post): Infolist => Infolist::make([
+                    TextEntry::make($post->fee)->visibleFor('viewFee'),
+                    TextEntry::count($post->comments),
+                ]))),
+            ])->toolbarActions([]);
+        }
+    };
+    $problems = problems(fn (Declarations $declarations) => $declarations->check([$resource]));
+
+    expect(array_map(fn (string $problem): string => (string) preg_replace('/^.*?::/s', '', $problem), $problems))->toBe([
+        'form() has visibleUsing() or lazy(), which read the record of an infolist. A form takes visibleWhen().',
+        "form(): TextEntry [author__name] shows a relation, an aggregate or an action, which an infolist's entry alone does.",
+        "form(): TextEntry [title] shows a relation, an aggregate or an action, which an infolist's entry alone does.",
+        'infolist() holds a field, which only a form fills in. Show the value with an entry.',
+        "infolist(): Section has actions that an infolist shows nowhere. A section's headerActions() alone show there.",
+        'infolist(): TextEntry [title] has openUrlInNewTab() without a URL: call urlUsing().',
+        'infolist(): TextEntry [title] asks for the ability [proofread], which PostPolicy lacks.',
+        'infolist(): KeyValueEntry [status] takes JSON, and the column holds text.',
+        'infolist(): RepeatableEntry [comments] shows the columns of its items alone: take the relations and the repeated entries out of its schema().',
+        'infolist(): RepeatableEntry [comments] repeats the records of comments(), and its schema() shows Post.',
+        "infolist(): RepeatableEntry [settings] has a table() whose columns don't match its schema(), one for each component.",
+        "infolist(): RepeatableEntry [settings] repeats the items of a list, and its schema() shows Comment, which isn't an Input.",
+        'infolist(): two entries give [title] values of their own. Name one of them otherwise.',
+        "infolist(): the fee entry shows Halogen\\Tests\\Fixtures\\Desk\\Retitle, which runs only where the table's recordActions() or viewHeaderActions() place it: add it to one of them.",
+        'infolist(): Section: [read] has no URL: name it with url() or urlUsing().',
+        'table() recordActions: [settle]: content(): TextEntry [fee] runs on no record, and PostPolicy::viewFee() takes one.',
+        "table() recordActions: [settle]: content(): TextEntry [comments_count] shows in a modal, which reads the record's own columns at once: leave out relations, aggregates, actions and lazy() sections.",
+    ]);
+});
+
 it('names what a relation manager can\'t relate, show or run', function () {
     $resource = new class extends IssueResource
     {
@@ -716,6 +783,7 @@ it('names what a relation manager can\'t relate, show or run', function () {
         'It: two relation managers are of [articles]. Keep one.',
         'Relates::form(): Select [author.name] may be left blank, and its column takes no null: make the field `required()`, or give it a `default()`.',
         'Relates::form(): TextInput [titel]: the table [articles] has no column [titel].',
+        'Relates::form(): FileUpload [title] uploads files, which a relation manager doesn\'t take. Upload them on the related resource\'s own page.',
         'Relates::table(): TextColumn [source] names a column of a join row that articles() isn\'t using().',
         'Relates::table() recordActions: [detach] needs a join table, and articles() is a HasMany.',
         'Relates::table() recordActions: [dissociate] empties [issue_id], which holds no null.',

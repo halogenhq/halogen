@@ -20,6 +20,7 @@ use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 /** @extends \Halogen\Resource<Tag> */
 class TagResource extends Resource
@@ -39,6 +40,11 @@ class TagResource extends Resource
     public function recordTitle(Columns $tag): Column
     {
         return $tag->name;
+    }
+
+    public function formLocked(Model $tag): ?string
+    {
+        return $tag->name === 'Archived' ? 'It is in the archive.' : null;
     }
 
     public function form(Columns $tag): Form

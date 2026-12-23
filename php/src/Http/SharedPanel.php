@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Closure;
 use Halogen\I18n\Timezone;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
@@ -11,8 +12,8 @@ use Halogen\Schema\Absent;
 use Halogen\Schema\Auth;
 use Halogen\Schema\CreatableResource;
 use Halogen\Schema\Density;
-use Halogen\Schema\NavigationGroup;
-use Halogen\Schema\NavigationItem;
+use Halogen\Schema\Map;
+use Halogen\Schema\NavigationBadge;
 use Halogen\Schema\Panel;
 use Halogen\Schema\PanelTenant;
 use Halogen\Schema\PanelUser;
@@ -30,6 +31,8 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Auth as Guard;
 use Illuminate\Support\Str;
+use Inertia\Inertia;
+use Inertia\OnceProp;
 use Inertia\ProvidesInertiaProperties;
 use Inertia\RenderContext;
 
@@ -45,6 +48,8 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
         private PanelResources $resources,
         private PanelAccess $access,
         private ResourceAccess $resourceAccess,
+        private PanelNavigation $navigation,
+        private AssetModules $modules,
         private CurrentTenant $tenant,
         private Membership $membership,
         private UserNotifications $notifications,
@@ -57,14 +62,20 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
         return new Auth($user === null ? null : $this->user($user));
     }
 
-    public function panel(Request $request): Panel
+    /**
+     * The browser keeps the sidebar, what the user may create and the user menu from page to page. The key of each names its
+     * contents, so that a role that changed shows on the next visit.
+     *
+     * @return array<string, mixed>
+     */
+    public function panel(Request $request): array
     {
         $catalog = Catalog::current();
         $user = Guard::user();
-        $isMember = $this->isMember($user);
+        $isMember = $user !== null && $this->isMember($user);
         $settings = $this->panel->notifications;
 
-        return new Panel(
+        $panel = new Panel(
             brandName: $this->panel->brandName ?? config()->string('app.name'),
             catalogUrl: self::catalogUrl($this->panel, $catalog),
             density: Density::Comfortable,
@@ -72,16 +83,26 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
             locale: $catalog->locale,
             loginField: 'email',
             path: $this->path(),
-            sidebar: new Sidebar(isCollapsed: $request->cookie('sidebar_state') === 'false' ? true : Absent::Property),
+            sidebar: $this->panel->sidebar->toSchema($request->cookie('sidebar_state') === 'false'),
             timezone: Timezone::current(),
+            assetModules: $this->modules->schemas() ?: Absent::Property,
             loginUrl: $user === null ? $this->panel->url('login') : Absent::Property,
-            creatableResources: $isMember ? $this->creatable() : Absent::Property,
-            databaseNotifications: $isMember && $settings->isStored ? $settings->toSchema() : Absent::Property,
-            navigation: $isMember ? $this->navigation() : Absent::Property,
+            databaseNotifications: $isMember && $settings->isStored ? $settings->toSchema($this->panel->shell) : Absent::Property,
+            hasNavigationBadges: $isMember && $this->navigation->hasBadges($user) ?: Absent::Property,
             notificationsPosition: $settings->toasts ?? Absent::Property,
             tenant: $this->panel->tenant === null ? Absent::Property : $this->tenant(),
-            userMenu: $user === null ? Absent::Property : new UserMenu,
         );
+
+        /** @var array<string, mixed> $props */
+        $props = get_object_vars($panel->jsonSerialize());
+
+        return [
+            ...$props,
+            ...$this->panel->shell,
+            ...($isMember ? ['creatableResources' => self::kept('creatableResources', $this->creatable(...))] : []),
+            ...($isMember && ! isset($this->panel->shell['withoutNavigation']) ? ['navigation' => self::kept('navigation', fn (): array => $this->navigation->groups($user))] : []),
+            ...($user === null ? [] : ['userMenu' => self::kept('userMenu', fn (): UserMenu => $isMember ? $this->navigation->userMenu($user) : new UserMenu)]),
+        ];
     }
 
     /**
@@ -97,11 +118,6 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
             'unreadDatabaseNotificationsCount' => fn (): ?int => $this->notifications->unread($user),
             'databaseNotifications' => $this->notifications->page($user, $context->request),
         ] : [];
-    }
-
-    private function isMember(?Authenticatable $user): bool
-    {
-        return $this->access->admits($user) && ($this->panel->tenant === null || $this->tenant->get() !== null);
     }
 
     /**
@@ -139,21 +155,27 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
     }
 
     /**
-     * The renderer leads them with the dashboard's.
+     * The badges of the sidebar's items, by their URLs.
      *
-     * @return list<NavigationGroup>
+     * @return Map<NavigationBadge>
      */
-    private function navigation(): array
+    public function navigationBadges(): Map
     {
-        $items = [];
-        foreach ($this->resources->all() as $resource) {
-            if ($this->resourceAccess->allows($resource, 'viewAny')) {
-                $url = $this->resources->url($resource, 'index');
-                $items[] = new NavigationItem("{$url}*", $resource->navigationLabel(), $url);
-            }
-        }
+        $user = Guard::user();
 
-        return $items === [] ? [] : [new NavigationGroup($items)];
+        return $user !== null && $this->isMember($user) ? $this->navigation->badges($user) : new Map;
+    }
+
+    private function isMember(?Authenticatable $user): bool
+    {
+        return $this->access->admits($user) && ($this->panel->tenant === null || $this->tenant->get() !== null);
+    }
+
+    private static function kept(string $name, Closure $of): OnceProp
+    {
+        $value = $of();
+
+        return Inertia::once(fn (): mixed => $value)->as("halogen.{$name}.".hash('xxh128', json_encode($value, JSON_THROW_ON_ERROR)));
     }
 
     /** @return list<CreatableResource> */

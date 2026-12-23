@@ -10,6 +10,7 @@ use Halogen\Action\DissociateAction;
 use Halogen\Action\ReplicateAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
+use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Form\Select;
 use Halogen\Form\TextInput;
@@ -34,7 +35,7 @@ final class Relates extends RelationManager
 
     public function form(Columns $columns): Form
     {
-        return Form::make([Select::relationship($columns->author->name)->createOptionForm(), TextInput::make($columns->titel)]);
+        return Form::make([Select::relationship($columns->author->name)->createOptionForm(), TextInput::make($columns->titel), FileUpload::make($columns->title)->disk('local')]);
     }
 
     public function table(Columns $columns): Table

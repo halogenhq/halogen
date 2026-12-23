@@ -1,0 +1,16 @@
+<?php
+
+namespace {{ namespace }};
+
+{{ imports }}
+
+class {{ class }}
+{
+    /** @param Column<{{ holder }}, mixed> $column */
+    public static function make(Column $column): {{ builder }}
+    {
+        return {{ builder }}::make($column, '{{ class }}')->props([
+            //
+        ]);
+    }
+}

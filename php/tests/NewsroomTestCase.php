@@ -7,6 +7,7 @@ namespace Halogen\Tests;
 use Halogen\HalogenServiceProvider;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Newsroom\NewsroomPanelProvider;
+use Halogen\Tests\Fixtures\Newsroom\PressPanelProvider;
 use Halogen\Tests\Fixtures\Providers\AdminPanelProvider;
 use Halogen\Tests\Fixtures\Providers\AppServiceProvider;
 use Inertia\ServiceProvider;
@@ -22,6 +23,6 @@ abstract class NewsroomTestCase extends PanelTestCase
 
     protected function getPackageProviders($app): array
     {
-        return [ServiceProvider::class, HalogenServiceProvider::class, AppServiceProvider::class, AdminPanelProvider::class, NewsroomPanelProvider::class];
+        return [ServiceProvider::class, HalogenServiceProvider::class, AppServiceProvider::class, AdminPanelProvider::class, NewsroomPanelProvider::class, PressPanelProvider::class];
     }
 }

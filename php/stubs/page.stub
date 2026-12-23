@@ -1,0 +1,26 @@
+<?php
+
+namespace {{ namespace }};
+
+use Halogen\Action\NoInput;
+use Halogen\Eloquent\Columns;
+use Halogen\Form\Form;
+use Halogen\Page;
+
+/** @extends Page<NoInput> */
+class {{ class }} extends Page
+{
+    protected string $data = NoInput::class;
+
+    public function ability(): string
+    {
+        return '{{ ability }}';
+    }
+
+    public function form(Columns $data): Form
+    {
+        return Form::make([
+            //
+        ]);
+    }
+}

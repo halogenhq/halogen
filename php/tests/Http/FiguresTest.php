@@ -31,7 +31,7 @@ beforeEach(fn () => Date::setTestNow('2026-12-09 15:30:00'));
  * @param  Stat<*>  $stat
  * @return array{mixed, mixed, mixed}
  */
-function shown(Stat $stat, ?string $range = null): array
+function statOf(Stat $stat, ?string $range = null): array
 {
     $wire = json_decode((string) json_encode($stat->toSchema($range)), true);
     assert(is_array($wire));
@@ -60,10 +60,10 @@ function groups(array $partition): array
 it('computes the same figures on every engine', function () {
     $post = new Columns(Post::class);
     $booking = new Columns(Booking::class);
-    expect(shown(Stat::count('Posts', Post::query()))[0])->toBe(0)
-        ->and(shown(Stat::sum('Fees', Post::query(), $post->fee))[0])->toBe('0.00')
-        ->and(shown(Stat::avg('Fee', Post::query(), $post->fee))[0])->toBeNull()
-        ->and(shown(Stat::max('Fee', Post::query(), $post->fee))[0])->toBeNull();
+    expect(statOf(Stat::count('Posts', Post::query()))[0])->toBe(0)
+        ->and(statOf(Stat::sum('Fees', Post::query(), $post->fee))[0])->toBe('0.00')
+        ->and(statOf(Stat::avg('Fee', Post::query(), $post->fee))[0])->toBeNull()
+        ->and(statOf(Stat::max('Fee', Post::query(), $post->fee))[0])->toBeNull();
 
     foreach (['10.10', '20.25', '0.05', null] as $fee) {
         article(['fee' => $fee]);
@@ -72,17 +72,17 @@ it('computes the same figures on every engine', function () {
         Booking::query()->forceCreate(['title' => 'Talk', 'price' => $price, 'tags' => '[]']);
     }
 
-    expect(shown(Stat::count('Posts', Post::query()))[0])->toBe(4)
-        ->and(shown(Stat::sum('Fees', Post::query(), $post->fee))[0])->toBe('30.40')
+    expect(statOf(Stat::count('Posts', Post::query()))[0])->toBe(4)
+        ->and(statOf(Stat::sum('Fees', Post::query(), $post->fee))[0])->toBe('30.40')
         // 30.40 / 3, a tie away from zero.
-        ->and(shown(Stat::avg('Fee', Post::query(), $post->fee))[0])->toBe('10.13')
-        ->and(shown(Stat::min('Fee', Post::query(), $post->fee))[0])->toBe('0.05')
-        ->and(shown(Stat::max('Fee', Post::query(), $post->fee))[0])->toBe('20.25')
-        ->and(shown(Stat::sum('Prices', Booking::query(), $booking->price))[0])->toBe(7)
-        ->and(shown(Stat::avg('Price', Booking::query(), $booking->price))[0])->toBe(3.5)
+        ->and(statOf(Stat::avg('Fee', Post::query(), $post->fee))[0])->toBe('10.13')
+        ->and(statOf(Stat::min('Fee', Post::query(), $post->fee))[0])->toBe('0.05')
+        ->and(statOf(Stat::max('Fee', Post::query(), $post->fee))[0])->toBe('20.25')
+        ->and(statOf(Stat::sum('Prices', Booking::query(), $booking->price))[0])->toBe(7)
+        ->and(statOf(Stat::avg('Price', Booking::query(), $booking->price))[0])->toBe(3.5)
         // An order by what the figure doesn't read, and a limit that it keeps.
-        ->and(shown(Stat::sum('Prices', Booking::query()->orderByDesc('title'), $booking->price))[0])->toBe(7)
-        ->and(shown(Stat::sum('Prices', Booking::query()->orderByRaw('price is null')->orderByDesc('price')->limit(1), $booking->price))[0])->toBe(4);
+        ->and(statOf(Stat::sum('Prices', Booking::query()->orderByDesc('title'), $booking->price))[0])->toBe(7)
+        ->and(statOf(Stat::sum('Prices', Booking::query()->orderByRaw('price is null')->orderByDesc('price')->limit(1), $booking->price))[0])->toBe(4);
 });
 
 it('compares a period with the one before', function () {
@@ -93,11 +93,11 @@ it('compares a period with the one before', function () {
     article(['published_at' => Date::now()]);
     $stat = fn (): Stat => Stat::count('Published', Post::query())->comparePrevious($post->published_at, 30);
 
-    expect(shown($stat()))->toBe([3, 0.5, null])
-        ->and(shown($stat()->ranges(StatRange::days(7), StatRange::days(30), StatRange::monthToDate()), '7d'))->toBe([2, null, '7d'])
-        ->and(shown($stat()->ranges(StatRange::days(7), StatRange::days(30), StatRange::monthToDate()), 'mtd'))->toBe([2, 1, 'mtd'])
-        ->and(shown($stat()->ranges(StatRange::days(7), StatRange::days(30)), '3650d'))->toBe([3, 0.5, '30d'])
-        ->and(shown($stat(), '7d'))->toBe([3, 0.5, null]);
+    expect(statOf($stat()))->toBe([3, 0.5, null])
+        ->and(statOf($stat()->ranges(StatRange::days(7), StatRange::days(30), StatRange::monthToDate()), '7d'))->toBe([2, null, '7d'])
+        ->and(statOf($stat()->ranges(StatRange::days(7), StatRange::days(30), StatRange::monthToDate()), 'mtd'))->toBe([2, 1, 'mtd'])
+        ->and(statOf($stat()->ranges(StatRange::days(7), StatRange::days(30)), '3650d'))->toBe([3, 0.5, '30d'])
+        ->and(statOf($stat(), '7d'))->toBe([3, 0.5, null]);
 });
 
 it('keeps a period in its conditions, whatever the query has', function () {
@@ -105,7 +105,7 @@ it('keeps a period in its conditions, whatever the query has', function () {
     article(['published_at' => Date::now()->subYear(), 'title' => 'Old']);
     article(['published_at' => Date::now()->subDay(), 'title' => 'New']);
 
-    expect(shown(Stat::count('Published', Post::query()->where('title', 'Old')->orWhere('title', 'New'))->comparePrevious($post->published_at, 30))[0])->toBe(1);
+    expect(statOf(Stat::count('Published', Post::query()->where('title', 'Old')->orWhere('title', 'New'))->comparePrevious($post->published_at, 30))[0])->toBe(1);
 });
 
 it('covers whole days of a date', function () {
@@ -114,8 +114,8 @@ it('covers whole days of a date', function () {
         Member::query()->forceCreate(['handle' => "m{$at}", 'password' => 'x', 'born_on' => $day]);
     }
 
-    expect(shown(Stat::count('Born', Member::query())->comparePrevious($member->born_on, 7)->ranges(StatRange::days(7), StatRange::monthToDate()), 'mtd'))->toBe([4, null, 'mtd'])
-        ->and(shown(Stat::count('Born', Member::query())->comparePrevious($member->born_on, 7)))->toBe([2, -0.3333333333333333, null])
+    expect(statOf(Stat::count('Born', Member::query())->comparePrevious($member->born_on, 7)->ranges(StatRange::days(7), StatRange::monthToDate()), 'mtd'))->toBe([4, null, 'mtd'])
+        ->and(statOf(Stat::count('Born', Member::query())->comparePrevious($member->born_on, 7)))->toBe([2, -0.3333333333333333, null])
         ->and(line(Trend::of(Member::query(), $member->born_on)->last(3)->count()))->toBe(['2026-12-07' => 0, '2026-12-08' => 0, '2026-12-09' => 1]);
 });
 
@@ -127,9 +127,9 @@ it('refuses a figure of what is no number, and a period of what is no date', fun
     $title = new Column(Post::class, 'title');
 
     expect(fn () => Stat::sum('Flags', Post::query(), $flag))->toThrow(InvalidArgumentException::class, 'is a boolean')
-        ->and(fn () => shown(Stat::count('Posts', Post::query())->comparePrevious($title, 30)))->toThrow(InvalidArgumentException::class, 'needs a cast to a date')
-        ->and(fn () => shown(Stat::count('Posts', Post::query())->ranges(StatRange::days(7))))->toThrow(LogicException::class, 'comparePrevious()')
-        ->and(fn () => shown(Stat::count('Posts', Post::query())->comparePrevious($post->published_at, 30)->ranges(StatRange::days(7))))->toThrow(LogicException::class, 'lack')
+        ->and(fn () => statOf(Stat::count('Posts', Post::query())->comparePrevious($title, 30)))->toThrow(InvalidArgumentException::class, 'needs a cast to a date')
+        ->and(fn () => statOf(Stat::count('Posts', Post::query())->ranges(StatRange::days(7))))->toThrow(LogicException::class, 'comparePrevious()')
+        ->and(fn () => statOf(Stat::count('Posts', Post::query())->comparePrevious($post->published_at, 30)->ranges(StatRange::days(7))))->toThrow(LogicException::class, 'lack')
         ->and(fn () => Stat::make('Fee', 1)->money('dong'))->toThrow(InvalidArgumentException::class, 'ISO 4217')
         ->and(fn () => Stat::make('Fee', 1)->url('javascript:alert(1)'))->toThrow(InvalidArgumentException::class);
 });

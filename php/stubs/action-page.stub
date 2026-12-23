@@ -1,0 +1,23 @@
+<?php
+
+namespace {{ namespace }};
+
+{{ imports }}
+{{ extends }}
+class {{ class }} extends PageAction
+{
+    public function ability(): string
+    {
+        return '{{ ability }}';
+    }
+
+    public function definition(Definition $action): Definition
+    {
+        return $action{{ definition }};
+    }
+
+    public function handle(Input $input): ActionResult
+    {
+        return ActionResult::success('Done.');
+    }
+}

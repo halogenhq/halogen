@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Carbon\CarbonImmutable;
+use Halogen\Files\FileType;
 use Halogen\Form\Condition;
 use Halogen\Form\FieldStates;
 use Halogen\Form\FormValues;
@@ -207,3 +208,10 @@ it('writes a phone number in E.164, or refuses it', function (array $case) {
 
     expect($phones->normalize($case['text']))->toBe($case['value'])->and($phones->refusal($case['text']))->toBe($case['error'] ?? null);
 })->with(vectorCases('phone-numbers', 'cases', 'name'));
+
+it('tells a file by its first bytes', function (array $case) {
+    /** @var array{bytes: string, type: string|null, viewer: string|null} $case */
+    $type = FileType::of((string) hex2bin($case['bytes']));
+
+    expect([$type?->mimeType, $type?->viewer->value])->toBe([$case['type'], $case['viewer']]);
+})->with(vectorCases('file-types', 'cases', 'name'));

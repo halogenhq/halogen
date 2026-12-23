@@ -20,11 +20,13 @@ use Docs\Authorization;
 use Docs\Hooks;
 use Docs\Installation\AdminPanelProvider;
 use Docs\Labels;
+use Docs\Pages;
 use Docs\Policies;
 use Docs\Resources;
 use Docs\Subcategories;
 use Docs\Tenancy;
 use Docs\Users\Development\AppServiceProvider;
+use Halogen\Action\NoInput;
 use Halogen\Declarations;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\FormChoices;
@@ -74,6 +76,15 @@ $classes = [
     Hooks\OrderResource::class,
     Hooks\ProductResource::class,
     Labels\UserResource::class,
+    Pages\Cancel\OrderResource::class,
+    Pages\Catalog\ProductResource::class,
+    Pages\Creating\CustomerResource::class,
+    Pages\Simple\CategoryResource::class,
+    Pages\SlideOver\CategoryResource::class,
+    Pages\Spending\CustomerResource::class,
+    Pages\Tabs\OrderResource::class,
+    Pages\Unpaid\OrderResource::class,
+    Pages\Version\OrderResource::class,
     Resources\CustomerResource::class,
 ];
 
@@ -110,6 +121,13 @@ it('builds the page that the preview shows', function (string $class, string $id
     [Authorization\OrderResource::class, 'users-and-access/authorization/field-authorization-1'],
     [Hooks\Fill\OrderResource::class, 'resources/lifecycle-hooks/4'],
     [Labels\UserResource::class, 'resources/labels-and-urls/1'],
+    [Pages\Cancel\OrderResource::class, 'resources/pages/edit-page-5'],
+    [Pages\Catalog\ProductResource::class, 'tables/index/2'],
+    [Pages\Creating\CustomerResource::class, 'resources/creating-records/form'],
+    [Pages\Simple\CategoryResource::class, 'resources/pages/simple-resources-1'],
+    [Pages\Spending\CustomerResource::class, 'tables/column-basics/1'],
+    [Pages\Tabs\OrderResource::class, 'resources/pages/3'],
+    [Pages\Unpaid\OrderResource::class, 'resources/pages/1'],
 ]);
 
 it('keeps a customer whose order has to ship', function () {
@@ -207,4 +225,27 @@ it('lists the categories under another', function () {
     $child = Category::query()->whereNotNull('parent_id')->firstOrFail();
 
     expect(Subcategories::under((string) $child->parent_id))->toHaveKey($child->id, $child->name);
+});
+
+it('cancels the orders that wait for their payment, for an admin alone', function () {
+    $old = Order::query()->firstOrFail();
+    $old->forceFill(['status' => OrderStatus::Pending, 'placed_at' => now()->subWeeks(3)])->save();
+    $waiting = Order::query()->where('status', OrderStatus::Pending)->where('placed_at', '<', now()->subWeeks(2))->count();
+
+    $result = app(Pages\Unpaid\CancelUnpaidOrders::class)->handle(new NoInput);
+
+    expect(json_encode($result->notification?->toSchema()))->toContain("Cancelled {$waiting} unpaid orders.")
+        ->and($old->refresh()->status)->toBe(OrderStatus::Cancelled)
+        ->and(Gate::forUser(member(Role::Staff))->allows('cancelUnpaid', Order::class))->toBeFalse()
+        ->and(Gate::forUser(member(Role::Admin))->allows('cancelUnpaid', Order::class))->toBeTrue();
+});
+
+it('cancels an open order', function () {
+    $order = Order::query()->where('status', OrderStatus::Pending)->firstOrFail();
+    expect(Gate::forUser(member(Role::Staff))->allows('cancel', $order))->toBeTrue();
+
+    (new Pages\Cancel\CancelOrder)->handle($order, new NoInput);
+
+    expect($order->refresh()->status)->toBe(OrderStatus::Cancelled)
+        ->and(Gate::forUser(member(Role::Staff))->inspect('cancel', $order)->message())->toBe('Only a pending or processing order is cancelled.');
 });

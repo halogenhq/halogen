@@ -11,7 +11,7 @@ use Illuminate\View\View;
 /** @internal */
 final readonly class RootView
 {
-    public function __construct(private Request $request, private PanelDefinition $panel, private Bundle $bundle) {}
+    public function __construct(private Request $request, private PanelDefinition $panel, private Bundle $bundle, private AssetModules $modules) {}
 
     public function compose(View $view): void
     {
@@ -24,8 +24,11 @@ final readonly class RootView
             'direction' => $catalog->message('layout.direction'),
             'appearance' => new Appearance($this->request),
             'bundle' => $this->bundle,
+            // It precedes each script and preload, which would resolve without it.
+            'imports' => $this->modules->isEmpty() ? null : json_encode(['imports' => $this->bundle->sharedModules()], JSON_THROW_ON_ERROR | JSON_HEX_TAG),
+            'stylesheets' => $this->modules->stylesheets(),
             // The app draws no page before it has its messages.
-            'preloads' => [SharedPanel::catalogUrl($this->panel, $catalog), ...$this->bundle->preloads($page['component'])],
+            'preloads' => [SharedPanel::catalogUrl($this->panel, $catalog), ...$this->bundle->preloads($page['component']), ...$this->modules->preloads()],
             'prefetches' => $this->bundle->prefetches($page['component']),
         ]);
     }

@@ -5,17 +5,23 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Closure;
+use Halogen\Action\Action;
 use Halogen\Action\BoundAction;
 use Halogen\Action\CreateAction;
 use Halogen\Action\EditAction;
 use Halogen\Action\FormAction;
 use Halogen\Action\Item;
 use Halogen\Action\LinkAction;
+use Halogen\Action\PageAction;
 use Halogen\Action\UrlAction;
+use Halogen\Entries\ShownInfolist;
 use Halogen\Form\Field;
 use Halogen\Form\ShownForm;
+use Halogen\Navigation\MenuItem;
+use Halogen\Navigation\NavigationItem;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
+use Halogen\Schema\EntryAction;
 use Halogen\Schema\FormAction as Schema;
 use Halogen\Schema\SectionAction;
 use Halogen\Table\Column;
@@ -23,6 +29,7 @@ use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Database\Eloquent\Model;
 use ReflectionMethod;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * What the model's policy lets the user do. A model without a policy, or a policy without the method, lets them do nothing.
@@ -36,6 +43,9 @@ final readonly class ResourceAccess
     /** @param Resource<*> $resource */
     public function inspect(Resource $resource, string $ability, ?Model $record = null): Response
     {
+        if ($resource instanceof PageResource) {
+            return $this->gate->inspect($resource->abilityFor($ability), $resource->abilityModel() ?? []);
+        }
         if ($ability === 'view' && ! $this->hasMethod($resource->model(), 'view')) {
             $ability = 'update';
         }
@@ -70,9 +80,31 @@ final readonly class ResourceAccess
      * @param  list<Field>  $fields  Those that the user sees.
      * @param  (Closure(list<Item|class-string<FormAction<*>>>): list<Schema|SectionAction>)|null  $actions
      */
-    public function form(Resource $resource, array $fields, ?Model $record, ?Closure $actions = null): ShownForm
+    public function form(Resource $resource, array $fields, ?Model $record, ?Closure $actions = null, ?string $lockReason = null): ShownForm
     {
-        return new ShownForm($fields, fn (string $ability): bool => $this->lets($resource, $ability, $record), $actions);
+        return new ShownForm($fields, fn (string $ability): bool => $this->lets($resource, $ability, $record), $actions, $lockReason);
+    }
+
+    /**
+     * @param  Resource<*>  $resource
+     * @param  Closure(list<Item|class-string<Action<*, *>>>): list<EntryAction>  $actions
+     */
+    public function infolist(Resource $resource, Model $record, Closure $actions): ShownInfolist
+    {
+        return new ShownInfolist($record, fn (string $ability): bool => $this->lets($resource, $ability, $record), $actions);
+    }
+
+    /**
+     * Refuses a save of a record that the resource locks.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function refuseLocked(Resource $resource, Model $record): void
+    {
+        $reason = $resource->formLocked($record);
+        if ($reason !== null) {
+            throw new ConflictHttpException($reason);
+        }
     }
 
     /**
@@ -108,16 +140,33 @@ final readonly class ResourceAccess
     private function lets(Resource $resource, ?string $ability, ?Model $record): bool
     {
         return $ability === null || ($record !== null || ! $this->takesRecord($resource, $ability))
-            && $this->gate->inspect($ability, $record ?? $resource->model())->allowed();
+            && $this->gate->inspect($ability, self::subject($resource, $record))->allowed();
     }
 
     /** @param Resource<*> $resource */
     private function takesRecord(Resource $resource, string $ability): bool
     {
-        $policy = $this->gate->getPolicyFor($resource->model());
+        $policy = $this->gate->getPolicyFor($resource instanceof PageResource ? $resource->abilityModel() ?? $resource->model() : $resource->model());
 
         return is_object($policy) && method_exists($policy, $ability)
             && (new ReflectionMethod($policy, $ability))->getNumberOfRequiredParameters() > 1;
+    }
+
+    /** Whether the user may see an item of the sidebar or of the user menu. */
+    public function allowsItem(NavigationItem|MenuItem $item): bool
+    {
+        return $item->ability === null || $this->gate->inspect($item->ability, $item->abilityModel ?? [])->allowed();
+    }
+
+    /**
+     * What the gate is asked about: the record, the model whose policy answers, or nothing for a gate's own ability.
+     *
+     * @param  Resource<*>  $resource
+     * @return Model|class-string<Model>|array{}
+     */
+    private static function subject(Resource $resource, ?Model $record): Model|string|array
+    {
+        return $record ?? ($resource instanceof PageResource ? $resource->abilityModel() ?? [] : $resource->model());
     }
 
     /** @return list<string> */
@@ -127,14 +176,18 @@ final readonly class ResourceAccess
     }
 
     /**
-     * Refuses a create, or an update of the record, that the user may not send. A relation manager takes what it offers.
+     * Refuses a create, or an update of the record, that the user may not send, and any of a record that is locked. A
+     * relation manager takes what it offers.
      *
-     * @param  Resource<*>  $resource
+     * @param  \Halogen\Resource<Model>  $resource
      */
     public function authorizeSave(Resource $resource, ?Model $record): void
     {
         $this->authorize($resource, $record === null ? 'create' : 'update', $record);
         abort_if($resource instanceof ManagedResource && ! $resource->offers($record === null ? CreateAction::class : EditAction::class, $record), 403);
+        if ($record !== null) {
+            $this->refuseLocked($resource, $record);
+        }
     }
 
     /**
@@ -168,8 +221,9 @@ final readonly class ResourceAccess
 
         return match (true) {
             $action->handler instanceof FormAction => $this->mayRun($resource, $action->handler->ability(), $record),
-            $action->handler !== null => $this->gate->inspect($action->handler->ability(), $record ?? $resource->model()),
-            $shown instanceof UrlAction => $shown->ability === null ? Response::allow() : $this->gate->inspect($shown->ability, $shown->abilityModel ?? $record ?? $resource->model()),
+            $action->handler instanceof PageAction => $this->gate->inspect($action->handler->ability(), $action->handler->abilityModel() ?? []),
+            $action->handler !== null => $this->gate->inspect($action->handler->ability(), self::subject($resource, $record)),
+            $shown instanceof UrlAction => $shown->ability === null ? Response::allow() : $this->gate->inspect($shown->ability, $shown->abilityModel ?? self::subject($resource, $record)),
             $action->isBuiltin('replicate') => $this->replicates($resource, $record),
             // Each record of a link is asked about as it links.
             $shown instanceof LinkAction => Response::allow(),
@@ -184,7 +238,7 @@ final readonly class ResourceAccess
         return match (true) {
             $ability === null => Response::allow(),
             $record === null && $this->takesRecord($resource, $ability) => Response::deny(),
-            default => $this->gate->inspect($ability, $record ?? $resource->model()),
+            default => $this->gate->inspect($ability, self::subject($resource, $record)),
         };
     }
 

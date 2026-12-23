@@ -16,7 +16,6 @@ use Halogen\Table\Filter;
 use Halogen\Table\Sort;
 use Halogen\Table\Tab;
 use Halogen\Table\Table;
-use Halogen\Table\TextColumn;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -47,7 +46,7 @@ final readonly class ListTables
             // A computed column shows what its closure returns, and its order would tell what the columns behind it hold.
             $isQueried = isset($open[$at]) && (! $column->column instanceof Computed || array_all([...$column->sortColumns(), ...$column->searchColumns()], $isOpen));
             $column = $isQueried ? $column : $column->withoutQuery();
-            $columns[] = $column instanceof TextColumn && $column->description !== null && ! $isOpen($column->description) ? $column->withoutDescription() : $column;
+            $columns[] = $column->description !== null && ! $isOpen($column->description) ? $column->withoutDescription() : $column;
         }
 
         $extra = array_values(array_filter($table->searchable, $isOpen));

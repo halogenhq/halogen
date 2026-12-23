@@ -7,6 +7,7 @@ use Halogen\Events\RecordCreated;
 use Halogen\Events\RecordDeleted;
 use Halogen\Events\RecordUpdated;
 use Halogen\Http\RecordValues;
+use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Panels;
 use Halogen\Schema\Absent;
@@ -114,10 +115,10 @@ it('reads the records of a page with their relations in a fixed number of querie
 
 it('sends the resource once, and again to a user who sees more of it', function () {
     article();
-    $keys = fn (string $role): array => array_keys(wire(actingAs(user($role, "{$role}@example.com"))->get('/admin/posts', ['X-Inertia' => 'true', 'X-Inertia-Version' => version()])->json('onceProps')));
-    [$editor] = $keys('editor');
+    $key = fn (string $role): ?string => array_find(array_keys(wire(actingAs(user($role, "{$role}@example.com"))->get('/admin/posts', ['X-Inertia' => 'true', 'X-Inertia-Version' => version()])->json('onceProps'))), fn (int|string $key): bool => str_starts_with((string) $key, 'resource:'));
+    $editor = $key('editor');
     Session::flush();
-    [$admin] = $keys('admin');
+    $admin = $key('admin');
 
     expect($editor === $admin)->toBeFalse();
     get('/admin/posts', ['X-Inertia' => 'true', 'X-Inertia-Version' => version(), 'X-Inertia-Except-Once-Props' => $admin])->assertJsonMissingPath('props.resource');
@@ -252,7 +253,8 @@ it('deletes a record that no other holds', function () {
 
 it('sends the title apart from the values that lack its column', function () {
     $post = article();
-    $row = fn (Column ...$columns) => app(RecordValues::class)->row(app(PanelResources::class, ['panel' => app(Panels::class)->get('admin')])->get(PostResource::class), $post, array_values($columns));
+    app()->instance(PanelDefinition::class, app(Panels::class)->get('admin'));
+    $row = fn (Column ...$columns) => app(RecordValues::class)->row(app(PanelResources::class)->get(PostResource::class), $post, array_values($columns));
 
     expect($row()->title)->toBe('Rust in production')
         ->and($row(TextColumn::make((new Columns(Post::class))->title))->title)->toBe(Absent::Property);

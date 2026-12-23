@@ -102,6 +102,8 @@ final readonly class RelationLinks
     /** @param array<string, mixed> $columns */
     private function fill(ManagedResource $resource, Model $record, array $columns): void
     {
+        // The column is one of the record's own, which a lock keeps.
+        $this->access->refuseLocked($resource, $record);
         $version = $resource->resolveVersion()?->name();
         if ($version !== null) {
             $columns[$version] = RecordVersion::count($record, $version) + 1;

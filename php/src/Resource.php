@@ -15,9 +15,11 @@ use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
+use Halogen\Entries\Infolist;
 use Halogen\Form\Form;
 use Halogen\Http\ResourceActions;
 use Halogen\I18n\Words;
+use Halogen\Navigation\JoinsCluster;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Support\Name;
 use Halogen\Table\Table;
@@ -38,6 +40,8 @@ abstract class Resource
     /** @use HasWriteHooks<TModel> */
     use HasWriteHooks;
 
+    use JoinsCluster;
+
     /** @var class-string<TModel> */
     protected string $model;
 
@@ -46,6 +50,16 @@ abstract class Resource
 
     /** @param Columns<TModel> $columns */
     abstract public function table(Columns $columns): Table;
+
+    /**
+     * What the View page shows of a record, in place of its form.
+     *
+     * @param  Columns<TModel>  $columns
+     */
+    public function infolist(Columns $columns): ?Infolist
+    {
+        return null;
+    }
 
     /** The resource's place in the panel's URLs. */
     public function slug(): string
@@ -91,7 +105,18 @@ abstract class Resource
         return null;
     }
 
-    /** Whether the list creates and edits the records in a modal, and they have no pages of their own. */
+    /**
+     * Why the record can't change, or null where it can. The Edit page shows its form read-only under the reason, and a
+     * save answers 409 with it. A save asks again on the locked row.
+     *
+     * @param  TModel  $record
+     */
+    public function formLocked(Model $record): ?string
+    {
+        return null;
+    }
+
+    /** Whether the list creates and edits the records in a modal. Their View page stays, where the policy has `view()`. */
     public function isSimple(): bool
     {
         return false;
@@ -206,6 +231,40 @@ abstract class Resource
         return $query;
     }
 
+    /**
+     * The list's URL in the panel of the request, under its tenant.
+     *
+     * @param  array<string, mixed>  $query
+     */
+    final public static function indexUrl(array $query = []): string
+    {
+        return self::pageUrl('index', query: $query);
+    }
+
+    /** @param array<string, mixed> $query What the form starts with goes in `fill`, as in `['fill' => ['post_id' => $post->id]]`. */
+    final public static function createUrl(array $query = []): string
+    {
+        return self::pageUrl('create', query: $query);
+    }
+
+    final public static function viewUrl(Model $record): string
+    {
+        return self::pageUrl('show', $record);
+    }
+
+    final public static function editUrl(Model $record): string
+    {
+        return self::pageUrl('edit', $record);
+    }
+
+    /** @param array<string, mixed> $query */
+    private static function pageUrl(string $verb, ?Model $record = null, array $query = []): string
+    {
+        $resources = app(PanelResources::class);
+
+        return $resources->url($resources->get(static::class), $verb, $record, $query, isAbsolute: true);
+    }
+
     /** @return class-string<TModel> */
     final public function model(): string
     {
@@ -232,7 +291,10 @@ abstract class Resource
      */
     final public static function runUrl(Model $record, string $action): string
     {
-        return app(ResourceActions::class)->runUrl(app(PanelResources::class)->get(static::class), $record, $action);
+        $resources = app(PanelResources::class);
+        $resource = $resources->get(static::class);
+
+        return $resources->url($resource, 'record-action', $record, ['action' => app(ResourceActions::class)->runnable($resource, $action)]);
     }
 
     /**
@@ -249,6 +311,11 @@ abstract class Resource
 
         // The tenant's condition comes last, past what `query()` can loosen.
         return app(TenantOwnership::class)->scope($this, Eloquent\Conditions::grouped($query));
+    }
+
+    final public function resolveInfolist(): ?Infolist
+    {
+        return $this->infolist(new Columns($this->model));
     }
 
     final public function resolveForm(): Form

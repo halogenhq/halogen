@@ -7,6 +7,7 @@ namespace Halogen\Http;
 use Halogen\Action\BoundAction;
 use Halogen\Action\Input;
 use Halogen\Eloquent\Conditions;
+use Halogen\Files\FileSaves;
 use Halogen\Form\Field;
 use Halogen\Resource;
 use Illuminate\Database\Eloquent\Model;
@@ -21,7 +22,7 @@ use SensitiveParameter;
  */
 final readonly class ActionForm
 {
-    public function __construct(private ActionSchema $schema, private RecordForm $form) {}
+    public function __construct(private ActionSchema $schema, private RecordForm $form, private FileSaves $files) {}
 
     /**
      * Those that the user sees.
@@ -44,7 +45,7 @@ final readonly class ActionForm
      */
     public function check(Request $request, Resource $resource, BoundAction $action, #[SensitiveParameter] array $sent): void
     {
-        $this->form->check($request, $resource, $this->fields($resource, $action), $sent, $action->form?->layouts() ?? []);
+        $this->form->check($request, $resource, $this->fields($resource, $action), $sent, $action->form?->layouts() ?? [], action: $action);
     }
 
     /**
@@ -62,6 +63,21 @@ final readonly class ActionForm
     }
 
     /**
+     * What a run takes that stores the files that the user uploaded. It tries the current password, as `input()` does.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<mixed>  $sent
+     *
+     * @throws ValidationException
+     */
+    public function submitted(Resource $resource, BoundAction $action, #[SensitiveParameter] array $sent): ModalInput
+    {
+        $fields = $this->fields($resource, $action);
+
+        return new ModalInput($this->files, $resource, $action, $fields, $this->taken($resource, $action, $fields, $sent));
+    }
+
+    /**
      * What a link takes, by field. No action of the host's gets it.
      *
      * @param  \Halogen\Resource<Model>  $resource
@@ -72,7 +88,7 @@ final readonly class ActionForm
      */
     public function values(Resource $resource, BoundAction $action, array $sent): array
     {
-        return $this->form->input($resource, $this->fields($resource, $action), $sent);
+        return $this->form->input($resource, $this->fields($resource, $action), $sent, action: $action);
     }
 
     /**
@@ -119,10 +135,21 @@ final readonly class ActionForm
      */
     private function bind(Resource $resource, BoundAction $action, array $fields, #[SensitiveParameter] array $sent): Input
     {
-        $values = $this->form->input($resource, $fields, $sent);
+        return $action->input($this->taken($resource, $action, $fields, $sent));
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<Field>  $fields
+     * @param  array<mixed>  $sent
+     * @return array<string, mixed>
+     */
+    private function taken(Resource $resource, BoundAction $action, array $fields, #[SensitiveParameter] array $sent): array
+    {
+        $values = $this->form->input($resource, $fields, $sent, action: $action);
         $selected = $action->selectedField();
 
-        return $action->input($selected === null ? $values : [...$values, $selected => $this->selected($resource, $sent[$selected] ?? [])]);
+        return $selected === null ? $values : [...$values, $selected => $this->selected($resource, $sent[$selected] ?? [])];
     }
 
     /**

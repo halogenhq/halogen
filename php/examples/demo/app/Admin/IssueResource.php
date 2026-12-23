@@ -33,6 +33,7 @@ use Halogen\Table\TextColumn;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\Lang;
 use SortDirection;
 
 use function Halogen\Form\field;
@@ -52,6 +53,26 @@ final class IssueResource extends Resource
     public function tenantOwnershipRelationship(Columns $issue): Relation
     {
         return $issue->publication;
+    }
+
+    public function navigationGroup(): string
+    {
+        return Desk::Audience->value;
+    }
+
+    public function navigationIcon(): Icon
+    {
+        return Icon::Send;
+    }
+
+    public function navigationSort(): int
+    {
+        return 2;
+    }
+
+    public function formLocked(Model $issue): ?string
+    {
+        return $issue->status === IssueStatus::Sent ? Lang::string("This issue has been sent, so it can't change.") : null;
     }
 
     public function form(Columns $issue): Form
@@ -107,10 +128,5 @@ final class IssueResource extends Resource
             TextColumn::make($issue->send_at)->label(__('Sends'))->dateTime()->timezone(self::TIMEZONE)->sortable(),
             TextColumn::make($issue->sent_at)->label(__('Sent'))->dateTime()->sortable(),
         ])->defaultSort($issue->number, SortDirection::Descending);
-    }
-
-    public function beforeSave(Model $issue): void
-    {
-        abort_if($issue->status === IssueStatus::Sent, 409, __("This issue has been sent, so it can't change."));
     }
 }

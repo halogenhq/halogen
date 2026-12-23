@@ -1,0 +1,55 @@
+<?php
+
+declare(strict_types=1);
+
+use Halogen\Panel;
+use Halogen\Panels;
+use Halogen\Tests\Console\ScratchTestCase;
+use Halogen\Tests\Fixtures\Admin\PlainRenderer;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
+
+uses(ScratchTestCase::class);
+
+/** @param list<string> $expected */
+it('writes what a resource names and the component that draws it, on the renderer of the panel', function (string $name, string $kind, array $expected) {
+    app(Panels::class)->add(Panel::make('admin')->renderer(PlainRenderer::class)->accessFor('open-admin')->definition());
+    ScratchTestCase::command('make:halogen-component', ['name' => $name, ...$kind === 'field' ? [] : ["--{$kind}" => true]])
+        ->expectsOutputToContain("->components(['{$name}'])")->expectsOutputToContain("{$name}::make(")->assertSuccessful();
+
+    $file = Str::kebab($name);
+    expect(File::get(app_path("Admin/Components/{$name}.php")))->toContain("class {$name}\n", "::make(\$column, '{$name}')->props([", ...$expected)
+        ->and(File::get(resource_path("js/halogen/components/{$file}.js")))->toBe("// {$kind} {$name} {$name}Props\n")
+        ->and(File::get(resource_path('js/halogen-extensions.ts')))->toContain("registerHalogenComponent('{$name}', () => import('./halogen/components/{$file}'));")
+        ->and(File::json(resource_path("js/halogen/{$file}.schema.json")))->toHaveKey("\$defs.{$name}Value");
+    expect("App\\Admin\\Components\\{$name}")->toHaveMethod('make');
+})->with([
+    ['MapPicker', 'field', ['use Halogen\Form\CustomField;', '@param Column<Model|Input, mixed> $column', 'make(Column $column): CustomField']],
+    ['MapThumb', 'column', ['use Halogen\Table\CustomColumn;', '@param Column<Model, mixed> $column', 'make(Column $column): CustomColumn']],
+    ['MapView', 'entry', ['use Halogen\Entries\CustomEntry;', 'make(Column $column): CustomEntry']],
+]);
+
+it('writes a custom element, and registers each in the module once', function () {
+    ScratchTestCase::command('make:halogen-component', ['name' => 'Rating', '--element' => true])
+        ->expectsOutputToContain("->assetModules([AssetModule::make('/halogen/elements.js')->components(['Rating'])])")->assertSuccessful();
+    ScratchTestCase::command('make:halogen-component', ['name' => 'Rating', '--element' => true])->expectsOutputToContain('[public/halogen/components/rating.js] already exists.');
+    ScratchTestCase::command('make:halogen-component', ['name' => 'Rating', '--element' => true, '--force' => true])->assertSuccessful();
+    ScratchTestCase::command('make:halogen-page', ['name' => 'Calendar', '--custom' => true, '--element' => true])->assertSuccessful();
+
+    expect(File::get(public_path('halogen/components/rating.js')))->toContain("customElements.define('app-rating', Rating);", "import('../../../resources/js/halogen/rating.schema').RatingProps")
+        ->and(File::get(public_path('halogen/elements.js')))->toEndWith(<<<'JS'
+            import { registerHalogenElement } from '@halogenhq/core/registry';
+
+            registerHalogenElement('Rating', 'app-rating', () => import('./components/rating.js'));
+            registerHalogenElement('Calendar', 'app-calendar-page', () => import('./pages/calendar.js'));
+
+            JS)
+        ->and(File::exists(base_path('vite.halogen.config.ts')))->toBeFalse();
+});
+
+it('leaves what exists alone, and needs a panel for its renderer', function () {
+    ScratchTestCase::command('make:halogen-component', ['name' => 'Rating', '--column' => true, '--entry' => true])->expectsOutputToContain('pass one of --column and --entry');
+    ScratchTestCase::command('make:halogen-component', ['name' => 'Rating', '--panel' => 'desk'])->expectsOutputToContain('No panel has the ID [desk]');
+
+    expect(File::exists(app_path('Admin')))->toBeFalse()->and(File::exists(resource_path('js/halogen')))->toBeFalse();
+});

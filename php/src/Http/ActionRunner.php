@@ -16,7 +16,6 @@ use Halogen\Action\ResourceAction;
 use Halogen\Action\Skip;
 use Halogen\Events\ActionRan;
 use Halogen\Events\BulkActionRan;
-use Halogen\Events\ResourceActionRan;
 use Halogen\PanelDefinition;
 use Halogen\Relations\ManagedResource;
 use Halogen\Relations\RelationLinks;
@@ -56,13 +55,15 @@ final readonly class ActionRunner
      * @param  \Halogen\Resource<Model>  $resource
      * @param  string|null  $version  The record's as the user saw it, or null to compare none.
      */
-    public function onRecord(Resource $resource, BoundAction $action, Model $found, Input $input, ?string $version): ?ActionResult
+    public function onRecord(Resource $resource, BoundAction $action, Model $found, Input|ModalInput $input, ?string $version): ?ActionResult
     {
         $handler = $action->handler;
         if (! $handler instanceof Action) {
             throw new LogicException("[{$action->name}] runs on no record.");
         }
-        $run = fn (Model $record): ?ActionResult => $this->watched($resource, $record, fn (): ?ActionResult => $handler->handle($record, $input),
+        $run = fn (Model $record): ?ActionResult => $this->watched($resource, $record, fn (): ?ActionResult => $input instanceof ModalInput
+            ? $input->handle($record->getConnection(), fn (Input $input): ?ActionResult => $handler->handle($record, $input))
+            : $handler->handle($record, $input),
             fn (array $changes): object => new ActionRan($this->panel->id, ManagedResource::classOf($resource), $record, $action->name, Auth::id(), $changes));
 
         return $this->onLocked($resource, $action, $found, $run, $version);
@@ -93,14 +94,14 @@ final readonly class ActionRunner
     }
 
     /** @param \Halogen\Resource<Model> $resource */
-    public function onResource(Resource $resource, BoundAction $action, Input $input): ?ActionResult
+    public function onResource(Resource $resource, BoundAction $action, ModalInput $input): ?ActionResult
     {
         $handler = $action->handler;
         if (! $handler instanceof ResourceAction) {
             throw new LogicException("[{$action->name}] runs on records.");
         }
-        $result = $handler->handle($input);
-        event(new ResourceActionRan($this->panel->id, ManagedResource::classOf($resource), $action->name, Auth::id()));
+        $result = $input->handle(null, $handler->handle(...));
+        event(PageResource::ran($this->panel->id, $resource, $action->name));
 
         return $result;
     }

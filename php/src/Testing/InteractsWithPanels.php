@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Halogen\Testing;
 
 use Halogen\Declarations;
+use Halogen\Http\AssetModules;
 use Halogen\Http\UserNotifications;
 use Halogen\I18n\Catalogs;
 use Halogen\InvalidDeclarations;
+use Halogen\Navigation\NavigationProblems;
 use Halogen\Notifications\StoredNotification;
 use Halogen\PanelResources;
 use Halogen\Panels;
@@ -39,13 +41,20 @@ trait InteractsWithPanels
         Notification::assertNotSentTo($user, StoredNotification::class);
     }
 
-    /** Checks each resource of the panel against its model, its policy and the migrated database. */
+    /** Checks what the panel declares against its models, its policies and the migrated database. */
     public static function assertPanelBoots(string $panel = 'admin'): void
     {
         $problems = '';
         try {
             $definition = app(Panels::class)->get($panel);
-            app(Declarations::class)->checkWithSchema(PanelResources::build($definition, app()), $definition->tenant, [...app(Catalogs::class)->problems($definition), ...app(UserNotifications::class)->problems($definition)]);
+            $resources = PanelResources::build($definition, app());
+            $modules = new AssetModules($definition);
+            app(Declarations::class)->checkWithSchema($resources, $definition->tenant, [
+                ...app(Catalogs::class)->problems($definition),
+                ...NavigationProblems::of($definition, $resources),
+                ...$modules->problems(),
+                ...app(UserNotifications::class)->problems($definition),
+            ], $modules, $definition->filesDisk);
         } catch (InvalidDeclarations $invalid) {
             $problems = $invalid->getMessage();
         }

@@ -9,17 +9,18 @@ use Halogen\Action\Action;
 use Halogen\Action\ActionKind;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
+use Halogen\Action\ClientAction;
 use Halogen\Action\HasDefinition;
 use Halogen\Action\Item;
 use Halogen\Action\Page;
 use Halogen\Action\SaveSectionAction;
+use Halogen\Action\UrlAction;
+use Halogen\Form\Field;
 use Halogen\Form\Layout;
 use Halogen\Form\ShownForm;
-use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Schema\Operation;
 use Illuminate\Contracts\Container\Container;
-use Illuminate\Database\Eloquent\Model;
 use LogicException;
 
 /**
@@ -29,7 +30,7 @@ use LogicException;
  */
 final readonly class ResourceActions
 {
-    public function __construct(private Container $container, private PanelResources $resources) {}
+    public function __construct(private Container $container) {}
 
     /** @param \Halogen\Resource<*> $resource */
     public function ofRows(Resource $resource): BoundActions
@@ -50,14 +51,14 @@ final readonly class ResourceActions
     }
 
     /**
-     * Those of a layout.
+     * Those of a form that the server runs.
      *
      * @param  \Halogen\Resource<*>  $resource
      * @param  list<Item|class-string<HasDefinition<*, *>>>  $items
      */
     public function inLayout(Resource $resource, array $items): BoundActions
     {
-        return BoundActions::of(array_values(array_filter($items, fn (Item|string $item): bool => ! $item instanceof SaveSectionAction)), $resource->model(), $this->container, isOfRecords: false);
+        return BoundActions::of(array_values(array_filter($items, fn (Item|string $item): bool => ! $item instanceof SaveSectionAction && ! $item instanceof ClientAction)), $resource->model(), $this->container, isOfRecords: false);
     }
 
     /**
@@ -69,7 +70,27 @@ final readonly class ResourceActions
     {
         $layouts = array_filter($resource->resolveForm()->layouts(), fn (Layout $layout): bool => $layout->isSeen($form) && ! in_array($operation, $layout->shown->hiddenOn, true));
 
-        return $this->inLayout($resource, array_merge([], ...array_map(fn (Layout $layout): array => $layout->actions(), array_values($layouts))));
+        $fields = array_filter($form->fields(), fn (Field $field): bool => $field->showsOn($operation));
+
+        return $this->inLayout($resource, array_merge([], ...array_map(fn (Layout|Field $part): array => $part->actions(), [...array_values($fields), ...array_values($layouts)])));
+    }
+
+    /**
+     * The action as the rows or the View page's header place it, which an infolist shows too. Null where neither does.
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  Item|class-string<HasDefinition<*, *>>  $item
+     */
+    public function placed(Resource $resource, Item|string $item): ?BoundAction
+    {
+        $named = BoundActions::of([$item], $resource->model(), $this->container)->all()[0] ?? null;
+        if ($named === null || $named->definition instanceof UrlAction) {
+            return $named;
+        }
+        $placed = [...$this->ofRows($resource)->all(), ...$this->ofHeader($resource, Page::View)->all()];
+
+        return array_find($placed, fn (BoundAction $action): bool => $action->isOnRecords()
+            && ($action->handler === null ? $action->name === $named->name : $named->handler !== null && $action->handler::class === $named->handler::class));
     }
 
     /** @param \Halogen\Resource<*> $resource */
@@ -79,10 +100,12 @@ final readonly class ResourceActions
     }
 
     /**
-     * @param  \Halogen\Resource<Model>  $resource
+     * The name of the action that a button outside the resource's pages runs, which has no place for a form.
+     *
+     * @param  \Halogen\Resource<*>  $resource
      * @param  class-string<Action<*, *>>  $class
      */
-    public function runUrl(Resource $resource, Model $record, string $class): string
+    public function runnable(Resource $resource, string $class): string
     {
         foreach ([fn (): BoundActions => $this->ofRows($resource), ...$this->recordPages($resource)] as $place) {
             $action = array_find($place()->all(), fn (BoundAction $action): bool => $action->handler !== null && $class === $action->handler::class);
@@ -93,7 +116,7 @@ final readonly class ResourceActions
                 throw new LogicException("A button of a notification can't run {$class}, whose form it has no place for. Link to the record's page.");
             }
 
-            return $this->resources->url($resource, 'record-action', $record).'/'.$action->name;
+            return $action->name;
         }
         throw new LogicException($resource::class." has no record action {$class} to run.");
     }
@@ -121,8 +144,8 @@ final readonly class ResourceActions
      */
     private function recordPages(Resource $resource): array
     {
-        return $resource->isSimple() ? [] : [
-            fn (): BoundActions => $this->ofHeader($resource, Page::Edit),
+        return [
+            ...($resource->isSimple() ? [] : [fn (): BoundActions => $this->ofHeader($resource, Page::Edit)]),
             fn (): BoundActions => $this->ofHeader($resource, Page::View),
         ];
     }

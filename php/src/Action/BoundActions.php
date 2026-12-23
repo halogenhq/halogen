@@ -81,8 +81,10 @@ final readonly class BoundActions
             default => throw new LogicException("{$class} is no action. Extend Action, BulkAction, BulkCollectionAction, ResourceAction or FormAction."),
         };
         /** @var Action<Model, Input>|BulkAction<Model, Input>|BulkCollectionAction<Model, Input>|ResourceAction<Model, Input>|FormAction<Model> $handler */
+        /** @var Definition<Model, Input> $blank */
+        $blank = new Definition;
         /** @var Definition<Model, Input> $definition */
-        $definition = $handler->definition(new Definition);
+        $definition = $handler->definition($blank);
         if ($configured !== null) {
             /** @var Definition<Model, Input> $definition */
             $definition = ($configured->configure)($definition);

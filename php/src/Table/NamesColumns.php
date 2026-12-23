@@ -1,0 +1,51 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Table;
+
+use Halogen\Eloquent\Column as ModelColumn;
+use Halogen\Eloquent\RelatedColumn;
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * The columns that a list searches and sorts a computed one by.
+ *
+ * @internal
+ */
+trait NamesColumns
+{
+    /**
+     * Sorts a computed column by the columns, in turn.
+     *
+     * @param  ModelColumn<Model, mixed>|RelatedColumn<*, mixed>  ...$columns
+     */
+    public function sortableBy(ModelColumn|RelatedColumn ...$columns): self
+    {
+        $this->sortedBy = array_values($columns);
+        $this->isSortable = true;
+
+        return $this;
+    }
+
+    /**
+     * Searches a computed column through the columns.
+     *
+     * @param  ModelColumn<Model, mixed>|RelatedColumn<*, mixed>  ...$columns
+     */
+    public function searchableBy(ModelColumn|RelatedColumn ...$columns): self
+    {
+        $this->searchedBy = array_values($columns);
+        $this->isSearchable = true;
+
+        return $this;
+    }
+
+    /** The list's search looks in the column. */
+    public function searchable(): self
+    {
+        $this->isSearchable = true;
+
+        return $this;
+    }
+}

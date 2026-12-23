@@ -21,7 +21,6 @@ use Illuminate\Support\Carbon;
  * @property string|null $category
  * @property list<string> $tags
  * @property string|null $cover
- * @property list<string> $gallery
  * @property bool $published
  * @property bool $featured
  * @property bool $sponsored
@@ -32,11 +31,14 @@ use Illuminate\Support\Carbon;
  * @property string|null $content
  * @property string|null $icon
  * @property string|null $newsletter_at
+ * @property string|null $cover
+ * @property list<string> $gallery
  * @property array<string, mixed>|null $schema_markup
  * @property list<float>|null $fee_range
  * @property list<string> $channels
  * @property array<string, string> $sources
  * @property list<array{string, string}> $links
+ * @property list<array{name: string, role: string}> $credits
  * @property Carbon|null $launch_party_at
  * @property Carbon $starts_at
  * @property Carbon $ends_at
@@ -50,18 +52,19 @@ final class Post extends Model
     {
         return [
             'tags' => 'array',
-            'gallery' => 'array',
             'published' => 'boolean',
             'featured' => 'boolean',
             'sponsored' => 'boolean',
             'fee' => 'float',
             'reading_time' => 'integer',
             'author_id' => 'integer',
+            'gallery' => 'array',
             'schema_markup' => 'array',
             'fee_range' => 'array',
             'channels' => 'array',
             'sources' => 'array',
             'links' => 'array',
+            'credits' => 'array',
             'launch_party_at' => 'datetime',
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',

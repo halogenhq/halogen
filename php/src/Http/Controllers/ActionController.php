@@ -11,6 +11,7 @@ use Halogen\Action\InputClass;
 use Halogen\Action\LinkAction;
 use Halogen\Action\ReplicateAction;
 use Halogen\Form\Field;
+use Halogen\Form\FileUpload;
 use Halogen\Http\ActionAnswer;
 use Halogen\Http\ActionDownloads;
 use Halogen\Http\ActionForm;
@@ -22,6 +23,7 @@ use Halogen\Http\BulkActionRequest;
 use Halogen\Http\Catalog;
 use Halogen\Http\FieldOptions;
 use Halogen\Http\LiveForm;
+use Halogen\Http\RecordEntries;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordQuery;
 use Halogen\Http\RecordValues;
@@ -67,6 +69,7 @@ final readonly class ActionController
         private ActionForm $form,
         private RecordForm $records,
         private RecordValues $values,
+        private RecordEntries $entries,
         #[RouteParameter('resource')] string $resource,
     ) {
         $this->resource = $resources->get($resource);
@@ -93,7 +96,7 @@ final readonly class ActionController
             $this->throttle->attempt($this->resource, $bound, $found);
         }
         $sent = $request->request->all();
-        $input = $this->form->input($this->resource, $bound, $sent);
+        $input = $this->form->submitted($this->resource, $bound, $sent);
         $version = $request->query('version');
         $version = is_string($version) && $version !== '' ? $version : null;
         if ($isDownload) {
@@ -114,7 +117,7 @@ final readonly class ActionController
             return $this->told($bound->name === 'attach' ? 'relation_managers.attached' : 'relation_managers.associated');
         }
         $this->throttle->attempt($this->resource, $bound);
-        $input = $this->form->input($this->resource, $bound, $request->request->all());
+        $input = $this->form->submitted($this->resource, $bound, $request->request->all());
 
         return $this->answer->of($request, $this->resource, $this->runner->onResource($this->resource, $bound, $input));
     }
@@ -137,13 +140,17 @@ final readonly class ActionController
         $found = $this->find($record);
         $this->access->authorizeAction($this->resource, $bound, $found);
         $own = $bound->own();
-        $fields = array_values(array_filter($this->form->fields($this->resource, $bound), fn (Field $field): bool => ! $field->isWriteOnly()));
+        // A modal takes new files alone, so it starts from none.
+        $fields = array_values(array_filter($this->form->fields($this->resource, $bound), fn (Field $field): bool => ! $field->isWriteOnly() && ! $field instanceof FileUpload));
         $fill = $this->fill($request, $bound, $found);
         $values = $fill === null ? [] : $this->values->hydrate($found, $fields, $fill);
 
         $footers = $bound->footers === [] ? null : $states->of($this->resource, $bound->footers, $found);
 
+        $content = $bound->content();
+
         return response()->json(new ActionModal(
+            content: $content === null ? Absent::Property : $this->entries->content($this->resource, $content, $found),
             description: $own?->modalDescriptionOf === null ? Absent::Property : ($own->modalDescriptionOf)($found),
             fill: $values === [] ? Absent::Property : new Map($this->values->encode($fields, $values)),
             footerActions: $footers ?? Absent::Property,
