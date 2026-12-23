@@ -27,17 +27,24 @@ type Client struct {
 	IsRegistered bool
 }
 
-// Host returns the host that the consent page shows beside the name that the
+// Host returns the host that the account page shows beside the name that the
 // client gives itself.
 func (c Client) Host() string {
-	if !c.IsRegistered {
-		return hostOf(c.ClientID)
-	}
 	if len(c.RedirectURIs) == 0 {
-		return ""
+		return c.HostAt("")
 	}
 
-	return hostOf(c.RedirectURIs[0])
+	return c.HostAt(c.RedirectURIs[0])
+}
+
+// HostAt returns that host for a consent that goes to redirectURI, which a
+// registered client is known by.
+func (c Client) HostAt(redirectURI string) string {
+	if c.IsRegistered {
+		return hostOf(redirectURI)
+	}
+
+	return hostOf(c.ClientID)
 }
 
 // Connection is a client that may act as a user at one of the panel's
