@@ -124,7 +124,7 @@ export function Section({
                 footer={expanded ? footer : undefined}
             >
                 {aside ? (
-                    <div className="grid gap-(--card-spacing) @3xl:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)]">
+                    <div className="grid gap-4 @3xl:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)]">
                         {header}
                         {body}
                     </div>

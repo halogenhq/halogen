@@ -112,6 +112,14 @@
     max-height: min(15.75rem, max(var(--available-height), 12rem) - 2.25rem);
 }
 
+/*
+ * The search of a popup and of the palette fills with 30% of `--input`. That token holds 3:1 here, darker than the
+ * registry's, and its 30% would be a grey slab under the text.
+ */
+:root:not(.dark) :is([data-slot='command-input-wrapper'], [data-slot='combobox-content']) > [data-slot='input-group'] {
+    background: var(--muted);
+}
+
 /* The registry shows this message by a `data-empty` of the popup, which UI SDK sets on the message alone. */
 [data-slot='combobox-empty'][data-empty] {
     display: flex;
