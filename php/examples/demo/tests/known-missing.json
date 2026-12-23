@@ -81,7 +81,7 @@
         { "case": "lists/saved-view-of-another-owner", "phase": "T78.29" },
         { "case": "lists/scroll", "phase": "T78.30" },
         { "case": "lists/select-column-relationship", "phase": "T78.30" },
-        { "case": "lists/source-summaries", "phase": "T78.39" },
+        { "case": "lists/source-summaries", "phase": "T78.30" },
         { "case": "lists/sparkline", "phase": "T78.42" },
         { "case": "lists/summaries", "phase": "T78.30" },
         { "case": "lists/url-to-related", "phase": "T78.30" },

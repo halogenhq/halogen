@@ -285,8 +285,8 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.36 | **PH8's pages.** | `docs/**`'s PHP text | todo |
 | T78.37 | **Accounts (P51),** with Socialite. | `php/src/Accounts/**` | todo |
 | T78.38 | **Discussions and collaborative text (P60, P61).** See the notes below. | `php/src/{Discussions,Collaboration}/**` | done |
-| T78.39 | **Record stores, panels and tenancy, locales (P62, P16, P35 T35.6–T35.8).** | `php/src/{Tenancy,I18n}/**` | todo |
-| T78.40 | **PH9's pages.** | `docs/**`'s PHP text | todo |
+| T78.39 | **Record stores, panels and tenancy, locales (P62, P16, P35 T35.6–T35.8).** All but the record stores. See the notes below. | `php/src/{Tenancy,I18n}/**` | part |
+| T78.40 | **PH9's pages.** Discussions, tenancy, panels and languages are written. | `docs/**`'s PHP text | part |
 | T78.41 | **The plugin platform (P65).** See the notes below. | `php/src/Plugin*`, `stubs/plugin`, the template's `php/` half | todo |
 | T78.42 | **The later waves' server work:** what P72 to P77 and the competitor gaps' tasks added on the server, ported as G10 ported W to Z. With them, what the docs of T78.24 found and no other task names: widgets and tables on a custom page, custom filters, a value kept in another table, `stripCharacters()` on tags, the test kit's helpers for exports, imports and a format of one's own, `Form::disabledWhen()` and a hidden top bar. | `php/src/**` | todo |
 | T78.43 | **The Forge whole and the browser suite.** Every row of the coverage map placed in PHP, and the browser suite with `HALOGEN_LANGUAGE=php`. | `php/examples/demo/**`, `conformance/browser/forge.ts` | todo |
@@ -697,6 +697,18 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **In The Forge:** the threads of posts and issues, and an article that two people write.
 - **Docs:** the page on collaboration, `collaborative()`, the policy's two abilities, and the tests of comments and drafts.
 - **Left for their tasks:** the doctor's checks of the two tables and the mailer (T78.27), and the reference pages' rows (T78.44).
+
+**T78.39 notes**
+- **Tenants:** the panel takes a column for the slug, a prefix or a domain, the menu's items and opt-outs, a page that registers a tenant, one that edits it, and billing. `make:halogen-page` writes the two pages.
+- **A tenant's own domain** needs the route key as the host's label. A slug column or a prefix with it is a boot problem, and the switcher leaves out a tenant whose key is no label.
+- **A slug that a route of the panel holds** is refused at registration, in any case of its letters.
+- **A host's queued job** carries the panel and the tenant in Laravel's hidden context. It doesn't ask the membership again. Halogen's own jobs do.
+- **Isolation** has a test for each entry point: `TenantIsolationTest`, `TenantActionTest`, `TenantTransfersTest`, `RelationManagerTest`, `ChoicesTest`, `TrashTest` (undo), `QueuedActionTest`, `BroadcastingTest`, `DiscussionTest` and `CollaborationTest`. `assertTenantIsolation()` and `assertTenantOwns()` give a host the same.
+- **Languages:** `locales`, `localeUsing` and `onLocaleChanged`. The route takes an offered language from the body alone.
+- **Translated fields** go through a `TranslationDriver`. A repeater, a related item, `unique()` and `exists()` refuse them. The Forge and Shop use spatie/laravel-translatable.
+- **Amounts:** `locale()` on a column and an entry, and the panel's formatting locale.
+- **Left: record stores.** The reads and the writes of a resource are typed on Eloquent, so a store needs its own path through `ListRecords`, `RecordWriter`, `ActionRunner` and `Declarations`. `lists/media`, `resources/custom-data-sources` and `users/tenancy#from-another-service` wait for it.
+- **Left:** Retry in the bell of an import works on the tenant's own domain alone, since its link is relative.
 
 **T78.41 notes**
 - **The plugin template** gains `php/` and its root `composer.json` (Plugins in PHP, above). `make:halogen-plugin` and `make:halogen-theme` write the PHP half.
