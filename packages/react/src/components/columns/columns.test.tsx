@@ -300,6 +300,14 @@ describe('ImageColumnCell', () => {
         expect(image({ decorative: true }, '/cover.png').querySelector('img')?.getAttribute('alt')).toBe('');
     });
 
+    it('keeps the place of an image that a record lacks, and says so', () => {
+        const empty = image({ alt: 'Cover' }, null);
+        expect(empty.querySelector('img')).toBeNull();
+        expect(empty.textContent).toBe('No image');
+        cleanup();
+        expect(image({ defaultUrl: '/none.png' }, null).querySelector('img')?.getAttribute('src')).toBe('/none.png');
+    });
+
     it('opens the images that the server checked, those past its limit too, and shows any other', async () => {
         const photo = (name: string): FileDetails => ({ name, type: 'image/png', viewer: 'image', url: `/${name}` });
         const photos = image({ alt: 'Hall', openable: true, limit: 2 }, [photo('a.png'), '/plan.svg', photo('b.png')]);
