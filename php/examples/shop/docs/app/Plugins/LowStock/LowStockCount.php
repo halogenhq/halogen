@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Plugins;
+namespace Docs\Plugins\LowStock;
 
 use App\Enums\ProductStatus;
 use App\Models\Product;

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Plugins;
+namespace Docs\Plugins\LowStock;
 
 // #region panels/navigation/clusters-4
 use Halogen\Dashboard;
