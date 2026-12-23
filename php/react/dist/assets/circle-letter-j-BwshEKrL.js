@@ -1,0 +1,1 @@
+import{i as e}from"./react-BpCNb5zB.js";var t={name:`circle-letter-j`,size:24,node:[[`path`,{d:`M14 8v5.5a1 1 0 0 1-5 0V13`,key:`1okwy3`}],[`circle`,{cx:`12`,cy:`12`,r:`10`,key:`1mglay`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

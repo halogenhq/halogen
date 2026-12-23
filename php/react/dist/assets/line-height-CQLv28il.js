@@ -1,0 +1,1 @@
+import{i as e}from"./react-BpCNb5zB.js";var t={name:`line-height`,size:24,node:[[`path`,{d:`M15 14H9`,key:`u4f7rb`}],[`path`,{d:`M21 21H3`,key:`oafrgs`}],[`path`,{d:`M21 3H3`,key:`e9iw4c`}],[`path`,{d:`m8 16 3.453-7.648a.6.6 0 0 1 1.094.001L16 16`,key:`1i2yyw`}]]};t.node;var n=e(t);export{t as __iconData,n as default};
