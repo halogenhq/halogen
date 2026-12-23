@@ -52,6 +52,20 @@ trait HasWriteHooks
      */
     public function beforeCreate(Model $record): void {}
 
+    /**
+     * Saves the new record. Another record may take its place, such as the tag of the same name. The panel links it as it
+     * would the new one, and refuses one of another tenant.
+     *
+     * @param  TModel  $record
+     * @return TModel
+     */
+    public function createRecord(Model $record): Model
+    {
+        $record->saveOrFail();
+
+        return $record;
+    }
+
     /** @param TModel $record */
     public function afterCreate(Model $record): void {}
 

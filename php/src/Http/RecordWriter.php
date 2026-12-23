@@ -28,6 +28,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
+use LogicException;
 use SensitiveParameter;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
@@ -57,7 +58,7 @@ final readonly class RecordWriter
     public function create(Resource $resource, array $attributes, ?Form $form = null): Model
     {
         $record = $resource instanceof ManagedResource ? $resource->newRecord() : new ($resource->model());
-        $linked = $record->getConnection()->transaction(function () use ($resource, $record, $attributes, $form): array {
+        [$record, $linked] = $record->getConnection()->transaction(function () use ($resource, $record, $attributes, $form): array {
             $this->hold($resource);
             if ($resource instanceof ManagedResource) {
                 $this->access->authorizeSave($resource, null);
@@ -70,10 +71,11 @@ final readonly class RecordWriter
             $record->forceFill([...$columns, ...$keys, ...($resource instanceof ManagedResource ? $resource->foreignKey() : $resource->parentKey())]);
             $this->tenant->fill($resource, $record);
             $resource->beforeCreate($record);
-            $record->saveOrFail();
+            $record = $resource->createRecord($record);
+            $record->exists || throw new LogicException($resource::class.'::createRecord() returned a record that it had not saved.');
             $this->tenant->attach($resource, $record);
             if ($resource instanceof ManagedResource) {
-                $resource->join()?->attach($record);
+                $resource->join()?->syncWithoutDetaching($record);
             }
             $this->link($resource, $record, $links);
             $this->relate($resource, $record, $lists);
@@ -81,9 +83,11 @@ final readonly class RecordWriter
             $this->hand($resource, $record, $attributes);
             $this->tenant->check($resource, $record);
 
-            return [...$links, ...self::toldOf($resource, $lists)];
+            return [$record, [...$links, ...self::toldOf($resource, $lists)]];
         });
-        event(new RecordCreated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, [...$record->getAttributes(), ...$linked])));
+        if ($record->wasRecentlyCreated) {
+            event(new RecordCreated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, [...$record->getAttributes(), ...$linked])));
+        }
 
         return $record;
     }

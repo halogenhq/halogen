@@ -192,6 +192,11 @@ final class ManagedResource extends Resource
         $this->registered->manager->beforeCreate($record);
     }
 
+    public function createRecord(Model $record): Model
+    {
+        return $this->registered->manager->createRecord($record);
+    }
+
     public function afterCreate(Model $record): void
     {
         $this->registered->manager->afterCreate($record);
