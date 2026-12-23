@@ -92,3 +92,37 @@ func TestAQuestionThatTheRoleMayNotAskRunsNothing(t *testing.T) {
 		t.Error("an editor runs no question")
 	}
 }
+
+// The script asks for no write of a list that came back empty.
+func TestAStepLeavesOutTheCallsOfAnEmptyListAndSaysSo(t *testing.T) {
+	ctx := wordsContext(t)
+	answer := func(role models.Role, question string, outputs ...string) (string, []string) {
+		messages := []assistant.Message{{Role: assistant.RoleUser, Content: []assistant.ContentPart{assistant.TextPart{Text: question}}}}
+		results := assistant.Message{Role: assistant.RoleTool}
+		for _, output := range outputs {
+			results.Content = append(results.Content, assistant.ToolResult{Name: "list-records", Output: output})
+		}
+		messages = append(messages, assistant.Message{Role: assistant.RoleAssistant}, results)
+		var said strings.Builder
+		var called []string
+		for event, err := range NewScripted().For(&models.User{Role: role}).StreamStep(ctx, assistant.StepRequest{Messages: messages}) {
+			if err != nil {
+				t.Fatal(err)
+			}
+			switch event := event.(type) {
+			case assistant.TextDelta:
+				said.WriteString(event.Delta)
+			case assistant.ToolCall:
+				called = append(called, string(event.Arguments))
+			}
+		}
+
+		return said.String(), called
+	}
+	if said, called := answer(models.RoleEditor, "Publish the ready ones", `{"count":0,"records":[]}`); said != "There is nothing ready to publish." || len(called) > 0 {
+		t.Errorf("an empty list reads %q and calls %q", said, called)
+	}
+	if _, called := answer(models.RoleModerator, "Clear the comment queue", `{"count":0,"records":[]}`, `{"count":2,"records":[]}`); len(called) != 1 || !strings.Contains(called[0], "spam") {
+		t.Errorf("a queue with spam alone calls %q", called)
+	}
+}

@@ -13,8 +13,12 @@ import type {
     ConversationMessageWrite,
     ConversationPage,
     ConversationWrite,
+    Flash,
     MessageStatus,
     ToolCallRecord,
+    ToolUndo,
+    UndoneCall,
+    UndoneRun,
 } from './contract.gen';
 import { describeError } from './errors';
 import type { Translator } from './i18n';
@@ -101,6 +105,22 @@ function plainText(value: unknown): string {
     return typeof value === 'string' ? value : JSON.stringify(value);
 }
 
+// A step's line with what became of its run once the user undid it.
+export function stepLine(t: Translator, line: string, undone: UndoneRun | undefined): string {
+    if (!undone) return line;
+    const { restored, kept, refused } = undone;
+    if (restored === 0) return t('assistant.undone.none', { step: line });
+    const count = restored + kept + refused;
+    return restored === count
+        ? t('assistant.undone.all', { step: line })
+        : t('assistant.undone.some', { step: line, restored, count });
+}
+
+// The milliseconds until a step's Undo ends.
+export function undoTimeLeft({ expiresAt }: ToolUndo, now: number): number {
+    return Math.max(0, Date.parse(expiresAt) - now);
+}
+
 type ConversationOptions = {
     // The panel's `assistant.conversationsUrl`.
     conversationsUrl: string;
@@ -135,8 +155,8 @@ type ConversationSession = {
     // The same object until something changes.
     getSnapshot: () => ConversationSnapshot;
     setOptions: (options: ConversationOptions) => void;
-    // Follows the run again as the network comes back and as a hidden page shows, until the function that it returns
-    // runs, which stops reading. The run goes on.
+    // Follows the run again as the network comes back and as a hidden page shows, and marks the calls that the page's
+    // visits undo, until the function that it returns runs, which stops reading. The run goes on.
     start: () => () => void;
     open: (id: string) => Promise<void>;
     // Back to a new conversation.
@@ -159,9 +179,23 @@ export function createConversation(initial: ConversationOptions): ConversationSe
     let snapshot: ConversationSnapshot = { conversation: undefined, messages: [], reading: false };
     let reading: AbortController | undefined;
     let sent = 0;
+    // The undone calls, which a stream that replays their message leaves out.
+    let undone = new Map<string, UndoneRun>();
 
+    const marked = (message: ConversationMessage): ConversationMessage => {
+        let changed = false;
+        const parts = message.parts.map((part) => {
+            if (part.type !== 'dynamic-tool' || !part.output || !('summary' in part.output)) return part;
+            const run = undone.get(part.toolCallId);
+            if (!run || part.output.undone === run) return part;
+            changed = true;
+            return { ...part, output: { ...part.output, undone: run } };
+        });
+        return changed ? { ...message, parts } : message;
+    };
     const show = (changes: Partial<ConversationSnapshot>) => {
         snapshot = { ...snapshot, ...changes };
+        if (undone.size > 0) snapshot.messages = snapshot.messages.map(marked);
         listeners.forEach((listener) => listener());
     };
     const base = () => snapshot.conversation && conversationUrl(options.conversationsUrl, snapshot.conversation.id);
@@ -172,6 +206,11 @@ export function createConversation(initial: ConversationOptions): ConversationSe
         return at < 0
             ? [...snapshot.messages, message]
             : snapshot.messages.map((each, index) => (index === at ? message : each));
+    };
+    const mark = (call: UndoneCall | undefined) => {
+        if (!call || call.conversationId !== snapshot.conversation?.id) return;
+        undone.set(call.toolCallId, call.undone);
+        show({});
     };
     const failed = (failure: unknown): ConversationFailure => {
         const status = failure instanceof HttpResponseError ? failure.response.status : 0;
@@ -256,7 +295,9 @@ export function createConversation(initial: ConversationOptions): ConversationSe
             };
             window.addEventListener('online', resume);
             document.addEventListener('visibilitychange', resume);
+            const unlisten = router.on('flash', ({ detail }) => mark((detail.flash as Flash).undone));
             return () => {
+                unlisten();
                 window.removeEventListener('online', resume);
                 document.removeEventListener('visibilitychange', resume);
                 reading?.abort();
@@ -269,6 +310,18 @@ export function createConversation(initial: ConversationOptions): ConversationSe
                     method: 'get',
                     url: conversationUrl(options.conversationsUrl, id),
                 });
+                undone = new Map(
+                    messages.flatMap(({ parts }) =>
+                        parts.flatMap((part) =>
+                            part.type === 'dynamic-tool' &&
+                            part.output &&
+                            'summary' in part.output &&
+                            part.output.undone
+                                ? [[part.toolCallId, part.output.undone] as const]
+                                : [],
+                        ),
+                    ),
+                );
                 show({ conversation, messages, error: undefined, failure: undefined });
             } catch (failure) {
                 if (isUnauthenticated(failure)) endSession();
@@ -279,6 +332,7 @@ export function createConversation(initial: ConversationOptions): ConversationSe
         },
         clear: () => {
             reading?.abort();
+            undone.clear();
             show({ conversation: undefined, messages: [], reading: false, error: undefined, failure: undefined });
         },
         send: (text, context = []) => {

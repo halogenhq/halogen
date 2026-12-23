@@ -77,7 +77,7 @@ pub use discussion::{
 };
 pub use expr::{Expr, Operand, in_locale};
 pub use filter::*;
-pub use flash::{Conflict, Flash};
+pub use flash::{Conflict, Flash, UndoneCall};
 pub use form_state::{FieldPatch, FormActionResult, FormStatePatch};
 pub use global_search::*;
 pub use icon::{Icon, IconAlias, IconElement, IconNodes, LUCIDE_VERSION};
