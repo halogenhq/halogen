@@ -1,11 +1,11 @@
 name: Use a Forge
-description: Puts this run's copies and its build of a Forge in place, with an environment file and a key.
+description: Puts this run's copies and its build of a Forge in place, or PHP and its packages, with an environment file and a key.
 inputs:
   copies:
     description: The name of this run's artifact of the copies.
     required: true
   language:
-    description: The Forge's language, rust or go.
+    description: The Forge's language, rust, go or php.
     required: true
 runs:
   using: composite
@@ -14,7 +14,8 @@ runs:
       with:
         name: ${{ inputs.copies }}
     # forge.ts runs the Rust Forge's console from the dev profile's directory.
-    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+    - if: inputs.language != 'php'
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         name: forge-${{ inputs.language }}
         path: ${{ inputs.language == 'rust' && 'rust/target/debug' || 'go/examples/demo' }}
@@ -32,3 +33,12 @@ runs:
         chmod +x demo
         cp .env.example .env
         ./demo key:generate
+    - if: inputs.language == 'php'
+      uses: ./.github/actions/setup-php
+    - if: inputs.language == 'php'
+      shell: bash
+      working-directory: php/examples/demo
+      run: |
+        cp .env.example .env
+        php artisan key:generate
+        php artisan storage:link
