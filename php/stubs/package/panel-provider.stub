@@ -1,0 +1,26 @@
+<?php
+
+namespace {{ namespace }}\Tests;
+
+use {{ namespace }}\{{ class }};
+use {{ rendererClass }};
+use Halogen\Panel;
+use Halogen\PanelProvider;
+use Illuminate\Foundation\Auth\User;
+use Illuminate\Support\Facades\Gate;
+
+class AdminPanelProvider extends PanelProvider
+{
+    public function register(): void
+    {
+        $this->booting(fn () => Gate::define('open-admin', fn (User $user): bool => true));
+    }
+
+    public function panel(): Panel
+    {
+        return Panel::make('admin')
+            ->renderer({{ renderer }}::class)
+            ->accessFor('open-admin')
+            ->{{ adds }};
+    }
+}
