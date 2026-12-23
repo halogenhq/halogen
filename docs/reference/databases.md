@@ -18,33 +18,77 @@ Most of the time you don't need this page. It helps when a search finds somethin
 
 ## Choosing a driver
 
-:::rust
+::::rust
 Turn on the feature of your database for `laravel-rust`, and set `DATABASE_URL` to match:
-:::
 
-:::go
-List the driver of your database in `Drivers`, in your `laravel.Options`, and set `DATABASE_URL` to match:
-:::
-
-| Database | :rust[Feature]:go[Driver] | Example of `DATABASE_URL` | Tested with |
+| Database | Feature | Example of `DATABASE_URL` | Tested with |
 |---|---|---|---|
-| PostgreSQL | :rust[`database-postgres`]:go[`postgres.Driver`] | `postgres://shop@localhost/shop` | 15 and 19 |
-| MySQL | :rust[`database-mysql`]:go[`mysql.Driver`] | `mysql://shop@localhost/shop` | 8.4 and 9.7 |
-| MariaDB | :rust[`database-mysql`]:go[`mysql.Driver`] | `mariadb://shop@localhost/shop` | 10.11 and 12.3 |
-| SQLite | :rust[`database-sqlite`]:go[`sqlite.Driver`] | :rust[`sqlite://storage/app/database.sqlite?mode=rwc&journal_mode=wal`]:go[`sqlite:storage/database.sqlite`] | The driver's own version |
+| PostgreSQL | `database-postgres` | `postgres://shop@localhost/shop` | 15 and 19 |
+| MySQL | `database-mysql` | `mysql://shop@localhost/shop` | 8.4 and 9.7 |
+| MariaDB | `database-mysql` | `mariadb://shop@localhost/shop` | 10.11 and 12.3 |
+| SQLite | `database-sqlite` | `sqlite://storage/app/database.sqlite?mode=rwc&journal_mode=wal` | The driver's own version |
+::::
 
-:go[Each driver is in a package of that name under `go.laravel.com/db`.]
+::::go
+List the driver of your database in `Drivers`, in your `laravel.Options`, and set `DATABASE_URL` to match:
+
+| Database | Driver | Example of `DATABASE_URL` | Tested with |
+|---|---|---|---|
+| PostgreSQL | `postgres.Driver` | `postgres://shop@localhost/shop` | 15 and 19 |
+| MySQL | `mysql.Driver` | `mysql://shop@localhost/shop` | 8.4 and 9.7 |
+| MariaDB | `mysql.Driver` | `mariadb://shop@localhost/shop` | 10.11 and 12.3 |
+| SQLite | `sqlite.Driver` | `sqlite:storage/database.sqlite` | The driver's own version |
+
+Each driver is in a package of that name under `go.laravel.com/db`.
+::::
+
+::::php
+Set `DB_CONNECTION` in your `.env` file, with the [other settings](https://laravel.com/docs/13.x/database) of your connection:
+
+| Database | `DB_CONNECTION` | PHP extension | Tested with |
+|---|---|---|---|
+| PostgreSQL | `pgsql` | `pdo_pgsql` | 15 and 19 |
+| MySQL | `mysql` | `pdo_mysql` | 8.4 and 9.7 |
+| MariaDB | `mariadb` | `pdo_mysql` | 10.11 and 12.3 |
+| SQLite | `sqlite` | `pdo_sqlite` | The extension's own version |
+
+Halogen recognizes a MariaDB server behind the `mysql` connection as well.
+::::
 
 ## Searching
 
 By default, a [search](../tables/searching.md) of a text column finds the typed text anywhere in a value. Capital letters and accents don't matter, except where this table says so:
 
-| Database | How it compares | With :rust[`without_search_folding`]:go[`WithoutSearchFolding`] |
+:::rust
+| Database | How it compares | With `without_search_folding` |
 |---|---|---|
 | PostgreSQL | `ILIKE` with `unaccent` | `LIKE` |
 | MySQL | `LIKE` in the `utf8mb4_0900_ai_ci` collation | `LIKE` in `utf8mb4_bin` |
 | MariaDB | `LIKE` in the `utf8mb4_uca1400_ai_ci` collation | `LIKE` in `utf8mb4_bin` |
 | SQLite | `LIKE`, which ignores the case of A to Z only and tells accents apart | `instr` |
+:::
+
+:::go
+| Database | How it compares | With `WithoutSearchFolding` |
+|---|---|---|
+| PostgreSQL | `ILIKE` with `unaccent` | `LIKE` |
+| MySQL | `LIKE` in the `utf8mb4_0900_ai_ci` collation | `LIKE` in `utf8mb4_bin` |
+| MariaDB | `LIKE` in the `utf8mb4_uca1400_ai_ci` collation | `LIKE` in `utf8mb4_bin` |
+| SQLite | `LIKE`, which ignores the case of A to Z only and tells accents apart | `instr` |
+:::
+
+:::php
+| Database | How it compares |
+|---|---|
+| PostgreSQL | `ILIKE` with `unaccent` |
+| MySQL | `LIKE` in the `utf8mb4_0900_ai_ci` collation |
+| MariaDB | `LIKE` in the `utf8mb4_uca1400_ai_ci` collation |
+| SQLite | `LIKE` on what the function `halogen_fold` makes of the value |
+
+Halogen writes `halogen_fold` in PHP and adds it to the connection. It lowers every letter and takes the accents off, and reads `ß` as `ss`.
+:::
+
+MySQL and MariaDB compare one letter with one letter. A search for `strasse` therefore doesn't find `Straße` there, whatever the collation of your column.
 
 The characters `%` and `_` have no special meaning. A search for `10%` finds exactly that text.
 
@@ -56,6 +100,10 @@ A column that isn't text, such as a number, has to equal the word. A search for 
 A search also looks inside the text of a number, so `10` finds 100 as well. With a full-text search, the number has to be equal.
 :::
 
+:::php
+A search also looks inside the text of a number, so `10` finds 100 as well.
+:::
+
 ### Turning on accents in PostgreSQL
 
 PostgreSQL needs its `unaccent` extension, even if none of your data has accents. Add it in a migration:
@@ -63,6 +111,8 @@ PostgreSQL needs its `unaccent` extension, even if none of your data has accents
 ::include[../../rust/examples/shop/docs/reference/src/databases.rs#reference/databases/1]{meta='title="database/migrations/000002_create_unaccent_extension.rs"'}
 
 ::include[../../go/examples/shop/database/migrations/migrations.go#reference/databases/1]{meta='title="database/migrations/migrations.go"'}
+
+::include[../../php/examples/shop/docs/database/samples/2026_12_24_000001_enable_unaccent.php#reference/databases/1]{meta='title="database/migrations/2026_12_24_000001_enable_unaccent.php"'}
 
 ### Searching with an index
 
@@ -90,40 +140,90 @@ These details matter when you write a migration yourself:
 
 ## Sorting text
 
-By default, text sorts in the order of your database, which depends on its collation. Most of them sort capital and small letters together. SQLite does this for A to Z only. For a column that holds codes, you may tell them apart with :rust[`sort_collation`]:go[`SortCollation`]. This has no effect on the search. Each database uses these collations:
+By default, text sorts in the order of your database, which depends on its collation. Most of them sort capital and small letters together. SQLite does this for A to Z only.
 
-| Database | :rust[`Collation::CaseInsensitive`]:go[`table.CollationCaseInsensitive`], the default | :rust[`Collation::Binary`]:go[`table.CollationBinary`] |
+::::rust
+For a column that holds codes, you may tell them apart with `sort_collation`. This has no effect on the search. Each database uses these collations:
+
+| Database | `Collation::CaseInsensitive`, the default | `Collation::Binary` |
 |---|---|---|
 | PostgreSQL | The database's own | `"C"` |
 | MySQL and MariaDB | The database's own | `utf8mb4_bin` |
 | SQLite | `NOCASE` | The column's own |
 
 In this example, order numbers tell capital and small letters apart, both in a search and in a sort. When you sort by the shipping date, orders that haven't shipped come first:
+::::
+
+::::go
+For a column that holds codes, you may tell them apart with `SortCollation`. This has no effect on the search. Each database uses these collations:
+
+| Database | `table.CollationCaseInsensitive`, the default | `table.CollationBinary` |
+|---|---|---|
+| PostgreSQL | The database's own | `"C"` |
+| MySQL and MariaDB | The database's own | `utf8mb4_bin` |
+| SQLite | `NOCASE` | The column's own |
+
+In this example, order numbers tell capital and small letters apart, both in a search and in a sort. When you sort by the shipping date, orders that haven't shipped come first:
+::::
 
 ::include[../../rust/examples/shop/docs/reference/src/databases.rs#reference/databases/2]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/reference/databases/admin/orders.go#reference/databases/2]{meta='title="admin/orders.go"'}
 
+:::php
+To sort a column of codes by its exact letters, give it another collation in a migration, as in `$table->string('number')->collation('utf8mb4_bin')` on MySQL. SQLite keeps `NOCASE` whatever the column says.
+:::
+
 With [cursor pagination](../tables/sorting-and-pagination.md#keep-a-cursor-stable), text always sorts in the column's own collation.
 
 ## Sorting empty values
 
-Databases disagree about where `null` goes. Halogen puts it last in both directions, unless you choose :rust[`sort_nulls(Nulls::First)`]:go[`SortNulls(table.NullsFirst)`]. Cursor pagination needs columns that are never `null`.
+Databases disagree about where `null` goes. Halogen puts it last in both directions:rust[, unless you choose `sort_nulls(Nulls::First)`]:go[, unless you choose `SortNulls(table.NullsFirst)`]. Cursor pagination needs columns that are never `null`.
 
 ### Adding an index for a column that may be empty
 
 An index only helps if its order is the one the query asks for. This table gives the index for a list that sorts by `shipped_at`, which is `null` until an order ships. End each index with the primary key, in the same direction as the last column:
 
+::::rust
 | Order | PostgreSQL | MySQL | MariaDB | SQLite |
 |---|---|---|---|---|
-| Latest first, empty last | :rust[`(shipped_at is null), shipped_at desc`]:go[`shipped_at desc nulls last`] | `shipped_at desc` | `shipped_at desc` | `shipped_at desc` |
-| Oldest first, empty last | `shipped_at` | `(shipped_at is null), shipped_at` | None | :rust[`(shipped_at is null), shipped_at`]:go[`shipped_at`] |
-| Oldest first, empty first | :rust[`(shipped_at is null) desc, shipped_at`]:go[`shipped_at nulls first`] | `shipped_at` | `shipped_at` | `shipped_at` |
-| Latest first, empty first | `shipped_at desc` | `(shipped_at is null) desc, shipped_at desc` | None | :rust[`(shipped_at is null) desc, shipped_at desc`]:go[`shipped_at desc`] |
+| Latest first, empty last | `(shipped_at is null), shipped_at desc` | `shipped_at desc` | `shipped_at desc` | `shipped_at desc` |
+| Oldest first, empty last | `shipped_at` | `(shipped_at is null), shipped_at` | None | `(shipped_at is null), shipped_at` |
+| Oldest first, empty first | `(shipped_at is null) desc, shipped_at` | `shipped_at` | `shipped_at` | `shipped_at` |
+| Latest first, empty first | `shipped_at desc` | `(shipped_at is null) desc, shipped_at desc` | None | `(shipped_at is null) desc, shipped_at desc` |
 
-MariaDB can't index an expression, so two of these orders have no index there. :go[On SQLite, the second and fourth indexes work only when `shipped_at` is the first column of the order.]
+MariaDB can't index an expression, so two of these orders have no index there.
+::::
 
+::::go
+| Order | PostgreSQL | MySQL | MariaDB | SQLite |
+|---|---|---|---|---|
+| Latest first, empty last | `shipped_at desc nulls last` | `shipped_at desc` | `shipped_at desc` | `shipped_at desc` |
+| Oldest first, empty last | `shipped_at` | `(shipped_at is null), shipped_at` | None | `shipped_at` |
+| Oldest first, empty first | `shipped_at nulls first` | `shipped_at` | `shipped_at` | `shipped_at` |
+| Latest first, empty first | `shipped_at desc` | `(shipped_at is null) desc, shipped_at desc` | None | `shipped_at desc` |
+
+MariaDB can't index an expression, so two of these orders have no index there. On SQLite, the second and fourth indexes work only when `shipped_at` is the first column of the order.
+::::
+
+::::php
+| Order | PostgreSQL | MySQL | MariaDB | SQLite |
+|---|---|---|---|---|
+| Latest first, empty last | `(shipped_at is null), shipped_at desc` | `shipped_at desc` | `shipped_at desc` | `shipped_at desc` |
+| Oldest first, empty last | `shipped_at` | `(shipped_at is null), shipped_at` | None | `(shipped_at is null), shipped_at` |
+
+MariaDB can't index an expression, so the second order has no index there.
+
+In a migration, pass such an index to `rawIndex` with a name of your own, as in `$table->rawIndex('(shipped_at is null), shipped_at desc, id desc', 'orders_latest_shipped')`. If a column is never `null`, leave it out of `nullable`, and a plain index serves both directions.
+::::
+
+:::rust
 The [health checks](../production/health-checks.md#indexes) tell you which index the default order of a large list is missing.
+:::
+
+:::go
+The [health checks](../production/health-checks.md#indexes) tell you which index the default order of a large list is missing.
+:::
 
 :::rust
 If a query on MariaDB gets slower once it has run a few times, compare it with `statement_cache_capacity=0` in your `DATABASE_URL`. MariaDB then plans the query each time.
@@ -131,10 +231,20 @@ If a query on MariaDB gets slower once it has run a few times, compare it with `
 
 ## Saving at the same time
 
-By default, Halogen checks whether a record has changed before it saves. When two people save the same record, the database makes the second one wait. PostgreSQL, MySQL and MariaDB lock that record with `FOR UPDATE`. SQLite lets one transaction write at a time, so it waits for the other one to finish before it starts.
+By default, Halogen checks whether a record has changed before it saves. When two people save the same record, the database makes the second one wait. PostgreSQL, MySQL and MariaDB lock that record with `FOR UPDATE`. SQLite lets one transaction write at a time:rust[, so it waits for the other one to finish before it starts]:go[, so it waits for the other one to finish before it starts].
+
+:::php
+On SQLite, set `transaction_mode` to `IMMEDIATE` for the connection in `config/database.php`. The second save then waits before it reads the record. With Laravel's default, `DEFERRED`, it may fail with `database is locked`.
+:::
 
 If the record changed while the second person was editing, they see a message in place of their save. See [handling conflicting edits](../resources/editing-records.md#stale-saves).
 
+:::rust
 If you [turn off this check](../resources/editing-records.md#allowing-one-save-to-overwrite-another) for a resource, the last save wins.
+:::
+
+:::go
+If you [turn off this check](../resources/editing-records.md#allowing-one-save-to-overwrite-another) for a resource, the last save wins.
+:::
 
 A lock on one record can't stop two people from creating the same thing. If a value must be [unique](../forms/validation.md#keep-a-value-unique), give its column a unique index too.

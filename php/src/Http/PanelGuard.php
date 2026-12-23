@@ -7,6 +7,7 @@ namespace Halogen\Http;
 use Closure;
 use Halogen\Events\AuthorizationDenied;
 use Halogen\PanelDefinition;
+use Halogen\Support\Dispatch;
 use Illuminate\Auth\Events\Attempting;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Validated;
@@ -89,7 +90,7 @@ final readonly class PanelGuard
     {
         $admits = $this->access->admits($user);
         if (! $admits) {
-            event(AuthorizationDenied::of($this->panel, $user, request()));
+            Dispatch::event(AuthorizationDenied::of($this->panel, $user, request()));
         }
 
         return $admits;

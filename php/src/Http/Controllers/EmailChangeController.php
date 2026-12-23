@@ -13,6 +13,7 @@ use Halogen\Http\Catalog;
 use Halogen\Notification;
 use Halogen\PanelDefinition;
 use Halogen\Schema\Status;
+use Halogen\Support\Dispatch;
 use Halogen\Support\RecordKey;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,7 +35,7 @@ final readonly class EmailChangeController
         if ($changed === null) {
             return $this->expired($this->panel->url());
         }
-        event(new EmailChanged($this->panel->id, RecordKey::of($changed->getAuthIdentifier()), $request->ip()));
+        Dispatch::event(new EmailChanged($this->panel->id, RecordKey::of($changed->getAuthIdentifier()), $request->ip()));
         Notification::make(Catalog::current()->message('auth.email_change.verified', ['email' => $email]))->status(Status::Success)->send();
 
         return redirect($this->panel->url());
@@ -48,7 +49,7 @@ final readonly class EmailChangeController
         if ($kept === null) {
             return $this->expired($this->panel->loginUrl());
         }
-        event(new EmailChangeReverted($this->panel->id, RecordKey::of($kept->getAuthIdentifier()), $request->ip()));
+        Dispatch::event(new EmailChangeReverted($this->panel->id, RecordKey::of($kept->getAuthIdentifier()), $request->ip()));
         Notification::make(Catalog::current()->message('auth.email_change.reverted', ['email' => $email]))->status(Status::Success)->persistent()->send();
 
         return redirect($this->panel->loginUrl());

@@ -44,7 +44,7 @@ Being logged in to your application isn't enough to open the panel. :rust[You de
 
 Halogen checks the rule at login and again on every protected request. If you take a colleague off the team, they lose the panel on their next click, even with the page open.
 
-Someone your rule refuses gets the same message at login as someone with a wrong password. The form never tells a stranger which accounts exist. :rust[Your log has [the real reason](../reference/events.md#reading-why-a-login-failed).]:go[Your log has [the real reason](../reference/events.md#reading-why-a-login-failed).]:php[Halogen dispatches an `AuthorizationDenied` event, so your application may log the real reason.]
+Someone your rule refuses gets the same message at login as someone with a wrong password. The form never tells a stranger which accounts exist. Your log has [the real reason](../reference/events.md#reading-why-a-login-failed).
 
 ### Explaining a refusal
 

@@ -43,7 +43,7 @@ function run(Post|string $on, string $action, array $input = [], string $query =
 {
     $path = $on instanceof Post ? "/desk/stories/{$on->id}/actions" : '/desk/stories/actions';
 
-    return from('/desk/stories?search=rust')->post("{$path}/{$action}{$query}", $input, ['X-Inertia' => 'true', 'X-Inertia-Version' => version('desk')]);
+    return from('/desk/stories?search=rust')->json('POST', "{$path}/{$action}{$query}", $input, ['Accept' => 'text/html', 'X-Inertia' => 'true', 'X-Inertia-Version' => version('desk')]);
 }
 
 /** @return array<string, mixed> */

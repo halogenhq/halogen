@@ -173,11 +173,13 @@ The upload also has to fit PHP's own limits, `upload_max_filesize` and `post_max
 
 ### Uploads waiting to be saved
 
-Each user may send 60 uploads per minute. By default, there is no limit on how much they may have waiting to be saved. You may set one in bytes, across all forms, using the panel's :rust[`max_pending_upload_bytes`]:go[`MaxPendingUploadBytes`] method:
+Each user may send 60 uploads per minute. By default, there is no limit on how much they may have waiting to be saved. You may set one in bytes, across all forms, using the panel's :rust[`max_pending_upload_bytes`]:go[`MaxPendingUploadBytes`]:php[`maxPendingUploadBytes`] method:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/src/workers.rs#test-and-deploy/workers/files-5]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/workers/admin/panel.go#test-and-deploy/workers/files-5]{meta='title="admin/panel.go"'}
+
+::include[../../php/examples/shop/docs/app/Security/Snippets.php#test-and-deploy/workers/files-5]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
 An upload that goes over it gets a `422` response, and the form shows the error on the file.
 
@@ -388,7 +390,7 @@ A file upload also has the [methods fields share](fields.md).
 | URLs | `visibility` | `Visibility` | `visibility` | Use public or signed URLs. |
 | Types | `accepted_file_types` | `AcceptedFileTypes` | `acceptedFileTypes` | Limit the types of file. |
 | Size | `min_size`, `max_size` | `MinSize`, `MaxSize` | `minSize`, `maxSize` | Limit each file's size in kilobytes. |
-| Waiting uploads | `max_pending_upload_bytes` | `MaxPendingUploadBytes` | | Limit each user's unsaved uploads, on the panel. |
+| Waiting uploads | `max_pending_upload_bytes` | `MaxPendingUploadBytes` | `maxPendingUploadBytes` | Limit each user's unsaved uploads, on the panel. |
 | Images | `image` | `Image` | `image` | Accept images and preview them. |
 | Shape | `image_aspect_ratio`, `image_dimensions` | `ImageAspectRatio`, `ImageDimensions` | `imageAspectRatio`, `imageDimensions` | Check an image's proportions and pixels. |
 | Proportions | `AspectRatio::new`, `AspectRatio::SQUARE` | `form.AspectRatio` | `'16:9'` | Give a width and a height, such as 16 and 9. |

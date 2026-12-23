@@ -219,12 +219,12 @@ it('runs what a sample does to its record', function () {
 });
 
 it('leaves out the orders that a refund has nothing to do for', function () {
-    $refund = fn (OrderStatus $status, string $total) => (new BulkActions\RefundSelected)->handle(Order::query()->firstOrFail()->forceFill(['status' => $status, 'total' => $total]), new NoInput);
+    $refund = fn (OrderStatus $status, string $total) => (new BulkActions\RefundSelected)->handle(Order::query()->oldest('id')->firstOrFail()->forceFill(['status' => $status, 'total' => $total]), new NoInput);
 
     expect(fn () => $refund(OrderStatus::Pending, '10.00'))->toThrow(Skip::class, 'waiting for payment')
         ->and(fn () => $refund(OrderStatus::Shipped, '0.00'))->toThrow(Fail::class, 'nothing to refund');
     $refund(OrderStatus::Shipped, '10.00');
-    expect(Order::query()->firstOrFail()->status)->toBe(OrderStatus::Cancelled);
+    expect(Order::query()->oldest('id')->firstOrFail()->status)->toBe(OrderStatus::Cancelled);
 });
 
 it('places a phone order', function () {
