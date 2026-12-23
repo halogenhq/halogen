@@ -322,7 +322,6 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Done: the wire types.** Every definition of `contract/v1` has a class, an enum or an interface in `Halogen\Schema`, is a type that PHP has, or is in `Definitions::UNTYPED` with its reason. The suite compares each class's properties with its definition, and round-trips samples written from every schema, the corpus and the presence cases.
 - **The paginators have no type of Halogen's.** Laravel's own write the four shapes, which the suite checks, so a page's `records` takes Laravel's paginator contracts.
 - **Done: the vectors** of names, labels, ability names, stored names, averages, stat ranges, expressions, field states, icon search, icon sets and validation messages.
-- **Left:** an ability whose PHP method is in camel case and whose wire name is in snake case takes its conversion with the grants (T78.48), the first to put one on the wire.
 - **Plurals** come from Doctrine's English inflector, which Laravel's `Str::plural()` uses too. A host that calls `Pluralizer::useLanguage()` would otherwise change the slugs that Halogen derives.
 - **Opis against Ajv:** 54,487 verdicts on the cases and on broken copies of them (a value set to null, removed, retyped, or an unknown property added) had no disagreement. That ran once, in a scratch directory. In CI each validator accepts the same cases in its own suite, so a disagreement on a case fails one of them.
 - **Reading JSON** is the tests' alone. The types have no named constructor from JSON until a request needs one.
@@ -462,7 +461,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Shop** runs every sample. `SamplesTest` compares each with its frozen scene, `ListLayoutsTest` serves the whole resources, and `docs/database/samples` holds the migrations of a trigram index, a full-text index and a stored vector, for PostgreSQL alone.
 - **PHP's own rules, which the pages state:** a full-text search on SQLite works like the default mode, and on PostgreSQL its columns may hold no `null` without `searchVector()`; `searchEngine()` takes a function that returns keys, as Scout does; and a column that loads a page of values also loads in a relation manager and a table widget.
 - **Faults that the samples found in the package:** a reorderable board that `only()` narrows passed the boot check; a grid of cards and of filters with one count took it at every width; an icon column refused a collection of enum cases in PHPStan; and a column with a search box of its own alone was named in the list's placeholder.
-- **Left to T78.42,** since PHP lacks them: `sortNulls()`, `sortCollation()`, `withoutSearchFolding()`, a filter's options by user, a calendar widget, headings of a resource's pages, a save without the version check, guests, and the test kit's helpers for saved views.
+- **Left to T78.42,** since PHP lacks them: a calendar widget, headings of a resource's pages, a save without the version check, guests, and the test kit's helpers for saved views.
 
 **T78.36 notes**
 - **Pages:** global search, the command palette, the activity log, multi-factor authentication with passkeys, render hooks, routes, the code that runs at boot and a panel's stylesheet, with the test kit's sections on each. Shop runs every sample, and `web-auth/webauthn-lib` is in its `require-dev` for the passkeys.
@@ -871,7 +870,12 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Inside a check,** a `ValidationException` places an error, at `tags.2` for an item. The user comes from `Auth`, and the locale from the application.
 - **A panel without pages** boots with components that no asset module lists, since it draws none.
 - **Shop's reorder point** is `App\Plugins\ReorderPoints` with the small plugin `ProductReorderPoints`, until T78.47 writes the Stock alerts plugin whole.
-- **Left in this task,** besides what the T78.32 notes list: a change of several lists at once and the list of the abilities that a panel checks.
+- **A closure that reads the user** takes them as its last argument, as `canMoveUsing()`, `searchUsing()`, `optionsUsing()` of a filter and `authorizeUsing()` do. Laravel's container would give the user of the default guard. A guest has none, so the panel answers for them: no result, no option, no move.
+- **The name of a check** is `Policy::method` in snake case, from the policy's class without its namespace. An ability of `Gate::define()` is `Gate::view_panel`. An optional method, such as `export`, has a name where the policy has it.
+- **`authorizeUsing()`** runs in `Http\Answers`, so that the pages, the API, MCP and the jobs all ask it. It grants nothing that no policy and no gate has, and `readOnlyFor()` and a required second factor leave it out. `Gate::before()` would run for the whole application.
+- **`PanelAbilities`** lists the checks with `Authorization\AbilityList`, which walks what the panel declares.
+- **Impersonation** asks `canImpersonate()` of the user, which has no name to grant.
+- **Left in this task,** besides what the T78.32 notes list: a change of several lists at once.
 
 **T78.41 notes**
 - **Done:** `make:halogen-plugin`, `make:halogen-theme` and `make:halogen-icon-set`; `assertPluginConforms`, `assertThemeConforms` and `assertIconSetConforms`; the PHP leg of `full.yml`'s `plugin` job; and the docs of testing and releasing a plugin, a theme and an icon set.

@@ -53,17 +53,13 @@ To let your team sort the table by clicking a heading, use the :rust[`sortable`]
 
 By default, records without a value come last in both directions.
 
-:::rust
-If you're packing orders, you may want those that haven't shipped to come first. Pass `Nulls::First` to `sort_nulls`:
-:::
-
-:::go
-If you're packing orders, you may want those that haven't shipped to come first. Pass `table.NullsFirst` to `SortNulls`:
-:::
+If you're packing orders, you may want those that haven't shipped to come first. Pass :rust[`Nulls::First` to `sort_nulls`]:go[`table.NullsFirst` to `SortNulls`]:php[`Nulls::First` to `sortNulls`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/16]{meta='preview="A Shipped at column sorted with an empty date above November 15, 2026."'}
 
 ::include[../../go/examples/shop/docs/tables/column-basics/admin/orders.go#tables/column-basics/16]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/tables/columns.php#tables/column-basics/16]{meta='title="app/Admin/OrderResource.php"'}
 
 If the table uses [cursor pagination](sorting-and-pagination.md), only make a column sortable if every record has a value for it.
 
@@ -232,7 +228,7 @@ These are the options you may use on a column. Sorting, searching and links depe
 | Heading | `label` | `Label` | `label` | Choose the text above the values. |
 | Help | `header_tooltip` | `HeaderTooltip` | `headerTooltip` | Explain a heading with a help icon. |
 | Long headings | `wrap_header` | `WrapHeader` | `wrapHeader` | Let a heading take several lines. |
-| Sorting | `sortable`, `sort_nulls` | `Sortable`, `SortNulls` | `sortable` | Allow sorting and place missing values first or last. |
+| Sorting | `sortable`, `sort_nulls` | `Sortable`, `SortNulls` | `sortable`, `sortNulls` | Allow sorting and place missing values first or last. |
 | Search | `searchable` | `Searchable` | `searchable` | Look for matches in this column. |
 | User choice | `toggleable`, `toggleable_hidden_by_default` | `Toggleable`, `ToggleableHiddenByDefault` | `toggleable`, `toggleableHiddenByDefault` | Let each user show or hide the column. |
 | Access | `visible_for`, `hidden` | `VisibleFor`, `Hidden` | `visibleFor`, `hidden` | Check an ability or omit the column for everyone. |

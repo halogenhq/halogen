@@ -161,17 +161,7 @@ Some values shouldn't come from the browser, such as the time an order was place
 
 To stop every change to some records, such as delivered orders, use the resource's :rust[`form_locked`]:go[`FormLockedFunc`]:php[`formLocked`] method. It returns the reason, or :rust[`None`]:go[an empty string]:php[`null`] to leave the form open. :rust[The page on [editing records](../resources/editing-records.md) shows an example.]:go[The page on [editing records](../resources/editing-records.md) shows an example.]:php[The page on [conditional fields](../forms/conditional-fields.md#locking-the-whole-form) shows an example.] A save on a locked record gets a `409`. Deleting it and running its actions are still up to the policy.
 
-:::rust
-To let some users read a table without its actions, use the table's `read_only_for` method. The rows then have no checkboxes or buttons, and running one of the actions gets a `403`. An action that the View or Edit page also offers still runs. The [table layout page](../tables/layout.md) shows an example.
-:::
-
-:::go
-To let some users read a table without its actions, use the table's `ReadOnlyFor` method. The rows then have no checkboxes or buttons, and running one of the actions gets a `403`. An action that the View or Edit page also offers still runs. The [table layout page](../tables/layout.md) shows an example.
-:::
-
-:::php
-To let some users read a table without its actions, refuse the ability of each action in the policy.
-:::
+To let some users read a table without its actions, use the table's :rust[`read_only_for`]:go[`ReadOnlyFor`]:php[`readOnlyFor`] method. The rows then have no checkboxes or buttons, and running one of the actions gets a `403`. An action that the View or Edit page also offers still runs. The [table layout page](../tables/layout.md) shows an example.
 
 ## Validating by user [#add-user-dependent-validation]
 
@@ -191,13 +181,21 @@ You may let an admin choose what each role may do, instead of writing it in the 
 
 ### Naming a check
 
-The checks of a policy already have names. A check of your own needs one too, such as who may see a cost. Name it with :rust[the `ability!` macro]:go[`ability.New`. If it needs the record, use `ability.NewRecord`, and pass it where a record is known, such as the `VisibleFor` method of a [record page](../resources/record-pages.md)]:
+The checks of a policy already have names. :rust[A check of your own needs one too, such as who may see a cost. Name it with the `ability!` macro:]:go[A check of your own needs one too, such as who may see a cost. Name it with `ability.New`. If it needs the record, use `ability.NewRecord`, and pass it where a record is known, such as the `VisibleFor` method of a [record page](../resources/record-pages.md):]:php[A check of your own has one too, as it is a method of the policy. In this example, the cost shows to those whom `ProductPolicy::view_cost` allows:]
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/named-ability]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/authorization/admin/products.go#users-and-access/authorization/named-ability]{meta='title="admin/products.go"'}
 
+::include[../../php/examples/shop/docs/app/Authorization/Named/ProductResource.php#users-and-access/authorization/named-ability]{meta='title="app/Admin/ProductResource.php"'}
+
 A name has two parts, `Owner::method`. The owner starts with a letter and has only letters, digits and underscores. The method is in snake case. If a name breaks these rules, the panel fails to boot.
+
+:::php
+The owner is the policy's class without its namespace, and `viewCost` becomes `view_cost`. An ability that you define with `Gate::define` has `Gate` as its owner, so `view-panel` is `Gate::view_panel`.
+
+Some checks only have a name if the policy has the method. For example, the panel asks `viewAny` who may export, unless the policy has an `export` method. Add the method to let a role decide it.
+:::
 
 :::rust
 The macro takes the last two parts of the path. A function or a closure that you pass without it has no name, so a role can't grant it. The `policy` of a page gets its name from its path too, so write both parts, as in `StorePolicy::create`. On a custom page, its handlers and a dashboard, set the `OWNER` constant. An action already has one, such as `MarkAsShipped::authorize`.
@@ -211,37 +209,45 @@ Two different checks can't share a name. The panel fails to boot and tells you w
 
 ### Listing the names
 
-To build the page where an admin edits a role, you need every name. The panel's :rust[`abilities`]:go[`Abilities`] method lists them, and :rust[`allows`]:go[`Allows`] says what a user may do. This example writes one line for each:
+To build the page where an admin edits a role, you need every name. The :rust[panel's `abilities`]:go[panel's `Abilities`]:php[`PanelAbilities` class's `all`] method lists them, and :rust[`allows`]:go[`Allows`]:php[`allows`] says what a user may do. This example writes one line for each:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/3]{meta='title="src/admin/access.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/authorization/admin/access.go#users-and-access/authorization/3]{meta='title="admin/access.go"'}
 
-A check that needs a record has no answer here, so :rust[`allows`]:go[`Allows`] returns :rust[`None`]:go[`nil`]. It does the same for a check that this panel doesn't know.
+::include[../../php/examples/shop/docs/app/Authorization/AccessReport.php#users-and-access/authorization/3]{meta='title="app/Admin/AccessReport.php"'}
 
-Each item also says where it belongs: the panel, a resource or a page. Use :rust[`subject()`]:go[`Subject` and `Slug`] to find what it protects, and :rust[`label()`]:go[`Label`] to show its translated label. :rust[The `ability()` method returns the check itself, with its `name()`, `owner()` and `method()`. Its `takes_record()` says]:go[`Name` is the name to save, and `TakesRecord` says] whether the check needs a record.
+A check that needs a record has no answer here, so :rust[`allows`]:go[`Allows`]:php[`allows`] returns :rust[`None`]:go[`nil`]:php[`null`]. It does the same for a check that this panel doesn't know.
+
+Each item also says where it belongs: the panel, a resource or a page. Use :rust[`subject()`]:go[`Subject` and `Slug`]:php[`subject` and `slug`] to find what it protects, and :rust[`label()`]:go[`Label`]:php[`label`] to show its translated label. :rust[The `ability()` method returns the check itself, with its `name()`, `owner()` and `method()`. Its `takes_record()` says]:go[`Name` is the name to save, and `TakesRecord` says]:php[Its `ability` is the check itself, with its `name`, `owner` and `method`. Its `takesRecord` says] whether the check needs a record.
 
 Save the name, not the label. A label changes with the user's language.
 
 ### Answering before the policies
 
-To answer from the roles that you saved, use the panel's :rust[`authorize_with`]:go[`AuthorizeFunc`] method. Your function runs before the policy. In this example, a user with an unverified email address may not change the products:
+To answer from the roles that you saved, use the panel's :rust[`authorize_with`]:go[`AuthorizeFunc`]:php[`authorizeUsing`] method. Your function runs before the policy. In this example, a user with an unverified email address may not change the products:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/4]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/authorization/admin/panel.go#users-and-access/authorization/4]{meta='title="admin/panel.go"'}
 
-Return :rust[`Some(true)`]:go[a pointer to `true`] to allow, :rust[`Some(false)`]:go[a pointer to `false`] to refuse, and :rust[`None`]:go[`nil`] to leave the answer to the policy. You may add several functions. They run in order, and the first one that answers wins.
+::include[../../php/examples/shop/docs/app/Authorization/Verified/AdminPanelProvider.php#users-and-access/authorization/4]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+Return :rust[`Some(true)`]:go[a pointer to `true`]:php[`true`] to allow, :rust[`Some(false)`]:go[a pointer to `false`]:php[`false`] to refuse, and :rust[`None`]:go[`nil`]:php[`null`] to leave the answer to the policy. You may add several functions. They run in order, and the first one that answers wins.
 
 :::rust
 To look for one check, you may also compare it with `PolicyAbility::new("ProductPolicy", "create")`. Use `PolicyAbility::of_record` for a check that takes a record, such as `update`.
+:::
+
+:::php
+Laravel's `Gate::before` still works. It runs for your whole application, while this function only runs for the checks of one panel.
 :::
 
 :::warning
 Your function doesn't receive the record. If you allow an operation here, the policy can't refuse it for one record. Leave the answer to the policy when the record matters.
 :::
 
-These functions don't change which records a user reaches. They also don't run for guests, for a table's :rust[`read_only_for`]:go[`ReadOnlyFor`], or for [required second factors](multi-factor-authentication.md). In a panel with tenants, they may run before a tenant is chosen, so check :rust[`tenancy::id()`]:go[`tenancy.ID`] first.
+These functions don't change which records a user reaches. They also don't run for guests, for a table's :rust[`read_only_for`]:go[`ReadOnlyFor`]:php[`readOnlyFor`], or for [required second factors](multi-factor-authentication.md). In a panel with tenants, they may run before a tenant is chosen, so check :rust[`tenancy::id()`]:go[`tenancy.ID`]:php[the `CurrentTenant` class's `get`] first.
 
 If you write this as a plugin, you may add a button that edits a user's role to the application's users resource, using :rust[`resources_with`]:go[`ResourcesFunc`]. It runs for every resource, so find the right one by :rust[its `slug()`, or by comparing its `model()` with `TypeId::of::<User>()`]:go[the slug in its `Labels()`]. The [plugins page](../plugins/build-a-plugin.md) shows how.
 
@@ -283,9 +289,9 @@ These belong to the panel:
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
-| Answer first | `authorize_with` | `AuthorizeFunc` |  | Answer before the policies, such as from roles. |
-| Names | `ability!` | `ability.New`, `ability.NewRecord`, `AccessAbility` |  | Name a check of your own. |
-| List | `abilities`, `allows` | `Abilities`, `Allows` |  | List the checks, and ask one for a user. |
+| Answer first | `authorize_with` | `AuthorizeFunc` | `authorizeUsing` | Answer before the policies, such as from roles. |
+| Names | `ability!` | `ability.New`, `ability.NewRecord`, `AccessAbility` | The policy's method | Name a check of your own. |
+| List | `abilities`, `allows` | `Abilities`, `Allows` | `PanelAbilities` | List the checks, and ask one for a user. |
 | Guests | `guest_access` | `GuestAccess` |  | Let resources open to people without an account. |
 
 These belong to a resource:

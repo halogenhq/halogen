@@ -57,7 +57,7 @@ it('lets an admin alone reopen a delivered order', function (Role $role, bool $i
     ServesPanel::signIn($role);
     $order = Order::query()->where('status', OrderStatus::Delivered)->firstOrFail();
 
-    $answer = $samples['tables/board/can-move']->board?->answer($order, OrderStatus::Pending->value);
+    $answer = $samples['tables/board/can-move']->board?->answer($order, OrderStatus::Pending, member($role));
 
     expect($answer?->allowed())->toBe($isMoved)
         ->and($answer?->message())->toBe($isMoved ? null : 'Only an admin reopens a delivered order.');

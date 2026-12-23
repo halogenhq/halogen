@@ -17,6 +17,7 @@ use Halogen\Form\RelatedRecord;
 use Halogen\Form\Repeater;
 use Halogen\FormPage;
 use Halogen\HookComponent;
+use Halogen\Http\MemberRecord;
 use Halogen\Http\PageResource;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceActions;
@@ -124,6 +125,7 @@ final class AbilityList
             ...($resource->resolveExporter() === null ? [] : ['export']),
             ...($resource->resolveImporter() === null ? [] : ['import']),
             ...($this->panel->activityLog !== null && $resource->hasActivityLog() ? ['viewActivity'] : []),
+            ...($this->panel->programs->keepAccess() && MemberRecord::isOf($resource, $this->panel) ? [MemberRecord::ABILITY] : []),
             ...($this->panel->discussions !== null && $resource->hasDiscussions() ? ['discuss', 'moderateDiscussion'] : []),
         ] as $ability) {
             $this->addOptional($ability, $model);

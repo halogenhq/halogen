@@ -13,6 +13,7 @@ use App\Enums\Role;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use Docs\Authorization;
 use Docs\Labels\NewOrderLinks;
 use Docs\Labels\Queue;
 use Docs\Nested;
@@ -35,6 +36,7 @@ use Tests\ProductPageResource;
 use Tests\ServesPanel;
 use Tests\TestCase;
 
+use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
 
 // The samples of nested resources, record pages, links and the pages that a resource leaves out.
@@ -73,6 +75,23 @@ it('keeps the items of an order under it', function () {
     get("/admin/orders/{$other->number}/order-items/{$order->items()->firstOrFail()->id}/edit")->assertNotFound();
     expect((new ItemLinks)->to($order))->toEndWith("/admin/orders/{$order->number}/order-items")
         ->and(data_get($this->panel()->resource(Nested\OrderResource::class)->edit($order)->prop('subNavigation'), '*.label'))->toBe(['View', 'Edit', 'Items']);
+});
+
+it('reports what a colleague may do, and refuses one whose address is not verified', function () {
+    /** @var TestCase $this */
+    ServesPanel::serve(Authorization\Verified\AdminPanelProvider::class);
+    ServesPanel::signIn(Role::Admin);
+    get('/admin/products')->assertOk();
+    $report = app(Authorization\AccessReport::class);
+    $staff = member(Role::Staff);
+
+    expect($report->of($staff))->toContain('products: ProductPolicy::view_any allowed', 'products: ProductPolicy::view_cost denied', 'products: ProductPolicy::update depends on the record');
+    $admin = member(Role::Admin);
+    $product = Product::query()->firstOrFail();
+    get("/admin/products/{$product->slug}/edit")->assertOk();
+    $admin->forceFill(['email_verified_at' => null])->save();
+    actingAs($admin->refresh())->get("/admin/products/{$product->slug}/edit")->assertForbidden();
+    get('/admin/products/create')->assertForbidden();
 });
 
 it('counts the items of the order that is open', function () {

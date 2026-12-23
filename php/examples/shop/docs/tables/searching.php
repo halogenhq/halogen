@@ -106,4 +106,9 @@ return [
         TextColumn::make($customer->phone)->searchableIndividually(),
         // #endregion tables/search/6
     ]),
+    'tables/search/5' => Table::make([
+        // #region tables/search/5
+        TextColumn::make($product->sku)->searchable()->withoutSearchFolding(),
+        // #endregion tables/search/5
+    ]),
 ];

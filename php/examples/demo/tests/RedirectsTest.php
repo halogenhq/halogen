@@ -57,6 +57,19 @@ it('keeps an old link as Check a link reads it', function () {
         ->and($page->inertiaProps('record.answer'))->toBe('/posts/Old dẫn đến /posts/new, với mã 302.');
 });
 
+it('tells two old links apart that differ by case alone', function () {
+    actingAs(persona(Role::Editor));
+    Redirect::query()->delete();
+    foreach (['/posts/banh-mi', '/posts/Banh-mi', '/posts/bánh-mì'] as $path) {
+        Redirect::query()->create(['from_path' => $path, 'to_path' => '/posts/new']);
+    }
+    $paths = fn (string $query): mixed => data_get(get("/admin/forge/website/redirects?{$query}")->inertiaProps('records'), 'data.*.from_path');
+
+    expect($paths('search=Banh'))->toBe(['/posts/Banh-mi'])
+        ->and($paths('search='.rawurlencode('bánh')))->toBe(['/posts/bánh-mì'])
+        ->and($paths('sort=from_path'))->toBe(['/posts/Banh-mi', '/posts/banh-mi', '/posts/bánh-mì']);
+});
+
 it('leaves the links to those who keep them', function (Role $role, int $list, int $store) {
     actingAs(persona($role));
 

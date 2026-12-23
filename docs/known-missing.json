@@ -35,11 +35,7 @@
     { "language": "php", "page": "resources/listing-records", "section": "extend-several-lists", "task": "T78.42" },
     { "language": "php", "page": "tables/calendar", "section": "putting-a-calendar-on-a-dashboard", "task": "T78.42" },
     { "language": "php", "page": "tables/calendar", "section": "calendar-widget", "task": "T78.42" },
-    { "language": "php", "page": "tables/filters", "section": "options_with", "task": "T78.42" },
-    { "language": "php", "page": "tables/sorting-and-pagination", "section": "placing-empty-values", "task": "T78.42" },
-    { "language": "php", "page": "tables/sorting-and-pagination", "section": "sorting-codes", "task": "T78.42" },
     { "language": "php", "page": "tables/tabs-and-saved-views", "section": "testing-a-view", "task": "T78.42" },
-    { "language": "php", "page": "tables/text-column", "section": "sorting-codes", "task": "T78.42" },
     { "language": "php", "page": "testing/plugins-and-apis", "section": "assistant", "task": "T78.52" },
     { "language": "php", "page": "testing/plugins-and-apis", "section": "replacing-a-service", "task": "T78.47" },
     { "language": "php", "page": "tutorial/actions-and-dashboard", "task": "T78.44" },
@@ -47,7 +43,6 @@
     { "language": "php", "page": "tutorial/customers-and-orders", "task": "T78.44" },
     { "language": "php", "page": "tutorial/testing-and-shipping", "task": "T78.44" },
     { "language": "php", "page": "users/authorization", "section": "guest-access", "task": "T78.42" },
-    { "language": "php", "page": "users/authorization", "section": "list-the-abilities-that-the-panel-checks", "task": "T78.42" },
     { "language": "php", "page": "users/policies", "section": "letting-guests-read", "task": "T78.42" }
   ]
 }

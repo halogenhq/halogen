@@ -80,6 +80,7 @@ $classes = [
     Authorization\CustomerResource::class,
     Authorization\OrderResource::class,
     Authorization\ProductResource::class,
+    Docs\Databases\OrderResource::class,
     Hooks\CategoryResource::class,
     Hooks\CustomerResource::class,
     Hooks\Extra\OrderResource::class,
