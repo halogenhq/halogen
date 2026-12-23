@@ -1,0 +1,139 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Http;
+
+use Halogen\Events\RecordCreated;
+use Halogen\Events\RecordDeleted;
+use Halogen\Events\RecordUpdated;
+use Halogen\PanelDefinition;
+use Halogen\Resource;
+use Halogen\Schema\Conflict;
+use Halogen\Schema\Map;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+
+/**
+ * Writes a record in a transaction, on the row as it is by then: another request may have moved it out of the user's
+ * reach, or changed what the policy decides by.
+ *
+ * @internal
+ */
+final readonly class RecordWriter
+{
+    public function __construct(
+        private PanelDefinition $panel,
+        private ResourceAccess $access,
+        private RecordForm $form,
+        private RecordValues $values,
+    ) {}
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<string, mixed>  $attributes
+     */
+    public function create(Resource $resource, array $attributes): Model
+    {
+        $record = new ($resource->model());
+        $record->getConnection()->transaction(function () use ($resource, $record, $attributes): void {
+            $record->forceFill($resource->mutateBeforeCreate($attributes));
+            $resource->beforeCreate($record);
+            $record->saveOrFail();
+            $resource->afterCreate($record);
+        });
+        event(new RecordCreated($this->panel->id, $resource::class, $record, Auth::id(), $this->told($record, $record->getAttributes())));
+
+        return $record;
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     *
+     * @throws StaleRecord
+     */
+    public function update(Resource $resource, Model $found, Request $request): Model
+    {
+        /** @var array{Model, array<string, mixed>} $saved */
+        $saved = $found->getConnection()->transaction(function () use ($resource, $found, $request): array {
+            $record = $this->lock($resource, $found);
+            $this->access->authorize($resource, 'update', $record);
+            $attributes = $this->form->validate($request, $resource, $record);
+            $this->refuseStale($resource, $record, $request);
+            $record->forceFill($resource->mutateBeforeSave($record, $attributes));
+            $resource->beforeSave($record);
+            $record->saveOrFail();
+            $changes = $record->getChanges();
+            $resource->afterSave($record);
+
+            return [$record, $changes];
+        });
+        [$record, $changes] = $saved;
+        if ($changes !== []) {
+            event(new RecordUpdated($this->panel->id, $resource::class, $record, Auth::id(), $this->told($record, $changes)));
+        }
+
+        return $record;
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function delete(Resource $resource, Model $found): void
+    {
+        try {
+            $record = $found->getConnection()->transaction(function () use ($resource, $found): Model {
+                $record = $this->lock($resource, $found);
+                $this->access->authorize($resource, 'delete', $record);
+                $resource->beforeDelete($record);
+                if ($record->delete() !== true) {
+                    throw new ConflictHttpException(Catalog::current()->message('resources.failed'));
+                }
+                $resource->afterDelete($record);
+
+                return $record;
+            });
+        } catch (QueryException $refused) {
+            // SQLSTATE's class of a constraint, which on a delete is another record's foreign key.
+            throw str_starts_with((string) $refused->getCode(), '23')
+                ? new ConflictHttpException(Catalog::current()->message('resources.in_use'), $refused)
+                : $refused;
+        }
+        event(new RecordDeleted($this->panel->id, $resource::class, $record, Auth::id()));
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    private function lock(Resource $resource, Model $found): Model
+    {
+        return $resource->scopedQuery()->whereKey($found->getKey())->lockForUpdate()->firstOrFail();
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private function refuseStale(Resource $resource, Model $record, Request $request): void
+    {
+        $sent = $request->input('version');
+        $current = RecordVersion::of($resource, $record);
+        if ($sent === null || is_scalar($sent) && hash_equals($current, (string) $sent)) {
+            return;
+        }
+        $names = array_map(fn ($field): string => $field->name(), $this->form->fields($resource, $record));
+
+        throw new StaleRecord(new Conflict(new Map($this->values->attributes($record, $names)), $current));
+    }
+
+    /**
+     * What a listener may log.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
+    private function told(Model $record, array $attributes): array
+    {
+        return array_diff_key($attributes, array_flip($record->getHidden()));
+    }
+}

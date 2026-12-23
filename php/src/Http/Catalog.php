@@ -44,9 +44,19 @@ final class Catalog
         return "export default {$this->json};\n";
     }
 
-    public function message(string $key): string
+    /** @param array<string, string|int> $replace */
+    public function message(string $key, array $replace = []): string
     {
-        return $this->messages[$key] ?? $key;
+        $names = array_map(fn (string $name): string => ":{$name}", array_keys($replace));
+
+        return strtr($this->messages[$key] ?? $key, array_combine($names, array_map(strval(...), $replace)));
+    }
+
+    public function choice(string $key, int $count): string
+    {
+        $form = $count === 1 && isset($this->messages["{$key}.one"]) ? 'one' : 'other';
+
+        return $this->message("{$key}.{$form}", ['count' => $count]);
     }
 
     /** @return array<string, string> */

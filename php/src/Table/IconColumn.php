@@ -6,6 +6,9 @@ namespace Halogen\Table;
 
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\ValueKind;
+use Halogen\Schema\Absent;
+use Halogen\Schema\CardRole;
+use Halogen\Schema\IconColumn as Schema;
 use Illuminate\Database\Eloquent\Model;
 
 final class IconColumn extends Column
@@ -19,5 +22,10 @@ final class IconColumn extends Column
     public function accepts(): array
     {
         return [ValueKind::Boolean];
+    }
+
+    public function toSchema(CardRole|Absent $card): Schema
+    {
+        return new Schema($this->base($card), boolean: true);
     }
 }

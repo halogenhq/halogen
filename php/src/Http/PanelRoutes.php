@@ -6,17 +6,26 @@ namespace Halogen\Http;
 
 use Halogen\Http\Controllers\BundleController;
 use Halogen\Http\Controllers\CatalogController;
+use Halogen\Http\Controllers\DashboardController;
 use Halogen\Http\Controllers\LoginController;
+use Halogen\Http\Controllers\LogoutController;
+use Halogen\Http\Controllers\ResourceController;
+use Halogen\Http\Middleware\AdmitMember;
+use Halogen\Http\Middleware\AuthenticateSession;
 use Halogen\Http\Middleware\EncryptCookies;
 use Halogen\Http\Middleware\HandlePanelRequests;
+use Halogen\Http\Middleware\KeepPageOfEndedSession;
+use Halogen\Http\Middleware\PreventRequestForgery;
+use Halogen\Http\Middleware\RedirectMember;
 use Halogen\Http\Middleware\SendContentSecurityPolicy;
 use Halogen\Http\Middleware\ServePanel;
+use Halogen\Http\Middleware\StartSession;
 use Halogen\PanelDefinition;
+use Halogen\PanelResources;
+use Illuminate\Contracts\Container\Container;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
-use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Routing\Router;
-use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 /** @internal */
@@ -30,12 +39,15 @@ final readonly class PanelRoutes
         AddQueuedCookiesToResponse::class,
         StartSession::class,
         ShareErrorsFromSession::class,
+        AuthenticateSession::class,
+        KeepPageOfEndedSession::class,
+        // Outside the checks after it, whose refusals it answers.
+        HandlePanelRequests::class,
         PreventRequestForgery::class,
         SubstituteBindings::class,
-        HandlePanelRequests::class,
     ];
 
-    public function __construct(private Router $router) {}
+    public function __construct(private Router $router, private Container $container) {}
 
     public function group(PanelDefinition $panel): void
     {
@@ -51,8 +63,39 @@ final readonly class PanelRoutes
         $this->router->get("{$panel->path}/lang/{locale}.js", CatalogController::class)->name("halogen.{$panel->id}.lang");
 
         $this->router->prefix($panel->path)->name("halogen.{$panel->id}.")->middleware("halogen.{$panel->id}")
-            ->group(function (Router $router): void {
-                $router->get('login', [LoginController::class, 'show'])->name('login');
+            ->group(function (Router $router) use ($panel): void {
+                $router->withoutMiddleware(KeepPageOfEndedSession::class)->group(function (Router $router): void {
+                    $router->middleware(RedirectMember::class)->group(function (Router $router): void {
+                        $router->get('login', [LoginController::class, 'show'])->name('login');
+                        $router->post('login', [LoginController::class, 'store'])->name('login.store');
+                    });
+                    $router->post('logout', LogoutController::class)->name('logout');
+                });
+                $router->middleware(AdmitMember::class.":halogen.{$panel->id}.login")->group(function (Router $router) use ($panel): void {
+                    $router->get('/', DashboardController::class)->name('dashboard');
+                    foreach (PanelResources::build($panel, $this->container) as $class => $resource) {
+                        $this->resource($router, $class, $resource->slug());
+                    }
+                    // A page that the panel lacks is a 404 in its own shell.
+                    $router->fallback(fn () => abort(404))->name('missing');
+                });
             });
+    }
+
+    /** @param class-string $class */
+    private function resource(Router $router, string $class, string $slug): void
+    {
+        $routes = [
+            'index' => $router->get($slug, [ResourceController::class, 'index']),
+            'create' => $router->get("{$slug}/create", [ResourceController::class, 'create']),
+            'store' => $router->post($slug, [ResourceController::class, 'store']),
+            'show' => $router->get("{$slug}/{record}", [ResourceController::class, 'show']),
+            'edit' => $router->get("{$slug}/{record}/edit", [ResourceController::class, 'edit']),
+            'update' => $router->patch("{$slug}/{record}", [ResourceController::class, 'update']),
+            'destroy' => $router->post("{$slug}/{record}/actions/delete", [ResourceController::class, 'destroy']),
+        ];
+        foreach ($routes as $verb => $route) {
+            $route->name("{$slug}.{$verb}")->defaults('resource', $class);
+        }
     }
 }

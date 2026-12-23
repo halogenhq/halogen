@@ -1,0 +1,100 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Halogen contract v1, uploads",
+    "description": "A file field's uploads: the request, its token and the field's value.",
+    "$defs": {
+        "FileFieldValue": {
+            "description": "A file field's value as the form submits it: a stored file's path or an upload's token, a list of them for a field of several files, or `null` for none.",
+            "anyOf": [
+                {
+                    "type": "string"
+                },
+                {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                {
+                    "type": "null"
+                }
+            ]
+        },
+        "UploadRequest": {
+            "description": "The query string of `POST {panel}/uploads`, whose multipart form holds the `file` alone: what the upload is for and the field that takes the file, which the server authorizes before it reads the body. A field in a repeater item or a builder block is named by its path, such as `speakers.headshot`.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "#/$defs/UploadTarget"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "field": {
+                            "type": "string",
+                            "description": "The field's path."
+                        }
+                    },
+                    "required": [
+                        "field"
+                    ]
+                }
+            ],
+            "unevaluatedProperties": false
+        },
+        "UploadTarget": {
+            "description": "What an upload is for, which its token binds to: a resource's form, with `record` on a record's edit page, or the modal of one of its actions, with `record` for an action that runs on one; or a page's form by its path under the panel, with `action` for the modal of one of a schema page's header actions. A footer action's modal names it after the action that it opens from, as `publish.schedule-post`. Its parts stay open, so that `UploadRequest` closes them with its `field`.",
+            "oneOf": [
+                {
+                    "type": "object",
+                    "properties": {
+                        "resource": {
+                            "type": "string",
+                            "description": "The resource's slug."
+                        },
+                        "record": {
+                            "type": "string",
+                            "description": "The route key of the record that the form edits or the action runs on."
+                        },
+                        "action": {
+                            "type": "string",
+                            "description": "The action's name, such as `upload-slides`."
+                        }
+                    },
+                    "required": [
+                        "resource"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "page": {
+                            "type": "string",
+                            "description": "The page's path under the panel, as `Page.slug` gives it: a schema page's slug, a record page's path on its record, as `posts/12/seo-preview`, or empty for the panel's home dashboard."
+                        },
+                        "action": {
+                            "type": "string",
+                            "description": "The name of the page's header action."
+                        }
+                    },
+                    "required": [
+                        "page"
+                    ]
+                }
+            ]
+        },
+        "UploadToken": {
+            "description": "What an upload answers: the token that the form submits in the file's place, opaque to the browser. It binds to what the upload is for, to the field's path and to the session.",
+            "type": "object",
+            "properties": {
+                "token": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "token"
+            ],
+            "additionalProperties": false
+        }
+    }
+}

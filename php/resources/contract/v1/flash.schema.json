@@ -1,0 +1,64 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Halogen contract v1, flash",
+    "description": "What a request flashes to the page it leads to: toasts, a save's conflict, a URL to open, a select's option and recovery codes.",
+    "$defs": {
+        "Conflict": {
+            "description": "A save that another user's save overtook: nothing was written, and the form merges the current\nvalues of the record, or of the page, field by field.",
+            "properties": {
+                "theirs": {
+                    "additionalProperties": true,
+                    "description": "The current values of the fields that the form shows, by column.",
+                    "type": "object"
+                },
+                "version": {
+                    "$ref": "./records.schema.json#/$defs/RecordVersion",
+                    "description": "The current version, which the next save sends back."
+                }
+            },
+            "required": [
+                "theirs",
+                "version"
+            ],
+            "type": "object",
+            "additionalProperties": false
+        },
+        "Flash": {
+            "description": "The flash data a page receives after a redirect, by key.",
+            "properties": {
+                "conflict": {
+                    "$ref": "#/$defs/Conflict",
+                    "description": "The save that another save overtook, which the form merges."
+                },
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the icons that the toasts name."
+                },
+                "openUrl": {
+                    "description": "The URL that an action's run opens in a new tab, while the page stays.",
+                    "type": "string"
+                },
+                "option": {
+                    "$ref": "./schema.schema.json#/$defs/SelectOption",
+                    "description": "The option of the related record that a select's option form created or edited, which the\nselect chooses or relabels."
+                },
+                "recoveryCodes": {
+                    "description": "The recovery codes that setting app authentication up, or replacing the codes, just made,\nwhich the page shows this once.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                },
+                "toasts": {
+                    "description": "The toasts to show, in the order the request sent them, such as a save's \"Created.\" and the\ntoast of the resource's `after_create` hook beside it.",
+                    "items": {
+                        "$ref": "./schema.schema.json#/$defs/Notification"
+                    },
+                    "type": "array"
+                }
+            },
+            "type": "object",
+            "additionalProperties": false
+        }
+    }
+}

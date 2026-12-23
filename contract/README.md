@@ -214,13 +214,12 @@ The freeze leaves v1 open to additions: optional properties, definitions, built-
 
 For one, copy `v1/` to `v2/`, set `v` to 2 and keep the renderer able to read the version before.
 
-A published package carries only its own directory, so `rust/halogen-schema` and `go/schema` embed copies of `contract/v1`. After a change, refresh both, then generate the Go constants and the TypeScript types. Run this from the repository root.
+A published package carries only its own directory, so `rust/halogen-schema`, `go/schema` and `php/resources` embed copies of `contract/v1`. PHP’s test kit checks a host’s pages against its copy. After a change, refresh all three, then generate the Go constants and the TypeScript types. Run this from the repository root.
 
 ```sh
-for copy in rust/halogen-schema/contract/v1 go/schema/contract/v1; do
-    rm -rf "$copy" && cp -R contract/v1 "$copy"
-done
+node scripts/copies.mjs copy contract/v1
 (cd go && go generate ./schema)
+(cd php && composer icons)
 npm run contract:types --workspace @halogenhq/core
 ```
 
@@ -232,7 +231,9 @@ A change to the corpus before the freeze takes new checksums.
 (cd conformance/corpus/v1 && shasum -a 256 *.json > ../v1.sha256)
 ```
 
-One commit holds the source, both copies, `go/schema/icons.go` and `packages/core/src/contract.gen.ts`. CI checks each: `npm run copies:check` compares the copies with `contract/v1`, core generates its types again and compares them with the index, and `go-lint` fails when `go generate ./schema` changes a file under `go/`.
+`composer icons` writes the cases of [Icon](../php/src/Schema/Icon.php) from the contract. The other types under `php/src/Schema` are written by hand, and `vendor/bin/pest tests/Contract` compares each with its definition.
+
+One commit holds the source, the three copies, `go/schema/icons.go`, `php/src/Schema/Icon.php` and `packages/core/src/contract.gen.ts`. CI checks each: `npm run copies:check` compares the copies with `contract/v1`, core generates its types again and compares them with the index, and `go-lint` fails when `go generate ./schema` changes a file under `go/`.
 
 ## Verify the contract
 

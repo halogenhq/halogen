@@ -1,0 +1,135 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Halogen contract v1, errors",
+    "description": "Validation errors, Precognition's statuses and headers, the errors of a JSON request and the problems of the panel's HTTP API.",
+    "$defs": {
+        "ErrorResponse": {
+            "description": "The body of an error to a JSON request, such as a `403`, a `404` or a `429`: its message. A `403` for a missing or stale CSRF token carries the header `X-CSRF-Error: token-mismatch`; an Inertia visit gets a `303` back to its page instead, with the toast `errors.expired` in its flash. A `401` tells that nobody is logged in, as once the session has ended: every request for JSON gets it, and so does an Inertia visit that writes or that the page sends by itself, such as a poll, so that the renderer can keep the page. A visit that the user starts leads to the login page instead.",
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "message"
+            ],
+            "additionalProperties": false
+        },
+        "UndoHeaders": {
+            "description": "The header of an undo that failed, by its lowercase name. Without it, the undo can't run again.",
+            "type": "object",
+            "properties": {
+                "halogen-undo": {
+                    "description": "The failure left nothing written, and the same URL runs the undo again until its offer ends.",
+                    "const": "kept"
+                }
+            },
+            "additionalProperties": false
+        },
+        "PrecognitionHeaders": {
+            "description": "The headers of Precognition (D29) on a save's `store` and `update` routes, by their lowercase names. The request sends `Precognition: true`, and `Precognition-Validate-Only` to validate only the fields it names, joined by commas. Every answer carries `Precognition: true`: a `204` with `Precognition-Success: true` when the fields are valid, and otherwise what the save would answer, such as a `403`, or a `422` with a `ValidationErrorResponse`. A `204` to a request that validates exactly a wizard step's fields carries `Halogen-Form-State` when the step's `after_validation` ran.",
+            "type": "object",
+            "properties": {
+                "precognition": {
+                    "const": "true"
+                },
+                "precognition-validate-only": {
+                    "description": "The paths of the fields, such as `title` or an item's `speakers.1.name`. Each covers itself and what is under it, so `speakers` covers `speakers.1.name`, and the answer holds the errors of what they cover.",
+                    "type": "string"
+                },
+                "precognition-success": {
+                    "const": "true"
+                },
+                "halogen-form-state": {
+                    "description": "What the step's `after_validation` changed of the form's state, a `FormStatePatch` (`./schema.schema.json#/$defs/FormStatePatch`) as JSON percent-encoded with every byte but an ASCII letter or digit escaped, since a `204` has no body.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "precognition"
+            ],
+            "additionalProperties": false
+        },
+        "Problem": {
+            "description": "The body of an error of the panel's HTTP API, RFC 9457's problem details as `application/problem+json`. It has no `type`, which means `about:blank`, so its `title` is the reason phrase of its `status`. A client error carries its message as `detail`; a `422` carries one entry of `errors` per failed input; and a `412` carries the record as it is now in `record`, with its `ETag` as a header. A `401` and a `403` for a missing scope carry `WWW-Authenticate`, and a `429` `Retry-After`.",
+            "type": "object",
+            "properties": {
+                "title": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "integer",
+                    "minimum": 400,
+                    "maximum": 599
+                },
+                "detail": {
+                    "type": "string"
+                },
+                "errors": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/ProblemError"
+                    },
+                    "minItems": 1
+                },
+                "record": {
+                    "$ref": "./records.schema.json#/$defs/ResourceRecord"
+                }
+            },
+            "required": [
+                "title",
+                "status"
+            ],
+            "additionalProperties": false
+        },
+        "ProblemError": {
+            "description": "An input of a request to the panel's HTTP API that failed, with its first message as `detail` and its JSON Pointer (RFC 6901) into the request's body as `pointer`, such as `/title`, `/speakers/0/name` or an action's `/input/note`. An entry without a pointer is a failure that no input fits.",
+            "type": "object",
+            "properties": {
+                "detail": {
+                    "type": "string"
+                },
+                "pointer": {
+                    "type": "string",
+                    "pattern": "^(/([^~/]|~[01])*)+$"
+                }
+            },
+            "required": [
+                "detail"
+            ],
+            "additionalProperties": false
+        },
+        "ValidationErrorResponse": {
+            "description": "The body of a `422` to a JSON or Precognition request: the first message, and every message of each field by its path.",
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string"
+                },
+                "errors": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "minItems": 1
+                    }
+                }
+            },
+            "required": [
+                "message",
+                "errors"
+            ],
+            "additionalProperties": false
+        },
+        "ValidationErrors": {
+            "description": "The `errors` prop of a page after a save that failed validation: the first message of each field, by its path, such as `title` or a repeater item's `speakers.0.name`.",
+            "type": "object",
+            "additionalProperties": {
+                "type": "string"
+            }
+        }
+    }
+}

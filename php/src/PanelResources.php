@@ -1,0 +1,82 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen;
+
+use Illuminate\Container\Attributes\Scoped;
+use Illuminate\Contracts\Container\Container;
+use Illuminate\Database\Eloquent\Model;
+use LogicException;
+
+/**
+ * The resources of the panel that serves the request.
+ *
+ * @internal
+ */
+#[Scoped]
+final class PanelResources
+{
+    // The panel's own pages.
+    private const array RESERVED = ['lang', 'login', 'logout'];
+
+    /** @var array<class-string, \Halogen\Resource<Model>> */
+    private readonly array $resources;
+
+    public function __construct(private readonly PanelDefinition $panel, Container $container, Declarations $declarations)
+    {
+        $this->resources = self::build($panel, $container);
+        if (config()->boolean('app.debug')) {
+            $declarations->check($this->resources);
+        }
+    }
+
+    /** @return array<class-string, \Halogen\Resource<Model>> */
+    public static function build(PanelDefinition $panel, Container $container): array
+    {
+        $resources = [];
+        $slugs = array_fill_keys(self::RESERVED, 'the panel');
+        foreach ($panel->resources as $class) {
+            /** @var \Halogen\Resource<Model> $resource */
+            $resource = $container->make($class);
+            $slug = $resource->slug();
+            if (preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $slug) !== 1) {
+                throw new LogicException("The slug [{$slug}] of {$class} isn't in kebab case.");
+            }
+            if (isset($slugs[$slug])) {
+                throw new LogicException("{$class} has the slug [{$slug}], which {$slugs[$slug]} has. Give it a `slug()` of its own.");
+            }
+            $slugs[$slug] = $class;
+            $resources[$class] = $resource;
+        }
+
+        return $resources;
+    }
+
+    /** @return array<class-string, \Halogen\Resource<Model>> */
+    public function all(): array
+    {
+        return $this->resources;
+    }
+
+    /** @return \Halogen\Resource<Model> */
+    public function get(string $class): Resource
+    {
+        return $this->resources[$class] ?? throw new LogicException("The [{$this->panel->id}] panel has no resource {$class}.");
+    }
+
+    /**
+     * @param  class-string<Model>  $model
+     * @return \Halogen\Resource<Model>|null
+     */
+    public function ofModel(string $model): ?Resource
+    {
+        return array_find($this->resources, fn (Resource $resource): bool => $resource->model() === $model);
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    public function url(Resource $resource, string $verb, ?Model $record = null): string
+    {
+        return route("halogen.{$this->panel->id}.{$resource->slug()}.{$verb}", $record === null ? [] : ['record' => $record->getRouteKey()], absolute: false);
+    }
+}

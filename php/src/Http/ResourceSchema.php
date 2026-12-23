@@ -1,0 +1,108 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Http;
+
+use Halogen\Eloquent\RelatedColumn;
+use Halogen\Form\Field;
+use Halogen\Resource;
+use Halogen\Schema\Absent;
+use Halogen\Schema\Action;
+use Halogen\Schema\ActionGroup;
+use Halogen\Schema\CardRole;
+use Halogen\Schema\Color;
+use Halogen\Schema\FiltersLayout;
+use Halogen\Schema\Form;
+use Halogen\Schema\Icon;
+use Halogen\Schema\Map;
+use Halogen\Schema\Resource as Schema;
+use Halogen\Schema\Table;
+use Halogen\Schema\Width;
+use Halogen\Table\Column;
+use Halogen\Table\TextColumn;
+
+/**
+ * The resource as the wire describes it, with the fields and the columns that the user sees.
+ *
+ * @internal
+ */
+final readonly class ResourceSchema
+{
+    // What a card shows under its title.
+    private const int CARD_META = 2;
+
+    /**
+     * @param  Resource<*>  $resource
+     * @param  list<Field>  $fields
+     * @param  list<Column>  $columns
+     */
+    public function of(Resource $resource, array $fields, array $columns): Schema
+    {
+        $model = new ($resource->model());
+
+        return new Schema(
+            form: new Form(
+                columns: new Map($fields === [] ? [] : ['default' => 1, 'md' => 2]),
+                components: array_map(fn (Field $field) => $field->toSchema(), $fields),
+            ),
+            modelLabel: $resource->modelLabel(),
+            navigationLabel: $resource->navigationLabel(),
+            pluralModelLabel: $resource->pluralModelLabel(),
+            recordRouteKeyName: $model->getRouteKeyName(),
+            slug: $resource->slug(),
+            table: $this->table($columns, $resource->resolveRecordTitle()?->name()),
+            recordTitleAttribute: $resource->resolveRecordTitle()?->name() ?? Absent::Property,
+        );
+    }
+
+    public static function action(string $name): Action
+    {
+        $label = Catalog::current()->message("actions.{$name}");
+
+        return match ($name) {
+            'delete' => new Action($label, $name, requiresConfirmation: true, color: Color::Danger, icon: Icon::Trash, modalWidth: Width::Md),
+            'edit' => new Action($label, $name, requiresConfirmation: false, icon: Icon::Pencil),
+            default => new Action($label, $name, requiresConfirmation: false, icon: Icon::Eye),
+        };
+    }
+
+    /** @param list<Column> $columns */
+    private function table(array $columns, ?string $title): Table
+    {
+        $cards = $this->cards($columns, $title);
+
+        return new Table(
+            columns: array_map(fn (Column $column, int $at) => $column->toSchema($cards[$at] ?? Absent::Property), $columns, array_keys($columns)),
+            defaultPaginationPageOption: RecordList::PER_PAGE[0],
+            filters: [],
+            filtersFormColumns: new Map(['default' => 1, 'md' => 2, '2xl' => 3, '4xl' => 4]),
+            filtersLayout: FiltersLayout::Dropdown,
+            headerActions: [],
+            maxSelectableRecords: 1000,
+            paginationPageOptions: RecordList::PER_PAGE,
+            recordActions: [new ActionGroup([self::action('edit'), self::action('delete')])],
+            toolbarActions: [],
+            createAnother: true,
+            filtersFormWidth: Width::Sm,
+        );
+    }
+
+    /**
+     * Where a narrow list, which shows each record as a card, puts the columns.
+     *
+     * @param  list<Column>  $columns
+     * @return array<int, CardRole>
+     */
+    private function cards(array $columns, ?string $title): array
+    {
+        $titled = array_find_key($columns, fn (Column $column): bool => $title !== null && ! $column->column instanceof RelatedColumn && $column->name() === $title)
+            ?? array_find_key($columns, fn (Column $column): bool => $column instanceof TextColumn);
+        // The columns that follow the title say most about the record.
+        $after = $titled === null ? 0 : $titled + 1;
+        $order = [...array_slice(array_keys($columns), $after), ...array_slice(array_keys($columns), 0, $after)];
+        $metas = array_slice(array_values(array_filter($order, fn (int $at): bool => $at !== $titled)), 0, self::CARD_META);
+
+        return ($titled === null ? [] : [$titled => CardRole::Title]) + array_fill_keys($metas, CardRole::Meta);
+    }
+}

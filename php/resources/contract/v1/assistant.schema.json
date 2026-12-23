@@ -1,0 +1,1304 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Halogen contract v1, assistant",
+    "description": "The panel's assistant: a user's conversations, the requests that go on with them, and the events of a run's stream, in the AI SDK's UI message stream protocol.",
+    "$defs": {
+        "AbortChunk": {
+            "additionalProperties": false,
+            "description": "The user's stop of the run.",
+            "properties": {
+                "reason": {
+                    "description": "Why it stopped.",
+                    "type": "string"
+                },
+                "type": {
+                    "const": "abort"
+                }
+            },
+            "required": [
+                "type"
+            ],
+            "type": "object"
+        },
+        "ApprovalAnswer": {
+            "additionalProperties": false,
+            "description": "The user's answer to a proposal.",
+            "properties": {
+                "approved": {
+                    "description": "Whether it may run.",
+                    "type": "boolean"
+                },
+                "id": {
+                    "description": "The proposal's ID.",
+                    "type": "string"
+                },
+                "reason": {
+                    "description": "What the model should know of a refusal.",
+                    "type": "string",
+                    "maxLength": 1000
+                }
+            },
+            "required": [
+                "id",
+                "approved"
+            ],
+            "type": "object"
+        },
+        "ApprovalsWrite": {
+            "additionalProperties": false,
+            "description": "The JSON body that answers the proposals of a message, `POST {conversation}/approvals`. It names each one that waits, and answers with the stream.",
+            "properties": {
+                "answers": {
+                    "description": "An answer to each proposal.",
+                    "items": {
+                        "$ref": "#/$defs/ApprovalAnswer"
+                    },
+                    "type": "array",
+                    "minItems": 1
+                }
+            },
+            "required": [
+                "answers"
+            ],
+            "type": "object"
+        },
+        "AssistantPanel": {
+            "additionalProperties": false,
+            "description": "The panel's assistant, as every page of a user who may open it shares it.",
+            "properties": {
+                "canShareScreens": {
+                    "description": "Whether the user may share a screen with the team and pin it for them.",
+                    "type": "boolean"
+                },
+                "conversationsUrl": {
+                    "description": "Where the user's conversations answer, `{panel}/assistant/conversations`, which the URL of each, of its messages and of its run extend.",
+                    "type": "string"
+                },
+                "description": {
+                    "description": "The text under the heading of an empty conversation.",
+                    "type": "string"
+                },
+                "keyBindings": {
+                    "description": "The keyboard shortcuts that open the assistant, in one string, each apart by a space, as UI SDK takes them: `mod+j`.",
+                    "type": "string"
+                },
+                "screensUrl": {
+                    "description": "The page that lists the saved screens, in a panel that keeps them.",
+                    "type": "string"
+                },
+                "suggestions": {
+                    "description": "The questions to start with, as the user would ask them.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array",
+                    "maxItems": 4
+                }
+            },
+            "required": [
+                "conversationsUrl"
+            ],
+            "type": "object"
+        },
+        "Conversation": {
+            "additionalProperties": false,
+            "description": "A conversation of the user, in one panel and tenant.",
+            "properties": {
+                "id": {
+                    "description": "Its ID, a ULID.",
+                    "type": "string"
+                },
+                "lastMessageAt": {
+                    "description": "When its last message was written, in RFC 3339.",
+                    "type": "string"
+                },
+                "status": {
+                    "$ref": "#/$defs/MessageStatus",
+                    "description": "The run of its last answer, when it is `running` or `awaitingApproval`."
+                },
+                "title": {
+                    "description": "The first message's words until the user renames it.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id",
+                "title",
+                "lastMessageAt"
+            ],
+            "type": "object"
+        },
+        "ConversationMessage": {
+            "additionalProperties": false,
+            "description": "A message of a conversation, a `UIMessage` of the AI SDK.",
+            "properties": {
+                "id": {
+                    "description": "Its ID, a ULID.",
+                    "type": "string"
+                },
+                "metadata": {
+                    "$ref": "#/$defs/ConversationMessageMetadata",
+                    "description": "What the panel says of the message beside its parts."
+                },
+                "parts": {
+                    "description": "What it holds, in order.",
+                    "items": {
+                        "$ref": "#/$defs/ConversationPart"
+                    },
+                    "type": "array"
+                },
+                "role": {
+                    "$ref": "#/$defs/MessageRole",
+                    "description": "Who wrote it."
+                }
+            },
+            "required": [
+                "id",
+                "role",
+                "metadata",
+                "parts"
+            ],
+            "type": "object"
+        },
+        "ConversationMessageMetadata": {
+            "additionalProperties": false,
+            "description": "What the panel says of a message beside its parts.",
+            "properties": {
+                "conversationId": {
+                    "description": "The conversation that the message belongs to, which a first message has just opened.",
+                    "type": "string"
+                },
+                "createdAt": {
+                    "description": "When it was written, in RFC 3339.",
+                    "type": "string"
+                },
+                "shared": {
+                    "description": "What the user shared with the message, as its chips name it.",
+                    "items": {
+                        "$ref": "#/$defs/SharedContextLabel"
+                    },
+                    "type": "array"
+                },
+                "status": {
+                    "$ref": "#/$defs/MessageStatus",
+                    "description": "Where the run of an answer is. The user's own message has none."
+                }
+            },
+            "required": [
+                "conversationId",
+                "createdAt"
+            ],
+            "type": "object"
+        },
+        "ConversationMessageWrite": {
+            "additionalProperties": false,
+            "description": "The JSON body of a message, `POST {panel}/assistant/conversations`, which opens a conversation, or `POST {conversation}/messages`. It answers with the stream.",
+            "properties": {
+                "context": {
+                    "description": "What the user shares with it.",
+                    "items": {
+                        "$ref": "#/$defs/SharedContext"
+                    },
+                    "type": "array",
+                    "maxItems": 10
+                },
+                "text": {
+                    "description": "The message, which isn't blank. The server drops the spaces at its ends first.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 10000
+                }
+            },
+            "required": [
+                "text"
+            ],
+            "type": "object"
+        },
+        "ConversationMessages": {
+            "additionalProperties": false,
+            "description": "A conversation with its messages, `GET {panel}/assistant/conversations/{id}`.",
+            "properties": {
+                "conversation": {
+                    "$ref": "#/$defs/Conversation",
+                    "description": "The conversation."
+                },
+                "messages": {
+                    "description": "Its messages, oldest first.",
+                    "items": {
+                        "$ref": "#/$defs/ConversationMessage"
+                    },
+                    "type": "array"
+                }
+            },
+            "required": [
+                "conversation",
+                "messages"
+            ],
+            "type": "object"
+        },
+        "ConversationPage": {
+            "additionalProperties": false,
+            "description": "A page of the user's conversations, the last one used first, `GET {panel}/assistant/conversations`.",
+            "properties": {
+                "data": {
+                    "description": "The page's conversations.",
+                    "items": {
+                        "$ref": "#/$defs/Conversation"
+                    },
+                    "type": "array"
+                },
+                "nextCursor": {
+                    "description": "What the query's `cursor` takes for the page after this one. Absent on the last.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "data"
+            ],
+            "type": "object"
+        },
+        "ConversationPart": {
+            "description": "A part of a message, told apart by its `type`.",
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/TextMessagePart"
+                },
+                {
+                    "$ref": "#/$defs/StepStartMessagePart"
+                },
+                {
+                    "$ref": "#/$defs/ToolMessagePart"
+                }
+            ]
+        },
+        "ConversationWrite": {
+            "additionalProperties": false,
+            "description": "The JSON body that renames a conversation, `PATCH {conversation}`.",
+            "properties": {
+                "title": {
+                    "description": "Its title.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                }
+            },
+            "required": [
+                "title"
+            ],
+            "type": "object"
+        },
+        "EditSuggestion": {
+            "additionalProperties": false,
+            "description": "A value suggested for a field, checked as the form's input.",
+            "properties": {
+                "field": {
+                    "description": "The field's name, or the path of an item's field, as `chapters.2.title`.",
+                    "type": "string"
+                },
+                "label": {
+                    "description": "The field's label.",
+                    "type": "string"
+                },
+                "value": {
+                    "description": "The value.",
+                    "tsType": "unknown"
+                }
+            },
+            "required": [
+                "field",
+                "label",
+                "value"
+            ],
+            "type": "object"
+        },
+        "EditSuggestions": {
+            "additionalProperties": false,
+            "description": "The values that the assistant suggests for the form that the user shared, which a form of the same record takes while it shows.",
+            "properties": {
+                "key": {
+                    "$ref": "./records.schema.json#/$defs/RecordKey",
+                    "description": "The record's route key. Absent for a form that creates one."
+                },
+                "resource": {
+                    "description": "The form's resource's slug.",
+                    "type": "string"
+                },
+                "suggestions": {
+                    "description": "A value for each field.",
+                    "items": {
+                        "$ref": "#/$defs/EditSuggestion"
+                    },
+                    "type": "array"
+                }
+            },
+            "required": [
+                "resource",
+                "suggestions"
+            ],
+            "type": "object"
+        },
+        "ErrorChunk": {
+            "additionalProperties": false,
+            "description": "A failure of the run. `finish` follows.",
+            "properties": {
+                "errorText": {
+                    "description": "What the user reads.",
+                    "type": "string"
+                },
+                "type": {
+                    "const": "error"
+                }
+            },
+            "required": [
+                "type",
+                "errorText"
+            ],
+            "type": "object"
+        },
+        "FinishChunk": {
+            "additionalProperties": false,
+            "description": "The end of the message. `data: [DONE]` follows.",
+            "properties": {
+                "messageMetadata": {
+                    "$ref": "#/$defs/ConversationMessageMetadata",
+                    "description": "What the panel says of the answer."
+                },
+                "type": {
+                    "const": "finish"
+                }
+            },
+            "required": [
+                "type",
+                "messageMetadata"
+            ],
+            "type": "object"
+        },
+        "FinishStepChunk": {
+            "additionalProperties": false,
+            "description": "The end of a step.",
+            "properties": {
+                "type": {
+                    "const": "finish-step"
+                }
+            },
+            "required": [
+                "type"
+            ],
+            "type": "object"
+        },
+        "MessageChunk": {
+            "description": "An event of a run's stream, the JSON of a server-sent `data:` line, in the AI SDK's UI message stream protocol, version 1.",
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/StartChunk"
+                },
+                {
+                    "$ref": "#/$defs/StartStepChunk"
+                },
+                {
+                    "$ref": "#/$defs/TextStartChunk"
+                },
+                {
+                    "$ref": "#/$defs/TextDeltaChunk"
+                },
+                {
+                    "$ref": "#/$defs/TextEndChunk"
+                },
+                {
+                    "$ref": "#/$defs/ToolInputAvailableChunk"
+                },
+                {
+                    "$ref": "#/$defs/ToolApprovalRequestChunk"
+                },
+                {
+                    "$ref": "#/$defs/ToolApprovalResponseChunk"
+                },
+                {
+                    "$ref": "#/$defs/ToolOutputAvailableChunk"
+                },
+                {
+                    "$ref": "#/$defs/ToolOutputErrorChunk"
+                },
+                {
+                    "$ref": "#/$defs/ToolOutputDeniedChunk"
+                },
+                {
+                    "$ref": "#/$defs/MessageMetadataChunk"
+                },
+                {
+                    "$ref": "#/$defs/FinishStepChunk"
+                },
+                {
+                    "$ref": "#/$defs/WaitChunk"
+                },
+                {
+                    "$ref": "#/$defs/ErrorChunk"
+                },
+                {
+                    "$ref": "#/$defs/AbortChunk"
+                },
+                {
+                    "$ref": "#/$defs/FinishChunk"
+                }
+            ]
+        },
+        "MessageMetadataChunk": {
+            "additionalProperties": false,
+            "description": "A change of what the panel says of the answer, such as its status.",
+            "properties": {
+                "messageMetadata": {
+                    "$ref": "#/$defs/ConversationMessageMetadata",
+                    "description": "All of it."
+                },
+                "type": {
+                    "const": "message-metadata"
+                }
+            },
+            "required": [
+                "type",
+                "messageMetadata"
+            ],
+            "type": "object"
+        },
+        "MessageRole": {
+            "description": "The writer of a message.",
+            "oneOf": [
+                {
+                    "const": "user",
+                    "description": "The user."
+                },
+                {
+                    "const": "assistant",
+                    "description": "The assistant."
+                }
+            ]
+        },
+        "MessageStatus": {
+            "description": "The state of an answer's run.",
+            "oneOf": [
+                {
+                    "const": "running",
+                    "description": "The model works on it."
+                },
+                {
+                    "const": "awaitingApproval",
+                    "description": "It waits for the user to answer its proposals."
+                },
+                {
+                    "const": "completed",
+                    "description": "It ended."
+                },
+                {
+                    "const": "stopped",
+                    "description": "The user stopped it. What it had written stays."
+                },
+                {
+                    "const": "failed",
+                    "description": "The provider or the application failed."
+                },
+                {
+                    "const": "interrupted",
+                    "description": "Nothing wrote to it for 30 seconds, as when its server ended."
+                }
+            ]
+        },
+        "Proposal": {
+            "additionalProperties": false,
+            "description": "A write that the assistant asks to make, in the panel's own words. Its records and values are frozen on the server.",
+            "properties": {
+                "changes": {
+                    "description": "The fields that a save changes, with the value that each has and the one that it takes.",
+                    "items": {
+                        "$ref": "./pages.schema.json#/$defs/ActivityChange"
+                    },
+                    "type": "array"
+                },
+                "count": {
+                    "description": "How many records it writes, when there are more than `records` names.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                },
+                "destructive": {
+                    "description": "Whether it destroys or unlinks what it writes, as a delete does.",
+                    "type": "boolean"
+                },
+                "expiresAt": {
+                    "description": "When it lapses, in RFC 3339.",
+                    "type": "string"
+                },
+                "input": {
+                    "description": "The values that an action runs with, in its modal's order, under its fields' labels. Absent for another write, and for an action without a modal.",
+                    "items": {
+                        "$ref": "#/$defs/ProposalInput"
+                    },
+                    "type": "array"
+                },
+                "label": {
+                    "description": "What it does, such as `Publish`.",
+                    "type": "string"
+                },
+                "records": {
+                    "description": "The records that it writes, up to ten of them by title.",
+                    "items": {
+                        "$ref": "#/$defs/ProposalRecord"
+                    },
+                    "type": "array"
+                },
+                "summary": {
+                    "description": "What it writes in one line, such as `Approve 10 comments`, `Save “Rust 1.92 in practice”` or `Create post`, which heads its card and stays in the conversation once the user answers.",
+                    "type": "string"
+                },
+                "undoable": {
+                    "description": "Whether the user can put back what it writes: by the Undo that its step offers, as an undoable action's, or from the trash that a delete moves the records to, when the policy lets them restore each. Absent for a create and a save.",
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "label",
+                "summary",
+                "records",
+                "expiresAt"
+            ],
+            "type": "object"
+        },
+        "ProposalInput": {
+            "additionalProperties": false,
+            "description": "A value that an action runs with, as the model wrote it.",
+            "properties": {
+                "component": {
+                    "$ref": "./schema.schema.json#/$defs/Component",
+                    "description": "The modal's field, which formats the value as the modal would."
+                },
+                "field": {
+                    "description": "The field's name.",
+                    "type": "string"
+                },
+                "label": {
+                    "description": "The field's label.",
+                    "type": "string"
+                },
+                "value": {
+                    "description": "The value.",
+                    "tsType": "unknown"
+                }
+            },
+            "required": [
+                "field",
+                "label",
+                "value"
+            ],
+            "type": "object"
+        },
+        "ProposalRecord": {
+            "additionalProperties": false,
+            "description": "A record that a proposal writes.",
+            "properties": {
+                "description": {
+                    "description": "The first line of what the list's card shows under its title, such as a comment's first line, when the user sees that column.",
+                    "type": "string"
+                },
+                "title": {
+                    "description": "Its title.",
+                    "type": "string"
+                },
+                "url": {
+                    "description": "Its page, when it has one that the user may open.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "title"
+            ],
+            "type": "object"
+        },
+        "ScreenOutput": {
+            "additionalProperties": false,
+            "description": "The screen that the assistant composed.",
+            "properties": {
+                "screen": {
+                    "$ref": "./screens.schema.json#/$defs/ScreenView",
+                    "description": "The screen. Each part's data loads from its own URL."
+                }
+            },
+            "required": [
+                "screen"
+            ],
+            "type": "object"
+        },
+        "SharedContext": {
+            "description": "What a message shares, by reference. The server reads each again as the user.",
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/SharedRecord"
+                },
+                {
+                    "$ref": "#/$defs/SharedList"
+                },
+                {
+                    "$ref": "#/$defs/SharedSelection"
+                },
+                {
+                    "$ref": "#/$defs/SharedForm"
+                },
+                {
+                    "$ref": "#/$defs/SharedScreen"
+                }
+            ]
+        },
+        "SharedContextLabel": {
+            "additionalProperties": false,
+            "description": "What a message shared, as the conversation shows it.",
+            "properties": {
+                "label": {
+                    "description": "Its words, such as a record's title.",
+                    "type": "string"
+                },
+                "url": {
+                    "description": "Where it leads, while it has a page that the user may open.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "label"
+            ],
+            "type": "object"
+        },
+        "SharedForm": {
+            "additionalProperties": false,
+            "description": "The form that the user is editing. Its values travel, since only the browser has them.",
+            "properties": {
+                "key": {
+                    "$ref": "./records.schema.json#/$defs/RecordKey",
+                    "description": "The record's route key. Absent for a form that creates one."
+                },
+                "parent": {
+                    "$ref": "./records.schema.json#/$defs/RecordKey",
+                    "description": "The key of the parent's record, for a nested resource."
+                },
+                "resource": {
+                    "description": "The resource's slug.",
+                    "type": "string"
+                },
+                "type": {
+                    "const": "form"
+                },
+                "values": {
+                    "description": "The fields' values by name, but secrets and files.",
+                    "type": "object"
+                }
+            },
+            "required": [
+                "type",
+                "resource",
+                "values"
+            ],
+            "type": "object"
+        },
+        "SharedList": {
+            "additionalProperties": false,
+            "description": "A list as it is filtered, searched and sorted.",
+            "properties": {
+                "parent": {
+                    "$ref": "./records.schema.json#/$defs/RecordKey",
+                    "description": "The key of the parent's record, for a nested resource."
+                },
+                "query": {
+                    "description": "The list's query string, without its `?`.",
+                    "type": "string",
+                    "maxLength": 8192
+                },
+                "resource": {
+                    "description": "The resource's slug.",
+                    "type": "string"
+                },
+                "type": {
+                    "const": "list"
+                }
+            },
+            "required": [
+                "type",
+                "resource",
+                "query"
+            ],
+            "type": "object"
+        },
+        "SharedRecord": {
+            "additionalProperties": false,
+            "description": "A record's page.",
+            "properties": {
+                "key": {
+                    "$ref": "./records.schema.json#/$defs/RecordKey",
+                    "description": "The record's route key."
+                },
+                "parent": {
+                    "$ref": "./records.schema.json#/$defs/RecordKey",
+                    "description": "The key of the parent's record, for a nested resource."
+                },
+                "resource": {
+                    "description": "The resource's slug.",
+                    "type": "string"
+                },
+                "type": {
+                    "const": "record"
+                }
+            },
+            "required": [
+                "type",
+                "resource",
+                "key"
+            ],
+            "type": "object"
+        },
+        "SharedScreen": {
+            "additionalProperties": false,
+            "description": "A saved screen.",
+            "properties": {
+                "id": {
+                    "description": "The screen's ID.",
+                    "type": "string"
+                },
+                "type": {
+                    "const": "screen"
+                }
+            },
+            "required": [
+                "type",
+                "id"
+            ],
+            "type": "object"
+        },
+        "SharedSelection": {
+            "additionalProperties": false,
+            "description": "The records selected in a list.",
+            "properties": {
+                "parent": {
+                    "$ref": "./records.schema.json#/$defs/RecordKey",
+                    "description": "The key of the parent's record, for a nested resource."
+                },
+                "query": {
+                    "description": "The list's query string, without its `?`, which a selection of every record matches.",
+                    "type": "string",
+                    "maxLength": 8192
+                },
+                "resource": {
+                    "description": "The resource's slug.",
+                    "type": "string"
+                },
+                "selection": {
+                    "$ref": "./records.schema.json#/$defs/BulkSelection",
+                    "description": "The selection, as a bulk action sends it.",
+                    "type": "object",
+                    "unevaluatedProperties": false
+                },
+                "type": {
+                    "const": "selection"
+                }
+            },
+            "required": [
+                "type",
+                "resource",
+                "selection"
+            ],
+            "type": "object"
+        },
+        "StartChunk": {
+            "additionalProperties": false,
+            "description": "The start of a message, which a reader that follows a run gets first too.",
+            "properties": {
+                "messageId": {
+                    "description": "The answer's ID.",
+                    "type": "string"
+                },
+                "messageMetadata": {
+                    "$ref": "#/$defs/ConversationMessageMetadata",
+                    "description": "What the panel says of the answer."
+                },
+                "type": {
+                    "const": "start"
+                }
+            },
+            "required": [
+                "type",
+                "messageId",
+                "messageMetadata"
+            ],
+            "type": "object"
+        },
+        "StartStepChunk": {
+            "additionalProperties": false,
+            "description": "The start of a step, one call of the model.",
+            "properties": {
+                "type": {
+                    "const": "start-step"
+                }
+            },
+            "required": [
+                "type"
+            ],
+            "type": "object"
+        },
+        "StepStartMessagePart": {
+            "additionalProperties": false,
+            "description": "The start of a step of the run, one call of the model.",
+            "properties": {
+                "type": {
+                    "const": "step-start"
+                }
+            },
+            "required": [
+                "type"
+            ],
+            "type": "object"
+        },
+        "TextDeltaChunk": {
+            "additionalProperties": false,
+            "description": "What comes next in a text.",
+            "properties": {
+                "delta": {
+                    "description": "What comes next.",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "The text's ID.",
+                    "type": "string"
+                },
+                "type": {
+                    "const": "text-delta"
+                }
+            },
+            "required": [
+                "type",
+                "id",
+                "delta"
+            ],
+            "type": "object"
+        },
+        "TextEndChunk": {
+            "additionalProperties": false,
+            "description": "The end of a text.",
+            "properties": {
+                "id": {
+                    "description": "The text's ID.",
+                    "type": "string"
+                },
+                "type": {
+                    "const": "text-end"
+                }
+            },
+            "required": [
+                "type",
+                "id"
+            ],
+            "type": "object"
+        },
+        "TextMessagePart": {
+            "additionalProperties": false,
+            "description": "A text of a message: the user's as they typed it, the assistant's as Markdown.",
+            "properties": {
+                "state": {
+                    "$ref": "#/$defs/TextState",
+                    "description": "Whether more of it may come."
+                },
+                "text": {
+                    "description": "The text.",
+                    "type": "string"
+                },
+                "type": {
+                    "const": "text"
+                }
+            },
+            "required": [
+                "type",
+                "text"
+            ],
+            "type": "object"
+        },
+        "TextStartChunk": {
+            "additionalProperties": false,
+            "description": "The start of a text.",
+            "properties": {
+                "id": {
+                    "description": "The text's ID in the message.",
+                    "type": "string"
+                },
+                "type": {
+                    "const": "text-start"
+                }
+            },
+            "required": [
+                "type",
+                "id"
+            ],
+            "type": "object"
+        },
+        "TextState": {
+            "description": "Whether more of a text may come.",
+            "oneOf": [
+                {
+                    "const": "streaming",
+                    "description": "It goes on."
+                },
+                {
+                    "const": "done",
+                    "description": "It is whole."
+                }
+            ]
+        },
+        "ToolApproval": {
+            "additionalProperties": false,
+            "description": "A proposal and the user's answer to it.",
+            "properties": {
+                "approved": {
+                    "description": "What the user answered. Absent while the call waits.",
+                    "type": "boolean"
+                },
+                "descriptor": {
+                    "$ref": "#/$defs/Proposal",
+                    "description": "What the user is asked to approve."
+                },
+                "id": {
+                    "description": "The ID that an approval names, a ULID.",
+                    "type": "string"
+                },
+                "reason": {
+                    "description": "What the user said as they declined.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "type": "object"
+        },
+        "ToolApprovalRequestChunk": {
+            "additionalProperties": false,
+            "description": "A call that waits for the user.",
+            "properties": {
+                "approvalDescriptor": {
+                    "$ref": "#/$defs/Proposal",
+                    "description": "What the user is asked to approve."
+                },
+                "approvalId": {
+                    "description": "The proposal's ID.",
+                    "type": "string"
+                },
+                "toolCallId": {
+                    "description": "The call's ID.",
+                    "type": "string"
+                },
+                "type": {
+                    "const": "tool-approval-request"
+                }
+            },
+            "required": [
+                "type",
+                "toolCallId",
+                "approvalId",
+                "approvalDescriptor"
+            ],
+            "type": "object"
+        },
+        "ToolApprovalResponseChunk": {
+            "additionalProperties": false,
+            "description": "The user's answer to a call that waited, which a replay of the message holds too.",
+            "properties": {
+                "approvalId": {
+                    "description": "The proposal's ID.",
+                    "type": "string"
+                },
+                "approved": {
+                    "description": "Whether it may run.",
+                    "type": "boolean"
+                },
+                "reason": {
+                    "description": "What the user said as they declined.",
+                    "type": "string"
+                },
+                "type": {
+                    "const": "tool-approval-response"
+                }
+            },
+            "required": [
+                "type",
+                "approvalId",
+                "approved"
+            ],
+            "type": "object"
+        },
+        "ToolCallRecord": {
+            "additionalProperties": false,
+            "description": "What the provider received of a call, `GET {conversation}/calls/{call}`, which answers while the panel keeps it.",
+            "properties": {
+                "input": {
+                    "description": "The arguments that the model sent.",
+                    "type": "object"
+                },
+                "result": {
+                    "description": "What the model read.",
+                    "tsType": "unknown"
+                },
+                "toolName": {
+                    "description": "The tool's wire name.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "toolName",
+                "input",
+                "result"
+            ],
+            "type": "object"
+        },
+        "ToolCallState": {
+            "description": "The state of a call of a tool.",
+            "oneOf": [
+                {
+                    "const": "input-available",
+                    "description": "It runs."
+                },
+                {
+                    "const": "approval-requested",
+                    "description": "It waits for the user."
+                },
+                {
+                    "const": "approval-responded",
+                    "description": "The user answered, and it didn't run yet."
+                },
+                {
+                    "const": "output-available",
+                    "description": "It ran."
+                },
+                {
+                    "const": "output-error",
+                    "description": "It failed or was refused."
+                },
+                {
+                    "const": "output-denied",
+                    "description": "The user declined it."
+                }
+            ]
+        },
+        "ToolInputAvailableChunk": {
+            "additionalProperties": false,
+            "description": "A call of a tool, as the model makes it.",
+            "properties": {
+                "dynamic": {
+                    "const": true,
+                    "description": "The browser has no type for the tool."
+                },
+                "input": {
+                    "description": "The arguments that the model sent.",
+                    "type": "object"
+                },
+                "title": {
+                    "description": "What the call does, in the user's words.",
+                    "type": "string"
+                },
+                "toolCallId": {
+                    "description": "The call's ID.",
+                    "type": "string"
+                },
+                "toolName": {
+                    "description": "The tool's wire name.",
+                    "type": "string"
+                },
+                "type": {
+                    "const": "tool-input-available"
+                }
+            },
+            "required": [
+                "type",
+                "toolCallId",
+                "toolName",
+                "input",
+                "dynamic"
+            ],
+            "type": "object"
+        },
+        "ToolMessagePart": {
+            "additionalProperties": false,
+            "description": "A call of a tool, as the AI SDK's `dynamic-tool` part. `output`, `errorText` and `approval` follow its `state`.",
+            "properties": {
+                "approval": {
+                    "$ref": "#/$defs/ToolApproval",
+                    "description": "The proposal that the call waits or waited for."
+                },
+                "errorText": {
+                    "description": "Why the call did nothing.",
+                    "type": "string"
+                },
+                "input": {
+                    "description": "The arguments that the model sent.",
+                    "type": "object"
+                },
+                "output": {
+                    "$ref": "#/$defs/ToolOutput",
+                    "description": "What the user reads of the call's result. What the model read is `GET {conversation}/calls/{call}`."
+                },
+                "state": {
+                    "$ref": "#/$defs/ToolCallState",
+                    "description": "Where the call is."
+                },
+                "title": {
+                    "description": "What the call does, in the user's words.",
+                    "type": "string"
+                },
+                "toolCallId": {
+                    "description": "The call's ID in the conversation.",
+                    "type": "string"
+                },
+                "toolName": {
+                    "description": "The tool's wire name, such as `list-records`.",
+                    "type": "string"
+                },
+                "type": {
+                    "const": "dynamic-tool"
+                }
+            },
+            "required": [
+                "type",
+                "toolName",
+                "toolCallId",
+                "state",
+                "input"
+            ],
+            "type": "object"
+        },
+        "ToolOutput": {
+            "description": "What the user reads of a tool's result, by the tool: a screen for `show-screen`, suggestions for `suggest-edits`, and a summary for any other.",
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/ToolSummary"
+                },
+                {
+                    "$ref": "#/$defs/ScreenOutput"
+                },
+                {
+                    "$ref": "#/$defs/EditSuggestions"
+                }
+            ]
+        },
+        "ToolOutputAvailableChunk": {
+            "additionalProperties": false,
+            "description": "The end of a call.",
+            "properties": {
+                "output": {
+                    "$ref": "#/$defs/ToolOutput",
+                    "description": "What the user reads of its result."
+                },
+                "toolCallId": {
+                    "description": "The call's ID.",
+                    "type": "string"
+                },
+                "type": {
+                    "const": "tool-output-available"
+                }
+            },
+            "required": [
+                "type",
+                "toolCallId",
+                "output"
+            ],
+            "type": "object"
+        },
+        "ToolOutputDeniedChunk": {
+            "additionalProperties": false,
+            "description": "A call that the user declined.",
+            "properties": {
+                "toolCallId": {
+                    "description": "The call's ID.",
+                    "type": "string"
+                },
+                "type": {
+                    "const": "tool-output-denied"
+                }
+            },
+            "required": [
+                "type",
+                "toolCallId"
+            ],
+            "type": "object"
+        },
+        "ToolOutputErrorChunk": {
+            "additionalProperties": false,
+            "description": "A call that failed or was refused.",
+            "properties": {
+                "errorText": {
+                    "description": "Why it did nothing.",
+                    "type": "string"
+                },
+                "toolCallId": {
+                    "description": "The call's ID.",
+                    "type": "string"
+                },
+                "type": {
+                    "const": "tool-output-error"
+                }
+            },
+            "required": [
+                "type",
+                "toolCallId",
+                "errorText"
+            ],
+            "type": "object"
+        },
+        "ToolSummary": {
+            "additionalProperties": false,
+            "description": "A line on what a call did or read, with links to its records.",
+            "properties": {
+                "notification": {
+                    "$ref": "./schema.schema.json#/$defs/Notification",
+                    "description": "The toast of the action that ran, which offers its Undo."
+                },
+                "records": {
+                    "description": "The records that it read or wrote, up to ten.",
+                    "items": {
+                        "$ref": "#/$defs/ProposalRecord"
+                    },
+                    "type": "array"
+                },
+                "summary": {
+                    "description": "The line, such as `Read 12 posts`.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "summary"
+            ],
+            "type": "object"
+        },
+        "WaitChunk": {
+            "additionalProperties": false,
+            "description": "The provider asked the run to wait before it asks again, as on a rate limit or an overload, in the protocol's transient data part, which no message keeps. The step's own chunks follow once it answers, or `error`.",
+            "properties": {
+                "data": {
+                    "additionalProperties": false,
+                    "properties": {
+                        "seconds": {
+                            "description": "How long the run waits before it asks again.",
+                            "minimum": 0,
+                            "type": "integer"
+                        }
+                    },
+                    "required": [
+                        "seconds"
+                    ],
+                    "type": "object"
+                },
+                "transient": {
+                    "const": true
+                },
+                "type": {
+                    "const": "data-wait"
+                }
+            },
+            "required": [
+                "type",
+                "data",
+                "transient"
+            ],
+            "type": "object"
+        }
+    }
+}

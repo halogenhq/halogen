@@ -8,6 +8,7 @@ use Closure;
 use Halogen\PanelDefinition;
 use Halogen\Panels;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -22,7 +23,9 @@ final readonly class ServePanel
     /** @param Closure(Request): Response $next */
     public function handle(Request $request, Closure $next, string $id): Response
     {
-        app()->instance(PanelDefinition::class, $this->panels->get($id));
+        $panel = $this->panels->get($id);
+        app()->instance(PanelDefinition::class, $panel);
+        Auth::shouldUse($panel->guard);
 
         return $next($request);
     }

@@ -251,7 +251,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.2 | **The contract's suites in PHP.** See the notes below. | `php/src/Schema/**` (PH1's page props), `php/tests/Contract/**`, the vectors' runners, `php` in the lists of languages of `conformance/http/case.schema.json` and `conformance/dev-mcp/cases.schema.json` | done but for the select of codes, see the notes |
 | T78.3 | **The declarations' spike.** See the notes below. | `roadmap/spike/s7-php.md` (created), `php/extension.neon`, `php/src/PHPStan/**` | done |
 | T78.4 | **The bundle, the root view and the panel's stack.** See the notes below. | `php/src/Http/**`, `php/resources/views/**`, `php/react/src/**` | done |
-| T78.5 | **The panel, its pages and the security defaults (G1's scope).** As T70.1, over Laravel PHP's routing, sessions, guards and policies. | `php/src/**` (the panel, the resource, the pages), `php/src/Testing/**` (the page and HTTP case assertions) | todo |
+| T78.5 | **The panel, its pages and the security defaults (G1's scope).** As T70.1, over Laravel PHP's routing, sessions, guards and policies. | `php/src/**` (the panel, the resource, the pages), `php/src/Testing/**` (the page and HTTP case assertions) | in progress: the tenant in the URL and simple resources are left (notes) |
 | T78.6 | **Core fields, columns, filters and lists, and the first generators.** As T70.2: `halogen:install`, `make:halogen-resource` and `make:halogen-user`. | `php/src/{Form,Table,Console}/**`, `php/stubs/**`, the parity tests | todo |
 | T78.7 | **The Forge in PHP: its domain, its seed and its runner.** See the notes below. | `php/examples/demo/**` (created), `conformance/browser/forge.ts` (`php`, unused until T78.43) | todo |
 | T78.8 | **The first pages and Shop.** PH1's pages from their Rust pages; `docs/php/known-missing.json` with every other page; PHP Shop with its first resources and regions; the docs check reads `php`. | `docs/php/**` (created), `php/examples/shop/**` (created), the docs check | todo |
@@ -310,7 +310,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The vocabulary** gains the PHP column and "Where PHP's shape differs", from the Names section above.
 
 - **Done:** the package, its tools, `php.yml` with its callers, `php/AGENTS.md` and the vocabulary. A pull request tests the versions of `composer.lock` on PHP 8.4. The full round tests the oldest versions on 8.4 and the latest on 8.6.
-- **Left:** `writing-halogen-php-packages`, which waits for the panel (T78.5); PHP's entries in `scripts/copies.json`, each with the first task that ships its copy; and PHP in `laravel.yml` and `bench.yml`, which need an application.
+- **Left:** `writing-halogen-php-packages`, which waits for the fields and the generators (T78.6); PHP's other entries in `scripts/copies.json`, each with the first task that ships its copy; and PHP in `laravel.yml` and `bench.yml`, which need an application.
 - **Boost's skills** are templates for an application, chosen by its packages, and the skeleton ships none. `php/` carries none.
 
 **T78.2 notes**
@@ -322,11 +322,10 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Done: the wire types.** Every definition of `contract/v1` has a class, an enum or an interface in `Halogen\Schema`, is a type that PHP has, or is in `Definitions::UNTYPED` with its reason. The suite compares each class's properties with its definition, and round-trips samples written from every schema, the corpus and the presence cases.
 - **The paginators have no type of Halogen's.** Laravel's own write the four shapes, which the suite checks, so a page's `records` takes Laravel's paginator contracts.
 - **Done: the vectors** of names, labels, ability names, stored names, averages, stat ranges, expressions, field states, icon search, icon sets and validation messages.
-- **Left: `codes.json` and `code-cases.json`,** which ask for a select of codes, its boot and its writes (T78.9). An ability whose PHP method is in camel case and whose wire name is in snake case takes its conversion with the policies (T78.5).
-- **Plurals** come from Laravel's `Str::plural()`, which passes every case. A host that calls `Pluralizer::useLanguage()` changes the slugs that Halogen derives, so T78.5 decides whether to ask Doctrine's English rules directly.
+- **Left: `codes.json` and `code-cases.json`,** which ask for a select of codes, its boot and its writes (T78.9). An ability whose PHP method is in camel case and whose wire name is in snake case takes its conversion with the grants (T78.48), the first to put one on the wire.
+- **Plurals** come from Doctrine's English inflector, which Laravel's `Str::plural()` uses too. A host that calls `Pluralizer::useLanguage()` would otherwise change the slugs that Halogen derives.
 - **Opis against Ajv:** 54,487 verdicts on the cases and on broken copies of them (a value set to null, removed, retyped, or an unknown property added) had no disagreement. That ran once, in a scratch directory. In CI each validator accepts the same cases in its own suite, so a disagreement on a case fails one of them.
 - **Reading JSON** is the tests' alone. The types have no named constructor from JSON until a request needs one.
-- **Later:** PHP's steps in `contract/README.md`, with the copy of `contract/v1` that the test kit ships (T78.5).
 
 **T78.3 notes**
 - **The spike** builds, in a scratch app with a `Post` model, its migration and its policy: a resource with a text input, a select over a relation, a column and an ability.
@@ -347,8 +346,21 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **`ASSET_URL`'s origin** joins the policy's styles and fonts, since the page loads the bundle from there.
 - **The host's `inertia.ssr` and `inertia.pages` settings** are off for a panel's request: its server renders no page of the panel and has no file of one.
 - **The bundle's hash** reads five files on each request and its manifest on each document, about 9 ms for the whole login page on the maintainer's Mac. T78.27 measures it under load.
-- **For T78.5:** the login's `POST`, the guest check and the error page. Symfony adds a scope to `Cache-Control`, so a revalidated file goes out as `no-cache, public`, and the cases in `conformance/http/assets` that expect `no-cache` take a `php` entry.
+- **For T78.7:** Symfony adds a scope to `Cache-Control`, so a revalidated file goes out as `no-cache, public`. The cases in `conformance/http/assets` that expect `no-cache` take a `php` entry, once Rust's and Go's runners read past one.
 - **For the tasks that own them:** the host's sources in the policy and its reports (T78.26), the host's translations and the user's locale (T78.11), the import map (T78.23), the shell and the login form that the page paints before the bundle runs (T78.42), and `halogen:doctor`'s check of a published copy that is out of date (T78.27).
+
+**T78.5 notes**
+- **Done:** the login, the logout, the panel's access, the dashboard's empty page, a resource's index, create, store, show, edit, update and destroy, and the test kit's `HalogenPage`, `HttpCases` and `assertPanelBoots()`. `php/tests/Http` covers them on SQLite, with two cases of `conformance/http/authentication`. The Forge runs the rest (T78.7).
+- **Left, as in T70.1:** P16's tenant in the URL and P50's simple resources. The Forge's cases need both, so they land before T78.7.
+- **`accessFor()` names an ability of Laravel's gate** and has no default. A panel without one fails at boot, and an ability that no one defined lets nobody in.
+- **A policy answers for each page and each write.** Laravel's gate denies what a policy leaves out. `view` falls back to `update` where the policy has no `view`. An ability that takes the record is asked for each row, and a row without it leaves the value out.
+- **A write runs in a transaction** on the locked row, which it reads again through `query()` and the policy. It takes only the fields that the user sees.
+- **`query()` keeps its conditions in parentheses,** so a host's `orWhere()` can't reach past a condition that Halogen adds.
+- **A record's version** is a keyed hash of the form's columns and `updated_at`, since Laravel stores its timestamps to the second.
+- **What a model hides** reaches no page and no event.
+- **T78.6's fields and columns, the least that the pages need:** `required()`, `maxLength()`, the schemas, the rules and the defaults of the three fields and the two columns that T78.3 made.
+- **For T78.6:** the builder parity suite, whose files `known-missing.json` lists for PHP; search, sort, filters, bulk delete and a select's options. A `Select` has nothing to choose from until its endpoint is there.
+- **For the tasks that own them:** the login's field, which is `email`, and the other account pages (T78.37); live validation past an answer with no content (T78.10); and the runner's `passkey` and `stream` steps, which fail a case until their phases.
 
 **T78.7 notes**
 - **The domain, the seed and the personas** of the Rust Forge, by `Role`. The seed gives the same keys, so each HTTP case's records are the same.

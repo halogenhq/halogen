@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Halogen\Support;
 
-use Illuminate\Support\Str;
+use Doctrine\Inflector\Inflector;
+use Doctrine\Inflector\InflectorFactory;
 
 /**
  * What the wire and the panel call something, from the name that the code declares or the label that a host gives.
@@ -30,6 +31,12 @@ final readonly class Name
     public function title(): string
     {
         return self::capitalize($this->modelLabel());
+    }
+
+    /** A column's, as in `Published at`. */
+    public function label(): string
+    {
+        return mb_ucfirst($this->modelLabel());
     }
 
     public function slug(): string
@@ -58,11 +65,17 @@ final readonly class Name
         $words = $this->words;
         $last = array_pop($words);
 
-        return $last === null ? [] : [...$words, Str::plural($last)];
+        return $last === null ? [] : [...$words, self::inflector()->pluralize($last)];
     }
 
     private static function capitalize(string $label): string
     {
         return implode(' ', array_map(mb_ucfirst(...), explode(' ', $label)));
+    }
+
+    // English, whatever language a host gives `Pluralizer::useLanguage()`, since a slug is part of a URL.
+    private static function inflector(): Inflector
+    {
+        return InflectorFactory::create()->build();
     }
 }

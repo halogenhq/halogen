@@ -89,17 +89,16 @@ Tests embed the bundle, the stubs, the catalogs, Lucide's drawings, The Forge's 
 
 ## A change to the wire
 
-A change to `contract/v1` refreshes both embedded copies and what is generated from them, at the repository's root:
+A change to `contract/v1` refreshes the embedded copies and what is generated from them, at the repository's root:
 
 ```sh
-for copy in rust/halogen-schema/contract/v1 go/schema/contract/v1; do
-    rm -rf "$copy" && cp -R contract/v1 "$copy"
-done
+node scripts/copies.mjs copy contract/v1
 (cd go && go generate ./schema)
+(cd php && composer icons)
 npm run contract:types --workspace @halogenhq/core
 ```
 
-Commit both copies, `go/schema/icons.go` and `packages/core/src/contract.gen.ts` with it. Then change the types in `rust/halogen-schema` and `go/schema`, add the presence cases and the corpus file, and declare the file in both implementations. `npm run copies:check` fails while a copy differs. `contract/README.md` says which changes v1 allows and when the corpus is frozen again.
+Commit the copies, `go/schema/icons.go`, `php/src/Schema/Icon.php` and `packages/core/src/contract.gen.ts` with it. Then change the types in `rust/halogen-schema`, `go/schema` and `php/src/Schema`, add the presence cases and the corpus file, and declare the file in both implementations. `npm run copies:check` fails while a copy differs. `contract/README.md` says which changes v1 allows and when the corpus is frozen again.
 
 ### The contract's suites
 
@@ -138,6 +137,7 @@ The runners keep each persona's cookies, send the asset version of the last page
 |---|---|
 | Rust | `HttpCases::read(dir)`, narrowed by `only(area)` or `except(area)`, with `acting_as_first(User::role)`, then `run(app)`. The target sets `harness = false`, and each case is a test named by its path with a database of its own. `known_missing(path)` takes a list as Go's |
 | Go | `conformance.ReadHTTPCases(t, dir)` of `halogentest/conformance`, whose `RunEach(t, names, missing, open)` opens an application for each case with the case's `env`, and acts with `conformance.ActAsFirst` |
+| PHP | `HttpCases::read($dir)` of `Halogen\Testing`, narrowed by `only($area)`, `except($area)` and `knownMissing($path)`, as a Pest dataset of `names()`. `run($name, app(), $persona)` finds the user of a role with `$persona`. An application starts with the case's `env($name)` |
 
 - The Forge runs every area but `smoke/` and `samples/`, which each Shop runs: `smoke/` walks each resource, and `samples/` runs the docs' samples that need a database. Rust Shop runs them in `tests/smoke.rs` and `tests/samples.rs`, and Go Shop in `tests/smoke` and `tests/samplecases`, since its `tests/samples` holds the docs' test samples.
 - `walks/` takes one resource at a time through its list, its pages and its writes, and through the refusals of the roles that its policy keeps out. `resources/posts-as-<role>.json` pins what each role sees of a post.

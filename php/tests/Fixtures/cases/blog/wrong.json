@@ -1,0 +1,25 @@
+{
+    "$schema": "../../../../../conformance/http/case.schema.json",
+    "description": "Wrong on purpose, for the runner's own test.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "auth": {
+                        "user": {
+                            "name": "Grace"
+                        }
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

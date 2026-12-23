@@ -57,11 +57,28 @@ final class Declarations
     {
         $this->problems = [];
         foreach ($resources as $resource) {
+            $this->policy($resource);
             $this->each($resource, 'form', fn (): array => $resource->resolveForm()->fields);
             $this->each($resource, 'table', fn (): array => $resource->resolveTable()->columns);
         }
         if ($this->problems !== []) {
             throw new InvalidDeclarations($this->problems);
+        }
+    }
+
+    /** @param Resource<*> $resource */
+    private function policy(Resource $resource): void
+    {
+        $policy = $this->gate->getPolicyFor($resource->model());
+        if (! is_object($policy)) {
+            $this->problems[] = $resource::class.": {$resource->model()} has no policy, so the panel lets nobody reach it.";
+
+            return;
+        }
+        // Laravel denies what a policy leaves out, unless its `before()` answers.
+        $missing = array_filter(['viewAny', 'create', 'update', 'delete'], fn (string $ability): bool => ! is_callable([$policy, $ability]));
+        if ($missing !== [] && ! is_callable([$policy, 'before'])) {
+            $this->problems[] = $resource::class.': '.$policy::class.' lacks '.implode(', ', array_map(fn (string $ability): string => "{$ability}()", $missing)).'.';
         }
     }
 
