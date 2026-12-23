@@ -178,7 +178,7 @@ final class TokenOffer
         $here = $this->tenant->get();
         try {
             foreach ($this->panel->tenant === null ? [null] : $this->tenants as $tenant) {
-                if ($tenant !== null && $this->membership->find($user, (string) self::routeKey($tenant)) === null) {
+                if ($tenant !== null && $this->membership->find($user, $this->panel->tenancy->keyOf($tenant)) === null) {
                     continue;
                 }
                 $this->tenant->set($tenant);
@@ -217,13 +217,6 @@ final class TokenOffer
                 },
             )),
         })));
-    }
-
-    private static function routeKey(Model $tenant): string
-    {
-        $key = $tenant->getRouteKey();
-
-        return is_scalar($key) ? (string) $key : '';
     }
 
     private static function refusal(string $field, string $message): ValidationException

@@ -95,7 +95,7 @@ final readonly class LivePages
      */
     public function ofResources(array $resources): array
     {
-        $listed = array_filter($resources, fn (Resource $resource): bool => $this->access->allows($resource, 'viewAny'));
+        $listed = array_filter($resources, $this->access->shares(...));
 
         return array_merge([], ...array_map($this->ofResource(...), array_values($listed)));
     }

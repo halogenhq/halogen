@@ -25,9 +25,8 @@ final readonly class Doors
                 $doors[] = new Door($this->panel->serverUrl($server->value), $server, null);
             }
             foreach ($tenants as $tenant) {
-                $key = $tenant->getRouteKey();
-                if (is_scalar($key)) {
-                    $doors[] = new Door($this->panel->serverUrl(rawurlencode((string) $key)."/{$server->value}"), $server, $tenant);
+                if ($this->panel->tenancy->hasAddress($tenant)) {
+                    $doors[] = new Door($this->panel->tenantServerUrl($tenant, $server->value), $server, $tenant);
                 }
             }
         }

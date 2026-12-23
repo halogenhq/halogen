@@ -36,9 +36,6 @@
         { "case": "resources/access", "phase": "T78.45" },
         { "case": "screens/copy-a-shared-screen", "phase": "T78.51" },
         { "case": "screens/save-replace-and-delete", "phase": "T78.51" },
-        { "case": "screens/title-length", "phase": "T78.51" },
-        { "case": "tenancy/portal-drafts", "phase": "T78.39" },
-        { "case": "tenancy/registration-page-shell", "phase": "T78.39" },
-        { "case": "writes/translated-preheader", "phase": "T78.39" }
+        { "case": "screens/title-length", "phase": "T78.51" }
     ]
 }

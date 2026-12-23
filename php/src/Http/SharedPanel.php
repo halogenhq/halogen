@@ -11,7 +11,9 @@ use Halogen\Accounts\MultiFactor\SecondFactors;
 use Halogen\Broadcasting\LivePages;
 use Halogen\Broadcasting\ReverbServer;
 use Halogen\GlobalSearch\Palette;
+use Halogen\I18n\FormattingLocale;
 use Halogen\I18n\Timezone;
+use Halogen\I18n\Words;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Runs\UserRuns;
@@ -20,6 +22,7 @@ use Halogen\Schema\Auth;
 use Halogen\Schema\BroadcastEvent;
 use Halogen\Schema\CreatableResource;
 use Halogen\Schema\Density;
+use Halogen\Schema\ErrorNotification;
 use Halogen\Schema\Impersonation as ImpersonationSchema;
 use Halogen\Schema\Map;
 use Halogen\Schema\NavigationBadge;
@@ -28,10 +31,11 @@ use Halogen\Schema\PanelTenant;
 use Halogen\Schema\PanelUser;
 use Halogen\Schema\Sidebar;
 use Halogen\Schema\TenantItem;
-use Halogen\Schema\TenantMenu;
 use Halogen\Schema\UserMenu;
 use Halogen\Support\RecordKey;
 use Halogen\Tenancy\CurrentTenant;
+use Halogen\Tenancy\HasCurrentTenantLabel;
+use Halogen\Tenancy\HasTenantAvatar;
 use Halogen\Tenancy\Membership;
 use Halogen\Tenancy\Tenant;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -69,6 +73,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
         private UserNotifications $notifications,
         private UserRuns $runs,
         private LivePages $live,
+        private PanelHome $home,
         private SecondFactors $factors,
         private Impersonation $impersonation,
         private Palette $palette,
@@ -100,7 +105,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
             brandName: $this->panel->brand(),
             catalogUrl: self::catalogUrl($this->panel, $catalog),
             density: Density::Comfortable,
-            formattingLocale: $catalog->locale,
+            formattingLocale: FormattingLocale::current(),
             locale: $catalog->locale,
             loginField: $this->panel->accounts->loginField,
             path: $this->path(),
@@ -108,13 +113,17 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
             timezone: Timezone::current(),
             assetModules: $this->modules->schemas() ?: Absent::Property,
             broadcasting: $isMember && $this->live->isConnected() ? ReverbServer::of($this->panel)?->toSchema("{$this->path()}/broadcasting/auth") ?? Absent::Property : Absent::Property,
+            errorNotifications: $this->errorNotifications(),
+            homeUrl: $this->home->prop($isMember ? $user : null),
+            locales: count($this->panel->languages->offered) > 1 ? $this->panel->languages->offered : Absent::Property,
             loginUrl: $user === null ? $this->panel->loginUrl() : Absent::Property,
             databaseNotifications: $isMember && $settings->isStored ? $settings->toSchema($this->panel->shell) : Absent::Property,
             globalSearch: $isMember ? $this->palette->toSchema() ?? Absent::Property : Absent::Property,
             hasNavigationBadges: $isMember && $this->navigation->hasBadges($user) ?: Absent::Property,
             notificationsPosition: $settings->toasts ?? Absent::Property,
             renderHooks: $this->hooks->shown($request, $isMember) ?: Absent::Property,
-            tenant: $this->panel->tenant === null ? Absent::Property : $this->tenant(),
+            tenant: $this->panel->tenant === null ? Absent::Property : $this->tenant($isMember ? $user : null),
+            withoutErrorNotifications: ! $this->panel->serving->hasErrorNotifications ?: Absent::Property,
         );
 
         /** @var array<string, mixed> $props */
@@ -162,27 +171,57 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
         if ($current === null || $user === null || ! $route instanceof Route) {
             return [];
         }
-        $page = Str::before(Str::after($route->uri().'/', '{tenant}'), '/{');
+        $uri = $route->uri().'/';
+        $page = $this->panel->tenancy->domain === null ? Str::after($uri, '{tenant}') : Str::after("/{$uri}", rtrim("/{$this->panel->path}", '/'));
+        $page = rtrim(Str::before($page, '/{'), '/');
 
         return array_values($this->membership->tenants($user)
-            ->reject(fn (Model&Tenant $tenant): bool => $tenant->is($current))
-            ->map(fn (Model&Tenant $tenant): TenantItem => new TenantItem($tenant->tenantName(), rtrim($this->path($tenant).$page, '/')))
+            ->reject(fn (Model&Tenant $tenant): bool => $tenant->is($current) || ! $this->panel->tenancy->hasAddress($tenant))
+            ->map(fn (Model&Tenant $tenant): TenantItem => new TenantItem($tenant->tenantName(), $this->panel->tenantUrl($tenant, $page, isAbsolute: false), $this->avatar($tenant)))
             ->all());
     }
 
-    private function tenant(): ?PanelTenant
+    private function tenant(?Authenticatable $user): ?PanelTenant
     {
         $tenant = $this->tenant->get();
+        if ($tenant === null) {
+            return null;
+        }
 
-        return $tenant === null ? null : new PanelTenant($tenant->tenantName(), $this->path(), menu: new TenantMenu);
+        return new PanelTenant(
+            $tenant->tenantName(),
+            // The root of a host of its own.
+            $this->path() ?: '/',
+            avatarUrl: $this->avatar($tenant),
+            label: ($tenant instanceof HasCurrentTenantLabel ? $tenant->currentTenantLabel() : null) ?? Absent::Property,
+            menu: $user !== null && $this->panel->tenancy->hasMenu ? $this->navigation->tenantMenu($user, $tenant) : Absent::Property,
+        );
     }
 
-    private function path((Model&Tenant)|null $tenant = null): string
+    private function avatar(Model&Tenant $tenant): string|Absent
     {
-        $tenant ??= $this->tenant->get();
+        $avatar = $tenant instanceof HasTenantAvatar ? $tenant->tenantAvatarUrl() : null;
+
+        return $avatar === null || SafeUrl::isWeb($avatar) ? $avatar ?? Absent::Property : throw new LogicException($tenant::class.'::tenantAvatarUrl() can give only a relative URL, or one whose scheme is http or https.');
+    }
+
+    /** @return Map<ErrorNotification>|Absent */
+    private function errorNotifications(): Map|Absent
+    {
+        $worded = array_map(
+            fn (array $words): ErrorNotification => new ErrorNotification(Words::text($words[0]), $words[1] === null ? Absent::Property : Words::text($words[1])),
+            $this->panel->serving->errors,
+        );
+
+        return $worded === [] ? Absent::Property : new Map($worded);
+    }
+
+    private function path(): string
+    {
+        $tenant = $this->tenant->get();
         $path = rtrim("/{$this->panel->path}", '/');
 
-        return $tenant === null ? $path : $path.'/'.rawurlencode((string) RecordKey::of($tenant->getRouteKey()));
+        return $tenant === null ? $path : $path.$this->panel->tenancy->path(rawurlencode($this->panel->tenancy->keyOf($tenant)));
     }
 
     /**

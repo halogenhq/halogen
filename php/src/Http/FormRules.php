@@ -17,6 +17,7 @@ use Halogen\Form\Lookup;
 use Halogen\Form\MorphKey;
 use Halogen\Form\RuleKind;
 use Halogen\Form\SubmittedForm;
+use Halogen\I18n\Translations;
 use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Schema\FieldBase;
@@ -93,7 +94,9 @@ final readonly class FormRules
     private function level(RuleSet $set, CheckedForm $form, array $fields, array $sent, array $stored, array $kept, string $path, string $place, bool $isStored, mixed $key): array
     {
         $sent = array_intersect_key($sent, $fields);
-        $states = FieldStates::resolve(array_map(fn (Field $field): FieldBase => $field->base(), array_values($fields)), new FormValues($sent + $stored));
+        $translations = Translations::current();
+        $translatable = array_values(array_map(fn (Field $field): string => $field->name(), array_filter($fields, fn (Field $field): bool => $field->isTranslatable())));
+        $states = FieldStates::resolve(array_map(fn (Field $field): FieldBase => $field->base(), array_values($fields)), new FormValues($sent + $stored, $translatable, $translations->first()));
         if ($states->unsettled !== []) {
             throw ValidationException::withMessages(Arr::mapWithKeys($states->unsettled, fn (string $name): array => [
                 $path.$name => Catalog::current()->message('validation.unsettled', ['attribute' => $fields[$name]->attribute()]),
@@ -102,7 +105,7 @@ final readonly class FormRules
         $fields = array_diff_key($fields, array_flip($states->excluded));
         $sent = array_intersect_key($sent, $fields);
         $labels = array_map(fn (Field $field): string => $field->attribute(), $fields);
-        $submitted = new SubmittedForm($sent, $stored, $labels, $kept);
+        $submitted = new SubmittedForm($sent, $stored, $labels, $kept, $translatable);
 
         foreach ($fields as $name => $field) {
             $at = $path.$name;
@@ -114,6 +117,23 @@ final readonly class FormRules
             $set->labels[$at] = $labels[$name];
             foreach ($field->messages() as $rule => $message) {
                 $set->messages[$path.$rule] = $message;
+            }
+            if ($field->isTranslatable()) {
+                $set->rules[$at] = ['bail', ...($keepsValue ? ['sometimes'] : []), 'array'];
+                $value = array_key_exists($name, $sent) ? $sent[$name] : ($keepsValue ? null : []);
+                $needed = $field->neededLocales() ?: ($isRequired ? [$translations->first()] : []);
+                foreach (is_array($value) || $needed !== [] && ! $keepsValue && $value === null ? $translations->names : [] as $locale => $language) {
+                    if (! $form->reads("{$at}.{$locale}")) {
+                        continue;
+                    }
+                    $set->labels["{$at}.{$locale}"] = "{$labels[$name]} ({$language})";
+                    foreach ($field->messages() as $rule => $message) {
+                        $set->messages["{$at}.{$locale}".substr($rule, strlen($name))] = $message;
+                    }
+                    $set->rules["{$at}.{$locale}"] = ['bail', in_array($locale, $needed, true) ? 'required' : 'nullable', ...$field->rules(), ...$field->rulesBeside($submitted)];
+                }
+
+                continue;
             }
             $set->rules[$at] = [
                 'bail',

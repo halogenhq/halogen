@@ -37,17 +37,21 @@ final readonly class AccountAccess
 
     public function own(Authenticatable&Model $user, TokenOffer $offer): AiAccessState
     {
-        $segment = $this->tenant->get()?->getRouteKey();
+        $tenant = $this->tenant->get();
 
-        return $this->state($user, $this->panel->url(is_scalar($segment) ? rawurlencode((string) $segment) : ''), $offer);
+        return $this->state($user, $tenant === null ? $this->panel->url() : $this->panel->tenantUrl($tenant), $offer);
     }
 
     /** Where the user's AI clients find the panel, in the tenant that they are in. */
     public function mcpUrl(): string|Absent
     {
-        $segment = $this->tenant->get()?->getRouteKey();
+        $tenant = $this->tenant->get();
 
-        return $this->panel->programs->mcp === null ? Absent::Property : $this->panel->serverUrl((is_scalar($segment) ? rawurlencode((string) $segment).'/' : '').'mcp');
+        return match (true) {
+            $this->panel->programs->mcp === null => Absent::Property,
+            $tenant === null => $this->panel->serverUrl('mcp'),
+            default => $this->panel->tenantServerUrl($tenant, 'mcp'),
+        };
     }
 
     /** @param string $page The URL of the user's View page. */

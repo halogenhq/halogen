@@ -64,14 +64,21 @@ abstract class PanelPage
         return [];
     }
 
+    /** Whether a tenant has to pay for the page, in a panel with a billing provider. As the panel says, unless it returns true or false. */
+    public function requiresTenantSubscription(): ?bool
+    {
+        return null;
+    }
+
     /**
      * The page's URL in the panel of the request, under its tenant.
      *
      * @param  array<string, mixed>  $query
+     * @param  string|null  $panel  The ID of another panel that has the page.
      */
-    final public static function url(array $query = []): string
+    final public static function url(array $query = [], ?string $panel = null): string
     {
-        $resources = app(PanelResources::class);
+        $resources = PanelResources::of($panel);
 
         return $resources->url($resources->get(static::class), 'index', query: $query, isAbsolute: true);
     }

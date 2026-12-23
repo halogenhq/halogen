@@ -11,6 +11,7 @@ use Halogen\Action\UrlAction;
 use Halogen\Eloquent\Conditions;
 use Halogen\Http\ActionStates;
 use Halogen\Http\ListSearch;
+use Halogen\Http\ListTable;
 use Halogen\Http\ListTables;
 use Halogen\Http\RecordValues;
 use Halogen\Http\RelatedCells;
@@ -27,6 +28,7 @@ use Halogen\Schema\GlobalSearchResultAction;
 use Halogen\Schema\GlobalSearchResultDetail;
 use Halogen\Schema\GlobalSearchResultGroup;
 use Halogen\Support\RecordKey;
+use Halogen\Tenancy\Subscription;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Container\Container;
@@ -55,6 +57,7 @@ final readonly class Palette
         private RelatedCells $urls,
         private ActionStates $states,
         private TenantOwnership $tenants,
+        private Subscription $subscription,
         private Container $container,
     ) {}
 
@@ -159,7 +162,7 @@ final readonly class Palette
     public function searched(): array
     {
         $searched = [];
-        $all = $this->resources->all();
+        $all = $this->subscription->opened($this->resources->all());
         foreach ($all as $resource) {
             $declared = $resource->resolveGlobalSearch();
             // One that extends another and inherits its search would find the other's records a second time.
@@ -186,7 +189,7 @@ final readonly class Palette
             return [];
         }
         // That a search finds a record tells what the column holds.
-        $columns = $this->tables->open($resource, $declared->columns);
+        $columns = ListTable::inLanguages($this->tables->open($resource, $declared->columns), $resource);
         $terms = $declared->splitsTerms ?? $this->panel->globalSearch->splitsTerms ? ListSearch::terms($search) : array_filter([trim(str_replace('"', '', $search))]);
         if ($columns === [] || $terms === []) {
             return [];

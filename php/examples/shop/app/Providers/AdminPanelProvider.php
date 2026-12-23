@@ -11,6 +11,7 @@ use App\Admin\Dashboards\ShopDashboard;
 use App\Admin\OrderItemResource;
 use App\Admin\OrderResource;
 use App\Admin\ProductResource;
+use App\Admin\ProductTranslations;
 use App\Admin\TagResource;
 use Halogen\Panel;
 use Halogen\PanelProvider;
@@ -24,6 +25,12 @@ final class AdminPanelProvider extends PanelProvider
             ->brandName('Shop')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region forms/translatable-fields/panel
+            // The store sells in English and Vietnamese, whatever language the team reads.
+            ->contentLocale('en', 'English')
+            ->contentLocale('vi', 'Vietnamese')
+            ->translationDriver(ProductTranslations::class)
+            // #endregion forms/translatable-fields/panel
             ->resources([
                 OrderResource::class,
                 CustomerResource::class,

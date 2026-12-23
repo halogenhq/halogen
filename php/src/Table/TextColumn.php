@@ -37,6 +37,9 @@ final class TextColumn extends Column
 
     private bool $wraps = false;
 
+    /** @internal */
+    public private(set) bool $isTranslatable = false;
+
     private ?string $placeholder = null;
 
     private mixed $default = null;
@@ -247,8 +250,19 @@ final class TextColumn extends Column
         return $this;
     }
 
+    /** Shows, sorts and searches a translated column in the language that the list's switcher picks. */
+    public function translatable(): self
+    {
+        $this->isTranslatable = true;
+
+        return $this;
+    }
+
     public function accepts(): array
     {
+        if ($this->isTranslatable) {
+            return [ValueKind::Json];
+        }
         if ($this->column instanceof Aggregate) {
             return [ValueKind::Number];
         }
@@ -267,6 +281,7 @@ final class TextColumn extends Column
             ...$this->formatProblems(),
             ...$this->peekProblems(),
             ...array_keys(array_filter([
+                'is translatable(), which only a column of the record itself is.' => $this->isTranslatable && ! $this->column instanceof ModelColumn,
                 'counts icons(), which only an IconColumn draws.' => array_any($this->summarizers, fn (Summarizer $one): bool => $one instanceof Count && $one->countsIcons),
                 'shows its text as html() and as markdown(): keep one of the two.' => $this->isHtml && $this->isMarkdown,
                 'loads its values after the page, which only a computed column does.' => $this->isLazy && ! $this->column instanceof Computed,

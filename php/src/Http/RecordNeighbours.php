@@ -118,7 +118,7 @@ final readonly class RecordNeighbours
         }
         $levels = $group === null ? [] : [[$group->column, $asked->group->descending ?? false]];
         foreach ($asked->sort as $level) {
-            foreach ($table->sortOf($level->name) as $column) {
+            foreach ($table->sortOf($level->name, $asked->locale) as $column) {
                 if ($column instanceof Closure) {
                     return null;
                 }

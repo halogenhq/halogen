@@ -13,6 +13,7 @@ use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Form\Field;
 use Halogen\Form\OfferedRecords;
 use Halogen\Form\ShownForm;
+use Halogen\I18n\Translations;
 use Halogen\Icons\IconDrawings;
 use Halogen\PanelDefinition;
 use Halogen\Relations\ManagedResource;
@@ -182,6 +183,7 @@ final readonly class ResourceSchema
             filtersFormColumns: $declared->filtersFormColumns ?? new Map(['default' => 1, 'md' => 2, '2xl' => 3, '4xl' => 4]),
             filtersLayout: $declared->filtersLayout,
             headerActions: $headerActions,
+            locales: ($table->isTranslatable() ? Translations::current()->toSchema() : null) ?? Absent::Property,
             maxSelectableRecords: $declared->maxSelectableRecords,
             paginationPageOptions: $declared->pageSizes(),
             recordActions: $recordActions,

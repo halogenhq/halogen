@@ -38,4 +38,9 @@ final class DeskPolicy
     {
         return $this->update($user);
     }
+
+    public function reorder(): bool
+    {
+        return true;
+    }
 }

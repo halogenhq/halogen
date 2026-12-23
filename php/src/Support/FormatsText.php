@@ -9,6 +9,7 @@ use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\Relation;
+use Halogen\I18n\FormattingLocale;
 use Halogen\I18n\Timezone;
 use Halogen\Schema\Absent;
 use Halogen\Schema\CodeKind;
@@ -180,6 +181,9 @@ trait FormatsText
     /** Writes the number as this BCP 47 locale does, such as `en-US`, wherever the user is. */
     public function locale(string $locale): static
     {
+        if (! FormattingLocale::isTag($locale)) {
+            throw new InvalidArgumentException("locale(): [{$locale}] isn't a language tag, such as de-DE.");
+        }
         $this->numeric ??= new NumberFormat;
         $this->locale = $locale;
 

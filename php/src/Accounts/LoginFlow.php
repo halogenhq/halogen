@@ -11,7 +11,6 @@ use Halogen\PanelDefinition;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 
 /**
  * Where a user goes once they showed who they are.
@@ -73,7 +72,7 @@ final readonly class LoginFlow
     public function next(Request $request): string
     {
         $intended = $request->session()->get('url.intended');
-        $isOwn = is_string($intended) && Str::startsWith(Str::before($intended, '?').'/', rtrim($this->panel->url(), '/').'/');
+        $isOwn = is_string($intended) && $this->panel->has($intended);
 
         return $isOwn ? $intended : $this->panel->url();
     }

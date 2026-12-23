@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Halogen\I18n\Timezone;
+use Halogen\I18n\Translations;
 use Halogen\Schema\Absent;
 use Halogen\Schema\CalendarView;
 use Halogen\Schema\FilterValue;
@@ -62,6 +63,7 @@ final readonly class ListQuery
         public ?Cursor $cursor,
         private ?string $sealed,
         private string $order,
+        public ?string $locale,
         public ?SortLevel $group = null,
         public array $searchColumns = [],
         public array $fields = [],
@@ -96,6 +98,9 @@ final readonly class ListQuery
         $isByRelevance = $table->searchMode === SearchMode::FullText && $search !== null && $group === null && $sort === [];
         $sort = $sort === [] && ! $isByRelevance ? $table->defaultSort() : $sort;
         $order = $request->path()."?{$namespace}?".implode(',', array_map(fn (?SortLevel $level): string => $level === null ? '' : ($level->descending ? '-' : '').$level->name, [$group, ...$sort]));
+        // The tables of a page share its language.
+        $locale = $table->isTranslatable() ? Translations::current()->shown($request->query->all()['locale'] ?? '') : null;
+        $order .= $locale === null ? '' : "@{$locale}";
         $sealed = $isByCursor ? self::text($asked['cursor'] ?? null) : null;
         $cursor = $sealed === null ? null : self::open($sealed, $order);
 
@@ -109,6 +114,7 @@ final readonly class ListQuery
             cursor: $cursor,
             sealed: $cursor === null ? null : $sealed,
             order: $order,
+            locale: $locale,
             group: $group,
             searchColumns: self::searchColumns($table, $asked['search_columns'] ?? null),
             fields: self::fields($table, $asked['filter'] ?? null),
@@ -156,6 +162,8 @@ final readonly class ListQuery
         $levels = $levels === [] && ! $isByRelevance ? $table->defaultSort() : $levels;
         $isByCursor = $table->declared->pagination->isByCursor();
         $order = "{$list}?".implode(',', array_map(fn (?SortLevel $level): string => $level === null ? '' : ($level->descending ? '-' : '').$level->name, [$group, ...$levels]));
+        $locale = $table->isTranslatable() ? Translations::current()->shown() : null;
+        $order .= $locale === null ? '' : "@{$locale}";
         $sealed = $isByCursor ? self::text($asked['cursor'] ?? null) : null;
         $cursor = $sealed === null ? null : self::open($sealed, $order);
         $refused += array_filter([
@@ -188,6 +196,7 @@ final readonly class ListQuery
             cursor: $cursor,
             sealed: $cursor === null ? null : $sealed,
             order: $order,
+            locale: $locale,
             group: $group,
             fields: self::fields($table, $values),
             isByRelevance: $isByRelevance,
@@ -208,7 +217,7 @@ final readonly class ListQuery
     /** The first page alone. */
     public function first(): self
     {
-        return new self(null, $this->perPage, $this->search, $this->filters, $this->sort, $this->tab, null, null, $this->order, $this->group, $this->searchColumns, $this->fields, $this->layout, $this->calendar, $this->date, $this->limits, isByRelevance: $this->isByRelevance);
+        return new self(null, $this->perPage, $this->search, $this->filters, $this->sort, $this->tab, null, null, $this->order, $this->locale, $this->group, $this->searchColumns, $this->fields, $this->layout, $this->calendar, $this->date, $this->limits, isByRelevance: $this->isByRelevance);
     }
 
     /**
@@ -297,6 +306,7 @@ final readonly class ListQuery
             date: $this->date ?? Absent::Property,
             layout: $this->layout ?? Absent::Property,
             limits: $this->limits === [] ? Absent::Property : new Map($this->limits),
+            locale: $this->locale ?? Absent::Property,
         );
     }
 

@@ -16,8 +16,10 @@ use Halogen\Http\RenderHooks;
 use Halogen\Http\ResourceActions;
 use Halogen\Http\UserNotifications;
 use Halogen\I18n\Catalogs;
+use Halogen\I18n\TranslationProblems;
 use Halogen\Navigation\NavigationProblems;
 use Halogen\Relations\RelationManagers;
+use Halogen\Tenancy\TenancyProblems;
 use Halogen\Transfers\TransferProblems;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
@@ -64,6 +66,8 @@ final readonly class PanelChecks
             ...RenderHooks::problems($panel, $modules),
             ...$this->transfers->declared($panel, $resources),
             ...$this->activity->declared($panel, $resources),
+            ...$this->container->make(TenancyProblems::class, ['panel' => $panel])->problems(),
+            ...$this->container->make(TranslationProblems::class, ['panel' => $panel])->problems($resources),
             ...($withSchema ? $this->tables($panel, $resources) : []),
         ];
         $check = $withSchema ? $this->declarations->checkWithSchema(...) : $this->declarations->check(...);

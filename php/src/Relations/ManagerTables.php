@@ -88,7 +88,7 @@ final readonly class ManagerTables
     public function shown(Resource $resource, RegisteredManager $registered, Model $owner, ?Page $page = null): ?ManagedResource
     {
         $related = $this->resources->ofModel($registered->related());
-        if ($related === null || ! $this->access->allows($related, 'viewAny') || ! $registered->manager->isVisible($owner)) {
+        if ($related === null || ! $this->access->shares($related) || ! $registered->manager->isVisible($owner)) {
             return null;
         }
 

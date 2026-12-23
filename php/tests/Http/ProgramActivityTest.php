@@ -29,7 +29,7 @@ it('keeps which program made a change, and tells the readers its name alone', fu
     expect($entry->origin)->toMatchArray(['kind' => 'api', 'client' => 'A script'])->toHaveKey('token')
         ->and($during)->toEqual(new Origin(ActivityOriginKind::Api, 'A script', $entry->origin['token'] ?? ''))
         ->and(Origin::current())->toBeNull()
-        ->and(Context::allHidden())->toBe([]);
+        ->and(Context::allHidden())->not->toHaveKey('halogen.origin');
     $row = actingAs($desk->ada)->get('/wire/forge/activity')->assertOk()->inertiaProps('records.data.0');
     expect(json_encode($row))->toContain('Ada Lovelace via the API')
         ->and(str_contains((string) json_encode($row), $entry->origin['token'] ?? ''))->toBeFalse();

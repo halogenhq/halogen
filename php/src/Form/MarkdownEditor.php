@@ -71,7 +71,7 @@ final class MarkdownEditor extends Field implements HoldsFiles
 
     public function accepts(): array
     {
-        return [ValueKind::Text];
+        return $this->isTranslatable ? [ValueKind::Json] : [ValueKind::Text];
     }
 
     public function rules(): array
@@ -114,7 +114,7 @@ final class MarkdownEditor extends Field implements HoldsFiles
 
     public function problems(): array
     {
-        return [...$this->patternProblems(), ...array_keys(array_filter([
+        return [...$this->patternProblems(), ...$this->translationProblems(), ...array_keys(array_filter([
             ...$this->heightProblems(),
             ...($this->takesFiles() ? $this->attachmentProblems() : []),
             'attaches files that the text names by their URL, and its disk is private: name a public one with `fileAttachmentsDisk()`.' => $this->takesFiles()

@@ -25,6 +25,7 @@ use Halogen\Support\RecordKey;
 use Halogen\Table\ValueFilter;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tenancy\HasTenants;
+use Halogen\Tenancy\Subscription;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -60,9 +61,10 @@ final class ActivityListing
         private readonly ResourceSchema $schema,
         private readonly SharedPanel $shared,
         private readonly CurrentTenant $tenant,
+        Subscription $subscription,
     ) {
         $places = $actions = [];
-        foreach ([...$resources->all(), ...$resources->pages()] as $resource) {
+        foreach ($subscription->opened([...$resources->all(), ...$resources->pages()]) as $resource) {
             if ($resource->declaredPath() !== '' && $recorder->keeps($resource) && $access->allows($resource, 'viewAny')) {
                 $places[$resource->declaredPath()] = $resource;
                 $actions[$resource->declaredPath()] = $reader->actionsOf($resource);

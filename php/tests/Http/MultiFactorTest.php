@@ -674,7 +674,7 @@ it('logs what a user changes of their own way in, and none of its secrets', func
     $ip = ['field' => 'ip', 'old' => null, 'new' => '127.0.0.1'];
     $app = ['field' => 'factor', 'old' => null, 'new' => 'app'];
 
-    expect(ActivityLogEntry::query()->orderBy('id')->get()->map(fn (ActivityLogEntry $entry): array => [$entry->event, $entry->user_id, $entry->changes])->all())->toBe([
+    expect(ActivityLogEntry::query()->orderBy('id')->get()->map(fn (ActivityLogEntry $entry): array => [$entry->event, $entry->user_id, $entry->changes])->all())->toEqual([
         ['second_factor_enabled', (string) $ada->id, [$app, $ip]],
         ['recovery_codes_regenerated', (string) $ada->id, [$ip]],
         ['password_changed', (string) $ada->id, [$ip]],

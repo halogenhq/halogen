@@ -143,14 +143,14 @@ final readonly class Posts
      */
     private function tell(string $resource, DiscussionContext $context, Authenticatable $author, array $users, DiscussionReason $reason, string $body): void
     {
-        $tenant = $this->tenant->get()?->getRouteKey();
+        $tenant = $this->tenant->get();
         foreach ($users as $user) {
             DeliverMessage::dispatch(new Delivery(
                 $this->panel->id,
                 $resource,
                 $context->type,
                 $context->key,
-                is_scalar($tenant) ? (string) $tenant : null,
+                $tenant === null ? null : $this->panel->tenancy->keyOf($tenant),
                 $reason,
                 $this->threads->user($author)->name,
                 MessageBody::excerpt($body),

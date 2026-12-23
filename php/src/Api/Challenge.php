@@ -43,6 +43,6 @@ final class Challenge
         $tenant = $route instanceof Route ? $route->originalParameter('tenant') : null;
         abort_unless(is_string($root), Response::HTTP_NOT_FOUND);
 
-        return ServerAddress::url(self::METADATA.'/'.str_replace('{tenant}', rawurlencode((string) $tenant), $root));
+        return ServerAddress::called($request, self::METADATA.'/'.str_replace('{tenant}', rawurlencode((string) $tenant), $root));
     }
 }

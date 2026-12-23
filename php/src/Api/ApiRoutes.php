@@ -34,7 +34,7 @@ final readonly class ApiRoutes
     /** The API's path, with the tenant's segment as the panel's URLs have it. */
     public static function path(PanelDefinition $panel): string
     {
-        return ltrim("{$panel->path}/".($panel->tenant === null ? '' : '{tenant}/').'api', '/');
+        return ltrim($panel->path.($panel->tenant === null ? '' : $panel->tenancy->path('{tenant}')).'/api', '/');
     }
 
     /** The API's path in the URL that the request called. */

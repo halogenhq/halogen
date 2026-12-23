@@ -43,6 +43,7 @@ use Halogen\Schema\SectionAction;
 use Halogen\Table\Column;
 use Halogen\Table\Table;
 use Halogen\Tenancy\CurrentTenant;
+use Halogen\Tenancy\Subscription;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Auth\Access\Gate;
@@ -61,7 +62,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 final readonly class ResourceAccess
 {
     /** @param bool $isOpen Whether what the policy decides for each record shows without one. */
-    public function __construct(private Gate $gate, private Answers $answers, private bool $isOpen = false) {}
+    public function __construct(private Gate $gate, private Answers $answers, private ?Subscription $subscription, private bool $isOpen = false) {}
 
     /** What the code declares, before any policy narrows it. */
     public static function open(Gate $gate): self
@@ -69,7 +70,7 @@ final readonly class ResourceAccess
         $open = $gate->forUser(null);
         $open->before(fn (?Authenticatable $user): bool => true);
 
-        return new self($open, new Answers($open, app(CurrentTenant::class)), isOpen: true);
+        return new self($open, new Answers($open, app(CurrentTenant::class)), null, isOpen: true);
     }
 
     /** @param Resource<*> $resource */
@@ -115,6 +116,27 @@ final readonly class ResourceAccess
     public function allows(Resource $resource, string $ability, ?Model $record = null): bool
     {
         return $this->inspect($resource, $ability, $record)->allowed();
+    }
+
+    /**
+     * Whether another page may show the resource's records: the user lists them, and the tenant has paid for them.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function shares(Resource $resource): bool
+    {
+        return $this->allows($resource, 'viewAny') && ($this->subscription?->opens($resource) ?? true);
+    }
+
+    /**
+     * Refuses what `shares()` does.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function authorizeShared(Resource $resource): void
+    {
+        $this->authorize($resource, 'viewAny');
+        $this->subscription?->authorize($resource);
     }
 
     /**

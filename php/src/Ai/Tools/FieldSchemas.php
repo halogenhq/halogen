@@ -144,7 +144,7 @@ final readonly class FieldSchemas
     {
         $properties = $required = [];
         foreach ($fields as $field) {
-            $properties[$field->name()] = $this->field($field, $shown);
+            $properties[$field->name()] = $this->field($field, $shown, $operation);
             if ($tellsRequired && $field->requiresOn($operation) && $field->defaults() === []) {
                 $required[] = $field->name();
             }
@@ -154,12 +154,12 @@ final readonly class FieldSchemas
     }
 
     /** @return JsonSchema */
-    private function field(Field $field, ShownComponents $shown): array
+    private function field(Field $field, ShownComponents $shown, ?Operation $operation = null): array
     {
         $props = $shown->props($field->name());
         $label = $props['label'] ?? null;
         $title = ['title' => is_string($label) && $label !== '' ? $label : $field->resolvedLabel()];
-        $schema = JsonSchemas::ofField($field);
+        $schema = $operation === null ? JsonSchemas::ofField($field) : JsonSchemas::ofWritten($field, $operation);
         $helper = $props['helperText'] ?? null;
         $about = is_string($helper) ? ['description' => $helper] : [];
         $options = $shown->options($field->name());
@@ -172,18 +172,23 @@ final readonly class FieldSchemas
                 ? [...$title, ...$about, 'type' => 'array', 'items' => ['oneOf' => $choices]]
                 : [...$title, ...$about, 'oneOf' => $field->mayWriteNull() ? [...$choices, ['type' => 'null']] : $choices];
         }
+        $limits = [];
         foreach (self::BOUNDS as $prop => $keyword) {
             if (is_int($props[$prop] ?? null) || is_float($props[$prop] ?? null)) {
-                $schema[$keyword] = $props[$prop];
+                $limits[$keyword] = $props[$prop];
             }
         }
         $format = self::FORMATS[is_string($props['type'] ?? null) ? $props['type'] : ''] ?? null;
+        $limits += $format === null ? [] : ['format' => $format];
+        if ($field->isTranslatable()) {
+            return [...$title, ...$about, ...$schema, ...JsonSchemas::ofLanguages($limits)];
+        }
+        $schema = [...$schema, ...$limits];
 
         return [
             ...$title,
             ...$about,
             ...($field->mayWriteNull() ? JsonSchemas::nullable($schema) : $schema),
-            ...($format === null ? [] : ['format' => $format]),
             ...(isset($props['default']) ? ['default' => $props['default']] : []),
             ...($field->isWriteOnly() ? ['writeOnly' => true] : []),
         ];

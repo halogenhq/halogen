@@ -37,6 +37,7 @@ use Halogen\Http\RecordWriter;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceActions;
 use Halogen\Http\StaleRecord;
+use Halogen\I18n\Translations;
 use Halogen\ResourceWithoutPages;
 use Halogen\Schema\EntryStates;
 use Halogen\Schema\Operation;
@@ -394,9 +395,13 @@ final readonly class ProgramRecords
         }
         $title = $at->resource->resolveRecordTitle()?->name();
         $infolist = $at->resource->resolveInfolist();
+        $own = $this->values->attributes($record, array_values(array_diff(array_filter([$record->getKeyName(), $record->getRouteKeyName(), $title]), $at->access->withheld)));
+        if ($title !== null && array_key_exists($title, $own) && Translations::current()->translates($record, $title)) {
+            [$own] = $this->values->translated($record, [$title], $own);
+        }
 
         return [
-            ...$this->values->attributes($record, array_values(array_diff(array_filter([$record->getKeyName(), $record->getRouteKeyName(), $title]), $at->access->withheld))),
+            ...$own,
             ...($infolist === null ? $this->ofForm($at, $record) : $this->ofEntries($at, $record, $infolist->entries, $this->entries->whole($at->resource, $infolist, $record))),
         ];
     }
@@ -430,9 +435,14 @@ final readonly class ProgramRecords
         // A closure or a hook may read what the resource withholds, so the record speaks for itself.
         $own = array_filter($fields, fn (Field $field): bool => ! $field->isWriteOnly() && ! $field->isInput() && ! $field instanceof ListField && $field->column instanceof ModelColumn);
         $links = Links::of($fields);
-        $names = array_diff(array_map(fn (Field $field): string => $field->name(), $own), array_keys($links));
+        $translated = array_values(array_map(fn (Field $field): string => $field->name(), array_filter($own, fn (Field $field): bool => $field->isTranslatable())));
+        $names = array_diff(array_map(fn (Field $field): string => $field->name(), $own), array_keys($links), $translated);
 
-        return [...$this->values->attributes($record, array_values($names)), ...array_map(fn ($link): array => Links::keys($record, $link), $links)];
+        return [
+            ...array_combine($translated, array_map(fn (string $name): object => (object) Translations::current()->all($record, $name), $translated)),
+            ...$this->values->attributes($record, array_values($names)),
+            ...array_map(fn ($link): array => Links::keys($record, $link), $links),
+        ];
     }
 
     /**

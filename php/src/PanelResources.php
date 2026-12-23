@@ -11,6 +11,7 @@ use Halogen\Http\PageResource;
 use Halogen\Http\Pages\ReadRecordPage;
 use Halogen\Http\Pages\SavedRecordPage;
 use Halogen\Http\PanelActionsPage;
+use Halogen\Http\TenantMenuPage;
 use Halogen\Relations\ManagedResource;
 use Halogen\Relations\RelationManagers;
 use Halogen\Tenancy\CurrentTenant;
@@ -29,8 +30,8 @@ use LogicException;
 #[Scoped]
 final class PanelResources
 {
-    // The panel's own pages.
-    private const array RESERVED = ['access-tokens', 'ai-clients', 'api', 'auth', 'broadcasting', 'confirm-password', 'csp-reports', 'database-notifications', 'email-change', 'forgot-password', 'global-search', 'impersonation', 'lang', 'login', 'logout', 'mcp', 'multi-factor-authentication', 'oauth', 'password', 'queued-runs', 'ready', 'register', 'reset-password', 'uploads', 'user-menu', 'verify-email'];
+    /** The panel's own pages. */
+    public const array RESERVED = ['access-tokens', 'ai-clients', 'api', 'auth', 'broadcasting', 'confirm-password', 'csp-reports', 'database-notifications', 'email-change', 'forgot-password', 'global-search', 'impersonation', 'lang', 'locale', 'login', 'logout', 'mcp', 'multi-factor-authentication', 'oauth', 'password', 'queued-runs', 'ready', 'register', 'reset-password', 'tenant-menu', 'uploads', 'user-menu', 'verify-email'];
 
     /** @var array<class-string, \Halogen\Resource<Model>> */
     private readonly array $resources;
@@ -38,14 +39,18 @@ final class PanelResources
     /** @var array<string, \Halogen\Resource<Model>> Those that a URL keeps to one record's. */
     private array $bound = [];
 
+    /** @var array<string, self> */
+    private array $others = [];
+
     public function __construct(
         private readonly PanelDefinition $panel,
         private readonly CurrentTenant $tenant,
         private readonly RelationManagers $managers,
         Container $container,
+        bool $checks = true,
     ) {
         $this->resources = self::build($panel, $container);
-        if (config()->boolean('app.debug')) {
+        if ($checks && config()->boolean('app.debug')) {
             $container->make(PanelChecks::class)->run($panel, $this->resources);
         }
     }
@@ -56,7 +61,7 @@ final class PanelResources
         /** @var array<class-string, \Halogen\Resource<Model>> $resources */
         $resources = [];
         $panel->plugins->bind($container, $container->make(Panels::class)->all());
-        $slugs = array_fill_keys(self::RESERVED, 'the panel');
+        $slugs = array_fill_keys(self::RESERVED, 'the panel') + ($panel->tenancy->billing === null ? [] : [$panel->tenancy->billingSlug => "the tenants' billing"]);
         if ($panel->activityLog?->ability !== null) {
             $slugs['activity'] = 'the panel';
         }
@@ -66,12 +71,15 @@ final class PanelResources
             $resources[$class] = $resource;
         }
         $hasHome = false;
-        foreach (array_filter([...$panel->pages, $panel->accounts->profile]) as $class) {
+        foreach (array_filter([...$panel->pages, $panel->accounts->profile, $panel->tenancy->registration, $panel->tenancy->profile]) as $class) {
             /** @var PanelPage $page */
             $page = $container->make($class);
             $isHome = $page instanceof Dashboard && $page->isHome();
             $hasHome = $hasHome || $isHome;
             $resources[$class] = new PageResource($page, $isHome ? $panel->widgets : []);
+        }
+        if ($hasHome && $panel->serving->homeUrl !== null) {
+            throw new LogicException("The [{$panel->id}] panel has a home dashboard and a homeUrl(), which leads away from it. Keep one of them.");
         }
         if ($panel->widgets !== [] && ! $hasHome) {
             throw new LogicException("The [{$panel->id}] panel has widgets() and no home to show them on. Add a Dashboard whose slug() is empty to its pages().");
@@ -123,6 +131,10 @@ final class PanelResources
         $actions = $panel->navigation->menuActions();
         if ($actions !== []) {
             $resources[PanelActionsPage::class] = new PageResource(new PanelActionsPage('user-menu', $panel->access, $actions));
+        }
+        $actions = $panel->tenancy->hasMenu ? $panel->tenancy->menuActions() : [];
+        if ($actions !== []) {
+            $resources[TenantMenuPage::class] = new PageResource(new TenantMenuPage('tenant-menu', $panel->access, $actions));
         }
         foreach ($panel->accounts->multiFactor->order ?? [] as $factor) {
             if (is_a($factor, MultiFactorAuthenticationProvider::class, true)) {
@@ -260,6 +272,21 @@ final class PanelResources
         return array_filter($this->resources, fn (Resource $resource): bool => $resource instanceof PageResource && $resource->parentResource() !== null);
     }
 
+    /** Those of the panel, or of another one that a link leads to. */
+    public static function of(?string $panel): self
+    {
+        if ($panel === null || CurrentPanel::is($panel)) {
+            return app(self::class);
+        }
+        $made = fn (): self => app()->make(self::class, ['panel' => app(Panels::class)->get($panel), 'checks' => false]);
+        if (CurrentPanel::id() === null) {
+            return $made();
+        }
+        $current = app(self::class);
+
+        return $current->others[$panel] ??= $made();
+    }
+
     /** @return \Halogen\Resource<Model> */
     public function get(string $class): Resource
     {
@@ -324,6 +351,10 @@ final class PanelResources
         if ($lens !== null) {
             $verb = "lenses.{$lens->name}.index";
         }
+        if ($resource instanceof PageResource && $this->panel->tenancy->registration === $resource->page::class) {
+            // It is outside every tenant, on whose host the request may be.
+            return route("halogen.{$this->panel->id}.".self::routeName($resource).".{$verb}", $query, $isAbsolute || $this->panel->tenancy->domain !== null);
+        }
         $isMenu = $resource instanceof PageResource && $resource->page instanceof PanelActionsPage;
         if ($isMenu && $this->panel->tenant !== null && $this->tenant->get() === null) {
             return $this->panel->url();
@@ -364,8 +395,10 @@ final class PanelResources
     private function route(string $name, array $parameters = [], bool $isAbsolute = false): string
     {
         $tenant = $this->tenant->get();
+        // Another panel may have none, or others.
+        $tenant = $this->panel->tenant !== null && $tenant instanceof $this->panel->tenant ? $tenant : null;
 
-        return route("halogen.{$this->panel->id}.{$name}", [...($tenant === null ? [] : ['tenant' => $tenant->getRouteKey()]), ...$parameters], $isAbsolute);
+        return route("halogen.{$this->panel->id}.{$name}", [...($tenant === null ? [] : ['tenant' => $this->panel->tenancy->keyOf($tenant)]), ...$parameters], $isAbsolute);
     }
 
     /**

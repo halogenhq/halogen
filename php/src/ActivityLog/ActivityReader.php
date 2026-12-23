@@ -102,7 +102,7 @@ final readonly class ActivityReader
             'hasActivity' => true,
             'activity' => $this->timeline($request, $resource, $record),
             ...($ability === null || ! $this->gate->allows($ability) ? [] : ['activityUrl' => route("halogen.{$this->panel->id}.activity.index", [
-                ...($tenant === null ? [] : ['tenant' => $tenant->getRouteKey()]),
+                ...($tenant === null ? [] : ['tenant' => $this->panel->tenancy->keyOf($tenant)]),
                 'filter' => ['resource' => [$resource->declaredPath()]],
                 'search' => self::text($record->getKey()),
             ], false)]),

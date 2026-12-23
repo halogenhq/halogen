@@ -9,6 +9,7 @@ use Halogen\Http\Catalog;
 use Halogen\Http\ResourceAccess;
 use Halogen\Notification;
 use Halogen\NotificationAction;
+use Halogen\PanelDefinition;
 use Halogen\Panels;
 use Halogen\Resource;
 use Halogen\Schema\Status;
@@ -86,10 +87,12 @@ final readonly class ExportQueue
             rewind($file);
             $files->put($run->file(), $file);
             [$name, $parameters] = $run->origin->route($run->slug, 'exports.show', ['file' => basename($run->file())]);
+            // The bell shows it on the host of each tenant.
+            $isAbsolute = $this->app->make(PanelDefinition::class)->tenancy->domain !== null;
             $this->tell($user, Notification::make(fn (): string => Catalog::current()->message('exports.completed.title'))
                 ->status(Status::Success)
                 ->body(fn (): string => Catalog::current()->choice('exports.completed.body', $written))
-                ->actions([NotificationAction::make(fn (): string => Catalog::current()->message('exports.completed.download'))->url(route($name, $parameters, absolute: false))->openUrlInNewTab()->markAsRead()]));
+                ->actions([NotificationAction::make(fn (): string => Catalog::current()->message('exports.completed.download'))->url(route($name, $parameters, absolute: $isAbsolute))->openUrlInNewTab()->markAsRead()]));
             $files->disk()->deleteDirectory($run->parts());
         });
     }

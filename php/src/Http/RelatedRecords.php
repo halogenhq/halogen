@@ -140,7 +140,7 @@ final readonly class RelatedRecords
     }
 
     /**
-     * Null where the panel has no resource of the related model, or the user may not list it.
+     * Null where the panel has no resource of the related model, or shares none of its records with the user.
      *
      * @return \Halogen\Resource<Model>|null
      */
@@ -148,7 +148,20 @@ final readonly class RelatedRecords
     {
         $resource = $this->resources->ofModel($offered->model);
 
-        return $resource !== null && $this->access->allows($resource, 'viewAny') ? $resource : null;
+        return $resource !== null && $this->access->shares($resource) ? $resource : null;
+    }
+
+    /**
+     * @return \Halogen\Resource<Model>
+     *
+     * @throws AuthorizationException
+     */
+    public function authorized(OfferedRecords $offered): Resource
+    {
+        $resource = $this->resources->ofModel($offered->model) ?? throw new AuthorizationException;
+        $this->access->authorizeShared($resource);
+
+        return $resource;
     }
 
     public function option(OfferedRecords $offered, Model $record): SelectOption
@@ -234,7 +247,7 @@ final readonly class RelatedRecords
      */
     private function matching(OfferedRecords $offered, ?string $search, ?string $record): Builder
     {
-        $query = ($this->resourceOf($offered) ?? throw new AuthorizationException)->scopedQuery();
+        $query = $this->authorized($offered)->scopedQuery();
         $settings = $offered->settings;
         if ($settings->query !== null) {
             $query = Conditions::narrowed($query, $settings->query);

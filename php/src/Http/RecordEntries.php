@@ -227,7 +227,7 @@ final readonly class RecordEntries
 
     /**
      * @param  list<Entry>  $entries  Those that the user sees.
-     * @param  array<mixed>  $held  The values of the columns that they name.
+     * @param  array<string, mixed>  $held  The values of the columns that they name.
      * @param  Closure(): (Model|Input)  $of  What a closure reads.
      * @param  \Halogen\Resource<Model>|null  $resource
      * @param  Model|null  $record  The record whose policy says who gets the URL of a file that isn't public.
@@ -236,6 +236,8 @@ final readonly class RecordEntries
     private function read(ShownForm $shown, array $entries, array $held, Closure $of, ?Resource $resource, ?Model $record, array $withheld = []): EntryStates
     {
         $values = $urls = $icons = $maximums = [];
+        $names = array_values(array_map(fn (Entry $entry): string => $entry->name(), array_filter($entries, fn (Entry $entry): bool => $entry instanceof TextEntry && $entry->isTranslatable)));
+        [$held, $locales] = $record === null ? [$held, []] : $this->values->translated($record, $names, $held);
         foreach ($entries as $entry) {
             $source = $entry->column;
             $value = match (true) {
@@ -263,6 +265,9 @@ final readonly class RecordEntries
             }
         }
 
+        if ($locales !== []) {
+            $values['$locales'] = $locales;
+        }
         $maximums = array_filter($maximums, fn (int|float|string|null $maximum): bool => $maximum !== null);
         if ($maximums !== []) {
             $values['$maxValues'] = new Map($maximums);
@@ -351,7 +356,7 @@ final readonly class RecordEntries
         foreach ($aggregates as $aggregate) {
             $relation = $record->{$aggregate->relation()}();
             $related = $relation instanceof EloquentRelation ? $this->resources->ofModel($relation->getRelated()::class) : null;
-            if ($related !== null && ! $this->access->allows($related, 'viewAny')) {
+            if ($related !== null && ! $this->access->shares($related)) {
                 $withheld[] = $aggregate->name();
 
                 continue;
@@ -380,11 +385,11 @@ final readonly class RecordEntries
             $one = $relation->getResults();
             $resource = $one instanceof Model ? $this->resources->ofModel($one::class) : null;
 
-            return $one instanceof Model && ($resource === null || $this->access->allows($resource, 'viewAny') && $resource->scopedQuery()->whereKey($one->getKey())->exists()) ? $one : null;
+            return $one instanceof Model && ($resource === null || $this->access->shares($resource) && $resource->scopedQuery()->whereKey($one->getKey())->exists()) ? $one : null;
         }
         $resource = $this->resources->ofModel($relation->getRelated()::class);
         if ($resource !== null) {
-            if (! $this->access->allows($resource, 'viewAny')) {
+            if (! $this->access->shares($resource)) {
                 return null;
             }
             // The record names the one that it belongs to in the trash too.

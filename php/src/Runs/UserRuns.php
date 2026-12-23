@@ -92,8 +92,10 @@ final readonly class UserRuns
         $isCancelled = $batch->cancelled() && ($isOver || ! $hasFailed);
         $ran = $isImport && ! $isOver ? $this->receipts->count($run['id']) / max(1, $run['records']) : self::progress($batch);
 
+        $tenant = $this->tenant->get();
+
         return new QueuedRun(
-            route("halogen.{$this->panel->id}.queued-runs.destroy", [...array_filter(['tenant' => $this->tenant->get()?->getRouteKey()]), 'run' => $run['id']], absolute: false),
+            route("halogen.{$this->panel->id}.queued-runs.destroy", [...($tenant === null ? [] : ['tenant' => $this->panel->tenancy->keyOf($tenant)]), 'run' => $run['id']], absolute: false),
             $run['id'],
             $isCancelled,
             $isOver && ! $isCancelled,
@@ -139,8 +141,8 @@ final readonly class UserRuns
 
     private function key(): string
     {
-        $tenant = $this->tenant->get()?->getRouteKey();
+        $tenant = $this->tenant->get();
 
-        return StoredName::key('halogen.queued-runs', $this->panel->id, is_scalar($tenant) ? (string) $tenant : '', (string) Auth::id());
+        return StoredName::key('halogen.queued-runs', $this->panel->id, $tenant === null ? '' : $this->panel->tenancy->keyOf($tenant), (string) Auth::id());
     }
 }

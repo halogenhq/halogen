@@ -17,8 +17,11 @@ use App\Admin\Dashboards\AudienceDashboard;
 use App\Admin\DeliveryResource;
 use App\Admin\Desk;
 use App\Admin\IssueResource;
+use App\Admin\IssueTranslations;
 use App\Admin\MeetupResource;
 use App\Admin\Pages\ProfilePage;
+use App\Admin\Pages\PublicationProfile;
+use App\Admin\Pages\RegisterPublication;
 use App\Admin\Pages\SettingsPage;
 use App\Admin\PostResource;
 use App\Admin\StaffResource;
@@ -63,6 +66,8 @@ final class AdminPanelProvider extends PanelProvider
             ->renderer(React::class)
             ->accessFor('view-panel')
             ->tenant(Publication::class)
+            ->tenantRegistration(RegisterPublication::class)
+            ->tenantProfile(PublicationProfile::class)
             ->brandLogo('/logo.svg')
             ->darkModeBrandLogo('/logo-dark.svg')
             ->brandLogoHeight('2rem')
@@ -100,6 +105,10 @@ final class AdminPanelProvider extends PanelProvider
             ->localeUsing(fn (Request $request): ?string => $request->user()->locale ?? $request->getPreferredLanguage(['en', 'vi']))
             ->translations('en', resource_path('messages/en.json'))
             ->translations('vi', resource_path('messages/vi.json'))
+            // The newsletter goes out in both.
+            ->contentLocale('en', 'English')
+            ->contentLocale('vi', 'Vietnamese')
+            ->translationDriver(IssueTranslations::class)
             ->resources([
                 PostResource::class,
                 ArchivedPostResource::class,
@@ -115,6 +124,10 @@ final class AdminPanelProvider extends PanelProvider
                 StaffResource::class,
             ])
             ->pages([AdminDashboard::class, AudienceDashboard::class, SettingsPage::class])
+            // Writers attach photos straight from their cameras, which a save over the server's 16 MB refuses.
+            ->errorNotification(413, 'Too large to save', 'Images must be under 16 MB: export a smaller one and try again.')
+            // Browsers keep no copy of a logged-in user's pages.
+            ->authMiddleware(['cache.headers:private;no_store'])
             ->accessTokens()
             // A script on a colleague's machine has no metadata document.
             ->oauth(OAuthServer::make()->dynamicClientRegistration())

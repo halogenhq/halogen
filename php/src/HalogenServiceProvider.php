@@ -45,6 +45,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Http\Request;
+use Illuminate\Log\Context\Events\ContextHydrated;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
@@ -76,6 +77,7 @@ final class HalogenServiceProvider extends ServiceProvider
         RateLimiter::for(OAuthLimits::OF_REGISTRATIONS, OAuthLimits::ofRegistrations(...));
         RateLimiter::for(CspReportController::LIMITER, CspReportController::limit(...));
         Event::listen(Login::class, RecentLogin::class);
+        Event::listen(ContextHydrated::class, [CarriedPanel::class, 'handle']);
         Event::listen(WriteAnnouncer::EVENTS, [WriteAnnouncer::class, 'handle']);
         Event::listen(LogSecurityEvents::EVENTS, [LogSecurityEvents::class, 'handle']);
         Event::listen(SecurityLog::EVENTS, [SecurityLog::class, 'handle']);

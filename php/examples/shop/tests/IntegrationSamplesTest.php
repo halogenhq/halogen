@@ -159,12 +159,12 @@ it('keeps the coupons of a store, and the redemptions of them', function () {
     }
     Gate::before(fn (Authenticatable $user): bool => true);
     /** @var TestCase $this */
+    config()->set('auth.providers.users.model', Tenancy\User::class);
     ServesPanel::serve(Snippets::api()->tenant(Store::class)->resources([Coupons\CouponResource::class, Coupons\RedemptionResource::class]));
     [$home, $audio] = array_map(fn (string $slug): Store => Store::query()->forceCreate(['name' => $slug, 'slug' => $slug]), ['home', 'audio']);
     $theirs = Coupon::query()->forceCreate(['store_id' => $audio->id, 'code' => 'AUDIO10', 'percent_off' => 10]);
     $member = Tenancy\User::query()->findOrFail(member(Role::Staff)->id);
     $member->stores()->attach($home);
-    config()->set('auth.providers.users.model', Tenancy\User::class);
     $grant = Snippets::readOrdersOf($home);
     withToken(app(AccessTokens::class)->create('admin', $member, 'A script', Grant::make(AiScope::Read, AiScope::Write))->plainText);
 

@@ -29,6 +29,7 @@ use Symfony\Component\HttpFoundation\Response;
 /** The pages, the writes and the actions of one resource. */
 final class ResourceTester
 {
+    use AssertsTenantIsolation;
     use QueriesTable;
 
     /**
@@ -54,7 +55,7 @@ final class ResourceTester
 
     public function index(): HalogenPage
     {
-        return $this->panel->get($this->list());
+        return $this->panel->list($this->list());
     }
 
     /** On a simple resource, the modal of the list. */

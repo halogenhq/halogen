@@ -8,6 +8,8 @@ use App\Enums\ProductStatus;
 use App\Models\Product;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
+use Halogen\Entries\Infolist;
+use Halogen\Entries\TextEntry;
 use Halogen\Form\CodeEditor;
 use Halogen\Form\DateRangePicker;
 use Halogen\Form\Form;
@@ -19,11 +21,14 @@ use Halogen\Form\ToggleButtons;
 use Halogen\Form\TreeSelect;
 use Halogen\Resource;
 use Halogen\Schema\Derive;
+use Halogen\Schema\FontWeight;
 use Halogen\Schema\Language;
+use Halogen\Schema\TextSize;
 use Halogen\Table\IconColumn;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Halogen\Table\UntranslatedFilter;
 
 /** @extends \Halogen\Resource<Product> */
 final class ProductResource extends Resource
@@ -48,6 +53,12 @@ final class ProductResource extends Resource
                 ->maxLength(255)
                 ->regex(self::SLUG)
                 ->unique(),
+            // #region forms/translatable-fields/field
+            TextInput::make($product->summary)
+                ->translatable()
+                ->maxLength(160)
+                ->columnSpanFull(),
+            // #endregion forms/translatable-fields/field
             ToggleButtons::enum($product->status)
                 ->colors(ProductStatus::colors())
                 ->icons(ProductStatus::icons())
@@ -75,10 +86,36 @@ final class ProductResource extends Resource
         ]);
     }
 
+    public function infolist(Columns $product): Infolist
+    {
+        return Infolist::make([
+            TextEntry::make($product->name)->hiddenLabel()->size(TextSize::Lg)->weight(FontWeight::Semibold)->columnSpanFull(),
+            // #region forms/translatable-fields/entry
+            TextEntry::make($product->summary)
+                ->translatable()
+                ->placeholder('No summary')
+                ->columnSpanFull(),
+            // #endregion forms/translatable-fields/entry
+            TextEntry::make($product->status)->badge()->labels(ProductStatus::labels())->colors(ProductStatus::colors()),
+            TextEntry::relationship($product->category->name)->label('Category'),
+            TextEntry::make($product->sku)->label('SKU')->copyable(),
+            TextEntry::make($product->price)->money('USD'),
+            TextEntry::make($product->stock)->numeric()->suffix(' units'),
+        ]);
+    }
+
     public function table(Columns $product): Table
     {
         return Table::make([
             TextColumn::make($product->name)->sortable()->searchable(),
+            // #region forms/translatable-fields/column
+            TextColumn::make($product->summary)
+                ->translatable()
+                ->sortable()
+                ->searchable()
+                ->placeholder('No summary')
+                ->toggleable(),
+            // #endregion forms/translatable-fields/column
             TextColumn::make($product->sku)->label('SKU')->searchable()->toggleable(),
             TextColumn::relationship($product->category->name)->label('Category'),
             TextColumn::make($product->price)->money('USD')->sortable(),
@@ -92,6 +129,9 @@ final class ProductResource extends Resource
         ])->filters([
             SelectFilter::enum($product->status),
             SelectFilter::relationship($product->category->name)->label('Category'),
+            // #region forms/translatable-fields/filter
+            UntranslatedFilter::make($product->summary)->label('Summary not translated into'),
+            // #endregion forms/translatable-fields/filter
         ]);
     }
 }

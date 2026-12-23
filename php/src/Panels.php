@@ -19,6 +19,10 @@ final class Panels
         if (isset($this->panels[$panel->id])) {
             throw new LogicException("Two panels have the ID [{$panel->id}].");
         }
+        $other = array_find($this->panels, fn (PanelDefinition $other): bool => $other->address() === $panel->address());
+        if ($other !== null) {
+            throw new LogicException("The panels [{$other->id}] and [{$panel->id}] have the same address [{$panel->address()}]. Give one another `path()`, or a `domain()`.");
+        }
         $this->panels[$panel->id] = $panel;
     }
 

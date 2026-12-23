@@ -25,8 +25,11 @@ use Halogen\Relations\ManagerAccess;
 use Halogen\Relations\RegisteredManager;
 use Halogen\Relations\RelationLinks;
 use Halogen\Relations\RelationManagers;
+use Halogen\Resource;
 use Halogen\Schema\RecordOutcome;
+use Halogen\Tenancy\Subscription;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 
@@ -48,6 +51,7 @@ final readonly class ProgramRelations
         private ActionRunner $runner,
         private RelationLinks $links,
         private FormAccess $fields,
+        private Subscription $subscription,
     ) {}
 
     /** @return list<string> The names of the relations that the resource opens. */
@@ -60,6 +64,14 @@ final readonly class ProgramRelations
     public function managers(Exposed $at): array
     {
         return array_values(array_filter($this->registered->of($at->resource), fn (RegisteredManager $manager): bool => in_array($manager->manager::class, $at->access->relationManagers, true)));
+    }
+
+    /** @return \Halogen\Resource<Model> */
+    public function relatedBy(Exposed $at, string $relation): Resource
+    {
+        $manager = array_find($this->managers($at), fn (RegisteredManager $manager): bool => $manager->name === $relation);
+
+        return ($manager === null ? null : $this->resources->ofModel($manager->related())) ?? abort(404);
     }
 
     /**
@@ -135,6 +147,7 @@ final readonly class ProgramRelations
     {
         abort_unless(in_array($relation, $this->opened($at), true), 404);
         $this->gate->open($at, ProgramOperation::Relate);
+        $this->subscription->authorize($this->relatedBy($at, $relation));
         $managed = $this->managers->open($this->resources->bind($at->resource), $key, $relation);
         // A manager's own page takes a user who may only view its owner.
         $this->gate->authorize($at, ProgramOperation::Relate, $managed->owner);

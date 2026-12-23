@@ -29,8 +29,9 @@ final readonly class ListSearch
     /**
      * @param  \Halogen\Resource<Model>  $resource
      * @param  Builder<Model>  $query
+     * @param  list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>  $searched
      */
-    private function __construct(private Resource $resource, private Builder $query, private ListTable $table) {}
+    private function __construct(private Resource $resource, private Builder $query, private ListTable $table, private array $searched) {}
 
     /**
      * @param  \Halogen\Resource<Model>  $resource
@@ -38,12 +39,12 @@ final readonly class ListSearch
      */
     public static function keep(Resource $resource, Builder $query, ListTable $table, ListQuery $asked): void
     {
-        $search = new self($resource, $query, $table);
+        $search = new self($resource, $query, $table, $table->searchedIn($asked->locale));
         if ($asked->search !== null) {
             $search->whole($asked->search);
         }
         foreach ($asked->searchColumns as $name => $one) {
-            $search->contains($search->words($one), $table->searchedAlone($name));
+            $search->contains($search->words($one), $table->searchedAlone($name, $asked->locale));
         }
     }
 
@@ -70,14 +71,14 @@ final readonly class ListSearch
     }
 
     /**
-     * The searched columns that one full-text index covers: those of the model that hold text.
+     * The searched columns that one full-text index covers: those of the model that hold text, and in one language.
      *
      * @param  list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>  $searched
      * @return list<string>
      */
     public static function indexed(array $searched): array
     {
-        $texts = array_filter($searched, fn (ModelColumn|RelatedColumn $column): bool => $column instanceof ModelColumn && in_array(ValueKind::ofCast((string) $column->cast()), [null, ValueKind::Text], true));
+        $texts = array_filter($searched, fn (ModelColumn|RelatedColumn $column): bool => $column instanceof ModelColumn && ! str_contains($column->name(), '->') && in_array(ValueKind::ofCast((string) $column->cast()), [null, ValueKind::Text], true));
 
         return array_values(array_unique(array_map(fn (ModelColumn|RelatedColumn $column): string => $column->name(), $texts)));
     }
@@ -113,14 +114,14 @@ final readonly class ListSearch
 
             return;
         }
-        $this->table->searchMode === SearchMode::FullText ? $this->fullText($this->words($search)) : $this->contains($this->words($search), $this->table->searched);
+        $this->table->searchMode === SearchMode::FullText ? $this->fullText($this->words($search)) : $this->contains($this->words($search), $this->searched);
     }
 
     /** @param list<string> $words */
     private function fullText(array $words): void
     {
-        $index = self::indexed($this->table->searched);
-        $others = array_values(array_filter($this->table->searched, fn (ModelColumn|RelatedColumn $column): bool => $column instanceof RelatedColumn || ! in_array($column->name(), $index, true)));
+        $index = self::indexed($this->searched);
+        $others = array_values(array_filter($this->searched, fn (ModelColumn|RelatedColumn $column): bool => $column instanceof RelatedColumn || ! in_array($column->name(), $index, true)));
         $declared = $this->table->declared;
         [$found, $unindexed] = Dialect::fullTextWords($this->query, $words);
         // The index alone finds all the words at once. Beside other columns, each word may be in either.
@@ -132,7 +133,7 @@ final readonly class ListSearch
                 }
             });
         }
-        $this->contains($unindexed, $this->table->searched);
+        $this->contains($unindexed, $this->searched);
     }
 
     /**

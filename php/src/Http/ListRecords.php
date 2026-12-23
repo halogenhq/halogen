@@ -10,6 +10,7 @@ use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\Conditions;
 use Halogen\Eloquent\Dialect;
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\Eloquent\Sql;
 use Halogen\Eloquent\Trash;
 use Halogen\Resource;
 use Halogen\Schema\ListLayout;
@@ -165,7 +166,7 @@ final class ListRecords
             Dialect::orderByRelevance($query, ListSearch::indexed($table->searched), $words, $table->declared->searchLanguage, $table->declared->searchVector?->name());
         }
         foreach ($levels as $level) {
-            foreach ($table->sortOf($level->name) as $column) {
+            foreach ($table->sortOf($level->name, $asked->locale) as $column) {
                 self::orderBy($resource, $query, $column, $level->descending ? SortDirection::Descending : SortDirection::Ascending);
             }
         }
@@ -190,7 +191,7 @@ final class ListRecords
         $group = $table->group($asked->group?->name)?->column;
         $levels = $group === null ? [] : [[$group, $asked->group?->descending ? 'desc' : 'asc']];
         foreach ($asked->sort as $level) {
-            foreach ($table->sortOf($level->name) as $column) {
+            foreach ($table->sortOf($level->name, $asked->locale) as $column) {
                 $levels[] = [$column, $level->descending ? 'desc' : 'asc'];
             }
         }
@@ -343,6 +344,8 @@ final class ListRecords
         match (true) {
             $column instanceof Aggregate => $column->select($query, fn (Builder $related) => self::scoped($resource, $related)),
             $column instanceof RelatedColumn => $query->selectSub(self::related($resource, $query, $column->relation(), $column->name()), $name),
+            // A comparison reads the text of a translated value as the order does.
+            str_contains($column->name(), '->') => $query->addSelect(new Sql(Dialect::comparable($query, $column->name())." as {$name}")),
             default => $query->addSelect("{$query->qualifyColumn($column->name())} as {$name}"),
         };
     }

@@ -101,7 +101,10 @@ it('builds what its preview shows', function (string $file, string $id) {
     if ($sample instanceof Infolist) {
         // A condition and a button of the record read it.
         $record = (new ($resource->model()))->forceFill(array_filter($expected['record'] ?? [], is_scalar(...)));
-        expect(decoded(app(RecordEntries::class)->infolist($resource, $sample, $record)->infolist))->toEqual($expected['infolist'] ?? $expected['resource']['infolist'] ?? null);
+        /** @var array<string, mixed> $infolist */
+        $infolist = decoded(app(RecordEntries::class)->infolist($resource, $sample, $record)->infolist);
+        // The scene's panel names no language of its content.
+        expect(array_diff_key($infolist, ['locales' => true]))->toEqual($expected['infolist'] ?? $expected['resource']['infolist'] ?? null);
 
         return;
     }
@@ -110,5 +113,5 @@ it('builds what its preview shows', function (string $file, string $id) {
     $schema = decoded(app(ResourceSchema::class)->of($resource, app(ActionSchema::class)->form($resource, [], null), app(ListTables::class)->of($resource)));
     // Each list edits and deletes its records until a builder places the actions (T78.13).
     $placed = ['recordActions' => [], 'toolbarActions' => [], 'headerActions' => []];
-    expect([...$schema['table'], ...$placed])->toEqual([...$expected['resource']['table'] ?? [], ...$placed]);
+    expect([...array_diff_key($schema['table'], ['locales' => true]), ...$placed])->toEqual([...$expected['resource']['table'] ?? [], ...$placed]);
 })->with(fn (): array => array_filter(samples(), fn (array $sample): bool => is_file(scene($sample[1]))));

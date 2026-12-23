@@ -78,7 +78,7 @@ final class TextInput extends Field
     /** @var list<string> */
     private array $datalist = [];
 
-    /** @param Column<Model|Input, string|int|float> $column */
+    /** @param Column<Model|Input, string|int|float|array<string, string>> $column A list of texts by language is for translatable() alone. */
     public static function make(Column $column): self
     {
         return new self($column);
@@ -336,7 +336,11 @@ final class TextInput extends Field
 
     public function accepts(): array
     {
-        return $this->isPassword ? [ValueKind::Text] : [ValueKind::Text, ValueKind::Number];
+        return match (true) {
+            $this->isTranslatable => [ValueKind::Json],
+            $this->isPassword => [ValueKind::Text],
+            default => [ValueKind::Text, ValueKind::Number],
+        };
     }
 
     public function toSchema(): Schema
@@ -424,7 +428,7 @@ final class TextInput extends Field
         $isNumber = $this->kind() === ValueKind::Number;
         $hasLength = $this->minLength !== null || $this->maxLength !== null;
 
-        return [...$this->patternProblems(), ...array_keys(array_filter([
+        return [...$this->patternProblems(), ...$this->translationProblems(), ...array_keys(array_filter([
             "is text, which `minValue()`, `maxValue()`, `step()` and `multipleOf()` can't bound: use `maxLength()`, or make it `numeric()`." => $isBounded && ! $this->isNumber(),
             "is a number, which `minLength()` and `maxLength()` can't bound: use `minValue()` and `maxValue()`." => $hasLength && $isNumber,
             'is a number, which '.Arr::join($this->textRules, ', ', ' and ')." can't read." => $this->textRules !== [] && $isNumber,

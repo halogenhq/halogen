@@ -28,10 +28,12 @@ use Halogen\Schema\MenuItem as MenuItemSchema;
 use Halogen\Schema\NavigationBadge;
 use Halogen\Schema\NavigationGroup as Group;
 use Halogen\Schema\SubNavigationItem;
+use Halogen\Schema\TenantMenu;
 use Halogen\Schema\UserMenu;
 use Halogen\Schema\UserMenuPosition;
 use Halogen\Support\RecordKey;
 use Halogen\Table\Lens;
+use Halogen\Tenancy\Tenant;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -214,14 +216,13 @@ final readonly class PanelNavigation
     public function userMenu(Authenticatable $user): UserMenu
     {
         $menu = $this->panel->navigation;
-        $page = array_any($menu->userMenu, fn (array $items): bool => array_any($items, fn (MenuItem $item): bool => $item->action !== null))
-            ? $this->resources->get(PanelActionsPage::class) : null;
+        $page = $menu->menuActions() === [] ? null : $this->resources->get(PanelActionsPage::class);
         $groups = array_values(array_filter(array_map(
             fn (array $items): array => array_values(array_filter(array_map(fn (MenuItem $item): ?MenuItemSchema => $this->menuItem($page, $item, $user), $items))),
             $menu->userMenu,
         )));
 
-        $profile = $this->profile();
+        $profile = $this->pageItem($this->panel->accounts->profile, Icon::User);
         if ($profile !== null) {
             $groups[0] = [$profile, ...$groups[0] ?? []];
         }
@@ -233,16 +234,34 @@ final readonly class PanelNavigation
         );
     }
 
-    private function profile(): ?MenuItemSchema
+    public function tenantMenu(Authenticatable $user, Model&Tenant $tenant): TenantMenu
     {
-        $class = $this->panel->accounts->profile;
+        $settings = $this->panel->tenancy;
+        $page = $settings->menuActions() === [] ? null : $this->resources->get(TenantMenuPage::class);
+        $items = array_values(array_filter(array_map(fn (MenuItem $item): ?MenuItemSchema => $this->menuItem($page, $item, $user), $settings->menuItems)));
+        $billing = $settings->billing === null ? null : new MenuItemSchema(Catalog::current()->message('tenancy.menu.billing'), icon: Icon::CreditCard, url: $this->panel->tenantUrl($tenant, $settings->billingSlug, isAbsolute: false));
+        [$profile, $registration] = [$this->pageItem($settings->profile), $this->pageItem($settings->registration)];
+
+        return new TenantMenu(
+            billing: $billing ?? Absent::Property,
+            iconNodes: IconDrawings::in($items, $billing, $profile, $registration) ?? Absent::Property,
+            items: $items ?: Absent::Property,
+            profile: $profile ?? Absent::Property,
+            registration: $registration ?? Absent::Property,
+            withoutSwitcher: ! $settings->hasSwitcher ?: Absent::Property,
+        );
+    }
+
+    /** @param class-string<PanelPage>|null $class A page that a menu leads to, for the users whom it lets in. */
+    private function pageItem(?string $class, ?Icon $icon = null): ?MenuItemSchema
+    {
         if ($class === null || ! $this->opens($class)) {
             return null;
         }
         $page = $this->resources->get($class);
         assert($page instanceof PageResource);
 
-        return new MenuItemSchema($page->page->navigationLabel(), icon: $page->page->navigationIcon() ?? Icon::User, url: $this->resources->url($page, 'index'));
+        return new MenuItemSchema($page->page->navigationLabel(), icon: $page->page->navigationIcon() ?? $icon ?? Absent::Property, url: $this->resources->url($page, 'index'));
     }
 
     /** @param \Halogen\Resource<Model>|null $page What the menu's actions run on. */
@@ -403,7 +422,7 @@ final readonly class PanelNavigation
     private function members(): array
     {
         $resources = array_filter($this->resources->all(), fn (Resource $resource): bool => $resource->isPlaced());
-        $pages = array_diff_key($this->resources->pages(), [(string) $this->panel->accounts->profile => true]);
+        $pages = array_diff_key($this->resources->pages(), array_flip(array_filter([$this->panel->accounts->profile, $this->panel->tenancy->registration, $this->panel->tenancy->profile])));
 
         return array_map(PageResource::declared(...), [...$resources, ...$pages]);
     }

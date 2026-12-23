@@ -16,8 +16,6 @@ use Inertia\Support\Header;
 /**
  * What a request does to the session. Laravel writes the whole session back, so a request that the page sends by itself
  * would undo what a save beside it wrote, and take the toast that waits for the next page.
- *
- * @internal
  */
 final class SessionUse
 {
@@ -27,6 +25,7 @@ final class SessionUse
     // They answer the page's own code, and leave the toast of a save to its page.
     private const array READERS = [BroadcastingController::class, CollaborationController::class, DiscussionController::class, UploadController::class];
 
+    /** Whether the panel drops what the request writes to its session. */
     public static function isReadOnly(Request $request): bool
     {
         return self::isReload($request) || $request->isMethod('GET') && ($request->prefetch() || self::isJson($request)) || LiveRequests::isLive($request) || self::isOf($request, self::READERS);
@@ -46,7 +45,7 @@ final class SessionUse
         return $request->wantsJson() && ! $request->hasHeader(Header::INERTIA) && ! self::isOf($request, [MultiFactorAuthenticationController::class]);
     }
 
-    /** Whether the page sent the request by itself, as a poll and a deferred prop's are. */
+    /** @internal Whether the page sent the request by itself, as a poll and a deferred prop's are. */
     public static function isReload(Request $request): bool
     {
         return $request->isMethod('GET') && $request->hasHeader(Header::INERTIA)

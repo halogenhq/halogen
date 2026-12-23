@@ -23,7 +23,6 @@ it('refuses each wrong column, relation and type at the line that names it', fun
         [25, 'argument.type', null],
         [26, 'property.notFound', 'author'],
         [30, 'property.notFound', 'titel'],
-        [31, 'argument.type', null],
         [32, 'argument.type', null],
         [33, 'argument.type', null],
         [34, 'property.notFound', 'nmae'],

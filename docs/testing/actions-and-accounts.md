@@ -458,7 +458,7 @@ The action answers with a signed link, which the browser opens next. Open it as 
 
 ## Testing tenants [#tenancy]
 
-If your panel has [tenants](../users/tenancy.md), prove that one store never reaches the records of another. :rust[Give this check a user of one store, and an order of another store:]:go[Give this check a user of one store, and an order of another store:]:php[This test works as a member of the store Home, and tries a coupon of the store Audio:]
+If your panel has [tenants](../users/tenancy.md), prove that one store never reaches the records of another. :rust[Give this check a user of one store, and an order of another store:]:go[Give this check a user of one store, and an order of another store:]:php[Give this check a user of the store Home, and a coupon of the store Audio:]
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_actions/tenancy.rs#test-and-deploy/test-actions/tenancy-1]{meta='title="tests/support/tenancy.rs"'}
 
@@ -491,18 +491,17 @@ To run your own query as a store, use `InTenant`. A queued job must also run in 
 :::
 
 :::php
-Each address must answer `404`, as if the coupon didn't exist. Write such a test for each resource and for your own actions. Try a user of both stores too, because a page shows one store at a time.
+It opens the lists and the pages of the coupon, and tries to save, delete, upload, export and search. It runs each action on the coupon too, and looks for it in the choices of selects and in relation managers. After that, the coupon must be as it was.
 
-Then test a save with the key of a record of the other store in each select. The form must refuse it and save nothing.
+Then test a save with `assertTenantOwns`. You give it two kinds of forms:
+
+- One that names the other store as the owner. The record must still belong to the user's store.
+- As its second argument, one for each related record of the other store that somebody might choose. The form must refuse it and save nothing.
+
+To run your own query as a store, use `CurrentTenant::run`. A queued job must also run in the store that queued it, so test one.
 :::
 
-:::rust
 If a store [has to pay](../users/tenant-domains-and-billing.md) first, the browser goes to the billing page with `303`. A client that asks for JSON receives `402`.
-:::
-
-:::go
-If a store [has to pay](../users/tenant-domains-and-billing.md) first, the browser goes to the billing page with `303`. A client that asks for JSON receives `402`.
-:::
 
 ## Available methods
 
@@ -536,4 +535,4 @@ If a store [has to pay](../users/tenant-domains-and-billing.md) first, the brows
 | Email links | `email_change_verification_url`, `email_change_revert_url` | `EmailChangeLinks`, `VerificationLink` | `EmailChangeLink`, `EmailChangeNotice` | Read a link from an email. |
 | Parts of a profile | `account_deletion`, `ai_access` | `ReadAIAccess` | | Read the account and token sections of a page. |
 | Acting as a user | `impersonated_by`, `impersonation_url`, `assert_impersonated_by`, `assert_not_impersonating` | `ImpersonatedBy`, `ImpersonationURL`, `AssertImpersonating`, `AssertNotImpersonating` | | Test an admin who acts as another user. |
-| Tenants | `assert_tenant_isolation`, `assert_tenant_owns`, `scope` | `AssertTenantIsolation`, `AssertStoreTenantIsolation`, `AssertTenantOwns`, `InTenant` | `panel(tenant: $store)` | Keep the stores apart. |
+| Tenants | `assert_tenant_isolation`, `assert_tenant_owns`, `scope` | `AssertTenantIsolation`, `AssertStoreTenantIsolation`, `AssertTenantOwns`, `InTenant` | `assertTenantIsolation`, `assertTenantOwns`, `CurrentTenant::run` | Keep the stores apart. |

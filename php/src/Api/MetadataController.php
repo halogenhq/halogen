@@ -23,7 +23,7 @@ final readonly class MetadataController
     public function __invoke(Request $request): JsonResponse
     {
         return new JsonResponse([
-            'resource' => ServerAddress::url(ApiRoutes::root($request)),
+            'resource' => ServerAddress::called($request, ApiRoutes::root($request)),
             'authorization_servers' => $this->panel->programs->oauth === null ? [] : [$this->panel->serverUrl()],
             'scopes_supported' => array_column(AiScope::cases(), 'value'),
             'bearer_methods_supported' => ['header'],

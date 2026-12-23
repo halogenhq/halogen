@@ -25,6 +25,7 @@ use Halogen\Records\ProgramRelations;
 use Halogen\Relations\RegisteredManager;
 use Halogen\Resource;
 use Halogen\Schema\AiScope;
+use Halogen\Tenancy\Subscription;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -47,6 +48,7 @@ final class Reach
         private readonly ProgramRelations $relations,
         private readonly ActionSchema $schema,
         private readonly Palette $palette,
+        private readonly Subscription $subscription,
     ) {}
 
     /** @return array<string, Exposed> Those that open anything to AI clients, by slug. */
@@ -73,7 +75,7 @@ final class Reach
     /** Whether the operation is open here before anyone names a record. */
     public function can(Exposed $at, ProgramOperation $operation): bool
     {
-        return $at->grants($operation) && $this->access->allows($at->resource, $operation->ability(false));
+        return $at->grants($operation) && $this->subscription->opens($at->resource) && $this->access->allows($at->resource, $operation->ability(false));
     }
 
     /**
@@ -112,7 +114,7 @@ final class Reach
     {
         $at = $resource === null ? null : $this->resources()[$resource->slug()] ?? null;
 
-        return $at !== null && $this->program->grant->covers(AiScope::Read, $at->resource->slug()) && $this->access->allows($at->resource, 'viewAny');
+        return $at !== null && $this->program->grant->covers(AiScope::Read, $at->resource->slug()) && $this->access->shares($at->resource);
     }
 
     /** @throws InsufficientScope */
@@ -122,6 +124,7 @@ final class Reach
         if (! $this->program->grant->covers(AiScope::Read, $slug)) {
             throw new InsufficientScope($this->program->grant->needed(AiScope::Read, $slug));
         }
+        $this->subscription->authorize($at->resource);
         $this->access->authorize($at->resource, 'viewAny');
 
         return $at;
@@ -165,7 +168,9 @@ final class Reach
     /** @return list<RegisteredManager> */
     public function relations(Exposed $at): array
     {
-        return $this->can($at, ProgramOperation::Relate) ? $this->relations->managers($at) : [];
+        return $this->can($at, ProgramOperation::Relate)
+            ? array_values(array_filter($this->relations->managers($at), fn (RegisteredManager $manager): bool => $this->subscription->opens($this->relations->relatedBy($at, $manager->name))))
+            : [];
     }
 
     /** @return array<string, array{PageResource, BoundAction}> Those of no resource that the user may run, by name. */
@@ -173,7 +178,7 @@ final class Reach
     {
         return $this->program->grant->covers(AiScope::Actions, null) ? array_filter(
             $this->actions->openedOfPanel(Server::Mcp),
-            fn (array $opened): bool => $this->access->allows($opened[0], 'viewAny') && $this->access->answers($opened[0], $opened[1], null)->allowed(),
+            fn (array $opened): bool => $this->access->shares($opened[0]) && $this->access->answers($opened[0], $opened[1], null)->allowed(),
         ) : [];
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Accounts\MultiFactor;
 
+use Halogen\PanelDefinition;
 use LogicException;
 use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
@@ -49,9 +50,12 @@ final readonly class RelyingParty
 
     private CeremonyStepManagerFactory $steps;
 
-    public function __construct()
+    public function __construct(PanelDefinition $panel)
     {
-        [$this->id, $this->origin] = self::of(config()->string('app.url'));
+        [$app, $origin] = self::of(config()->string('app.url'));
+        [$host, $this->origin] = $panel->serving->domain === null ? [$app, $origin] : self::of($panel->url());
+        // A panel on a subdomain takes the passkeys of the application's domain.
+        $this->id = str_ends_with($host, ".{$app}") ? $app : $host;
         $attestations = new AttestationStatementSupportManager([new NoneAttestationStatementSupport]);
         $serializer = (new WebauthnSerializerFactory($attestations))->create();
         assert($serializer instanceof NormalizerInterface);

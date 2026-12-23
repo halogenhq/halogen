@@ -90,9 +90,11 @@ You don't need a home dashboard. If your team starts with the orders, you may se
 
 ::include[../../go/examples/shop/docs/widgets/dashboards/home/panel.go#widgets/dashboards/9]{meta='title="admin/panel.go"'}
 
-:rust[`home_url_with`]:go[`HomeURLFunc`] receives the user, so different people may start on different pages. In a panel with tenants, the address belongs to the current tenant.
+::include[../../php/examples/shop/docs/app/Languages/Snippets.php#widgets/dashboards/9]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-If the address is fixed, such as another website, pass it to :rust[`home_url`]:go[`HomeURL`]. A panel can't have both a home dashboard and a home address. If it has neither, the first page shows a card for each item in the menu.
+:rust[`home_url_with`]:go[`HomeURLFunc`]:php[`homeUrlUsing`] receives the user, so different people may start on different pages. In a panel with tenants, the address belongs to the current tenant.
+
+If the address is fixed, such as another website, pass it to :rust[`home_url`]:go[`HomeURL`]:php[`homeUrl`]. A panel can't have both a home dashboard and a home address. If it has neither, the first page shows a card for each item in the menu.
 
 ## Arranging the widgets [#grid]
 

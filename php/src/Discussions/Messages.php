@@ -112,7 +112,7 @@ final readonly class Messages
     {
         $forgotten = 0;
         foreach ($resources as $resource) {
-            $of = fn (): Builder => $this->table()->where('panel', "/{$panel->path}")->where('context_type', $resource->path());
+            $of = fn (): Builder => $this->table()->where('panel', $panel->address())->where('context_type', $resource->path());
             foreach (array_chunk($of()->distinct()->pluck('context_key')->all(), self::CHUNK) as $keys) {
                 $model = new ($resource->model());
                 $kept = $model->newQueryWithoutScopes()->whereKey($keys)->pluck($model->getKeyName())->map(fn (mixed $key): string => is_scalar($key) ? (string) $key : '')->all();

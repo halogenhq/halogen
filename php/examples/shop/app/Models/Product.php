@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
+ * @property array<string, string>|null $summary
  * @property array{int, int}|null $stock_levels
  * @property array<string, string>|null $specifications
  * @property list<string>|null $colors
@@ -48,7 +49,9 @@ final class Product extends Model
     protected function casts(): array
     {
         return [
+            // #region forms/translatable-fields/model
             'summary' => 'array',
+            // #endregion forms/translatable-fields/model
             'price' => 'decimal:2',
             'cost' => 'decimal:2',
             'stock' => 'integer',

@@ -28,9 +28,9 @@ final readonly class StartedRuns
     public function status(Program $program, Server $server, string $id): RunStatus
     {
         $run = $this->runs->started($id) ?? abort(404);
-        $tenant = $this->tenant->get()?->getRouteKey();
+        $tenant = $this->tenant->get();
         $user = $program->user->getAuthIdentifier();
-        $isOwn = $run['panel'] === $this->panel->id && $run['tenant'] === (is_scalar($tenant) ? (string) $tenant : null) && is_scalar($user) && $run['user'] === (string) $user;
+        $isOwn = $run['panel'] === $this->panel->id && $run['tenant'] === ($tenant === null ? null : $this->panel->tenancy->keyOf($tenant)) && is_scalar($user) && $run['user'] === (string) $user;
         $resource = array_find($this->resources->all(), fn ($one): bool => $one->slug() === $run['slug']);
         abort_unless($isOwn && $resource !== null && array_any([AiScope::Read, AiScope::Actions], fn (AiScope $scope): bool => $program->grant->covers($scope, $run['slug'])), 404);
         $ended = $this->runs->ended($id);

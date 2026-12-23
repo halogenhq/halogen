@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use App\Admin\ProductTranslations;
 use App\Enums\Role;
 use Halogen\Http\PanelRoutes;
 use Halogen\Panel;
@@ -23,7 +24,12 @@ final class ServesPanel
     public static function serve(Panel|string $panel): void
     {
         app()->forgetInstance(Panels::class);
-        $provider = is_string($panel) ? new $panel(app()) : new class(app(), $panel) extends PanelProvider
+        $panel = is_string($panel) ? (new $panel(app()))->panel() : $panel;
+        if ($panel->definition()->languages->content === []) {
+            // The shop translates its products, which a sample's panel leaves to the page on languages.
+            $panel->contentLocale('en', 'English')->contentLocale('vi', 'Vietnamese')->translationDriver(ProductTranslations::class);
+        }
+        $provider = new class(app(), $panel) extends PanelProvider
         {
             public function __construct(Application $app, private readonly Panel $panel)
             {

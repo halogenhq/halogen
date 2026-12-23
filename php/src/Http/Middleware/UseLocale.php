@@ -6,6 +6,7 @@ namespace Halogen\Http\Middleware;
 
 use Closure;
 use Halogen\I18n\Catalogs;
+use Halogen\I18n\ChosenLocale;
 use Halogen\PanelDefinition;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
@@ -25,7 +26,7 @@ final readonly class UseLocale
     {
         $panel = $this->app->make(PanelDefinition::class);
         $before = $this->app->getLocale();
-        $asked = $panel->localeUsing === null ? null : ($panel->localeUsing)($request);
+        $asked = $panel->localeUsing === null ? ChosenLocale::of($request) : ($panel->localeUsing)($request);
         $locale = ($asked === null ? null : $this->catalogs->negotiate($panel, $asked)) ?? $panel->locale ?? $before;
         if ($locale === $before) {
             return $next($request);

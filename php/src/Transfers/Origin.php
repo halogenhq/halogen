@@ -49,7 +49,7 @@ final readonly class Origin
     /** @param \Halogen\Resource<Model> $resource */
     public static function of(PanelDefinition $panel, Resource $resource, CurrentTenant $tenant): self
     {
-        $key = $tenant->get()?->getRouteKey();
+        $owner = $tenant->get();
         $placed = $resource instanceof ManagedResource ? $resource->holder : $resource;
         $parent = $placed->parentRecord();
 
@@ -57,7 +57,7 @@ final readonly class Origin
             $panel->id,
             Auth::id() ?? throw new LogicException('Only a user who logged in starts a job.'),
             app(PanelResources::class)->listed($placed),
-            is_scalar($key) ? (string) $key : null,
+            $owner === null ? null : $panel->tenancy->keyOf($owner),
             $parent === null ? null : (string) RecordKey::of($parent->getRouteKey()),
             $resource->lens()?->name,
             $resource instanceof ManagedResource ? $resource->registered->name : null,

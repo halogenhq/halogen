@@ -365,6 +365,19 @@ it('keeps an answer for the user and the tenant that it was asked for', function
     expect([$allows($desk->ada, $desk->forge), $allows($desk->ada, $desk->anvil), $allows($other, $desk->forge), $allows($desk->ada, $desk->forge)])->toBe([true, false, false, true])->and($count)->toBe(3);
     $answers->begin(isRead: false);
     expect([$allows($desk->ada, $desk->forge), $allows($desk->ada, $desk->forge)])->toBe([true, true])->and($count)->toBe(5);
+
+    // A write asks once too, since a subscription doesn't turn on what the request changes.
+    $asked = 0;
+    $isPaid = function (Publication $in) use ($answers, $tenant, $desk, &$asked): bool {
+        $tenant->set($in);
+
+        return $answers->isSubscribed(function () use ($in, $desk, &$asked): bool {
+            $asked++;
+
+            return $in->is($desk->forge);
+        });
+    };
+    expect([$isPaid($desk->forge), $isPaid($desk->anvil), $isPaid($desk->forge)])->toBe([true, false, true])->and($asked)->toBe(2);
 });
 
 it("writes a resource without pages through the host's own classes", function () {

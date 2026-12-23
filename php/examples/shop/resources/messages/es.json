@@ -1,0 +1,8 @@
+{
+    "resources.created": "Creado.",
+    "auth.throttled.one": "Reinténtalo en :count segundo.",
+    "auth.throttled.other": "Reinténtalo en :count segundos.",
+    "validation.attributes.name": "nombre",
+    "validation.attributes.price": "precio",
+    "validation.attributes.stock": "existencias"
+}

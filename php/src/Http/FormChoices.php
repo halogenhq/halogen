@@ -12,7 +12,6 @@ use Halogen\Form\MorphKey;
 use Halogen\Form\OfferedRecords;
 use Halogen\Form\RelatedRecord;
 use Halogen\Form\Repeater;
-use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Operation;
@@ -28,7 +27,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final readonly class FormChoices
 {
-    public function __construct(private PanelResources $resources, private ResourceAccess $access, private RelatedRecords $related, private RelatedItems $items) {}
+    public function __construct(private ResourceAccess $access, private RelatedRecords $related, private RelatedItems $items) {}
 
     /**
      * A field that the user may choose in. One that shows its value alone offers nothing.
@@ -84,9 +83,12 @@ final readonly class FormChoices
     {
         $field = $this->field($resource, $name);
         $offered = $field instanceof ChoosesRecords ? $field->relatedRecords($type) : null;
-        $related = $offered === null ? null : $this->resources->ofModel($offered->model);
         // A field of one model has no type, and a URL that names one asks for another field's records.
-        if ($offered === null || $related === null || $type !== null && ! $field instanceof MorphKey || $this->grant()($field, $offered)->{$modal} !== true) {
+        if ($offered === null || $type !== null && ! $field instanceof MorphKey) {
+            throw new AuthorizationException;
+        }
+        $related = $this->related->authorized($offered);
+        if ($this->grant()($field, $offered)->{$modal} !== true) {
             throw new AuthorizationException;
         }
 

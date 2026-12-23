@@ -53,8 +53,8 @@ final class WriteAnnouncer
         }
         $tenant = $this->tenant->get();
         $change = [
-            'panel' => '/'.$panel->path,
-            'tenant' => $tenant === null ? null : (string) RecordKey::of($tenant->getRouteKey()),
+            'panel' => $panel->address(),
+            'tenant' => $tenant === null ? null : $panel->tenancy->keyOf($tenant),
             'resource' => $resource->path(),
             'actor' => RecordKey::of($event->actor),
             'deleted' => $event instanceof RecordDeleted,

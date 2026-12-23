@@ -209,11 +209,13 @@ The divisor must be greater than zero. To shorten large numbers, use :rust[`comp
 
 ### Choosing a locale
 
-By default, numbers follow the panel's locale. You may pass a BCP 47 language tag to :rust[`locale`]:go[`Locale`] to use a different format. Here, the totals are in euros and use German punctuation:
+By default, numbers follow the panel's locale. You may pass a BCP 47 language tag to :rust[`locale`]:go[`Locale`]:php[`locale`] to use a different format. Here, the totals are in euros and use German punctuation:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-16]{meta='preview="Three orders with their totals in euros written the German way: 378,00 €, 129,00 € and 64,50 €."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/orders.go#tables/text-column/text-formatting-16]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-16]{meta='title="app/Admin/OrderResource.php"'}
 
 Changing the currency or locale doesn't convert an amount between currencies.
 
@@ -559,13 +561,15 @@ By default, text sorts alphabetically, with upper and lower case together. To di
 
 ### Showing translated text
 
-Use :rust[`translatable`]:go[`Translatable`] to show a [translated field](../forms/translatable-fields.md) in the content language your team selects above the table:
+Use :rust[`translatable`]:go[`Translatable`]:php[`translatable`] to show a [translated field](../forms/translatable-fields.md) in the content language your team selects above the table:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/translated]{meta='preview="A Summary column with a Spanish translation and an English fallback marked en."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/translated]{meta='title="admin/columns.go"'}
 
-Configure the panel's content locales and a translation driver that handles the field. Halogen checks both when the panel registers. If the driver falls back to another language, the cell names that language.
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/translated]{meta='title="app/Admin/ProductResource.php"'}
+
+Configure the panel's content locales and a translation driver that handles the field. Halogen checks both :rust[when the panel registers]:go[when the panel registers]:php[in the panel's test]. If the driver falls back to another language, the cell names that language.
 
 If you enable sorting, Halogen sorts by the selected language. A search checks both the selected language and the fallback.
 
@@ -645,7 +649,7 @@ A text column also has the [methods that columns share](columns.md). See [relati
 | Icon | `icon`, `icon_with` | `Icon`, `IconFunc` | `icon` | Show an icon before the text. |
 | Numbers | `numeric`, `money` | `Numeric`, `Money` | `numeric`, `money` | Set decimal places or a currency. |
 | Scale | `divide_by`, `compact` | `DivideBy`, `Compact` |  | Change units or shorten large numbers. |
-| Locale | `locale` | `Locale` |  | Choose a number format by language tag. |
+| Locale | `locale` | `Locale` | `locale` | Choose a number format by language tag. |
 | Dates | `date`, `date_time`, `time`, `since` | `Date`, `DateTime`, `Time`, `Since` | `date`, `dateTime`, `time`, `since` | Show a date, time, both or a relative time. |
 | Detail | `date_style`, `time_style` | `DateStyle`, `TimeStyle` | `dateStyle`, `timeStyle` | Set the length of each part. |
 | Time on hover | `date_tooltip`, `date_time_tooltip`, `time_tooltip`, `since_tooltip` | `DateTooltip`, `DateTimeTooltip`, `TimeTooltip`, `SinceTooltip` | `dateTooltip` | Show a second format on hover or focus. |
