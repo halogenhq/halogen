@@ -13,9 +13,10 @@ use serde_json::{Map, Value};
 
 use crate::action::builtin_label_key;
 use crate::assistant::undone::{self, UndoOrigin};
-use crate::events::{ActionRan, BulkActionRan, FieldChange, MASKED};
+use crate::events::{ActionRan, BulkActionRan, FieldChange};
 use crate::export::owner;
 use crate::form::format_states;
+use crate::form::passwords::{Passwords, holds_mask};
 use crate::i18n;
 use crate::panel::AnyPanel;
 use crate::resource::{Update, Write, WriteKind, key_segment};
@@ -247,6 +248,9 @@ pub(crate) async fn offer<U: PanelUser>(
     let mut records = Vec::new();
     let mut seen = BTreeSet::new();
     let declared = resource.navigation().declared_slug();
+    let fields = resource.schema().form_fields();
+    let recorded = fields.iter().filter(|field| Passwords::are_recorded_in(field));
+    let passwords: Vec<&str> = recorded.map(|field| field.name()).collect();
     for write in writes.into_iter().filter(|write| write.resource == declared) {
         let Some(version) = version_left(&versions, &write) else {
             continue;
@@ -254,7 +258,9 @@ pub(crate) async fn offer<U: PanelUser>(
         let previous: Map<String, Value> = write
             .changes
             .into_iter()
-            .filter(|change| change.old != MASKED)
+            // A value whose passwords are masked or left out can't go back, since writing it would lose them.
+            .filter(|change| !holds_mask(&change.old) && !holds_mask(&change.new))
+            .filter(|change| !passwords.iter().any(|name| *name == change.field))
             .map(|change| (change.field, change.old))
             .collect();
         if previous.is_empty() {

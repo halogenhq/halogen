@@ -1484,6 +1484,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 ::core::option::Option::None => ::halogen::macro_support::changes(
                     model_facts(),
                     write_facts(),
+                    &form_spec(),
                     ::core::option::Option::Some(before),
                     ::core::option::Option::Some(record),
                 ),

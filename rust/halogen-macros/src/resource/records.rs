@@ -187,7 +187,8 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
                 record: ::core::option::Option::Some(record),
                 deleted: ::core::option::Option::None,
             };
-            let deleting = ::halogen::macro_support::Deleting { slug, model: model_facts(), writes: write_facts() };
+            let form = form_spec();
+            let deleting = ::halogen::macro_support::Deleting { slug, model: model_facts(), writes: write_facts(), form: &form };
             ::halogen::macro_support::delete(deleting, &::halogen::macro_support::Writing::new(user, &[]), &mut hooks).await
         }
     }

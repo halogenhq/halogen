@@ -15,6 +15,7 @@ mod fill;
 mod form;
 mod hidden_entries;
 mod hidden_fields;
+mod item_secrets;
 mod left_out_pages;
 mod list;
 mod mcp;

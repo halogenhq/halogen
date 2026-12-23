@@ -15,6 +15,7 @@ use super::writes::EditForm;
 use crate::action::Replica;
 use crate::events::FieldChange;
 use crate::form::input::FormInput;
+use crate::form::passwords::Passwords;
 use crate::form::spec::FormSpec;
 use crate::form::{FieldAccess, FileRules, ItemKeys, KeptUpload, Rollback, StoredFiles, UploadTarget, kept_upload};
 use crate::resource::{BoxFuture, ErasedRecord};
@@ -280,7 +281,7 @@ impl<'a> TakenValues<'a> {
         for (value, taken) in preceding {
             changes.extend(value.write_before(write, form, taken).await?);
         }
-        Ok(changes)
+        Ok(Passwords::of(write.edit.form.fields()).mask(changes))
     }
 
     /// Writes each value that follows the record as `write` says, and returns the changes of those that changed.
@@ -289,7 +290,7 @@ impl<'a> TakenValues<'a> {
         for (value, taken) in self.0 {
             changes.extend(value.write(write, taken).await?);
         }
-        Ok(changes)
+        Ok(Passwords::of(write.edit.form.fields()).mask(changes))
     }
 }
 

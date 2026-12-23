@@ -1,6 +1,7 @@
 use serde_json::{Map, Value};
 
-use crate::events::{FieldChange, MASKED};
+use crate::events::FieldChange;
+use crate::form::passwords::Passwords;
 use crate::form::{Field, FormSpec};
 
 // What a save of a page's form changed, `before` being what its `mount` gave. A password is masked, as is a list whose
@@ -10,7 +11,8 @@ pub(crate) fn changes(
     before: Option<&Map<String, Value>>,
     after: &Map<String, Value>,
 ) -> Vec<FieldChange> {
-    form.fields()
+    let changes = form
+        .fields()
         .filter(|field| !field.is_current_password())
         .filter_map(|field| {
             let name = field.name();
@@ -19,11 +21,12 @@ pub(crate) fn changes(
             (old != new).then(|| FieldChange {
                 field: name.into(),
                 label: None,
-                old: shown(field, old),
-                new: shown(field, new),
+                old: old.clone(),
+                new: new.clone(),
             })
         })
-        .collect()
+        .collect();
+    Passwords::of(form.fields()).mask(changes)
 }
 
 // A password left blank is none.
@@ -33,20 +36,6 @@ fn filled<'a>(field: &Field, value: Option<&'a Value>) -> &'a Value {
         .unwrap_or(&Value::Null)
 }
 
-fn shown(field: &Field, value: &Value) -> Value {
-    if value.is_null() || !holds_password(field) {
-        return value.clone();
-    }
-    MASKED.into()
-}
-
-fn holds_password(field: &Field) -> bool {
-    field.is_password()
-        || field
-            .items()
-            .is_some_and(|items| items.kinds().iter().any(|kind| kind.form.fields().any(holds_password)))
-}
-
 #[cfg(test)]
 mod tests {
     use serde::{Deserialize, Serialize};
@@ -54,6 +43,7 @@ mod tests {
 
     use super::*;
     use crate::action::{Input, InputField};
+    use crate::events::MASKED;
     use crate::form::{Form, FormValue, Repeater, TextInput};
 
     #[derive(Serialize, Deserialize)]
