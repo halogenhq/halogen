@@ -32,6 +32,7 @@ use Halogen\Action\UrlAction;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\Columns;
+use Halogen\Eloquent\Dialect;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\Relation;
 use Halogen\Eloquent\ValueKind;
@@ -62,10 +63,12 @@ use Halogen\Form\Shown;
 use Halogen\Form\Step;
 use Halogen\Http\AssetModules;
 use Halogen\Http\DashboardFilters;
+use Halogen\Http\ListSearch;
 use Halogen\Http\NoRecord;
 use Halogen\Http\PageResource;
 use Halogen\Http\RecordForm;
 use Halogen\Http\ResourceActions;
+use Halogen\Http\SourceResource;
 use Halogen\Http\UserMenuPage;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Relations\ManagedResource;
@@ -74,6 +77,7 @@ use Halogen\Relations\RelationManagers;
 use Halogen\Schema\Expr;
 use Halogen\Schema\Operation;
 use Halogen\Schema\RichEditorTool;
+use Halogen\Schema\SearchMode;
 use Halogen\Support\DrawnByHost;
 use Halogen\Support\Responsive;
 use Halogen\Table\Column;
@@ -313,6 +317,28 @@ final class Declarations
     }
 
     /** @param Page<*> $page */
+    private function pageTable(PageResource $resource, Page $page): void
+    {
+        try {
+            $source = $resource->source();
+            $problems = $source?->problems() ?? [];
+        } catch (TypeError|BindingResolutionException $error) {
+            $this->problems[] = $page::class."::table(): {$error->getMessage()}";
+
+            return;
+        }
+        if ($source === null) {
+            return;
+        }
+        array_push($this->problems, ...array_map(fn (string $problem): string => $source->source::class.": {$problem}", $problems));
+        // The rows have no table whose columns to check.
+        [$tables, $this->tables] = [$this->tables, null];
+        $this->each($source, 'table', fn (): array => [...($table = $source->resolveTable())->columns, ...$table->filters]);
+        $this->list($source);
+        $this->tables = $tables;
+    }
+
+    /** @param Page<*> $page */
     private function formPage(PageResource $resource, Page $page): void
     {
         $at = $page::class.'::form()';
@@ -325,6 +351,7 @@ final class Declarations
 
             return;
         }
+        $this->pageTable($resource, $page);
         $isSaved = $page instanceof FormPage;
         if ($page instanceof FormPage && $page->submitAbility() !== null) {
             $this->ability($page::class.'::submitAbility()', self::gated($resource), $page->submitAbility(), takesRecord: false);
@@ -350,6 +377,8 @@ final class Declarations
      */
     private static function gated(Resource $resource): string
     {
+        $resource = $resource instanceof SourceResource ? $resource->page : $resource;
+
         return $resource instanceof PageResource ? $resource->abilityModel() ?? NoRecord::class : $resource->model();
     }
 
@@ -400,7 +429,11 @@ final class Declarations
     /** @param \Halogen\Resource<Model> $resource */
     private static function at(Resource $resource): string
     {
-        return $resource instanceof ManagedResource ? $resource->registered->manager::class : $resource::class;
+        return match (true) {
+            $resource instanceof ManagedResource => $resource->registered->manager::class,
+            $resource instanceof SourceResource => $resource->source::class,
+            default => $resource::class,
+        };
     }
 
     /** @param \Halogen\Resource<Model> $resource */
@@ -853,6 +886,9 @@ final class Declarations
         foreach ($table->searchable as $column) {
             $this->named($resource, "{$at}: searchable()", $column, isSearched: true);
         }
+        if ($table->searchMode === SearchMode::FullText) {
+            $this->fullText($at, $resource, $table);
+        }
         foreach ($table->groups as $group) {
             $name = "{$at}: the group [{$group->name()}]";
             array_push($this->problems, ...array_map(fn (string $problem): string => "{$name} {$problem}.", $group->problems()));
@@ -870,6 +906,28 @@ final class Declarations
             $this->cursor($at, $resource, $table);
         }
         $this->writes($at, $resource, $table);
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private function fullText(string $at, Resource $resource, Table $table): void
+    {
+        $indexed = ListSearch::indexed([...array_merge(...array_map(fn (Column $column): array => $column->isInListSearch ? $column->searchColumns() : [], $table->columns)), ...$table->searchable]);
+        if ($indexed === []) {
+            $this->problems[] = "{$at}: searchMode(SearchMode::FullText) has no index to read. Make a text column searchable.";
+        }
+        $model = new ($resource->model());
+        if (! Dialect::losesNulls($model)) {
+            return;
+        }
+        if ($table->searchVector !== null) {
+            $this->named($resource, "{$at}: searchVector()", $table->searchVector);
+
+            return;
+        }
+        $nullable = array_filter($indexed, fn (string $name): bool => $this->isNullable($model, $name));
+        if ($nullable !== []) {
+            $this->problems[] = "{$at}: a full-text search never finds a record whose [".implode(', ', $nullable).'] is null. Give the column a default, or keep the words in a searchVector().';
+        }
     }
 
     /**
@@ -1345,6 +1403,11 @@ final class Declarations
     private function itemAbility(string $at, Resource $resource, string $ability): void
     {
         $model = self::gated($resource);
+        if ($resource instanceof SourceResource) {
+            $this->ability($at, $model, $ability, takesRecord: false);
+
+            return;
+        }
         $policy = $this->gate->getPolicyFor($model);
         if (! is_object($policy)) {
             $this->problems[] = "{$at} asks for the ability [{$ability}], and {$model} has no policy.";

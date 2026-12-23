@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Closure;
+use Halogen\Action\InputClass;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
+use Halogen\Eloquent\Dialect;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\Relation;
 use Halogen\Form\Field;
 use Halogen\I18n\Words;
 use Halogen\Resource;
+use Halogen\Schema\SearchMode;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
 use Halogen\Table\Constraint;
@@ -62,19 +65,28 @@ final readonly class ListTables
         }
 
         $extra = array_values(array_filter($table->searchable, $isOpen));
+        $searched = [...array_merge(...array_map(fn (Column $column): array => $column->isInListSearch ? $column->searchColumns() : [], $columns)), ...$extra];
+        // What an index, an engine or the host finds in a withheld column would tell its value.
+        $isWithheld = count($searched) < count($table->searchable) + array_sum(array_map(fn (Column $column): int => $column->isInListSearch ? count($column->searchColumns()) : 0, $table->columns));
+        $mode = $table->searchMode;
+        if ($mode !== SearchMode::Trigram && ($isWithheld || $mode === SearchMode::FullText && (ListSearch::indexed($searched) === [] || ! Dialect::hasFullText(new ($resource->model()))))) {
+            $mode = SearchMode::Contains;
+        }
 
         return new ListTable(
             $table,
             $columns,
             $this->filters($resource, $table, $isOpen),
             array_values(array_filter($table->tabs, fn (Tab $tab): bool => array_all($tab->filters, fn (array $filter): bool => $isOpen($filter[0])))),
-            [...array_merge(...array_map(fn (Column $column): array => $column->isInListSearch ? $column->searchColumns() : [], $columns)), ...$extra],
+            $searched,
             $this->searchLabels($columns, $extra),
             array_values(array_filter($sort === null ? $table->defaultSort : [$sort], fn (Sort $level): bool => $level->column === null || $isOpen($level->column))),
             array_values(array_filter($table->groups, fn (Group $group): bool => $isOpen($group->column))),
             $table->board !== null && $isOpen($table->board->column) && ($table->board->title === null || $isOpen($table->board->title)) ? $table->board : null,
             $table->calendar?->shownTo($isOpen),
             $table->position !== null && ! $table->isReadOnly && $isOpen($table->position) && $this->access->allows($resource, 'reorder'),
+            $mode,
+            $table->searchedUsing !== null && ! $isWithheld,
         );
     }
 
@@ -94,11 +106,12 @@ final readonly class ListTables
                 }
             } elseif ($filter instanceof FormFilter) {
                 $fields = array_values(array_filter($filter->form()->fields, fn (Field $field): bool => $this->access->shows($resource, $field, null)));
+                $input = $filter->inputClass();
                 $filter = $filter->shownAs($this->access->form($resource, $fields, null), /** @return array<string, mixed>|null */
-                    function (array $asked) use ($resource, $fields): ?array {
+                    function (array $asked) use ($resource, $fields, $input): ?array {
                         try {
                             // The form reads the related records, whose lists read their tables here.
-                            return $this->container->make(RecordForm::class)->input($resource, $fields, DashboardFilters::typed($asked, $fields));
+                            return $this->container->make(RecordForm::class)->input($resource, $fields, DashboardFilters::typed(InputClass::typed($input, $asked), $fields));
                         } catch (ValidationException) {
                             return null;
                         }

@@ -681,6 +681,13 @@ final class Declarations
                 self::titled(fn (Table $table): Table => $table->paginated([10, 25])->allPaginationPageOption()),
                 self::toolbar(PublishSelected::class),
             ],
+            'table-counts' => [
+                self::titled(fn (Table $table): Table => $table->countLimit(100)),
+                self::columns(fn (Columns $post): array => [TextColumn::make($post->title)->searchable()]),
+            ],
+            'lazy-column-state' => [
+                self::columns(fn (Columns $post): array => [TextColumn::make($post->title)->cardTitle(), TextColumn::computed('reach', fn (Post $post): string => 'Trending')->lazy()->cardMeta()]),
+            ],
             'table-query' => [
                 self::grouped(fn (Group $group): Group => $group->collapsible()),
                 self::grouped(fn (Group $group): Group => $group->collapsible()),

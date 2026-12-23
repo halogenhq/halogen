@@ -8,6 +8,7 @@ use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
 use Halogen\Http\Catalog;
 use Halogen\Http\CellWrite;
+use Halogen\Http\Failure;
 use Halogen\Http\ListQuery;
 use Halogen\Http\ListTables;
 use Halogen\Http\RecordEntries;
@@ -64,6 +65,7 @@ final readonly class ListController
     /** Writes the column that a cell of the list, a card of its board or a day of its calendar does. */
     public function updateColumn(Request $request, RecordWriter $writer, SavedRecord $saved, string $record, string $column): RedirectResponse
     {
+        Failure::keepsStatus($request);
         $table = $this->tables->of($this->resource);
         $cell = CellWrite::of($table, $column) ?? abort(404);
         abort_if($table->declared->isReadOnly, 403);
@@ -92,6 +94,7 @@ final readonly class ListController
 
     public function reorder(Request $request, RecordWriter $writer): RedirectResponse
     {
+        Failure::keepsStatus($request);
         $this->access->authorize($this->resource, 'reorder');
         $table = $this->tables->of($this->resource);
         abort_if($table->declared->isReadOnly, 403);

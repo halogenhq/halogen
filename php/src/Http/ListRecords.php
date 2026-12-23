@@ -31,9 +31,6 @@ use SortDirection;
  */
 final class ListRecords
 {
-    // Past these, the search is one phrase.
-    private const int MAX_TERMS = 50;
-
     /**
      * @param  \Halogen\Resource<Model>  $resource
      * @param  Builder<Model>  $query  Those of its records to look in.
@@ -42,19 +39,7 @@ final class ListRecords
     public static function matching(Resource $resource, Builder $query, ListTable $table, ListQuery $asked): Builder
     {
         $asked->tab?->apply($query);
-        $searches = [[$asked->search ?? '', $table->searched]];
-        foreach ($asked->searchColumns as $name => $search) {
-            $searches[] = [$search, $table->searchedAlone($name)];
-        }
-        foreach ($searches as [$search, $columns]) {
-            foreach ($table->declared->splitsSearch ? self::terms($search) : array_filter([$search], fn (string $term): bool => $term !== '') as $term) {
-                $query->where(function (Builder $query) use ($resource, $columns, $term): void {
-                    foreach ($columns as $column) {
-                        self::orContains($resource, $query, $column, $term);
-                    }
-                });
-            }
-        }
+        ListSearch::keep($resource, $query, $table, $asked);
         foreach ($table->filters as $filter) {
             if ($filter instanceof ValueFilter && isset($asked->filters[$filter->name])) {
                 $filter->apply($query, $asked->filters[$filter->name]);
@@ -110,6 +95,10 @@ final class ListRecords
         $group = $table->group($asked->group?->name);
         if ($group !== null) {
             self::orderByGroup($resource, $query, $group, $asked->group?->descending ? SortDirection::Descending : SortDirection::Ascending);
+        }
+        if ($asked->isByRelevance) {
+            [$words] = Dialect::fullTextWords($query, ListSearch::terms($asked->search ?? ''));
+            Dialect::orderByRelevance($query, ListSearch::indexed($table->searched), $words, $table->declared->searchLanguage, $table->declared->searchVector?->name());
         }
         foreach ($asked->sort as $level) {
             foreach ($table->sortOf($level->name) as $column) {
@@ -190,12 +179,12 @@ final class ListRecords
     }
 
     /**
-     * How many records each of the queries keeps, in one query.
+     * How many records each of the queries keeps, in one query, which counts no more than the limit.
      *
      * @param  non-empty-list<Builder<Model>>  $queries
      * @return list<int>
      */
-    public static function counts(array $queries): array
+    public static function counts(array $queries, ?int $limit = null): array
     {
         $connection = $queries[0]->getModel()->getConnection();
         $counts = $connection->query();
@@ -203,24 +192,14 @@ final class ListRecords
             if ($query->getQuery()->columns === null) {
                 $query->select($query->getModel()->getQualifiedKeyName());
             }
+            if ($limit !== null) {
+                $query->limit($limit);
+            }
             $counts->selectSub($connection->query()->fromSub($query->toBase(), 'kept')->selectRaw('count(*)'), "count_{$at}");
         }
         $row = (array) $counts->first();
 
         return array_map(fn (int $at): int => (int) (is_numeric($row["count_{$at}"] ?? null) ? $row["count_{$at}"] : 0), array_keys($queries));
-    }
-
-    /**
-     * The words of a search, where a quoted phrase is one.
-     *
-     * @return list<string>
-     */
-    public static function terms(string $search): array
-    {
-        preg_match_all('/(?:"[^"]*(?:"|$)|[^\s"]+)+/u', $search, $found);
-        $terms = array_values(array_filter(array_map(fn (string $term): string => trim(str_replace('"', '', $term)), $found[0]), fn (string $term): bool => $term !== ''));
-
-        return count($terms) > self::MAX_TERMS ? [$search] : $terms;
     }
 
     /** @return 'asc'|'desc' */
@@ -243,20 +222,6 @@ final class ListRecords
         }
 
         return $related;
-    }
-
-    /**
-     * @param  \Halogen\Resource<*>  $resource
-     * @param  Builder<Model>  $query
-     * @param  ModelColumn<Model, mixed>|RelatedColumn<*, mixed>  $column
-     */
-    private static function orContains(Resource $resource, Builder $query, ModelColumn|RelatedColumn $column, string $term): void
-    {
-        if ($column instanceof RelatedColumn) {
-            $query->orWhereHas($column->relation(), fn (Builder $related) => Dialect::whereContains(self::scoped($resource, $related), $column->name(), $term));
-        } else {
-            Dialect::whereContains($query, $column->name(), $term, 'or');
-        }
     }
 
     /**

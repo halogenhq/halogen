@@ -10,6 +10,7 @@ use Halogen\Schema\CalendarView;
 use Halogen\Schema\FilterValue;
 use Halogen\Schema\ListLayout;
 use Halogen\Schema\Map;
+use Halogen\Schema\SearchMode;
 use Halogen\Schema\SortLevel;
 use Halogen\Schema\TableQuery;
 use Halogen\Table\FieldsFilter;
@@ -44,6 +45,8 @@ final readonly class ListQuery
      * @param  array<string, string>  $searchColumns
      * @param  array<string, array<mixed>>  $fields  The filters by an object of values.
      * @param  ListLayout|null  $layout  What the list shows in place of its rows.
+     * @param  bool  $isByRelevance  Whether the most relevant records to the search come first.
+     * @param  int|null  $total  How many records another page of the list counted.
      * @param  array<int>  $limits  How many records each column of the board shows, by its value.
      */
     private function __construct(
@@ -63,6 +66,8 @@ final readonly class ListQuery
         public ?CalendarView $calendar = null,
         public ?string $date = null,
         public array $limits = [],
+        public ?int $total = null,
+        public bool $isByRelevance = false,
     ) {}
 
     /**
@@ -78,12 +83,15 @@ final readonly class ListQuery
         $isByCursor = $table->declared->pagination->isByCursor();
         // The layouts are the page's own list's.
         $layout = $namespace === null ? self::layout($table, $asked['layout'] ?? null) : null;
-        $sort = self::sort($table, self::text($asked['sort'] ?? null) ?? '');
+        $search = $table->searched === [] ? null : self::text(mb_substr(self::text($asked['search'] ?? null) ?? '', 0, self::MAX_SEARCH));
         $group = match (true) {
             $layout !== null => null,
             array_key_exists('group', $asked) => self::group($table, self::text($asked['group'])),
             default => $table->defaultGroup(),
         };
+        $sort = self::sort($table, self::text($asked['sort'] ?? null) ?? '');
+        $isByRelevance = $table->searchMode === SearchMode::FullText && $search !== null && $group === null && $sort === [];
+        $sort = $sort === [] && ! $isByRelevance ? $table->defaultSort() : $sort;
         $order = $request->path()."?{$namespace}?".implode(',', array_map(fn (?SortLevel $level): string => $level === null ? '' : ($level->descending ? '-' : '').$level->name, [$group, ...$sort]));
         $sealed = $isByCursor ? self::text($asked['cursor'] ?? null) : null;
         $cursor = $sealed === null ? null : self::open($sealed, $order);
@@ -91,7 +99,7 @@ final readonly class ListQuery
         return new self(
             page: $isByCursor || $layout !== null ? null : self::whole($asked['page'] ?? null),
             perPage: $perPage === null || in_array($perPage, $table->declared->pageSizes(), true) ? $perPage : $table->declared->defaultPageSize(),
-            search: $table->searched === [] ? null : self::text(mb_substr(self::text($asked['search'] ?? null) ?? '', 0, self::MAX_SEARCH)),
+            search: $search,
             filters: self::filters($table, $asked),
             sort: $sort,
             tab: $table->tab(self::text($asked['tab'] ?? null)),
@@ -105,13 +113,15 @@ final readonly class ListQuery
             calendar: $layout === ListLayout::Calendar ? CalendarView::tryFrom(self::text($asked['calendar'] ?? null) ?? '') ?? $table->calendar?->view() : null,
             date: $layout === ListLayout::Calendar ? self::day($asked['date'] ?? null) : null,
             limits: $layout === ListLayout::Board ? self::limits($asked['limits'] ?? null) : [],
+            total: self::whole($asked['total'] ?? null),
+            isByRelevance: $isByRelevance,
         );
     }
 
     /** The first page alone. */
     public function first(): self
     {
-        return new self(null, $this->perPage, $this->search, $this->filters, $this->sort, $this->tab, null, null, $this->order, $this->group, $this->searchColumns, $this->fields, $this->layout, $this->calendar, $this->date, $this->limits);
+        return new self(null, $this->perPage, $this->search, $this->filters, $this->sort, $this->tab, null, null, $this->order, $this->group, $this->searchColumns, $this->fields, $this->layout, $this->calendar, $this->date, $this->limits, isByRelevance: $this->isByRelevance);
     }
 
     /**
@@ -398,9 +408,8 @@ final readonly class ListQuery
                 $levels[$name] ??= new SortLevel(str_starts_with($level, '-'), $name);
             }
         }
-        $levels = array_slice(array_values($levels), 0, self::MAX_SORTS);
 
-        return $levels === [] ? $table->defaultSort() : $levels;
+        return array_slice(array_values($levels), 0, self::MAX_SORTS);
     }
 
     public static function whole(mixed $value): ?int

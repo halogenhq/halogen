@@ -8,6 +8,7 @@ use Closure;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\Schema\SearchMode;
 use Halogen\Schema\SortLevel;
 use Halogen\Table\Board;
 use Halogen\Table\Calendar;
@@ -17,6 +18,7 @@ use Halogen\Table\Group;
 use Halogen\Table\Sort;
 use Halogen\Table\Tab;
 use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -34,6 +36,8 @@ final class ListTable
      * @param  list<string>|null  $searchLabels  Where the search looks in a column that the list doesn't mark.
      * @param  list<Sort>  $defaultSort
      * @param  list<Group>  $groups
+     * @param  SearchMode  $searchMode  How the user's search finds its words.
+     * @param  bool  $isSearchedUsing  Whether the host's own conditions search for the user.
      * @param  bool  $isReorderable  Whether the user puts the records in order.
      */
     public function __construct(
@@ -48,6 +52,8 @@ final class ListTable
         public private(set) ?Board $board = null,
         public private(set) ?Calendar $calendar = null,
         public private(set) bool $isReorderable = false,
+        public readonly SearchMode $searchMode = SearchMode::Contains,
+        public readonly bool $isSearchedUsing = false,
     ) {}
 
     /** @return list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Closure> None for a name that the list doesn't sort by. */
@@ -126,6 +132,7 @@ final class ListTable
     {
         $table = clone $this;
         [$table->board, $table->calendar, $table->isReorderable] = [null, null, false];
+        $table->columns = array_map(fn (Column $column): Column => $column instanceof TextColumn && $column->isLazy ? $column->withRows() : $column, $table->columns);
 
         return $table;
     }

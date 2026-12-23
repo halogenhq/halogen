@@ -44,6 +44,7 @@ final readonly class ResourceAccess
     /** @param Resource<*> $resource */
     public function inspect(Resource $resource, string $ability, ?Model $record = null): Response
     {
+        $resource = $resource instanceof SourceResource ? $resource->page : $resource;
         if ($resource instanceof PageResource) {
             return $this->gate->inspect($resource->abilityFor($ability), $resource->abilityModel() ?? []);
         }
@@ -159,6 +160,7 @@ final readonly class ResourceAccess
     /** @param Resource<*> $resource */
     private function takesRecord(Resource $resource, string $ability): bool
     {
+        $resource = $resource instanceof SourceResource ? $resource->page : $resource;
         $policy = $this->gate->getPolicyFor($resource instanceof PageResource ? $resource->abilityModel() ?? $resource->model() : $resource->model());
 
         return is_object($policy) && method_exists($policy, $ability)
@@ -179,6 +181,10 @@ final readonly class ResourceAccess
      */
     private static function subject(Resource $resource, ?Model $record): Model|string|array
     {
+        if ($resource instanceof SourceResource) {
+            return $resource->page->abilityModel() ?? [];
+        }
+
         return $record ?? ($resource instanceof PageResource ? $resource->abilityModel() ?? [] : $resource->model());
     }
 

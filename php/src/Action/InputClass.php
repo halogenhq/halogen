@@ -36,6 +36,7 @@ final class InputClass
             $type === null => null,
             is_a($type, DateTimeInterface::class, true) => 'datetime',
             is_a($type, BackedEnum::class, true) => $type,
+            is_a($type, Input::class, true) => 'array',
             default => ['string' => 'string', 'int' => 'integer', 'float' => 'float', 'bool' => 'boolean', 'array' => 'array'][$type] ?? null,
         };
     }
@@ -90,6 +91,7 @@ final class InputClass
             $isOfType = match (true) {
                 $type === null, $type === 'mixed' => true,
                 is_a($type, DateTimeInterface::class, true) => is_string($value) && strtotime($value) !== false,
+                is_a($type, Input::class, true) => is_array($value) && self::decode($type, $value) !== null,
                 is_a($type, BackedEnum::class, true) => is_scalar($value) && array_any($type::cases(), fn (BackedEnum $case): bool => $case->value === $value),
                 default => match ($type) {
                     'int' => is_int($value),
@@ -129,8 +131,36 @@ final class InputClass
         return match (true) {
             $value instanceof BackedEnum => $value->value,
             $value instanceof DateTimeInterface => Date::instance($value)->toJSON(),
+            $value instanceof Input => self::values($value),
             default => $value,
         };
+    }
+
+    /**
+     * The texts of a query string, with the numbers inside a nested input as numbers, as a form's JSON sends them. A text
+     * that is no number stays one, for its field's rule to refuse.
+     *
+     * @param  class-string<Input>  $input
+     * @param  array<mixed>  $texts
+     * @return array<mixed>
+     */
+    public static function typed(string $input, array $texts): array
+    {
+        foreach (self::parameters($input) as $name => $parameter) {
+            $type = self::typeOf($parameter);
+            if ($type === null || ! is_a($type, Input::class, true) || ! is_array($texts[$name] ?? null)) {
+                continue;
+            }
+            $texts[$name] = self::typed($type, $texts[$name]);
+            foreach (self::parameters($type) as $inner => $held) {
+                $text = $texts[$name][$inner] ?? null;
+                if (is_string($text) && is_numeric($text) && in_array(self::typeOf($held), ['int', 'float'], true)) {
+                    $texts[$name][$inner] = $text + 0;
+                }
+            }
+        }
+
+        return $texts;
     }
 
     /**
@@ -202,6 +232,10 @@ final class InputClass
 
     public static function cast(mixed $value, ?string $type): mixed
     {
+        if ($type !== null && is_a($type, Input::class, true) && is_array($value)) {
+            /** @var array<string, mixed> $value */
+            return self::make($type, $value);
+        }
         if ($type !== null && is_a($type, DateTimeInterface::class, true) && ($value instanceof DateTimeInterface || is_string($value))) {
             $date = $value instanceof DateTimeInterface ? $value : Date::parse($value);
 

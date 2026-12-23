@@ -46,9 +46,10 @@ final readonly class RecordValues
      * @param  \Halogen\Resource<Model>  $resource
      * @param  list<Column>  $columns
      * @param  array<string, CellState>  $links  Those of the cells that lead to a related record.
+     * @param  array<string, mixed>  $loaded  The values that one call loaded for all the page's records.
      * @param  list<string>  $carried  The columns that the list's layouts read, beside those that it shows.
      */
-    public function row(Resource $resource, Model $record, array $columns, array $links = [], ?Color $color = null, array $carried = []): ResourceRecord
+    public function row(Resource $resource, Model $record, array $columns, array $links = [], ?Color $color = null, array $carried = [], array $loaded = []): ResourceRecord
     {
         $names = $carried;
         $cells = array_intersect_key($links, array_flip(array_map(fn (Column $column): string => $column->name(), $columns)));
@@ -63,10 +64,12 @@ final readonly class RecordValues
                 if (ManagedResource::isOfJoinRow($source)) {
                     $values[$column->name()] = $this->ofJoinRow($record, $source->name());
                 }
-            } else {
+            } elseif (array_key_exists($column->name(), $loaded)) {
+                $values[$column->name()] = $loaded[$column->name()];
+            } elseif (! $column instanceof TextColumn || ! $column->isLazy) {
                 $values[$column->name()] = $this->of($record, $source);
             }
-            if ($column instanceof TextColumn && $column->rendersHtml()) {
+            if ($column instanceof TextColumn && $column->rendersHtml() && ! $column->isLazy) {
                 $values[$column->name()] = $column->render($values[$column->name()] ?? null);
             }
             $cell = $column->cell($record);

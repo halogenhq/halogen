@@ -8,13 +8,17 @@ use Halogen\Action\BoundActions;
 use Halogen\Eloquent\Conditions;
 use Halogen\Http\ActionStates;
 use Halogen\Http\ListQuery;
+use Halogen\Http\ListTable;
 use Halogen\Http\ListTables;
 use Halogen\Http\RecordList;
 use Halogen\Http\RecordValues;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceActions;
 use Halogen\Http\ResourceSchema;
+use Halogen\Http\SourceResource;
 use Halogen\Resource;
+use Halogen\Schema\Map;
+use Halogen\Table\Pagination;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use LogicException;
@@ -67,6 +71,26 @@ final readonly class WidgetTables
             $namespace,
             $shown->isPaginated ? null : $shown->limit,
         );
+
+        return $this->shown($resource, $table, $list, $rows, $shown->isPaginated);
+    }
+
+    /** @return array<string, mixed> */
+    public function ofSource(SourceResource $source, Request $request): array
+    {
+        $table = $this->tables->of($source)->asRows();
+        $none = BoundActions::none();
+        $list = new RecordList($source, $table, ListQuery::read($request, $table, 'table'), $this->access, $this->values, $this->states, $none, $none, namespace: 'table');
+
+        return $this->shown($source, $table, $list, $none, $table->declared->pagination !== Pagination::None);
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return array<string, mixed>
+     */
+    private function shown(Resource $resource, ListTable $table, RecordList $list, BoundActions $rows, bool $isPaginated): array
+    {
         $icons = $list->iconNodes();
 
         return [
@@ -75,9 +99,9 @@ final readonly class WidgetTables
             ...(($groups = $list->groups()) === null ? [] : ['groups' => $groups]),
             ...(($summaries = $list->tableSummaries()) === null ? [] : ['summaries' => $summaries]),
             'query' => $list->query(),
-            'can' => $list->can(),
-            'recordActions' => $list->actions(),
-            'paginated' => $shown->isPaginated,
+            'can' => $resource instanceof SourceResource ? new Map : $list->can(),
+            'recordActions' => $resource instanceof SourceResource ? new Map : $list->actions(),
+            'paginated' => $isPaginated,
             ...($icons->entries === [] ? [] : ['recordIconNodes' => $icons]),
         ];
     }

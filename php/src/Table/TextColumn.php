@@ -22,6 +22,7 @@ use Halogen\Schema\Alignment;
 use Halogen\Schema\CardRole;
 use Halogen\Schema\TextColumn as Schema;
 use Halogen\Support\FormatsText;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -41,6 +42,12 @@ final class TextColumn extends Column
 
     /** @internal */
     public private(set) bool $linksToRelated = false;
+
+    /** @internal */
+    public private(set) bool $isLazy = false;
+
+    /** @internal */
+    public private(set) ?Closure $load = null;
 
     private bool $isHtml = false;
 
@@ -79,6 +86,30 @@ final class TextColumn extends Column
     public static function computed(string $name, Closure $state): self
     {
         return new self(new Computed($name, $state));
+    }
+
+    /**
+     * Shows what one call loads for all the records of a page, by their keys, as from another service. It loads after the
+     * page, as `lazy()` has it.
+     *
+     * @template TModel of Model
+     *
+     * @param  Closure(EloquentCollection<int, TModel>): iterable<array-key, mixed>  $load
+     */
+    public static function loaded(string $name, Closure $load): self
+    {
+        $column = self::computed($name, fn (): null => null)->lazy();
+        $column->load = $load;
+
+        return $column;
+    }
+
+    /** Loads the values after the page shows, where the closure of a computed column is slow. */
+    public function lazy(): self
+    {
+        $this->isLazy = true;
+
+        return $this;
     }
 
     /**
@@ -182,6 +213,15 @@ final class TextColumn extends Column
         return $this->action;
     }
 
+    /** @internal On a page that asks for no values once it shows. */
+    public function withRows(): self
+    {
+        $column = clone $this;
+        $column->isLazy = false;
+
+        return $column;
+    }
+
     /** @internal With the name that the list's row actions give the action, or null where none of them is it. */
     public function running(?string $name): self
     {
@@ -235,6 +275,7 @@ final class TextColumn extends Column
             ...array_keys(array_filter([
                 'counts icons(), which only an IconColumn draws.' => array_any($this->summarizers, fn (Summarizer $one): bool => $one instanceof Count && $one->countsIcons),
                 'shows its text as html() and as markdown(): keep one of the two.' => $this->isHtml && $this->isMarkdown,
+                'loads its values after the page, which only a computed column does.' => $this->isLazy && ! $this->column instanceof Computed,
                 'has urlUsing() and urlToRelated(): keep one of the two.' => $this->url !== null && $this->linksToRelated,
                 'has an action() and withoutClick(): keep one of the two.' => $this->action !== null && $this->isWithoutClick,
                 'has openUrlInNewTab() without a URL: call urlUsing().' => $this->opensInNewTab && $this->url === null && ! $this->linksToRelated,
@@ -254,6 +295,7 @@ final class TextColumn extends Column
             action: $this->actionName ?? Absent::Property,
             default: $this->default ?? Absent::Property,
             description: $this->description?->name() ?? Absent::Property,
+            lazy: $this->isLazy ?: Absent::Property,
             openUrlInNewTab: $this->opensInNewTab ?: Absent::Property,
             placeholder: $this->placeholder ?? Absent::Property,
             summarizers: $this->summaries(),

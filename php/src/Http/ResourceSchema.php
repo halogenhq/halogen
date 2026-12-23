@@ -20,6 +20,7 @@ use Halogen\Schema\ActionItem;
 use Halogen\Schema\Breadcrumb;
 use Halogen\Schema\CardRole;
 use Halogen\Schema\DefaultSort;
+use Halogen\Schema\EntryStates;
 use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\Form;
 use Halogen\Schema\Infolist;
@@ -27,6 +28,7 @@ use Halogen\Schema\Map;
 use Halogen\Schema\OptionModals;
 use Halogen\Schema\RecordClick;
 use Halogen\Schema\Resource as Schema;
+use Halogen\Schema\SearchMode;
 use Halogen\Schema\SortLevel;
 use Halogen\Schema\Table;
 use Halogen\Schema\TableGroup;
@@ -71,9 +73,10 @@ final readonly class ResourceSchema
             array_filter($this->actions->ofHeader($resource, Page::Index)->all(), fn (BoundAction $action): bool => $action->handler !== null && in_array($action->handler::class, $offered, true)),
         ));
 
+        $infolist = $viewed->infolist ?? $resource->resolveInfolist()?->toSchema($this->access->form($resource, [], null)) ?? Absent::Property;
         $table = $table->withColumns($this->running($table->columns, $this->actions->ofRows($resource)));
 
-        return $this->schema($resource, $resource->resolveForm()->toSchema($form, $grant), $this->table($table, $resource->resolveRecordTitle()?->name(), $rows, $toolbar, $header, $empty, expansion: $this->expansion($resource, $table)), $viewed, $breadcrumbs);
+        return $this->schema($resource, $resource->resolveForm()->toSchema($form, $grant), $this->table($table, $resource->resolveRecordTitle()?->name(), $rows, $toolbar, $header, $empty, expansion: $this->expansion($resource, $table)), $infolist, $viewed?->states, $breadcrumbs);
     }
 
     /**
@@ -123,11 +126,10 @@ final readonly class ResourceSchema
      * @param  Resource<*>  $resource
      * @param  list<Breadcrumb>  $breadcrumbs
      */
-    private function schema(Resource $resource, Form $form, Table $table, ?ViewedRecord $viewed = null, array $breadcrumbs = []): Schema
+    private function schema(Resource $resource, Form $form, Table $table, Infolist|Absent $infolist = Absent::Property, ?EntryStates $states = null, array $breadcrumbs = []): Schema
     {
         $model = new ($resource->model());
-        $infolist = $viewed->infolist ?? Absent::Property;
-        $drawn = $viewed?->states->iconNodes;
+        $drawn = $states?->iconNodes;
         $icons = [...IconDrawings::in($form, $table, $infolist)->entries ?? [], ...$drawn instanceof Map ? $drawn->entries : []];
 
         return new Schema(
@@ -176,11 +178,13 @@ final readonly class ResourceSchema
             allPaginationPageOption: $declared->offersAllRecords ?: Absent::Property,
             board: $table->board?->toSchema() ?? Absent::Property,
             calendar: $table->calendar?->toSchema() ?? Absent::Property,
+            clientSide: $declared->isClientSide && ! $isChoosing ?: Absent::Property,
             columnBorders: $declared->hasColumnBorders ?: Absent::Property,
             columnGroups: $declared->columnGroups($names) ?: Absent::Property,
             columnsLayout: $layout ?? Absent::Property,
             contentGrid: $declared->contentGrid ?? Absent::Property,
             withoutSavedViews: $declared->hasSavedViews ? Absent::Property : true,
+            countLimit: $declared->countLimit ?? Absent::Property,
             createAnother: $isChoosing || ! $declared->offersCreateAnother ? Absent::Property : true,
             defaultSort: $sorts[0] ?? Absent::Property,
             defaultSortThen: array_slice($sorts, 1) ?: Absent::Property,
@@ -212,6 +216,7 @@ final readonly class ResourceSchema
             reorderable: $table->isReorderable ?: Absent::Property,
             searchDebounce: $declared->searchDebounce ?? Absent::Property,
             searchLabels: $table->searchLabels ?? Absent::Property,
+            searchMode: $table->searchMode === SearchMode::Contains ? Absent::Property : $table->searchMode,
             searchOnBlur: $declared->searchesOnBlur ?: Absent::Property,
             searchPlaceholder: $declared->searchPlaceholder ?? Absent::Property,
             searchable: $table->searched === [] ? Absent::Property : true,

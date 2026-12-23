@@ -6,6 +6,7 @@ namespace Halogen\Http;
 
 use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
+use Halogen\Eloquent\Conditions;
 use Halogen\Icons\IconDrawings;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
@@ -22,6 +23,7 @@ use Halogen\Schema\RecordAbility;
 use Halogen\Schema\RecordActionState;
 use Halogen\Schema\RecordGroup;
 use Halogen\Schema\ResourceRecord;
+use Halogen\Schema\SearchMode;
 use Halogen\Schema\TableQuery;
 use Halogen\Schema\TableSummaries;
 use Halogen\Support\RecordKey;
@@ -33,6 +35,7 @@ use Halogen\Table\Filter;
 use Halogen\Table\Group;
 use Halogen\Table\IconColumn;
 use Halogen\Table\Pagination;
+use Halogen\Table\TextColumn;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -43,6 +46,7 @@ use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
+use Inertia\ScrollMetadata;
 
 /**
  * A page of a resource's list, read once for the props that share it.
@@ -70,6 +74,7 @@ final class RecordList
      * @param  \Halogen\Resource<Model>  $resource
      * @param  Builder<Model>|null  $records  Fewer of the resource's records, already in the user's reach.
      * @param  string|null  $namespace  What the query string keeps the list's state under.
+     * @param  string|null  $row  The route key of the one record that a list which scrolls reads again.
      * @param  int|null  $perPage  How many records a widget shows, in place of one of the table's page sizes.
      */
     public function __construct(
@@ -84,6 +89,7 @@ final class RecordList
         private readonly ?Builder $records = null,
         private readonly ?string $namespace = null,
         private readonly ?int $perPage = null,
+        private readonly ?string $row = null,
     ) {}
 
     /** @return array<string, mixed> */
@@ -110,14 +116,16 @@ final class RecordList
     {
         $byRecord = array_filter($this->table->columns, fn (Column $column): bool => $this->access->decidesByRecord($this->resource, $column));
 
+        $batched = array_values(array_filter($this->table->columns, fn (Column $column): bool => $column instanceof TextColumn && ! $column->isLazy && $column->load !== null));
+        $loaded = $batched === [] ? [] : app(LazyValues::class)->of($this->resource, $batched, $this->models());
         $links = app(RelatedCells::class)->of($this->resource, $this->table->columns, $this->models());
 
-        return array_map(function (Model $record, int $at) use ($byRecord, $links): ResourceRecord {
+        return array_map(function (Model $record, int $at) use ($byRecord, $links, $loaded): ResourceRecord {
             $withheld = array_filter($byRecord, fn (Column $column): bool => ! $this->access->shows($this->resource, $column, $record));
 
             $color = $this->table->declared->recordColor === null ? null : ($this->table->declared->recordColor)($record);
 
-            return $this->values->row($this->resource, $record, array_values(array_diff_key($this->table->columns, $withheld)), $links[$at] ?? [], $color instanceof Color ? $color : null, $this->table->carried());
+            return $this->values->row($this->resource, $record, array_values(array_diff_key($this->table->columns, $withheld)), $links[$at] ?? [], $color instanceof Color ? $color : null, $this->table->carried(), $loaded[$at] ?? []);
         }, $this->models(), array_keys($this->models()));
     }
 
@@ -133,6 +141,43 @@ final class RecordList
 
         /** @var LengthAwarePaginator<int, ResourceRecord> */
         return (clone $page)->setCollection(new Collection($this->rows()));
+    }
+
+    /**
+     * The values of the columns that load after the page, of its records or of those that the keys name.
+     *
+     * @param  list<string>  $keys
+     * @return Map<ResourceRecord>
+     */
+    public function lazyStates(array $keys): Map
+    {
+        $records = $this->models(...);
+        if ($keys !== []) {
+            $query = $this->base();
+            $model = $query->getModel();
+            $keys = array_values(array_filter($keys, fn (string $key): bool => Conditions::takesKey($model, $model->getRouteKeyName(), $key)));
+            $found = ListRecords::loaded($this->resource, $query->whereIn($query->qualifyColumn($model->getRouteKeyName()), $keys), $this->table, $this->asked)->get();
+            $records = fn (): array => array_values($found->all());
+        }
+
+        return app(LazyValues::class)->byRecord($this->resource, $this->table, $records());
+    }
+
+    /** Whether the search engine found more records than the list reads of it. */
+    public function isSearchCapped(): bool
+    {
+        $engine = $this->table->declared->searchEngine;
+
+        return $engine !== null && $this->asked->search !== null && $this->table->searchMode === SearchMode::Engine && app(EngineKeys::class)->isCapped($engine, $this->asked->search);
+    }
+
+    /** What the browser asks the next page of a list that scrolls with. */
+    public function scroll(): ScrollMetadata
+    {
+        $page = $this->read();
+        assert($page instanceof CursorPaginator);
+
+        return new ScrollMetadata('cursor', $this->asked->seal($page->previousCursor()), $this->asked->seal($page->nextCursor()), $this->asked->toSchema()->cursor ?? 1);
     }
 
     /** @return list<BoardColumnRecords>|null How many records each column of the board has, or null for another layout. */
@@ -209,6 +254,14 @@ final class RecordList
 
     public function tableSummaries(): ?TableSummaries
     {
+        if ($this->resource instanceof SourceResource) {
+            $of = $this->summaries()?->ofRows($this->models());
+            $page = $this->read();
+            $isWhole = $page->previousPageUrl() === null && ! $page->hasMorePages();
+
+            return $of === null ? null : new TableSummaries($isWhole ? $of : null, $isWhole ? Absent::Property : $of);
+        }
+
         return $this->summaries() === null ? null : new TableSummaries($this->allSummaries(), $this->pageSummaries() ?? Absent::Property);
     }
 
@@ -380,6 +433,14 @@ final class RecordList
     /** @return LengthAwarePaginator<int, Model>|Paginator<int, Model>|CursorPaginator<int, Model> */
     private function fetched(): LengthAwarePaginator|Paginator|CursorPaginator
     {
+        if ($this->row !== null) {
+            $row = ListRecords::loaded($this->resource, RecordQuery::ofRoute($this->resource, $this->row), $this->table, $this->asked)->get();
+
+            return new CursorPaginator($row, max(1, $row->count()), null, ['path' => request()->url()]);
+        }
+        if ($this->resource instanceof SourceResource) {
+            return $this->linked($this->resource->read($this->table, $this->asked, $this->pageName()));
+        }
         $query = $this->matching();
         $pagination = $this->table->declared->pagination;
         $perPage = $this->perPage ?? $this->table->declared->perPage($this->asked->perPage);
@@ -397,7 +458,9 @@ final class RecordList
             $most = $this->table->declared->maxSelectableRecords;
             $records = $this->ordered(clone $query)->limit($most)->get();
 
-            return self::whole($records, $records->count() < $most ? $records->count() : $query->toBase()->getCountForPagination());
+            $limit = $this->table->declared->countLimit;
+
+            return self::whole($records, $records->count() < $most ? $records->count() : max($records->count(), ListRecords::counts([$query], $limit === null ? null : $limit + 1)[0]));
         }
         $asked = $this->asked->page ?? 1;
         if ($pagination === Pagination::Simple || $pagination === Pagination::None) {
@@ -406,12 +469,8 @@ final class RecordList
 
             return $this->linked($page);
         }
-        $total = $query->toBase()->getCountForPagination();
-
-        /** @var LengthAwarePaginator<int, Model> $page */
-        $page = $this->ordered($query)
-            // Past the last page is the last, since the records that filled one may be gone.
-            ->paginate($perPage, pageName: $this->pageName(), page: min($asked, max(1, intdiv($total + $perPage - 1, $perPage))), total: $total);
+        $page = (new NumberedPage($query, $this->ordered(...), $perPage, $this->asked->total, $this->table->declared->countLimit))->read(min($asked, self::MAX_PAGE));
+        $page->setPageName($this->pageName());
 
         return $this->linked($page);
     }
@@ -431,7 +490,7 @@ final class RecordList
 
             return $kept;
         }, $lanes);
-        $totals = $kept === [] ? [] : ListRecords::counts(array_map(fn (Builder $query): Builder => clone $query, $kept));
+        $totals = $kept === [] ? [] : ListRecords::counts(array_map(fn (Builder $query): Builder => clone $query, $kept), ($limit = $this->table->declared->countLimit) === null ? null : $limit + 1);
         $this->boardColumns = array_map(fn (BoardLane $lane, int $total): BoardColumnRecords => new BoardColumnRecords($total, $lane->value, label: $lane->label ?? Absent::Property), $lanes, $totals);
         $records = new Collection;
         foreach ($lanes as $at => $lane) {

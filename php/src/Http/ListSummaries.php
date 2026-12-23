@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Brick\Math\BigDecimal;
 use Closure;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\Sql;
@@ -97,6 +98,37 @@ final readonly class ListSummaries
         }
 
         return array_map(fn (?string $key, int $at): Map => $this->read($model, $rows[$at] ?? $found[(string) $key] ?? null), $keys, array_keys($keys));
+    }
+
+    /**
+     * Over rows that no query reads.
+     *
+     * @param  list<Model>  $rows
+     * @return Map<ColumnSummary>
+     */
+    public function ofRows(array $rows): Map
+    {
+        $answers = [];
+        foreach ($this->columns as $column) {
+            $values = array_values(array_filter(array_map(fn (Model $row): mixed => $row->getAttributes()[$column->name()] ?? null, $rows), fn (mixed $value): bool => $value !== null));
+            $count = count($values);
+            foreach ($column->summarizers as $summarizer) {
+                array_push($answers, ...match ($summarizer->kind()) {
+                    SummaryKind::Count => [$count, ...array_map(fn (mixed $icon): int => count(array_filter($values, fn (mixed $value): bool => $value == $icon)), self::iconsOf($column, $summarizer))],
+                    SummaryKind::Sum, SummaryKind::Average => [self::sum($values), $count],
+                    SummaryKind::Range => $values === [] ? [null, null] : [min($values), max($values)],
+                    SummaryKind::Custom => [null],
+                });
+            }
+        }
+
+        return $this->read($rows[0] ?? new NoRecord, (object) $answers);
+    }
+
+    /** @param list<mixed> $values */
+    private static function sum(array $values): ?string
+    {
+        return $values === [] ? null : (string) array_reduce($values, fn (BigDecimal $sum, mixed $value): BigDecimal => $sum->plus(Part::read($value, 1)->amount ?? 0), BigDecimal::zero());
     }
 
     /**

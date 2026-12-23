@@ -12,10 +12,12 @@ use Halogen\Files\RecordFiles;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\ActionStates;
 use Halogen\Http\FormChoices;
+use Halogen\Http\LazyValues;
 use Halogen\Http\ListQuery;
 use Halogen\Http\ListTable;
 use Halogen\Http\ListTables;
 use Halogen\Http\ListViews;
+use Halogen\Http\OptionalMerge;
 use Halogen\Http\PanelNavigation;
 use Halogen\Http\RecordEntries;
 use Halogen\Http\RecordForm;
@@ -46,9 +48,11 @@ use Halogen\Schema\RecordModal;
 use Halogen\Schema\RecordView;
 use Halogen\Schema\Resource as Schema;
 use Halogen\Schema\SavedViews;
+use Halogen\Schema\SearchMode;
 use Halogen\Table\Column;
 use Halogen\Table\FieldsFilter;
 use Halogen\Table\Filter;
+use Halogen\Table\Pagination;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Tab;
 use Halogen\Widgets\Context;
@@ -60,6 +64,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\DeferProp;
 use Inertia\Inertia;
+use Inertia\MergeProp;
 use Inertia\OnceProp;
 use Inertia\OptionalProp;
 use Inertia\Response as InertiaResponse;
@@ -109,8 +114,14 @@ final readonly class ResourceController
             return redirect()->to("{$this->resources->url($this->resource, 'index')}?{$opening}");
         }
         $toolbar = $this->actions->ofToolbar($this->resource);
-        $list = new RecordList($this->resource, $table, ListQuery::read($request, $table), $this->access, $this->values, $this->states, $this->actions->ofRows($this->resource), $toolbar);
+        $scrolls = $table->declared->pagination === Pagination::Scroll;
+        // A full visit shows the list, whatever row the last write named.
+        $row = $scrolls && $request->headers->has(Header::PARTIAL_COMPONENT) ? ListQuery::text($request->query('row')) : null;
+        $list = new RecordList($this->resource, $table, ListQuery::read($request, $table), $this->access, $this->values, $this->states, $this->actions->ofRows($this->resource), $toolbar, row: $row);
         $read = fn (Closure $prop): Closure|DeferProp => $table->declared->isLazyLoaded ? Inertia::defer($prop) : $prop;
+        // The next page's join those above them.
+        $ofRows = fn (Closure $prop): Closure|DeferProp|MergeProp => $scrolls ? Inertia::merge($prop) : $read($prop);
+        $isLazy = LazyValues::columns($table) !== [];
         $pageActions = array_filter($toolbar->all(), fn (BoundAction $action): bool => $action->kind === ActionKind::Resource);
 
         return Inertia::render(PageComponent::ResourcesIndex->value, [
@@ -119,19 +130,21 @@ final readonly class ResourceController
             ...$this->headerProps(Page::Index, null, array_values($pageActions)),
             'canCreate' => fn (): bool => $this->access->allows($this->resource, 'create'),
             ...$this->widgets->ofResource($request, $this->resource, new Context(page: Page::Index, list: $list->query(...))),
-            'records' => $read($list->records(...)),
-            'groups' => $read($list->groups(...)),
+            'records' => $scrolls ? Inertia::scroll($list->records(...), metadata: $list->scroll(...))->matchOn('data.'.(new ($this->resource->model()))->getKeyName()) : $read($list->records(...)),
+            ...($isLazy ? ['lazyStates' => new OptionalMerge(fn (): Map => $list->lazyStates(array_slice(ListQuery::texts((array) $request->query('lazy')), 0, $table->declared->maxSelectableRecords)))] : []),
+            ...($table->searchMode === SearchMode::Engine ? ['searchCapped' => $read($list->isSearchCapped(...))] : []),
+            'groups' => $ofRows($list->groups(...)),
             ...(array_any($table->filters, fn (Filter $filter): bool => $filter instanceof FieldsFilter) ? ['filterIndicators' => $list->filterIndicators(...)] : []),
             ...($table->board === null ? [] : ['boardColumns' => $read($list->boardColumns(...))]),
             'query' => $read($list->query(...)),
-            'can' => $read($list->can(...)),
-            'recordActions' => $read($list->actions(...)),
-            'recordIconNodes' => $read($list->iconNodes(...)),
-            ...($table->declared->recordUrl === null ? [] : ['recordUrls' => $read($list->urls(...))]),
-            'bulkActions' => $read($list->bulkActions(...)),
-            'recordVersions' => $read($list->versions(...)),
-            'pageSummaries' => $read($list->pageSummaries(...)),
-            'allSummaries' => array_any($table->columns, fn (Column $column): bool => $column->summarizers !== []) ? Inertia::defer($list->allSummaries(...), 'summaries') : null,
+            'can' => $ofRows($list->can(...)),
+            'recordActions' => $ofRows($list->actions(...)),
+            'recordIconNodes' => $ofRows($list->iconNodes(...)),
+            ...($table->declared->recordUrl === null ? [] : ['recordUrls' => $ofRows($list->urls(...))]),
+            'bulkActions' => $ofRows($list->bulkActions(...)),
+            'recordVersions' => $ofRows($list->versions(...)),
+            'pageSummaries' => $table->declared->isClientSide ? null : $read($list->pageSummaries(...)),
+            'allSummaries' => ! $table->declared->isClientSide && array_any($table->columns, fn (Column $column): bool => $column->summarizers !== []) ? Inertia::defer($list->allSummaries(...), 'summaries') : null,
             'tabCounts' => array_any($table->tabs, fn (Tab $tab): bool => $tab->countsRecords) ? Inertia::defer($list->tabCounts(...)) : null,
             'filters' => array_any($table->filters, fn (Filter $filter): bool => $filter instanceof SelectFilter && $filter->loadsOptions())
                 ? fn (): array => array_map(fn (Filter $filter) => $filter->toSchema(), $this->related->loaded($table->filters))

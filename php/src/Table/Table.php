@@ -16,6 +16,7 @@ use Halogen\Action\HasDefinition;
 use Halogen\Action\Item;
 use Halogen\Action\ResourceAction;
 use Halogen\Action\ViewAction;
+use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Entries\Infolist;
@@ -29,14 +30,18 @@ use Halogen\Schema\Icon;
 use Halogen\Schema\Map;
 use Halogen\Schema\RecordActionsPosition;
 use Halogen\Schema\RecordClick;
+use Halogen\Schema\SearchMode;
 use Halogen\Schema\TableDensity;
 use Halogen\Schema\Width;
 use Halogen\Support\Responsive;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use SortDirection;
 
 final class Table
 {
+    private const int MOST_IN_BROWSER = 1000;
+
     /** @var list<Filter> */
     public private(set) array $filters = [];
 
@@ -205,6 +210,31 @@ final class Table
     public private(set) ?Closure $recordUrl = null;
 
     /** @internal */
+    public private(set) bool $isClientSide = false;
+
+    /** @internal */
+    public private(set) ?int $countLimit = null;
+
+    /** @internal */
+    public private(set) SearchMode $searchMode = SearchMode::Contains;
+
+    /** @internal */
+    public private(set) ?string $searchLanguage = null;
+
+    /**
+     * @internal
+     *
+     * @var ModelColumn<Model, mixed>|null
+     */
+    public private(set) ?ModelColumn $searchVector = null;
+
+    /** @internal */
+    public private(set) ?Closure $searchEngine = null;
+
+    /** @internal */
+    public private(set) ?Closure $searchedUsing = null;
+
+    /** @internal */
     public private(set) ?string $searchPlaceholder = null;
 
     /** @internal */
@@ -345,6 +375,71 @@ final class Table
     public function searchable(array $columns): self
     {
         $this->searchable = $columns;
+
+        return $this;
+    }
+
+    /**
+     * How the search finds its words in the searchable text columns. Each needs the indexes of a migration:
+     *
+     * - `Trigram` finds what `Contains` does. On PostgreSQL it reads a `gin_trgm_ops` index of `immutable_unaccent(column)`.
+     * - `FullText` finds whole words by one full-text index over all those columns, in their order, and sorts by relevance
+     *   while the user sorts by nothing. On SQLite, which Laravel has no full-text search for, it finds what `Contains` does.
+     *
+     * A user from whom the table withholds one of the columns searches the others as `Contains` does.
+     */
+    public function searchMode(SearchMode $mode): self
+    {
+        $this->searchMode = $mode;
+
+        return $this;
+    }
+
+    /** PostgreSQL's text search configuration that the full-text index has, which is `english` unless set. */
+    public function searchLanguage(string $configuration): self
+    {
+        $this->searchLanguage = $configuration;
+
+        return $this;
+    }
+
+    /**
+     * Reads PostgreSQL's full-text search from a stored `tsvector` of the searchable columns.
+     *
+     * @param  ModelColumn<Model, mixed>  $column
+     */
+    public function searchVector(ModelColumn $column): self
+    {
+        $this->searchVector = $column;
+
+        return $this;
+    }
+
+    /**
+     * Finds the records whose keys a search engine gives, as `Post::search($search)->take($limit)->keys()` does with Scout.
+     * The list still keeps to those that the user reaches. The engine indexes no more than the searchable columns.
+     *
+     * @param  Closure(string, int): iterable<int|string>  $keys
+     */
+    public function searchEngine(Closure $keys): self
+    {
+        $this->searchEngine = $keys;
+        $this->searchMode = SearchMode::Engine;
+
+        return $this;
+    }
+
+    /**
+     * Searches with conditions of the host's own, in a group beside the list's others. A user from whom the table withholds a
+     * searchable column searches the others by the text that they contain.
+     *
+     * @template TModel of Model
+     *
+     * @param  Closure(Builder<TModel>, string): mixed  $search
+     */
+    public function searchUsing(Closure $search): self
+    {
+        $this->searchedUsing = $search;
 
         return $this;
     }
@@ -790,6 +885,30 @@ final class Table
     }
 
     /** Shows the records on one page, of up to `maxSelectableRecords()`. */
+    /** Loads the next records as the end of the list scrolls into view. */
+    public function infiniteScroll(): self
+    {
+        $this->pagination = Pagination::Scroll;
+
+        return $this;
+    }
+
+    /** Sends every record at once, up to `maxSelectableRecords()`, for the browser to sort, search and sum up. */
+    public function clientSide(): self
+    {
+        $this->isClientSide = true;
+
+        return $this->withoutPagination();
+    }
+
+    /** Counts no more records than this, for a table where a count is slow. Past it the total reads as this many and more. */
+    public function countLimit(int $records): self
+    {
+        $this->countLimit = $records;
+
+        return $this;
+    }
+
     public function withoutPagination(): self
     {
         $this->pagination = Pagination::None;
@@ -815,6 +934,49 @@ final class Table
         $this->emptyState = new EmptyStateComponent($component, new Map($props));
 
         return $this;
+    }
+
+    /**
+     * What needs a query, where a source gives the table its rows.
+     *
+     * @internal
+     *
+     * @return list<string>
+     */
+    public function sourceProblems(): array
+    {
+        return array_keys(array_filter([
+            'a source gives numbered pages. Drop the pages by cursor.' => $this->pagination->isByCursor(),
+            'a source counts its rows itself. Drop countLimit().' => $this->countLimit !== null,
+            'tabs() narrow a query, which a source has none of. Use a filter.' => $this->tabs !== [],
+            'groups() order a query, which a source has none of.' => $this->groups !== [],
+            'board() and calendar() narrow a query, which a source has none of.' => $this->board !== null || $this->calendar !== null,
+            'reorderable() writes the positions, which a source has none of.' => $this->position !== null,
+            'expand() reads one record, which a page has no URL for.' => $this->expansion !== null,
+            'a source searches on its own. Drop searchMode(), searchEngine() and searchUsing().' => $this->searchMode !== SearchMode::Contains || $this->searchedUsing !== null,
+            'a column searches on its own, and a source gets one search alone. Drop searchableIndividually().' => array_any($this->columns, fn (Column $column): bool => $column->isSearchedAlone),
+            'a column writes its cells, and a source\'s rows can\'t change.' => array_any($this->columns, fn (Column $column): bool => $column instanceof EditableColumn),
+            'a column reads a relation, which a row of a source has none of. Put the value on the row.' => array_any($this->columns, fn (Column $column): bool => $column->column instanceof RelatedColumn || $column->column instanceof Aggregate)
+                || array_any($this->searchable, fn (ModelColumn|RelatedColumn $column): bool => $column instanceof RelatedColumn),
+            'an image is on a private disk, and no policy says who sees a source\'s rows. Give its URL.' => array_any($this->columns, fn (Column $column): bool => $column instanceof ImageColumn && $column->storage()?->isPublic() === false),
+            'a CustomSummary is an aggregate of a query, which a source has none of.' => array_any($this->columns, fn (Column $column): bool => array_any($column->summarizers, fn (Summarizer $one): bool => $one instanceof CustomSummary)),
+        ]));
+    }
+
+    /** @return array<string, bool> */
+    private function clientSideProblems(): array
+    {
+        $shown = array_map(fn (Column $column): string => $column->name(), $this->columns);
+
+        return ! $this->isClientSide ? [] : [
+            'clientSide() sends at most 1,000 records. Lower maxSelectableRecords().' => $this->maxSelectableRecords > self::MOST_IN_BROWSER,
+            'clientSide() has the browser sort the records, which groups none. Drop the groups.' => $this->groups !== [],
+            'clientSide() has the browser sum up the records, which computes no summary of the host\'s own.' => array_any($this->columns, fn (Column $column): bool => array_any($column->summarizers, fn (Summarizer $one): bool => $one instanceof CustomSummary)),
+            'clientSide() has the browser sort a column by the values that it shows. Drop sortableBy().' => array_any($this->columns, fn (Column $column): bool => $column->column instanceof Computed && $column->isSortable),
+            'clientSide() has the browser search the values that the columns show, in which the search of a related or an unshown column finds nothing.' => array_any($this->searchable, fn (ModelColumn|RelatedColumn $column): bool => $column instanceof RelatedColumn || ! in_array($column->name(), $shown, true))
+                || array_any($this->columns, fn (Column $column): bool => $column->isSearchable && ! $column->column instanceof ModelColumn),
+            'clientSide() has the browser search. Drop searchMode(), searchEngine() and searchUsing().' => $this->searchMode !== SearchMode::Contains || $this->searchedUsing !== null,
+        ];
     }
 
     /**
@@ -912,6 +1074,16 @@ final class Table
             'reorderable() needs defaultSort() by its column alone.' => $this->position !== null && array_map(fn (Sort $level): ?string => $level->column?->name(), $this->defaultSort) !== [$this->position->name()],
             'reorderable() needs every record on one page: call withoutPagination().' => $this->position !== null && $this->pagination !== Pagination::None,
             'reorderable() orders the whole list, and a group has an order of its own. Drop the groups.' => $this->position !== null && $this->groups !== [],
+            'infiniteScroll() loads its first records with the page. Drop lazyLoaded().' => $this->pagination === Pagination::Scroll && $this->isLazyLoaded,
+            'countLimit() needs numbered pages, and one record at least.' => $this->countLimit !== null && ($this->countLimit < 1 || $this->pagination !== Pagination::Numbered),
+            'searchMode(SearchMode::Engine) needs the keys that the engine finds: call searchEngine().' => $this->searchMode === SearchMode::Engine && $this->searchEngine === null,
+            'searchEngine() and searchMode() say two ways to search. Keep one.' => $this->searchMode !== SearchMode::Engine && $this->searchEngine !== null,
+            'searchUsing() searches on its own. Drop searchMode() and searchEngine().' => $this->searchedUsing !== null && $this->searchMode !== SearchMode::Contains,
+            'searchLanguage() and searchVector() are for searchMode(SearchMode::FullText).' => ($this->searchLanguage !== null || $this->searchVector !== null) && $this->searchMode !== SearchMode::FullText,
+            "searchLanguage() [{$this->searchLanguage}] is no name of a configuration." => $this->searchLanguage !== null && preg_match('/^[a-z_][a-z0-9_]*$/D', $this->searchLanguage) !== 1,
+            'a full-text search orders its records by relevance, which no cursor follows. Drop the mode, or the pages by cursor.' => $this->searchMode === SearchMode::FullText && $this->pagination->isByCursor(),
+            'a search by an engine or by searchUsing() has no column to withhold: name those that it reads with searchable().' => ($this->searchEngine !== null || $this->searchedUsing !== null) && $this->searchable === [] && array_all($this->columns, fn (Column $column): bool => ! $column->isSearchable || ! $column->isInListSearch),
+            ...$this->clientSideProblems(),
             'two groups are of one column.' => count(array_unique($groups)) < count($groups),
             "defaultGroup() [{$this->defaultGroup}] is none of the groups()." => $this->defaultGroup !== null && ! in_array($this->defaultGroup, $groups, true),
             'two tabs have one name.' => count(array_unique($tabs)) < count($tabs),
