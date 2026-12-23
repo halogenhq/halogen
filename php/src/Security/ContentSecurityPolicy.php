@@ -90,7 +90,7 @@ final readonly class ContentSecurityPolicy
             'style-src' => $styles,
             'style-src-elem' => $styles,
             'style-src-attr' => ["'unsafe-inline'"],
-            'img-src' => ["'self'", 'data:', 'blob:', ...$this->of(Directive::ImgSrc)],
+            'img-src' => ["'self'", 'data:', 'blob:', $assets, ...$this->of(Directive::ImgSrc)],
             'font-src' => ["'self'", $assets, ...$this->of(Directive::FontSrc)],
             'connect-src' => ["'self'", $socket, ...$this->of(Directive::ConnectSrc)],
             'media-src' => $added(Directive::MediaSrc),
