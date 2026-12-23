@@ -136,7 +136,7 @@ To attach, associate, detach or dissociate records, send the `relationship`, the
 
 An action that [checks the version](../resources/editing-records.md) also needs `version`, or `versions` with one for each key. For such an action, name each record in `keys`, because a `selection` with `all` is refused.
 
-The answer has the action's result in `data` and what happened to each record in `outcomes`: `succeeded`, `rejected`, `failed` or `notAttempted`.
+The answer has the action's result in `data` and what happened to each record in `outcomes`: `succeeded`, `rejected`, `failed` or `notAttempted`. An outcome has the record's `title` if the app may read the resource and the user may view the record.
 
 ### Asking before a change that can't be undone [#confirmation]
 

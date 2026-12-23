@@ -61,7 +61,7 @@ The page only lists the scopes that this user [may use](access-tokens.md#choosin
 
 If they choose **Allow**, the app gets access. The panel first asks them to [confirm who they are](../users/profile.md#what-counts-as-a-confirmation), unless they did so recently. An admin who is [acting as a colleague](../users/impersonation.md) can't allow an app, and gets a `403`.
 
-If the app asks for more later, the page asks again. If the user takes a tenant away at that point, the tokens the app had before stop working.
+If the app asks for more later, the page asks again. If the answer leaves out a tenant or a scope that the app had, the tokens it had before stop working.
 
 Each app appears under **Connected clients** on the user's [profile page](access-tokens.md#let-users-create-tokens). **Revoke** disconnects it from the MCP server and the HTTP API at once.
 
@@ -184,7 +184,8 @@ If you set up the provider's side, these are the rules the panel checks. The app
 
 - The type is `oauth-id-jag+jwt`, and the issuer and the tenant are the ones you set.
 - The only audience is the panel, such as `https://shop.example.com/admin`, and the `client_id` is the app's.
-- If it has a `resource`, it names the panel's MCP server.
+- If it has a `resource`, it names the panel's MCP server, such as `https://shop.example.com/admin/mcp`.
+- Both use the panel's domain, or `APP_URL` if the panel has none, even if your application answers on other addresses too.
 - It has a `jti` that was never used before. If your application runs on several servers, they must share a cache to check this.
 - It has a `sub`, an `iat` and an `exp` that is within an hour. If it has an `nbf`, that time must have come. The panel accepts clocks that differ by up to 60 seconds.
 - If it has a `scope`, at least one of its scopes is one the panel knows. The others are ignored.

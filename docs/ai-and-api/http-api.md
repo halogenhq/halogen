@@ -165,7 +165,7 @@ If nothing matches the selection, the answer is still `200`, with an empty list 
 
 An action that checks versions needs `If-Match` too, with one version for each key or `*`. For such an action, list the keys, because `"all": true` is refused. Any other bulk action may take as many records as the table's [own limit](../actions/bulk-actions.md#limiting-the-selection), or up to 100,000 if it runs in the background.
 
-The answer has the action's result in `data` and what happened to each record in `records`: `succeeded`, `rejected`, `failed` or `notAttempted`. Check them even when the status is `200`.
+The answer has the action's result in `data` and what happened to each record in `records`: `succeeded`, `rejected`, `failed` or `notAttempted`. Check them even when the status is `200`. An outcome has the record's `title` if the token has the `read` scope and its user may view the record.
 
 A few things differ from the panel:
 
