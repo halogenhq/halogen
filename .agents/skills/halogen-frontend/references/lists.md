@@ -124,14 +124,14 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 - **An editable cell** writes by itself, with the record's version (`components/columns/cell-write.tsx`). A lazy column shows a skeleton until `lazyStates` come.
 - **A long page** draws its first twenty rows (`EAGER_ROWS`), then the rest in a deferred render. React renders again after any initial value of `useDeferredValue`, so a shorter page gives none.
 - **Cards** stand in for the table on a phone, unless the table opts out, and at every width with a `columnsLayout`. They share the rows' links, actions and selection.
-- **A board and a calendar** are layouts that the user picks in the toolbar, or under **Display** in a narrow list, as `layout=board` or `layout=calendar` in the address. The server bounds what each reads. A move from the keyboard is announced and saved once it's dropped.
+- **A board and a calendar** are layouts that the user picks in the toolbar, or under **Display** in a narrow list, as `layout=board` or `layout=calendar` in the address. The server bounds what each reads. A move from the keyboard is announced and saved once it's dropped. **Move to** in a card's menu writes through the same transfer as a drop. A board's card (`data-table-board-card.tsx`) keeps all of its record's actions in that menu, which the cards share.
 - **Reordering** moves the rows by their handles with `./sortable`, in the table's own order. Its code loads as the pointer or the focus reaches **Reorder**, and the rows stay as they are until it has.
 
 ## Selection, groups, pages
 
 - A selection outlives a page and ends with the search, the filters or the tab. It is a list of keys, or everything that matches but the keys left out. Shift selects a range, and the session keeps the version that each row showed, for a bulk action that requires them.
 - The selection bar lies over the columns' names, after the checkbox, and leaves the row of a column group above them, so selecting a row never moves the rows and the toolbar stays usable. The bulk actions belong to the toolbar's chunk and draw the bar through a portal into the list's `Slot`. The columns' names stay in the document for assistive technology, with their controls out of the tab order.
-- Cards, a board and a calendar have no header. `SelectionStrip` holds the page's checkbox and the bar above them, and shows before anything is selected.
+- Cards and a calendar have no header. `SelectionStrip` holds the page's checkbox and the bar above them, and shows before anything is selected. A board has no checkbox for the page: its strip lies below the cards once one is selected, and the bar offers the cards shown, then every match.
 - Escape clears the selection while the focus is in the list, unless a field, an open popup or a dialog has the key.
 - **A list's selection is a chip of the assistant's** while it holds records, off until the user turns it on. The bulk bar offers it with `offerContext` from `@halogenhq/core/assistant-context`, and the message reads it as a bulk action sends it, with the list's query. A table on another page or on no page offers none.
 - The server orders the groups and counts them. `joinGroups` joins those that span pages of an infinite list.

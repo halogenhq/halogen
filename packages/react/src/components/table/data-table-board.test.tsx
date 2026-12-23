@@ -1,0 +1,126 @@
+// @vitest-environment jsdom
+import type { Column, Resource, ResourceRecord } from '@halogenhq/core';
+import { router, usePage } from '@inertiajs/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { ComponentProps } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { english } from '@/test/catalog';
+import { DataTable } from '@/components/table/data-table';
+
+vi.mock('@inertiajs/react', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@inertiajs/react')>()),
+    usePage: vi.fn(),
+}));
+
+beforeEach(() => {
+    vi.mocked(usePage).mockReturnValue({
+        props: { panel: { path: '/admin', locale: 'en', catalogUrl: english, timezone: 'UTC' }, auth: { user: null } },
+    } as unknown as ReturnType<typeof usePage>);
+});
+
+afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+});
+
+const text = (name: string, label: string, more: object = {}) =>
+    ({ component: 'TextColumn', name, label, sortable: false, toggleable: false, ...more }) as unknown as Column;
+
+const records: ResourceRecord[] = [
+    { id: 1, title: 'Rust in production', stage: 'draft', author: 'Ada Obi', published_at: '2020-12-13', reads: 40 },
+];
+
+function renderBoard(columns: Column[], props: Partial<ComponentProps<typeof DataTable>> = {}) {
+    const resource = {
+        version: 1,
+        slug: 'posts',
+        modelLabel: 'post',
+        pluralModelLabel: 'posts',
+        navigationLabel: 'Posts',
+        recordRouteKeyName: 'id',
+        recordTitleAttribute: 'title',
+        table: {
+            board: { column: 'stage' },
+            columns: [text('title', 'Title'), ...columns],
+            filters: [],
+            filtersLayout: 'dropdown',
+            recordActions: [{ type: 'action', name: 'publish', label: 'Publish' }],
+            toolbarActions: [],
+            headerActions: [],
+            paginationPageOptions: [10],
+            defaultPaginationPageOption: 10,
+        },
+    } as unknown as Resource;
+    render(
+        <DataTable
+            resource={resource}
+            records={{ data: records, per_page: 10, total: 1 } as never}
+            boardColumns={[
+                { value: 'draft', label: 'Draft', total: 1 },
+                { value: 'ready', label: 'Ready', total: 0 },
+            ]}
+            can={{ '1': ['view', 'update'] }}
+            recordActions={{ '1': { publish: {} } }}
+            query={
+                {
+                    search: null,
+                    searchColumns: {},
+                    sort: [],
+                    group: null,
+                    perPage: 10,
+                    filters: {},
+                    layout: 'board',
+                } as never
+            }
+            {...props}
+        />,
+    );
+}
+
+describe('DataTableBoard', () => {
+    it('labels only the facts that say nothing of themselves', async () => {
+        renderBoard([
+            text('author', 'Author', { card: 'meta' }),
+            text('published_at', 'Published', { card: 'meta', format: 'date' }),
+            text('reads', 'Reads', { card: 'meta', numeric: {} }),
+        ]);
+        expect((await screen.findByText('Author', { selector: 'dt' })).className).toBe('sr-only');
+        expect(screen.getByText('Published', { selector: 'dt' }).className).toBe('sr-only');
+        expect(screen.getByText('Reads', { selector: 'dt' }).className).not.toContain('sr-only');
+        expect(screen.getByText('Dec 13, 2020', { selector: 'time' })).toBeTruthy();
+    });
+
+    it('labels two facts of a kind', async () => {
+        renderBoard([
+            text('author', 'Author', { card: 'meta' }),
+            text('title', 'Editor', { name: 'editor', card: 'meta' }),
+        ]);
+        expect((await screen.findByText('Author', { selector: 'dt' })).className).not.toContain('sr-only');
+    });
+
+    it("holds a card's actions and its columns in its menu, whose choice writes as a drop does", async () => {
+        const patch = vi.spyOn(router, 'patch').mockImplementation(() => {});
+        renderBoard([]);
+        fireEvent.click(await screen.findByRole('button', { name: 'Open actions for Rust in production' }));
+        expect(await screen.findByRole('menuitem', { name: 'Publish' })).toBeTruthy();
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Move to' }));
+        const present = await screen.findByRole('menuitemradio', { name: 'Draft', checked: true });
+        expect(within(present.parentElement!).getAllByRole('menuitemradio')).toHaveLength(2);
+        fireEvent.click(screen.getByRole('menuitemradio', { name: 'Ready' }));
+        await waitFor(() =>
+            expect(patch).toHaveBeenCalledWith(
+                '/admin/posts/1/columns/stage',
+                expect.objectContaining({ value: 'ready' }),
+                expect.objectContaining({ optimistic: expect.any(Function) }),
+            ),
+        );
+    });
+
+    it('offers no move to a user who may not change the record', async () => {
+        renderBoard([], { can: { '1': ['view'] } });
+        fireEvent.click(await screen.findByRole('button', { name: 'Open actions for Rust in production' }));
+        expect(await screen.findByRole('menuitem', { name: 'Publish' })).toBeTruthy();
+        expect(screen.queryByRole('menuitem', { name: 'Move to' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Move Rust in production' })).toBeNull();
+    });
+});

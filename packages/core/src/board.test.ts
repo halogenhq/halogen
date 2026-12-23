@@ -2,7 +2,9 @@
 import { checkServer, mount } from '@ui-sdk/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { wordsOf } from '../test/words';
-import { board, boardLanes, boardMessage, movedOrder, withMovedCard, type BoardMove } from './board';
+import type { Board, Filter, FilterValue } from './contract.gen';
+import { EMPTY_OPTION } from './filters';
+import { board, boardLanes, boardMessage, filteredLanes, movedOrder, withMovedCard, type BoardMove } from './board';
 
 const lists = { draft: ['a', 'b'], ready: ['c'] };
 
@@ -84,6 +86,26 @@ describe('boardLanes', () => {
             ['draft', 'Draft', 'gray'],
             ['7', 'News', undefined],
         ]);
+    });
+});
+
+describe('filteredLanes', () => {
+    const own = { column: 'stage' } as Board;
+    const lanes = boardLanes(own, [
+        { value: null, total: 1 },
+        { value: 'draft', total: 2 },
+        { value: 'ready', total: 3 },
+    ]);
+    const filters = [{ component: 'SelectFilter', name: 'stage', label: 'Stage' }] as Filter[];
+    const kept = (values: Record<string, FilterValue>, all = filters) =>
+        filteredLanes(lanes, own, all, values).map(({ key }) => key);
+
+    it("leaves in the columns that the board's own filter keeps", () => {
+        expect(kept({ stage: ['draft', EMPTY_OPTION] })).toEqual(['', 'draft']);
+        expect(kept({ stage: 'ready' })).toEqual(['ready']);
+        expect(kept({ author: '1' })).toEqual(['', 'draft', 'ready']);
+        expect(kept({ stage: ['gone'] })).toEqual(['', 'draft', 'ready']);
+        expect(kept({ stage: 'ready' }, [])).toEqual(['', 'draft', 'ready']);
     });
 });
 

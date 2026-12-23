@@ -54,6 +54,8 @@ type Props = {
     tableProp?: string;
     // Where the selection bar shows: over the table's header, or in the row above the cards.
     bar: Slot;
+    // Whether it offers the page's records, where no checkbox selects them.
+    offersPage?: boolean;
     onClear: () => void;
     // Moves the focus once an action's success clears the selection, since the bar that it ran from is gone.
     onDeselected: () => void;
@@ -76,6 +78,7 @@ export function DataTableBulkBar({
     allowed,
     tableProp,
     bar,
+    offersPage,
     onClear,
     onDeselected,
 }: Props) {
@@ -279,12 +282,17 @@ export function DataTableBulkBar({
                       : t('table.selection.all_matching', { records: label(count) })
             }
             selectAll={
-                canSelectAll
+                offersPage && !allMatching && shown.page !== 'all'
                     ? {
-                          label: t('table.selection.select_all', { count: total }),
-                          onSelect: selection.selectAll,
+                          label: t('table.selection.select_shown', { count: pageCount }),
+                          onSelect: () => selection.togglePage(true),
                       }
-                    : undefined
+                    : canSelectAll
+                      ? {
+                            label: t('table.selection.select_all', { count: total }),
+                            onSelect: selection.selectAll,
+                        }
+                      : undefined
             }
             actions={bulkActions.map((action) => actionItem(action, selectedState(action), true))}
             onClear={onClear}

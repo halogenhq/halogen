@@ -13,6 +13,7 @@ import {
     board as boardPrimitive,
     boardLanes,
     boardMessage,
+    filteredLanes,
     laneOf,
     movedOrder,
     withMovedCard,
@@ -20,19 +21,22 @@ import {
     type BoardMove,
 } from '@halogenhq/core/board';
 import { cappedCount, type ListParams } from '@halogenhq/core/table';
-import { createParts } from '@ui-sdk/react/primitive';
+import { createParts, usePart, usePrimitive } from '@ui-sdk/react/primitive';
 import { GripVerticalIcon } from 'lucide-react';
-import { use, useCallback, useEffect, useEffectEvent, useId, useMemo, useRef, type ReactNode } from 'react';
+import { use, useCallback, useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '@/components/icon';
-import { RecordCard } from '@/components/table/data-table-cards';
+import { BoardCard } from '@/components/table/data-table-board-card';
+import { CardMenu, CardMenuTrigger, createCardMenu } from '@/components/table/data-table-board-menu';
 import { RowsContext, type RowState } from '@/components/table/data-table-cells';
 import { Button } from '@/components/patterns/button';
 import { NameTip } from '@/components/patterns/tip';
+import { isSelecting } from '@/components/table/selection-strip';
+import { WithSnapshot } from '@/hooks/use-snapshot';
 import { useRecordWrite } from '@/hooks/use-record-write';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-const parts = createParts(boardPrimitive, { root: 'div', column: 'ul', item: 'li', handle: 'button' });
+const parts = createParts(boardPrimitive, { column: 'ul', item: 'li', handle: 'button' });
 
 type PageProps = { records: Records; boardColumns?: BoardColumnRecords[] | null };
 
@@ -48,7 +52,6 @@ type Props = {
     // The shown columns, which a card lists, and the one whose value links its record.
     shownColumns: Column[];
     linkColumn: string | undefined;
-    selectable: boolean;
     loading: boolean;
     // Whether the cards of a column change places, which writes the table's own order.
     ordered: boolean;
@@ -66,7 +69,6 @@ export function DataTableBoard({
     cards,
     shownColumns,
     linkColumn,
-    selectable,
     loading,
     ordered,
     onVisit,
@@ -76,6 +78,9 @@ export function DataTableBoard({
     const write = useRecordWrite(resource);
     const instructions = useId();
     const lanes = boardLanes(board, columns);
+    const shownLanes = filteredLanes(lanes, board, resource.table.filters, query.filters);
+    const actions = useMemo(() => ({ group: resource.table.recordActions }), [resource.table.recordActions]);
+    const [controller] = useState(createCardMenu);
     const lists = useMemo(() => {
         const keys: Record<string, string[]> = Object.fromEntries(columns.map(({ value }) => [value ?? '', []]));
         for (const { key, record } of cards) keys[laneOf(board, record)]?.push(key);
@@ -102,6 +107,14 @@ export function DataTableBoard({
                 />
             ),
         [canMove, resource, instructions],
+    );
+
+    const menuTrigger = useCallback(
+        (state: RowState) =>
+            (Object.keys(state.actions).length > 0 || state.canSelect || rows.edit(state, board.column) !== null) && (
+                <CardMenuTrigger state={state} controller={controller} />
+            ),
+        [rows, board.column, controller],
     );
 
     const move = (moved: BoardMove) => {
@@ -131,26 +144,32 @@ export function DataTableBoard({
         });
     };
 
-    return (
-        <div className="flex flex-col gap-2">
-            <span id={instructions} hidden>
-                {t(ordered ? 'table.board.instructions' : 'table.board.instructions_unordered')}
-            </span>
-            <parts.Root
-                value={lists}
-                onMove={move}
-                ordered={ordered}
-                message={boardMessage(t, ordered)}
-                role="group"
-                aria-label={resource.table.heading ?? resource.navigationLabel}
-                aria-busy={loading}
-                className={cn(
-                    'flex items-start gap-3 overflow-x-auto pb-2 max-sm:-mx-4 max-sm:snap-x max-sm:snap-proximity max-sm:has-data-dragging:snap-none max-sm:scroll-px-4 max-sm:px-4',
-                    loading && 'opacity-60 transition-opacity duration-(--duration-fast)',
-                )}
-            >
-                {({ lists: shown }: { lists: Record<string, string[]> }) =>
-                    lanes.map((lane) => (
+    const say = boardMessage(t, ordered);
+    const handled = usePrimitive(boardPrimitive, {
+        value: lists,
+        onMove: move,
+        ordered,
+        // A column that a filter hides has no element to name it.
+        message: ({ list, ...message }) =>
+            say({ ...message, list: lanes.find(({ key }) => key === list)?.label ?? list }),
+    });
+    // The menu gives the focus back to the card first, which keeps it as it moves.
+    const moveTo = (key: string, to: string) => void requestAnimationFrame(() => handled.api.transfer.move(key, to, 0));
+    const lanesAndMenu = usePart(
+        handled,
+        'root',
+        {},
+        {
+            role: 'group',
+            'aria-label': resource.table.heading ?? resource.navigationLabel,
+            'aria-busy': loading,
+            className: cn(
+                'flex min-h-72 items-stretch gap-3 overflow-x-auto pb-2 max-sm:-mx-4 max-sm:snap-x max-sm:snap-proximity max-sm:has-data-dragging:snap-none max-sm:scroll-px-4 max-sm:px-4',
+                loading && 'opacity-60 transition-opacity duration-(--duration-fast)',
+            ),
+            children: ({ lists: shown }: { lists: Record<string, string[]> }) => (
+                <>
+                    {shownLanes.map((lane) => (
                         <Lane
                             key={lane.key}
                             lane={lane}
@@ -176,23 +195,48 @@ export function DataTableBoard({
                                             movable && 'pointer-fine:cursor-grab pointer-fine:select-none',
                                         )}
                                     >
-                                        <RecordCard
-                                            as="div"
+                                        <BoardCard
                                             state={state}
                                             columns={cardColumns}
-                                            layout={undefined}
                                             linkColumn={linkColumn}
-                                            selectable={selectable}
-                                            footer={handle}
+                                            menu={menuTrigger}
+                                            handle={handle}
                                         />
                                     </parts.Item>
                                 );
                             })}
                         </Lane>
-                    ))
-                }
-            </parts.Root>
-        </div>
+                    ))}
+                    <CardMenu
+                        controller={controller}
+                        cards={byKey}
+                        actions={actions}
+                        lanes={lanes}
+                        laneOf={(state) => laneOf(board, state.record)}
+                        canMove={(state) => editOf(state) !== null}
+                        onMove={moveTo}
+                    />
+                </>
+            ),
+        },
+        'div',
+    );
+    const tree = (
+        <>
+            <span id={instructions} hidden>
+                {t(ordered ? 'table.board.instructions' : 'table.board.instructions_unordered')}
+            </span>
+            {lanesAndMenu}
+        </>
+    );
+    return (
+        <WithSnapshot source={rows.selection} select={isSelecting}>
+            {(selecting) => (
+                <div data-selecting={selecting ? '' : undefined} className="group/board flex flex-col gap-2">
+                    {tree}
+                </div>
+            )}
+        </WithSnapshot>
     );
 }
 
@@ -216,7 +260,7 @@ function Lane({ lane, shown, resource, query, loading, onVisit, children }: Lane
     return (
         <section
             aria-labelledby={heading}
-            className="flex w-72 shrink-0 snap-start flex-col rounded-xl border bg-muted sm:min-w-60 sm:flex-1"
+            className="flex w-72 shrink-0 snap-start flex-col rounded-xl border bg-muted transition-colors duration-(--duration-fast) has-data-over:border-ring/50 has-data-over:bg-accent sm:max-w-88 sm:min-w-60 sm:flex-1"
         >
             <Heading className="flex items-center gap-2 px-3 pt-2.5 pb-1.5 text-sm font-medium">
                 {lane.icon ? (
@@ -240,12 +284,12 @@ function Lane({ lane, shown, resource, query, loading, onVisit, children }: Lane
                     {capped === null ? lane.total : t('table.tabs.capped_count', { count: capped })}
                 </span>
             </Heading>
-            <div className="flex max-h-[70svh] flex-col gap-2 overflow-y-auto px-2 pt-1 pb-2">
+            <div className="flex max-h-[70svh] flex-1 flex-col gap-2 overflow-y-auto px-2 pt-1 pb-2">
                 <parts.Column
                     value={lane.key}
                     label={label}
                     unloaded={Math.max(0, lane.total - shown)}
-                    className="flex min-h-16 shrink-0 flex-col gap-2 rounded-lg data-over:outline-2 data-over:outline-offset-1 data-over:outline-ring/40"
+                    className="flex min-h-16 flex-[1_0_auto] flex-col gap-2"
                 >
                     {children}
                 </parts.Column>
@@ -295,7 +339,7 @@ function BoardHandle({ value, label, instructions }: { value: string; label: str
                 <parts.Handle
                     value={value}
                     aria-describedby={instructions}
-                    className="-ms-1.5 cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
+                    className="relative hit-area cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
                     render={<Button variant="ghost" iconOnly size="xs" />}
                 />
             }

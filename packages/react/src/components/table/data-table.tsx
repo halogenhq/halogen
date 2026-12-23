@@ -385,7 +385,6 @@ export function ListTable({
                 cards={shownRows.map(stateOf)}
                 shownColumns={shownColumns}
                 linkColumn={linkColumns[0]}
-                selectable={selectable}
                 loading={loading}
                 ordered={!!resource.table.reorderable && inTableOrder}
                 onVisit={session.visit}
@@ -421,17 +420,19 @@ export function ListTable({
     const content =
         toolbar && (cards || calendar) ? (
             <>
+                {board && body}
                 <SelectionStrip
                     selection={selection}
                     bar={bar}
                     selectPage={
-                        cards && rows.length > 0 && selectable && embedded?.choosing?.multiple !== false ? (
+                        cards && !board && rows.length > 0 && selectable && embedded?.choosing?.multiple !== false ? (
                             <SelectPageCheckbox />
                         ) : undefined
                     }
                     sticky={!embedded?.choosing}
+                    below={!!board}
                 />
-                {body}
+                {!board && body}
             </>
         ) : (
             body

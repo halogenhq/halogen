@@ -97,6 +97,38 @@ test.describe('the desk', () => {
         }
     });
 
+    test("moves a card from its menu, and selects the board's cards from one of them", async ({ page }) => {
+        await page.goto(BOARD);
+        const [pitches, drafts] = [stage(page, 'Pitch'), stage(page, 'Draft')];
+        const title = 'The case for TypeScript 6';
+        for (const [from, to, name] of [
+            [pitches, drafts, 'Draft'],
+            [drafts, pitches, 'Pitch'],
+        ] as const) {
+            const saved = written(page);
+            await card(from, title)
+                .getByRole('button', { name: `Open actions for ${title}` })
+                .press('Enter');
+            await page.getByRole('menuitem', { name: 'Move to' }).press('ArrowRight');
+            await page.getByRole('menuitemradio', { name }).press('Enter');
+            await saved;
+            await expect(card(to, title).getByRole('button', { name: `Open actions for ${title}` })).toBeFocused();
+        }
+
+        await card(pitches, title).getByRole('checkbox').click();
+        const bar = page.getByRole('region', { name: /^Selected/ });
+        await bar.getByRole('button', { name: /^Select the/ }).click();
+        await expect(bar.getByRole('button', { name: /^Select all/ })).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(bar).toBeHidden();
+    });
+
+    test('leaves out the columns that the filter of its value leaves out', async ({ page }) => {
+        await page.goto(`${BOARD}&filter[stage][]=draft`);
+        await expect(stage(page, 'Draft')).toBeVisible();
+        await expect(stage(page, 'Pitch')).toBeHidden();
+    });
+
     test('loads more of a column as it scrolls', async ({ page }) => {
         await page.goto(`${BOARD}&per_page=10`);
         const ready = stage(page, 'Ready');
