@@ -63,12 +63,15 @@ func keepUndo(ctx context.Context, key string, changes []FieldChange) error {
 	previous := schema.ResourceRecord{}
 	for _, change := range changes {
 		// Undoing the edit that made a related record keeps the record, as no save deletes one.
-		if input, _ := run.resource.input(change.Field, schema.OperationEdit); editsRelated(input) && string(change.Old) == "null" {
+		input, _ := run.resource.input(change.Field, schema.OperationEdit)
+		if editsRelated(input) && string(change.Old) == "null" {
 			continue
 		}
-		if !bytes.Equal(change.Old, masked) && !bytes.Equal(change.New, masked) {
-			previous[change.Field] = change.Old
+		// A value whose passwords are masked or left out can't go back, since writing it would lose them.
+		if recordsPassword(input) || bytes.Contains(change.Old, masked) || bytes.Contains(change.New, masked) {
+			continue
 		}
+		previous[change.Field] = change.Old
 	}
 	if len(previous) == 0 {
 		return nil

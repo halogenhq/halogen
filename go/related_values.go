@@ -196,7 +196,7 @@ func (r *resource) writeRelated(ctx context.Context, record any, written written
 		}
 	}
 
-	return changes, moved, nil
+	return recordedChanges(r.resolved.inputs, changes), moved, nil
 }
 
 // checkRelated runs the check of each related value that checked writes, beside its field's rules, on record, which an
@@ -266,10 +266,10 @@ func (r *resource) writesHashed(values map[string]jsontext.Value) bool {
 	})
 }
 
-// versionedAttributes returns record's edit attributes as they version it: what the edit page's version covers when
+// versionedAttributes returns record's form attributes as they version it: what the edit page's version covers when
 // page, or else what the record's own does, each related value as it says.
 func (r *resource) versionedAttributes(ctx context.Context, record any, page bool) (schema.ResourceRecord, error) {
-	attributes, err := r.editAttributes(record)
+	attributes, err := r.formAttributes(record)
 	if err != nil {
 		return nil, err
 	}
@@ -412,6 +412,7 @@ func (v itemsValue) write(ctx context.Context, _ *resource, w relatedWrite) (*Fi
 			return nil, err
 		}
 	}
+	before := passwordsOf(children, w.record)
 	var wrote bool
 	var err error
 	if children.One() {
@@ -429,6 +430,8 @@ func (v itemsValue) write(ctx context.Context, _ *resource, w relatedWrite) (*Fi
 	if err != nil {
 		return nil, err
 	}
+
+	old, current = passwordsOf(children, w.record).tell(v.input, before, old, current)
 
 	return &FieldChange{Field: v.input.Field.Column, Old: old, New: current}, nil
 }
@@ -450,6 +453,7 @@ func (v precedingValue) writeBefore(ctx context.Context, w relatedWrite) (string
 	if list.old, err = storedItems(children, w.record); err != nil {
 		return "", nil, err
 	}
+	list.passwords = passwordsOf(children, w.record)
 	var related any
 	if related, list.wrote, err = writeLayout(ctx, *list, w.record, w.written); err != nil {
 		return "", nil, err
@@ -479,7 +483,9 @@ func (v precedingValue) write(ctx context.Context, _ *resource, w relatedWrite) 
 		return nil, err
 	}
 
-	return &FieldChange{Field: v.input.Field.Column, Old: list.old, New: current}, nil
+	old, current := passwordsOf(v.input.Children, w.record).tell(v.input, list.passwords, list.old, current)
+
+	return &FieldChange{Field: v.input.Field.Column, Old: old, New: current}, nil
 }
 
 // The links of a belongs-to-many relationship that a repeater's items edit, each a related record's key and its join
