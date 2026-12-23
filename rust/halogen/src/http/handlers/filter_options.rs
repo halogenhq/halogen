@@ -46,6 +46,7 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
     let Some(related) = panel.related(Some(&user), &**resource, key).await? else {
         return Err(laravel::abort(403));
     };
+    panel.authorize_offered(&user, related).await?;
     let title = interned(title);
     let mut options = resource
         .reads()
