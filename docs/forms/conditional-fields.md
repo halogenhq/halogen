@@ -250,6 +250,12 @@ Inside a [repeater](repeater.md), your function receives the item that changed. 
 
 ::include[../../go/examples/shop/docs/forms/expressions/live-fields/admin/order_items.go#forms/expressions/live-fields-3]{meta='title="admin/order_items.go"'}
 
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/expressions/live-fields-3]{meta='title="app/Admin/OrderResource.php"'}
+
+:::php
+In the function, a column of the item reads and sets the field of that item.
+:::
+
 ### Filling a field in an action
 
 Live fields work in the form of an [action](../actions/modals.md) too. In this example, choosing UPS starts the tracking number with `1Z`:
