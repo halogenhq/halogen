@@ -108,6 +108,7 @@ final class AdminPanelProvider extends PanelProvider
             ])
             ->pages([AdminDashboard::class, AudienceDashboard::class, SettingsPage::class])
             ->databaseNotifications()
+            ->savedViews()
             ->broadcasting()
             ->discussions('name', 'email')
             // A writer away from the panel hears that the desk asks for them. A reply waits under the bell.

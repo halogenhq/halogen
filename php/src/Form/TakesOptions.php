@@ -12,8 +12,6 @@ use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\ValueKind;
 use Halogen\HasColor;
 use Halogen\HasIcon;
-use Halogen\HasLabel;
-use Halogen\I18n\Words;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Color;
 use Halogen\Schema\CustomColor;
@@ -21,6 +19,7 @@ use Halogen\Schema\CustomIcon;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Map;
 use Halogen\Schema\SelectOption;
+use Halogen\Support\EnumLabels;
 use Halogen\Support\Name;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Database\Eloquent\Model;
@@ -164,10 +163,7 @@ trait TakesOptions
         $field->isEnum = true;
         $enum = ModelCast::enum($field->cast());
         if ($enum !== null) {
-            $field->options = [];
-            foreach ($enum::cases() as $case) {
-                $field->options[$case->value] = $case instanceof HasLabel ? $case->label() : Words::text((new Name($case->name))->label());
-            }
+            $field->options = EnumLabels::of($enum::cases());
         }
 
         return $field;

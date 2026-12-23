@@ -13,6 +13,7 @@ use Halogen\Schema\NumberFormat;
 use Halogen\Schema\TextColumn as TextSchema;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
+use Halogen\Table\TextColumn;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
 
@@ -41,6 +42,12 @@ final readonly class SheetColumn
     public function source(): ModelColumn|RelatedColumn|Aggregate|Computed|null
     {
         return $this->own?->state !== null ? null : $this->own->column ?? $this->shown?->column;
+    }
+
+    /** The list's column whose values one call loads for many records, where the file shows them. */
+    public function loaded(): ?TextColumn
+    {
+        return $this->shown instanceof TextColumn && $this->shown->load !== null && $this->source() === $this->shown->column ? $this->shown : null;
     }
 
     public function isProtected(): bool

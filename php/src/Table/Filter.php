@@ -9,10 +9,9 @@ use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
 use Halogen\I18n\Words;
 use Halogen\Schema\Absent;
-use Halogen\Schema\BuiltinFilter;
+use Halogen\Schema\Filter as Schema;
 use Halogen\Schema\FilterBase;
 use Halogen\Support\Name;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 abstract class Filter
@@ -38,36 +37,7 @@ abstract class Filter
     abstract public function accepts(): array;
 
     /** @internal */
-    abstract public function toSchema(): BuiltinFilter;
-
-    /**
-     * What the filter takes of the values that a query string gives it, or null for nothing.
-     *
-     * @internal
-     *
-     * @param  string|list<string>  $asked
-     * @return string|list<string>|null
-     */
-    abstract public function read(string|array $asked): string|array|null;
-
-    /**
-     * What the list keeps while its query string sets no filter.
-     *
-     * @internal
-     *
-     * @return string|list<string>|null
-     */
-    abstract public function initial(): string|array|null;
-
-    /**
-     * @internal
-     *
-     * @template TModel of Model
-     *
-     * @param  Builder<TModel>  $query
-     * @param  string|list<string>  $value  What `read()` returned.
-     */
-    abstract public function apply(Builder $query, string|array $value): void;
+    abstract public function toSchema(): Schema;
 
     /**
      * What the filter's setters contradict.

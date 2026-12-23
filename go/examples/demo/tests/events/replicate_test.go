@@ -31,7 +31,12 @@ func TestAMeetupIsDuplicatedAsNextMonthsThroughItsForm(t *testing.T) {
 	ctx := client.Context()
 	startsAt := time.Date(2027, time.March, 4, 11, 0, 0, 0, time.UTC)
 	endsAt := startsAt.Add(2 * time.Hour)
-	march := models.Meetup{Title: "Rust Hanoi monthly", StartsAt: startsAt, EndsAt: &endsAt, Languages: db.NewJSON([]string{"vi"}), Slides: db.JSON[[]string]{V: []string{"slides/march.pdf"}}}
+	march := models.Meetup{Title: "Rust Hanoi monthly", StartsAt: startsAt, EndsAt: &endsAt, Languages: db.NewJSON([]string{"vi"}), Slides: db.JSON[[]string]{V: []string{"slides/march.pdf"}},
+		Speakers: db.NewJSON([]models.Speaker{{Name: "Lan", Topic: "Borrowing", Minutes: 30, Headshot: new("speakers/lan.png")}}),
+		Description: new(db.NewJSON(map[string]any{"type": "doc", "content": []any{
+			map[string]any{"type": "paragraph", "content": []any{map[string]any{"type": "text", "text": "Every month"}}},
+			map[string]any{"type": "image", "attrs": map[string]any{"id": "meetups/poster.png", "src": "/storage/meetups/poster.png"}},
+		}}))}
 	if err := model.Create(ctx, &march); err != nil {
 		t.Fatal(err)
 	}
@@ -50,8 +55,14 @@ func TestAMeetupIsDuplicatedAsNextMonthsThroughItsForm(t *testing.T) {
 	if !april.StartsAt.Equal(startsAt.AddDate(0, 1, 0)) || april.EndsAt == nil || !april.EndsAt.Equal(endsAt.AddDate(0, 1, 0)) || len(april.Slides.V) != 0 {
 		t.Errorf("the copy is %+v", april)
 	}
-	if kept := client.Find[models.Meetup](march.ID); len(kept.Slides.V) != 1 {
-		t.Errorf("this month's slides moved: %v", kept.Slides.V)
+	if speakers := april.Speakers.V; len(speakers) != 1 || speakers[0].Name != "Lan" || speakers[0].Headshot != nil {
+		t.Errorf("the copy's speakers are %+v", speakers)
+	}
+	if content, _ := april.Description.V["content"].([]any); len(content) != 1 {
+		t.Errorf("the copy's description is %+v", april.Description.V)
+	}
+	if kept := client.Find[models.Meetup](march.ID); len(kept.Slides.V) != 1 || kept.Speakers.V[0].Headshot == nil {
+		t.Errorf("this month's files moved: %+v", kept)
 	}
 
 	// The policy's create decides: a viewer, who creates no meetup, isn't

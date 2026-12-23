@@ -17,7 +17,7 @@ use crate::action::run::RunInput;
 use crate::action::undo::keep_version;
 use crate::action::{ActionResult, BulkCheck, BulkOutcome, DeleteAction, RecordAction, RecordOutcome, Replica, Skip};
 use crate::events::{ActionRan, BulkActionRan, Origin};
-use crate::form::{FieldAccess, StoredFiles, UploadTarget};
+use crate::form::{FieldAccess, StoredFiles, UploadTarget, detach_files};
 use crate::http::precognition::Precognition;
 use crate::macro_support::{boxed, dispatch_write, written_by};
 use crate::resource::pages::replicated;
@@ -243,7 +243,9 @@ async fn run_on_key(
     // The copy is created as the create page creates a record, from the values of the record's edit page, with the
     // create's own transaction and `RecordCreated`.
     let edit = engine.edit_form();
-    let values = record_object(edit.record, edit.edit_record(&record)?)?;
+    let mut values = record_object(edit.record, edit.edit_record(&record)?)?;
+    // The save takes a path only from the record that holds it, which the copy isn't.
+    detach_files(edit.form, &mut values).await?;
     let check = input.check;
     let input = replica.input(values, &record);
     let writer = run.writer();

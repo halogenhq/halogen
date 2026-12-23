@@ -36,6 +36,7 @@ use Halogen\Http\Controllers\GlobalSearchController;
 use Halogen\Http\Controllers\HomeController;
 use Halogen\Http\Controllers\ImpersonationController;
 use Halogen\Http\Controllers\ImportController;
+use Halogen\Http\Controllers\ListController;
 use Halogen\Http\Controllers\LoginController;
 use Halogen\Http\Controllers\LogoutController;
 use Halogen\Http\Controllers\ManifestController;
@@ -53,6 +54,7 @@ use Halogen\Http\Controllers\RegistrationController;
 use Halogen\Http\Controllers\RelationManagerController;
 use Halogen\Http\Controllers\RelationPageController;
 use Halogen\Http\Controllers\ResourceController;
+use Halogen\Http\Controllers\SavedViewController;
 use Halogen\Http\Controllers\SelectTableController;
 use Halogen\Http\Controllers\SocialLoginController;
 use Halogen\Http\Controllers\ThemeController;
@@ -333,7 +335,7 @@ final readonly class PanelRoutes
             }
             match (true) {
                 $resource instanceof PageResource => $this->page($router, $class, $resource, $panel),
-                $resource->lens() !== null => $this->lens($router, $class, $resource, $resource->lens()),
+                $resource->lens() !== null => $this->lens($router, $class, $resource, $resource->lens(), $panel->savesViews),
                 default => $this->resource($router, $class, $resource, $panel),
             };
         }
@@ -384,12 +386,12 @@ final readonly class PanelRoutes
      * @param  class-string  $class
      * @param  \Halogen\Resource<Model>  $resource
      */
-    private function lens(Router $router, string $class, Resource $resource, Lens $lens): void
+    private function lens(Router $router, string $class, Resource $resource, Lens $lens, bool $savesViews): void
     {
         $slug = PanelResources::listPath($resource);
         $throttle = ThrottleRequests::using(LiveRequests::LIMITER);
         $routes = [
-            'index' => $router->get($slug, [ResourceController::class, 'index']),
+            ...$this->rows($router, $slug, $savesViews),
             'bulk-action' => $router->post("{$slug}/bulk-actions/{action}", BulkActionController::class)->middleware([$throttle, HandlePrecognitiveRequests::class]),
             'bulk-action.form-state' => $router->post("{$slug}/bulk-actions/{action}/form-state", [ActionController::class, 'bulkFormState'])->middleware($throttle),
             'bulk-action-options' => $router->get("{$slug}/bulk-actions/{action}/fields/{field}/options", [ActionController::class, 'bulkOptions']),
@@ -401,6 +403,26 @@ final readonly class PanelRoutes
     }
 
     /**
+     * The list and what it asks for of its rows, which a lens has at its own path.
+     *
+     * @return array<string, Route>
+     */
+    private function rows(Router $router, string $slug, bool $savesViews): array
+    {
+        return [
+            'index' => $router->get($slug, [ResourceController::class, 'index']),
+            'expansion' => $router->get("{$slug}/{record}/expansion", [ListController::class, 'expansion']),
+            'column-options' => $router->get("{$slug}/columns/{column}/options", [ListController::class, 'columnOptions']),
+            'update-column' => $router->patch("{$slug}/{record}/columns/{column}", [ListController::class, 'updateColumn']),
+            ...($savesViews ? [
+                'saved-views.store' => $router->post("{$slug}/saved-views", [SavedViewController::class, 'store']),
+                'saved-views.update' => $router->patch("{$slug}/saved-views/{view}", [SavedViewController::class, 'update']),
+                'saved-views.destroy' => $router->delete("{$slug}/saved-views/{view}", [SavedViewController::class, 'destroy']),
+            ] : []),
+        ];
+    }
+
+    /**
      * @param  class-string  $class
      * @param  \Halogen\Resource<Model>  $resource
      */
@@ -409,13 +431,14 @@ final readonly class PanelRoutes
         $throttle = ThrottleRequests::using(LiveRequests::LIMITER);
         $live = [$throttle, HandlePrecognitiveRequests::class];
         $routes = [
-            'index' => $router->get($slug, [ResourceController::class, 'index']),
+            ...$this->rows($router, $slug, $panel->savesViews),
             ...($resource->isSimple() ? [] : [
                 'create' => $router->get("{$slug}/create", [ResourceController::class, 'create']),
                 'edit' => $router->get("{$slug}/{record}/edit", [ResourceController::class, 'edit']),
             ]),
             'show' => $router->get("{$slug}/{record}", [ResourceController::class, 'show']),
             'record-view' => $router->get("{$slug}/{record}/record-view", [ResourceController::class, 'recordView']),
+            'reorderings' => $router->post("{$slug}/reorderings", [ListController::class, 'reorder']),
             'store' => $router->post($slug, [ResourceController::class, 'store'])->middleware($live),
             'update' => $router->patch("{$slug}/{record}", [ResourceController::class, 'update'])->middleware($live),
             'form-state' => $router->post("{$slug}/form-state", [FormStateController::class, 'change'])->middleware($throttle),
