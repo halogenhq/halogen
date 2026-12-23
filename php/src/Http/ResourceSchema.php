@@ -13,7 +13,6 @@ use Halogen\Schema\ActionGroup;
 use Halogen\Schema\CardRole;
 use Halogen\Schema\Color;
 use Halogen\Schema\FiltersLayout;
-use Halogen\Schema\Form;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Map;
 use Halogen\Schema\Resource as Schema;
@@ -42,10 +41,7 @@ final readonly class ResourceSchema
         $model = new ($resource->model());
 
         return new Schema(
-            form: new Form(
-                columns: new Map($fields === [] ? [] : ['default' => 1, 'md' => 2]),
-                components: array_map(fn (Field $field) => $field->toSchema(), $fields),
-            ),
+            form: $resource->resolveForm()->toSchema($fields),
             modelLabel: $resource->modelLabel(),
             navigationLabel: $resource->navigationLabel(),
             pluralModelLabel: $resource->pluralModelLabel(),
@@ -96,13 +92,16 @@ final readonly class ResourceSchema
      */
     private function cards(array $columns, ?string $title): array
     {
+        $isBadge = fn (Column $column): bool => $column instanceof TextColumn && $column->isBadge;
         $titled = array_find_key($columns, fn (Column $column): bool => $title !== null && ! $column->column instanceof RelatedColumn && $column->name() === $title)
-            ?? array_find_key($columns, fn (Column $column): bool => $column instanceof TextColumn);
+            ?? array_find_key($columns, fn (Column $column): bool => $column instanceof TextColumn && ! $column->isBadge);
+        $badged = array_find_key($columns, fn (Column $column, int $at): bool => $at !== $titled && $isBadge($column));
+        $cards = ($titled === null ? [] : [$titled => CardRole::Title]) + ($badged === null ? [] : [$badged => CardRole::Badge]);
         // The columns that follow the title say most about the record.
         $after = $titled === null ? 0 : $titled + 1;
         $order = [...array_slice(array_keys($columns), $after), ...array_slice(array_keys($columns), 0, $after)];
-        $metas = array_slice(array_values(array_filter($order, fn (int $at): bool => $at !== $titled)), 0, self::CARD_META);
+        $metas = array_slice(array_values(array_filter($order, fn (int $at): bool => ! isset($cards[$at]) && ! $columns[$at]->isToggledHidden)), 0, self::CARD_META);
 
-        return ($titled === null ? [] : [$titled => CardRole::Title]) + array_fill_keys($metas, CardRole::Meta);
+        return $cards + array_fill_keys($metas, CardRole::Meta);
     }
 }

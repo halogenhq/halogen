@@ -2,15 +2,90 @@
 
 declare(strict_types=1);
 
-use Halogen\Tests\Contract\Contract;
+use Halogen\Eloquent\Columns;
+use Halogen\Http\ResourceSchema;
+use Halogen\Schema\Absent;
+use Halogen\Schema\CardRole;
+use Halogen\Schema\Color;
+use Halogen\Schema\Icon;
+use Halogen\Table\TextColumn;
+use Halogen\Tests\Parity\Corpus;
+use Halogen\Tests\Parity\Declarations;
+use Halogen\Tests\Parity\Post;
+use Halogen\Tests\TestCase;
 
-// The builders' own suite comes with the core fields and columns (T78.6). Until then no corpus file is built.
-it('lists each corpus file that the builders do not build', function () {
-    $path = Contract::root().'/conformance/parity/known-missing.json';
-    $missing = collect((array) data_get(json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR), 'missing'))
-        ->where('language', 'php')->pluck('file')->sort()->values()->all();
-    $files = collect((array) glob(Contract::root().'/conformance/corpus/v1/*.json'))
-        ->map(fn (mixed $file): string => basename((string) $file, '.json'))->sort()->values()->all();
+uses(TestCase::class);
 
-    expect($missing)->toBe($files);
+/**
+ * What the builders give each case of a corpus file, after its accepted differences.
+ *
+ * @param  list<array<array-key, mixed>>  $built
+ * @return array<string, array{expected: mixed, built: mixed}>
+ */
+function driftFrom(string $file, string $part, array $built): array
+{
+    $expected = array_map(fn (array $case): mixed => $case[$part], Corpus::cases($file));
+    $differences = Corpus::differences($expected, $built);
+    foreach (Corpus::accepted() as $accepted) {
+        foreach ($accepted['file'] === $file ? $accepted['replace'] : [] as $pointer => $value) {
+            // The pointers start at a case, whose part is what the builders give.
+            $at = (string) preg_replace("#^/(\d+)/{$part}#", '/$1', $pointer);
+            expect($differences)->toHaveKey($at)->and($differences[$at]['built'])->toEqual($value);
+            unset($differences[$at]);
+        }
+    }
+
+    return $differences;
+}
+
+it('builds each corpus file, or lists the phase that will', function () {
+    $built = array_keys([...Declarations::forms(), ...Declarations::resources()]);
+    $missing = array_column(Corpus::missing(), 'file');
+
+    expect(collect([...$built, ...$missing])->sort()->values()->all())->toBe(collect(Corpus::files())->sort()->values()->all())
+        ->and(array_filter(Corpus::missing(), fn (array $entry): bool => preg_match('/^P\d+$/', $entry['phase']) !== 1))->toBe([]);
+});
+
+it('accepts a difference only with a note, in a file that it builds', function () {
+    $built = array_keys([...Declarations::forms(), ...Declarations::resources()]);
+
+    expect(array_filter(Corpus::accepted(), fn (array $entry): bool => trim($entry['note']) === '' || ! in_array($entry['file'], $built, true)))->toBe([]);
+});
+
+it('builds the forms of the corpus', function (string $file) {
+    $forms = array_map(Corpus::form(...), Declarations::forms()[$file]);
+
+    expect(driftFrom($file, 'form', $forms))->toBe([]);
+})->with(array_keys(Declarations::forms()));
+
+it('builds the lists of the corpus', function (string $file) {
+    $resources = array_map(function ($resource) {
+        $schema = Corpus::decode((new ResourceSchema)->of($resource, [], $resource->resolveTable()->columns));
+
+        // Each list edits and deletes its records until a builder places the actions (T78.13).
+        return [...$schema, 'table' => [...(array) $schema['table'], 'recordActions' => []]];
+    }, Declarations::resources()[$file]);
+
+    expect(driftFrom($file, 'resource', $resources))->toBe([]);
+})->with(array_keys(Declarations::resources()));
+
+it('formats a text column as the corpus does', function () {
+    $post = new Columns(Post::class);
+    $columns = [
+        [0, 1, TextColumn::make($post->status)->badge()->colors(['draft' => Color::Gray, 'published' => Color::Success])->labels(['published' => 'Live'])],
+        [0, 2, TextColumn::make($post->published_at)->dateTime()->sortable()->placeholder('Not yet')],
+        [0, 3, TextColumn::make($post->created_at)->since()],
+        [0, 4, TextColumn::make($post->embargo_on)->date()],
+        [0, 5, TextColumn::make($post->fee)->money('USD')],
+        [0, 6, TextColumn::make($post->reading_time)->numeric(0)->suffix(' min')],
+        [1, 1, TextColumn::make($post->slug)->limit(20)->copyable()->color(Color::Primary)->icon(Icon::Link)->tooltip("The post's URL")],
+        [1, 2, TextColumn::make($post->status)->prefix('Status: ')->default('draft')],
+        [3, 1, TextColumn::make($post->slug)->toggledHiddenByDefault()],
+    ];
+
+    foreach ($columns as [$case, $at, $column]) {
+        $expected = (array) data_get(Corpus::cases('text-column'), "{$case}.resource.table.columns.{$at}");
+        $card = is_string($expected['card'] ?? null) ? CardRole::from($expected['card']) : Absent::Property;
+        expect(Corpus::differences($expected, Corpus::decode($column->toSchema($card))))->toBe([]);
+    }
 });

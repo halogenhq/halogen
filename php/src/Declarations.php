@@ -21,7 +21,7 @@ final class Declarations
     /** @var list<string> */
     private array $problems = [];
 
-    /** @var array<string, array<string, array{type_name: string, type: string}>>|null */
+    /** @var array<string, array<string, array{type_name: string, type: string, nullable: bool}>>|null */
     private ?array $tables = null;
 
     public function __construct(private readonly Gate $gate) {}
@@ -75,9 +75,9 @@ final class Declarations
 
             return;
         }
-        // Laravel denies what a policy leaves out, unless its `before()` answers.
+        // Laravel denies what a policy leaves out, without asking its `before()`.
         $missing = array_filter(['viewAny', 'create', 'update', 'delete'], fn (string $ability): bool => ! is_callable([$policy, $ability]));
-        if ($missing !== [] && ! is_callable([$policy, 'before'])) {
+        if ($missing !== []) {
             $this->problems[] = $resource::class.': '.$policy::class.' lacks '.implode(', ', array_map(fn (string $ability): string => "{$ability}()", $missing)).'.';
         }
     }
@@ -134,7 +134,12 @@ final class Declarations
             assert($related instanceof Relation);
             $holder = $related->getRelated();
         }
+        $before = count($this->problems);
         $this->column($at, $holder, $name, $item->accepts());
+        if ($item instanceof Field && count($this->problems) === $before) {
+            array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", $item->problems()));
+            $this->nullability($at, $model, $item);
+        }
 
         if ($item->ability !== null) {
             $policy = $this->gate->getPolicyFor($model);
@@ -165,7 +170,15 @@ final class Declarations
         }
     }
 
-    /** @return array<string, array{type_name: string, type: string}> */
+    private function nullability(string $at, Model $model, Field $field): void
+    {
+        $column = $this->tables === null ? null : $this->columnsOf($model)[$field->name()] ?? null;
+        if ($column !== null && ! $column['nullable'] && $field->mayWriteNull()) {
+            $this->problems[] = "{$at} may be left blank, and its column takes no null: make the field `required()`, or give it a `default()`.";
+        }
+    }
+
+    /** @return array<string, array{type_name: string, type: string, nullable: bool}> */
     private function columnsOf(Model $model): array
     {
         $key = $model->getConnection()->getName().':'.$model->getTable();
