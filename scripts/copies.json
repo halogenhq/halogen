@@ -73,7 +73,11 @@
     },
     {
         "source": "conformance/vectors/codes.json",
-        "targets": { "rust": "rust/halogen/resources/codes.json", "go": "go/internal/codes/codes.json" },
+        "targets": {
+            "rust": "rust/halogen/resources/codes.json",
+            "go": "go/internal/codes/codes.json",
+            "php": "php/resources/codes.json"
+        },
         "writer": "author"
     },
     {

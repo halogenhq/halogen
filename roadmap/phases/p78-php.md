@@ -248,14 +248,14 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | Task | Scope | Owns | Status |
 |---|---|---|---|
 | T78.1 | **The layout, the tools and CI.** See the notes below. | `php/**` (created), `.github/workflows/php.yml` (created) and its callers, `scripts/copies.json`'s PHP entries, AGENTS.md, `php/AGENTS.md` (created), `.agents/skills/writing-halogen-php-packages/**` (created), `vocabulary.md` | in part, see the notes |
-| T78.2 | **The contract's suites in PHP.** See the notes below. | `php/src/Schema/**` (PH1's page props), `php/tests/Contract/**`, the vectors' runners, `php` in the lists of languages of `conformance/http/case.schema.json` and `conformance/dev-mcp/cases.schema.json` | done but for the select of codes, see the notes |
+| T78.2 | **The contract's suites in PHP.** See the notes below. | `php/src/Schema/**` (PH1's page props), `php/tests/Contract/**`, the vectors' runners, `php` in the lists of languages of `conformance/http/case.schema.json` and `conformance/dev-mcp/cases.schema.json` | done |
 | T78.3 | **The declarations' spike.** See the notes below. | `roadmap/spike/s7-php.md` (created), `php/extension.neon`, `php/src/PHPStan/**` | done |
 | T78.4 | **The bundle, the root view and the panel's stack.** See the notes below. | `php/src/Http/**`, `php/resources/views/**`, `php/react/src/**` | done |
 | T78.5 | **The panel, its pages and the security defaults (G1's scope).** As T70.1, over Laravel PHP's routing, sessions, guards and policies. | `php/src/**` (the panel, the resource, the pages), `php/src/Testing/**` (the page and HTTP case assertions) | done |
 | T78.6 | **Core fields, columns, filters and lists, and the first generators.** As T70.2: `halogen:install`, `make:halogen-resource` and `make:halogen-user`. | `php/src/{Form,Table,Console}/**`, `php/stubs/**`, the parity tests | done but for what the notes leave to other tasks |
 | T78.7 | **The Forge in PHP: its domain, its seed and its runner.** See the notes below. | `php/examples/demo/**` (created), `conformance/browser/forge.ts` (`php`, unused until T78.43) | done but for what the notes leave to other tasks |
 | T78.8 | **The first pages and Shop.** PH1's pages from their Rust pages; `docs/php/known-missing.json` with every other page; PHP Shop with its first resources and regions; the docs check reads `php`. | `docs/php/**` (created), `php/examples/shop/**` (created), the docs check | todo |
-| T78.9 | **Fields and choices (P6, P28).** | `php/src/Form/**` (the fields), `src/Schema/**` (their types) | todo |
+| T78.9 | **Fields and choices (P6, P28).** | `php/src/Form/**` (the fields), `src/Schema/**` (their types) | in progress: what reads options from the database waits for T78.6's lists (notes) |
 | T78.10 | **Expressions, field behaviour, validation and Precognition (P7, P27).** See the notes below. | `php/src/Form/**` (state, rules), `conformance/http/{protected-state,precognition}/**` as they run in PHP | todo |
 | T78.11 | **Layouts, languages and time zones (P29, P6 T6.7 and T6.10, P35's server half).** | `php/src/Form/Layout*`, `src/I18n/**` | todo |
 | T78.12 | **PH2's pages and Shop's forms,** as T70.8. | `docs/php/**`, `php/examples/shop/**` | todo |
@@ -322,7 +322,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Done: the wire types.** Every definition of `contract/v1` has a class, an enum or an interface in `Halogen\Schema`, is a type that PHP has, or is in `Definitions::UNTYPED` with its reason. The suite compares each class's properties with its definition, and round-trips samples written from every schema, the corpus and the presence cases.
 - **The paginators have no type of Halogen's.** Laravel's own write the four shapes, which the suite checks, so a page's `records` takes Laravel's paginator contracts.
 - **Done: the vectors** of names, labels, ability names, stored names, averages, stat ranges, expressions, field states, icon search, icon sets and validation messages.
-- **Left: `codes.json` and `code-cases.json`,** which ask for a select of codes, its boot and its writes (T78.9). An ability whose PHP method is in camel case and whose wire name is in snake case takes its conversion with the grants (T78.48), the first to put one on the wire.
+- **Left:** an ability whose PHP method is in camel case and whose wire name is in snake case takes its conversion with the grants (T78.48), the first to put one on the wire.
 - **Plurals** come from Doctrine's English inflector, which Laravel's `Str::plural()` uses too. A host that calls `Pluralizer::useLanguage()` would otherwise change the slugs that Halogen derives.
 - **Opis against Ajv:** 54,487 verdicts on the cases and on broken copies of them (a value set to null, removed, retyped, or an unknown property added) had no disagreement. That ran once, in a scratch directory. In CI each validator accepts the same cases in its own suite, so a disagreement on a case fails one of them.
 - **Reading JSON** is the tests' alone. The types have no named constructor from JSON until a request needs one.
@@ -373,12 +373,12 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Dates.** The browser sends UTC and Eloquent stores the digits of `app.timezone`, so the picker converts. A `date` cast goes over the wire as its day, in a list too. An uncast date column is a problem of the boot check.
 - **A decimal cast** stays a text input with `inputMode`, as in Go.
 - **The boot check** asks for every method of a policy, even with a `before()`: Laravel's gate denies a missing method without calling it.
-- **`make:halogen-resource`** reads the migrated table. It writes `searchable()` on a text column, and a filter for a relationship, an enum and a boolean that is never null. It leaves out what it can't edit safely and says why: an uncast date or boolean, JSON, an enum's field, an encrypted or a hidden column, a polymorphic relation's. It writes a policy where the model has none, which denies everything.
+- **`make:halogen-resource`** reads the migrated table. It writes `searchable()` on a text column, and a filter for a relationship, an enum and a boolean that is never null. It leaves out what it can't edit safely and says why: an uncast date or boolean, JSON, an encrypted or a hidden column, a polymorphic relation's. It writes a policy where the model has none, which denies everything.
 - **`make:halogen-user`** asks for the password without showing it. `--password` works for scripts and warns that the shell keeps it. A user whom no panel lets in isn't created without `--force`.
 - **`halogen:install`** takes the renderer's class, since nothing under `php/src` or `php/stubs` names a UI framework. Its gate opens the panel to every user in local development and in tests, and to nobody elsewhere.
 - **Checked** in a scratch Laravel 13.49 application on SQLite. No other engine ran the generators.
 - **`unique()` keeps to the tenant,** through `TenantOwnership::scope()`, for a record owned through a parent or a join table too. Rust and Go refuse it at boot for a parent. It counts the records in the trash, as Laravel's rule does, since a unique index does too. A unique index over the whole table still refuses another tenant's value, as a failed query: make it one with the tenant's key.
-- **Left for their tasks:** `confirmed()`, which has no second input, and the other comparisons of an expression (T78.10); an enum's field (T78.9); the resources that `make:halogen-resource` adds to the panel, which the host lists by hand.
+- **Left for their tasks:** `confirmed()`, which has no second input, and the other comparisons of an expression (T78.10); the resources that `make:halogen-resource` adds to the panel, which the host lists by hand.
 
 **T78.6 notes, the lists**
 - **Done:** a list's search, sort and pages, `TernaryFilter`, `SelectFilter` over options, an enum or a relationship, `defaultSort()`, the bulk delete, and the options of a select and of a filter. `php/tests/Http/{ListTest,BulkDeleteTest,TenantListTest}.php` cover them, the last between two tenants.
@@ -404,6 +404,20 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **`viewPanel` refuses a member whose address isn't verified,** since the page that asks for it comes with T78.22. Admins and editors log in with their password alone until T78.35.
 - **`Relation::enforceMorphMap()`** gives the polymorphic types the names that the wire has, `post` and `meetup`.
 - **What the cases changed in the engine:** a write answers `302`, which Inertia's middleware makes `303` for a visit. A resource names its version's column. The navigation leaves the dashboard out, since the renderer leads with it. A logged-in user has the user menu, and so the logout. A file beside the messages that isn't a module is a `404`. A record carries `$title` only where it lacks its title's column, as the contract says.
+
+**T78.9 notes**
+- **Done:** `Radio`, `CheckboxList`, `ToggleButtons`, `TagsInput`, `KeyValue`, `Slider`, `CodeEditor`, `ColorPicker`, `IconPicker`, `OneTimeCodeInput`, `PhoneInput`, `TimePicker`, `DateRangePicker`, a `Select` of fixed options, of an enum or of a standard's codes, and what P28 adds to the text, date and time fields. `make:halogen-resource` writes a select for an enum and a time picker for a `time` column.
+- **Parity.** 19 files leave PHP's known-missing list. `select`, `select-choices`, `codes` and `phone-input` stay, for their options from the database, their list columns and their infolists. The suite compares their other cases alone.
+- **A source of options is a named constructor,** such as `Select::enum()`, `Select::country()` and `Radio::boolean()`, so that analysis checks the column's type.
+- **`multiple()`, `Slider::range()` and `KeyValue`'s `reorderable()`** state the shape, since an `array` cast doesn't tell a list from a map.
+- **`nullable()`** states that a choice, a slider, an icon or JSON may be null. Without it the server asks for a value, as Go does for a column without null.
+- **A list keeps each value as its option declares it,** so the numbers of a JSON list stay numbers.
+- **Values are cleaned before conditions, rules and `unique`:** a phone number becomes E.164, a time `08:30:00`, and tags and colors lose the space around them.
+- **A range's end is compared on each write,** with the stored value for the end that a request leaves out.
+- **`CodeEditor`** reads the JSON that the database holds, since PHP's arrays turn `{}` into `[]`.
+- **Phone numbers** read through `giggsey/libphonenumber-for-php-lite`, which Composer suggests. The boot check asks for it.
+- **After the merge with T78.6's lists:** a relationship's `searchable()` and `preload()`, many-to-many selects and checkbox lists, `optionsFrom`, search results, option forms, the table, tree and morph selects, and the icon picker's search and drawing, which need PHP's copy of `icon-nodes.json`. `OptionsController` then answers for a relationship alone (`Select::isRelationship()`).
+- **Left for their tasks:** `currentPassword()`, a tag's rules, a text's length and pattern rules, and dates relative to the request (T78.10); lists in a text column (T78.13).
 
 **T78.10 notes**
 - **Precognition** runs on `HandlePrecognitiveRequests` with the panel's rules, and a passed form still runs Halogen's own checks, as Go's routes do. The `precognition/**` cases hold all three languages to one answer.

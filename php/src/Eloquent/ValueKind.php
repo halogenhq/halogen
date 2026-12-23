@@ -5,6 +5,11 @@ declare(strict_types=1);
 namespace Halogen\Eloquent;
 
 use BackedEnum;
+use Illuminate\Database\Eloquent\Casts\AsArrayObject;
+use Illuminate\Database\Eloquent\Casts\AsCollection;
+use Illuminate\Database\Eloquent\Casts\AsEnumArrayObject;
+use Illuminate\Database\Eloquent\Casts\AsEnumCollection;
+use Illuminate\Support\Str;
 
 enum ValueKind: string
 {
@@ -21,7 +26,11 @@ enum ValueKind: string
             return self::Text;
         }
 
-        return match (strtolower(explode(':', $cast)[0])) {
+        if (array_any([AsArrayObject::class, AsCollection::class, AsEnumArrayObject::class, AsEnumCollection::class], fn (string $class): bool => is_a(explode(':', $cast)[0], $class, true))) {
+            return self::Json;
+        }
+
+        return match (explode(':', strtolower(Str::chopStart($cast, 'encrypted:')))[0]) {
             'string', 'encrypted', 'hashed' => self::Text,
             'int', 'integer', 'real', 'float', 'double', 'decimal' => self::Number,
             'bool', 'boolean' => self::Boolean,

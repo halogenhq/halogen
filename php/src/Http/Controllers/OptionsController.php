@@ -42,7 +42,7 @@ final readonly class OptionsController
     public function field(Request $request, string $field): JsonResponse
     {
         $select = array_find($this->resource->resolveForm()->fields, fn (Field $one): bool => $one->name() === $field);
-        abort_unless($select instanceof Select, 404);
+        abort_unless($select instanceof Select && $select->isRelationship(), 404);
         // A field that the policy decides on each record is on some record's page.
         if (! $this->access->decidesByRecord($this->resource, $select) && ! $this->access->shows($this->resource, $select, null)) {
             throw new AuthorizationException;

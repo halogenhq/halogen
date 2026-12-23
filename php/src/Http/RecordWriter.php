@@ -136,7 +136,7 @@ final readonly class RecordWriter
             return;
         }
 
-        throw new StaleRecord(new Conflict(new Map($this->values->fields($record, $this->form->fields($resource, $record))), $current));
+        throw new StaleRecord(new Conflict(new Map($this->values->encoded($record, $this->form->fields($resource, $record))), $current));
     }
 
     /**
