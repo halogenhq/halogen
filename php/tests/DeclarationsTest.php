@@ -33,9 +33,12 @@ use Halogen\Form\Toggle;
 use Halogen\Form\ToggleButtons;
 use Halogen\Form\TreeSelect;
 use Halogen\InvalidDeclarations;
+use Halogen\Navigation\SubNavigationPage;
 use Halogen\Resource;
+use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
+use Halogen\Table\QueryFilter;
 use Halogen\Table\Table;
 use Halogen\Tests\Fixtures\Admin;
 use Halogen\Tests\Fixtures\Desk;
@@ -56,6 +59,7 @@ use Halogen\Tests\Fixtures\Newsroom\Tag;
 use Halogen\Tests\Fixtures\Newsroom\TagResource;
 use Halogen\Tests\Fixtures\Newsroom\Venue;
 use Halogen\Tests\TestCase;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Facades\DB;
@@ -526,10 +530,49 @@ it('refuses an action of a page that a simple resource lacks', function () {
         {
             return [];
         }
+
+        public function recordSubNavigation(): array
+        {
+            return [SubNavigationPage::view()];
+        }
     };
 
     expect(array_map(fn (string $problem): string => str_replace($resource::class, 'It', $problem), problems(fn (Declarations $declarations) => $declarations->check([$resource]))))->toBe([
+        'It::recordSubNavigation(): a simple resource has no page of a record.',
         'It::table() recordActions: [view] opens a page that a simple resource hasn\'t. Call inModal().',
         'It::editHeaderActions(): a simple resource has no such page. Place its actions on the table or in indexHeaderActions().',
     ]);
+});
+
+it('refuses a tab listed twice, and more promoted filters than a list has room for', function () {
+    $resource = fn (FiltersLayout $layout): Resource => new class($layout) extends Resource
+    {
+        protected string $model = Post::class;
+
+        public function __construct(private readonly FiltersLayout $layout) {}
+
+        public function form(Columns $post): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $post): Table
+        {
+            $filters = array_map(fn (string $name): QueryFilter => QueryFilter::make($name)->queryUsing(fn (Builder $query) => $query)->promoted(), ['a', 'b', 'c', 'd']);
+
+            return Table::make([])->filtersLayout($this->layout)->filters($this->layout === FiltersLayout::Modal ? $filters : [$filters[0]]);
+        }
+
+        public function recordSubNavigation(): array
+        {
+            return [SubNavigationPage::view(), SubNavigationPage::edit(), SubNavigationPage::view()];
+        }
+    };
+    $found = fn (FiltersLayout $layout): array => array_map(
+        fn (string $problem): string => (string) preg_replace('/^.*?::/s', '', $problem),
+        problems(fn (Declarations $declarations) => $declarations->check([$resource($layout)])),
+    );
+
+    expect($found(FiltersLayout::Modal))->toBe(['table(): 4 filters are promoted(). Keep three at most.', 'recordSubNavigation() lists the page [View] twice.'])
+        ->and($found(FiltersLayout::AboveContent)[0])->toBe('table(): a filter is promoted(), and filtersLayout() shows it on the page already.');
 });

@@ -16,6 +16,7 @@ use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
 use Halogen\Form\Form;
+use Halogen\Navigation\SubNavigationPage;
 use Halogen\Support\Name;
 use Halogen\Table\Table;
 use Halogen\Tenancy\TenantOwnership;
@@ -123,21 +124,35 @@ abstract class Resource
     }
 
     /**
+     * The pages of a record that its other pages lead to as tabs, in order.
+     *
+     * @return list<SubNavigationPage>
+     */
+    public function recordSubNavigation(): array
+    {
+        return [];
+    }
+
+    /**
+     * Edit, unless the record's tabs lead to its edit page.
+     *
      * @param  Columns<TModel>  $columns
      * @return list<Item|class-string<Action<*, *>|ResourceAction<*, *>>>
      */
     public function viewHeaderActions(Columns $columns): array
     {
-        return [EditAction::make()];
+        return $this->hasTab(Page::Edit) ? [] : [EditAction::make()];
     }
 
     /**
+     * Delete, after View unless the record's tabs lead to its View page.
+     *
      * @param  Columns<TModel>  $columns
      * @return list<Item|class-string<Action<*, *>|ResourceAction<*, *>>>
      */
     public function editHeaderActions(Columns $columns): array
     {
-        return [ViewAction::make(), DeleteAction::make()];
+        return [...($this->hasTab(Page::View) ? [] : [ViewAction::make()]), DeleteAction::make()];
     }
 
     /**
@@ -271,6 +286,11 @@ abstract class Resource
     final public function resolveTenantOwnershipRelationship(): ?Relation
     {
         return $this->tenantOwnershipRelationship(new Columns($this->model));
+    }
+
+    private function hasTab(Page $page): bool
+    {
+        return array_any($this->recordSubNavigation(), fn (SubNavigationPage $tab): bool => $tab->page === $page);
     }
 
     private function name(): Name
