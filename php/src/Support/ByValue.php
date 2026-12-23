@@ -12,6 +12,7 @@ use Halogen\Eloquent\Relation;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Schema\Absent;
 use Halogen\Table\Computed;
+use Halogen\Widgets\RelatedTrend;
 
 /** @internal */
 final class ByValue
@@ -27,7 +28,7 @@ final class ByValue
      * @param  callable(mixed, TShown): TObject  $make
      * @return list<TObject>|Absent
      */
-    public static function of(Column|RelatedColumn|Relation|Aggregate|Computed $column, array $shown, callable $make): array|Absent
+    public static function of(Column|RelatedColumn|Relation|Aggregate|Computed|RelatedTrend $column, array $shown, callable $make): array|Absent
     {
         $cast = $column instanceof Column ? $column->cast() : null;
         $kind = $cast === null ? null : ValueKind::ofCast($cast);

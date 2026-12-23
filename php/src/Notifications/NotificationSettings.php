@@ -21,10 +21,10 @@ final class NotificationSettings
 
     public ?NotificationsPosition $toasts = null;
 
-    /** @param array<string, mixed> $shell A panel whose sidebar is hidden has the bell in its topbar. */
+    /** @param array<string, mixed> $shell A panel without a sidebar has the bell in its topbar, and one without a topbar in its sidebar. */
     public function toSchema(array $shell): DatabaseNotifications
     {
-        $isInSidebar = $this->bell === DatabaseNotificationsPosition::Sidebar && ! isset($shell['topNavigation']) && ! isset($shell['withoutNavigation']);
+        $isInSidebar = isset($shell['withoutTopbar']) || $this->bell === DatabaseNotificationsPosition::Sidebar && ! isset($shell['topNavigation']) && ! isset($shell['withoutNavigation']);
 
         return new DatabaseNotifications(
             pollingInterval: $this->pollingInterval === null ? Absent::Property : $this->pollingInterval * 1000,

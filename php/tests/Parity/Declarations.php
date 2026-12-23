@@ -20,8 +20,10 @@ use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\DetachAction;
 use Halogen\Action\DissociateAction;
 use Halogen\Action\EditAction;
+use Halogen\Action\ExportAction;
 use Halogen\Action\ForceDeleteAction;
 use Halogen\Action\ForceDeleteBulkAction;
+use Halogen\Action\ImportAction;
 use Halogen\Action\Item;
 use Halogen\Action\RestoreAction;
 use Halogen\Action\RestoreBulkAction;
@@ -31,6 +33,7 @@ use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\TextEntry;
+use Halogen\Export\Exporter;
 use Halogen\Form\Actions;
 use Halogen\Form\Checkbox;
 use Halogen\Form\CheckboxList;
@@ -57,6 +60,8 @@ use Halogen\Form\TimePicker;
 use Halogen\Form\Toggle;
 use Halogen\Form\ToggleButtons;
 use Halogen\Form\TreeSelect;
+use Halogen\Imports\ImportColumn;
+use Halogen\Imports\Importer;
 use Halogen\RelationManager;
 use Halogen\Relations\ManagedResource;
 use Halogen\Relations\RegisteredManager;
@@ -79,6 +84,7 @@ use Halogen\Schema\GridDirection;
 use Halogen\Schema\Icon;
 use Halogen\Schema\IconPosition;
 use Halogen\Schema\IconSize;
+use Halogen\Schema\Interval;
 use Halogen\Schema\Language;
 use Halogen\Schema\NavigationBadge;
 use Halogen\Schema\Operation;
@@ -110,12 +116,14 @@ use Halogen\Table\Group;
 use Halogen\Table\IconColumn;
 use Halogen\Table\ImageColumn;
 use Halogen\Table\Panel;
+use Halogen\Table\ProgressColumn;
 use Halogen\Table\QueryBuilder;
 use Halogen\Table\QueryFilter;
 use Halogen\Table\Range;
 use Halogen\Table\SelectColumn;
 use Halogen\Table\SelectConstraint;
 use Halogen\Table\SelectFilter;
+use Halogen\Table\SparklineColumn;
 use Halogen\Table\Split;
 use Halogen\Table\Stack;
 use Halogen\Table\Sum;
@@ -145,6 +153,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use SortDirection;
 
 use function Halogen\Form\field;
 
@@ -515,7 +524,7 @@ final class Declarations
     }
 
     /**
-     * The forms that PHP builds of a file whose other cases wait for their phases, by the case's place.
+     * The forms of a file whose other cases are lists or infolists, by the case's place.
      *
      * @return array<string, array<int, Form>>
      */
@@ -544,6 +553,46 @@ final class Declarations
                     PhoneInput::make($post->keywords)->nullable()->label('Phone')->defaultCountry('VN'),
                 ]),
             ],
+        ];
+    }
+
+    /** @return list<\Halogen\Resource<Post>> */
+    public static function tables(): array
+    {
+        return [
+            self::list(fn (Columns $post): Table => Table::make([TextColumn::make($post->title)->sortable(), TextColumn::make($post->status)])
+                ->recordActions([])->toolbarActions([])->searchable([$post->title])->defaultSort($post->title, SortDirection::Descending)->poll(30)
+                ->tabs([Tab::make('all')->label('All'), Tab::make('drafts')->label('Drafts')->icon(Icon::Pencil)->filter($post->status, 'draft')->badgeCount()])),
+            self::titled(fn (Table $table): Table => $table->emptyStateHeading('No posts yet')->emptyStateDescription('Write the first one.')->emptyStateIcon(Icon::FileText)),
+            new /** @extends \Halogen\Resource<Post> */ class extends Resource
+            {
+                protected string $model = Post::class;
+
+                public function hasStickyFormActions(): bool
+                {
+                    return false;
+                }
+
+                public function form(Columns $post): Form
+                {
+                    return Form::make([TextInput::make($post->title), TextInput::make($post->excerpt)]);
+                }
+
+                public function table(Columns $post): Table
+                {
+                    return Table::make([TextColumn::make($post->title)])->recordActions([])->toolbarActions([ImportAction::make(), ExportAction::make()]);
+                }
+
+                public function import(Columns $post): Importer
+                {
+                    return Importer::make([ImportColumn::make($post->title)->requiredMapping(), ImportColumn::make($post->excerpt)->label('Summary')])->maxRows(1000);
+                }
+
+                public function export(Columns $post): Exporter
+                {
+                    return Exporter::make();
+                }
+            },
         ];
     }
 
@@ -751,6 +800,33 @@ final class Declarations
                         ->iconOnly()->summarize(Count::make()->icons()->label('Posts'))->cardMeta(),
                 ], true),
             ],
+            'codes' => [self::columns(fn (Columns $post): array => [
+                TextColumn::make($post->title),
+                TextColumn::make($post->category)->label('Country')->countryName(),
+                TextColumn::make($post->slug)->label('Time zone')->timeZoneName(),
+                TextColumn::make($post->status)->label('Currency')->currencyName(),
+                TextColumn::make($post->tags)->label('Languages')->languageName(),
+            ])],
+            'phone-input' => [self::columns(fn (Columns $post): array => [
+                TextColumn::make($post->title),
+                TextColumn::make($post->category)->label('Phone')->phone(),
+                TextColumn::make($post->slug)->label('Desk')->phone(PhoneFormat::National),
+            ])],
+            'progress-column' => [self::columns(fn (Columns $post): array => [
+                TextColumn::make($post->title),
+                ProgressColumn::make($post->position)->label('Checklist')->max($post->reading_time)->sortable(),
+                ProgressColumn::make($post->reading_time)->maxValue(20)->color(Color::Info)->placeholder('Not measured'),
+                ProgressColumn::make($post->fee)->maxValue(2000)->lowerIsBetter(),
+            ])],
+            'sparkline-column' => [self::columns(fn (Columns $post): array => [
+                TextColumn::make($post->title),
+                SparklineColumn::trend($post->comments->created_at)->per(Interval::Week)->label('Comments per week')->color(Color::Info)->placeholder('No comments'),
+                SparklineColumn::loaded('views', fn (): array => []),
+            ])],
+            'record-peek' => [self::columns(fn (Columns $post): array => [
+                TextColumn::make($post->title),
+                TextColumn::relationship($post->author->name)->label('Author')->peek(),
+            ])],
             'saved-views' => [self::footed(fn (Columns $post): array => [TextColumn::make($post->title), TextColumn::make($post->status)->sortable()])],
             'filter-forms' => [
                 self::titled(fn (Table $table, Columns $post): Table => $table->filters([

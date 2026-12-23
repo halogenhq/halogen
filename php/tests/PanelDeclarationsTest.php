@@ -115,7 +115,9 @@ it('lists what the sidebar and the user menu cannot show', function () {
 it('refuses to move a navigation that it takes away', function () {
     $panel = Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin')->topNavigation()->withoutNavigation();
 
-    expect(panelProblems($panel))->toBe(['topNavigation() moves the navigation that withoutNavigation() takes away. Keep one of them.']);
+    expect(panelProblems($panel))->toBe(['topNavigation() moves the navigation that withoutNavigation() takes away. Keep one of them.'])
+        ->and(panelProblems(Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin')->topNavigation()->withoutTopbar()))->toBe(['topNavigation() shows in the bar that withoutTopbar() takes away. Keep one of them.'])
+        ->and(panelProblems(Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin')->withoutNavigation()->withoutTopbar()))->toBe(['withoutNavigation() and withoutTopbar() leave the user menu no place. Keep one of them.']);
 });
 
 it('lists what keeps the components of the host from loading', function () {

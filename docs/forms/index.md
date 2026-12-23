@@ -61,7 +61,7 @@ If the answer depends on a database query, use a [live field](conditional-fields
 
 ## Locking the whole form
 
-Once an order is delivered or cancelled, you may want to keep it as it is. :rust[Pass a [condition](conditional-fields.md) to the form's `disabled_when` method:]:go[Pass a [condition](conditional-fields.md) to the form's `DisabledWhen` method:]:php[Return a reason from the `formLocked` method of your resource, or `null` to leave the form open:]
+Once an order is delivered or cancelled, you may want to keep it as it is. Pass a [condition](conditional-fields.md) to the form's :rust[`disabled_when`]:go[`DisabledWhen`]:php[`disabledWhen`] method:
 
 ::include[../../rust/examples/shop/docs/forms/src/expressions/mod.rs#forms/expressions/9]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -69,7 +69,7 @@ Once an order is delivered or cancelled, you may want to keep it as it is. :rust
 
 ::include[../../php/examples/shop/docs/app/Forms/Locked/OrderResource.php#forms/expressions/9]{meta='title="app/Admin/OrderResource.php"'}
 
-The edit page checks the saved order. :rust[If the condition holds,]:go[If the condition holds,]:php[If there is a reason, Halogen shows it above the form, and] your team may read every field but can't save the form. The create page is never locked.
+The edit page checks the saved order. If the condition holds, your team may read every field but can't save the form. The create page is never locked.
 
 ## Saving the form
 

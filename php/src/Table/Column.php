@@ -26,6 +26,7 @@ use Halogen\Schema\CustomIcon;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Summarizer as SummarizerSchema;
 use Halogen\Schema\VerticalAlignment;
+use Halogen\Widgets\RelatedTrend;
 use Illuminate\Database\Eloquent\Model;
 
 abstract class Column implements Laid
@@ -69,6 +70,12 @@ abstract class Column implements Laid
      */
     public protected(set) array $summarizers = [];
 
+    /** @internal Whether the values load after the rows show. */
+    public protected(set) bool $isLazy = false;
+
+    /** @internal What loads the values of a page's records in one call. */
+    public protected(set) ?Closure $load = null;
+
     protected ?Closure $url = null;
 
     protected ?Closure $cellColor = null;
@@ -101,8 +108,8 @@ abstract class Column implements Laid
 
     private bool $wrapsHeader = false;
 
-    /** @param ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Computed $column */
-    final protected function __construct(public readonly ModelColumn|RelatedColumn|Aggregate|Computed $column) {}
+    /** @param ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Computed|RelatedTrend $column */
+    final protected function __construct(public readonly ModelColumn|RelatedColumn|Aggregate|Computed|RelatedTrend $column) {}
 
     /** @return list<ValueKind> */
     abstract public function accepts(): array;
@@ -125,7 +132,7 @@ abstract class Column implements Laid
      */
     public function sortColumns(): array
     {
-        return ! $this->isSortable ? [] : ($this->column instanceof Computed ? $this->sortedBy : [$this->column]);
+        return ! $this->isSortable || $this->column instanceof RelatedTrend ? [] : ($this->column instanceof Computed ? $this->sortedBy : [$this->column]);
     }
 
     /**
@@ -137,7 +144,7 @@ abstract class Column implements Laid
      */
     public function searchColumns(): array
     {
-        return ! $this->isSearchable || $this->column instanceof Aggregate ? [] : ($this->column instanceof Computed ? $this->searchedBy : [$this->column]);
+        return ! $this->isSearchable || $this->column instanceof Aggregate || $this->column instanceof RelatedTrend ? [] : ($this->column instanceof Computed ? $this->searchedBy : [$this->column]);
     }
 
     /**
@@ -346,6 +353,21 @@ abstract class Column implements Laid
         );
 
         return $cell == new CellState ? null : $cell;
+    }
+
+    /** @internal On a page that asks for no values once it shows. */
+    public function withRows(): static
+    {
+        $column = clone $this;
+        $column->isLazy = false;
+
+        return $column;
+    }
+
+    /** @internal What the browser gets of a value that `load` or a closure gave. */
+    public function present(mixed $value): mixed
+    {
+        return $value;
     }
 
     /** @internal */

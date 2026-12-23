@@ -5,15 +5,25 @@ declare(strict_types=1);
 namespace App\Admin;
 
 use App\Enums\Newsletter;
+use App\Enums\OrderStatus;
 use App\Models\Customer;
+use App\Models\Order;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
+use Halogen\Entries\Infolist;
+use Halogen\Entries\RepeatableEntry;
+use Halogen\Entries\TableColumn;
+use Halogen\Entries\TextEntry;
 use Halogen\Form\CheckboxList;
 use Halogen\Form\Form;
 use Halogen\Form\Slider;
 use Halogen\Form\TagsInput;
 use Halogen\Form\TextInput;
 use Halogen\Resource;
+use Halogen\Schema\Alignment;
+use Halogen\Schema\FontWeight;
+use Halogen\Schema\Icon;
+use Halogen\Schema\TextSize;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
@@ -42,6 +52,33 @@ final class CustomerResource extends Resource
                 ->tagRules('alpha_dash', 'max:20')
                 ->maxItems(5),
         ]);
+    }
+
+    public function infolist(Columns $customer): Infolist
+    {
+        return Infolist::make([
+            TextEntry::make($customer->name)->hiddenLabel()->size(TextSize::Lg)->weight(FontWeight::Semibold)->columnSpanFull(),
+            TextEntry::make($customer->email)->icon(Icon::Mail)->urlUsing(fn (Customer $customer): string => "mailto:{$customer->email}")->copyable(),
+            TextEntry::make($customer->phone)->icon(Icon::Phone)->placeholder('No phone'),
+            TextEntry::make($customer->country),
+            TextEntry::make($customer->created_at)->label('Customer since')->date(),
+            RepeatableEntry::relationship($customer->orders)
+                ->label('Orders')
+                ->placeholder('No orders yet')
+                ->schema(Order::class, fn (Columns $order): array => [
+                    TextEntry::make($order->number)->prefix('#'),
+                    TextEntry::make($order->status)->badge()->labels(OrderStatus::labels())->colors(OrderStatus::colors()),
+                    TextEntry::make($order->total)->money('USD'),
+                    TextEntry::make($order->placed_at)->date(),
+                ])
+                ->table([
+                    TableColumn::make('Order'),
+                    TableColumn::make('Status'),
+                    TableColumn::make('Total')->alignment(Alignment::End)->width('8rem'),
+                    TableColumn::make('Placed'),
+                ])
+                ->columnSpanFull(),
+        ])->columns(2);
     }
 
     public function table(Columns $customer): Table

@@ -22,6 +22,7 @@ use Halogen\Schema\Alignment;
 use Halogen\Schema\CardRole;
 use Halogen\Schema\TextColumn as Schema;
 use Halogen\Support\FormatsText;
+use Halogen\Support\PeeksAtRelated;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -32,7 +33,7 @@ use function Illuminate\Support\enum_value;
 
 final class TextColumn extends Column
 {
-    use DescribesCells, FormatsText, NamesColumns, StatesCells;
+    use DescribesCells, FormatsText, NamesColumns, PeeksAtRelated, StatesCells;
 
     private bool $wraps = false;
 
@@ -42,12 +43,6 @@ final class TextColumn extends Column
 
     /** @internal */
     public private(set) bool $linksToRelated = false;
-
-    /** @internal */
-    public private(set) bool $isLazy = false;
-
-    /** @internal */
-    public private(set) ?Closure $load = null;
 
     private bool $isHtml = false;
 
@@ -213,13 +208,10 @@ final class TextColumn extends Column
         return $this->action;
     }
 
-    /** @internal On a page that asks for no values once it shows. */
-    public function withRows(): self
+    /** @internal */
+    public function present(mixed $value): mixed
     {
-        $column = clone $this;
-        $column->isLazy = false;
-
-        return $column;
+        return $this->rendersHtml() ? $this->render($value) : $value;
     }
 
     /** @internal With the name that the list's row actions give the action, or null where none of them is it. */
@@ -273,6 +265,7 @@ final class TextColumn extends Column
         return [
             ...parent::problems(),
             ...$this->formatProblems(),
+            ...$this->peekProblems(),
             ...array_keys(array_filter([
                 'counts icons(), which only an IconColumn draws.' => array_any($this->summarizers, fn (Summarizer $one): bool => $one instanceof Count && $one->countsIcons),
                 'shows its text as html() and as markdown(): keep one of the two.' => $this->isHtml && $this->isMarkdown,

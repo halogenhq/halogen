@@ -24,7 +24,11 @@ final readonly class RootView
         // Only a plugin's module waits for a page that shows it.
         $shown = new ShownComponents($page['component'], $this->modules->hasOnDemand() ? (array) json_decode(json_encode($page['props'], JSON_THROW_ON_ERROR), true) : []);
 
+        $paint = new FirstPaint($page['component'], $page['props'], $catalog);
+
         $view->with([
+            'paint' => $paint,
+            'login' => $paint->login($this->request),
             'locale' => $catalog->locale,
             'direction' => $catalog->message('layout.direction'),
             'appearance' => $appearance,

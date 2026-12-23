@@ -93,7 +93,7 @@ final readonly class PageController
         $this->resource = $found instanceof PageResource ? $found : throw new LogicException("{$resource} is no page.");
     }
 
-    public function show(Request $request, RecordForm $form, PageForm $data, RecordEntries $entries, WidgetTables $tables, RecordFiles $files, AccountDeletion $deletion, PanelDefinition $panel, DiscussionAccess $discussions, DiscussionProp $discussion, FactorState $state): Response
+    public function show(Request $request, RecordForm $form, PageForm $data, RecordEntries $entries, WidgetTables $tables, WidgetProps $widgets, RecordFiles $files, AccountDeletion $deletion, PanelDefinition $panel, DiscussionAccess $discussions, DiscussionProp $discussion, FactorState $state): Response
     {
         $page = $this->resource->page;
         if (! $page instanceof Page) {
@@ -147,8 +147,7 @@ final readonly class PageController
             'isProfile' => $isProfile,
             ...($isProfile && $panel->accounts->multiFactor !== null ? ['multiFactorAuthentication' => $factors] : []),
             ...($isProfile && $panel->accounts->deletesAccounts ? ['accountDeletion' => $this->accountDeletion($deletion)] : []),
-            'headerWidgets' => [],
-            'footerWidgets' => [],
+            ...$widgets->ofPage($request, $page, $this->resource->parentResource(), $this->resource->parentRecord()),
             'entryUrls' => $states->urls,
             ...$discussion->of($discussions->ofPage($this->resource)),
             ...$files->ofForm($this->resource, NoRecord::holding($held ?? []), $fields, $values),

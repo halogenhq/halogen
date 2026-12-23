@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Tests;
 
 use App\Models\Order;
+use App\Models\Product;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
+use Halogen\Entries\SparklineEntry;
 use Halogen\Form\Form;
 use Halogen\Resource;
 use Halogen\Table\Computed;
@@ -32,7 +34,13 @@ final class SampleResource extends Resource
         };
         $column = $first?->column;
         // A note between the fields has no column, so it stands in an order's form.
-        $model = $first === null ? Order::class : ($column instanceof Computed ? self::modelOf($column) : $column?->model());
+        $model = match (true) {
+            $first === null => Order::class,
+            // Its closure takes the collection that a list's column gives it.
+            $first instanceof SparklineEntry && $column instanceof Computed => Product::class,
+            $column instanceof Computed => self::modelOf($column),
+            default => $column?->model(),
+        };
         if ($model === null || ! is_subclass_of($model, Model::class)) {
             throw new LogicException('A sample starts with a column of its model.');
         }

@@ -25,9 +25,6 @@ use Throwable;
 /** @internal */
 final readonly class PasswordResets
 {
-    // Longer than the work for an account that exists, so that the time of an answer doesn't tell whether one does.
-    private const int MICROSECONDS = 500_000;
-
     public function __construct(
         private PanelDefinition $panel,
         private PanelAccess $access,
@@ -53,7 +50,7 @@ final readonly class PasswordResets
             } catch (Throwable $failure) {
                 report($failure);
             }
-        }, self::MICROSECONDS);
+        }, $this->panel->accounts->timeboxMilliseconds * 1000);
     }
 
     public function works(string $email, #[SensitiveParameter] string $token): bool
@@ -62,7 +59,7 @@ final readonly class PasswordResets
             $user = $this->user($email);
 
             return $user !== null && $this->broker()->tokenExists($user, $token);
-        }, self::MICROSECONDS);
+        }, $this->panel->accounts->timeboxMilliseconds * 1000);
     }
 
     /** @return bool Whether the link worked. It works once. */
@@ -77,7 +74,7 @@ final readonly class PasswordResets
             $timebox->returnEarly();
 
             return true;
-        }, self::MICROSECONDS);
+        }, $this->panel->accounts->timeboxMilliseconds * 1000);
     }
 
     private function store(CanResetPassword $user, #[SensitiveParameter] string $password): void
