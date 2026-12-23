@@ -105,6 +105,8 @@ impl TenantMembers {
 
 // A check of the tenant may cost a query, so a search asks it of this many of the people whom it finds.
 const MEMBER_CHECKS: usize = 200;
+// As long as it has nobody to offer, it goes on up to this many.
+const MAX_MEMBER_CHECKS: usize = 1000;
 
 /// The first people by name whose name holds `search`, whom the page's filter by user offers.
 pub(crate) async fn found_actors<U: PanelUser>(
@@ -124,8 +126,8 @@ pub(crate) async fn found_actors<U: PanelUser>(
     }
     people.sort_by(|(name, option, _), (other_name, other, _)| (name, &option.value).cmp(&(other_name, &other.value)));
     let mut found = Vec::new();
-    for (_, option, actor) in people.into_iter().take(MEMBER_CHECKS) {
-        if found.len() == OPTIONS_LIMIT as usize {
+    for (checked, (_, option, actor)) in people.into_iter().take(MAX_MEMBER_CHECKS).enumerate() {
+        if found.len() == OPTIONS_LIMIT as usize || checked >= MEMBER_CHECKS && !found.is_empty() {
             break;
         }
         if members.has(panel, &actor).await? {

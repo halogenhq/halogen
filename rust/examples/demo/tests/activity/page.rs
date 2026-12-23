@@ -489,6 +489,34 @@ async fn a_titles_page_shows_the_logins_of_its_own_staff(app: Application) -> la
     Ok(())
 }
 
+/// Two hundred checks without anyone to offer don't end the search.
+#[laravel::test]
+async fn people_are_found_past_those_of_other_titles(app: Application) -> laravel::Result<()> {
+    let anvil = anvil().await?;
+    let admin = staff(Role::Admin).await?;
+    for _ in 0..205 {
+        let reporter = create!(User::factory() { name: "Reporter A" }).await?;
+        log_in(Some(&reporter), 1).await?;
+    }
+    let last = create!(User::factory() { name: "Reporter B" }).await?;
+    last.publications().attach(&anvil).await?;
+    log_in(Some(&last), 1).await?;
+
+    let offered = app
+        .get(format!(
+            "/admin/{}/activity/filters/user_id/options?search=reporter",
+            anvil.slug
+        ))
+        .acting_as_past_challenge(&admin)
+        .await;
+    offered.assert_ok();
+    let offered = offered.json();
+    let offered = offered.as_array().expect("the options");
+    assert_eq!(offered.len(), 1);
+    assert_eq!(offered[0]["value"], last.id.to_string());
+    Ok(())
+}
+
 pub struct ArchivePolicy;
 
 #[policy]
