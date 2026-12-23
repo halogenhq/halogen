@@ -150,7 +150,7 @@ it('gives a new record to the tenant of the URL, whatever the request says', fun
     postJson('/newsroom/forge/issues', ['title' => 'Spring', 'publication_id' => $anvil->id, 'publication' => 'anvil'])->assertStatus(302);
     $issue = Issue::query()->sole();
     expect($issue->publication_id)->toBe($forge->id);
-    patchJson("/newsroom/forge/issues/{$issue->id}", ['title' => 'Summer', 'publication_id' => $anvil->id])->assertStatus(303)->assertRedirect("/newsroom/forge/issues/{$issue->id}/edit");
+    patchJson("/newsroom/forge/issues/{$issue->id}", ['title' => 'Summer', 'publication_id' => $anvil->id])->assertStatus(302)->assertRedirect("/newsroom/forge/issues/{$issue->id}/edit");
     expect($issue->refresh()->publication_id)->toBe($forge->id)->and($issue->title)->toBe('Summer');
 
     postJson('/newsroom/forge/venues', ['name' => 'Hall', 'publications' => [$anvil->id]])->assertStatus(302);

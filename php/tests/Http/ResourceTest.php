@@ -175,7 +175,7 @@ it('writes only the fields that the user sees', function () {
     $post = Post::query()->where('title', 'Hello')->sole();
     expect([$post->featured, $post->settings, $post->fee, $post->id === 99])->toBe([false, null, null, false]);
 
-    patchJson("/admin/posts/{$other->id}", ['fee' => 900, 'featured' => true])->assertStatus(303);
+    patchJson("/admin/posts/{$other->id}", ['fee' => 900, 'featured' => true])->assertStatus(302);
     expect($other->refresh()->fee)->toBe('10.00')->and($other->featured)->toBeFalse();
     $props = wire(propsOf(get("/admin/posts/{$other->id}/edit"), 'ResourcesEditProps'));
     expect(array_keys((array) $props['record']))->toEqualCanonicalizing(['id', 'title', 'author_id', 'version', '$title'])
