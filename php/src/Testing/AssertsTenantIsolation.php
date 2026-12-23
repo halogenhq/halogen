@@ -6,6 +6,7 @@ namespace Halogen\Testing;
 
 use Halogen\Files\HoldsFiles;
 use Halogen\Form\ChoosesRecords;
+use Halogen\Form\FormTree;
 use Halogen\Form\MorphKey;
 use Halogen\Form\OfferedRecords;
 use Halogen\Http\PageResource;
@@ -154,10 +155,10 @@ trait AssertsTenantIsolation
                 continue;
             }
             $places = [];
-            foreach ($resource->resolveForm()->fields as $field) {
+            foreach (FormTree::declared($resource->resolveForm()->fields) as $place => $field) {
                 foreach ($field instanceof MorphKey ? $field->types : ['' => $field instanceof ChoosesRecords ? $field->relatedRecords() : null] as $type => $offered) {
                     if ($offered instanceof OfferedRecords && $offered->model === $other::class) {
-                        $places["fields/{$field->name()}"] = $type === '' ? [] : ['parents' => [$type]];
+                        $places["fields/{$place}"] = $type === '' ? [] : ['parent' => $type];
                     }
                 }
             }

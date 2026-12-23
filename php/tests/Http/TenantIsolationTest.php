@@ -7,6 +7,7 @@ use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\TextEntry;
 use Halogen\Http\Middleware\IdentifyTenant;
+use Halogen\Panel;
 use Halogen\PanelDefinition;
 use Halogen\Table\SelectColumn;
 use Halogen\Table\Table;
@@ -89,6 +90,32 @@ it("tells a resource that shows another tenant's record", function () {
 
     expect(fn () => $this->panel('newsroom', $forge)->resource(IssueResource::class)->assertTenantIsolation(issue($forge, 'Spring')))
         ->toThrow(AssertionFailedError::class, 'should leave out the records');
+});
+
+it("tells a select of a polymorphic relation that offers another tenant's record", function () {
+    /** @var NewsroomTestCase $this */
+    app()->bind(VenueResource::class, fn () => new class extends VenueResource
+    {
+        public function isScopedToTenant(): bool
+        {
+            return false;
+        }
+    });
+    $halls = new class extends VenueResource
+    {
+        public function slug(): string
+        {
+            return 'halls';
+        }
+    };
+    tenantPanel(fn (Panel $panel) => $panel->resources([$halls::class]));
+    [$forge, $anvil] = [publication('forge'), publication('anvil')];
+    actingAs(editor($forge));
+    $venue = Venue::query()->create(['name' => 'Theirs']);
+    $venue->publications()->attach($anvil);
+
+    expect(fn () => $this->panel('desk', $forge)->resource($halls::class)->assertTenantIsolation($venue))
+        ->toThrow(AssertionFailedError::class, 'offers a record of another tenant in [fields/lead_id] of [series]');
 });
 
 it('gives what a form saves to the tenant, and refuses the records of another', function () {
