@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Plugins;
 
+use Closure;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\CustomField;
 use Halogen\Form\Form;
@@ -18,6 +19,9 @@ final class LinkResource extends Resource
     /** @var array<string, mixed> */
     public static array $props = [];
 
+    /** @var (Closure(Columns<User>): Table)|null */
+    public static ?Closure $table = null;
+
     protected string $model = User::class;
 
     public function form(Columns $user): Form
@@ -27,6 +31,6 @@ final class LinkResource extends Resource
 
     public function table(Columns $user): Table
     {
-        return Table::make([TextColumn::make($user->name)]);
+        return self::$table === null ? Table::make([TextColumn::make($user->name)]) : (self::$table)($user);
     }
 }

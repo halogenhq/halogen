@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Halogen\AssetModule;
+use Halogen\Eloquent\Columns;
 use Halogen\HookComponent;
 use Halogen\HookPage;
 use Halogen\Icons\IconSet;
@@ -12,12 +13,20 @@ use Halogen\Schema\CustomIcon;
 use Halogen\Schema\Icon;
 use Halogen\Schema\IconAlias;
 use Halogen\Schema\RenderHook;
+use Halogen\Table\ColumnGroup;
+use Halogen\Table\CustomColumn;
+use Halogen\Table\CustomFilter;
+use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
+use Halogen\Tests\Fixtures\Models\User;
 use Halogen\Tests\Fixtures\Plugins\LinkResource;
 use Halogen\Tests\Fixtures\Plugins\Redirects;
+use Halogen\Tests\Fixtures\Workshop\Near;
 use Halogen\Tests\WorkshopTestCase;
 use Halogen\Theme;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Builder;
 use PHPUnit\Framework\AssertionFailedError;
 
 uses(WorkshopTestCase::class);
@@ -56,6 +65,24 @@ it("checks the fixed props of a plugin's render hooks", function () {
     linked(['host' => 'theforge.example'], $hook()->props(['host' => 5]));
     expect(fn () => WorkshopTestCase::assertPluginConforms('redirects', $schemas, 'linked'))->toThrow(AssertionFailedError::class, 'link-field.schema.json refuses the props of [LinkField] in renderHooks() at [sidebarNavEnd]');
 });
+
+it("checks the props that a table gives a plugin's components", function (array $hosts, ?string $at) {
+    [$column, $filter, $empty] = $hosts;
+    $user = new Columns(User::class);
+    LinkResource::$table = fn (): Table => Table::make([
+        TextColumn::make($user->name),
+        ColumnGroup::make('Links', [CustomColumn::make($user->email, 'LinkField')->props(['host' => $column])]),
+    ])->filters([CustomFilter::make('near', 'LinkField', Near::class)->props(['host' => $filter])->queryUsing(fn (Builder $query) => $query)])->emptyState('LinkField', ['host' => $empty]);
+    linked(['host' => 'theforge.example']);
+    $check = fn () => WorkshopTestCase::assertPluginConforms('redirects', dirname(__DIR__).'/Fixtures/Plugins/schemas', 'linked');
+
+    $at === null ? $check() : expect($check)->toThrow(AssertionFailedError::class, 'refuses the props of [LinkField] in '.LinkResource::class."::{$at}/host:");
+})->with([
+    'all as described' => [['a.example', 'b.example', 'c.example'], null],
+    'a grouped column' => [[5, 'b.example', 'c.example'], 'table(): CustomColumn [email]'],
+    'a filter' => [['a.example', 5, 'c.example'], 'table(): CustomFilter [near]'],
+    'an empty state' => [['a.example', 'b.example', 5], 'table()'],
+])->after(fn () => LinkResource::$table = null);
 
 it('says what a theme breaks over the stylesheet of the renderer', function () {
     $theme = Theme::make('broken', contract: 3, directory: dirname(__DIR__).'/Fixtures/Plugins/broken-theme');
