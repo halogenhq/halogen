@@ -19,6 +19,7 @@ use Halogen\Action\ActionGroup;
 use Halogen\Action\ClientAction;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\EditAction;
+use Halogen\Action\ImpersonateAction;
 use Halogen\Action\SaveSectionAction;
 use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
@@ -49,11 +50,9 @@ use Halogen\Table\Sort;
 use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
-use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Str;
 
 /** @extends \Halogen\Resource<User> */
 final class StaffResource extends Resource
@@ -214,7 +213,7 @@ final class StaffResource extends Resource
                 ->queryUsing(fn (Builder $query, array $zones) => in_array(self::NEWSROOM, $zones, true)
                     ? $query->whereIn('timezone', $zones)->orWhereNull('timezone')
                     : $query->whereIn('timezone', $zones)),
-        ])->recordActions([ActionGroup::make([ViewAction::make(), EditAction::make(), ChangeRole::class, ResetMultiFactorAuthentication::class, DeleteAction::make()])]);
+        ])->recordActions([ActionGroup::make([ViewAction::make(), EditAction::make(), ChangeRole::class, ResetMultiFactorAuthentication::class, ImpersonateAction::make(), DeleteAction::make()])]);
     }
 
     /** What a colleague changed, as the editor-in-chief reads it before their review. */
@@ -265,18 +264,10 @@ final class StaffResource extends Resource
         return array_combine($zones, array_map(fn (string $zone): string => str_replace('_', ' ', $zone), $zones));
     }
 
-    /** Nobody knows the password of a new colleague, who sets their own. */
-    public function mutateBeforeCreate(array $attributes): array
+    /** As Invite staff on the settings does. */
+    public function createRecord(Model $record): User
     {
-        return [...$attributes, 'password' => Str::random(40)];
-    }
-
-    /** The colleague works on the title that the admin adds them from. */
-    public function afterCreate(Model $user): void
-    {
-        $user->publications()->attach(app(CurrentTenant::class)->get());
-        // The colleague reads no language yet, so the mail is in the admin's.
-        $user->notify(new Invitation($user->role)->locale(app()->getLocale()));
+        return Invitation::send($record);
     }
 
     public function beforeDelete(Model $user): void

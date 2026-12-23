@@ -22,6 +22,7 @@ final readonly class AccountSettings
      * @param  class-string<Registration<*>>|null  $registration
      * @param  class-string<FormPage<*>>|null  $profile
      * @param  (Closure(Authenticatable): void)|null  $onDeletion
+     * @param  list<SocialProvider>  $socialProviders
      * @param  (Closure(Authenticatable): string)|null  $userName
      * @param  (Closure(Authenticatable): ?string)|null  $userAvatar
      */
@@ -39,7 +40,11 @@ final readonly class AccountSettings
         public ?Closure $userName = null,
         public ?Closure $userAvatar = null,
         public ?MultiFactorAuthentication $multiFactor = null,
+        public string $loginField = 'email',
         public bool $hasPasskeyLogin = false,
+        public bool $verifiesEmailChanges = false,
+        public bool $impersonates = false,
+        public array $socialProviders = [],
     ) {}
 
     public function resetsPasswords(): bool
