@@ -283,6 +283,9 @@ final class ActivityListing
         foreach (LoggedEvent::cases() as $event) {
             $events[$event->value] = Catalog::current()->message("activity.event.{$event->value}");
         }
+        if (array_any($this->places, fn (Resource $resource): bool => ! $resource instanceof PageResource && $resource->ownTable()->position !== null)) {
+            $events['reorder'] = $this->reader->ran('reorder', null);
+        }
         foreach ($this->actions as $actions) {
             foreach ($actions as $name => $action) {
                 $events[$name] ??= $this->reader->ran($name, $action);

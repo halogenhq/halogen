@@ -17,6 +17,7 @@ return new class extends Migration
             $table->string('invite_code')->nullable();
             $table->boolean('secret')->default(false);
             $table->unsignedInteger('position')->default(0);
+            $table->unsignedInteger('revision')->default(0);
             $table->timestamps();
             $table->softDeletes();
         });

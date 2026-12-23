@@ -31,6 +31,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use LogicException;
 use SensitiveParameter;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
@@ -444,7 +445,7 @@ final readonly class RecordWriter
      */
     public function reorder(Resource $resource, string $column, array $keys, bool $isDescending): bool
     {
-        /** @var list<array{Model, mixed}>|null $placed */
+        /** @var list<array{Model, array<string, mixed>}>|null $placed */
         $placed = $resource->scopedQuery()->getConnection()->transaction(function () use ($resource, $column, $keys, $isDescending): ?array {
             $this->hold($resource);
             $query = $resource->scopedQuery();
@@ -458,26 +459,55 @@ final readonly class RecordWriter
             $records = array_map(fn (string $key): Model => $found->get($key) ?? abort(404), $keys);
             $resource->beforeReorder($records);
             $placed = [];
+            $batch = (string) Str::ulid();
             foreach ($records as $at => $record) {
                 $position = $isDescending ? count($keys) - $at : $at + 1;
-                $held = $record->getAttribute($column);
-                if ($held !== $position) {
-                    // The order is the list's, and no edit of the record: no model event runs and no time moves.
-                    $record->newQueryWithoutScopes()->toBase()->where($record->getKeyName(), $record->getKey())->update([$column => $position]);
-                    $record->setAttribute($column, $position);
-                    $record->syncOriginalAttribute($column);
-                    $placed[] = [$record, $position];
+                if ($record->getAttribute($column) === $position) {
+                    continue;
+                }
+                $before = $this->log->snapshot($resource, $record);
+                $changes = $this->place($resource, $record, $column, $position);
+                if ($changes !== []) {
+                    $this->log->write($resource, 'reorder', $before, $record, $batch);
+                    $placed[] = [$record, $changes];
                 }
             }
             $resource->afterReorder($records);
 
             return $placed;
         });
-        foreach ($placed ?? [] as [$record, $position]) {
-            event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, [$column => $position])));
+        foreach ($placed ?? [] as [$record, $changes]) {
+            event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
         }
 
         return $placed !== null;
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return array<string, mixed> What changed.
+     */
+    private function place(Resource $resource, Model $record, string $column, int $position): array
+    {
+        $stored = $record->getRawOriginal();
+        $record->setAttribute($column, $position);
+        $version = $this->count($resource, $record);
+        if ($resource->replacesSave()) {
+            $resource->saveRecord($record);
+            $record->refresh();
+            $this->settle($resource, $record, $stored);
+        } else {
+            // The order is the list's, and no edit of the record: no model event runs and no time moves.
+            $written = array_intersect_key($record->getAttributes(), array_flip(array_filter([$column, $version])));
+            $record->newQueryWithoutScopes()->toBase()->where($record->getKeyName(), $record->getKey())->update($written);
+            $record->syncOriginalAttributes(array_keys($written));
+        }
+        $changes = self::changesSince($record, $stored);
+        if ($version !== null) {
+            unset($changes[$version]);
+        }
+
+        return $changes;
     }
 
     /** @param \Halogen\Resource<Model> $resource */
