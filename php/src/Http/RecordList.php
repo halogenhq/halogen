@@ -71,6 +71,12 @@ final class RecordList
     /** @return array<string, mixed> */
     public function records(): array
     {
+        return [...$this->pagination(), 'data' => $this->rows()];
+    }
+
+    /** @return array<string, mixed> The page's place in the list, around its records. */
+    public function pagination(): array
+    {
         $paginator = $this->read();
         /** @var array<string, mixed> $page */
         $page = $paginator->toArray();
@@ -78,7 +84,7 @@ final class RecordList
             $page = [...$page, ...$this->links('next', $paginator->nextCursor()), ...$this->links('prev', $paginator->previousCursor())];
         }
 
-        return [...$page, 'data' => $this->rows()];
+        return $page;
     }
 
     /** @return list<ResourceRecord> */

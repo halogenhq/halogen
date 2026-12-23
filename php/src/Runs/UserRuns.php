@@ -90,7 +90,7 @@ final readonly class UserRuns
         // The first job of an import that fails cancels its batch, whose other jobs then end without a write.
         $hasFailed = $isImport && $batch->hasFailures();
         $isCancelled = $batch->cancelled() && ($isOver || ! $hasFailed);
-        $ran = $isImport && ! $isOver ? $this->receipts->count($run['id']) / max(1, $run['records']) : self::ran($batch) / max(1, $batch->totalJobs);
+        $ran = $isImport && ! $isOver ? $this->receipts->count($run['id']) / max(1, $run['records']) : self::progress($batch);
 
         return new QueuedRun(
             route("halogen.{$this->panel->id}.queued-runs.destroy", [...array_filter(['tenant' => $this->tenant->get()?->getRouteKey()]), 'run' => $run['id']], absolute: false),
@@ -110,9 +110,10 @@ final readonly class UserRuns
         return $batch->pendingJobs <= $batch->failedJobs;
     }
 
-    private static function ran(Batch $batch): int
+    /** The part of the jobs that ran. */
+    public static function progress(Batch $batch): float|int
     {
-        return $batch->totalJobs - $batch->pendingJobs + $batch->failedJobs;
+        return ($batch->totalJobs - $batch->pendingJobs + $batch->failedJobs) / max(1, $batch->totalJobs);
     }
 
     /** @return list<Followed> */

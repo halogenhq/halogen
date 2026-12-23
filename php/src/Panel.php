@@ -10,6 +10,8 @@ use Halogen\Accounts\Login;
 use Halogen\Accounts\Registration;
 use Halogen\Accounts\RequestPasswordReset;
 use Halogen\Accounts\ResetPassword;
+use Halogen\Ai\ProgramSettings;
+use Halogen\Api\Api;
 use Halogen\Form\FormDefaults;
 use Halogen\I18n\Catalogs;
 use Halogen\I18n\Timezone;
@@ -108,6 +110,14 @@ final class Panel
     private readonly NotificationSettings $notifications;
 
     private bool $isBroadcasting = false;
+
+    private bool $hasUi = true;
+
+    private ?Api $api = null;
+
+    private bool $hasTokens = false;
+
+    private int $maxTokenLifetime = ProgramSettings::LONGEST_LIFETIME;
 
     private function __construct(private readonly string $id)
     {
@@ -612,15 +622,56 @@ final class Panel
         return $this;
     }
 
+    /**
+     * Lets users make personal access tokens, which scripts of theirs sign in with. They act as the user, under the
+     * policies, and do no more than their scopes say. Migrate their table with the `halogen-ai-migrations` tag.
+     */
+    public function accessTokens(): self
+    {
+        $this->hasTokens = true;
+
+        return $this;
+    }
+
+    /** The most days before a token expires. 90, unless set. */
+    public function maxTokenLifetime(int $days): self
+    {
+        if ($days < 1) {
+            throw new InvalidArgumentException('A token lives for at least a day.');
+        }
+        $this->maxTokenLifetime = $days;
+
+        return $this;
+    }
+
+    /** Serves what the resources' `api()` opens as an HTTP API, with its OpenAPI document. */
+    public function api(Api $api): self
+    {
+        $this->api = $api;
+
+        return $this;
+    }
+
+    /** Serves programs alone: the panel has no page, no login and no renderer. */
+    public function withoutUi(): self
+    {
+        $this->hasUi = false;
+
+        return $this;
+    }
+
     /** @internal */
     public function definition(): PanelDefinition
     {
+        $programs = new ProgramSettings($this->api, $this->hasTokens, $this->maxTokenLifetime);
+        $this->refuseUiOfPrograms($programs);
+
         return new PanelDefinition(
             id: $this->id,
             path: $this->path,
             brandName: $this->brandName,
-            renderer: $this->renderer?->bundle()
-                ?? throw new LogicException("The [{$this->id}] panel has no renderer: choose one with `renderer()`."),
+            renderer: $this->hasUi ? $this->renderer?->bundle()
+                ?? throw new LogicException("The [{$this->id}] panel has no renderer: choose one with `renderer()`.") : null,
             guard: $this->guard ?? config()->string('auth.defaults.guard'),
             access: $this->access
                 ?? throw new LogicException("The [{$this->id}] panel lets nobody in: name the ability that does with `accessFor()`."),
@@ -644,6 +695,30 @@ final class Panel
             notifications: $this->notifications,
             widgets: $this->widgets,
             isBroadcasting: $this->isBroadcasting,
+            programs: $programs,
         );
+    }
+
+    /** A setting of a page that the panel doesn't have would do nothing. */
+    private function refuseUiOfPrograms(ProgramSettings $programs): void
+    {
+        if ($this->hasUi) {
+            return;
+        }
+        if (! $programs->servesPrograms()) {
+            throw new LogicException("The [{$this->id}] panel is withoutUi() and serves no programs: add `api()` to it.");
+        }
+        $shown = array_keys(array_filter([
+            'renderer()' => $this->renderer !== null,
+            'pages()' => $this->pages !== [],
+            'widgets()' => $this->widgets !== [],
+            'navigationItems()' => $this->navigationItems !== [],
+            'userMenuItems()' => $this->userMenu !== [],
+            'broadcasting()' => $this->isBroadcasting,
+            'its accounts' => array_diff_key($this->accounts, ['verifiesEmail' => true]) !== [],
+        ]));
+        if ($shown !== []) {
+            throw new LogicException("The [{$this->id}] panel is withoutUi(), and has no page for ".implode(' and ', $shown).'. Leave them out.');
+        }
     }
 }

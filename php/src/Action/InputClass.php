@@ -87,20 +87,7 @@ final class InputClass
 
                 continue;
             }
-            $isOfType = match (true) {
-                $type === null, $type === 'mixed' => true,
-                is_a($type, DateTimeInterface::class, true) => is_string($value) && strtotime($value) !== false,
-                is_a($type, BackedEnum::class, true) => is_scalar($value) && array_any($type::cases(), fn (BackedEnum $case): bool => $case->value === $value),
-                default => match ($type) {
-                    'int' => is_int($value),
-                    'float' => is_int($value) || is_float($value),
-                    'bool' => is_bool($value),
-                    'string' => is_string($value),
-                    'array' => is_array($value),
-                    default => false,
-                },
-            };
-            if (! $isOfType) {
+            if (! self::isOfType($value, $type)) {
                 return null;
             }
             $arguments[$name] = self::cast($value, $type);
@@ -191,6 +178,75 @@ final class InputClass
         $parameters = (new ReflectionClass($input))->getConstructor()?->getParameters() ?? [];
 
         return array_combine(array_map(fn (ReflectionParameter $parameter): string => $parameter->getName(), $parameters), $parameters);
+    }
+
+    /** Whether JSON's value is what a parameter of the type takes. */
+    private static function isOfType(mixed $value, ?string $type): bool
+    {
+        return match (true) {
+            $type === null, $type === 'mixed' => true,
+            is_a($type, DateTimeInterface::class, true) => is_string($value) && strtotime($value) !== false,
+            is_a($type, BackedEnum::class, true) => is_scalar($value) && array_any($type::cases(), fn (BackedEnum $case): bool => $case->value === $value),
+            default => match ($type) {
+                'int' => is_int($value),
+                'float' => is_int($value) || is_float($value),
+                'bool' => is_bool($value),
+                'string' => is_string($value),
+                'array' => is_array($value),
+                default => false,
+            },
+        };
+    }
+
+    /**
+     * What a program sent that the input doesn't take, by parameter.
+     *
+     * @param  class-string<Input>  $input
+     * @param  array<string, mixed>  $sent
+     * @return array<string, string>
+     */
+    public static function refusals(string $input, array $sent): array
+    {
+        $refused = array_map(fn (): string => 'This isn\'t a field that this takes.', array_diff_key($sent, $parameters = self::parameters($input)));
+        foreach ($parameters as $name => $parameter) {
+            $value = $sent[$name] ?? null;
+            if ($value === null) {
+                if (! self::isOptional($parameter)) {
+                    $refused[$name] = 'This value is required.';
+                }
+            } elseif (! self::isOfType($value, self::typeOf($parameter))) {
+                $refused[$name] = 'This isn\'t of the type that the field takes.';
+            }
+        }
+
+        return $refused;
+    }
+
+    /**
+     * Whether a value may be left out, by parameter.
+     *
+     * @param  class-string<Input>  $input
+     * @return array<string, bool>
+     */
+    public static function optional(string $input): array
+    {
+        return array_map(self::isOptional(...), self::parameters($input));
+    }
+
+    /**
+     * The type of each parameter, as `string` or a class.
+     *
+     * @param  class-string<Input>  $input
+     * @return array<string, string|null>
+     */
+    public static function types(string $input): array
+    {
+        return array_map(self::typeOf(...), self::parameters($input));
+    }
+
+    private static function isOptional(ReflectionParameter $parameter): bool
+    {
+        return $parameter->allowsNull() || $parameter->isDefaultValueAvailable();
     }
 
     private static function typeOf(?ReflectionParameter $parameter): ?string

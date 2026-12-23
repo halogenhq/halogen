@@ -6,7 +6,6 @@ namespace Halogen\Http\Controllers;
 
 use Halogen\Accounts\PasswordConfirmation;
 use Halogen\Action\ActionResult;
-use Halogen\Eloquent\Conditions;
 use Halogen\Http\ActionAnswer;
 use Halogen\Http\ActionForm;
 use Halogen\Http\ActionRunner;
@@ -23,7 +22,6 @@ use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Runs\ActionQueue;
 use Halogen\Schema\Status;
-use Halogen\Support\RecordKey;
 use Illuminate\Container\Attributes\RouteParameter;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -138,16 +136,8 @@ final readonly class BulkActionController
             return null;
         }
         $read = ListQuery::read($request, $table);
-        $query = ListRecords::matching($this->resource, ListRecords::listed($this->resource, $table, $read), $table, $read);
-        $key = $query->getModel()->getRouteKeyName();
-        $unticked = array_filter($except ?? [], fn (string $one): bool => Conditions::takesKey($query->getModel(), $key, $one));
-        $selected = $query->whereNotIn($query->qualifyColumn($key), $unticked)
-            ->orderBy($query->getModel()->getQualifiedKeyName())
-            ->limit($most + 1)
-            // One model at a time, as a queued run takes many.
-            ->cursor();
 
-        return array_values(iterator_to_array($selected->map(fn (Model $record): string => (string) RecordKey::of($record->getRouteKey()))));
+        return ListRecords::keys($this->resource, $table, $read, $except ?? [], $most);
     }
 
     /**

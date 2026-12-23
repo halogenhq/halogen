@@ -6,6 +6,7 @@ namespace Halogen;
 
 use Closure;
 use Halogen\Accounts\AccountSettings;
+use Halogen\Ai\ProgramSettings;
 use Halogen\Form\FormDefaults;
 use Halogen\Navigation\Navigation;
 use Halogen\Navigation\Sidebar;
@@ -32,6 +33,7 @@ final readonly class PanelDefinition
      * @param  list<AssetModule>  $assetModules
      * @param  list<class-string<Widget<NoFilters>>|Placement<NoFilters>>  $widgets
      * @param  array<string, mixed>  $shell  The panel's props that a setter set, by their names.
+     * @param  RendererBundle|null  $renderer  Null for a panel that only programs use.
      * @param  string  $filesDisk  Where an upload waits for its save.
      * @param  int  $exportsRetention  In days.
      * @param  (Closure(Request): ?string)|null  $localeUsing
@@ -42,7 +44,7 @@ final readonly class PanelDefinition
         public string $id,
         public string $path,
         public ?string $brandName,
-        public RendererBundle $renderer,
+        public ?RendererBundle $renderer,
         public string $guard,
         public string $access,
         public int $loginRateLimit,
@@ -65,6 +67,7 @@ final readonly class PanelDefinition
         public NotificationSettings $notifications,
         public array $widgets,
         public bool $isBroadcasting,
+        public ProgramSettings $programs,
     ) {}
 
     public function url(string $path = ''): string

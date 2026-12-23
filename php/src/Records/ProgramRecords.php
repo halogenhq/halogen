@@ -1,0 +1,400 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Records;
+
+use Closure;
+use Halogen\Action\BoundActions;
+use Halogen\Action\InputClass;
+use Halogen\Ai\ProgramAccess;
+use Halogen\Ai\ProgramOperation;
+use Halogen\Eloquent\Column as ModelColumn;
+use Halogen\Entries\Entry;
+use Halogen\Entries\RepeatableEntry;
+use Halogen\Entries\TextEntry;
+use Halogen\Files\RecordFiles;
+use Halogen\Form\Field;
+use Halogen\Form\FieldAt;
+use Halogen\Form\FileUpload;
+use Halogen\Form\FormTree;
+use Halogen\Form\ListField;
+use Halogen\Http\ActionRunner;
+use Halogen\Http\ActionStates;
+use Halogen\Http\FormRules;
+use Halogen\Http\Links;
+use Halogen\Http\ListQuery;
+use Halogen\Http\ListTable;
+use Halogen\Http\ListTables;
+use Halogen\Http\RecordEntries;
+use Halogen\Http\RecordForm;
+use Halogen\Http\RecordList;
+use Halogen\Http\RecordQuery;
+use Halogen\Http\RecordValues;
+use Halogen\Http\RecordVersion;
+use Halogen\Http\RecordWriter;
+use Halogen\Http\ResourceAccess;
+use Halogen\Http\ResourceActions;
+use Halogen\Http\StaleRecord;
+use Halogen\ResourceWithoutPages;
+use Halogen\Schema\EntryStates;
+use Halogen\Schema\Operation;
+use Halogen\Schema\ResourceRecord;
+use Halogen\Support\RecordKey;
+use Halogen\Table\Column;
+use Halogen\Table\Lens;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Reads and writes a resource's records for a program, through what the panel's own pages read and write them with.
+ *
+ * @internal
+ */
+final readonly class ProgramRecords
+{
+    public function __construct(
+        private ProgramGate $gate,
+        private ResourceAccess $access,
+        private ResourceActions $actions,
+        private ActionRunner $runner,
+        private ActionStates $states,
+        private ListTables $tables,
+        private RecordValues $values,
+        private RecordEntries $entries,
+        private RecordFiles $files,
+        private RecordForm $form,
+        private RecordWriter $writer,
+    ) {}
+
+    public function find(Exposed $at, string $key): Model
+    {
+        return RecordQuery::ofRoute($at->resource, $key)->firstOrFail();
+    }
+
+    /**
+     * A page of the list, with the paginator's place in it.
+     *
+     * @param  array<string, mixed>  $asked  As `ListQuery::ofProgram()` takes it.
+     * @param  string  $list  Where the program reads the list, which its cursor stays with.
+     * @return array<string, mixed>
+     *
+     * @throws ValidationException
+     */
+    public function list(Exposed $at, array $asked, string $list): array
+    {
+        $this->gate->authorize($at, ProgramOperation::ViewAny);
+        [$at, $table, $query] = $this->asked($at, $asked, $list);
+        $page = new RecordList($at->resource, $table, $query, $this->access, $this->values, $this->states, BoundActions::none(), BoundActions::none());
+        $represent = $at->representation();
+        $rows = $represent === null
+            ? array_map(fn (ResourceRecord $row): object => (object) $row->attributes, $page->rows())
+            : array_map(fn (Model $record): object => (object) $this->represented($at, $record, $represent), array_values(array_filter($page->models(), fn (Model $record): bool => $this->access->allows($at->resource, 'view', $record))));
+
+        return [...$page->pagination(), 'data' => $rows];
+    }
+
+    /**
+     * What a program asks of the list, whose `read` may name a lens.
+     *
+     * @param  array<string, mixed>  $asked
+     * @return array{Exposed, ListTable, ListQuery}
+     *
+     * @throws ValidationException
+     */
+    public function asked(Exposed $at, array $asked, string $list): array
+    {
+        $lens = array_find($at->resource->resolveLenses(), fn (Lens $lens): bool => $lens->name === ($asked['read'] ?? null));
+        if ($lens !== null) {
+            unset($asked['read']);
+            $at = new Exposed($at->resource->through($lens), $at->access, $at->program);
+        }
+        $table = $this->tables->of($at->resource);
+        $table = $table->only(array_values(array_map(fn (Column $column): string => $column->name(), array_filter($table->columns, $at->tellsColumn(...)))));
+
+        return [$at, $table, ListQuery::ofProgram($asked, $table, $lens === null ? $list : "{$list}#{$lens->name}")];
+    }
+
+    /** @return array<string, mixed> */
+    public function read(Exposed $at, Model $record): array
+    {
+        $this->gate->authorize($at, ProgramOperation::View, $record);
+
+        return $this->attributes($at, $record);
+    }
+
+    /** @return array<string, mixed>|null Null where the token or the policy keeps the record from the program. */
+    public function readBack(Exposed $at, Model $record): ?array
+    {
+        $found = RecordQuery::ofRoute($at->resource, self::key($record))->first();
+
+        return $found !== null && $this->gate->reads($at, $found) ? $this->attributes($at, $found) : null;
+    }
+
+    public static function key(Model $record): string
+    {
+        return (string) RecordKey::of($record->getRouteKey());
+    }
+
+    public function version(Exposed $at, Model $record): int|string|null
+    {
+        return $at->isVersioned() ? RecordVersion::of($at->resource, $record) : null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $sent
+     *
+     * @throws ValidationException
+     */
+    public function create(Exposed $at, array $sent): Model
+    {
+        $this->gate->authorize($at, ProgramOperation::Create);
+        $this->access->authorizeSave($at->resource, null);
+        $at = $at->saving(null);
+        $sent = $this->written($at, null, $sent);
+
+        return $this->writer->create($at->resource, $this->form->validate(self::request($sent), $at->resource, null));
+    }
+
+    /**
+     * @param  array<string, mixed>  $sent
+     * @param  Closure(int|string|null): bool  $matches  Whether the program wrote over the version.
+     *
+     * @throws StaleVersion
+     * @throws ValidationException
+     */
+    public function update(Exposed $at, Model $record, array $sent, Closure $matches): Model
+    {
+        $this->gate->authorize($at, ProgramOperation::Update, $record);
+        $this->access->authorizeSave($at->resource, $record);
+        $version = $this->matched($at, $record, $matches);
+        $at = $at->saving($record);
+        $sent = $this->written($at, $record, $sent);
+        try {
+            return $this->writer->update($at->resource, $record, self::request($version === null ? $sent : [...$sent, 'version' => $version]));
+        } catch (StaleRecord) {
+            throw new StaleVersion($at, $this->find($at, self::key($record)));
+        }
+    }
+
+    /**
+     * @param  Closure(int|string|null): bool  $matches
+     *
+     * @throws StaleVersion
+     */
+    public function delete(Exposed $at, Model $record, Closure $matches): void
+    {
+        $this->gate->authorize($at, ProgramOperation::Delete, $record);
+        $version = $this->matched($at, $record, $matches);
+        $delete = function (Model $locked) use ($at, $version): void {
+            if ($version !== null && $this->version($at, $locked) !== $version) {
+                throw new StaleVersion($at, $locked);
+            }
+            $this->writer->delete($at->resource, $locked);
+        };
+        $at->resource->hasPages()
+            ? $this->runner->onLocked($at->resource, $this->actions->onRecord($at->resource, 'delete'), $record, $delete)
+            : $record->getConnection()->transaction(fn () => $delete($this->writer->lock($at->resource, $record)));
+    }
+
+    /**
+     * The version that the write goes over, which the writer compares with the locked row's.
+     *
+     * @param  Closure(int|string|null): bool  $matches
+     *
+     * @throws StaleVersion
+     */
+    private function matched(Exposed $at, Model $record, Closure $matches): int|string|null
+    {
+        $version = $this->version($at, $record);
+
+        return $matches($version) ? $version : throw new StaleVersion($at, $record);
+    }
+
+    /**
+     * The fields that a program may write, by name.
+     *
+     * @return array<string, Field>
+     */
+    public function writable(Exposed $at, ?Model $record): array
+    {
+        $fields = FormRules::writable($this->form->fields($at->resource, $record), $record === null ? Operation::Create : Operation::Edit, $at->resource->resolveForm()->fields);
+
+        return array_filter($fields, fn (Field $field): bool => ! self::isOfPages($field));
+    }
+
+    /**
+     * The fields that a write requires and only the panel's pages fill: a file, a password of the user's own, or one that
+     * the resource withholds.
+     *
+     * @return list<string>
+     */
+    public static function requiredOfPages(Exposed $at, Operation $operation): array
+    {
+        $required = array_filter($at->resource->resolveForm()->fields, fn (Field $field): bool => $field->requiresOn($operation)
+            && (self::isOfPages($field) && ($operation === Operation::Create || ! $field instanceof FileUpload)
+                || $operation === Operation::Create && $at->resource->withholds($field->name(), $field->column)));
+
+        return array_values(array_map(fn (Field $field): string => "`{$field->name()}`", $required));
+    }
+
+    /** Whether only the panel's pages write the field: they upload its files, or ask for the user's own password. */
+    public static function isOfPages(Field $field): bool
+    {
+        return $field instanceof FileUpload || RecordForm::isCurrentPassword($field);
+    }
+
+    /**
+     * What a program sent, by the form's fields.
+     *
+     * @param  array<string, mixed>  $sent
+     * @return array<string, mixed>
+     *
+     * @throws ValidationException
+     */
+    private function written(Exposed $at, ?Model $record, array $sent): array
+    {
+        $operation = $record === null ? Operation::Create : Operation::Edit;
+        $required = self::requiredOfPages($at, $operation);
+        if ($required !== []) {
+            throw ValidationException::withMessages(['' => sprintf('A record can\'t be %s here: it requires %s, which only the panel\'s pages fill.', $record === null ? 'created' : 'updated', implode(', ', $required))]);
+        }
+        $input = $at->access->input;
+        if ($input !== null) {
+            $sent = $this->ofInput($input, $sent);
+        }
+        $whole = $at->resource instanceof ResourceWithoutPages ? $at->resource->input() : null;
+        $refused = $whole === null || $input !== null ? [] : InputClass::refusals($whole, $sent);
+        if ($refused !== []) {
+            throw ValidationException::withMessages($refused);
+        }
+        $fields = $this->writable($at, $record);
+        self::refuseUnknown($sent, array_keys($fields), $input === null ? '' : null);
+
+        return $sent;
+    }
+
+    /**
+     * @param  array<string, mixed>  $sent
+     * @return array<string, mixed>
+     *
+     * @throws ValidationException
+     */
+    private function ofInput(Closure $input, array $sent): array
+    {
+        $class = ProgramAccess::inputOf($input);
+        $refused = InputClass::refusals($class, $sent);
+        if ($refused !== []) {
+            throw ValidationException::withMessages($refused);
+        }
+
+        /** @var array<string, mixed> */
+        return (array) $input(InputClass::make($class, $sent));
+    }
+
+    /**
+     * @param  array<mixed>  $sent
+     * @param  list<string>  $names
+     * @param  string|null  $under  Where the names are in the body, or null for one that the host's own input gave.
+     *
+     * @throws ValidationException
+     */
+    public static function refuseUnknown(array $sent, array $names, ?string $under): void
+    {
+        $unknown = array_diff(array_map(strval(...), array_keys($sent)), $names);
+        if ($unknown !== []) {
+            throw ValidationException::withMessages(array_combine(
+                array_map(fn (string $name): string => $under === null ? '' : $under.$name, $unknown),
+                array_map(fn (string $name): string => "`{$name}` isn't a field that this takes.", $unknown),
+            ));
+        }
+    }
+
+    /** @param array<string, mixed> $values */
+    private static function request(array $values): Request
+    {
+        return Request::create('/', 'POST', $values);
+    }
+
+    /**
+     * What a program gets of a record that it may read.
+     *
+     * @return array<string, mixed>
+     */
+    private function attributes(Exposed $at, Model $record): array
+    {
+        $represent = $at->representation();
+        if ($represent !== null) {
+            return $this->represented($at, $record, $represent);
+        }
+        $title = $at->resource->resolveRecordTitle()?->name();
+        $infolist = $at->resource->resolveInfolist();
+
+        return [
+            ...$this->values->attributes($record, array_values(array_diff(array_filter([$record->getKeyName(), $record->getRouteKeyName(), $title]), $at->access->withheld))),
+            ...($infolist === null ? $this->ofForm($at, $record) : $this->ofEntries($at, $record, $infolist->entries, $this->entries->whole($at->resource, $infolist, $record))),
+        ];
+    }
+
+    /**
+     * What the host's class says of the record, without a value under the name of one that the user doesn't see.
+     *
+     * @param  Closure(Model): object  $represent
+     * @return array<string, mixed>
+     */
+    private function represented(Exposed $at, Model $record, Closure $represent): array
+    {
+        $values = json_decode((string) json_encode($represent($record), JSON_THROW_ON_ERROR), true);
+        $seen = array_map(fn (Field $field): string => $field->name(), $this->form->fields($at->resource, $record));
+        $unseen = array_diff(array_map(fn (Field $field): string => $field->name(), $at->resource->resolveForm()->fields), $seen);
+
+        /** @var array<string, mixed> */
+        return array_diff_key((array) $values, array_flip([...$at->access->withheld, ...$unseen, ...$record->getHidden()]));
+    }
+
+    /** @return array<string, mixed> */
+    private function ofForm(Exposed $at, Model $record): array
+    {
+        $fields = array_values(array_filter($this->form->fields($at->resource, $record), fn (Field $field): bool => ! $field instanceof FileUpload || $field->storage()->isPublic()));
+        if ($at->access->withheld === []) {
+            $values = array_diff_key($this->values->form($at->resource, $record, $fields)->attributes, ['version' => true]);
+
+            // An item's file that isn't public has no URL here, and its path is nobody's business.
+            return FormTree::map($fields, $values, fn (FieldAt $file): array => $file->field instanceof FileUpload && ! $file->field->storage()->isPublic() ? [$file->field->name() => null] : []);
+        }
+        // A closure or a hook may read what the resource withholds, so the record speaks for itself.
+        $own = array_filter($fields, fn (Field $field): bool => ! $field->isWriteOnly() && ! $field->isInput() && ! $field instanceof ListField && $field->column instanceof ModelColumn);
+        $links = Links::of($fields);
+        $names = array_diff(array_map(fn (Field $field): string => $field->name(), $own), array_keys($links));
+
+        return [...$this->values->attributes($record, array_values($names)), ...array_map(fn ($link): array => Links::keys($record, $link), $links)];
+    }
+
+    /**
+     * @param  list<Entry>  $entries
+     * @return array<string, mixed>
+     */
+    private function ofEntries(Exposed $at, ?Model $record, array $entries, EntryStates $states): array
+    {
+        $values = [];
+        foreach ($entries as $entry) {
+            $name = $entry->name();
+            if (! array_key_exists($name, $states->values->entries)
+                || $record !== null && $at->resource->withholds($name, $entry->column)
+                || ! $at->tellsEntry($entry)) {
+                continue;
+            }
+            $value = $states->values->entries[$name];
+            if ($entry instanceof TextEntry && $entry->rendersHtml() && $entry->storage()?->isPublic() === false) {
+                // Without a record that lets them in, no image of the text has a URL.
+                $value = $record === null || ! $entry->column instanceof ModelColumn ? null : $this->files->text(null, null, $entry, $this->values->attributes($record, [$name])[$name] ?? null);
+            }
+            $values[$name] = $entry instanceof RepeatableEntry && is_array($value)
+                ? array_map(fn (mixed $item): object => (object) ($item instanceof EntryStates ? $this->ofEntries($at, null, $entry->entries(), $item) : []), $value)
+                : $value;
+        }
+
+        return $values;
+    }
+}

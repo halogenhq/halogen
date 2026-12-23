@@ -1,0 +1,104 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Ai;
+
+use Halogen\Action\ActionKind;
+use Halogen\Action\BoundAction;
+use Halogen\Http\PageResource;
+use Halogen\Http\ResourceActions;
+use Halogen\PanelDefinition;
+use Halogen\Relations\RegisteredManager;
+use Halogen\Relations\RelationManagers;
+use Halogen\Resource;
+use Halogen\ResourceWithoutPages;
+use Illuminate\Database\Eloquent\Model;
+use Laravel\Sanctum\PersonalAccessToken;
+
+/**
+ * What a panel opens to programs that it can't serve, for the boot check.
+ *
+ * @internal
+ */
+final class ProgramProblems
+{
+    // What the API itself has under its root.
+    private const array RESERVED = ['actions', 'runs', 'search'];
+
+    /**
+     * @param  array<\Halogen\Resource<Model>>  $resources
+     * @return list<string>
+     */
+    public static function of(PanelDefinition $panel, array $resources, RelationManagers $managers, ResourceActions $actions): array
+    {
+        $settings = $panel->programs;
+        $problems = array_keys(array_filter([
+            'accessTokens() needs Laravel Sanctum: run `composer require laravel/sanctum`.' => $settings->hasTokens && ! class_exists(PersonalAccessToken::class),
+            'api() has nothing to sign in with: add `accessTokens()` to the panel.' => $settings->api !== null && ! $settings->hasTokens,
+        ]));
+        if (! $settings->servesPrograms()) {
+            return $problems;
+        }
+        $pages = array_filter($resources, fn (Resource $resource): bool => $resource instanceof PageResource && $resource->parentResource() === null);
+        foreach ($settings->api->actions ?? [] as $class) {
+            $places = array_filter($pages, fn (Resource $page): bool => $actions->opened($page, $class) !== null);
+            if (count($places) !== 1) {
+                $problems[] = "api(): {$class} is on ".($places === [] ? 'no page of the panel and not in its user menu.' : count($places).' pages of the panel, and a program can\'t say which.');
+            }
+        }
+        foreach ($resources as $resource) {
+            if (! $resource instanceof PageResource && $resource->lens() === null) {
+                array_push($problems, ...self::ofResource($resource, $managers, $actions));
+            }
+        }
+
+        return $problems;
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return list<string>
+     */
+    private static function ofResource(Resource $resource, RelationManagers $managers, ResourceActions $actions): array
+    {
+        $access = $resource->resolveApi();
+        if (! $access->isOpen()) {
+            return [];
+        }
+        $at = $resource::class.'::api()';
+        $problems = array_map(fn (string $problem): string => "{$at} {$problem}", array_keys(array_filter([
+            'can\'t serve ['.$resource->slug().'], which the API has of its own: give the resource another `slug()`.' => in_array($resource->slug(), self::RESERVED, true),
+            'opens delete(), and neither the rows nor a page of a record has a DeleteAction.' => $access->opens(ProgramOperation::Delete) && $resource->hasPages() && ! $actions->has($resource, 'delete'),
+            'opens create(), and the resource\'s `hasCreatePage()` says that nobody creates one.' => $access->opens(ProgramOperation::Create) && ! $resource->hasCreatePage(),
+            'opens a write, and the resource has no `$input`.' => ($access->opens(ProgramOperation::Create) || $access->opens(ProgramOperation::Update)) && $resource instanceof ResourceWithoutPages && $resource->input() === null && $access->input === null,
+        ])));
+        $names = [];
+        foreach ($access->actions as $class) {
+            $action = $actions->opened($resource, $class);
+            $reason = match (true) {
+                $action === null => 'which no place of the resource has.',
+                ! self::runs($action) => 'which only the panel\'s pages run.',
+                isset($names[$action->name]) => "whose name [{$action->name}] another one has.",
+                default => null,
+            };
+            if ($reason !== null) {
+                $problems[] = "{$at} opens {$class}, {$reason}";
+            }
+            $names[$action->name ?? ''] = true;
+        }
+        $registered = array_map(fn (RegisteredManager $one): string => $one->manager::class, $managers->of($resource));
+        foreach (array_diff($access->relationManagers, $registered) as $class) {
+            $problems[] = "{$at} opens {$class}, which `relationManagers()` doesn't list.";
+        }
+
+        return $problems;
+    }
+
+    private static function runs(BoundAction $action): bool
+    {
+        return $action->handler !== null
+            ? in_array($action->kind, [ActionKind::Record, ActionKind::Resource, ActionKind::Bulk], true)
+            : $action->kind === ActionKind::Bulk && array_any(['delete', 'restore', 'force-delete'], $action->isBuiltin(...));
+    }
+}

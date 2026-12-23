@@ -157,9 +157,19 @@ final readonly class RecordValues
     public function title(Resource $resource, Model $record): ?string
     {
         $name = $resource->resolveRecordTitle()?->name();
-        $title = $resource->recordTitleUsing($record) ?? ($name === null ? null : ($this->attributes($record, [$name])[$name] ?? null));
+        $title = self::titleUsing($resource, $record) ?? ($name === null || in_array($name, $resource->withheld(), true) ? null : ($this->attributes($record, [$name])[$name] ?? null));
 
         return is_scalar($title) && $title !== '' ? (string) $title : null;
+    }
+
+    /**
+     * A closure may read a column that the resource withholds.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    private static function titleUsing(Resource $resource, Model $record): ?string
+    {
+        return $resource->withheld() === [] ? $resource->recordTitleUsing($record) : null;
     }
 
     /**
@@ -171,7 +181,7 @@ final readonly class RecordValues
     {
         $attributes = [$record->getKeyName() => RecordKey::of($record->getKey()), $record->getRouteKeyName() => RecordKey::of($record->getRouteKey()), ...$values];
         $isShown = array_key_exists((string) $resource->resolveRecordTitle()?->name(), $attributes);
-        $title = $resource->recordTitleUsing($record) ?? ($isShown ? null : $this->title($resource, $record));
+        $title = self::titleUsing($resource, $record) ?? ($isShown ? null : $this->title($resource, $record));
 
         /** @var array<string, mixed> $attributes */
         return new ResourceRecord($attributes, title: $title ?? Absent::Property, cells: $cells === [] ? Absent::Property : new Map($cells));

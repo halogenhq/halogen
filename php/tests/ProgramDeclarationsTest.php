@@ -1,0 +1,62 @@
+<?php
+
+declare(strict_types=1);
+
+use Halogen\Ai\ProgramProblems;
+use Halogen\Api\Api;
+use Halogen\Api\ApiAccess;
+use Halogen\Eloquent\Columns;
+use Halogen\Http\ResourceActions;
+use Halogen\Panel;
+use Halogen\PanelResources;
+use Halogen\Relations\RelationManagers;
+use Halogen\Tests\Fixtures\Newsroom\ArticleResource;
+use Halogen\Tests\Fixtures\Newsroom\SeriesTags;
+use Halogen\Tests\Fixtures\Studio\PurgeCache;
+use Halogen\Tests\WireTestCase;
+
+uses(WireTestCase::class);
+
+/** @return list<string> */
+function programProblems(Panel $panel): array
+{
+    $definition = $panel->definition();
+
+    return ProgramProblems::of($definition, PanelResources::build($definition, app()), app(RelationManagers::class), app(ResourceActions::class));
+}
+
+it('asks for the tokens that an API reads', function () {
+    expect(programProblems(Panel::make('one')->accessFor('open-admin')->withoutUi()->api(Api::make())))->toBe(['api() has nothing to sign in with: add `accessTokens()` to the panel.']);
+});
+
+it('reports what a resource opens and the API can\'t serve', function () {
+    $articles = new class extends ArticleResource
+    {
+        public function slug(): string
+        {
+            return 'runs';
+        }
+
+        public function hasCreatePage(): bool
+        {
+            return false;
+        }
+
+        public function api(Columns $article): ApiAccess
+        {
+            return ApiAccess::read()->create()->relationManager(SeriesTags::class);
+        }
+    };
+    app()->instance($articles::class, $articles);
+    $problems = programProblems(Panel::make('one')->accessFor('open-admin')->withoutUi()->accessTokens()->api(Api::make()->action(PurgeCache::class))->resources([$articles::class]));
+
+    expect($problems)->toHaveCount(4)
+        ->and($problems[0])->toContain('PurgeCache is on no page of the panel')
+        ->and($problems[1])->toContain('can\'t serve [runs]')
+        ->and($problems[2])->toContain('hasCreatePage()')
+        ->and($problems[3])->toContain('SeriesTags, which `relationManagers()` doesn\'t list.');
+});
+
+it('refuses what a panel without pages has no use for', function () {
+    expect(fn () => Panel::make('one')->accessFor('open-admin')->withoutUi()->accessTokens()->definition())->toThrow(LogicException::class, 'serves no programs');
+});

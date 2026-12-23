@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen;
 
 use Halogen\Accounts\SendEmailVerificationNotification;
+use Halogen\Api\ApiLimits;
 use Halogen\Broadcasting\WriteAnnouncer;
 use Halogen\Console\ActionMakeCommand;
 use Halogen\Console\ClusterMakeCommand;
@@ -13,6 +14,7 @@ use Halogen\Console\DashboardMakeCommand;
 use Halogen\Console\ExporterMakeCommand;
 use Halogen\Console\ImporterMakeCommand;
 use Halogen\Console\InstallCommand;
+use Halogen\Console\OpenApiCommand;
 use Halogen\Console\PageMakeCommand;
 use Halogen\Console\PruneCommand;
 use Halogen\Console\RelationManagerMakeCommand;
@@ -44,14 +46,18 @@ final class HalogenServiceProvider extends ServiceProvider
         $this->loadViewsFrom(dirname(__DIR__).'/resources/views', 'halogen');
         View::composer('halogen::app', RootView::class);
         RateLimiter::for(LiveRequests::LIMITER, LiveRequests::limit(...));
+        RateLimiter::for(ApiLimits::OF_NETWORK, ApiLimits::ofNetwork(...));
+        RateLimiter::for(ApiLimits::OF_METADATA, ApiLimits::ofMetadata(...));
+        RateLimiter::for(ApiLimits::OF_USER, ApiLimits::ofUser(...));
         Event::listen(WriteAnnouncer::EVENTS, [WriteAnnouncer::class, 'handle']);
         // A field trims its own text, unless it says otherwise.
         // A stored block's empty text isn't null, which its class may refuse.
         ConvertEmptyStringsToNull::skipWhen(fn (Request $request): bool => $request->isMethod('POST') && $this->isNamed($request, 'halogen.*.block-preview'));
         TrimStrings::skipWhen(fn (Request $request): bool => ! $request->isMethodSafe() && $this->takesForm($request));
         if ($this->app->runningInConsole()) {
-            $this->commands([ActionMakeCommand::class, ClusterMakeCommand::class, ComponentMakeCommand::class, DashboardMakeCommand::class, ExporterMakeCommand::class, ImporterMakeCommand::class, InstallCommand::class, PageMakeCommand::class, PruneCommand::class, RelationManagerMakeCommand::class, ResourceMakeCommand::class, UserMakeCommand::class, WidgetMakeCommand::class]);
+            $this->commands([ActionMakeCommand::class, ClusterMakeCommand::class, ComponentMakeCommand::class, DashboardMakeCommand::class, ExporterMakeCommand::class, ImporterMakeCommand::class, InstallCommand::class, OpenApiCommand::class, PageMakeCommand::class, PruneCommand::class, RelationManagerMakeCommand::class, ResourceMakeCommand::class, UserMakeCommand::class, WidgetMakeCommand::class]);
             $this->publishes([dirname(__DIR__).'/stubs' => $this->app->basePath('stubs/halogen')], 'halogen-stubs');
+            $this->publishesMigrations([dirname(__DIR__).'/database/ai' => $this->app->databasePath('migrations')], 'halogen-ai-migrations');
             $this->publishesMigrations([dirname(__DIR__).'/database/migrations' => $this->app->databasePath('migrations')], 'halogen-migrations');
         }
     }

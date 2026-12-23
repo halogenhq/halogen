@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Api\ApiRoutes;
 use Halogen\Cluster;
 use Halogen\CustomPage;
 use Halogen\Dashboard;
 use Halogen\FormPage;
+use Halogen\Http\Controllers\AccessTokenController;
 use Halogen\Http\Controllers\ActionController;
 use Halogen\Http\Controllers\BroadcastingController;
 use Halogen\Http\Controllers\BulkActionController;
@@ -95,7 +97,7 @@ final readonly class PanelRoutes
         SubstituteBindings::class,
     ];
 
-    public function __construct(private Router $router, private Container $container, private RelationManagers $managers) {}
+    public function __construct(private Router $router, private Container $container, private RelationManagers $managers, private ApiRoutes $api) {}
 
     public function group(PanelDefinition $panel): void
     {
@@ -104,6 +106,12 @@ final readonly class PanelRoutes
 
     public function register(PanelDefinition $panel): void
     {
+        if ($panel->programs->api !== null) {
+            $this->api->register($panel);
+        }
+        if ($panel->renderer === null) {
+            return;
+        }
         // Outside the session, which neither the bundle nor the messages read.
         $this->router->get("vendor/halogen-{$panel->renderer->id}/{file}", BundleController::class)
             ->where('file', '.*')
@@ -178,6 +186,10 @@ final readonly class PanelRoutes
         if ($panel->accounts->profile !== null) {
             $router->put('password', [ProfileController::class, 'updatePassword'])->name('password.update');
         }
+        if ($panel->programs->hasTokens) {
+            $router->post('access-tokens', [AccessTokenController::class, 'store'])->name('access-tokens.store');
+            $router->delete('access-tokens/{token}', [AccessTokenController::class, 'destroy'])->name('access-tokens.destroy');
+        }
         $router->post('uploads', UploadController::class)->name('uploads.store')
             ->middleware(ThrottleRequests::with(UploadController::PER_MINUTE, prefix: "halogen.{$panel->id}.uploads"));
         $resources = PanelResources::build($panel, $this->container);
@@ -186,6 +198,7 @@ final readonly class PanelRoutes
         }
         foreach ($resources as $class => $resource) {
             match (true) {
+                ! $resource->hasPages() => null,
                 $resource instanceof PageResource => $this->page($router, $class, $resource, $panel),
                 $resource->lens() !== null => $this->lens($router, $class, $resource, $resource->lens()),
                 default => $this->resource($router, $class, $resource),

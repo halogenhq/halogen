@@ -6,9 +6,11 @@ namespace Halogen\Http;
 
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
+use Halogen\Eloquent\Conditions;
 use Halogen\Eloquent\Dialect;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Resource;
+use Halogen\Support\RecordKey;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
 use Halogen\Table\Filter;
@@ -69,6 +71,26 @@ final class ListRecords
         }
 
         return $query;
+    }
+
+    /**
+     * The route keys of all that the list matches but some, and one more than the limit where there are too many.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<string>  $except
+     * @return list<string>
+     */
+    public static function keys(Resource $resource, ListTable $table, ListQuery $asked, array $except, int $most): array
+    {
+        $query = self::matching($resource, self::listed($resource, $table, $asked), $table, $asked);
+        $key = $query->getModel()->getRouteKeyName();
+        $selected = $query->whereNotIn($query->qualifyColumn($key), array_filter($except, fn (string $one): bool => Conditions::takesKey($query->getModel(), $key, $one)))
+            ->orderBy($query->getModel()->getQualifiedKeyName())
+            ->limit($most + 1)
+            // One model at a time, as a queued run takes many.
+            ->cursor();
+
+        return array_values(iterator_to_array($selected->map(fn (Model $record): string => (string) RecordKey::of($record->getRouteKey()))));
     }
 
     /**

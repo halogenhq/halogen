@@ -7,10 +7,12 @@ namespace Halogen;
 use Halogen\Accounts\AccountProblems;
 use Halogen\Accounts\AccountResource;
 use Halogen\Action\Input;
+use Halogen\Ai\ProgramProblems;
 use Halogen\Http\AssetModules;
 use Halogen\Http\PageResource;
 use Halogen\Http\Pages\ReadRecordPage;
 use Halogen\Http\Pages\SavedRecordPage;
+use Halogen\Http\ResourceActions;
 use Halogen\Http\UserMenuPage;
 use Halogen\I18n\Catalogs;
 use Halogen\Navigation\NavigationProblems;
@@ -34,7 +36,7 @@ use LogicException;
 final class PanelResources
 {
     // The panel's own pages.
-    private const array RESERVED = ['broadcasting', 'confirm-password', 'database-notifications', 'forgot-password', 'lang', 'login', 'logout', 'password', 'queued-runs', 'register', 'reset-password', 'uploads', 'user-menu', 'verify-email'];
+    private const array RESERVED = ['access-tokens', 'api', 'broadcasting', 'confirm-password', 'database-notifications', 'forgot-password', 'lang', 'login', 'logout', 'password', 'queued-runs', 'register', 'reset-password', 'uploads', 'user-menu', 'verify-email'];
 
     /** @var array<class-string, \Halogen\Resource<Model>> */
     private readonly array $resources;
@@ -54,7 +56,7 @@ final class PanelResources
         $this->resources = self::build($panel, $container);
         if (config()->boolean('app.debug')) {
             $modules = new AssetModules($panel);
-            $declarations->check([...$this->resources, ...AccountResource::of($panel, $container)], $panel->tenant, [...AccountProblems::of($panel), ...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...$modules->problems(), ...$transfers->declared($panel, $this->resources)], $modules, $panel->filesDisk, $panel->notifications->isStored);
+            $declarations->check([...$this->resources, ...AccountResource::of($panel, $container)], $panel->tenant, [...AccountProblems::of($panel), ...ProgramProblems::of($panel, $this->resources, $this->managers, $container->make(ResourceActions::class)), ...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...$modules->problems(), ...$transfers->declared($panel, $this->resources)], $modules, $panel->filesDisk, $panel->notifications->isStored);
         }
     }
 
@@ -216,6 +218,22 @@ final class PanelResources
     public function pages(): array
     {
         return array_filter($this->resources, fn (Resource $resource): bool => $resource instanceof PageResource && $resource->parentResource() === null && ! $resource->page instanceof UserMenuPage);
+    }
+
+    /**
+     * The resources that open something to programs.
+     *
+     * @return array<class-string, \Halogen\Resource<Model>>
+     */
+    public function programs(): array
+    {
+        return array_filter($this->all(), fn (Resource $resource): bool => $resource->resolveApi()->isOpen());
+    }
+
+    /** @return array<class-string, PageResource> The pages, and the user menu as the page of its actions. */
+    public function withMenu(): array
+    {
+        return array_filter($this->resources, fn (Resource $resource): bool => $resource instanceof PageResource && $resource->parentResource() === null);
     }
 
     /** @return array<class-string, PageResource> Those of a resource's records. */

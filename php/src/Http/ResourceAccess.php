@@ -110,7 +110,7 @@ final readonly class ResourceAccess
      */
     public function shows(Resource $resource, Field|Column $item, ?Model $record): bool
     {
-        return array_all(self::abilities($item), fn (string $ability): bool => $this->lets($resource, $ability, $record));
+        return ! $resource->withholds($item->name(), $item->column) && array_all(self::abilities($item), fn (string $ability): bool => $this->lets($resource, $ability, $record));
     }
 
     /**

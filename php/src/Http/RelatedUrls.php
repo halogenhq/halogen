@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Schema\CellState;
@@ -20,7 +21,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 final readonly class RelatedUrls
 {
-    public function __construct(private PanelResources $resources, private ResourceAccess $access) {}
+    public function __construct(private PanelDefinition $panel, private PanelResources $resources, private ResourceAccess $access) {}
 
     /**
      * @param  list<Column>  $columns
@@ -30,6 +31,9 @@ final readonly class RelatedUrls
     public function of(array $columns, array $records): array
     {
         $cells = [];
+        if ($this->panel->renderer === null) {
+            return $cells;
+        }
         foreach ($columns as $column) {
             $source = $column->column;
             if (! $column instanceof TextColumn || ! $column->linksToRelated || ! $source instanceof RelatedColumn) {
@@ -37,7 +41,7 @@ final readonly class RelatedUrls
             }
             $related = array_filter(array_map(fn (Model $record): mixed => $record->getAttribute($source->relation()), $records), fn (mixed $one): bool => $one instanceof Model);
             $resource = $this->resources->ofModel($source->holder()::class);
-            foreach ($resource === null || $resource->isSimple() ? [] : $this->urls($resource, $related) as $at => $url) {
+            foreach ($resource === null || $resource->isSimple() || ! $resource->hasPages() ? [] : $this->urls($resource, $related) as $at => $url) {
                 $cells[$at][$column->name()] = new CellState(url: $url);
             }
         }

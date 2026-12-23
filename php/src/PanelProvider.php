@@ -19,9 +19,11 @@ abstract class PanelProvider extends ServiceProvider
         if (! $this->app->routesAreCached()) {
             $routes->register($panel);
         }
-        $this->publishes(
-            [$panel->renderer->directory => public_path("vendor/halogen-{$panel->renderer->id}")],
-            ['halogen-assets', 'laravel-assets'],
-        );
+        if ($panel->renderer !== null) {
+            $this->publishes(
+                [$panel->renderer->directory => public_path("vendor/halogen-{$panel->renderer->id}")],
+                ['halogen-assets', 'laravel-assets'],
+            );
+        }
     }
 }
