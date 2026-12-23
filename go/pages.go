@@ -38,6 +38,8 @@ type resourcePages struct {
 	manager *relationManager
 	// Nil but while a page is read.
 	decisions *recordDecisions
+	// Whether a run's outcomes name only the records that the user may view, as what a program reads does.
+	namesViewed bool
 }
 
 // The records are lazy props over one read, so a partial reload of a badge or a widget reads no record.

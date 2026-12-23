@@ -1070,6 +1070,15 @@ func (pg *resourcePages) titleOf(r *web.Request, record any) *string {
 	if record == nil {
 		return nil
 	}
+	if pg.namesViewed {
+		allowed, err := isAllowed(pg.resource.authorize(r, schema.RecordAbilityView, record))
+		if err != nil {
+			r.Report(err)
+		}
+		if !allowed {
+			return nil
+		}
+	}
 	title, err := pg.resource.recordTitle(r, record)
 	if err != nil {
 		r.Report(err)
