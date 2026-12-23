@@ -309,6 +309,24 @@ async fn an_undo_keeps_the_list_whose_password_the_action_changed(app: Applicati
         (undone.title.as_str(), undone.speakers[0].email.as_deref()),
         ("Rust Hanoi", Some("s3cret-action"))
     );
+
+    // A run that changes the list alone leaves nothing to undo.
+    let mut meetup = undone;
+    meetup
+        .update()
+        .title("Rekeyed")
+        .speakers(vec![speaker("s3cret-old")])
+        .await?;
+    app.halogen()
+        .tenant(&forge)
+        .call_action::<KeyedMeetupResource, Rekey>(meetup.id, ())
+        .acting_as_past_challenge(&admin)
+        .from(list)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .flash("toasts.0.title", "Rekeyed.")
+        .missing_flash("toasts.0.actions.0");
     Ok(())
 }
 
