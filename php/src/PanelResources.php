@@ -34,7 +34,7 @@ use LogicException;
 final class PanelResources
 {
     // The panel's own pages.
-    private const array RESERVED = ['broadcasting', 'confirm-password', 'database-notifications', 'forgot-password', 'lang', 'login', 'logout', 'password', 'queued-runs', 'register', 'reset-password', 'uploads', 'user-menu', 'verify-email'];
+    private const array RESERVED = ['broadcasting', 'confirm-password', 'csp-reports', 'database-notifications', 'forgot-password', 'lang', 'login', 'logout', 'password', 'queued-runs', 'register', 'reset-password', 'uploads', 'user-menu', 'verify-email'];
 
     /** @var array<class-string, \Halogen\Resource<Model>> */
     private readonly array $resources;
@@ -54,7 +54,7 @@ final class PanelResources
         $this->resources = self::build($panel, $container);
         if (config()->boolean('app.debug')) {
             $modules = new AssetModules($panel);
-            $declarations->check([...$this->resources, ...AccountResource::of($panel, $container)], $panel->tenant, [...AccountProblems::of($panel), ...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...$modules->problems(), ...$transfers->declared($panel, $this->resources)], $modules, $panel->filesDisk, $panel->notifications->isStored);
+            $declarations->check([...$this->resources, ...AccountResource::of($panel, $container)], $panel->tenant, [...AccountProblems::of($panel), ...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...$modules->problems(), ...$transfers->declared($panel, $this->resources)], $modules, $panel->filesDisk, $panel->notifications->isStored, $panel->allowsPublicFilesDisk);
         }
     }
 

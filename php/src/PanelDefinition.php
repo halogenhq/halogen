@@ -10,6 +10,8 @@ use Halogen\Form\FormDefaults;
 use Halogen\Navigation\Navigation;
 use Halogen\Navigation\Sidebar;
 use Halogen\Notifications\NotificationSettings;
+use Halogen\Security\ContentSecurityPolicy;
+use Halogen\Security\SessionLock;
 use Halogen\Tenancy\Tenant;
 use Halogen\Widgets\NoFilters;
 use Halogen\Widgets\Placement;
@@ -65,6 +67,11 @@ final readonly class PanelDefinition
         public NotificationSettings $notifications,
         public array $widgets,
         public bool $isBroadcasting,
+        public ContentSecurityPolicy $contentSecurityPolicy,
+        public ?SessionLock $sessionLock,
+        public bool $encryptsHistory,
+        public bool $allowsPublicFilesDisk,
+        public ?int $maxPendingUploadBytes,
     ) {}
 
     public function url(string $path = ''): string

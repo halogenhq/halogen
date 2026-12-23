@@ -5,15 +5,18 @@ declare(strict_types=1);
 namespace Halogen\Files;
 
 use Halogen\Action\BoundAction;
+use Halogen\Http\Catalog;
 use Halogen\PanelDefinition;
 use Halogen\Schema\UploadToken;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use LogicException;
 use RuntimeException;
 
@@ -28,6 +31,8 @@ final readonly class Uploads
     public const string DIRECTORY = 'halogen-tmp';
 
     public const int LIFETIME_HOURS = 24;
+
+    private const int TURN_SECONDS = 30;
 
     // Keeps any other value that the application encrypts from standing for a token.
     private const string PURPOSE = 'halogen.upload';
@@ -47,13 +52,18 @@ final readonly class Uploads
 
     public function keep(UploadedFile $file, string $target): UploadToken
     {
-        if ($this->storage->isPublic()) {
+        if ($this->storage->isPublic() && ! $this->panel->allowsPublicFilesDisk) {
             throw new LogicException("The uploads of the [{$this->panel->id}] panel wait on [{$this->storage->name()}], a public disk, where anyone with their URL reads them. Name a private one with `filesDisk()`.");
         }
-        $path = $file->storeAs(self::DIRECTORY.'/'.hash('xxh128', serialize($this->user())), Str::random(40), ['disk' => $this->storage->name(), 'visibility' => FileVisibility::Private->value]);
-        if ($path === false) {
-            throw new RuntimeException("The upload could not be written to the disk [{$this->storage->name()}].");
-        }
+        $max = $this->panel->maxPendingUploadBytes;
+        // The user's uploads take turns, so that two at once don't each count without the other.
+        $path = $max === null ? $this->write($file) : Cache::lock('halogen.uploads:'.$this->directory(), self::TURN_SECONDS)->block(self::TURN_SECONDS, function () use ($file, $max): string {
+            if ($this->waitingBytes() + $file->getSize() > $max) {
+                throw ValidationException::withMessages(['file' => Catalog::current()->message('uploads.quota')]);
+            }
+
+            return $this->write($file);
+        });
 
         return new UploadToken(Crypt::encryptString(json_encode([
             'purpose' => self::PURPOSE,
@@ -64,6 +74,30 @@ final readonly class Uploads
             'name' => FileName::clean($file->getClientOriginalName()),
             'expires' => now()->addHours(self::LIFETIME_HOURS)->getTimestamp(),
         ], JSON_THROW_ON_ERROR)));
+    }
+
+    private function write(UploadedFile $file): string
+    {
+        $path = $file->storeAs($this->directory(), Str::random(40), ['disk' => $this->storage->name(), 'visibility' => FileVisibility::Private->value]);
+        if ($path === false) {
+            throw new RuntimeException("The upload could not be written to the disk [{$this->storage->name()}].");
+        }
+
+        return $path;
+    }
+
+    private function directory(): string
+    {
+        return self::DIRECTORY.'/'.hash('xxh128', serialize($this->user()));
+    }
+
+    // One that no save can take any more doesn't count, even before `halogen:prune` deletes it, nor one that a save takes meanwhile.
+    private function waitingBytes(): int
+    {
+        $disk = $this->storage->disk();
+        $oldest = Date::now()->subHours(self::LIFETIME_HOURS)->getTimestamp();
+
+        return array_sum(array_map(fn (string $path): int => rescue(fn (): int => $disk->lastModified($path) <= $oldest ? 0 : $disk->size($path), 0, report: false), $disk->files($this->directory())));
     }
 
     /** The upload that the token stands for, or null for one that this save can't take. */

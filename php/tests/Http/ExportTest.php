@@ -46,7 +46,7 @@ function order(Publication $publication, string $reference, array $attributes = 
  */
 function export(array $asked = [], string $list = 'forge/orders'): TestResponse
 {
-    return from("http://localhost/depot/{$list}")->post("/depot/{$list}/exports", $asked, ['X-Inertia' => 'true', 'X-Inertia-Version' => version('depot')]);
+    return from("http://localhost/depot/{$list}")->json('POST', "/depot/{$list}/exports", $asked, ['Accept' => 'text/html', 'X-Inertia' => 'true', 'X-Inertia-Version' => version('depot')]);
 }
 
 /**

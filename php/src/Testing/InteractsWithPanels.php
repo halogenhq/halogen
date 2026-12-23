@@ -115,7 +115,7 @@ trait InteractsWithPanels
                 ...app(UserNotifications::class)->problems($definition),
                 ...app(TransferProblems::class)->declared($definition, $resources),
                 ...app(TransferProblems::class)->migrated($definition, $resources),
-            ], $modules, $definition->filesDisk, $definition->notifications->isStored);
+            ], $modules, $definition->filesDisk, $definition->notifications->isStored, $definition->allowsPublicFilesDisk);
         } catch (InvalidDeclarations $invalid) {
             $problems = $invalid->getMessage();
         }

@@ -19,8 +19,10 @@ use Halogen\Console\RelationManagerMakeCommand;
 use Halogen\Console\ResourceMakeCommand;
 use Halogen\Console\UserMakeCommand;
 use Halogen\Console\WidgetMakeCommand;
+use Halogen\Http\Controllers\CspReportController;
 use Halogen\Http\LiveRequests;
 use Halogen\Http\RootView;
+use Halogen\Security\SecurityLog;
 use Illuminate\Auth\Listeners\SendEmailVerificationNotification as Listener;
 use Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
@@ -44,7 +46,9 @@ final class HalogenServiceProvider extends ServiceProvider
         $this->loadViewsFrom(dirname(__DIR__).'/resources/views', 'halogen');
         View::composer('halogen::app', RootView::class);
         RateLimiter::for(LiveRequests::LIMITER, LiveRequests::limit(...));
+        RateLimiter::for(CspReportController::LIMITER, CspReportController::limit(...));
         Event::listen(WriteAnnouncer::EVENTS, [WriteAnnouncer::class, 'handle']);
+        Event::listen(SecurityLog::EVENTS, [SecurityLog::class, 'handle']);
         // A field trims its own text, unless it says otherwise.
         // A stored block's empty text isn't null, which its class may refuse.
         ConvertEmptyStringsToNull::skipWhen(fn (Request $request): bool => $request->isMethod('POST') && $this->isNamed($request, 'halogen.*.block-preview'));
