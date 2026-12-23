@@ -470,6 +470,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 
 **T78.28 notes**
 - **Done:** `customization/index`, `customization/design-tokens`, `customization/themes`, `panels/appearance`, `plugins/index` and the plugin's cluster in `panels/navigation`. Testing and releasing a theme wait for T78.41.
+- **Done after the engines and the audit:** `tables/searching`'s accents, `reference/databases`, `production/security` and `reference/events`. What they wait for is in `docs/known-missing.json`. `production/deployment` has the session lock, and waits with the rest of the section.
 - **Shop** has the Stock alerts and Low stock plugins, a theme and a renderer in `docs`, and `AppearanceTest` runs them.
 
 **T78.17 notes**
@@ -690,11 +691,13 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **NOCASE** is on SQLite's text columns alone, since a date's index doesn't serve it.
 
 **T78.26 notes**
-- **The session lock** is Laravel's `Route::block()`, set by the panel's own `StartSession` for each write and each visit of the user's. A request that only reads the session takes none, an upload among them. A request that waits past `sessionLockWait()` gets `423 Locked`. The `cookie` driver has no lock, since the browser holds its session.
+- **The session lock** is Laravel's `Route::block()`, set by the panel's own `StartSession` for each write and each visit of the user's. A request that only reads the session takes none: the JSON reads, an upload, a discussion's message, a draft of collaborative text and a broadcast channel. `SessionUse` tells the last four by their controller, since a resource may have a route's name. A second factor's set-up takes the lock, since it may keep the page to return to after the password. A request that waits past `sessionLockWait()`, and an upload that waits past 30 seconds for the user's others, get `423 Locked` with `Retry-After`. The `cookie` driver has no lock, since the browser holds its session.
+- **A plugin** may add sources to the policy and name where its reports go. The report-only mode, `frame-ancestors`, the session lock's three setters, `allowPublicFilesDisk()`, `maxPendingUploadBytes()` and `withoutHistoryEncryption()` are the application's alone.
 - **The Content Security Policy** takes the host's sources with `contentSecurityPolicy(Directive::ImgSrc, [..])`, and refuses at boot one that ends its directive or runs what has no nonce. Its reports go to `POST /{panel}/csp-reports`, outside the session, or to a service.
 - **A form that PHP cut.** `max_input_vars` drops the fields past its limit without an error, so `RefuseCutForm` answers 413 before anything reads the rest. A multipart form that is exactly full is refused too, since PHP keeps no body to count.
 - **Waiting uploads** have `maxPendingUploadBytes()`, counted on the disk under a cache lock. `allowPublicFilesDisk()` lifts the private disk that uploads and transfers ask for.
-- **The log** has the panel's logins, refusals, password changes, exports and imports, from Laravel's events and Halogen's own (`SecurityLog`). It never has a password.
+- **A listener that fails** is reported, and the write stays with its own answer (`Support\Dispatch`). Laravel's own events keep Laravel's behavior.
+- **The log** has the panel's logins, refusals, password changes, second factors, exports and imports with their end, from Laravel's events and Halogen's own (`SecurityLog`). It never has a password.
 - **The audit of the routes.** Each route that names a resource asks its policy, and finds its record through the resource's own query, tenant and parent. The routes that ask nobody are the bundle, the catalog, the policy's reports and the guests' pages. A stored file's URL is signed.
 
 | Routes | Who | Bounds | Throttle |
@@ -708,6 +711,13 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | Actions, bulk actions, undo, restore | The action's ability on each record | The same, and one token for one user and one run | The action's `rateLimit()` |
 | Uploads | Who may write the field | A token for one user, session and field | 60 a minute, and `maxPendingUploadBytes()` |
 | Exports, imports | The transfer's ability, `viewAny` and `create` or `update` | The same, and the file's own user | `TransferThrottle` |
+| Second factors at the login | Who passed the password | Their own factors | 5 answers and 2 mailed codes a minute by user |
+| Second factors on the profile | The user, who confirms their password first | Their own factors, the set-up's secret in the cache | The same 5 answers |
+| Passkey login | Guests | A challenge that one answer takes | `loginRateLimit()`, and 60 challenges a minute |
+| Global search | The user | `viewAny`, tenant, `query()` and the fields that they may see | 60 a minute by user |
+| Discussions | `view`, then `discuss` or `moderateDiscussion` | The record's own, and mentions of who may view it | 30 posts and edits a minute by user |
+| Collaborative text | `update` and the field's ability | The record's own field | |
+| Activity log, its restore | `view` and `viewActivity` on the record, or the page's own ability. `update` for the restore | The record's own entries, the fields that the user may write | |
 | Broadcast channels, the bell, queued runs | The user | Their own channel, messages and runs, or a tenant that they are in | |
 | `csp-reports` | Anyone | 64 KB, 20 lines | 60 a minute by network |
 
