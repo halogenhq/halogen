@@ -5,10 +5,8 @@ import { FiltersForm, type FiltersProps } from '@/components/filters/table-filte
 import { Button } from '@/components/patterns/button';
 import { DialogTitle } from '@/components/ui/dialog';
 import { FilterButton } from '@/components/patterns/filter-button';
-import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
+import { DIALOG_BODY, ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { SheetContent } from '@/components/patterns/sheet';
-import { Sheet, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/cn';
 import { modalWidth } from '@/lib/modal-width';
 import { useTranslator } from '@/lib/i18n';
@@ -28,11 +26,7 @@ const DROPDOWN_WIDTHS: Record<Width, string> = {
 };
 
 export function FiltersPopup({ sheet, ...props }: FiltersProps & { sheet: boolean }) {
-    return sheet || props.layout === 'modal' ? (
-        <FiltersDialog {...props} sheet={sheet} />
-    ) : (
-        <FiltersDropdown {...props} />
-    );
+    return sheet || props.layout === 'modal' ? <FiltersDialog {...props} /> : <FiltersDropdown {...props} />;
 }
 
 function FiltersDropdown(props: FiltersProps) {
@@ -71,39 +65,29 @@ function FiltersDropdown(props: FiltersProps) {
 }
 
 // On a phone the filters open in a bottom sheet whatever the layout.
-function FiltersDialog({ sheet, ...props }: FiltersProps & { sheet: boolean }) {
+function FiltersDialog(props: FiltersProps) {
     const t = useTranslator();
     const [open, setOpen] = useState(false);
-    const Title = sheet ? SheetTitle : DialogTitle;
-    const form = (
-        <>
-            <FiltersHeading
-                title={<Title className="font-medium">{t('table.filters.label')}</Title>}
-                values={props.values}
-                onReset={props.onReset}
-                className="pe-8"
-            />
-            <FiltersForm {...props} deferred={defersFilters(props.table, 'modal')} onApplied={() => setOpen(false)} />
-        </>
-    );
-    const trigger = (
-        <FilterButton count={Object.keys(props.values).length} aria-haspopup="dialog" onClick={() => setOpen(true)} />
-    );
-
-    if (sheet)
-        return (
-            <Sheet open={open} onOpenChange={setOpen}>
-                {trigger}
-                <SheetContent side="bottom" className="gap-3 overflow-y-auto p-4">
-                    {form}
-                </SheetContent>
-            </Sheet>
-        );
     return (
         <ResponsiveDialog open={open} onOpenChange={setOpen}>
-            {trigger}
+            <FilterButton
+                count={Object.keys(props.values).length}
+                aria-haspopup="dialog"
+                onClick={() => setOpen(true)}
+            />
             <ResponsiveDialogContent className={modalWidth(props.table.filtersFormWidth, 'lg')}>
-                {form}
+                <FiltersHeading
+                    title={<DialogTitle className="font-medium">{t('table.filters.label')}</DialogTitle>}
+                    values={props.values}
+                    onReset={props.onReset}
+                    className="pe-8"
+                />
+                <FiltersForm
+                    {...props}
+                    deferred={defersFilters(props.table, 'modal')}
+                    onApplied={() => setOpen(false)}
+                    body={DIALOG_BODY}
+                />
             </ResponsiveDialogContent>
         </ResponsiveDialog>
     );
