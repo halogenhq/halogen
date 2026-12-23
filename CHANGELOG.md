@@ -4,6 +4,10 @@ All notable changes to `halogen-permissions` are documented in this file. The fo
 
 ## [Unreleased]
 
+### Added
+
+- `halogen/permissions` brings roles and permissions to Halogen for Laravel PHP, over spatie/laravel-permission: the roles page with the panel's abilities, **Roles** on the users, and Spatie's teams as the panel's tenants through `TenantTeamResolver`.
+
 ## [0.2.0] - 2026-12-23
 
 ### Changed
