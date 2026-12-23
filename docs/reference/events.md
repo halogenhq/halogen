@@ -313,12 +313,12 @@ The login page gives everyone the same answer, so that a stranger can't find out
 
 | In the log | What happened |
 |---|---|
-| `Panel login failed` alone | The password is wrong, or nobody has that login or passkey. |
+| `Panel login failed` alone | The password is wrong, or nobody has that login, social account or passkey. |
 | `Panel authorization denied`, then `Panel login failed` | The user is who they say, but your [access rule](../users/index.md#panel-access) refuses them. |
 
 If a colleague says that their password doesn't work, look for their address in the log. If your access rule refused them, their password is fine, so give them the role your rule asks for.
 
-Someone who logs in with a passkey types no address, so the `login` of that line is `null`.
+Someone who logs in with a passkey or another service types no address, so the `login` of that line is `null`.
 ::::
 
 ### Reading a second factor
@@ -435,9 +435,11 @@ The panel logs a user in through your application's guard, so your listeners hea
 |---|---|
 | Logs in | `Attempting`, then `Validated`, `Login` and `Authenticated`, or `Failed` |
 | Is stopped after too many attempts | `Lockout` alone |
+| Logs in with another service | The same events, without credentials |
 | Comes back with "Remember me" | `Login`, with `remember` set |
 | Signs up | `Registered`, then `Login` |
 | Confirms their email address | `Verified` |
+| Acts as a colleague, or goes back | Nothing |
 | Resets a password | `PasswordResetLinkSent` when the link is sent, then `PasswordReset` |
 ::::
 
