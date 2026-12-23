@@ -494,6 +494,118 @@ impl halogen::StoreHooks for ReadOnlyImageResource {
     }
 }
 
+/// The images that a delete put on the shelf.
+static SHELVED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// Shelves an image, whose record stays.
+async fn shelve(image: Image, _user: &User) -> laravel::Result<()> {
+    SHELVED.lock().unwrap().push(image.name);
+    Ok(())
+}
+
+/// The images whose Edit page shelves one, where its row deletes it.
+#[halogen::resource(store = Library, policy = ImagePolicy, user = User, slug = "shelf", without_create_page)]
+impl halogen::StoreHooks for ShelfResource {
+    fn form(form: Form<Image>) -> Form<Image> {
+        form.components((TextInput::new(Image::name),))
+    }
+
+    fn table(table: Table<Image>) -> Table<Image> {
+        table.columns((TextColumn::new(Image::name),))
+    }
+
+    fn edit_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add_with::<DeleteAction>(DeleteAction::delete_with(shelve))
+    }
+}
+
+/// The images whose row shelves one, beside the default Delete of the Edit page.
+#[halogen::resource(store = Library, policy = ImagePolicy, user = User, slug = "half-shelf", without_create_page)]
+impl halogen::StoreHooks for HalfShelfResource {
+    fn form(form: Form<Image>) -> Form<Image> {
+        form.components((TextInput::new(Image::name),))
+    }
+
+    fn table(table: Table<Image>) -> Table<Image> {
+        table.columns((TextColumn::new(Image::name),))
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add_with::<DeleteAction>(DeleteAction::delete_with(shelve))
+    }
+}
+
+/// The images that the row and the Edit page shelve alike.
+#[halogen::resource(store = Library, policy = ImagePolicy, user = User, slug = "whole-shelf", without_create_page)]
+impl halogen::StoreHooks for WholeShelfResource {
+    fn form(form: Form<Image>) -> Form<Image> {
+        form.components((TextInput::new(Image::name),))
+    }
+
+    fn table(table: Table<Image>) -> Table<Image> {
+        table.columns((TextColumn::new(Image::name),))
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add_with::<DeleteAction>(DeleteAction::delete_with(shelve))
+    }
+
+    fn edit_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add_with::<DeleteAction>(DeleteAction::delete_with(shelve))
+    }
+}
+
+/// Counts what its closures shelve, each in a list of its own.
+fn shelving(on: &'static str) -> impl for<'a> halogen::DeleteWrite<'a, Image, User> + Send + Sync + 'static {
+    move |image: Image, _user: &User| async move {
+        SHELVED.lock().unwrap().push(format!("{on}: {}", image.name));
+        Ok(())
+    }
+}
+
+/// The images whose two Deletes are one closure over two shelves.
+#[halogen::resource(store = Library, policy = ImagePolicy, user = User, slug = "two-shelves", without_create_page)]
+impl halogen::StoreHooks for TwoShelvesResource {
+    fn form(form: Form<Image>) -> Form<Image> {
+        form.components((TextInput::new(Image::name),))
+    }
+
+    fn table(table: Table<Image>) -> Table<Image> {
+        table.columns((TextColumn::new(Image::name),))
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add_with::<DeleteAction>(DeleteAction::delete_with(shelving("left")))
+    }
+
+    fn edit_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add_with::<DeleteAction>(DeleteAction::delete_with(shelving("right")))
+    }
+}
+
+/// The images that the row shelves, with no Edit page for another Delete.
+#[halogen::resource(
+    store = Library,
+    policy = ImagePolicy,
+    user = User,
+    slug = "rows-alone",
+    without_create_page,
+    without_edit_page
+)]
+impl halogen::StoreHooks for RowsAloneResource {
+    fn form(form: Form<Image>) -> Form<Image> {
+        form.components((TextInput::new(Image::name),))
+    }
+
+    fn table(table: Table<Image>) -> Table<Image> {
+        table.columns((TextColumn::new(Image::name),))
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add_with::<DeleteAction>(DeleteAction::delete_with(shelve))
+    }
+}
+
 struct CaptionsInput;
 
 impl halogen::custom::CustomField for CaptionsInput {
@@ -838,6 +950,25 @@ fn a_resource_without_a_form_boots_without_the_pages_that_fill_one() {
         "{report}"
     );
     assert!(!report.contains("a Create page, whose form"), "{report}");
+}
+
+#[test]
+fn deletes_that_share_a_url_write_alike() {
+    let shelf = || Panel::new(any_user::<User>).renderer::<Fixture>();
+    for (slug, panel) in [
+        ("shelf", shelf().resource::<ShelfResource>()),
+        ("half-shelf", shelf().resource::<HalfShelfResource>()),
+        ("two-shelves", shelf().resource::<TwoShelvesResource>()),
+    ] {
+        let report = boot_report(&panel);
+        assert!(
+            report.contains(&format!(
+                "the resource `{slug}`'s `DeleteAction`s share one URL, and their `delete_with` differs"
+            )),
+            "{report}"
+        );
+    }
+    assert_panel_boots(&shelf().resource::<WholeShelfResource>().resource::<RowsAloneResource>());
 }
 
 #[test]

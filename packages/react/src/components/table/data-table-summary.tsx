@@ -38,7 +38,7 @@ export function DataTableSummaryRow({ cells, schemaColumns, heading, values }: R
                 <TableCell key={id} {...props} />
             ))}
             {first > start && (
-                <TableHead scope="row" colSpan={first - start} className="text-muted-foreground">
+                <TableHead scope="row" colSpan={first - start} className="px-(--cell-padding) text-muted-foreground">
                     {heading}
                 </TableHead>
             )}
@@ -51,8 +51,8 @@ export function DataTableSummaryRow({ cells, schemaColumns, heading, values }: R
                       }))
                     : [];
                 const content = texts.map((text) => (
-                    <div key={text.key} className="flex flex-col">
-                        <span className="text-xs font-normal text-muted-foreground">{text.label}</span>
+                    <div key={text.key} className="whitespace-nowrap">
+                        <span className="me-1.5 font-normal text-muted-foreground">{text.label}</span>
                         <span className="tabular-nums">
                             {values ? (
                                 text.shown
