@@ -240,7 +240,7 @@ final readonly class RelatedRecords
             $query = Conditions::narrowed($query, $settings->query);
         }
         $names = array_map(fn ($column): string => $column->name(), $settings->searched) ?: [$offered->title];
-        foreach (ListRecords::terms($search ?? '') as $term) {
+        foreach (ListSearch::terms($search ?? '') as $term) {
             $query->where(function (Builder $query) use ($names, $term): void {
                 foreach ($names as $name) {
                     Dialect::whereContains($query, $name, $term, 'or');
@@ -261,7 +261,7 @@ final readonly class RelatedRecords
      */
     private function sorted(OfferedRecords $offered, Builder $query): Builder
     {
-        Dialect::orderBy($query, $query->getQuery()->getGrammar()->wrap($query->qualifyColumn($offered->title)), SortDirection::Ascending);
+        Dialect::orderBy($query, $offered->title, SortDirection::Ascending);
 
         return $query->orderBy($query->getModel()->getQualifiedKeyName());
     }

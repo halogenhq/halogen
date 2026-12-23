@@ -132,9 +132,6 @@ func (pg *resourcePages) widgets(r *web.Request, page widgets.Page, query *schem
 	props := inertia.Props{}
 	header, footer := pg.resource.placedWidgets()
 	run := bind.WidgetRun{Page: string(page), TableQuery: query, Scope: pg.scopeWidgetQuery}
-	if pg.resource.nested != nil {
-		run.Parent = pg.resource.nested.key
-	}
 	if page != widgets.PageIndex {
 		run.RecordKey = r.PathValue("record")
 	}
@@ -162,6 +159,7 @@ func (pg *resourcePages) scopeWidgetQuery(ctx context.Context, query rows.Rows) 
 // A widget whose data fails is left out of the page, which says so, rather than failing it.
 func (p *panel) widgetProps(r *web.Request, widgets []bind.Widget, run bind.WidgetRun, props inertia.Props) ([]schema.Widget, error) {
 	schemas := []schema.Widget{}
+	run.Path = r.URL.Path
 	if run.Scope == nil {
 		run.Scope = p.scopeWidgetQuery
 	}
@@ -266,8 +264,8 @@ func widgetSchema(ctx context.Context, widget bind.Widget, run bind.WidgetRun) s
 	return shown
 }
 
-// The cache keeps data per user, filters, page, record, parent record, the widget's query, the list's query, tenant and
-// locale, whose words the data holds.
+// The cache keeps data per user, filters, page, the widget's query, the list's query, tenant, locale and time zone. The
+// page's path tells its record and its parent record too.
 func (p *panel) widgetData(ctx context.Context, widget bind.Widget, run bind.WidgetRun) (jsontext.Value, error) {
 	resolve := func(ctx context.Context) (jsontext.Value, error) {
 		data, err := widget.Content(p.languages.carry(ctx), run)
@@ -291,7 +289,7 @@ func (p *panel) widgetData(ctx context.Context, widget bind.Widget, run bind.Wid
 	if current, ok := tenantOf(ctx); ok {
 		tenant = fmt.Sprint(current.Key)
 	}
-	key := names.CacheKey("halogen:widget", widget.Type.PkgPath()+"."+widget.Type.Name(), string(filters), auth.ID(ctx), run.Page, run.RecordKey, run.Parent, run.Query.Encode(), string(list), tenant, p.id, i18n.Locale(ctx))
+	key := names.CacheKey("halogen:widget", widget.Type.PkgPath()+"."+widget.Type.Name(), string(filters), auth.ID(ctx), run.Path, run.Query.Encode(), string(list), tenant, p.id, i18n.Locale(ctx), i18n.Timezone(ctx).String())
 
 	return cache.Flexible(ctx, key, widget.Fresh, widget.Stale, resolve)
 }

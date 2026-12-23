@@ -21,8 +21,10 @@ use Halogen\Console\RelationManagerMakeCommand;
 use Halogen\Console\ResourceMakeCommand;
 use Halogen\Console\UserMakeCommand;
 use Halogen\Console\WidgetMakeCommand;
+use Halogen\Http\Controllers\CspReportController;
 use Halogen\Http\LiveRequests;
 use Halogen\Http\RootView;
+use Halogen\Security\SecurityLog;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Listeners\SendEmailVerificationNotification as Listener;
 use Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull;
@@ -47,9 +49,11 @@ final class HalogenServiceProvider extends ServiceProvider
         $this->loadViewsFrom(dirname(__DIR__).'/resources/views', 'halogen');
         View::composer('halogen::app', RootView::class);
         RateLimiter::for(LiveRequests::LIMITER, LiveRequests::limit(...));
+        RateLimiter::for(CspReportController::LIMITER, CspReportController::limit(...));
         Event::listen(Login::class, RecentLogin::class);
         Event::listen(WriteAnnouncer::EVENTS, [WriteAnnouncer::class, 'handle']);
         Event::listen(LogSecurityEvents::EVENTS, [LogSecurityEvents::class, 'handle']);
+        Event::listen(SecurityLog::EVENTS, [SecurityLog::class, 'handle']);
         // A field trims its own text, unless it says otherwise.
         // A stored block's empty text isn't null, which its class may refuse.
         ConvertEmptyStringsToNull::skipWhen(fn (Request $request): bool => $request->isMethod('POST') && $this->isNamed($request, 'halogen.*.block-preview'));
@@ -57,8 +61,8 @@ final class HalogenServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([ActionMakeCommand::class, ClusterMakeCommand::class, ComponentMakeCommand::class, DashboardMakeCommand::class, ExporterMakeCommand::class, ImporterMakeCommand::class, InstallCommand::class, PageMakeCommand::class, PruneCommand::class, RelationManagerMakeCommand::class, ResourceMakeCommand::class, UserMakeCommand::class, WidgetMakeCommand::class]);
             $this->publishes([dirname(__DIR__).'/stubs' => $this->app->basePath('stubs/halogen')], 'halogen-stubs');
-            foreach (['halogen-migrations' => 'create_halogen_import_rows_table', 'halogen-activity-log-migrations' => 'create_halogen_activity_log_table', 'halogen-discussions-migrations' => 'create_halogen_discussion_messages_table', 'halogen-collaboration-migrations' => 'create_halogen_collaboration_drafts_table'] as $tag => $migration) {
-                $file = "migrations/2026_12_23_000000_{$migration}.php";
+            foreach (['halogen-migrations' => '2026_12_23_000000_create_halogen_import_rows_table', 'halogen-activity-log-migrations' => '2026_12_23_000000_create_halogen_activity_log_table', 'halogen-discussions-migrations' => '2026_12_23_000000_create_halogen_discussion_messages_table', 'halogen-collaboration-migrations' => '2026_12_23_000000_create_halogen_collaboration_drafts_table', 'halogen-saved-views-migrations' => '2026_01_01_000000_create_saved_views_table'] as $tag => $migration) {
+                $file = "migrations/{$migration}.php";
                 $this->publishesMigrations([dirname(__DIR__)."/database/{$file}" => $this->app->databasePath($file)], $tag);
             }
         }

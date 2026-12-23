@@ -78,7 +78,7 @@ pub struct StatValue {
 impl<V: Into<Value>> From<V> for StatValue {
     fn from(value: V) -> Self {
         Self {
-            value: value.into(),
+            value: to_wire(value.into()),
             format: None,
         }
     }
@@ -520,6 +520,21 @@ mod tests {
             })
         );
         assert_eq!(progress(Stat::new("Seats", 52).target(None::<i64>)), json!({}));
+    }
+
+    #[test]
+    fn a_figure_past_what_a_number_holds_in_the_browser_is_text() {
+        let value = |stat: Stat| stat.0.value;
+        assert_eq!(
+            value(Stat::new("Views", 9_007_199_254_740_991_i64)),
+            9_007_199_254_740_991_i64
+        );
+        assert_eq!(value(Stat::new("Views", 9_007_199_254_740_993_i64)), "9007199254740993");
+        assert_eq!(
+            value(Stat::new("Views", -9_007_199_254_740_993_i64)),
+            "-9007199254740993"
+        );
+        assert_eq!(value(Stat::new("Views", u64::MAX)), "18446744073709551615");
     }
 
     #[test]

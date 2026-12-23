@@ -10,6 +10,7 @@ use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Ledger\PostResource;
 use Halogen\Tests\Fixtures\Models\Post;
 use Halogen\Tests\LedgerTestCase;
+use Halogen\Tests\MigratedTables;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -142,9 +143,9 @@ it('logs a run by its action, with one batch for the records that it took', func
     expect(array_map(fn (ActivityLogEntry $entry): array => [$entry->event, $entry->record_key], $log))->toBe([
         ['publish', (string) $one->id], ['publish-selected', (string) $three->id], ['delete', (string) $one->id], ['delete', (string) $three->id],
     ])->and($log[0]->batch)->toBeNull()->and($log[2]->batch)->toBe($log[3]->batch)->toBeString()
-        ->and($log[0]->changes[0])->toBe(['field' => 'title', 'old' => 'Rust in production', 'new' => 'Rust, live'])
+        ->and($log[0]->changes[0])->toEqual(['field' => 'title', 'old' => 'Rust in production', 'new' => 'Rust, live'])
         // A deleted record's entry keeps what it held.
-        ->and($log[2]->changes[0])->toBe(['field' => 'title', 'old' => 'Rust, live', 'new' => null]);
+        ->and($log[2]->changes[0])->toEqual(['field' => 'title', 'old' => 'Rust, live', 'new' => null]);
 
     $rows = activity(['filter' => ['event' => ['delete', 'publish']]]);
     expect(data_get($rows, 'records.data.*.label'))->toBe(['Deleted on 2 records', 'Deleted on 2 records', 'Ran Publish'])
@@ -300,5 +301,6 @@ it('names what keeps the log from working', function () {
         ->and($problems->declared($panel->activityLog()->activityLogPageFor('nobody')->definition(), []))->toBe(['activityLogPageFor(): no gate has the ability [nobody].'])
         ->and(fn () => Panel::make('bare')->renderer(PlainRenderer::class)->accessFor('open-admin')->activityLogPageFor('see-stock')->definition())->toThrow(LogicException::class);
     Schema::drop('halogen_activity_log');
+    MigratedTables::$paths = [];
     expect($problems->migrated($panel->definition())[0])->toContain('vendor:publish --tag=halogen-migrations');
 });

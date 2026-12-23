@@ -25,9 +25,9 @@ use Halogen\Resource;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
 use Halogen\Schema\NavigationBadge;
-use Halogen\Table\IconColumn;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Halogen\Table\ToggleColumn;
 
 /**
  * The slots of a meetup's programme, which its Agenda page lists under it. The meetup's form writes the same slots in order.
@@ -88,7 +88,7 @@ final class AgendaItemResource extends Resource implements HasNavigationBadge
             TextColumn::make($item->title)->searchable(),
             TextColumn::make($item->starts_at)->time(),
             TextColumn::make($item->minutes)->numeric(0),
-            IconColumn::boolean($item->confirmed),
+            ToggleColumn::make($item->confirmed),
         ])
             ->defaultSort($item->position)
             ->recordActions([ViewAction::make(), EditAction::make(), DeleteAction::make()])

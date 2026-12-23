@@ -9,6 +9,9 @@ use Halogen\Action\EditAction;
 use Halogen\Action\ReplicateAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
+use Halogen\Entries\FileEntry;
+use Halogen\Entries\ImageEntry;
+use Halogen\Entries\Infolist;
 use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Form\Hidden;
@@ -19,6 +22,7 @@ use Halogen\Form\Tabs;
 use Halogen\Form\TextInput;
 use Halogen\Resource;
 use Halogen\Table\ImageColumn;
+use Halogen\Table\Lens;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Illuminate\Database\Eloquent\Model;
@@ -67,7 +71,15 @@ class PaperResource extends Resource
             TextColumn::make($paper->title),
             ImageColumn::make($paper->cover)->alt('Cover')->disk('local'),
             ImageColumn::make($paper->scans)->decorative()->disk('local')->openable()->stacked(),
-        ])->recordActions([Attach::class, EditAction::make(), DeleteAction::make(), ReplicateAction::make()]);
+        ])->recordActions([Attach::class, EditAction::make(), DeleteAction::make(), ReplicateAction::make()])->expand(Infolist::make([
+            ImageEntry::make($paper->cover)->alt('Cover')->disk('local'),
+            FileEntry::make($paper->scans)->disk('local'),
+        ]));
+    }
+
+    public function lenses(Columns $paper): array
+    {
+        return [Lens::make('shelf')->table(fn (): Table => Table::make([ImageColumn::make($paper->cover)->alt('Cover')->disk('local')]))];
     }
 
     public function indexHeaderActions(): array

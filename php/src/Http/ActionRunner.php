@@ -28,6 +28,7 @@ use Halogen\Relations\RelationLinks;
 use Halogen\Resource;
 use Halogen\Runs\QueuedChunk;
 use Halogen\Schema\Outcome;
+use Halogen\Support\Dispatch;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Collection;
@@ -114,7 +115,7 @@ final readonly class ActionRunner
         }
         $result = $input instanceof ModalInput ? $input->handle(null, $handler->handle(...)) : $handler->handle($input);
         $this->log->ran($resource, $action->name);
-        event(PageResource::ran($this->panel->id, $resource, $action->name));
+        Dispatch::event(PageResource::ran($this->panel->id, $resource, $action->name));
 
         return $result;
     }
@@ -257,7 +258,7 @@ final readonly class ActionRunner
                     $this->writer->keep($run->resource, $record);
                     $this->log->write($run->resource, $run->action->name, $before[$key], $record, $run->batch);
                     $run->undo?->add($run->resource, $record, $stored[$key]);
-                    event($this->ran($run, $record, self::changes($record, $stored[$key])));
+                    Dispatch::event($this->ran($run, $record, self::changes($record, $stored[$key])));
                 }
 
                 return $result;
@@ -324,7 +325,7 @@ final readonly class ActionRunner
         $this->writer->keep($resource, $record);
         $this->log->write($resource, $action, $before, $record, $batch);
         $undo?->add($resource, $record, $stored);
-        event($event(self::changes($record, $stored)));
+        Dispatch::event($event(self::changes($record, $stored)));
 
         return $result;
     }

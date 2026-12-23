@@ -11,7 +11,7 @@ it('writes the manager of a one-to-many relation, without the column that the re
     ScratchTestCase::command('make:halogen-relation-manager', ['model' => 'User', 'relation' => 'articles'])
         ->expectsOutputToContain('Add [App\Admin\RelationManagers\UserArticles::class]')->assertSuccessful();
 
-    expect(File::get(app_path('Admin/RelationManagers/UserArticles.php')))
+    expect(ScratchTestCase::source('Admin/RelationManagers/UserArticles.php'))
         ->not()->toContain('$article->author', '{{', 'headerActions')
         ->toContain('/** @extends RelationManager<User, Article> */', 'class UserArticles extends RelationManager', "        return \$user->articles;\n", 'TextInput::make($article->title)->required()');
 });

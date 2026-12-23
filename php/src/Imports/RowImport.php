@@ -23,7 +23,6 @@ use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
-use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
@@ -104,7 +103,7 @@ final readonly class RowImport
             if ($record === null) {
                 $this->create($resource, $importer, $values, $options);
             } else {
-                $this->writer->update($resource, $record, Request::create('/', 'PATCH', $values), array_keys($values));
+                $this->writer->update($resource, $record, $values, imported: array_keys($values));
             }
             $this->receipts->keep($run, $line);
         });

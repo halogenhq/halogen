@@ -36,7 +36,7 @@ final class SeriesTags extends RelationManager
 
     public function createRecord(Model $record): Model
     {
-        return Tag::query()->where('name', Str::lower($record->name))->first() ?? parent::createRecord($record);
+        return Tag::query()->where('name', Str::slug($record->name))->first() ?? parent::createRecord($record);
     }
 
     public function table(Columns $columns): Table

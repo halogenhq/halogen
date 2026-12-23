@@ -1230,7 +1230,8 @@
                 "nesbot/carbon": "^3.8.4",
                 "php": "^8.4",
                 "pragmarx/google2fa": "^9.1",
-                "symfony/html-sanitizer": "^8.2.2"
+                "symfony/html-sanitizer": "^8.2.2",
+                "symfony/polyfill-intl-normalizer": "^1.36"
             },
             "conflict": {
                 "laravel/socialite": "<5.33",

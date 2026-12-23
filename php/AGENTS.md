@@ -7,7 +7,7 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 | Path | Contents |
 |---|---|
 | `src` | `Panel`, the `PanelProvider` that a host extends to register one, `Renderer`, `Resource` with its hooks, `Notification`, and `Declarations`, the boot check that lists every problem in one `InvalidDeclarations` |
-| `src/Eloquent` | How a declaration names a model's columns and relations: `Columns`, `Column`, `Relation`, `RelatedColumn` and `Aggregate`, a relation's count, existence, sum or average. `Dialect` writes the SQL of a search and a sort for each engine |
+| `src/Eloquent` | How a declaration names a model's columns and relations: `Columns`, `Column`, `Relation`, `RelatedColumn` and `Aggregate`, a relation's count, existence, sum or average. `Dialect` writes the SQL of a search and a sort for each engine, `SearchFolding` folds SQLite's text, and `TableColumns` reads what a table's columns take |
 | `src/Form`, `src/Table` | The builders of fields, layouts, columns, filters and tabs, a panel's `FormDefaults`, a field's rules (`HasRules`) and state (`HasState`), the lists of items (`ListField`), whose fields `FormTree` finds by place and by path, a form's conditions, `field()`, which a condition reads a value with, and a decimal column's average |
 | `src/Entries` | An infolist and its entries. `ShownInfolist` is what one reader sees of it |
 | `src/RichContent` | A rich editor's content: what the sanitizer keeps (`ContentRules`, `ContentHtml`), Markdown, custom blocks, and `RichContentRenderer`, which a host shows it with |
@@ -26,6 +26,7 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 | `src/Collaboration` | The drafts of collaborative rich text: who may join one (`DocumentAccess`), what it keeps, and `Yjs`, which merges its updates |
 | `src/Icons` | An icon picker's search and drawings, and an icon set's rules |
 | `src/Http`, `resources/views` | The panel's routes, its own middleware group, the login, a resource's pages, lists, options, live fields, writes and actions, the pages' shared props, the bundle and the root view |
+| `src/Security` | The Content Security Policy and its reports, the session's lock and what goes to the log |
 | `src/Tenancy` | The tenant of the URL: what the host's models implement, who may open one, `CurrentTenant`, and `TenantOwnership`, which keeps a resource's reads and writes to it |
 | `src/Events` | What a listener may log: a record's write, an action's run, a refusal, an export's download and an import's end. The login's events are Laravel's |
 | `src/Testing`, `resources/contract` | The test kit: `InteractsWithPanels::panel()`, whose resources and relation managers a test visits and writes to, `HalogenPage`, which reads and asserts a page, `PanelResponse`, which asserts a write, and `HttpCases`, with the copy of `contract/v1` that it checks each page against |
@@ -62,7 +63,7 @@ A pull request runs them on PHP 8.4 with the versions of `composer.lock`. The fu
 - **Keep the panel's routes on Halogen's middleware group.** Never add the host's `web` group.
 - **Hold no request's state** in a singleton or a static property, since Octane keeps both for the next request.
 - **Start each read and each write of a record from `Resource::scopedQuery()`,** then ask the policy through `ResourceAccess`. A write asks again on the locked row, in its transaction.
-- **Read a list through `ListTables` and `ListQuery`,** which leave out what the user doesn't see. A search, a sort, a filter or a tab over it would tell its values. Run a host's query closure in a nested `where()`, and keep related records to the tenant with `TenantOwnership::scopeRelated()`.
+- **Read a list through `ListTables` and `ListQuery`,** which leave out what the user doesn't see. A search, a sort, a filter or a tab over it would tell its values. Read a searched text through `ListSearch`. Run a host's query closure in a nested `where()`, and keep related records to the tenant with `TenantOwnership::scopeRelated()`.
 - **Keep each read to the tenant.** `scopedQuery()` does, and reaches nothing where no tenant is known. Read a related model through its resource's too, as `RelatedRecords` does, and never through its own `newQuery()`. A write calls `TenantOwnership::check()` last in its transaction.
 - **Run an action through `ActionRunner`,** which asks for its visibility and its ability again on the locked row. Look one up through `ResourceActions`, which finds only what a page places. Mark a parameter that holds what a user typed as `#[SensitiveParameter]`, and keep it out of events.
 - **Reach a nested record through its parent.** `NestedResources::under()` finds the parent in its own scope and asks for `view`, and `Resource::under()` keeps the scope to it. `RecordWriter::hold()` asks again on the locked parent. A route of a nested resource goes through `BindParent`.
@@ -73,6 +74,8 @@ A pull request runs them on PHP 8.4 with the versions of `composer.lock`. The fu
 - **Read and write the records of a repeater, of a layout over one related record and of a join row through `RelatedItems`.** It scopes them to their own resource, asks its policy before each write and checks the tenant after it.
 - **Build a page's URL with `PanelResources::url()`,** which adds the tenant and opens a simple resource's modal.
 - **Send only what the page declares.** `RecordValues` writes a record's values, and never what the model hides.
+- **Write a cell, a card's move or an order through `RecordWriter`,** with what `CellWrite` says of the column. The answers come from the locked row and the form's field, never from what the list showed.
+- **Feed a table that no model stores through `TableSource`.** `SourceResource` gives it the checks of a resource, with the page's abilities.
 - **Read an infolist's values through `RecordEntries`,** on every surface that shows one. It leaves out what the reader may not see, with its label and its icon.
 - **Refuse a locked record's save through `authorizeSave()`,** which every write, upload and live field of a record asks. A relation manager's record is locked as its own resource locks it.
 - **Treat a page as `PageResource` does.** A `FormPage` goes through the resource's forms, options, live fields and actions, with no record. A record's own page saves through `RecordWriter::submit()`, on the locked record.

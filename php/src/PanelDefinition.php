@@ -16,6 +16,8 @@ use Halogen\Navigation\Navigation;
 use Halogen\Navigation\Sidebar;
 use Halogen\Notifications\NotificationSettings;
 use Halogen\Plugins\PanelPlugins;
+use Halogen\Security\ContentSecurityPolicy;
+use Halogen\Security\SessionLock;
 use Halogen\Tenancy\Tenant;
 use Halogen\Widgets\NoFilters;
 use Halogen\Widgets\Placement;
@@ -75,6 +77,7 @@ final readonly class PanelDefinition
         public GlobalSearchSettings $globalSearch,
         public ?ActivityLogSettings $activityLog,
         public array $widgets,
+        public bool $savesViews,
         public PanelPlugins $plugins,
         public Look $look,
         public bool $isBroadcasting,
@@ -83,6 +86,11 @@ final readonly class PanelDefinition
         public ?int $collaborationDrafts,
         public ?DiscussionSettings $discussions,
         public array $discussionMail,
+        public ContentSecurityPolicy $contentSecurityPolicy,
+        public ?SessionLock $sessionLock,
+        public bool $encryptsHistory,
+        public bool $allowsPublicFilesDisk,
+        public ?int $maxPendingUploadBytes,
     ) {}
 
     public function info(): PanelInfo

@@ -54,6 +54,23 @@ func TestAttachPutsTheStoredFileInPlaceOfItsUpload(t *testing.T) {
 	}
 }
 
+func TestDetachLeavesOutTheAttachedImagesAlone(t *testing.T) {
+	html := `<p>a<img src="https://files.test/posts/a.png" data-id="posts/a.png"></p><img src="https://cdn.test/x.png">`
+	if got := Detach(FormatHTML, html, ""); got != `<p>a</p><img src="https://cdn.test/x.png">` {
+		t.Errorf("HTML: %s", got)
+	}
+	var document map[string]any
+	_ = json.Unmarshal([]byte(`{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"a"},{"type":"image","attrs":{"id":"posts/a.png"}}]},{"type":"image","attrs":{"src":"https://cdn.test/x.png"}}]}`), &document)
+	left, _ := json.Marshal(Detach(FormatDocument, document, ""), json.Deterministic(true))
+	if string(left) != `{"content":[{"content":[{"text":"a","type":"text"}],"type":"paragraph"},{"attrs":{"src":"https://cdn.test/x.png"},"type":"image"}],"type":"doc"}` {
+		t.Errorf("document: %s", left)
+	}
+	markdown := `a ![A](https://files.test/notes/a.png "A") b ![c](https://cdn.test/c.png)`
+	if got := Detach(FormatMarkdown, markdown, "https://files.test/"); got != "a  b ![c](https://cdn.test/c.png)" {
+		t.Errorf("Markdown: %s", got)
+	}
+}
+
 func TestShowAttachmentsGivesEachAttachedImageTheURLOfItsFile(t *testing.T) {
 	asked := []string{}
 	signed := func(path string) (string, error) {

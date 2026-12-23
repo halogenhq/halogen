@@ -35,11 +35,17 @@ use Halogen\Resource;
 use Halogen\Schema\Color;
 use Halogen\Schema\ContainerSize;
 use Halogen\Schema\Icon;
+use Halogen\Table\Average;
+use Halogen\Table\Count;
 use Halogen\Table\DateFilter;
+use Halogen\Table\NumberConstraint;
+use Halogen\Table\QueryBuilder;
 use Halogen\Table\SelectFilter;
+use Halogen\Table\Sum;
 use Halogen\Table\Tab;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Halogen\Table\TextConstraint;
 use Illuminate\Support\Facades\Auth;
 use SortDirection;
 
@@ -88,7 +94,7 @@ class OrderResource extends Resource
     public function table(Columns $order): Table
     {
         return Table::make([
-            TextColumn::make($order->number)->label('Order')->prefix('#')->sortable()->searchable(),
+            TextColumn::make($order->number)->label('Order')->prefix('#')->sortable()->searchable()->summarize(Count::make()),
             TextColumn::relationship($order->customer->name)
                 ->label('Customer')
                 ->description($order->shipping_country)
@@ -100,7 +106,7 @@ class OrderResource extends Resource
                 ->colors(OrderStatus::colors())
                 ->sortable(),
             TextColumn::count($order->items)->label('Items'),
-            TextColumn::make($order->total)->money('USD')->sortable(),
+            TextColumn::make($order->total)->money('USD')->sortable()->summarize(Sum::make(), Average::make()),
             TextColumn::make($order->placed_at)->label('Placed')->dateTime()->sortable(),
         ])
             ->tabs([
@@ -122,6 +128,10 @@ class OrderResource extends Resource
             ->filters([
                 DateFilter::make($order->placed_at)->label('Placed'),
                 SelectFilter::enum($order->status),
+                QueryBuilder::make()->constraints([
+                    TextConstraint::make($order->shipping_country),
+                    NumberConstraint::make($order->total),
+                ]),
             ])
             ->recordActions([
                 MarkAsShipped::class,

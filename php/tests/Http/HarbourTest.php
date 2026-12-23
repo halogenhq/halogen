@@ -9,22 +9,32 @@ use Halogen\Accounts\EmailChangeLink;
 use Halogen\Accounts\EmailChangeNotice;
 use Halogen\Accounts\MultiFactor\SecondFactorSession;
 use Halogen\Accounts\ResetPasswordLink;
+use Halogen\Action\ImpersonateAction;
 use Halogen\ActivityLog\ActivityLogEntry;
+use Halogen\Eloquent\Columns;
 use Halogen\Events\AuthorizationDenied;
 use Halogen\Events\EmailChanged;
 use Halogen\Events\EmailChangeRequested;
 use Halogen\Events\EmailChangeReverted;
 use Halogen\Events\ImpersonationStarted;
 use Halogen\Events\ImpersonationStopped;
+use Halogen\Form\Form;
+use Halogen\Form\TextInput;
+use Halogen\Resource;
+use Halogen\Table\Table;
+use Halogen\Table\TextInputColumn;
 use Halogen\Tests\Fixtures\Harbour\ProfilePage;
 use Halogen\Tests\Fixtures\Harbour\Sailor;
+use Halogen\Tests\Fixtures\Harbour\SailorResource;
 use Halogen\Tests\HarbourTestCase;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Timebox;
@@ -82,6 +92,13 @@ describe('a login field', function () {
             postJson('/harbour/login', ['name' => 'ada', 'password' => 'wrong'])->assertJsonValidationErrors(['name' => 'credentials']);
         }
         postJson('/harbour/login', ['name' => 'ADA', 'password' => 'wrong'])->assertJsonValidationErrors(['name' => 'Too many']);
+    });
+
+    it('is what the log names', function () {
+        $log = Log::spy();
+        post('/harbour/login', ['name' => 'ada', 'password' => 'wrong']);
+
+        $log->shouldHaveReceived('warning')->once()->with('Panel login failed', ['panel' => 'harbour', 'login' => 'ada', 'ip' => '127.0.0.1']);
     });
 
     it('leaves a password reset to the address', function () {
@@ -422,6 +439,21 @@ describe('an impersonation', function () {
         expect(ActivityLogEntry::query()->where('event', 'logged_in')->exists())->toBeFalse();
     });
 
+    it('is logged, and starts though a listener of it fails', function () {
+        Exceptions::fake();
+        $log = Log::spy();
+        $ada = captain();
+        $bob = Sailor::join('bob');
+        Event::listen(ImpersonationStarted::class, fn () => throw new RuntimeException('The mast is down.'));
+
+        actAs($bob)->assertRedirect('/harbour');
+        assertAuthenticatedAs($bob);
+        delete('/harbour/impersonation')->assertRedirect('/harbour');
+        Exceptions::assertReported(RuntimeException::class);
+        $log->shouldHaveReceived('warning')->once()->with('Panel impersonation started', ['panel' => 'harbour', 'actor' => $ada->id, 'impersonated' => $bob->id, 'ip' => '127.0.0.1']);
+        $log->shouldHaveReceived('info')->once()->with('Panel impersonation stopped', ['panel' => 'harbour', 'actor' => $ada->id, 'impersonated' => $bob->id]);
+    });
+
     it('is refused to whom may not, and on whom may not be acted as', function () {
         $ada = captain();
         $bob = Sailor::join('bob');
@@ -501,5 +533,41 @@ describe('an impersonation', function () {
         assertGuest();
         expect($bob->refresh()->getRememberToken())->toBe('kept');
         get('/harbour/sailors')->assertRedirect('/harbour/login');
+    });
+
+    it('writes the cells of a list with the rights of the other user', function () {
+        Gate::before(fn (Sailor $user, string $ability, array $on): ?bool => $ability === 'update' && ($on[0] ?? null) instanceof Sailor ? $user->role === 'admin' || $user->is($on[0]) : null);
+        app()->instance(SailorResource::class, new /** @extends resource<Sailor> */ class extends Resource
+        {
+            protected string $model = Sailor::class;
+
+            public function slug(): string
+            {
+                return 'sailors';
+            }
+
+            public function form(Columns $sailor): Form
+            {
+                return Form::make([TextInput::make($sailor->name)->required()]);
+            }
+
+            public function table(Columns $sailor): Table
+            {
+                return Table::make([TextInputColumn::make($sailor->name)])->recordActions([ImpersonateAction::make()]);
+            }
+        });
+        $ada = captain();
+        [$bob, $kim] = [Sailor::join('bob'), Sailor::join('kim')];
+        $write = fn (Sailor $other, string $name): int => patch("/harbour/sailors/{$other->id}/columns/name", ['value' => $name], ['X-Inertia' => 'true'])->getStatusCode();
+        expect($write($kim, 'Kim'))->toBe(303);
+
+        actAs($bob);
+        expect([$write($kim, 'Taken'), $write($bob, 'Bob')])->toBe([403, 303])
+            ->and([$kim->refresh()->name, $bob->refresh()->name])->toBe(['Kim', 'Bob'])
+            ->and(get('/harbour/sailors')->assertOk()->inertiaProps('auth.impersonation'))->not->toBeNull();
+
+        delete('/harbour/impersonation')->assertRedirect('/harbour');
+        expect($write($kim, 'Kimberley'))->toBe(303)
+            ->and(ActivityLogEntry::query()->where('event', 'updated')->orderBy('id')->pluck('user_id')->all())->toBe([(string) $ada->id, (string) $bob->id, (string) $ada->id]);
     });
 });

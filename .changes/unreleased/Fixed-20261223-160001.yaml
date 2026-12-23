@@ -1,0 +1,3 @@
+kind: Fixed
+body: A widget with `cache` or `Cache` keeps its data for each page and time zone too, in Rust and Go.
+time: 2026-12-23T16:00:01.000000+07:00

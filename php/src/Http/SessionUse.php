@@ -4,7 +4,13 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Http\Controllers\BroadcastingController;
+use Halogen\Http\Controllers\CollaborationController;
+use Halogen\Http\Controllers\DiscussionController;
+use Halogen\Http\Controllers\MultiFactorAuthenticationController;
+use Halogen\Http\Controllers\UploadController;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
 use Inertia\Support\Header;
 
 /**
@@ -18,15 +24,26 @@ final class SessionUse
     // The renderer sends it with a write and with a visit that the user starts on the page, such as a search.
     private const string SAVES = 'X-Halogen-Save-Session';
 
+    // They answer the page's own code, and leave the toast of a save to its page.
+    private const array READERS = [BroadcastingController::class, CollaborationController::class, DiscussionController::class, UploadController::class];
+
     public static function isReadOnly(Request $request): bool
     {
-        return self::isReload($request) || $request->isMethod('GET') && ($request->prefetch() || self::isJson($request)) || LiveRequests::isLive($request) || $request->routeIs('halogen.*.broadcasting.auth');
+        return self::isReload($request) || $request->isMethod('GET') && ($request->prefetch() || self::isJson($request)) || LiveRequests::isLive($request) || self::isOf($request, self::READERS);
     }
 
-    // What a field reads beside its page, such as its options.
+    /** @param list<class-string> $controllers A resource may be named as any of their routes is. */
+    private static function isOf(Request $request, array $controllers): bool
+    {
+        $route = $request->route();
+
+        return $route instanceof Route && in_array($route->getControllerClass(), $controllers, true);
+    }
+
+    // What a field reads beside its page, such as its options. A factor's set-up may ask who it is first, and keeps the page to return to.
     private static function isJson(Request $request): bool
     {
-        return $request->wantsJson() && ! $request->hasHeader(Header::INERTIA);
+        return $request->wantsJson() && ! $request->hasHeader(Header::INERTIA) && ! self::isOf($request, [MultiFactorAuthenticationController::class]);
     }
 
     /** Whether the page sent the request by itself, as a poll and a deferred prop's are. */

@@ -110,7 +110,7 @@ final class CategoryResource extends Resource
             TextColumn::make($category->slug),
             ColorColumn::make($category->color)->label(__('Accent'))->copyable(),
             TextColumn::count($category->posts)->label(__('Posts'))->sortable(),
-        ])->defaultSort($category->position)->recordActions([ActionGroup::make([
+        ])->defaultSort($category->position)->clientSide()->reorderable($category->position)->recordActions([ActionGroup::make([
             ViewAction::make()->inModal(),
             UrlAction::make('Comments')
                 ->label(__('Comments'))
