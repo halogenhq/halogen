@@ -40,7 +40,7 @@ it('describes what the panel opens, the same for every token', function () {
     expect($document)->toEqual(openApi('feed'))
         ->and(partOf($document, 'openapi'))->toBe('3.1.0')
         ->and(partOf($document, 'servers', 0, 'url'))->toBe('http://localhost/feed/api')
-        ->and(membersOf($document, 'paths'))->toEqualCanonicalizing(['/posts', '/posts/{key}', '/papers', '/papers/{key}', '/users', '/users/{key}', '/comments', '/comments/{key}'])
+        ->and(membersOf($document, 'paths'))->toEqualCanonicalizing(['/posts', '/posts/{key}', '/papers', '/papers/{key}', '/users', '/users/{key}', '/comments', '/comments/{key}', '/links-readers', '/links-readers/{key}'])
         ->and(membersOf($document, 'paths', '/posts/{key}'))->toEqualCanonicalizing(['get', 'patch'])
         ->and(membersOf($document, 'paths', '/posts/{key}', 'patch', 'responses'))->toContain('200', '204', '412', '428')
         ->and(membersOf($document, 'paths', '/comments/{key}', 'patch', 'responses'))->not->toContain('428');

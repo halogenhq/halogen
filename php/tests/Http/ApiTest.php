@@ -307,15 +307,14 @@ it('serves a panel without pages', function () {
 
 it("opens a plugin's resource under the scopes and the policies of the panel's own", function () {
     $desk = new Desk;
-    Tag::query()->create(['name' => 'Metals', 'publication_id' => $desk->forge->id]);
     $reads = WireTestCase::token($desk->ada, 'feed');
 
-    WireTestCase::wire($reads, 'GET', '/feed/api/links-tags')->assertOk()->assertJsonPath('data.0.name', 'Metals');
-    WireTestCase::wire($reads, 'POST', '/feed/api/links-tags', ['name' => 'Ink'])->assertNotFound();
-    WireTestCase::wire(WireTestCase::token($desk->ada, 'feed', Grant::make(AiScope::Read)->only(['posts'])), 'GET', '/feed/api/links-tags')->assertForbidden();
-    expect(getJson('/feed/api/links-tags')->status())->toBe(401);
+    WireTestCase::wire($reads, 'GET', '/feed/api/links-readers')->assertOk()->assertJsonFragment(['name' => 'Ada Lovelace']);
+    WireTestCase::wire($reads, 'POST', '/feed/api/links-readers', ['name' => 'Ink'])->assertNotFound();
+    WireTestCase::wire(WireTestCase::token($desk->ada, 'feed', Grant::make(AiScope::Read)->only(['posts'])), 'GET', '/feed/api/links-readers')->assertForbidden();
+    expect(getJson('/feed/api/links-readers')->status())->toBe(401);
     Gate::before(fn (Editor $user, string $ability): ?bool => $ability === 'viewAny' ? false : null);
-    WireTestCase::wire($reads, 'GET', '/feed/api/links-tags')->assertForbidden();
+    WireTestCase::wire($reads, 'GET', '/feed/api/links-readers')->assertForbidden();
 });
 
 it('asks the policies again for each call, user and tenant', function () {

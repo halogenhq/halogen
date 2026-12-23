@@ -24,7 +24,7 @@ it('keeps which program made a change, and tells the readers its name alone', fu
         $during = Origin::current();
     });
     WireTestCase::wire($token, 'PATCH', "/wire/forge/api/articles/{$desk->article->id}", ['title' => 'Owning'], ['If-Match' => '*'])->assertOk();
-    $entry = ActivityLogEntry::query()->sole();
+    $entry = ActivityLogEntry::query()->whereNot('event', 'access_token_created')->sole();
 
     expect($entry->origin)->toMatchArray(['kind' => 'api', 'client' => 'A script'])->toHaveKey('token')
         ->and($during)->toEqual(new Origin(ActivityOriginKind::Api, 'A script', $entry->origin['token'] ?? ''))
@@ -48,8 +48,8 @@ it('keeps the program of a run on the queue', function () {
     Pest\Laravel\artisan('queue:work', ['--stop-when-empty' => true, '--queue' => 'default']);
 
     expect($desk->article->refresh()->getAttribute('featured'))->toBeTruthy()
-        ->and(ActivityLogEntry::query()->pluck('origin')->all())->toHaveCount(1)
-        ->and(ActivityLogEntry::query()->sole()->origin)->toMatchArray(['kind' => 'mcp', 'client' => 'A script']);
+        ->and(ActivityLogEntry::query()->whereNot('event', 'access_token_created')->pluck('origin')->all())->toHaveCount(1)
+        ->and(ActivityLogEntry::query()->whereNot('event', 'access_token_created')->sole()->origin)->toMatchArray(['kind' => 'mcp', 'client' => 'A script']);
 });
 
 it("keeps no program for a change of the panel's own pages", function () {

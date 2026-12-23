@@ -297,5 +297,5 @@ it('keeps the pages\' own writes and saved views from a token', function () {
             ->and(WireTestCase::wire($token, $method, "/wire/forge/api/articles/{$path}")->status())->toBeIn([404, 405]);
         travel(61)->seconds();
     }
-    expect($desk->article->refresh()->title)->toBe('Borrowing')->and(ActivityLogEntry::query()->count())->toBe(0)->and(Issue::query()->count())->toBe(2);
+    expect($desk->article->refresh()->title)->toBe('Borrowing')->and(ActivityLogEntry::query()->whereNot('event', 'access_token_created')->count())->toBe(0)->and(Issue::query()->count())->toBe(2);
 });
