@@ -1,7 +1,7 @@
 use halogen::Icon;
 use halogen::api::ApiAccess;
-use halogen::form::{Form, TextInput};
-use halogen::table::{SortDirection, Sum, Table, TextColumn};
+use halogen::form::{FileUpload, Form, PanelLayout, TextInput};
+use halogen::table::{ImageColumn, SortDirection, Sum, Table, TextColumn};
 
 use crate::admin::navigation::Desk;
 use crate::policies::ImagePolicy;
@@ -28,16 +28,33 @@ use crate::stores::{MediaFile, MediaStore};
 )]
 impl halogen::StoreHooks for MediaResource {
     fn form(form: Form<MediaFile>) -> Form<MediaFile> {
-        form.components((TextInput::new(MediaFile::name)
-            .label("File name")
-            .helper_text("Name the image for what it shows, keeping its extension, as hanoi-meetup-stage.jpg.")
-            .required()
-            .max_length(255),))
+        form.components((
+            // The picture itself, which the editor of an article alone uploads and only Delete deletes.
+            FileUpload::new(MediaFile::image)
+                .label("Image")
+                .image()
+                .disk("local")
+                .panel_layout(PanelLayout::Grid)
+                .openable()
+                .disabled()
+                .without_deleting_files_with_record(),
+            TextInput::new(MediaFile::name)
+                .label("File name")
+                .helper_text("Name the image for what it shows, keeping its extension, as hanoi-meetup-stage.jpg.")
+                .required()
+                .max_length(255),
+        ))
     }
 
     fn table(table: Table<MediaFile>) -> Table<MediaFile> {
         table
             .columns((
+                ImageColumn::new(MediaFile::image)
+                    .decorative()
+                    .disk("local")
+                    .image_width(72)
+                    .image_height(48)
+                    .openable(),
                 TextColumn::new(MediaFile::name)
                     .label("File name")
                     .sortable()
