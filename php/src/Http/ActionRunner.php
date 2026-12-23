@@ -28,6 +28,7 @@ use Halogen\Relations\RelationLinks;
 use Halogen\Resource;
 use Halogen\Runs\QueuedChunk;
 use Halogen\Schema\Outcome;
+use Halogen\Support\RecordKey;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Collection;
@@ -289,8 +290,12 @@ final readonly class ActionRunner
      */
     private function selected(BulkRun $run, string $key, ?string &$title): Model
     {
-        $record = RecordQuery::ofRoute($run->resource, $key)->lockForUpdate()->first() ?? throw new Skip;
-        $title = $this->values->title($run->resource, $record);
+        $record = RecordQuery::ofRoute($run->resource, $key)->lockForUpdate()->first();
+        // A collation may find one record by two spellings of its key, and the run takes it once.
+        if ($record === null || (string) RecordKey::of($record->getRouteKey()) !== $key) {
+            throw new Skip;
+        }
+        $title = $this->access->allows($run->resource, 'view', $record) ? $this->values->title($run->resource, $record) : null;
         $seen = $run->versions[$key] ?? null;
         if ($run->action->isVersioned() && $seen !== null && ! hash_equals((string) RecordVersion::of($run->resource, $record), $seen)) {
             throw new Skip(Catalog::current()->message('bulk_actions.changed_since_selected'));

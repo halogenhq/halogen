@@ -23,7 +23,7 @@ final class FeatureSelected extends BulkAction
 
     public function ability(): string
     {
-        return 'update';
+        return config()->string('wire.feature', 'update');
     }
 
     public function handle(Model $record, Input $input): void

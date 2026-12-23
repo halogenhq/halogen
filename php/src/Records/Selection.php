@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Records;
 
+use Halogen\Runs\ActionQueue;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -13,18 +14,24 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class Selection
 {
+    public const int MOST_KEYS = ActionQueue::MAX_RECORDS;
+
+    // The database compares each with every record.
+    public const int MOST_EXCEPTED = 10_000;
+
     /**
      * @param  list<string>  $keys
      * @param  array<string, mixed>|null  $matching  What the list is asked, or null for the keys.
      * @param  list<string>  $except
+     * @param  bool  $isSent  Whether the call has a selection, which may be empty.
      */
-    public function __construct(public array $keys = [], public ?array $matching = null, public array $except = []) {}
+    public function __construct(public array $keys = [], public ?array $matching = null, public array $except = [], public bool $isSent = true) {}
 
     /** @throws ValidationException Under the part's name. */
     public static function of(mixed $sent): self
     {
         if ($sent === null) {
-            return new self;
+            return new self(isSent: false);
         }
         if (! is_array($sent) || $sent !== [] && array_is_list($sent)) {
             throw ValidationException::withMessages(['' => 'The selection is an object.']);
@@ -32,7 +39,7 @@ final readonly class Selection
         $refused = [];
         foreach ($sent as $name => $value) {
             $isTaken = match ($name) {
-                'keys', 'except' => is_array($value) && array_is_list($value) && array_all($value, fn (mixed $key): bool => is_int($key) || is_string($key)),
+                'keys', 'except' => is_array($value) && count($value) <= ($name === 'keys' ? self::MOST_KEYS : self::MOST_EXCEPTED) && array_is_list($value) && array_all($value, fn (mixed $key): bool => is_int($key) || is_string($key)),
                 'all' => is_bool($value),
                 'filters' => is_array($value) && ($value === [] || ! array_is_list($value)),
                 'search', 'read' => is_string($value),
@@ -41,7 +48,7 @@ final readonly class Selection
             if ($isTaken !== true) {
                 $refused[(string) $name] = match (true) {
                     $isTaken === null => "`{$name}` isn't part of a selection.",
-                    $name === 'keys', $name === 'except' => 'It is a list of keys.',
+                    $name === 'keys', $name === 'except' => 'It is a list of keys, at most '.($name === 'keys' ? self::MOST_KEYS : self::MOST_EXCEPTED).'.',
                     default => "It isn't of the type that it takes.",
                 };
             }
@@ -59,6 +66,11 @@ final readonly class Selection
             return new self($keys);
         }
         throw ValidationException::withMessages(['' => 'A selection is `keys`, or `all` with an optional `read`, `search`, `filters` and `except`.']);
+    }
+
+    public function isEmpty(): bool
+    {
+        return $this->isSent && $this->keys === [] && $this->matching === null;
     }
 
     /**

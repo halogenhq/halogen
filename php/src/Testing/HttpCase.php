@@ -148,7 +148,7 @@ final class HttpCase
             // What a browser says of a request from the panel's own page, which the forgery check reads.
             'Sec-Fetch-Site' => 'same-origin',
             ...(isset($step->json) ? ['Content-Type' => 'application/json', 'Accept' => 'application/json'] : []),
-            ...(isset($step->from) ? ['Referer' => $this->absolute($this->text($step->from))] : []),
+            ...(isset($step->from) ? ['Referer' => $this->absolute($this->matcher->filled($this->text($step->from)))] : []),
         ];
         if ($isInertia) {
             $headers = [
@@ -275,8 +275,9 @@ final class HttpCase
         }
         if (isset($expected->redirect)) {
             $location = (string) $response->headers->get('Location');
-            if ($this->relative($location) !== $expected->redirect && $location !== $expected->redirect) {
-                $problems[] = "the redirect is to {$location}, not ".$this->text($expected->redirect);
+            $redirect = $this->matcher->filled($this->text($expected->redirect));
+            if ($this->relative($location) !== $redirect && $location !== $redirect) {
+                $problems[] = "the redirect is to {$location}, not {$redirect}";
             }
         }
         if (isset($expected->json)) {

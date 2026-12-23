@@ -93,6 +93,7 @@ final readonly class ProgramRelations
      */
     public function link(ManagedResource $managed, array $keys, array $input): void
     {
+        self::checkCount($managed, $keys);
         $link = $this->first($managed, self::links(...));
         $this->access->authorizeAction($managed, $link, null);
         Invalid::under('input', function () use ($managed, $link, $keys, $input): void {
@@ -109,13 +110,24 @@ final readonly class ProgramRelations
     public function unlink(ManagedResource $managed, array $keys): array
     {
         $unlink = $this->first($managed, self::unlinks(...));
-        if (count($keys) > $managed->resolveTable()->maxSelectableRecords) {
-            throw ValidationException::withMessages(['keys' => "Name at most {$managed->resolveTable()->maxSelectableRecords} records."]);
-        }
+        self::checkCount($managed, $keys);
         $outcome = $this->runner->onSelection($managed, $unlink, $keys, new NoInput, []);
 
         // The titles are the related resource's, which may keep them from programs.
         return $outcome instanceof BulkOutcome ? ProgramActions::outcomes($outcome->toArray(), $keys, false) : throw new LogicException('The built-in action answers with its outcome.');
+    }
+
+    /**
+     * @param  list<string>  $keys
+     *
+     * @throws ValidationException
+     */
+    public static function checkCount(ManagedResource $managed, array $keys): void
+    {
+        $most = $managed->resolveTable()->maxSelectableRecords;
+        if (count($keys) > $most) {
+            throw ValidationException::withMessages(['keys' => "Name at most {$most} records."]);
+        }
     }
 
     /** The related records of a record that the user may update, which its resource opens and the token writes. */

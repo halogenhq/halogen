@@ -52,7 +52,7 @@ final readonly class ListTables
         return new ListTable(
             $table,
             $columns,
-            array_values(array_filter($table->filters, fn (Filter $filter): bool => $filter->column === null || $isOpen($filter->column))),
+            array_values(array_filter($table->filters, fn (Filter $filter): bool => $filter->column === null ? ! in_array($filter->name, $resource->withheld(), true) : $isOpen($filter->column))),
             array_values(array_filter($table->tabs, fn (Tab $tab): bool => array_all($tab->filters, fn (array $filter): bool => $isOpen($filter[0])))),
             [...array_merge(...array_map(fn (Column $column): array => $column->searchColumns(), $columns)), ...$extra],
             $this->searchLabels($columns, $extra),
@@ -89,7 +89,8 @@ final readonly class ListTables
         }
         $withheld = array_diff($closed, $shown);
 
-        return fn (ModelColumn|RelatedColumn|Aggregate $column): bool => ! $this->isHidden($column) && ! $this->tells($column, $shown, $withheld);
+        return fn (ModelColumn|RelatedColumn|Aggregate $column): bool => ! $this->isHidden($column) && ! $this->tells($column, $shown, $withheld)
+            && ! $resource->withholds($column instanceof RelatedColumn ? "{$column->relation()}__{$column->name()}" : $column->name(), $column);
     }
 
     /**

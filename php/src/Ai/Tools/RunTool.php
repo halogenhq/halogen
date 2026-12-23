@@ -14,6 +14,7 @@ use Halogen\Http\ActionSchema;
 use Halogen\Http\RecordQuery;
 use Halogen\Records\Exposed;
 use Halogen\Records\InsufficientScope;
+use Halogen\Records\NothingToRunOn;
 use Halogen\Records\ProgramActions;
 use Halogen\Records\ProgramRecords;
 use Halogen\Records\ProgramRelations;
@@ -57,6 +58,8 @@ final readonly class RunTool
             };
         } catch (StaleVersion) {
             throw new ToolError('stale', 'Someone saved the record after the version that you sent, so nothing ran. Read it again, then run the action with its current version if it should still run.');
+        } catch (NothingToRunOn $nothing) {
+            throw new ToolError('invalid', $nothing->getMessage());
         } catch (ValidationException $invalid) {
             throw ToolError::ofInput($invalid, 'input');
         }
@@ -75,7 +78,7 @@ final readonly class RunTool
         $ready = $this->actions->ready(
             $at,
             $name,
-            fn (): Selection => $asked->has('selection') ? Selection::of($asked->map('selection')) : new Selection($asked->keys()),
+            fn (): Selection => $asked->has('selection') ? Selection::of($asked->map('selection')) : new Selection($asked->keys(), isSent: $asked->has('keys')),
             fn (): array => $this->input($at, $action, $asked->map('input')),
             fn (string $key): string => self::version($action, $asked, $key),
         );
@@ -128,7 +131,7 @@ final readonly class RunTool
         }
         $keys = $asked->keys();
         if ($keys === []) {
-            throw ToolError::invalidArguments('Name the related records in `keys`.');
+            throw $asked->has('keys') ? NothingToRunOn::because(NothingToRunOn::EMPTY) : ToolError::invalidArguments('Name the related records in `keys`.');
         }
         $at = $this->reach->target($asked, ProgramOperation::Relate);
         [$slug, $relation, $name] = [$at->resource->slug(), $asked->required('relationship'), $asked->required('action')];
@@ -152,6 +155,7 @@ final readonly class RunTool
     /** @param list<string> $keys */
     private function unlinks(Exposed $at, ManagedResource $managed, BoundAction $action, array $keys): string
     {
+        ProgramRelations::checkCount($managed, $keys);
         foreach ($keys as $key) {
             if (! RecordQuery::ofRoute($managed, $key)->exists()) {
                 throw new ToolError('not_found', "The `{$managed->registered->name}` of the record hold no record `{$key}`: send the keys of linked records alone.");

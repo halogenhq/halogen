@@ -16,6 +16,7 @@ enum Tool: string
     case DescribeResources = 'describe-resources';
     case ListRecords = 'list-records';
     case GetRecord = 'get-record';
+    case SearchRecords = 'search-records';
     case CreateRecord = 'create-record';
     case UpdateRecord = 'update-record';
     case DeleteRecord = 'delete-record';
@@ -29,6 +30,7 @@ enum Tool: string
             self::DescribeResources => 'Describe resources',
             self::ListRecords => 'List records',
             self::GetRecord => 'Get a record',
+            self::SearchRecords => 'Search records',
             self::CreateRecord => 'Create a record',
             self::UpdateRecord => 'Update a record',
             self::DeleteRecord => 'Delete a record',
@@ -42,6 +44,7 @@ enum Tool: string
             self::DescribeResources => 'Describes the admin panel\'s resources that you may reach, or the one you name: what each holds, its fields with the JSON Schema of their values and their options, the filters, sorts and search of its list, the JSON Schemas of what create-record and update-record take, its actions, and the tools that apply to it. Call it before you list, read or write a resource\'s records.',
             self::ListRecords => 'Lists a page of a resource\'s records, as its list in the admin panel does: in one of its tabs or lenses, searched, filtered and sorted by what describe-resources says the list offers, each with its key, its title and its attributes. To count the records that match, ask for one with `per_page` 1 and read `count`. Long texts come cut, with their length: get-record with `field` reads one whole. Pass `next` back as `cursor`, alone, for the next page.',
             self::GetRecord => 'Reads one record of a resource as the admin panel\'s View page shows it, with its `version`, which update-record takes, and the related records that get-record reads in turn. Long texts come cut, with their length: name one attribute in `field` to read it whole.',
+            self::SearchRecords => 'Searches the records of every resource that you may search, as the admin panel\'s global search does, and gives each record found with its resource and key, which get-record reads.',
             self::CreateRecord => 'Creates a record of a resource from `values`, by field name, as the JSON Schema of the resource\'s `create` in describe-resources describes them. Invalid values answer each field\'s error, and nothing is written.',
             self::UpdateRecord => 'Saves the fields in `values` of a record, and leaves its others as they are, as the JSON Schema of the resource\'s `update` in describe-resources describes them. `version` is the one get-record gave: when someone saved the record since, nothing is written, and the error holds the record\'s current values and version to read before you try again. Invalid values answer each field\'s error.',
             self::DeleteRecord => 'Deletes a record of a resource, as the admin panel\'s delete action does, once the user confirms it.',
@@ -54,7 +57,7 @@ enum Tool: string
     {
         return match ($this) {
             self::DescribeResources, self::RunAction => null,
-            self::ListRecords => ProgramOperation::ViewAny,
+            self::ListRecords, self::SearchRecords => ProgramOperation::ViewAny,
             self::GetRecord => ProgramOperation::View,
             self::CreateRecord => ProgramOperation::Create,
             self::UpdateRecord => ProgramOperation::Update,
@@ -64,7 +67,7 @@ enum Tool: string
 
     public function writes(): bool
     {
-        return ! in_array($this, [self::DescribeResources, self::ListRecords, self::GetRecord], true);
+        return ! in_array($this, [self::DescribeResources, self::ListRecords, self::GetRecord, self::SearchRecords], true);
     }
 
     /** Whether the same call again changes nothing more. */
@@ -78,7 +81,7 @@ enum Tool: string
     {
         $resource = new Argument(ArgumentType::Text, self::RESOURCE, isRequired: true);
         $parent = new Argument(ArgumentType::Key, 'For a nested resource, the key of the parent record.');
-        $key = new Argument(ArgumentType::Key, 'The record key from list-records or get-record.', isRequired: true);
+        $key = new Argument(ArgumentType::Key, 'The record key from list-records, get-record or search-records.', isRequired: true);
         $values = new Argument(ArgumentType::Map, 'The fields to save, by name.', isRequired: true);
 
         return match ($this) {
@@ -94,6 +97,7 @@ enum Tool: string
                 'cursor' => new Argument(ArgumentType::Text, "The previous page's next value. Omit the other list options."),
             ],
             self::GetRecord => ['resource' => $resource, 'parent' => $parent, 'key' => $key, 'field' => new Argument(ArgumentType::Text, 'One attribute to read in full.')],
+            self::SearchRecords => ['query' => new Argument(ArgumentType::Text, '', isRequired: true, bounds: ['minLength' => 1, 'maxLength' => 1000])],
             self::CreateRecord => ['resource' => $resource, 'parent' => $parent, 'values' => $values],
             self::UpdateRecord => ['resource' => $resource, 'parent' => $parent, 'key' => $key, 'version' => new Argument(ArgumentType::Key, 'The version from get-record.'), 'values' => $values],
             self::DeleteRecord => [
@@ -127,7 +131,7 @@ enum Tool: string
         $properties = array_map(fn (Argument $argument): array => $argument->schema(), $arguments);
         if ($slugs === []) {
             unset($properties['resource']);
-        } else {
+        } elseif (isset($arguments['resource'])) {
             $properties['resource']['enum'] = $arguments['resource']->isRequired ? $slugs : [...$slugs, null];
         }
         $required = array_keys(array_filter($arguments, fn (Argument $argument): bool => $argument->isRequired));
@@ -156,6 +160,7 @@ enum Tool: string
                 ['resource' => $text, 'key' => $text, 'field' => $text, 'value' => (object) []],
                 ['resource' => $text, 'key' => $text, 'title' => $text, 'attributes' => ['type' => 'object'], 'version' => ['type' => ['string', 'integer', 'null']], 'related' => $objects],
             ],
+            self::SearchRecords => [['results' => $objects]],
             self::CreateRecord, self::UpdateRecord => [['resource' => $text, 'key' => $text, 'title' => $text]],
             self::DeleteRecord => [['resource' => $text, 'key' => $text, 'deleted' => ['type' => 'boolean']]],
             self::RunAction => [

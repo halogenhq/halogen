@@ -2,18 +2,27 @@
 
 declare(strict_types=1);
 
+use Halogen\Action\DeleteAction;
+use Halogen\Ai\AiAccess;
 use Halogen\Ai\Grant;
+use Halogen\Eloquent\Columns;
 use Halogen\Events\AuthorizationDenied;
 use Halogen\Schema\AiScope;
+use Halogen\Table\Table;
 use Halogen\Tests\Fixtures\Archive\Paper;
 use Halogen\Tests\Fixtures\Models\Comment;
 use Halogen\Tests\Fixtures\Models\Post;
 use Halogen\Tests\Fixtures\Newsroom\Article;
+use Halogen\Tests\Fixtures\Newsroom\ArticleResource;
+use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Newsroom\Series;
 use Halogen\Tests\Fixtures\Newsroom\Tag;
 use Halogen\Tests\Fixtures\Wire\Desk;
+use Halogen\Tests\Fixtures\Wire\WiredArticleResource;
 use Halogen\Tests\WireTestCase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -89,12 +98,12 @@ it('lists the tools that the token and the policies leave', function () {
     $desk = new Desk;
     $names = fn (string $token): mixed => mcp($token, 'tools/list')->assertOk()->json('result.tools.*.name');
 
-    expect($names(WireTestCase::token($desk->ada)))->toBe(['describe-resources', 'list-records', 'get-record', 'create-record', 'update-record', 'delete-record', 'run-action'])
-        ->and($names(WireTestCase::token($desk->ada, grant: Grant::make(AiScope::Read))))->toBe(['describe-resources', 'list-records', 'get-record']);
+    expect($names(WireTestCase::token($desk->ada)))->toBe(['describe-resources', 'list-records', 'get-record', 'search-records', 'create-record', 'update-record', 'delete-record', 'run-action'])
+        ->and($names(WireTestCase::token($desk->ada, grant: Grant::make(AiScope::Read))))->toBe(['describe-resources', 'list-records', 'get-record', 'search-records']);
     mcp(WireTestCase::token($desk->ada), 'tools/list')
         ->assertJsonPath('result.tools.1.inputSchema.properties.resource.enum', ['articles', 'issues', 'series', 'staff'])
         ->assertJsonPath('result.tools.1.annotations.readOnlyHint', true)
-        ->assertJsonPath('result.tools.5.annotations.destructiveHint', true);
+        ->assertJsonPath('result.tools.6.annotations.destructiveHint', true);
 });
 
 it('says who it is', function () {
@@ -343,4 +352,80 @@ it('describes itself to a client that signs in', function () {
         call('GET', "/.well-known/oauth-protected-resource/{$path}")->assertOk()->assertHeader('Cache-Control', 'max-age=3600, public')
             ->assertJsonPath('resource', "http://localhost/{$path}")->assertJsonPath('authorization_servers', $path === 'feed/mcp' ? [] : ['http://localhost/wire']);
     }
+});
+
+it('takes no more related records at once than the relation\'s table selects', function () {
+    $desk = new Desk;
+    $series = Series::query()->create(['publication_id' => $desk->forge->id, 'issue_id' => $desk->issue->id, 'title' => 'Craft']);
+    $token = WireTestCase::token($desk->ada);
+    DB::enableQueryLog();
+    tool($token, 'run-action', ['resource' => 'series', 'record' => (string) $series->id, 'relationship' => 'tags', 'action' => 'detach', 'keys' => range(1, 1_001)], client: FORMS)
+        ->assertJsonPath('result.structuredContent.error', 'invalid');
+
+    expect(array_filter(DB::getQueryLog(), fn (array $query): bool => str_contains($query['query'], 'from "tags"')))->toBe([]);
+});
+
+it('searches what the caller reads, and nothing that a resource withholds', function () {
+    $desk = new Desk;
+    Series::query()->create(['publication_id' => $desk->forge->id, 'issue_id' => $desk->issue->id, 'title' => 'Borrowed', 'beat' => 'film']);
+    Article::query()->create(['issue_id' => $desk->issue->id, 'author_id' => $desk->ada->id, 'title' => 'Borrowed time']);
+    Gate::before(fn (Editor $user, string $ability, array $on): ?bool => $ability === 'update' && ($on[0] ?? null) instanceof Article && $on[0]->title === 'Borrowed time' ? false : null);
+    $token = WireTestCase::token($desk->ada);
+    $search = fn (string $token, string $query): mixed => tool($token, 'search-records', ['query' => $query])->assertOk()->json('result.structuredContent.results');
+
+    expect($search($token, 'borrow'))->toEqual([
+        ['resource' => 'articles', 'key' => (string) $desk->article->id, 'title' => 'Borrowing', 'details' => ['Section' => 'news']],
+        ['resource' => 'series', 'key' => '1', 'title' => 'Borrowed', 'details' => []],
+    ])
+        ->and($search($token, 'film'))->toBe([])
+        ->and($search($token, 'lending'))->toBe([])
+        ->and($search(WireTestCase::token($desk->ada, grant: Grant::make(AiScope::Read)->only(['series'])), 'borrow'))->toHaveCount(1);
+    tool($token, 'search-records')->assertJsonPath('result.structuredContent.error', 'invalid');
+});
+
+it("deletes through the button's own write", function () {
+    $desk = new Desk;
+    app()->instance(WiredArticleResource::class, new class extends ArticleResource
+    {
+        public function table(Columns $article): Table
+        {
+            return parent::table($article)->recordActions([DeleteAction::make()->deleteUsing(fn (Article $article): bool => $article->update(['title' => 'Shelved']))])->toolbarActions([]);
+        }
+
+        public function ai(Columns $article): AiAccess
+        {
+            return AiAccess::read()->delete();
+        }
+    });
+    $token = WireTestCase::token($desk->ada);
+    $delete = ['resource' => 'articles', 'key' => (string) $desk->article->id];
+
+    tool($token, 'delete-record', $delete, yes(tool($token, 'delete-record', $delete, client: FORMS)), FORMS)->assertJsonPath('result.structuredContent.deleted', true);
+    expect($desk->article->refresh()->title)->toBe('Shelved');
+});
+
+/** @param array<string, mixed> $arguments */
+function refusedRun(string $token, array $arguments): mixed
+{
+    travel(61)->seconds();
+
+    return tool($token, 'run-action', $arguments + ['resource' => 'articles'], client: FORMS)->assertOk()->assertJsonPath('result.structuredContent.error', 'invalid')->json('result.structuredContent.message');
+}
+
+it('tells no record from no selection, and what an action runs on to who may run it', function () {
+    $desk = new Desk;
+    $token = WireTestCase::token($desk->ada);
+    $empty = 'No record is selected, so nothing ran.';
+
+    foreach ([['keys' => []], ['selection' => (object) []], ['selection' => ['keys' => []]], ['selection' => ['all' => true, 'search' => 'nowhere']]] as $none) {
+        expect(refusedRun($token, ['action' => 'feature-selected', ...$none]))->toBe($empty);
+    }
+    expect(refusedRun($token, ['action' => 'move', 'keys' => []]))->toBe($empty)
+        ->and(refusedRun($token, ['action' => 'feature-selected']))->toBe('This action runs on records, and the call names none.')
+        ->and(refusedRun($token, ['action' => 'move', 'keys' => [$desk->article->id, 99]]))->toBe('This action runs on one record: name its key alone.')
+        ->and(refusedRun($token, ['resource' => 'series', 'record' => '1', 'relationship' => 'tags', 'action' => 'attach', 'keys' => []]))->toBe($empty);
+
+    config(['wire.feature' => 'nobody']);
+    travel(61)->seconds();
+    tool($token, 'run-action', ['resource' => 'articles', 'action' => 'feature-selected'], client: FORMS)->assertJsonPath('result.structuredContent.error', 'forbidden');
 });

@@ -43,6 +43,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use ReflectionMethod;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
@@ -435,6 +436,22 @@ final readonly class ResourceAccess
     {
         abort_if(! $action->isVisible($record) || $action->isDisabled($record), 403);
         $this->answers($resource, $action, $record)->authorize();
+    }
+
+    /**
+     * Whether the user runs the action, or perhaps on a record that the policy decides on.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function mayRunAction(Resource $resource, BoundAction $action): bool
+    {
+        if ($action->handler === null) {
+            $ability = $action->isBuiltin('edit') ? 'update' : Str::camel($action->name);
+
+            return ! $this->hasMethod($resource->model(), $ability) || $this->takesRecord($resource, $ability) || $this->allows($resource, $ability);
+        }
+
+        return $this->takesRecord($resource, $action->handler->ability() ?? '') || $this->answers($resource, $action, null)->allowed();
     }
 
     /**

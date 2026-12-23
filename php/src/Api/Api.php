@@ -17,6 +17,9 @@ final class Api
     /** @internal */
     public private(set) int $writeRateLimit = 30;
 
+    /** @internal */
+    public private(set) bool $searches = false;
+
     /**
      * @internal
      *
@@ -29,6 +32,14 @@ final class Api
     public static function make(): self
     {
         return new self;
+    }
+
+    /** Opens the panel's global search at `search`, sixty times a minute for each user. */
+    public function search(): self
+    {
+        $this->searches = true;
+
+        return $this;
     }
 
     /** How many calls a user's tokens send in a minute, all of them together. */

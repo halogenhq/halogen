@@ -60,7 +60,7 @@ enum ArgumentType
         return match ($this) {
             self::Text => [$takes(is_string(...), 'is text.')],
             self::Key => [$takes($isKey, 'is text or an integer.')],
-            self::Keys => [$takes(fn (mixed $value): bool => is_array($value) && array_is_list($value) && array_all($value, $isKey), 'is a list of keys, each text or an integer.')],
+            self::Keys => [$takes(fn (mixed $value): bool => is_array($value) && array_is_list($value) && count($value) <= Selection::MOST_KEYS && array_all($value, $isKey), 'is a list of keys, each text or an integer.')],
             self::Map => [$takes(fn (mixed $value): bool => is_array($value) && ($value === [] || ! array_is_list($value)), 'is an object of values by name.')],
             self::PageSize => ['integer:strict', 'min:1', 'max:'.self::LARGEST_PAGE],
             self::Selection => [function (string $attribute, mixed $value, Closure $fail): void {

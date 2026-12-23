@@ -10,6 +10,7 @@ use Halogen\Ai\ProgramOperation;
 use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
 use Halogen\Form\MorphKey;
+use Halogen\GlobalSearch\Palette;
 use Halogen\Http\Catalog;
 use Halogen\Http\RecordEntries;
 use Halogen\Http\RecordForm;
@@ -47,6 +48,7 @@ final readonly class RecordTools
         private RecordEntries $entries,
         private PanelPages $pages,
         private Questions $questions,
+        private Palette $palette,
     ) {}
 
     public function list(Arguments $asked): ToolReply
@@ -112,6 +114,26 @@ final readonly class RecordTools
             'version' => $this->records->version($at, $record),
             'related' => $this->related($at, $record),
         ]);
+    }
+
+    public function search(Arguments $asked): ToolReply
+    {
+        $query = trim($asked->required('query'));
+        $found = $this->palette->timed(array_map(fn (array $searched): Closure => function () use ($searched, $query): array {
+            [$at, $declared] = $searched;
+            // A closure of the host's may read what the resource withholds.
+            $isWhole = $at->access->withheld === [] && $at->representation() === null;
+            $records = array_filter($this->palette->records($at->resource, $declared, $query), fn (Model $record): bool => $this->gate->reads($at, $record));
+
+            return array_map(fn (Model $record): array => [
+                'resource' => $at->resource->slug(),
+                'key' => ProgramRecords::key($record),
+                'title' => $isWhole && $declared->title !== null ? ($declared->title)($record) : $this->records->title($at, $record),
+                'details' => (object) ($isWhole && $declared->details !== null ? ($declared->details)($record) : []),
+            ], $records);
+        }, $this->reach->searched()));
+
+        return ToolReply::of('the records that the search found', ['results' => array_merge(...$found)]);
     }
 
     public function create(Arguments $asked): ToolReply

@@ -8,7 +8,9 @@ use Halogen\Action\DeleteBulkAction;
 use Halogen\Ai\AiAccess;
 use Halogen\Api\ApiAccess;
 use Halogen\Eloquent\Columns;
+use Halogen\GlobalSearch\GlobalSearch;
 use Halogen\Table\Table;
+use Halogen\Tests\Fixtures\Newsroom\Article;
 use Halogen\Tests\Fixtures\Newsroom\ArticleResource;
 use Halogen\Tests\Fixtures\Newsroom\Move;
 use Halogen\Tests\Fixtures\Newsroom\MoveSelected;
@@ -18,6 +20,11 @@ final class WiredArticleResource extends ArticleResource
     public function table(Columns $article): Table
     {
         return parent::table($article)->toolbarActions([DeleteBulkAction::make(), MoveSelected::class, FeatureSelected::class]);
+    }
+
+    public function globalSearch(Columns $article): GlobalSearch
+    {
+        return GlobalSearch::make([$article->title])->detailsUsing(fn (Article $article): array => ['Section' => (string) $article->section]);
     }
 
     public function api(Columns $article): ApiAccess

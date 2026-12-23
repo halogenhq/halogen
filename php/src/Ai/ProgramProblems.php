@@ -10,6 +10,7 @@ use Halogen\Action\BoundAction;
 use Halogen\Http\PageResource;
 use Halogen\Http\ResourceActions;
 use Halogen\PanelDefinition;
+use Halogen\PanelResources;
 use Halogen\Relations\RegisteredManager;
 use Halogen\Relations\RelationManagers;
 use Halogen\Resource;
@@ -46,7 +47,7 @@ final class ProgramProblems
         if (! $settings->servesPrograms()) {
             return $problems;
         }
-        $pages = array_filter($resources, fn (Resource $resource): bool => $resource instanceof PageResource && $resource->parentResource() === null);
+        $pages = PanelResources::pagesOf($resources);
         foreach ($settings->servers() as $server) {
             foreach ($settings->actionsOf($server) as $class) {
                 $places = array_filter($pages, fn (Resource $page): bool => $actions->opened($page, $class) !== null);

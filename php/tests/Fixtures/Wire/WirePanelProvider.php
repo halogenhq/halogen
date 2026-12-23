@@ -23,10 +23,10 @@ final class WirePanelProvider extends PanelProvider
     {
         return Panel::make('wire')->renderer(PlainRenderer::class)->accessFor('open-admin')->tenant(Publication::class)
             ->profile(WiredProfile::class)
-            ->accessTokens()
+            ->accessTokens()->activityLog()
             ->oauth(OAuthServer::make()->dynamicClientRegistration()->identityProvider(IdentityProvider::make('https://idp.example', 'https://idp.example/keys')->tenant('acme')))
             ->maxTokenLifetime(90)
-            ->api(Api::make()->rateLimit(20)->writeRateLimit(6)->action(ClearReports::class))
+            ->api(Api::make()->search()->rateLimit(20)->writeRateLimit(6)->action(ClearReports::class))
             ->mcp(Mcp::make()->rateLimit(20)->writeRateLimit(6)->allowedOrigins('https://claude.ai:443')->action(ClearReports::class))
             ->userMenuItems([MenuItem::action(ClearReports::class)])
             ->resources([WiredArticleResource::class, WiredIssueResource::class, WiredSeriesResource::class, WiredTagResource::class, StaffResource::class]);

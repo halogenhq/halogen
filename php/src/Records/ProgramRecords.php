@@ -6,6 +6,7 @@ namespace Halogen\Records;
 
 use Closure;
 use Halogen\Action\BoundActions;
+use Halogen\Action\DeleteAction;
 use Halogen\Action\InputClass;
 use Halogen\Ai\ProgramAccess;
 use Halogen\Ai\ProgramOperation;
@@ -207,14 +208,16 @@ final readonly class ProgramRecords
     {
         $this->gate->authorize($at, ProgramOperation::Delete, $record);
         $version = $this->matched($at, $record, $matches);
-        $delete = function (Model $locked) use ($at, $version): void {
+        $button = $at->resource->hasPages() ? $this->actions->onRecord($at->resource, 'delete') : null;
+        $write = $button?->definition instanceof DeleteAction ? $button->definition->write : null;
+        $delete = function (Model $locked) use ($at, $version, $write): void {
             if ($version !== null && $this->version($at, $locked) !== $version) {
                 throw new StaleVersion($at, $locked);
             }
-            $this->writer->delete($at->resource, $locked);
+            $this->writer->delete($at->resource, $locked, write: $write);
         };
-        $at->resource->hasPages()
-            ? $this->runner->onLocked($at->resource, $this->actions->onRecord($at->resource, 'delete'), $record, $delete)
+        $button !== null
+            ? $this->runner->onLocked($at->resource, $button, $record, $delete)
             : $record->getConnection()->transaction(fn () => $delete($this->writer->lock($at->resource, $record)));
     }
 

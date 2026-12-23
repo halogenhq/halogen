@@ -29,6 +29,7 @@ final readonly class OpenApi
 {
     private const array CONTRACT = [
         'api' => ['AcceptedRun', 'ActionRunResult', 'PanelActionResult', 'RecordPage', 'RunState', 'RunStatus'],
+        'pages' => ['GlobalSearchResult', 'GlobalSearchResultAction', 'GlobalSearchResultDetail', 'GlobalSearchResultGroup'],
         'errors' => ['Problem', 'ProblemError'],
         'paginator' => ['PaginatorLink'],
         'records' => ['ColumnSummaries', 'Outcome', 'RecordGroup', 'RecordOutcome', 'TableSummaries'],
@@ -67,6 +68,15 @@ final readonly class OpenApi
             $schemas["{$slug}.record"] = JsonSchemas::record($at);
             $paths = [...$paths, ...$this->ofResource($at)];
             $hasActions = $hasActions || $at->access->opens(ProgramOperation::Run);
+        }
+        if ($this->panel->programs->api->searches ?? false) {
+            $paths['/search']['get'] = [
+                'tags' => ['search'],
+                'summary' => 'Search the records',
+                'operationId' => 'search',
+                'parameters' => [self::parameter('query', 'search', 'What to search for, cut to 1,000 characters.', ['type' => 'string'])],
+                'responses' => self::responses([200 => self::json('The results by resource, as the panel\'s global search groups them.', ['type' => 'array', 'items' => self::ref('GlobalSearchResultGroup')])], [401, 429]),
+            ];
         }
         foreach (array_keys($this->actions->openedOfPanel(Server::Api)) as $name) {
             $paths["/actions/{$name}"]['post'] = [

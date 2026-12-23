@@ -53,6 +53,7 @@ final class HalogenServiceProvider extends ServiceProvider
         RateLimiter::for(ApiLimits::OF_NETWORK, ApiLimits::ofNetwork(...));
         RateLimiter::for(ApiLimits::OF_METADATA, ApiLimits::ofMetadata(...));
         RateLimiter::for(ApiLimits::OF_USER, ApiLimits::ofUser(...));
+        RateLimiter::for(ApiLimits::OF_SEARCH, ApiLimits::ofSearch(...));
         RateLimiter::for(OAuthLimits::OF_TOKENS, OAuthLimits::ofTokens(...));
         RateLimiter::for(OAuthLimits::OF_REGISTRATIONS, OAuthLimits::ofRegistrations(...));
         Event::listen(Login::class, RecentLogin::class);

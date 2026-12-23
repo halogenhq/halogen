@@ -39,7 +39,7 @@ final readonly class StartedRuns
         }
         $at = new Exposed($resource, $server->access($resource), $program);
         // The run's titles are of the resource with all of its columns.
-        $showsTitles = $at->access->withheld === [] && $this->gate->reads($at, null);
+        $showsTitles = $at->access->withheld === [] && ProgramActions::showsTitles($at, $this->gate);
 
         return new RunStatus($run['action'], $id, 100, $ended['isCancelled'] ? RunState::Cancelled : RunState::Finished, $run['keys'] === [] ? Absent::Property : ProgramActions::outcomes($ended['outcomes'], $run['keys'], $showsTitles));
     }

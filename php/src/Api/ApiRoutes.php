@@ -9,6 +9,7 @@ use Halogen\Ai\ProgramOperation;
 use Halogen\Api\Middleware\AnswerProblems;
 use Halogen\Api\Middleware\AuthenticateProgram;
 use Halogen\Api\Middleware\LimitBody;
+use Halogen\Api\Middleware\RefuseOtherHosts;
 use Halogen\Http\Middleware\BindParent;
 use Halogen\Http\Middleware\ServePanel;
 use Halogen\Http\Middleware\UseLocale;
@@ -51,7 +52,7 @@ final readonly class ApiRoutes
     {
         $path = self::path($panel);
         $this->router->get(Challenge::METADATA."/{$path}", MetadataController::class)
-            ->middleware([ServePanel::class.":{$panel->id}", ThrottleRequests::using(ApiLimits::OF_METADATA)])
+            ->middleware([ServePanel::class.":{$panel->id}", RefuseOtherHosts::class, ThrottleRequests::using(ApiLimits::OF_METADATA)])
             ->defaults('root', $path)
             ->name("halogen.{$panel->id}.api-metadata");
         $this->router->prefix($path)->name("halogen.{$panel->id}.api.")->middleware([
@@ -65,6 +66,10 @@ final readonly class ApiRoutes
         ])->group(function (Router $router) use ($panel, $path): void {
             $this->methods($router, $path, 'openapi.json', ['GET' => ['openapi', OpenApiController::class]]);
             $this->methods($router, $path, 'runs/{run}', ['GET' => ['run', RunController::class]]);
+            if ($panel->programs->api->searches ?? false) {
+                $router->middleware(ThrottleRequests::using(ApiLimits::OF_SEARCH))
+                    ->group(fn (Router $router) => $this->methods($router, $path, 'search', ['GET' => ['search', SearchController::class]]));
+            }
             if ($panel->programs->api?->actions !== []) {
                 $this->methods($router, $path, 'actions/{action}', ['POST' => ['panel-action', [ActionController::class, 'ofPanel']]]);
             }

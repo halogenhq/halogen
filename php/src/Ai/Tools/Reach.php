@@ -10,6 +10,8 @@ use Halogen\Action\BuiltinAction;
 use Halogen\Ai\Program;
 use Halogen\Ai\ProgramOperation;
 use Halogen\Ai\Server;
+use Halogen\GlobalSearch\GlobalSearch;
+use Halogen\GlobalSearch\Palette;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\NestedResources;
 use Halogen\Http\PageResource;
@@ -44,6 +46,7 @@ final class Reach
         private readonly ProgramActions $actions,
         private readonly ProgramRelations $relations,
         private readonly ActionSchema $schema,
+        private readonly Palette $palette,
     ) {}
 
     /** @return array<string, Exposed> Those that open anything to AI clients, by slug. */
@@ -128,9 +131,28 @@ final class Reach
     {
         return array_values(array_filter(Tool::cases(), fn (Tool $tool): bool => match (true) {
             $tool === Tool::DescribeResources => $this->describes($at->resource),
+            $tool === Tool::SearchRecords => isset($this->searched()[$at->resource->slug()]),
             $tool === Tool::RunAction => $this->actions($at) !== [] || $this->relations($at) !== [],
             default => ($operation = $tool->operation()) !== null && $this->can($at, $operation),
         }));
+    }
+
+    /**
+     * Those whose records a search finds. One under a parent is read through it, which a result doesn't name.
+     *
+     * @return array<string, array{Exposed, GlobalSearch}> By slug, in the order of the panel's own search.
+     */
+    public function searched(): array
+    {
+        $searched = [];
+        foreach ($this->palette->searched() as [$resource, $declared]) {
+            $at = $this->resources()[$resource->slug()] ?? null;
+            if ($at !== null && $resource->parentResource() === null && $this->can($at, ProgramOperation::ViewAny)) {
+                $searched[$resource->slug()] = [$at, $declared];
+            }
+        }
+
+        return $searched;
     }
 
     /** @return array<string, BoundAction> By name. What an action asks of its own runs with it. */

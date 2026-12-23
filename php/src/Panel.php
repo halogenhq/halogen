@@ -1033,6 +1033,7 @@ final class Panel
      */
     public function accessTokens(): self
     {
+        $this->plugins->sets(__FUNCTION__);
         $this->hasTokens = true;
 
         return $this;
@@ -1052,6 +1053,7 @@ final class Panel
     /** Serves what the resources' `api()` opens as an HTTP API, with its OpenAPI document. */
     public function api(Api $api): self
     {
+        $this->plugins->sets(__FUNCTION__);
         $this->api = $api;
 
         return $this;
@@ -1062,6 +1064,7 @@ final class Panel
      */
     public function mcp(Mcp $mcp): self
     {
+        $this->plugins->sets(__FUNCTION__);
         $this->mcp = $mcp;
 
         return $this;
@@ -1073,6 +1076,7 @@ final class Panel
      */
     public function oauth(OAuthServer $server): self
     {
+        $this->plugins->sets(__FUNCTION__);
         $this->oauth = $server;
 
         return $this;
@@ -1081,6 +1085,7 @@ final class Panel
     /** Serves programs alone: the panel has no page, no login and no renderer. */
     public function withoutUi(): self
     {
+        $this->plugins->sets(__FUNCTION__);
         $this->hasUi = false;
 
         return $this;

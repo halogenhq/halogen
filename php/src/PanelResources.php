@@ -255,10 +255,21 @@ final class PanelResources
         return array_filter($this->all(), fn (Resource $resource): bool => array_any($servers, fn (Server $server): bool => $server->access($resource)->isOpen()));
     }
 
-    /** @return array<class-string, PageResource> The pages, and the user menu as the page of its actions. */
+    /** @return array<PageResource> The pages, and the user menu as the page of its actions. */
     public function withMenu(): array
     {
-        return array_filter($this->resources, fn (Resource $resource): bool => $resource instanceof PageResource && $resource->parentResource() === null);
+        return self::pagesOf($this->resources);
+    }
+
+    /**
+     * Those of the panel itself. What a second factor's provider sets up shows on a page and is none.
+     *
+     * @param  array<Resource<*>>  $resources  By class.
+     * @return array<PageResource>
+     */
+    public static function pagesOf(array $resources): array
+    {
+        return array_filter($resources, fn (Resource $resource, int|string $class): bool => $resource instanceof PageResource && $resource->parentResource() === null && ! is_a((string) $class, MultiFactorAuthenticationProvider::class, true), ARRAY_FILTER_USE_BOTH);
     }
 
     /** @return array<class-string, PageResource> Those of a resource's records. */

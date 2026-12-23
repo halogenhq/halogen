@@ -2,22 +2,40 @@
 
 declare(strict_types=1);
 
+use Halogen\Action\DeleteAction;
+use Halogen\Action\DeleteBulkAction;
 use Halogen\Ai\AccessToken;
 use Halogen\Ai\AccessTokens;
 use Halogen\Ai\Grant;
+use Halogen\Api\ApiAccess;
+use Halogen\Eloquent\Columns;
 use Halogen\Events\AuthorizationDenied;
 use Halogen\Schema\AiScope;
+use Halogen\Table\QueryFilter;
+use Halogen\Table\SelectFilter;
+use Halogen\Table\Tab;
+use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
 use Halogen\Tests\Fixtures\Archive\Paper;
 use Halogen\Tests\Fixtures\Models\Comment;
 use Halogen\Tests\Fixtures\Models\Post;
 use Halogen\Tests\Fixtures\Newsroom\Article;
+use Halogen\Tests\Fixtures\Newsroom\ArticleResource;
+use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Newsroom\Issue;
+use Halogen\Tests\Fixtures\Newsroom\MoveSelected;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Halogen\Tests\Fixtures\Newsroom\Series;
 use Halogen\Tests\Fixtures\Newsroom\Tag;
+use Halogen\Tests\Fixtures\Wire\CommentLine;
 use Halogen\Tests\Fixtures\Wire\Desk;
+use Halogen\Tests\Fixtures\Wire\WiredArticleResource;
 use Halogen\Tests\WireTestCase;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Testing\TestResponse;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\call;
@@ -179,8 +197,8 @@ it('hides a field from whom the form hides it', function () {
 it('runs an action on what the token sees', function () {
     $desk = new Desk;
     $token = WireTestCase::token($desk->ada);
-    $august = Issue::query()->create(['publication_id' => $desk->forge->id, 'title' => 'August']);
     $path = '/wire/forge/api/articles/actions';
+    $august = Issue::query()->create(['publication_id' => $desk->forge->id, 'title' => 'August']);
 
     WireTestCase::wire($token, 'POST', "{$path}/move", ['selection' => ['keys' => [(string) $desk->article->id]], 'input' => ['number' => $august->id]])
         ->assertOk()->assertJsonPath('records.0.outcome', 'succeeded');
@@ -335,4 +353,143 @@ it('issues a token from the panel to a user who confirmed their password', funct
     flushSession();
     actingAs($desk->ada)->deleteJson("{$path}/{$id}")->assertRedirect();
     expect(AccessToken::query()->count())->toBe(0);
+});
+
+it('neither searches, filters nor sorts by a field that the resource keeps from programs', function () {
+    $desk = new Desk;
+    Article::query()->whereKey($desk->article->id)->update(['section' => 'news']);
+    app()->instance(WiredArticleResource::class, new class extends ArticleResource
+    {
+        public function table(Columns $article): Table
+        {
+            return Table::make([TextColumn::make($article->title)])->searchable([$article->section, $article->issue->title])->defaultSort($article->section)
+                ->filters([SelectFilter::make($article->section)->options(['news' => 'News']), SelectFilter::relationship($article->issue->title), QueryFilter::make('status')->queryUsing(fn ($query) => $query->whereNull('status'))])
+                ->tabs([Tab::make('news')->filter($article->section, 'news')])
+                ->recordActions([DeleteAction::make()])->toolbarActions([DeleteBulkAction::make()]);
+        }
+
+        public function api(Columns $article): ApiAccess
+        {
+            return ApiAccess::read()->withoutFields([$article->section, $article->issue_id, $article->status]);
+        }
+    });
+    $token = WireTestCase::token($desk->ada);
+    $path = '/wire/forge/api/articles';
+
+    WireTestCase::wire($token, 'GET', $path)->assertOk();
+    foreach (['filter[section]=news', 'filter[issue]='.$desk->issue->id, 'filter[status]=1', 'search=news', 'sort=section', 'read=news'] as $query) {
+        WireTestCase::wire($token, 'GET', "{$path}?{$query}")->assertUnprocessable();
+    }
+});
+
+it('names in an outcome only the records that the user may view', function () {
+    $desk = new Desk;
+    $token = WireTestCase::token($desk->ada);
+    $other = Article::query()->create(['issue_id' => $desk->issue->id, 'author_id' => $desk->ada->id, 'title' => 'Sealed']);
+    Gate::before(fn (Editor $user, string $ability, array $on): ?bool => $ability === 'update' && ($on[0] ?? null) instanceof Article && $on[0]->title === 'Sealed' ? false : null);
+    $run = fn (): TestResponse => WireTestCase::wire($token, 'POST', '/wire/forge/api/articles/actions/move-selected', ['selection' => ['keys' => [$desk->article->id, $other->id]], 'input' => ['number' => $desk->issue->id]]);
+
+    $run()->assertOk()->assertJsonPath('records.0.title', 'Borrowing')->assertJsonMissingPath('records.1.title')->assertDontSee('Sealed');
+
+    app()->instance(WiredArticleResource::class, new class extends ArticleResource
+    {
+        public function api(Columns $article): ApiAccess
+        {
+            return ApiAccess::read()->bulkAction(MoveSelected::class)->representation(fn (Article $article): CommentLine => new CommentLine($article->id, 'An article'));
+        }
+    });
+    $run()->assertOk()->assertJsonMissingPath('records.0.title')->assertDontSee('Borrowing');
+});
+
+it('runs once on a record, whose key has one spelling', function () {
+    $desk = new Desk;
+    $token = WireTestCase::token($desk->ada);
+    $path = '/wire/forge/api/articles';
+    $key = $desk->article->id;
+    WireTestCase::wire($token, 'GET', "{$path}/%20{$key}")->assertNotFound();
+    WireTestCase::wire($token, 'GET', "{$path}/+{$key}")->assertNotFound();
+    $run = fn (array $selection): TestResponse => WireTestCase::wire($token, 'POST', "{$path}/actions/move-selected", ['selection' => $selection, 'input' => ['number' => $desk->issue->id]]);
+
+    expect($run(['keys' => [$key, (string) $key, " {$key}", "+{$key}"]])->assertOk()->json('records.*.outcome'))->toBe(['succeeded', 'rejected', 'rejected']);
+    DB::enableQueryLog();
+    $run(['all' => true, 'except' => range(1, 10_001)])->assertUnprocessable()->assertJsonPath('errors.0.pointer', '/selection/except');
+    $run(['keys' => range(1, 100_001)])->assertUnprocessable()->assertJsonPath('errors.0.pointer', '/selection/keys');
+    expect(array_filter(DB::getQueryLog(), fn (array $query): bool => str_contains($query['query'], 'from "articles"')))->toBe([]);
+});
+
+it('searches the resources that the token reads whole', function () {
+    $desk = new Desk;
+    Series::query()->create(['publication_id' => $desk->forge->id, 'issue_id' => $desk->issue->id, 'title' => 'Borrowed', 'beat' => 'film']);
+    $token = WireTestCase::token($desk->ada);
+    $path = '/wire/forge/api/search';
+
+    WireTestCase::wire($token, 'GET', "{$path}?search=borrow")->assertOk()->assertJsonCount(1)->assertJsonPath('0.resource', 'articles')->assertJsonPath('0.results.0.title', 'Borrowing');
+    WireTestCase::wire($token, 'GET', "{$path}?search=lending")->assertOk()->assertExactJson([]);
+    WireTestCase::wire($token, 'GET', $path)->assertOk()->assertExactJson([]);
+    WireTestCase::wire(WireTestCase::token($desk->ada, grant: Grant::make(AiScope::Write)), 'GET', "{$path}?search=borrow")->assertOk()->assertExactJson([]);
+    WireTestCase::wire(WireTestCase::token(WireTestCase::editor('stringer', $desk->forge)), 'GET', "{$path}?search=borrow")->assertOk()->assertExactJson([]);
+    WireTestCase::wire(WireTestCase::token($desk->ada, 'feed'), 'GET', '/feed/api/search?search=borrow')->assertNotFound();
+});
+
+it("writes through the resource's own writes", function () {
+    $desk = new Desk;
+    $calls = new ArrayObject;
+    app()->instance(WiredArticleResource::class, new class($calls) extends ArticleResource
+    {
+        /** @param ArrayObject<int, string> $calls */
+        public function __construct(private readonly ArrayObject $calls) {}
+
+        public function createRecord(Model $article): Model
+        {
+            $this->calls[] = 'create';
+
+            return parent::createRecord($article);
+        }
+
+        public function saveRecord(Model $article): void
+        {
+            $this->calls[] = 'save';
+            parent::saveRecord($article);
+        }
+
+        public function deleteRecord(Model $article): bool
+        {
+            $this->calls[] = 'delete';
+
+            return (bool) $article->update(['title' => 'Shelved']);
+        }
+
+        public function api(Columns $article): ApiAccess
+        {
+            return ApiAccess::read()->create()->update()->delete()->bulkAction(DeleteBulkAction::class);
+        }
+    });
+    $token = WireTestCase::token($desk->ada);
+    $path = '/wire/forge/api/articles';
+    $id = WireTestCase::wire($token, 'POST', $path, ['title' => 'Lifetimes', 'issue_id' => $desk->issue->id, 'author_id' => $desk->ada->id])->assertCreated()->json('id');
+    assert(is_int($id));
+
+    WireTestCase::wire($token, 'PATCH', "{$path}/{$id}", ['title' => 'Owning'], ['If-Match' => '*'])->assertOk();
+    WireTestCase::wire($token, 'DELETE', "{$path}/{$id}", headers: ['If-Match' => '*'])->assertNoContent();
+    WireTestCase::wire($token, 'POST', "{$path}/actions/delete", ['selection' => ['keys' => [$desk->article->id]]])->assertOk();
+    expect($calls->getArrayCopy())->toBe(['create', 'save', 'delete', 'delete'])->and(Article::query()->whereKey($id)->value('title'))->toBe('Shelved');
+});
+
+/** @param array<string, mixed> $body */
+function refusedAction(string $token, string $action, array $body): mixed
+{
+    return WireTestCase::wire($token, 'POST', "/wire/forge/api/articles/actions/{$action}", $body)->assertUnprocessable()->json('errors.0.detail');
+}
+
+it('tells no record from no selection', function () {
+    $desk = new Desk;
+    $token = WireTestCase::token($desk->ada);
+    $empty = 'No record is selected, so nothing ran.';
+
+    foreach ([['keys' => []], (object) [], ['all' => true, 'search' => 'nowhere']] as $none) {
+        expect(refusedAction($token, 'move-selected', ['selection' => $none, 'input' => ['number' => $desk->issue->id]]))->toBe($empty);
+    }
+    expect(refusedAction($token, 'move', ['selection' => ['keys' => []]]))->toBe($empty)
+        ->and(refusedAction($token, 'move-selected', []))->toBe('This action runs on records, and the call names none.')
+        ->and(refusedAction($token, 'move', []))->toBe('This action runs on one record: name its key alone.');
 });

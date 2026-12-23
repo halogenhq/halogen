@@ -36,6 +36,7 @@ use Halogen\Schema\AiScope;
 use Halogen\Schema\Operation;
 use Halogen\Schema\Outcome;
 use Halogen\Schema\RecordOutcome;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use LogicException;
@@ -94,6 +95,7 @@ final readonly class ProgramActions
         $action = $this->opened($at)[$name] ?? abort(404);
         $this->gate->authorize($at, ProgramOperation::Run);
         $selected = Invalid::under('selection', $selection);
+        $this->checkTarget($at, $action, $selected);
         $input = $input();
 
         return $action->kind === ActionKind::Bulk
@@ -153,16 +155,28 @@ final readonly class ProgramActions
         return $opened;
     }
 
+    private function checkTarget(Exposed $at, BoundAction $action, Selection $selected): void
+    {
+        if ($selected->isEmpty()) {
+            throw NothingToRunOn::because(NothingToRunOn::EMPTY);
+        }
+        $problem = match ($action->kind) {
+            ActionKind::Bulk => $selected->isSent ? null : 'This action runs on records, and the call names none.',
+            ActionKind::Record => $selected->matching === null && count($selected->keys) === 1 ? null : 'This action runs on one record: name its key alone.',
+            default => $selected->isSent ? 'This action runs on no record: name none.' : null,
+        };
+        if ($problem !== null) {
+            // What an action runs on is nothing to a user who can't run it.
+            throw $this->access->mayRunAction($at->resource, $action) ? NothingToRunOn::because($problem) : new AuthorizationException;
+        }
+    }
+
     /**
      * @param  array<string, mixed>  $input
      * @param  Closure(string): (string|null)  $versionOf
      */
     private function once(Exposed $at, BoundAction $action, Selection $selected, array $input, Closure $versionOf): ReadyRun
     {
-        $isOnRecord = $action->kind === ActionKind::Record;
-        if ($selected->matching !== null || count($selected->keys) !== ($isOnRecord ? 1 : 0)) {
-            throw ValidationException::withMessages(['selection.keys' => $isOnRecord ? 'This action runs on one record: name its key alone.' : 'This action runs on no record: leave the selection out.']);
-        }
         $key = $selected->keys[0] ?? null;
         $record = $key === null ? null : $this->records->find($at, $key);
         if ($record !== null) {
@@ -228,8 +242,11 @@ final readonly class ProgramActions
                 return ListRecords::keys($listed->resource, $table, $asked, $selected->except, $most);
             }, []);
         }
-        if ($keys === [] || count($keys) > $most) {
-            throw ValidationException::withMessages(['selection' => $keys === [] ? 'The selection holds no record.' : "The selection holds more than {$most} records."]);
+        if ($keys === []) {
+            throw NothingToRunOn::because(NothingToRunOn::EMPTY);
+        }
+        if (count($keys) > $most) {
+            throw ValidationException::withMessages(['selection' => "The selection holds more than {$most} records."]);
         }
         $versions = $action->isVersioned() ? array_filter(array_combine($keys, array_map($versionOf, $keys)), is_string(...)) : [];
         $values = fn (): Input => $this->form->input($at->resource, $action, $this->taken($at->resource, $action, $input));
@@ -251,7 +268,7 @@ final readonly class ProgramActions
         $outcome = BulkOutcome::of($action);
         $result = Invalid::under('input', fn (): BulkOutcome|ActionResult => $this->runner->onSelection($at->resource, $action, $keys, $input(), $versions, outcome: $outcome));
 
-        return new ActionRunResult($result instanceof ActionResult ? $this->answer($action, $result)?->data : null, self::outcomes($outcome->toArray(), $keys, $this->gate->reads($at, null)));
+        return new ActionRunResult($result instanceof ActionResult ? $this->answer($action, $result)?->data : null, self::outcomes($outcome->toArray(), $keys, self::showsTitles($at, $this->gate)));
     }
 
     /**
@@ -312,6 +329,12 @@ final readonly class ProgramActions
     private function answer(BoundAction $action, ?ActionResult $result): ?ActionResult
     {
         return $result?->download === null ? $result : throw new LogicException("[{$action->name}] answered with a download: call downloads() in its definition.");
+    }
+
+    /** Whether an outcome names its records, whose titles the resource's own columns make. */
+    public static function showsTitles(Exposed $at, ProgramGate $gate): bool
+    {
+        return $at->representation() === null && $gate->reads($at, null);
     }
 
     /**

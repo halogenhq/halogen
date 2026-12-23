@@ -18,6 +18,7 @@ use Halogen\Http\ListTables;
 use Halogen\Http\Undos;
 use Halogen\Notification;
 use Halogen\PanelResources;
+use Halogen\Records\Selection;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Runs\ActionQueue;
@@ -152,6 +153,10 @@ final readonly class BulkActionController
         }
         if (! is_array($keys) || ! array_is_list($keys) || ! array_all($keys, fn (mixed $key): bool => is_string($key))) {
             throw new BadRequestHttpException("The selection's `{$part}` is a list of route keys.");
+        }
+
+        if (count($keys) > ($part === 'keys' ? Selection::MOST_KEYS : Selection::MOST_EXCEPTED)) {
+            throw new BadRequestHttpException("The selection's `{$part}` names too many records.");
         }
 
         /** @var list<string> */

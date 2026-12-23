@@ -65,6 +65,7 @@ final readonly class Toolbox
             Tool::RunAction => $this->container->make(RunTool::class, ['reach' => $this->reach])->run($asked, $approved),
             Tool::ListRecords => $this->container->make(RecordTools::class, $with)->list($asked),
             Tool::GetRecord => $this->container->make(RecordTools::class, $with)->get($asked),
+            Tool::SearchRecords => $this->container->make(RecordTools::class, $with)->search($asked),
             Tool::CreateRecord => $this->container->make(RecordTools::class, $with)->create($asked),
             Tool::UpdateRecord => $this->container->make(RecordTools::class, $with)->update($asked),
             Tool::DeleteRecord => $this->container->make(RecordTools::class, $with)->delete($asked, $approved),
