@@ -7,14 +7,85 @@ use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
 use Halogen\Eloquent\Columns;
+use Halogen\Schema\FiltersLayout;
+use Halogen\Table\DateFilter;
+use Halogen\Table\QueryFilter;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
+use Illuminate\Database\Eloquent\Builder;
+
+require_once dirname(__DIR__).'/app/countries.php';
 
 $order = new Columns(Order::class);
 $product = new Columns(Product::class);
 $customer = new Columns(Customer::class);
+
+// #region tables/filters/1
+$orders = Table::make([TextColumn::make($order->number)])->filters([
+    SelectFilter::enum($order->status),
+    DateFilter::make($order->placed_at)->label('Placed'),
+]);
+// #endregion tables/filters/1
+
+// #region tables/filters/always-visible
+$busyOrders = Table::make([TextColumn::make($order->number)])->filters([
+    SelectFilter::enum($order->status)->alwaysVisible(),
+    DateFilter::make($order->placed_at)->label('Placed'),
+    TernaryFilter::nullable($order->shipped_at)->label('Shipped'),
+]);
+// #endregion tables/filters/always-visible
+
+// #region tables/filters/promoted
+$ordersByStatus = Table::make([TextColumn::make($order->number)])->filters([
+    SelectFilter::enum($order->status)->promoted(),
+    DateFilter::make($order->placed_at)->label('Placed'),
+    TernaryFilter::nullable($order->shipped_at)->label('Shipped'),
+]);
+// #endregion tables/filters/promoted
+
+// #region tables/filters/filter-layout-1
+$inModal = Table::make([TextColumn::make($order->number)])
+    ->filters([
+        SelectFilter::enum($order->status),
+        DateFilter::make($order->placed_at)->label('Placed'),
+        TernaryFilter::nullable($order->shipped_at)->label('Shipped'),
+    ])
+    ->filtersLayout(FiltersLayout::Modal);
+// #endregion tables/filters/filter-layout-1
+
+// #region tables/filters/filter-layout-2
+$aboveOrders = Table::make([TextColumn::make($order->number)])
+    ->filters([
+        SelectFilter::enum($order->status),
+        DateFilter::make($order->placed_at)->label('Placed'),
+        TernaryFilter::nullable($order->shipped_at)->label('Shipped'),
+    ])
+    ->filtersLayout(FiltersLayout::BeforeContentCollapsible);
+// #endregion tables/filters/filter-layout-2
+
+// #region tables/filters/form-columns
+$inColumns = Table::make([TextColumn::make($order->number)])
+    ->filters([
+        SelectFilter::enum($order->status),
+        DateFilter::make($order->placed_at)->label('Placed'),
+        TernaryFilter::nullable($order->shipped_at)->label('Shipped'),
+    ])
+    ->filtersLayout(FiltersLayout::AboveContent)
+    ->filtersFormColumns(3);
+// #endregion tables/filters/form-columns
+
+// #region tables/filters/filter-layout-4
+$responsive = Table::make([TextColumn::make($order->number)])
+    ->filters([
+        SelectFilter::enum($order->status),
+        DateFilter::make($order->placed_at)->label('Placed'),
+        TernaryFilter::nullable($order->shipped_at)->label('Shipped'),
+    ])
+    ->filtersLayout(FiltersLayout::AboveContent)
+    ->filtersFormColumns(['default' => 1, 'sm' => 2, 'lg' => 3]);
+// #endregion tables/filters/filter-layout-4
 
 return [
     'tables/filters/select-filter-3' => Table::make([TextColumn::make($order->number)])->filters([
@@ -88,4 +159,76 @@ return [
         SelectFilter::enum($order->status)->name('any_status')->label('Any status')->multiple(),
         // #endregion tables/filters/name
     ]),
+    'tables/filters/1' => $orders,
+    'tables/filters/select-filter-8' => Table::make([TextColumn::make($product->name)])->filters([
+        // #region tables/filters/select-filter-8
+        SelectFilter::relationship($product->category->name)
+            ->queryUsing(fn (Builder $query) => $query->whereNotNull('parent_id')),
+        // #endregion tables/filters/select-filter-8
+    ]),
+    'tables/filters/select-filter-9' => Table::make([TextColumn::make($order->number)])->filters([
+        // #region tables/filters/select-filter-9
+        SelectFilter::relationship($order->customer->name)
+            ->optionLabelUsing(fn (Customer $customer): string => "{$customer->name} ({$customer->email})"),
+        // #endregion tables/filters/select-filter-9
+    ]),
+    'tables/filters/select-filter-customer-country' => Table::make([TextColumn::make($order->number)])->filters([
+        // #region tables/filters/select-filter-customer-country
+        SelectFilter::query('customer_country')
+            ->label('Customer’s country')
+            ->multiple()
+            ->searchResultsUsing(countriesMatching(...))
+            ->optionLabelsUsing(countryLabels(...))
+            ->queryUsing(fn (Builder $query, array $countries) => $query->whereHas(
+                'customer',
+                fn (Builder $customers) => $customers->whereIn('country', $countries),
+            )),
+        // #endregion tables/filters/select-filter-customer-country
+    ]),
+    'tables/filters/ternary-filter-4' => Table::make([TextColumn::make($customer->name)])->filters([
+        // #region tables/filters/ternary-filter-4
+        TernaryFilter::query('has_orders')
+            ->label('Has ordered')
+            ->queryUsing(fn (Builder $query, bool $hasOrders) => $hasOrders ? $query->has('orders') : $query->doesntHave('orders')),
+        // #endregion tables/filters/ternary-filter-4
+    ]),
+    'tables/filters/date-filter-1' => Table::make([TextColumn::make($order->number)])->filters([
+        // #region tables/filters/date-filter-1
+        DateFilter::make($order->placed_at)->label('Placed'),
+        // #endregion tables/filters/date-filter-1
+    ]),
+    'tables/filters/date-filter-5' => Table::make([TextColumn::make($order->number)])->filters([
+        // #region tables/filters/date-filter-5
+        DateFilter::make($order->placed_at)->label('Placed')->time(),
+        // #endregion tables/filters/date-filter-5
+    ]),
+    'tables/filters/query-filter-1' => Table::make([TextColumn::make($product->name)])->filters([
+        // #region tables/filters/query-filter-1
+        QueryFilter::make('low_stock')
+            ->label('Low stock')
+            ->queryUsing(fn (Builder $query) => $query->where('stock', '<', 10)),
+        // #endregion tables/filters/query-filter-1
+    ]),
+    'tables/filters/query-filter-toggle' => Table::make([TextColumn::make($product->name)])->filters([
+        // #region tables/filters/query-filter-toggle
+        QueryFilter::make('low_stock')
+            ->label('Low stock')
+            ->toggle()
+            ->queryUsing(fn (Builder $query) => $query->where('stock', '<', 10)),
+        // #endregion tables/filters/query-filter-toggle
+    ]),
+    'tables/filters/query-filter-4' => Table::make([TextColumn::make($order->number)])->filters([
+        // #region tables/filters/query-filter-4
+        QueryFilter::make('open')
+            ->label('To ship')
+            ->default()
+            ->queryUsing(fn (Builder $query) => $query->whereIn('status', [OrderStatus::Pending, OrderStatus::Processing])),
+        // #endregion tables/filters/query-filter-4
+    ]),
+    'tables/filters/always-visible' => $busyOrders,
+    'tables/filters/promoted' => $ordersByStatus,
+    'tables/filters/filter-layout-1' => $inModal,
+    'tables/filters/filter-layout-2' => $aboveOrders,
+    'tables/filters/form-columns' => $inColumns,
+    'tables/filters/filter-layout-4' => $responsive,
 ];

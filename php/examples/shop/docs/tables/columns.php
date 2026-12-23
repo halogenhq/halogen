@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Models\Customer;
 use App\Models\Order;
 use Halogen\Eloquent\Columns;
+use Halogen\Schema\Alignment;
+use Halogen\Schema\ContainerSize;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
@@ -32,5 +34,50 @@ return [
         // #region tables/column-basics/8
         TextColumn::make($customer->phone)->toggleableHiddenByDefault(),
         // #endregion tables/column-basics/8
+    ]),
+    'tables/column-basics/2' => Table::make([
+        // #region tables/column-basics/2
+        TextColumn::count($customer->orders)->label('Orders'),
+        // #endregion tables/column-basics/2
+    ]),
+    'tables/column-basics/3' => Table::make([
+        TextColumn::make($order->number),
+        // #region tables/column-basics/3
+        TextColumn::make($order->total)->money('USD')->headerTooltip('Shipping included'),
+        // #endregion tables/column-basics/3
+    ]),
+    'tables/column-basics/9' => Table::make([
+        // #region tables/column-basics/9
+        TextColumn::sum($customer->orders->total)->money('USD')->visibleFor('viewRevenue'),
+        // #endregion tables/column-basics/9
+    ]),
+    'tables/column-basics/10' => Table::make([
+        TextColumn::make($customer->name),
+        // #region tables/column-basics/10
+        TextColumn::make($customer->phone)->hidden(),
+        // #endregion tables/column-basics/10
+    ]),
+    'tables/column-basics/11' => Table::make([
+        TextColumn::make($customer->name),
+        // #region tables/column-basics/11
+        TextColumn::make($customer->country)->visibleFrom(ContainerSize::Md),
+        // #endregion tables/column-basics/11
+    ]),
+    'tables/column-basics/14' => Table::make([
+        TextColumn::make($order->notes)->wrap(),
+        // #region tables/column-basics/14
+        TextColumn::make($order->number)->width('8rem'),
+        // #endregion tables/column-basics/14
+    ]),
+    'tables/column-basics/12' => Table::make([
+        TextColumn::make($customer->name),
+        // #region tables/column-basics/12
+        TextColumn::count($customer->orders)->alignment(Alignment::End),
+        // #endregion tables/column-basics/12
+    ]),
+    'tables/column-basics/18' => Table::make([
+        // #region tables/column-basics/18
+        TextColumn::make($customer->email)->urlUsing(fn (Customer $customer): string => "mailto:{$customer->email}"),
+        // #endregion tables/column-basics/18
     ]),
 ];

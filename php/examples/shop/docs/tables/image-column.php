@@ -8,6 +8,7 @@ use Halogen\Files\FileVisibility;
 use Halogen\Schema\Icon;
 use Halogen\Table\ImageColumn;
 use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
 
 $product = new Columns(Product::class);
 $noPhoto = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='48' height='40'><rect width='48' height='40' fill='silver'/><path d='M4 32 18 14 26 24 32 18 44 32Z' fill='gray'/></svg>";
@@ -72,5 +73,11 @@ return [
         // #region tables/image-column/openable
         ImageColumn::make($product->images)->alt('Product photo')->disk('public')->openable(),
         // #endregion tables/image-column/openable
+    ]),
+    'tables/image-column/wrap' => Table::make([
+        TextColumn::make($product->name),
+        // #region tables/image-column/wrap
+        ImageColumn::make($product->images)->alt('Product photo')->disk('public')->square()->width('8rem')->wrap(),
+        // #endregion tables/image-column/wrap
     ]),
 ];

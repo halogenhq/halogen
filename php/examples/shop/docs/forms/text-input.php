@@ -121,10 +121,14 @@ return [
         // #region forms/text-input/6
         TextInput::make($user->password)
             ->password()
-            ->revealable()
             ->requiredOn(Operation::Create)
             ->minLength(12),
         // #endregion forms/text-input/6
+    ]),
+    'forms/text-input/7' => Form::make([
+        // #region forms/text-input/7
+        TextInput::make($user->input('password'))->password()->revealable(),
+        // #endregion forms/text-input/7
     ]),
     'forms/text-input/8' => Form::make([
         // #region forms/text-input/8
@@ -203,5 +207,10 @@ return [
         // #region forms/text-input/35
         TextInput::make($order->notes)->nullable()->defaultUsing(fn (): string => 'Taken by '.Auth::user()?->name),
         // #endregion forms/text-input/35
+    ]),
+    'forms/text-input/29' => Form::make([
+        // #region forms/text-input/29
+        TextInput::make($customer->name)->required()->trim(),
+        // #endregion forms/text-input/29
     ]),
 ];

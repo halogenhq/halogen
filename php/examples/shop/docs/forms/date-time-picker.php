@@ -156,4 +156,14 @@ return [
         TimePicker::make($order->deliver_after)->default('17:00'),
         // #endregion forms/date-time-picker/time-picker-3
     ]),
+    'forms/date-time-picker/seconds' => Form::make([
+        // #region forms/date-time-picker/seconds
+        DateTimePicker::make($order->shipped_at)->seconds(),
+        // #endregion forms/date-time-picker/seconds
+    ]),
+    'forms/date-time-picker/time-picker-5' => Form::make([
+        // #region forms/date-time-picker/time-picker-5
+        TimePicker::make($order->deliver_after)->seconds(),
+        // #endregion forms/date-time-picker/time-picker-5
+    ]),
 ];

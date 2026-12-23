@@ -33,9 +33,9 @@ A page of `docs/` shows a region of a PHP file, between `// #region <id>` and `/
 | Path | What it holds |
 |---|---|
 | `app` | Shop itself. A few pages show its own files |
-| `docs/forms`, `docs/tables` | One file for each page of fields or columns. It returns the form or the table of each sample |
+| `docs/forms`, `docs/tables`, `docs/resources` | One file for each page. It returns the form or the table of each sample |
 | `docs/app` | The samples that are whole classes, such as a panel, a resource or a policy |
-| `docs/models`, `docs/mail`, `docs/database` | The models, the mail and the tables that only the samples use |
+| `docs/models`, `docs/mail`, `docs/database` | The models, the mail and the tables that only the samples use, with the reader's own migrations in `docs/database/samples` |
 
 ## Run the tests
 

@@ -10,6 +10,9 @@ use App\Models\Product;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\DateTimePicker;
 use Halogen\Form\Form;
+use Halogen\Form\Grid;
+use Halogen\Form\Markdown;
+use Halogen\Form\Section;
 use Halogen\Form\Select;
 use Halogen\Form\Slot;
 use Halogen\Form\Textarea;
@@ -76,7 +79,7 @@ return [
     ]),
     'forms/field-basics/11' => Form::make([
         // #region forms/field-basics/11
-        TextInput::make($product->name)->afterLabel(Slot::text('Public')->icon(Icon::Globe)->color(Color::Gray)),
+        TextInput::make($product->name)->afterLabel(Slot::text('Public')->prefixIcon(Icon::Globe)->color(Color::Gray)),
         // #endregion forms/field-basics/11
     ]),
     'forms/field-basics/12' => Form::make([
@@ -161,33 +164,33 @@ return [
         TextInput::make($product->name)->required()->autofocus(),
         // #endregion forms/field-basics/24
     ]),
-    'forms/field-basics/25' => // #region forms/field-basics/25
-    Form::make([
+    'forms/field-basics/25' => Form::make([
+        // #region forms/field-basics/25
         TextInput::make($order->number)->columnSpan(1),
-        TextInput::make($order->total)->prefix('$')->columnSpan(1),
+        TextInput::make($order->total)->prefix('$')->required()->columnSpan(1),
         Textarea::make($order->notes)->nullable()->rows(3)->columnSpan(2),
-    ])->columns(['default' => 2]),
-    // #endregion forms/field-basics/25
-    'forms/field-basics/26' => // #region forms/field-basics/26
-    Form::make([
+        // #endregion forms/field-basics/25
+    ]),
+    'forms/field-basics/26' => Form::make([
+        // #region forms/field-basics/26
         TextInput::make($order->number)->columnSpan(1),
         TextInput::make($order->shipping_country)->columnSpan(1),
         Textarea::make($order->notes)->nullable()->rows(3)->columnSpanFull(),
-    ])->columns(['default' => 2]),
-    // #endregion forms/field-basics/26
-    'forms/field-basics/27' => // #region forms/field-basics/27
-    Form::make([
+        // #endregion forms/field-basics/26
+    ]),
+    'forms/field-basics/27' => Form::make([
+        // #region forms/field-basics/27
         TextInput::make($order->number),
-        TextInput::make($order->total)->prefix('$')->columnSpan(1)->columnStart(2),
-    ])->columns(['default' => 2]),
-    // #endregion forms/field-basics/27
-    'forms/field-basics/28' => // #region forms/field-basics/28
-    Form::make([
+        TextInput::make($order->total)->prefix('$')->required()->columnSpan(1)->columnStart(2),
+        // #endregion forms/field-basics/27
+    ]),
+    'forms/field-basics/28' => Form::make([
+        // #region forms/field-basics/28
         TextInput::make($order->number)->columnSpan(1),
-        TextInput::make($order->total)->prefix('$')->columnSpan(1)->columnOrder(-1),
+        TextInput::make($order->total)->prefix('$')->required()->columnSpan(1)->columnOrder(-1),
         TextInput::make($order->shipping_country)->columnSpan(1),
-    ])->columns(['default' => 2]),
-    // #endregion forms/field-basics/28
+        // #endregion forms/field-basics/28
+    ]),
     'forms/field-basics/extra-inputs-2' => Form::make([
         // #region forms/field-basics/extra-inputs-2
         TextInput::make($customer->name)->required()->maxLength(255),
@@ -195,5 +198,29 @@ return [
         TextInput::make($customer->input('email_confirmation'))->label('Confirm email')->email()->required(),
         TextInput::make($customer->country)->required()->maxLength(100),
         // #endregion forms/field-basics/extra-inputs-2
+    ]),
+    'forms/field-basics/3' => Form::make([
+        // #region forms/field-basics/3
+        Section::make('Product name')->schema([
+            TextInput::make($product->name)->hiddenLabel(),
+        ]),
+        // #endregion forms/field-basics/3
+    ]),
+    'forms/fields/guidance' => Form::make([
+        // #region forms/fields/guidance
+        TextInput::make($product->sku)
+            ->label('SKU')
+            ->afterLabel(Slot::icon(Icon::Store))
+            ->hint('Warehouse')
+            ->helperText(Markdown::make('Use the code on the **shelf label**.')),
+        // #endregion forms/fields/guidance
+    ]),
+    'forms/layout/grid-and-flex-2' => Form::make([
+        // #region forms/layout/grid-and-flex-2
+        Grid::make()->columns(3)->schema([
+            TextInput::make($product->name)->columnSpan(['default' => 1, '2xl' => 2]),
+            TextInput::make($product->sku),
+        ]),
+        // #endregion forms/layout/grid-and-flex-2
     ]),
 ];

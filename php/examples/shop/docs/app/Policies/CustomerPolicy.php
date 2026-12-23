@@ -36,4 +36,12 @@ final class CustomerPolicy
         return $user->role === Role::Admin;
     }
     // #endregion users-and-access/authorization/authorization-2
+
+    // #region tables/column-basics/1
+    /** What customers spend is the admins' business. */
+    public function viewRevenue(User $user): bool
+    {
+        return $user->isAdmin();
+    }
+    // #endregion tables/column-basics/1
 }

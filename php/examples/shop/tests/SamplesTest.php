@@ -8,8 +8,9 @@ use App\Admin\OrderItemResource;
 use App\Admin\OrderResource;
 use App\Admin\ProductResource;
 use App\Admin\TagResource;
+use App\Models\Customer;
 use App\Models\User;
-use App\Policies\CustomerPolicy;
+use Docs\Policies\CustomerPolicy;
 use Halogen\Declarations;
 use Halogen\Entries\Infolist;
 use Halogen\Form\Form;
@@ -29,7 +30,7 @@ use function Pest\Laravel\actingAs;
 function samples(): array
 {
     $samples = [];
-    foreach (glob(dirname(__DIR__).'/docs/{forms,tables,infolists}/*.php', GLOB_BRACE) ?: [] as $file) {
+    foreach (glob(dirname(__DIR__).'/docs/{forms,tables,infolists,resources}/*.php', GLOB_BRACE) ?: [] as $file) {
         preg_match_all('/^ *\/\/ #region (\S+)$/m', (string) file_get_contents($file), $regions);
         foreach ($regions[1] as $id) {
             $samples["{$id} in ".basename($file)] = [$file, $id];
@@ -63,6 +64,7 @@ beforeEach(function () {
     // The app of a sample that stores its files on S3 requires the driver's package, which Shop does without.
     Storage::fake('s3');
     Gate::policy(User::class, CustomerPolicy::class);
+    Gate::policy(Customer::class, CustomerPolicy::class);
 });
 
 it('declares what the panel can serve', function (string $file, string $id) {
