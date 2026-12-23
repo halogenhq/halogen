@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use DateTimeInterface;
+use Halogen\Action\ReplicateAction;
 use Halogen\Events\RecordCreated;
 use Halogen\Events\RecordDeleted;
 use Halogen\Events\RecordUpdated;
+use Halogen\Form\Field;
 use Halogen\PanelDefinition;
 use Halogen\Resource;
 use Halogen\Schema\Conflict;
 use Halogen\Schema\Map;
+use Halogen\Schema\Operation;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
@@ -54,9 +58,36 @@ final readonly class RecordWriter
 
             return $links;
         });
-        event(new RecordCreated($this->panel->id, $resource::class, $record, Auth::id(), $this->told($record, [...$record->getAttributes(), ...$linked])));
+        event(new RecordCreated($this->panel->id, $resource::class, $record, Auth::id(), self::told($record, [...$record->getAttributes(), ...$linked])));
 
         return $record;
+    }
+
+    /**
+     * Creates a record from what another holds of the create form, which validates it as it would the user's.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  Model  $source  The locked row.
+     */
+    public function replicate(Resource $resource, Model $source, ReplicateAction $action): Model
+    {
+        $fields = $this->form->fields($resource, null);
+        // A value that the user doesn't see on the record would show on their copy.
+        $copied = array_values(array_filter($this->form->fields($resource, $source), fn (Field $field): bool => ! $field->isWriteOnly()
+            && $field->writesOn(Operation::Create) && ! in_array($field->name(), $action->excluded, true)));
+        $values = $this->values->fields($source, $copied);
+        if ($action->mutate !== null) {
+            $values = (array) ($action->mutate)($values, $source);
+            // The host's closure answers with the dates of the record, and the form checks what a browser sends.
+            foreach ($fields as $field) {
+                $value = $values[$field->name()] ?? null;
+                if ($value instanceof DateTimeInterface) {
+                    $values[$field->name()] = $field->fill($value, $source);
+                }
+            }
+        }
+
+        return $this->create($resource, $this->form->input($resource, $fields, $values));
     }
 
     /**
@@ -92,7 +123,7 @@ final readonly class RecordWriter
         [$record, $changes] = $saved;
         // A save that counts writes a record with no change too.
         if (array_diff_key($changes, [(string) $record->getUpdatedAtColumn() => true]) !== []) {
-            event(new RecordUpdated($this->panel->id, $resource::class, $record, Auth::id(), $this->told($record, $changes)));
+            event(new RecordUpdated($this->panel->id, $resource::class, $record, Auth::id(), self::told($record, $changes)));
         }
 
         return $record;
@@ -124,10 +155,8 @@ final readonly class RecordWriter
         event(new RecordDeleted($this->panel->id, $resource::class, $record, Auth::id()));
     }
 
-    /**
-     * @param  \Halogen\Resource<Model>  $resource
-     */
-    private function lock(Resource $resource, Model $found): Model
+    /** @param \Halogen\Resource<Model> $resource */
+    public function lock(Resource $resource, Model $found): Model
     {
         return $resource->scopedQuery()->whereKey($found->getKey())->lockForUpdate()->firstOrFail();
     }
@@ -177,7 +206,7 @@ final readonly class RecordWriter
      * @param  array<string, mixed>  $attributes
      * @return array<string, mixed>
      */
-    private function told(Model $record, array $attributes): array
+    public static function told(Model $record, array $attributes): array
     {
         return array_diff_key($attributes, array_flip($record->getHidden()));
     }

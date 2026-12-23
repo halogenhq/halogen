@@ -22,9 +22,11 @@ A panel is the admin area of your application. It has an address, a login page a
 
 ::include[../../go/examples/shop/docs/panels/configuration/admin/panel.go#panels/configuration/1]{meta='title="admin/panel.go"'}
 
-A panel needs two things. The first is a rule that decides who may open it, which is usually a method of a [policy](../users/authorization.md). The second is a renderer, which draws the pages in the browser. Halogen comes with a renderer built on React, and your server delivers it without Node.
+::include[../../php/examples/shop/docs/app/Panels/Smallest/AdminPanelProvider.php#panels/configuration/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-To make the panel available, register it with your application:
+A panel needs two things. :rust[The first is a rule that decides who may open it, which is usually a method of a [policy](../users/authorization.md).]:go[The first is a rule that decides who may open it, which is usually a method of a [policy](../users/authorization.md).]:php[The first is an ability that decides who may open it, which you [define with Laravel's gate](../users/index.md#panel-access).] The second is a renderer, which draws the pages in the browser. Halogen comes with a renderer built on React, and your server delivers it without Node.
+
+:rust[To make the panel available, register it with your application:]:go[To make the panel available, register it with your application:]
 
 :::rust
 Add `providers.add(admin::panel())` to `src/app.rs`. The panel is then at `/admin`.
@@ -34,7 +36,11 @@ Add `providers.add(admin::panel())` to `src/app.rs`. The panel is then at `/admi
 Add `admin.Panel()` to `laravel.Options.Packages` in `bootstrap/app.go`. The panel's address is its ID, so a panel called `admin` is at `/admin`.
 :::
 
-If you run `laravel halogen:install`, Halogen writes this file for you. The [installation guide](../getting-started/installation.md) explains each step.
+:::php
+To make the panel available, add its provider to `bootstrap/providers.php`. The panel's address is its ID, so a panel called `admin` is at `/admin`.
+:::
+
+If you run :rust[`laravel halogen:install`]:go[`laravel halogen:install`]:php[`php artisan halogen:install`], Halogen writes this file for you. The [installation guide](../getting-started/installation.md) explains each step.
 
 ## Adding pages to a panel
 
@@ -44,36 +50,71 @@ A panel starts empty. You add what your team needs, one line at a time:
 
 ::include[../../go/examples/shop/docs/panels/index/options/panel.go#panels/index/register]{meta='title="admin/panel.go"'}
 
-- A [resource](../resources/index.md) manages the records of a model, such as orders. Register it with :rust[`resource`]:go[`Resources`].
-- A [page](custom-pages.md) holds anything else, such as settings. Register it with :rust[`page`]:go[`Pages`], or with :rust[`custom_page`]:go[`CustomPages`] if you draw it yourself.
-- A [dashboard](../widgets/dashboards.md) shows numbers and charts. Register it with :rust[`dashboard`]:go[`Dashboards`].
-- A [plugin](../plugins/index.md) adds features that someone else wrote. Register it with :rust[`plugin`]:go[`Plugins`].
+::include[../../php/examples/shop/docs/app/Panels/Register/AdminPanelProvider.php#panels/index/register]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+:::rust
+- A [resource](../resources/index.md) manages the records of a model, such as orders. Register it with `resource`.
+- A [page](custom-pages.md) holds anything else, such as settings. Register it with `page`, or with `custom_page` if you draw it yourself.
+- A [dashboard](../widgets/dashboards.md) shows numbers and charts. Register it with `dashboard`.
+- A [plugin](../plugins/index.md) adds features that someone else wrote. Register it with `plugin`.
+:::
+
+:::go
+- A [resource](../resources/index.md) manages the records of a model, such as orders. Register it with `Resources`.
+- A [page](custom-pages.md) holds anything else, such as settings. Register it with `Pages`, or with `CustomPages` if you draw it yourself.
+- A [dashboard](../widgets/dashboards.md) shows numbers and charts. Register it with `Dashboards`.
+- A [plugin](../plugins/index.md) adds features that someone else wrote. Register it with `Plugins`.
+:::
+
+:::php
+A [resource](../resources/index.md) manages the records of a model, such as orders. Pass each one to `resources`, in the order of the sidebar.
+:::
 
 :::rust
 If a page has options that differ between panels, register it with `page_with` or `custom_page_with`. A plugin that takes settings is registered with `plugin_with`.
 :::
 
+:::rust
 When your application starts, Halogen checks everything you registered. If a link points to a resource that the panel doesn't have, for example, the application stops with a message that tells you what to fix. Your team never meets the mistake.
+:::
 
-This is the panel of our example store, with its logo, its sidebar groups and its resources:
+:::go
+When your application starts, Halogen checks everything you registered. If a link points to a resource that the panel doesn't have, for example, the application stops with a message that tells you what to fix. Your team never meets the mistake.
+:::
+
+:::php
+The test that the installer writes checks everything you registered. If a field takes a column that its table doesn't have, for example, the test fails with a message that tells you what to fix. Your team never meets the mistake.
+:::
+
+This is the panel of our example store, :rust[with its logo, its sidebar groups and its resources:]:go[with its logo, its sidebar groups and its resources:]:php[with its resources:]
 
 ::include[../../rust/examples/shop/docs/panels/src/index.rs#panels/index/1]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/admin/panel.go#panels/index/1]{meta='title="admin/panel.go"'}
 
+::include[../../php/examples/shop/app/Providers/AdminPanelProvider.php#panels/index/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
 ## Changing the address
 
-You may serve the panel at another path using the :rust[`path`]:go[`Path`] method:
+You may serve the panel at another path using the :rust[`path`]:go[`Path`]:php[`path`] method:
 
 ::include[../../rust/examples/shop/docs/panels/src/index.rs#panels/index/path]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/index/options/panel.go#panels/index/path]{meta='title="admin/panel.go"'}
 
-To serve it on a host of its own, use :rust[`domain`]:go[`Domain`]. The panel then answers on that host only, so its path may be `/`:
+::include[../../php/examples/shop/docs/app/Panels/Path/AdminPanelProvider.php#panels/index/path]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+:::rust
+To serve it on a host of its own, use `domain`. The panel then answers on that host only, so its path may be `/`:
 
 ::include[../../rust/examples/shop/docs/panels/src/index.rs#panels/index/multiple-panels-5]{meta='title="src/warehouse/mod.rs"'}
+:::
+
+:::go
+To serve it on a host of its own, use `Domain`. The panel then answers on that host only, so its path may be `/`:
 
 ::include[../../go/examples/shop/docs/panels/index/multiple-panels/domain/panel.go#panels/index/multiple-panels-5]{meta='title="warehouse/panel.go"'}
+:::
 
 :::go
 If the host is outside your `APP_URL`, add it to the application's `TrustHosts` middleware too.
@@ -81,7 +122,7 @@ If the host is outside your `APP_URL`, add it to the application's `TrustHosts` 
 
 ## Choosing who may open the panel
 
-The rule you pass to :rust[`Panel::new`]:go[`NewPanel`] runs for every logged-in user. If it refuses, the user sees a page that says they may not enter. If someone isn't logged in, they go to the login page first. Each resource and page then has a rule of its own.
+The rule you pass to :rust[`Panel::new`]:go[`NewPanel`]:php[`accessFor`] runs for every logged-in user. If it refuses, the user sees a page that says they may not enter. If someone isn't logged in, they go to the login page first. Each resource and page then has a rule of its own.
 
 You may read more about both on the [users page](../users/index.md).
 
@@ -99,7 +140,7 @@ The logo leads to the same address. A panel can't have both a home URL and a hom
 
 ## Having more than one panel [#multiple-panels]
 
-One panel is enough for most teams. If admins and staff share their work, let [policies](../users/policies.md) decide what each of them may do. A second panel makes sense when a group needs its own address, its own first page or its own rule for who may enter.
+One panel is enough for most teams. If admins and staff share their work, let [policies](../users/policies.md) decide what each of them may do. A second panel makes sense when a group :rust[needs its own address, its own first page or its own rule]:go[needs its own address, its own first page or its own rule]:php[needs its own address or its own rule] for who may enter.
 
 If each of your customers needs the same pages with their own records, you don't need more panels. You may use [tenancy](../users/tenancy.md) instead.
 
@@ -117,11 +158,19 @@ laravel make:halogen-panel Warehouse --renderer halogenhq.dev/halogen/react
 ```
 :::
 
-In our store, the warehouse team packs orders in a panel of their own. It opens on the list of orders and has its menu at the top:
+:::php
+```bash
+php artisan halogen:install warehouse --renderer='Halogen\React\React'
+```
+:::
+
+In our store, the warehouse team packs orders in a panel of their own.:rust[ It opens on the list of orders and has its menu at the top:]:go[ It opens on the list of orders and has its menu at the top:]
 
 ::include[../../rust/examples/shop/src/warehouse/mod.rs#panels/index/multiple-panels-1]{meta='title="src/warehouse/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/index/multiple-panels/warehouse/panel.go#panels/index/multiple-panels-1]{meta='title="warehouse/panel.go"'}
+
+::include[../../php/examples/shop/docs/app/Panels/WarehousePanelProvider.php#panels/index/multiple-panels-1]{meta='title="app/Providers/WarehousePanelProvider.php"'}
 
 :::rust
 The first panel is called `Admin`. Any other panel needs an ID, which you set with the `id` method. Call it right after `Panel::new`, before you add pages, plugins or `on_boot`. They belong to the ID the panel has at that point, and the application doesn't start if the ID comes later. The ID doesn't change the address, so set `path` as well.
@@ -131,7 +180,11 @@ The first panel is called `Admin`. Any other panel needs an ID, which you set wi
 The first argument of `NewPanel` is the panel's ID. It is also the address, unless you set another one with `Path`.
 :::
 
-Two panels can't share the same host and path.
+:::php
+The argument of `Panel::make` is the panel's ID. It is also the address, unless you set another one with `path`. Name another ability with `accessFor`, so that each panel has its own rule for who may enter.
+:::
+
+:rust[Two panels can't share the same host and path.]:go[Two panels can't share the same host and path.]:php[Two panels can't share the same path.]
 
 ### Linking to another panel
 
@@ -297,20 +350,20 @@ Such a panel can't have a renderer, pages, widgets or navigation. The applicatio
 
 ## Available methods
 
-The [panel methods page](../reference/panel-methods.md) lists every method of a panel. These are the ones on this page.
+:rust[The [panel methods page](../reference/panel-methods.md) lists every method of a panel. These are the ones on this page.]:go[The [panel methods page](../reference/panel-methods.md) lists every method of a panel. These are the ones on this page.]
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Panel | `Panel::new`, `id` | `NewPanel` | Create a panel with its access rule and ID. |
-| Renderer | `renderer`, `without_ui` | `Renderer`, `WithoutUI` | Draw the pages, or serve only the API and MCP. |
-| Address | `path`, `domain` | `Path`, `Domain` | Set the path and the host. |
-| Contents | `resource`, `page`, `custom_page`, `dashboard`, `plugin` | `Resources`, `Pages`, `CustomPages`, `Dashboards`, `Plugins` | Register what the panel holds. |
-| Options per panel | `page_with`, `custom_page_with`, `plugin_with`, `without_navigation_group` | the methods of each value | Change a page or plugin in one panel. |
-| First page | `home_url`, `home_url_with` | `HomeURL`, `HomeURLFunc` | Replace the home dashboard with an address. |
-| Links | `url`, `url_in` | `IndexURLIn`, `CreateURLIn`, `EditURLIn`, `ViewURLIn`, `URL`, `URLIn`, `PageURL`, `PageURLIn` | Link to a page of this panel or another. |
-| Current panel | `is_panel`, `halogen::panel` | `CurrentPanel` | Tell which panel is open. |
-| Middleware | `middleware`, `auth_middleware`, `tenant_middleware` | `Middleware`, `AuthMiddleware`, `TenantMiddleware` | Run code on every request, after login or under a tenant. |
-| Session | `is_session_read_only` | `IsSessionReadOnly` | Tell whether a session write would be lost. |
-| Routes | `routes`, `authenticated_routes` | `Routes`, `AuthenticatedRoutes` | Add routes for everyone or for the panel's users. |
-| Errors | `error_notification`, `without_error_notifications` | `ErrorNotification`, `WithoutErrorNotifications` | Change the messages of failed requests or turn them off. |
-| Start | `on_boot` | `OnBoot` | Run code when the application starts. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Panel | `Panel::new`, `id` | `NewPanel` | `Panel::make`, `accessFor` | Create a panel with its access rule and ID. |
+| Renderer | `renderer`, `without_ui` | `Renderer`, `WithoutUI` | `renderer` | Draw the pages, or serve only the API and MCP. |
+| Address | `path`, `domain` | `Path`, `Domain` | `path` | Set the path and the host. |
+| Contents | `resource`, `page`, `custom_page`, `dashboard`, `plugin` | `Resources`, `Pages`, `CustomPages`, `Dashboards`, `Plugins` | `resources` | Register what the panel holds. |
+| Options per panel | `page_with`, `custom_page_with`, `plugin_with`, `without_navigation_group` | the methods of each value |  | Change a page or plugin in one panel. |
+| First page | `home_url`, `home_url_with` | `HomeURL`, `HomeURLFunc` |  | Replace the home dashboard with an address. |
+| Links | `url`, `url_in` | `IndexURLIn`, `CreateURLIn`, `EditURLIn`, `ViewURLIn`, `URL`, `URLIn`, `PageURL`, `PageURLIn` |  | Link to a page of this panel or another. |
+| Current panel | `is_panel`, `halogen::panel` | `CurrentPanel` |  | Tell which panel is open. |
+| Middleware | `middleware`, `auth_middleware`, `tenant_middleware` | `Middleware`, `AuthMiddleware`, `TenantMiddleware` |  | Run code on every request, after login or under a tenant. |
+| Session | `is_session_read_only` | `IsSessionReadOnly` |  | Tell whether a session write would be lost. |
+| Routes | `routes`, `authenticated_routes` | `Routes`, `AuthenticatedRoutes` |  | Add routes for everyone or for the panel's users. |
+| Errors | `error_notification`, `without_error_notifications` | `ErrorNotification`, `WithoutErrorNotifications` |  | Change the messages of failed requests or turn them off. |
+| Start | `on_boot` | `OnBoot` |  | Run code when the application starts. |

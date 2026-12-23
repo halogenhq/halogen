@@ -20,9 +20,9 @@ final class Slot
 
     private Color|CustomColor|null $color = null;
 
-    private function __construct(private readonly ?string $text) {}
+    private function __construct(private readonly string|Markdown|null $text) {}
 
-    public static function text(string $text): self
+    public static function text(string|Markdown $text): self
     {
         return new self($text);
     }
@@ -58,6 +58,11 @@ final class Slot
     {
         return $this->text === null
             ? new FieldSlotCharacterCount
-            : new FieldSlotText(color: $this->color ?? Absent::Property, icon: $this->icon ?? Absent::Property, text: $this->text);
+            : new FieldSlotText(
+                color: $this->color ?? Absent::Property,
+                html: $this->text instanceof Markdown ? $this->text->toHtml() : Absent::Property,
+                icon: $this->icon ?? Absent::Property,
+                text: is_string($this->text) ? $this->text : Absent::Property,
+            );
     }
 }

@@ -1,0 +1,116 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\CommentStatus;
+use App\Enums\Role;
+use App\Enums\Stage;
+use App\Models\Comment;
+use App\Models\Meetup;
+use App\Models\Post;
+use App\Models\User;
+use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\Http;
+
+use function Pest\Laravel\actingAs;
+use function Pest\Laravel\get;
+use function Pest\Laravel\getJson;
+use function Pest\Laravel\postJson;
+
+function actAs(Role $role): User
+{
+    $user = User::query()->where('role', $role)->oldest('id')->firstOrFail();
+    actingAs($user->forceFill(['locale' => 'en']));
+
+    return $user;
+}
+
+it('schedules a post from the modal of Publish, with the date that it holds', function () {
+    actAs(Role::Editor);
+    $post = Post::query()->where('stage', Stage::Ready)->where('published', false)->firstOrFail();
+    $version = $post->lock_version;
+
+    getJson("/admin/forge/posts/{$post->id}/action-modal?action=publish.schedule-post&input=".rawurlencode('{"published_at":"2031-02-01T02:00:00Z"}'))
+        ->assertOk()->assertJsonPath('fill.publish_on', '2031-02-01T02:00:00Z');
+    postJson("/admin/forge/posts/{$post->id}/actions/publish.schedule-post", ['publish_on' => '2031-02-01T02:00:00Z'])->assertRedirect();
+
+    $post->refresh();
+    expect($post->published)->toBeFalse()->and($post->published_at?->toJSON())->toBe('2031-02-01T02:00:00.000000Z')->and($post->lock_version)->toBe($version + 1);
+});
+
+it("keeps the desk's actions from a writer", function () {
+    $writer = actAs(Role::Author);
+    $draft = Post::query()->whereBelongsTo($writer)->where('published', false)->firstOrFail();
+    $draft->forceFill(['stage' => Stage::Draft])->save();
+
+    postJson("/admin/forge/posts/{$draft->id}/actions/change-author", ['user_id' => 1])->assertForbidden();
+    postJson('/admin/forge/posts/actions/sync-partner-feed')->assertForbidden();
+    postJson("/admin/forge/posts/{$draft->id}/actions/submit-for-review")->assertRedirect();
+    expect($draft->refresh()->stage)->toBe(Stage::InReview);
+    postJson("/admin/forge/posts/{$draft->id}/actions/submit-for-review")->assertForbidden();
+});
+
+it("files the partners' articles once, by their address", function () {
+    $editor = actAs(Role::Editor);
+    $feed = fn (string $title): array => [['title' => $title, 'url' => 'https://partner.example/a']];
+    Http::fakeSequence('partners.theforge.example/*')->push($feed('First'))->push($feed('Second'))->pushStatus(503);
+
+    postJson('/admin/forge/posts/actions/sync-partner-feed')->assertRedirect();
+    postJson('/admin/forge/posts/actions/sync-partner-feed')->assertRedirect();
+    postJson('/admin/forge/posts/actions/sync-partner-feed')->assertRedirect();
+
+    $filed = Post::query()->where('canonical_url', 'https://partner.example/a')->get();
+    expect($filed)->toHaveCount(1)->and($filed[0]->title)->toBe('Second')->and($filed[0]->user_id)->toBe($editor->id);
+});
+
+it('moderates a selection of comments', function () {
+    actAs(Role::Moderator);
+    $pending = Comment::query()->where('status', CommentStatus::Pending)->limit(2)->get();
+
+    postJson('/admin/forge/comments/bulk-actions/approve-selected', ['keys' => $pending->map(fn (Comment $comment): string => (string) $comment->id)->all()])->assertRedirect();
+    expect($pending->fresh()->pluck('status')->unique()->all())->toBe([CommentStatus::Approved]);
+    get('/admin/forge/comments?tab=pending')->assertOk();
+});
+
+it("copies a post's section to the selected posts", function () {
+    actAs(Role::Editor);
+    [$source, $other] = Post::query()->whereNotNull('category_id')->get()->unique('category_id')->take(2)->values()->all();
+
+    postJson("/admin/forge/posts/{$source->id}/actions/copy-category-to-selected", ['posts' => [(string) $other->id, '999999']])->assertRedirect();
+    expect($other->refresh()->only(['category_id', 'subcategory_id']))->toBe($source->only(['category_id', 'subcategory_id']));
+});
+
+it("duplicates a meetup as next month's", function () {
+    actAs(Role::Moderator);
+    $meetup = Meetup::query()->firstOrFail();
+    $meetup->forceFill(['starts_at' => Date::parse('2027-01-31 11:00:00'), 'ends_at' => Date::parse('2027-01-31 13:00:00'), 'registration_closes_at' => null])->save();
+
+    postJson("/admin/forge/meetups/{$meetup->id}/actions/replicate")->assertRedirect()->assertSessionHasNoErrors();
+    $copy = Meetup::query()->latest('id')->firstOrFail();
+    expect($copy->id)->not->toBe($meetup->id)->and($copy->starts_at->toJSON())->toBe('2027-02-28T11:00:00.000000Z')->and($copy->title)->toBe($meetup->title);
+});
+
+it('dates and publishes a post from the header of its section, for the save to write', function () {
+    $run = fn (Post $post) => postJson('/admin/forge/posts/form-actions/publish-now', ['action' => 'update', 'key' => $post->id, 'state' => ['published' => false]]);
+    $draft = Post::query()->where('published', false)->firstOrFail();
+    actAs(Role::Editor);
+    Date::setTestNow('2031-01-01T00:00:00Z');
+
+    $run($draft)->assertOk()->assertExactJson(['state' => ['published' => true, 'published_at' => '2031-01-01T00:00:00Z']]);
+    expect($draft->refresh()->published)->toBeFalse();
+
+    $contributor = actAs(Role::Contributor);
+    $run(Post::query()->whereBelongsTo($contributor)->firstOrFail())->assertForbidden()->assertJsonPath('message', 'An editor publishes your posts.');
+});
+
+it("asks a meetup's stream whether it answers", function () {
+    actAs(Role::Moderator);
+    $run = fn (array $state) => postJson('/admin/forge/meetups/form-actions/test-stream', ['action' => 'create', 'state' => $state]);
+    Http::fakeSequence('live.theforge.example/*')->pushStatus(200)->pushStatus(503);
+
+    foreach (['success', 'warning'] as $status) {
+        $run(['online' => true, 'stream_url' => 'https://live.theforge.example/rust'])->assertOk()->assertJsonPath('notification.status', $status);
+    }
+    $run(['online' => true])->assertUnprocessable()->assertJsonPath('message', "Enter the stream's https:// address first.");
+    Http::assertSentCount(2);
+});

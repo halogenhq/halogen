@@ -1,13 +1,13 @@
 ---
 name: writing-halogen-docs
-description: Write or review Halogen's docs. Covers the voice, how detailed a page is, demos, Rust and Go renderings, Shop samples, navigation, diagnostics and upgrade guides. Use when changing a page, its samples or its previews, or when checking links and examples.
+description: Write or review Halogen's docs. Covers the voice, how detailed a page is, demos, each language's rendering, Shop samples, navigation, diagnostics and upgrade guides. Use when changing a page, its samples or its previews, or when checking links and examples.
 ---
 
 # Write Halogen docs
 
 Halogen's docs read like Laravel's. A developer who has never seen a method can read one short paragraph, copy the code under it and know what they will get. [Select](../../../docs/forms/select.md) is the model for a component's page. Read it before you write.
 
-**Every pass starts with a blank file.** Read the old page, both backends' code and the tests first. Then write the whole page as one account of how the feature works. Never patch or append, including during review, a code change or conflict resolution.
+**Every pass starts with a blank file.** Read the old page, each backend's code and the tests first. Then write the whole page as one account of how the feature works. Never patch or append, including during review, a code change or conflict resolution.
 
 ## Voice
 
@@ -39,7 +39,7 @@ A reader should never need the source to use a public method.
 - Put a warning at an option that can expose or lose data, and say how to use it safely.
 - Never hide content in `<details>`, and never leave a method only in a table.
 
-Check a fact in both backends before writing it. Describe a difference between them in a language block.
+Check a fact in each backend before writing it. Describe a difference between them in a language block.
 
 ## The shape of a page
 
@@ -50,12 +50,12 @@ Check a fact in both backends before writing it. Describe a difference between t
 | Guide | What you will build, what you need, then each step with its code and how to check it. Put a failure beside the step that causes it. |
 | Tutorial chapter | Start from the last chapter's Shop. Name each step for what appears on screen. Show the complete change, its result and the next chapter. |
 | Reference | One searchable heading or row for each item, with an example of its use. |
-| Upgrade guide | One page for each minor and both languages. Open with the time it takes and a list of changes by impact. For each change give who is affected, the code before and after, and how to check. |
+| Upgrade guide | One page for each minor and every released language. Open with the time it takes and a list of changes by impact. For each change give who is affected, the code before and after, and how to check. |
 
 - Name a heading for the task: "Grouping options", "Searching on the server". Use sentence case.
 - Keep to H2 and H3. Under a heading, write a sentence before any code or table.
 - A page answers one subject. If it grows past about 2,500 words, look for a second subject in it.
-- In `## Available methods`, use `Option | Rust | Go | Does`. Keep a method's variants and its opt-out on one row.
+- In `## Available methods`, use `Option | Rust | Go | PHP | Does`. Keep a method's variants and its opt-out on one row. Leave a cell empty where a language has no such method. A page that PHP waits for has no PHP column.
 
 ## Demos
 
@@ -71,9 +71,11 @@ See [live previews](shop.md#live-previews) for how to make one.
 
 `docs/meta.json` orders the sections and each folder's `meta.json` orders its pages, with a title and separators such as `---Available fields---`. List each page once, without its extension.
 
-Write `docs/<section>/<page>.md` once for both languages. `scripts/docs-pages.mjs` renders it for Rust and for Go. `docs/shared` is the guide for building a renderer. Its pages name no backend language, so they have no language blocks, includes, previews or `api`.
+Write `docs/<section>/<page>.md` once for every language. `scripts/docs-pages.mjs` renders it for Rust, Go and PHP. `docs/shared` is the guide for building a renderer. Its pages name no backend language, so they have no language blocks, includes, previews or `api`.
 
-If an entire page differs between the languages, use `<page>.rust.md` and `<page>.go.md` with the same title and type. For a Rust page without a Go counterpart, record its `page` and `phase` in `docs/known-missing.json`.
+If an entire page differs between the languages, use `<page>.rust.md`, `<page>.go.md` and `<page>.php.md` with the same title and type.
+
+`docs/known-missing.json` lists what a language doesn't have yet, each with its `language`, its `page` and the roadmap `task` that writes it. With `section`, the ID of a heading, only that section waits. The language's rendering leaves out a page or a section that is listed, and a link to it keeps its text alone. When you write one, take off its entry. A language without a release has no upgrade guides, and they need no entry.
 
 ### Front matter
 
@@ -97,16 +99,16 @@ api:
 ### Language blocks and spans
 
 ```md
-You may add a search box using the :rust[`searchable`]:go[`Searchable`] method:
+You may add a search box using the :rust[`searchable`]:go[`Searchable`]:php[`searchable`] method:
 
 :::go
 Pass the constants in the order you want to show them.
 :::
 ```
 
-Use adjacent spans for names and short phrases. Use blocks for sentences, lists and steps that differ. Keep H2 and H3 headings outside blocks, since both renderings need the same headings in the same order. Put a `:::warning` inside a longer fence, such as `::::go`. Never nest language directives.
+Use adjacent spans for names and short phrases. Use blocks for sentences, lists and steps that differ. Keep H2 and H3 headings outside blocks, since every rendering needs the same headings in the same order. Put a `:::warning` inside a longer fence, such as `::::go`. Never nest language directives.
 
-Read both renderings with `read(source(page, language), language)` from `scripts/docs-pages.mjs`. Each must read as if it were written for that language alone.
+Read every rendering with `read(source(page, language), language)` from `scripts/docs-pages.mjs`. Each must read as if it were written for that language alone.
 
 ### Links
 
@@ -118,15 +120,17 @@ Read both renderings with `read(source(page, language), language)` from `scripts
 
 ## Samples
 
-Include Rust and Go from the [two Shops](shop.md#sample-files), one after the other. Never type a Rust or Go fence on a page. Commands, configuration, frontend code and output stay in fences.
+Include Rust, Go and PHP from the [three Shops](shop.md#sample-files), one after the other. Never type a Rust, Go or PHP fence on a page. Commands, configuration, frontend code and output stay in fences.
 
 ```md
 ::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/5]{meta='title="src/admin/resources/customers.rs" preview="An open Country select with its countries under North America and Europe."'}
 
 ::include[../../go/examples/shop/docs/forms/select/admin/customer_forms.go#forms/select/5]{meta='title="admin/customer_forms.go"'}
+
+::include[../../php/examples/shop/docs/forms/select.php#forms/select/5]{meta='title="app/Admin/CustomerResource.php"'}
 ```
 
-- `title` is the file in the reader's application. `preview` is the demo's alt text, only on the Rust include. Describe the labels and values it shows.
+- `title` is the file in the reader's application. `preview` is the demo's alt text, only on the Rust include. The other languages show the same demo, so their samples declare the same thing. Describe the labels and values it shows.
 - Show the few lines that matter. Show a whole resource only where the reader needs all of it.
 - Mark a rejected Rust case with `lang="rust,compile_fail"` and quote its `.stderr` in a `text` fence.
 

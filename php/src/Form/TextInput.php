@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Form;
 
 use Closure;
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Schema\Absent;
@@ -49,7 +50,7 @@ final class TextInput extends Field
     private int|float|null $multipleOf = null;
 
     // The setters that compare it with another field's number.
-    /** @var array<string, Column<Model, mixed>> */
+    /** @var array<string, Column<Model|Input, mixed>> */
     private array $compared = [];
 
     private ?string $prefix = null;
@@ -75,7 +76,7 @@ final class TextInput extends Field
     /** @var list<string> */
     private array $datalist = [];
 
-    /** @param Column<Model, string|int|float> $column */
+    /** @param Column<Model|Input, string|int|float> $column */
     public static function make(Column $column): self
     {
         return new self($column);
@@ -254,26 +255,26 @@ final class TextInput extends Field
     /**
      * Takes a number greater than another field's, which leaves it free while it has none.
      *
-     * @param  Column<Model, int|float|string>  $column
+     * @param  Column<Model|Input, int|float|string>  $column
      */
     public function gt(Column $column): self
     {
         return $this->comparedWith($column, RuleKind::Gt, fn (int $order): bool => $order > 0);
     }
 
-    /** @param Column<Model, int|float|string> $column */
+    /** @param Column<Model|Input, int|float|string> $column */
     public function gte(Column $column): self
     {
         return $this->comparedWith($column, RuleKind::Gte, fn (int $order): bool => $order >= 0);
     }
 
-    /** @param Column<Model, int|float|string> $column */
+    /** @param Column<Model|Input, int|float|string> $column */
     public function lt(Column $column): self
     {
         return $this->comparedWith($column, RuleKind::Lt, fn (int $order): bool => $order < 0);
     }
 
-    /** @param Column<Model, int|float|string> $column */
+    /** @param Column<Model|Input, int|float|string> $column */
     public function lte(Column $column): self
     {
         return $this->comparedWith($column, RuleKind::Lte, fn (int $order): bool => $order <= 0);
@@ -381,6 +382,11 @@ final class TextInput extends Field
         return $this->isPassword;
     }
 
+    public function mayBeMissing(): bool
+    {
+        return $this->isCurrentPassword || parent::mayBeMissing();
+    }
+
     protected function isScalar(mixed $value): bool
     {
         return is_string($value) || $this->isNumber() && (is_int($value) || is_float($value));
@@ -408,7 +414,7 @@ final class TextInput extends Field
     }
 
     /**
-     * @param  Column<Model, int|float|string>  $column
+     * @param  Column<Model|Input, int|float|string>  $column
      * @param  Closure(int): bool  $holds
      */
     private function comparedWith(Column $column, RuleKind $kind, Closure $holds): self

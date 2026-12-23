@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Newsroom;
 
+use Halogen\Action\DeleteAction;
+use Halogen\Action\DeleteBulkAction;
+use Halogen\Action\EditAction;
+use Halogen\Action\ReplicateAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -52,6 +56,11 @@ class ArticleResource extends Resource
             SelectFilter::enum($article->status)->multiple(),
             SelectFilter::relationship($article->issue->title),
             SelectFilter::relationship($article->author->name),
-        ]);
+        ])->recordActions([
+            EditAction::make(),
+            DeleteAction::make(),
+            ReplicateAction::make()->mutateRecordDataUsing(fn (array $values, Article $article): array => [...$values, 'title' => "Copy of {$article->title}"]),
+            Move::class,
+        ])->toolbarActions([DeleteBulkAction::make(), MoveSelected::class]);
     }
 }

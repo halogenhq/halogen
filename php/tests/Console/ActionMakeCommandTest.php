@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+
+use Halogen\Tests\Console\ScratchTestCase;
+use Illuminate\Support\Facades\File;
+
+uses(ScratchTestCase::class);
+
+it('writes an action of a record', function () {
+    ScratchTestCase::command('make:halogen-action', ['name' => 'Publish', '--model' => 'Article'])
+        ->expectsOutputToContain("Add [App\Admin\Actions\Publish::class] to the recordActions() of the resource's table.")->assertSuccessful();
+
+    expect(File::get(app_path('Admin/Actions/Publish.php')))->toBe(<<<'PHP'
+        <?php
+
+        namespace App\Admin\Actions;
+
+        use App\Models\Article;
+        use Halogen\Action\Action;
+        use Halogen\Action\ActionResult;
+        use Halogen\Action\Definition;
+        use Halogen\Action\Input;
+        use Illuminate\Database\Eloquent\Model;
+
+        /** @extends Action<Article> */
+        class Publish extends Action
+        {
+            protected string $model = Article::class;
+
+            public function ability(): string
+            {
+                return 'update';
+            }
+
+            public function definition(Definition $action): Definition
+            {
+                return $action->requiresConfirmation();
+            }
+
+            public function handle(Model $record, Input $input): ActionResult
+            {
+                return ActionResult::success('Done.');
+            }
+        }
+
+        PHP)->and(File::exists(app_path('Admin/Actions/PublishInput.php')))->toBeFalse();
+});
+
+it('writes an action of the selection, with what its modal asks for', function () {
+    ScratchTestCase::command('make:halogen-action', ['name' => 'Archive', '--model' => 'Article', '--bulk' => true, '--input' => true, '--panel' => 'back-office'])
+        ->expectsOutputToContain('to the toolbarActions()')->assertSuccessful();
+
+    expect(File::get(app_path('BackOffice/Actions/Archive.php')))
+        ->toContain('/** @extends BulkAction<Article, ArchiveInput> */', 'return $action->schema(ArchiveInput::class, fn (Columns $input): array => [', "            Textarea::make(\$input->note),\n        ]);", 'Input $input): void')
+        ->and(File::get(app_path('BackOffice/Actions/ArchiveInput.php')))->toContain('namespace App\BackOffice\Actions;', 'final readonly class ArchiveInput implements Input', 'public ?string $note,');
+});
+
+it('leaves what exists alone, unless forced', function () {
+    File::ensureDirectoryExists(app_path('Admin/Actions'));
+    File::put(app_path('Admin/Actions/PublishInput.php'), 'mine');
+    $command = ['name' => 'Publish', '--model' => 'Article', '--input' => true];
+
+    ScratchTestCase::command('make:halogen-action', $command)->expectsOutputToContain('[App\Admin\Actions\PublishInput] already exists.');
+    expect(File::get(app_path('Admin/Actions/PublishInput.php')))->toBe('mine')->and(File::exists(app_path('Admin/Actions/Publish.php')))->toBeFalse();
+    ScratchTestCase::command('make:halogen-action', [...$command, '--force' => true])->assertSuccessful();
+    expect(File::get(app_path('Admin/Actions/PublishInput.php')))->not->toBe('mine');
+});
+
+it('asks for the model', function () {
+    ScratchTestCase::command('make:halogen-action', ['name' => 'Publish'])->expectsQuestion('Which model does the action run on?', 'Role')
+        ->expectsOutputToContain('[App\Models\Role] is no Eloquent model.');
+    ScratchTestCase::command('make:halogen-action', ['name' => 'Publish', '--no-interaction' => true])->expectsOutputToContain('Name the model that the action runs on with --model.');
+    expect(File::exists(app_path('Admin')))->toBeFalse();
+});

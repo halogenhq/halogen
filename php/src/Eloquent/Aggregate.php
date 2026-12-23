@@ -1,0 +1,89 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Eloquent;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation as EloquentRelation;
+use Illuminate\Support\Str;
+
+/**
+ * What the database computes of the records that a relation relates to each record.
+ *
+ * @internal
+ */
+final readonly class Aggregate
+{
+    /** @param Relation<*>|RelatedColumn<*, mixed> $of */
+    public function __construct(public AggregateFunction $function, private Relation|RelatedColumn $of) {}
+
+    /** The attribute that Laravel gives it, such as `comments_count`. */
+    public function name(): string
+    {
+        return implode('_', array_filter([Str::snake($this->relation()), $this->function->value, $this->column()?->name()]));
+    }
+
+    /** @return class-string<Model> */
+    public function model(): string
+    {
+        return $this->of->model();
+    }
+
+    public function relation(): string
+    {
+        return $this->of instanceof RelatedColumn ? $this->of->relation() : $this->of->name();
+    }
+
+    /** @return class-string<EloquentRelation<*, *, *>>|null */
+    public function relationType(): ?string
+    {
+        return $this->of->relationType();
+    }
+
+    /** @return RelatedColumn<*, mixed>|null */
+    public function column(): ?RelatedColumn
+    {
+        return $this->of instanceof RelatedColumn ? $this->of : null;
+    }
+
+    /**
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @param  callable(Builder<Model>): mixed  $scope
+     */
+    public function select(Builder $query, callable $scope): void
+    {
+        $relation = ["{$this->relation()} as {$this->name()}" => $scope];
+        match ($this->function) {
+            AggregateFunction::Count => $query->withCount($relation),
+            AggregateFunction::Exists => $query->withExists($relation),
+            AggregateFunction::Sum => $query->withSum($relation, (string) $this->column()?->name()),
+            AggregateFunction::Avg => $query->withAvg($relation, (string) $this->column()?->name()),
+        };
+    }
+
+    /** Of no record, a sum is zero and an average nothing. */
+    public function read(Model $record): int|float|string|bool|null
+    {
+        $value = $record->getAttribute($this->name());
+        $value = is_numeric($value) ? $value : ($this->function === AggregateFunction::Sum ? 0 : null);
+
+        return match ($this->function) {
+            AggregateFunction::Count => (int) $value,
+            AggregateFunction::Exists => (bool) $record->getAttribute($this->name()),
+            AggregateFunction::Avg => $value === null ? null : (float) $value,
+            // A decimal goes over the wire as the text that its cast gives.
+            AggregateFunction::Sum => is_string($value) && str_contains($value, '.') && $this->isDecimal() ? $value : $value + 0,
+        };
+    }
+
+    private function isDecimal(): bool
+    {
+        $column = $this->column();
+
+        return $column !== null && str_starts_with((string) ModelCast::of($column->holder(), $column->name()), 'decimal');
+    }
+}

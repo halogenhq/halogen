@@ -35,6 +35,26 @@ final class Relation
     /**
      * @internal
      *
+     * @return class-string<Model>
+     */
+    public function model(): string
+    {
+        return $this->_relation[0];
+    }
+
+    /**
+     * @internal
+     *
+     * @return class-string<TRelation>
+     */
+    public function relationType(): string
+    {
+        return $this->_relation[2];
+    }
+
+    /**
+     * @internal
+     *
      * @return array{class-string<Model>, string, string} The model with the relation, and its columns of the type and of the key.
      */
     public function morphColumns(): array

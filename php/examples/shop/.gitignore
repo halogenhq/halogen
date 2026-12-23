@@ -1,0 +1,6 @@
+.env
+/.phpunit.cache/
+/database/*.sqlite*
+/public/storage
+/public/vendor
+/vendor/

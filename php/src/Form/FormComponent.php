@@ -7,15 +7,18 @@ namespace Halogen\Form;
 use Halogen\Schema\BuiltinComponent;
 
 /**
- * What stands in a form over several fields.
+ * What stands in a form beside its fields, and may hold some of them.
  *
  * @internal
  */
 interface FormComponent
 {
-    /** @return non-empty-list<Field> */
+    /** @return list<Field> */
     public function fields(): array;
 
-    /** @param non-empty-list<Field> $fields Its fields as the user sees them. */
-    public function toSchema(array $fields): BuiltinComponent;
+    /** Shows it and its fields only where the layout around it shows. */
+    public function hideWithin(Shown $outer): void;
+
+    /** Null for a user who sees none of it. */
+    public function toSchema(ShownForm $form): ?BuiltinComponent;
 }

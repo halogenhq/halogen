@@ -47,6 +47,21 @@ final readonly class TenantOwnership
     }
 
     /**
+     * Keeps what a relation relates to a record that the tenants share to the tenant's own. A tenant's record relates no
+     * other's.
+     *
+     * @param  Resource<*>  $resource  The record's.
+     * @param  Builder<Model>  $related
+     */
+    public function scopeRelated(Resource $resource, Builder $related): void
+    {
+        $owner = $this->keepsToTenant($resource) ? null : $this->container->make(PanelResources::class)->ofModel($related->getModel()::class);
+        if ($owner !== null) {
+            $this->scope($owner, $related);
+        }
+    }
+
+    /**
      * Gives a new record to the tenant, whatever the request says.
      *
      * @param  Resource<*>  $resource

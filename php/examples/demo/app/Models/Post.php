@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Str;
 
 final class Post extends Model
@@ -60,6 +61,16 @@ final class Post extends Model
     public function comments(): HasMany
     {
         return $this->hasMany(Comment::class);
+    }
+
+    /**
+     * The newsletter's issues that lead with the post.
+     *
+     * @return MorphMany<Issue, $this>
+     */
+    public function issues(): MorphMany
+    {
+        return $this->morphMany(Issue::class, 'lead');
     }
 
     /** @return BelongsToMany<Tag, $this> */

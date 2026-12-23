@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Form;
 
 use Closure;
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Http\Catalog;
 use Halogen\Schema\Expr;
@@ -32,7 +33,7 @@ trait HasRules
     /**
      * The columns of the other fields that a rule reads.
      *
-     * @var list<Column<Model, mixed>>
+     * @var list<Column<Model|Input, mixed>>
      */
     public private(set) array $reads = [];
 
@@ -141,14 +142,14 @@ trait HasRules
      * Requires a value while the other field has this one, in the browser and on the server. Any of the field's
      * `requiredIf()`, `requiredUnless()`, `requiredWith()`, `requiredWithout()` and `requiredIfAccepted()` requires it.
      *
-     * @param  Column<Model, mixed>  $column
+     * @param  Column<Model|Input, mixed>  $column
      */
     public function requiredIf(Column $column, mixed $value): static
     {
         return $this->addRequiredWhen(field($column)->eq($value));
     }
 
-    /** @param Column<Model, mixed> $column */
+    /** @param Column<Model|Input, mixed> $column */
     public function requiredUnless(Column $column, mixed $value): static
     {
         return $this->addRequiredWhen(field($column)->eq($value)->not());
@@ -157,20 +158,20 @@ trait HasRules
     /**
      * Requires a value while the other field has any.
      *
-     * @param  Column<Model, mixed>  $column
+     * @param  Column<Model|Input, mixed>  $column
      */
     public function requiredWith(Column $column): static
     {
         return $this->addRequiredWhen(field($column)->filled());
     }
 
-    /** @param Column<Model, mixed> $column */
+    /** @param Column<Model|Input, mixed> $column */
     public function requiredWithout(Column $column): static
     {
         return $this->addRequiredWhen(field($column)->blank());
     }
 
-    /** @param Column<Model, bool> $column */
+    /** @param Column<Model|Input, bool> $column */
     public function requiredIfAccepted(Column $column): static
     {
         return $this->addRequiredWhen(field($column)->isTrue());
@@ -188,13 +189,13 @@ trait HasRules
         return $this;
     }
 
-    /** @param Column<Model, mixed> $column */
+    /** @param Column<Model|Input, mixed> $column */
     public function prohibitedIf(Column $column, mixed $value): static
     {
         return $this->beside($column, RuleKind::ProhibitedIf, fn (mixed $own, mixed $other): bool => ! self::isEmpty($own) && Condition::equals($other, enum_value($value)), $value);
     }
 
-    /** @param Column<Model, mixed> $column */
+    /** @param Column<Model|Input, mixed> $column */
     public function prohibitedUnless(Column $column, mixed $value): static
     {
         return $this->beside($column, RuleKind::ProhibitedUnless, fn (mixed $own, mixed $other): bool => ! self::isEmpty($own) && ! Condition::equals($other, enum_value($value)), $value);
@@ -203,20 +204,20 @@ trait HasRules
     /**
      * Refuses a value in the other field while this one has any.
      *
-     * @param  Column<Model, mixed>  $column
+     * @param  Column<Model|Input, mixed>  $column
      */
     public function prohibits(Column $column): static
     {
         return $this->beside($column, RuleKind::Prohibits, fn (mixed $own, mixed $other): bool => ! self::isEmpty($own) && ! self::isEmpty($other));
     }
 
-    /** @param Column<Model, mixed> $column */
+    /** @param Column<Model|Input, mixed> $column */
     public function same(Column $column): static
     {
         return $this->beside($column, RuleKind::Same, fn (mixed $own, mixed $other): bool => ! Condition::equals($own, $other));
     }
 
-    /** @param Column<Model, mixed> $column */
+    /** @param Column<Model|Input, mixed> $column */
     public function different(Column $column): static
     {
         return $this->beside($column, RuleKind::Different, Condition::equals(...));
@@ -265,7 +266,7 @@ trait HasRules
     /**
      * A rule that compares the field's value with another field's.
      *
-     * @param  Column<Model, mixed>  $column
+     * @param  Column<Model|Input, mixed>  $column
      * @param  Closure(mixed, mixed): bool  $refuses
      */
     protected function beside(Column $column, RuleKind $kind, Closure $refuses, mixed $value = null, string $form = ''): static

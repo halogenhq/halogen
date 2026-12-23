@@ -13,25 +13,31 @@ related:
 
 Sometimes the same panel serves several groups that must not see each other's records. Our shop may have several stores, for example, each with its own team and its own coupons. In Halogen, each of these groups is a tenant.
 
-You tell the panel which model is the tenant using the :rust[`tenant`]:go[`Tenant`] method:
+You tell the panel which model is the tenant using the :rust[`tenant`]:go[`Tenant`]:php[`tenant`] method:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/tenancy.rs#users-and-access/tenancy/set-up-2]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/tenancy/set-up/admin/panel.go#users-and-access/tenancy/set-up-2]{meta='title="admin/panel.go"'}
 
-Every page then belongs to one store, and has the store in its address, such as :rust[`/admin/audio/orders`]:go[`/shops/audio/orders`]. A menu lets the user switch to another store.
+::include[../../php/examples/shop/docs/app/Tenancy/AdminPanelProvider.php#users-and-access/tenancy/set-up-2]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+Every page then belongs to one store, and has the store in its address, such as :rust[`/admin/audio/orders`]:go[`/shops/audio/orders`]:php[`/admin/audio/orders`]. A menu lets the user switch to another store.
 
 ## Setting up the models [#set-up]
 
-:rust[Implement `Tenant` on the store, which gives it a name and a logo. Then implement `HasTenants` on the user, which says which stores they may open.]:go[Give the store a name and a logo with two methods. Then add two methods to the user, which say which stores they may open.] This example keeps the members of each store in a `store_user` table:
+:rust[Implement `Tenant` on the store, which gives it a name and a logo. Then implement `HasTenants` on the user, which says which stores they may open.]:go[Give the store a name and a logo with two methods. Then add two methods to the user, which say which stores they may open.]:php[Implement `Tenant` on the store, which gives it a name. Then implement `HasTenants` on the user, which says which stores they may open.] This example keeps the members of each store in a `store_user` table:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/tenancy.rs#users-and-access/tenancy/set-up-1]{meta='title="src/models/store.rs"'}
 
 ::include[../../go/examples/shop/models/store.go#users-and-access/tenancy/set-up-1]{meta='title="models/store.go"'}
 
-- :rust[`name` and `avatar_url`]:go[`TenantName` and `TenantAvatarURL`] are what the menu shows. The logo is optional.
-- :rust[`tenants`]:go[`Tenants`] lists the user's stores, in the order of the menu.
-- :rust[`can_access_tenant`]:go[`CanAccessTenant`] says whether the user may open one store. Halogen asks on every request, so a bookmark stops working once a user leaves the store.
+::include[../../php/examples/shop/docs/models/Store.php#users-and-access/tenancy/set-up-1]{meta='title="app/Models/Store.php"'}
+
+::include[../../php/examples/shop/docs/app/Tenancy/User.php#users-and-access/tenancy/set-up-1]{meta='title="app/Models/User.php"'}
+
+:rust[- `name` and `avatar_url` are what the menu shows. The logo is optional.]:go[- `TenantName` and `TenantAvatarURL` are what the menu shows. The logo is optional.]:php[- `tenantName` is what the menu shows.]
+- :rust[`tenants`]:go[`Tenants`]:php[`panelTenants`] lists the user's stores, in the order of the menu.
+- :rust[`can_access_tenant`]:go[`CanAccessTenant`]:php[`canAccessTenant`] says whether the user may open one store. Halogen asks on every request, so a bookmark stops working once a user leaves the store.
 
 An admin may open every store here, without being a member.
 
@@ -39,15 +45,27 @@ The store's address comes from the model's route key, which is its slug here. Gi
 
 ### Choosing the first store
 
-After login, the panel opens the first store of the list. You may open another one with a :rust[`default_tenant`]:go[`DefaultTenant`] method on the user, beside the ones above. This example opens the oldest store:
+After login, the panel opens the first store of the list. :rust[You may open another one with a `default_tenant` method on the user, beside the ones above.]:go[You may open another one with a `DefaultTenant` method on the user, beside the ones above.]:php[To open another one, implement `HasDefaultTenant` on the user too.] This example opens the oldest store:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/tenancy.rs#users-and-access/tenancy/default-tenant]{meta='title="src/models/store.rs"'}
 
 ::include[../../go/examples/shop/models/store.go#users-and-access/tenancy/default-tenant]{meta='title="models/store.go"'}
 
-:go[If you return `nil`, the panel opens the first store of the list.]
+::include[../../php/examples/shop/docs/app/Tenancy/Choosing/User.php#users-and-access/tenancy/default-tenant]{meta='title="app/Models/User.php"'}
 
+:go[If you return `nil`, the panel opens the first store of the list.]:php[If you return `null`, the panel opens the first store of the list.]
+
+:::rust
 A user without any store goes to the page that [opens a new one](tenant-domains-and-billing.md#register-a-store), if your panel has it and they may use it. Otherwise they get a `403`.
+:::
+
+:::go
+A user without any store goes to the page that [opens a new one](tenant-domains-and-billing.md#register-a-store), if your panel has it and they may use it. Otherwise they get a `403`.
+:::
+
+:::php
+A user without any store gets a `403`.
+:::
 
 ### Choosing the first page
 
@@ -67,11 +85,13 @@ You may also give each store [its own domain](tenant-domains-and-billing.md#doma
 
 ## Reading the current store
 
-Your own code often needs the store that the user is working in. You may load it from its key:
+Your own code often needs the store that the user is working in. :rust[You may load it from its key:]:go[You may load it from its key:]:php[The `CurrentTenant` class holds it:]
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/tenancy.rs#users-and-access/tenancy/set-up-4]{meta='title="src/models/store.rs"'}
 
 ::include[../../go/examples/shop/models/current_store.go#users-and-access/tenancy/set-up-4]{meta='title="models/current_store.go"'}
+
+::include[../../php/examples/shop/docs/app/Tenancy/StoreReport.php#users-and-access/tenancy/set-up-4]{meta='title="app/Reports/StoreReport.php"'}
 
 :::rust
 `tenancy::key` fails outside a store's page. If your code may also run elsewhere, use `tenancy::key_as::<i64>()`, which returns `None` there, or if the key has another type. In a handler, `request.extension::<Store>()` gives you the loaded store.
@@ -81,9 +101,21 @@ Your own code often needs the store that the user is working in. You may load it
 `tenancy.Key` returns `false` outside a store's page, or if the key has another type. Check it before you load the store.
 :::
 
-If you only need a text that identifies the store, such as in a log, use :rust[`tenancy::id()`]:go[`tenancy.ID`]. For the address of a store in the panel, use :rust[`tenancy::url`]:go[`tenancy.URL`].
+:::php
+The `get` method returns the store that the request is for, or `null` outside a store's page.
+:::
 
-If you write a [plugin](../plugins/build-a-plugin.md), you may not know whether the panel has tenants. Ask its :rust[`has_tenancy()`, and get the type of the model from `tenant_model()`]:go[`Info()`, which has a `HasTenancy` method and a `TenantModel` field with the type of the model].
+:::rust
+If you only need a text that identifies the store, such as in a log, use `tenancy::id()`. For the address of a store in the panel, use `tenancy::url`.
+
+If you write a [plugin](../plugins/build-a-plugin.md), you may not know whether the panel has tenants. Ask its `has_tenancy()`, and get the type of the model from `tenant_model()`.
+:::
+
+:::go
+If you only need a text that identifies the store, such as in a log, use `tenancy.ID`. For the address of a store in the panel, use `tenancy.URL`.
+
+If you write a [plugin](../plugins/build-a-plugin.md), you may not know whether the panel has tenants. Ask its `Info()`, which has a `HasTenancy` method and a `TenantModel` field with the type of the model.
+:::
 
 A store that doesn't exist and a store that the user may not open both answer with a `404`.
 
@@ -99,47 +131,55 @@ It runs after Halogen has checked that the user may open the store.
 
 ## Saying who owns the records [#ownership]
 
-Each resource with a model must say how its records belong to a store. If one doesn't, the panel fails to boot, so you can't forget it.
+Each resource with a model must say how its records belong to a store. :rust[If one doesn't, the panel fails to boot, so you can't forget it.]:go[If one doesn't, the panel fails to boot, so you can't forget it.]:php[If one doesn't, its pages fail and so does the panel's test, so you can't forget it.]
 
 A user never reaches a record of another store. This is true for lists, searches, selects and saves. Your [own queries](#working-outside-a-request) are the exception.
 
 ### By a column
 
-The simplest way is a column with the store's key, such as `store_id`. Pass it to the resource as its :rust[`tenant_ownership_relationship`]:go[`TenantOwnershipRelationship`]:
+:rust[The simplest way is a column with the store's key, such as `store_id`. Pass it to the resource as its `tenant_ownership_relationship`:]:go[The simplest way is a column with the store's key, such as `store_id`. Pass it to the resource as its `TenantOwnershipRelationship`:]:php[The simplest way is a column with the store's key, such as `store_id`. Return its relation from the resource's `tenantOwnershipRelationship` method:]
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/tenancy.rs#users-and-access/tenancy/ownership-2]{meta='title="src/admin/resources/coupons.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/tenancy/ownership/coupons/coupons.go#users-and-access/tenancy/ownership-2]{meta='title="admin/coupons.go"'}
 
-Halogen fills the column as a coupon is created. The user can't choose it, so the panel fails to boot if a form field, a filter, or a searchable or editable column uses it.
+::include[../../php/examples/shop/docs/app/Tenancy/CouponResource.php#users-and-access/tenancy/ownership-2]{meta='title="app/Admin/CouponResource.php"'}
+
+Halogen fills the column as a coupon is created. :rust[The user can't choose it, so the panel fails to boot if a form field, a filter, or a searchable or editable column uses it.]:go[The user can't choose it, so the panel fails to boot if a form field, a filter, or a searchable or editable column uses it.]:php[The user can't choose it, so the panel's test fails if a form field writes it.]
 
 ### Through a parent
 
-Some records have no column of their own. When a customer uses a coupon, that use belongs to the coupon, and the coupon belongs to the store. In this case, pass the relationship to the parent:
+Some records have no column of their own. When a customer uses a coupon, that use belongs to the coupon, and the coupon belongs to the store. :rust[In this case, pass the relationship to the parent:]:go[In this case, pass the relationship to the parent:]:php[In this case, return the relation to the parent:]
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/tenancy.rs#users-and-access/tenancy/ownership-parent]{meta='title="src/admin/resources/redemptions.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/tenancy/ownership/redemptions/redemptions.go#users-and-access/tenancy/ownership-parent]{meta='title="admin/redemptions.go"'}
 
+::include[../../php/examples/shop/docs/app/Tenancy/RedemptionResource.php#users-and-access/tenancy/ownership-parent]{meta='title="app/Admin/RedemptionResource.php"'}
+
 The parent needs a resource in the same panel, which says who owns it.
 
 ### By several stores
 
-A supplier may deliver to two of your stores, but not to the third. If the records and the stores are linked through a join table, pass that relationship:
+A supplier may deliver to two of your stores, but not to the third. :rust[If the records and the stores are linked through a join table, pass that relationship:]:go[If the records and the stores are linked through a join table, pass that relationship:]:php[If the records and the stores are linked through a pivot table, return that relation:]
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/tenancy.rs#users-and-access/tenancy/ownership-4]{meta='title="src/admin/resources/suppliers.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/tenancy/ownership/suppliers/suppliers.go#users-and-access/tenancy/ownership-4]{meta='title="admin/suppliers.go"'}
 
-A supplier that you create is linked to the current store. If your own :rust[`create_record`]:go[`CreateRecordFunc`] already linked it, Halogen doesn't do it again.
+::include[../../php/examples/shop/docs/app/Tenancy/SupplierResource.php#users-and-access/tenancy/ownership-4]{meta='title="app/Admin/SupplierResource.php"'}
+
+A supplier that you create is linked to the current store. :rust[If your own `create_record` already linked it, Halogen doesn't do it again.]:go[If your own `CreateRecordFunc` already linked it, Halogen doesn't do it again.]:php[If a hook already linked it, Halogen doesn't do it again.]
 
 ### By every store
 
-If all stores share the same records, such as the categories, say so using :rust[`without_tenant_scope`]:go[`WithoutTenantScope`]:
+If all stores share the same records, such as the categories, :rust[say so using `without_tenant_scope`:]:go[say so using `WithoutTenantScope`:]:php[return `false` from `isScopedToTenant`:]
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/tenancy.rs#users-and-access/tenancy/ownership-3]{meta='title="src/admin/resources/categories.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/tenancy/ownership/categories/categories.go#users-and-access/tenancy/ownership-3]{meta='title="admin/categories.go"'}
+
+::include[../../php/examples/shop/docs/app/Tenancy/CategoryResource.php#users-and-access/tenancy/ownership-3]{meta='title="app/Admin/CategoryResource.php"'}
 
 :::warning
 Every store then sees and changes the same records. The resource's policy and query still apply.
@@ -151,17 +191,29 @@ A resource that [reads from another service](../resources/custom-data-sources.md
 
 ## Checking unique values
 
-Two stores may both have a coupon named `WELCOME10`. The :rust[`unique`]:go[`Unique`] rule of a field knows this, and only looks at the current store, also in the form of a [relation manager](../resources/managing-relationships.md). Match it in your database, with a unique index on `store_id` and `code` together.
+Two stores may both have a coupon named `WELCOME10`. The :rust[`unique`]:go[`Unique`]:php[`unique`] rule of a field knows this, and only looks at the current store:rust[, also in the form of a [relation manager](../resources/managing-relationships.md)]:go[, also in the form of a [relation manager](../resources/managing-relationships.md)]. Match it in your database, with a unique index on `store_id` and `code` together.
 
-The rule also works for records that belong to several stores. It then looks at the records of the current store.
+:rust[The rule also works for records that belong to several stores. It then looks at the records of the current store.]:go[The rule also works for records that belong to several stores. It then looks at the records of the current store.]:php[The rule also works for records that belong to several stores, or to a store through a parent. It then looks at the records of the current store.]
 
-It doesn't work for records that belong to a store through a parent, and the panel fails to boot. :rust[Write a `Rule::unique` with your own conditions]:go[Use `UniqueWhere` with your own conditions], or add a column for the store.
+:::rust
+It doesn't work for records that belong to a store through a parent, and the panel fails to boot. Write a `Rule::unique` with your own conditions, or add a column for the store.
+:::
+
+:::go
+It doesn't work for records that belong to a store through a parent, and the panel fails to boot. Use `UniqueWhere` with your own conditions, or add a column for the store.
+:::
 
 ## Working outside a request
 
+:::rust
 A queued action, an import or an export remembers the store it was started from. You don't have to do anything.
+:::
 
-A command or a scheduled task has no store. :rust[A query on your model returns the records of every store, so filter it yourself:]:go[Enter each store using the panel's `InTenant` method, and pass on the context that it returns:]
+:::go
+A queued action, an import or an export remembers the store it was started from. You don't have to do anything.
+:::
+
+:rust[A command or a scheduled task has no store. A query on your model returns the records of every store, so filter it yourself:]:go[A command or a scheduled task has no store. Enter each store using the panel's `InTenant` method, and pass on the context that it returns:]:php[A command, a queued job or a scheduled task has no store. A query on your model returns the records of every store, so filter it yourself.]
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/tenancy.rs#users-and-access/tenancy/outside-a-request]{meta='title="src/console/coupon_counts.rs"'}
 
@@ -173,41 +225,49 @@ The same is true inside the panel: a query on your model isn't limited to the cu
 In a test, you may enter a store with `.tenant(&store).scope(async || ..)`.
 :::
 
+:::rust
 The [testing page](../testing/actions-and-accounts.md) shows how to check that one store can't reach the records of another.
 
 A panel with tenants can't be [open to guests](authorization.md#guest-access), as a guest belongs to no store.
+:::
+
+:::go
+The [testing page](../testing/actions-and-accounts.md) shows how to check that one store can't reach the records of another.
+
+A panel with tenants can't be [open to guests](authorization.md#guest-access), as a guest belongs to no store.
+:::
 
 ## Available methods
 
 These belong to the panel:
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Tenant | `tenant` | `Tenant` | Choose the model that the panel is split by. |
-| Address | `tenant_slug_attribute`, `tenant_route_prefix` | `TenantSlugAttribute`, `TenantRoutePrefix` | Choose the column and the word in the address. |
-| Ask | `has_tenancy`, `tenant_model` | `Info` | Tell whether a panel has tenants, and of which model. |
-| Middleware | `tenant_middleware` | `TenantMiddleware` | Run code once the tenant is known. |
-| Outside a request | | `InTenant` | Enter a tenant from a command. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Tenant | `tenant` | `Tenant` | `tenant` | Choose the model that the panel is split by. |
+| Address | `tenant_slug_attribute`, `tenant_route_prefix` | `TenantSlugAttribute`, `TenantRoutePrefix` |  | Choose the column and the word in the address. |
+| Ask | `has_tenancy`, `tenant_model` | `Info` |  | Tell whether a panel has tenants, and of which model. |
+| Middleware | `tenant_middleware` | `TenantMiddleware` |  | Run code once the tenant is known. |
+| Outside a request |  | `InTenant` |  | Enter a tenant from a command. |
 
 These belong to your models:
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Name and logo | `name`, `avatar_url` | `TenantName`, `TenantAvatarURL` | Show the tenant in the menu. |
-| Membership | `tenants`, `can_access_tenant` | `Tenants`, `CanAccessTenant` | List a user's tenants, and check one. |
-| First tenant | `default_tenant` | `DefaultTenant` | Choose the tenant that opens after login. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Name and logo | `name`, `avatar_url` | `TenantName`, `TenantAvatarURL` | `tenantName` | Show the tenant in the menu. |
+| Membership | `tenants`, `can_access_tenant` | `Tenants`, `CanAccessTenant` | `panelTenants`, `canAccessTenant` | List a user's tenants, and check one. |
+| First tenant | `default_tenant` | `DefaultTenant` | `defaultTenant` | Choose the tenant that opens after login. |
 
 These belong to a resource:
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Owner | `tenant_ownership_relationship` | `TenantOwnershipRelationship` | Say how a record belongs to a tenant. |
-| Shared | `without_tenant_scope` | `WithoutTenantScope` | Share the records between all tenants. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Owner | `tenant_ownership_relationship` | `TenantOwnershipRelationship` | `tenantOwnershipRelationship` | Say how a record belongs to a tenant. |
+| Shared | `without_tenant_scope` | `WithoutTenantScope` | `isScopedToTenant` | Share the records between all tenants. |
 
 And these you may call in your own code:
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Key | `tenancy::key`, `tenancy::key_as` | `tenancy.Key` | Read the current tenant's key. |
-| Identity | `tenancy::id` | `tenancy.ID` | Read a text that identifies the tenant. |
-| Address | `tenancy::url` | `tenancy.URL` | Get a tenant's address in the panel. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Key | `tenancy::key`, `tenancy::key_as` | `tenancy.Key` | `CurrentTenant::get` | Read the current tenant's key. |
+| Identity | `tenancy::id` | `tenancy.ID` |  | Read a text that identifies the tenant. |
+| Address | `tenancy::url` | `tenancy.URL` |  | Get a tenant's address in the panel. |

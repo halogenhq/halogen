@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Form;
 
 use Closure;
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\ValueKind;
@@ -26,7 +27,7 @@ final class Slider extends Field
 
     private int|float|null $step = null;
 
-    /** @param Column<Model, int|float|string> $column */
+    /** @param Column<Model|Input, int|float|string> $column */
     public static function make(Column $column): self
     {
         return new self($column);
@@ -35,7 +36,7 @@ final class Slider extends Field
     /**
      * Slides a low and a high end, which the model holds as `[100, 250]`.
      *
-     * @param  Column<Model, array<array-key, mixed>|Collection<covariant array-key, covariant mixed>>  $column
+     * @param  Column<Model|Input, array<array-key, mixed>|Collection<covariant array-key, covariant mixed>>  $column
      */
     public static function range(Column $column): self
     {

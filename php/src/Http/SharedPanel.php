@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\I18n\Timezone;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Schema\Absent;
@@ -68,7 +69,7 @@ final readonly class SharedPanel
             loginField: 'email',
             path: $this->path(),
             sidebar: new Sidebar(isCollapsed: $request->cookie('sidebar_state') === 'false' ? true : Absent::Property),
-            timezone: config()->string('app.timezone'),
+            timezone: Timezone::current(),
             loginUrl: $user === null ? $this->panel->url('login') : Absent::Property,
             creatableResources: $isMember ? $this->creatable() : Absent::Property,
             navigation: $isMember ? $this->navigation() : Absent::Property,

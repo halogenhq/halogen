@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Form;
 
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Schema\Absent;
@@ -21,7 +22,7 @@ final class CodeEditor extends Field
 
     private ?Language $language = null;
 
-    /** @param Column<Model, string|array<array-key, mixed>|Collection<covariant array-key, covariant mixed>|object> $column */
+    /** @param Column<Model|Input, string|array<array-key, mixed>|Collection<covariant array-key, covariant mixed>|object> $column */
     public static function make(Column $column): self
     {
         return new self($column);

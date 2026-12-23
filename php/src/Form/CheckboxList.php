@@ -6,6 +6,7 @@ namespace Halogen\Form;
 
 use BackedEnum;
 use Closure;
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
@@ -34,7 +35,7 @@ final class CheckboxList extends Field implements ChoosesRecords
     /**
      * Give it its `options()`.
      *
-     * @param  Column<Model, array<array-key, mixed>|Collection<covariant array-key, covariant mixed>>  $column
+     * @param  Column<Model|Input, array<array-key, mixed>|Collection<covariant array-key, covariant mixed>>  $column
      */
     public static function make(Column $column): self
     {
@@ -44,7 +45,7 @@ final class CheckboxList extends Field implements ChoosesRecords
     /**
      * Offers the cases of the enum that the model casts the list to, as `AsEnumCollection::of(Channel::class)` does.
      *
-     * @param  Column<Model, array<array-key, BackedEnum>|Collection<covariant array-key, covariant BackedEnum>>  $column
+     * @param  Column<Model|Input, array<array-key, BackedEnum>|Collection<covariant array-key, covariant BackedEnum>>  $column
      */
     public static function enum(Column $column): self
     {

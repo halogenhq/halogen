@@ -1,6 +1,6 @@
-// Writes each language's docs, with the shared pages, as the one file that its `halogen:mcp` searches and reads. Each
-// page is what the language reads of it, and the samples that it includes are resolved by Fumadocs, as halogenhq.dev
-// resolves them.
+// Writes each language's docs, with the shared pages, as the one file that its `halogen:mcp` searches and reads, for the
+// languages that `copies.json` gives one. Each page is what the language reads of it, and the samples that it includes
+// are resolved by Fumadocs, as halogenhq.dev resolves them.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
@@ -47,7 +47,7 @@ async function page({ page, file }, language) {
     };
 }
 
-for (const { slug } of languages) {
+for (const { slug } of languages.filter(({ slug }) => targets[slug])) {
     const listed = [...pages(slug), ...pages('shared')];
     const target = join(repository, targets[slug]);
     await mkdir(dirname(target), { recursive: true });
