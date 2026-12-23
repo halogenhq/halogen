@@ -89,7 +89,7 @@ final readonly class RecordForm
     /**
      * Checks what a request submits before the write starts, or answers a live validation.
      *
-     * @param  resource<Model>  $resource
+     * @param  \Halogen\Resource<Model>  $resource
      *
      * @throws ValidationException
      */
@@ -106,7 +106,7 @@ final readonly class RecordForm
      * What a live validation asks: whether the fields that it names are valid, or all of them. The current password isn't
      * checked, so that nobody tries passwords this way.
      *
-     * @param  resource<Model>  $resource
+     * @param  \Halogen\Resource<Model>  $resource
      *
      * @throws ValidationException
      */
@@ -131,7 +131,7 @@ final readonly class RecordForm
      * Runs the `afterValidation()` of the wizard's step whose fields a live validation names. The page takes what it sets
      * before the next step opens.
      *
-     * @param  resource<Model>  $resource
+     * @param  \Halogen\Resource<Model>  $resource
      * @param  list<string>  $only
      */
     private function passStep(Request $request, Resource $resource, ?Model $record, ?Form $form, array $only): void
