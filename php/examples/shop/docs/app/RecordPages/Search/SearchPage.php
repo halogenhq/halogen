@@ -46,6 +46,13 @@ final class SearchPage extends RecordPage
     }
     // #endregion resources/record-pages/names
 
+    // #region resources/record-pages/heading
+    public function heading(Model $product, Input $text): string
+    {
+        return "{$product->name} on search engines";
+    }
+    // #endregion resources/record-pages/heading
+
     public function form(Columns $text): Form
     {
         return Form::make([Textarea::make($text->description)]);

@@ -16,6 +16,7 @@ use Halogen\Schema\RelationManagerTab;
 use Halogen\Support\Name;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use ReflectionMethod;
 
 /**
  * A manager where a resource places it: in a tab of its records' pages, or on a page of its own.
@@ -51,9 +52,25 @@ final readonly class RegisteredManager
         return "relationManager:{$this->name}";
     }
 
+    /** Whether it lists a nested resource, whose own form, table and hooks it takes. */
+    public function isNested(): bool
+    {
+        return $this->manager instanceof NestedManager;
+    }
+
+    /** @return class-string What the host wrote: the manager, or the nested resource that it lists. */
+    public function declaredClass(): string
+    {
+        return $this->manager instanceof NestedManager ? $this->manager->nested::class : $this->manager::class;
+    }
+
     /** @return Relation<Model, Model, *> */
     public function of(Model $owner): Relation
     {
+        if ($this->manager instanceof NestedManager) {
+            return $this->manager->of($owner);
+        }
+
         /** @var Relation<Model, Model, *> */
         return $owner->{$this->relation}();
     }
@@ -62,6 +79,12 @@ final readonly class RegisteredManager
     public function related(): string
     {
         return $this->of(new ($this->owner))->getRelated()::class;
+    }
+
+    /** Whether the host's class has a method of its own in place of the one that every manager starts with. */
+    public function overrides(string $method): bool
+    {
+        return (new ReflectionMethod($this->manager, $method))->getDeclaringClass()->getName() !== RelationManager::class;
     }
 
     public function exporter(): ?Exporter

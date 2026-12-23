@@ -19,6 +19,7 @@ use Halogen\Action\RestoreBulkAction;
 use Halogen\Action\Skip;
 use Halogen\ActivityLog\ActivityRecorder;
 use Halogen\Broadcasting\WriteAnnouncer;
+use Halogen\Eloquent\Trash;
 use Halogen\Events\ActionRan;
 use Halogen\Events\BulkActionRan;
 use Halogen\PanelDefinition;
@@ -27,7 +28,6 @@ use Halogen\Relations\RelationLinks;
 use Halogen\Resource;
 use Halogen\Runs\QueuedChunk;
 use Halogen\Schema\Outcome;
-use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Collection;
@@ -57,7 +57,6 @@ final readonly class ActionRunner
         private ResourceAccess $access,
         private RecordWriter $writer,
         private RecordValues $values,
-        private TenantOwnership $tenant,
         private RelationLinks $links,
         private WriteAnnouncer $announcer,
         private ActivityRecorder $log,
@@ -199,8 +198,8 @@ final readonly class ActionRunner
                     default => null,
                 };
                 if ($write !== null) {
-                    $write($run->resource, $record, $run->batch);
-                    if ($run->action->isBuiltin('delete') && $record::isSoftDeletable()) {
+                    $written = $write($run->resource, $record, $run->batch);
+                    if ($run->action->isBuiltin('delete') && Trash::holds($written)) {
                         $run->undo?->trash($record);
                     }
 
@@ -255,7 +254,7 @@ final readonly class ActionRunner
                 $before = array_map(fn (Model $record): ?Model => $this->log->snapshot($run->resource, $record), $records);
                 $result = $handler->handle(new Collection(array_values($records)), $run->input);
                 foreach ($records as $key => $record) {
-                    $this->keep($run->resource, $record);
+                    $this->writer->keep($run->resource, $record);
                     $this->log->write($run->resource, $run->action->name, $before[$key], $record, $run->batch);
                     $run->undo?->add($run->resource, $record, $stored[$key]);
                     event($this->ran($run, $record, self::changes($record, $stored[$key])));
@@ -322,24 +321,12 @@ final readonly class ActionRunner
         $before = $this->log->snapshot($resource, $record);
         $stored = $record->getRawOriginal();
         $result = $handle();
-        $this->keep($resource, $record);
+        $this->writer->keep($resource, $record);
         $this->log->write($resource, $action, $before, $record, $batch);
         $undo?->add($resource, $record, $stored);
         event($event(self::changes($record, $stored)));
 
         return $result;
-    }
-
-    /**
-     * Refuses a run that gave the record to another tenant. One that deleted it leaves nothing to ask about.
-     *
-     * @param  \Halogen\Resource<Model>  $resource
-     */
-    private function keep(Resource $resource, Model $record): void
-    {
-        if ($this->tenant->keepsToTenant($resource) && $record->newQueryWithoutScopes()->whereKey($record->getKey())->exists()) {
-            $this->tenant->check($resource, $record);
-        }
     }
 
     /**
