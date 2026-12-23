@@ -408,7 +408,7 @@ class PostResource extends Resource
                 TextEntry::make($post->expires_on)->date()->placeholder(__('No expiry')),
                 TextEntry::make($post->reading_time)->numeric(0)->suffix(' '.__('min'))->placeholder(__('Not timed')),
             ]),
-            Section::make(__('Dates, words and comments'))->lazy()->collapsible()->schema([
+            Section::make(__('Dates, words and comments'))->lazy()->key('dates-words-and-comments')->collapsible()->schema([
                 TextEntry::make($post->created_at)->label(__('Created'))->since(),
                 TextEntry::make($post->updated_at)->label(__('Updated'))->dateTime(),
                 TextEntry::computed('word_count', self::words(...))->label(__('Words'))->tooltip(__('Counted from the content')),

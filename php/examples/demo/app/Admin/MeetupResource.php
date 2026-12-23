@@ -177,6 +177,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
             Toggle::make($meetup->online),
             Select::relationship($meetup->venue->name)
                 ->label(__('Venue'))
+                ->optionLabelUsing(fn (Venue $venue): string => "{$venue->name} ({$venue->city})")
                 ->preload()
                 ->hiddenWhen(field($meetup->online)->isTrue())
                 ->prohibitedIf($meetup->online, true)
