@@ -31,7 +31,7 @@ class VenueResource extends Resource
     public function form(Columns $venue): Form
     {
         return Form::make([
-            TextInput::make($venue->name)->required()->maxLength(120),
+            TextInput::make($venue->name)->required()->unique()->maxLength(120),
         ]);
     }
 

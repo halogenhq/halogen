@@ -34,7 +34,7 @@ class ArticleResource extends Resource
     public function form(Columns $article): Form
     {
         return Form::make([
-            TextInput::make($article->title)->required()->maxLength(120),
+            TextInput::make($article->title)->required()->unique()->maxLength(120),
             Select::relationship($article->issue->title)->required(),
             Select::relationship($article->author->name)->required(),
         ]);

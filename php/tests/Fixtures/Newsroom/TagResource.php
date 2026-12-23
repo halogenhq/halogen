@@ -39,7 +39,7 @@ class TagResource extends Resource
     public function form(Columns $tag): Form
     {
         return Form::make([
-            TextInput::make($tag->name)->required()->maxLength(120),
+            TextInput::make($tag->name)->required()->unique()->maxLength(120),
             Select::relationship($tag->parent->name),
         ]);
     }

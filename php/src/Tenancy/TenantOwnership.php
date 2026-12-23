@@ -82,7 +82,7 @@ final readonly class TenantOwnership
     }
 
     /** @param Resource<*> $resource */
-    private function keepsToTenant(Resource $resource): bool
+    public function keepsToTenant(Resource $resource): bool
     {
         if (! $resource->isScopedToTenant()) {
             return false;
