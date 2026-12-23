@@ -156,11 +156,13 @@ On a small screen, the same items open from the side.
 
 ### Hiding the top bar
 
-You may remove the top bar using :rust[`without_topbar`]:go[`WithoutTopbar`]. The user menu and the notification bell then move to the bottom of the sidebar, and the breadcrumbs to the top of the page:
+You may remove the top bar using :rust[`without_topbar`]:go[`WithoutTopbar`]:php[`withoutTopbar`]. The user menu and the notification bell then move to the bottom of the sidebar, and the breadcrumbs to the top of the page:
 
 ::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/without-topbar]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/navigation/options/panel.go#panels/navigation/without-topbar]{meta='title="admin/panel.go"'}
+
+::include[../../php/examples/shop/docs/app/Navigation/Snippets.php#panels/navigation/without-topbar]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
 ### Hiding the menu
 
@@ -379,7 +381,7 @@ These methods belong to the panel:
 | Groups | `navigation_groups`, `navigation_group` | `NavigationGroups` | `navigationGroups` | Name the groups in their order. |
 | Links | `navigation_item` | `NavigationItems` | `navigationItems` | Add a link or replace an item. |
 | Whole menu | `navigation_with` | `NavigationFunc` | `navigationUsing` | Build the menu for each user. |
-| Position | `top_navigation`, `without_navigation`, `without_topbar` | `TopNavigation`, `WithoutNavigation`, `WithoutTopbar` | `topNavigation`, `withoutNavigation` | Move the menu to the top, or hide the menu or the top bar. |
+| Position | `top_navigation`, `without_navigation`, `without_topbar` | `TopNavigation`, `WithoutNavigation`, `WithoutTopbar` | `topNavigation`, `withoutNavigation`, `withoutTopbar` | Move the menu to the top, or hide the menu or the top bar. |
 | Cluster menu | `sub_navigation_position` | `SubNavigationPosition` | `subNavigationPosition` | Place it at the start, at the end or as tabs. |
 | Breadcrumbs | `without_breadcrumbs` | `WithoutBreadcrumbs` | `withoutBreadcrumbs` | Remove them from every page. |
 | User menu | `user_menu_items`, `user_menu_position`, `without_user_menu` | `UserMenuItems`, `UserMenuPosition`, `WithoutUserMenu` | `userMenuItems`, `userMenuPosition` | Add items, move the menu or remove it. |

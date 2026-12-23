@@ -18,6 +18,7 @@ use Halogen\Schema\ValueColor;
 use Halogen\Schema\ValueIcon;
 use Halogen\Schema\ValueLabel;
 use Halogen\Table\Computed;
+use Halogen\Widgets\RelatedTrend;
 
 /**
  * How a column and an entry show a value as an icon.
@@ -122,7 +123,7 @@ trait ShowsIcon
      * @param  ModelColumn<*, mixed>|RelatedColumn<*, mixed>|Relation<*>|Aggregate|Computed  $of
      * @return array{boolean: true|Absent, colors: list<ValueColor>|Absent, falseColor: Color|CustomColor|Absent, falseIcon: Icon|CustomIcon|Absent, iconOnly: true|Absent, icons: list<ValueIcon>|Absent, labels: list<ValueLabel>|Absent, trueColor: Color|CustomColor|Absent, trueIcon: Icon|CustomIcon|Absent}
      */
-    private function iconProperties(ModelColumn|RelatedColumn|Relation|Aggregate|Computed $of): array
+    private function iconProperties(ModelColumn|RelatedColumn|Relation|Aggregate|Computed|RelatedTrend $of): array
     {
         return [
             'boolean' => $this->isBoolean ? true : Absent::Property,

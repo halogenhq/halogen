@@ -14,7 +14,8 @@ use Halogen\Form\TextInput;
 use Halogen\Resource;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
-use Illuminate\Database\Eloquent\Model;
+
+use function Halogen\Form\field;
 
 /** @extends \Halogen\Resource<Order> */
 final class OrderResource extends Resource
@@ -32,16 +33,7 @@ final class OrderResource extends Resource
         return Form::make([
             Select::enum($order->status),
             TextInput::make($order->number)->required(),
-        ]);
-    }
-
-    public function formLocked(Model $record): ?string
-    {
-        return match ($record->status) {
-            OrderStatus::Delivered => "This order was delivered, so it can't change.",
-            OrderStatus::Cancelled => "This order was cancelled, so it can't change.",
-            default => null,
-        };
+        ])->disabledWhen(field($order->status)->isIn([OrderStatus::Delivered, OrderStatus::Cancelled]));
     }
     // #endregion forms/expressions/9
 

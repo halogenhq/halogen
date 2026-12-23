@@ -8,6 +8,7 @@ use Halogen\Http\ListTables;
 use Halogen\I18n\Translations;
 use Halogen\Resource;
 use Halogen\Table\ImageColumn;
+use Halogen\Table\SparklineColumn;
 
 /** @internal */
 final readonly class Sheets
@@ -27,7 +28,7 @@ final readonly class Sheets
         }
         $columns = [];
         foreach ($this->tables->of($resource)->columns as $column) {
-            if (! $column instanceof ImageColumn) {
+            if (! $column instanceof ImageColumn && ! $column instanceof SparklineColumn) {
                 $columns[] = new SheetColumn($column, $own[$column->name()] ?? null, $exporter->selectsColumns && ! $column->isToggledHidden);
                 unset($own[$column->name()]);
             }

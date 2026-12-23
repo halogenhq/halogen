@@ -670,7 +670,8 @@ class PostResource extends Resource
 
     private static function words(Post $post): int
     {
-        return str_word_count(strip_tags((string) $post->content));
+        // A tag ends a word.
+        return count(preg_split('/\s+/u', (string) preg_replace('/<[^>]*>/', ' ', (string) $post->content), flags: PREG_SPLIT_NO_EMPTY) ?: []);
     }
 
     /** @return array<string> */

@@ -10,6 +10,7 @@ use Halogen\Entries\Entry;
 use Halogen\I18n\Translations;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Component;
+use Halogen\Schema\Expr;
 use Halogen\Schema\Form as Schema;
 use Halogen\Schema\Map;
 use Halogen\Schema\OptionModals;
@@ -25,6 +26,9 @@ final class Form
     private Width|Absent $maxWidth = Absent::Property;
 
     private true|Absent $tableOfContents = Absent::Property;
+
+    /** @internal */
+    public private(set) ?Expr $disabledWhen = null;
 
     /**
      * Those that its layouts hold too, in their order.
@@ -67,7 +71,7 @@ final class Form
     public function with(FormComponent $component): self
     {
         $form = new self([...$this->components, $component]);
-        [$form->columns, $form->maxWidth, $form->tableOfContents] = [$this->columns, $this->maxWidth, $this->tableOfContents];
+        [$form->columns, $form->maxWidth, $form->tableOfContents, $form->disabledWhen] = [$this->columns, $this->maxWidth, $this->tableOfContents, $this->disabledWhen];
 
         return $form;
     }
@@ -91,6 +95,17 @@ final class Form
     public function tableOfContents(): self
     {
         $this->tableOfContents = true;
+
+        return $this;
+    }
+
+    /**
+     * Locks the form while the condition holds over the saved record: the Edit page shows every field read-only, and an
+     * update writes none of them. A create page never locks. To tell the user why, override the resource's `formLocked()`.
+     */
+    public function disabledWhen(Expr $condition): self
+    {
+        $this->disabledWhen = $condition;
 
         return $this;
     }
@@ -154,7 +169,7 @@ final class Form
      */
     public function toSchema(ShownForm $form, ?Closure $grant = null): Schema
     {
-        if ($grant !== null && $form->lockReason === null) {
+        if ($grant !== null && ! $form->isLocked) {
             foreach ($form->fields() as $field) {
                 if ($field instanceof OpensRecords) {
                     $field->grant($grant);
@@ -163,13 +178,13 @@ final class Form
         }
         $isTranslatable = array_any($form->fields(), fn (Field $field): bool => $field->isTranslatable());
         $components = $this->draw($form);
-        $locked = $form->lockReason === null ? [] : $form->draw([Callout::make($form->lockReason)->status(Status::Warning)]);
+        $notice = $form->lockReason === null ? [] : $form->draw([Callout::make($form->lockReason)->status(Status::Warning)]);
 
         return new Schema(
             columns: $this->columns ?? new Map($components === [] ? [] : ['default' => 1, 'md' => 2]),
-            components: [...$locked, ...$components],
+            components: [...$notice, ...$components],
             locales: ($isTranslatable ? Translations::current()->toSchema() : null) ?? Absent::Property,
-            locked: $locked === [] ? Absent::Property : true,
+            locked: $form->isLocked ?: Absent::Property,
             maxWidth: $this->maxWidth,
             tableOfContents: $this->tableOfContents,
         );

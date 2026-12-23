@@ -14,7 +14,7 @@ use Halogen\Schema\NumberFormat;
 use Halogen\Schema\TextColumn as TextSchema;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
-use Halogen\Table\TextColumn;
+use Halogen\Widgets\RelatedTrend;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
 
@@ -42,8 +42,8 @@ final readonly class SheetColumn
         $this->label = $language === null ? $label : "{$label} ({$language})";
     }
 
-    /** @return ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Computed|null Null where the export's own closure gives the value. */
-    public function source(): ModelColumn|RelatedColumn|Aggregate|Computed|null
+    /** @return ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Computed|RelatedTrend|null Null where the export's own closure gives the value. */
+    public function source(): ModelColumn|RelatedColumn|Aggregate|Computed|RelatedTrend|null
     {
         return $this->own?->state !== null ? null : $this->own->column ?? $this->shown?->column;
     }
@@ -68,9 +68,9 @@ final readonly class SheetColumn
     }
 
     /** The list's column whose values one call loads for many records, where the file shows them. */
-    public function loaded(): ?TextColumn
+    public function loaded(): ?Column
     {
-        return $this->shown instanceof TextColumn && $this->shown->load !== null && $this->source() === $this->shown->column ? $this->shown : null;
+        return $this->shown?->load !== null && $this->source() === $this->shown->column ? $this->shown : null;
     }
 
     public function isProtected(): bool

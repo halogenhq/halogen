@@ -22,6 +22,7 @@ use Halogen\Http\ResourceSchema;
 use Halogen\Resource;
 use Halogen\Table\Table;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\SampleResource;
 
@@ -64,6 +65,7 @@ function others(SampleResource $resource): array
 beforeEach(function () {
     // The app of a sample that stores its files on S3 requires the driver's package, which Shop does without.
     Storage::fake('s3');
+    Http::fake(['api.analytics.example/*' => Http::response([])]);
     Gate::policy(User::class, CustomerPolicy::class);
     Gate::policy(Customer::class, CustomerPolicy::class);
 });

@@ -39,6 +39,16 @@ final class Snippets
         // #endregion panels/navigation/top-navigation
     }
 
+    public static function withoutTopbar(): Panel
+    {
+        // #region panels/navigation/without-topbar
+        return Panel::make('admin')
+            ->renderer(React::class)
+            ->accessFor('view-panel')
+            ->withoutTopbar();
+        // #endregion panels/navigation/without-topbar
+    }
+
     public static function hidden(): Panel
     {
         // #region panels/navigation/without-navigation

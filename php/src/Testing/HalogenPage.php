@@ -169,6 +169,31 @@ final readonly class HalogenPage
         return $this->arrayOf($this->props);
     }
 
+    /**
+     * What the form that the page shows sends.
+     *
+     * @internal
+     *
+     * @return array<string, mixed>
+     */
+    public function input(?Operation $operation = null): array
+    {
+        $record = $this->prop('record') ?? $this->prop('recordModal.record');
+        $record = is_array($record) ? $record : [];
+
+        return new ReadForm($this->components(), ($operation ?? Operation::Edit)->value, $record)->input($record);
+    }
+
+    /**
+     * @internal
+     *
+     * @return array<mixed>
+     */
+    public function components(): array
+    {
+        return (array) ($this->prop('resource.form.components') ?? $this->prop('page.form.components'));
+    }
+
     protected function form(): ReadForm
     {
         $record = $this->prop('record') ?? $this->prop('recordModal.record');
@@ -178,7 +203,7 @@ final readonly class HalogenPage
             default => Operation::Create,
         };
 
-        return new ReadForm((array) ($this->prop('resource.form.components') ?? $this->prop('page.form.components')), $operation->value, is_array($record) ? $record : null);
+        return new ReadForm($this->components(), $operation->value, is_array($record) ? $record : null);
     }
 
     /** With what an error page says, and never the props, which may hold what a log shouldn't. */

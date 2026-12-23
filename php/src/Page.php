@@ -8,6 +8,9 @@ use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Table\TableSource;
+use Halogen\Widgets\NoFilters;
+use Halogen\Widgets\Placement;
+use Halogen\Widgets\Widget;
 
 /**
  * Shows a form over the public properties of a class of the host's, read-only.
@@ -45,6 +48,22 @@ abstract class Page extends PanelPage
     public function subheading(): ?string
     {
         return null;
+    }
+
+    /**
+     * The widgets over the form.
+     *
+     * @return list<class-string<Widget<NoFilters>>|Placement<NoFilters>>
+     */
+    public function headerWidgets(): array
+    {
+        return [];
+    }
+
+    /** @return list<class-string<Widget<NoFilters>>|Placement<NoFilters>> */
+    public function footerWidgets(): array
+    {
+        return [];
     }
 
     /** Whether the page has a discussion, which the panel's `discussions()` keeps. Each tenant has its own. */

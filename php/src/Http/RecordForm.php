@@ -9,6 +9,7 @@ use Halogen\Action\Input;
 use Halogen\Action\InputClass;
 use Halogen\Files\FileSaves;
 use Halogen\Form\ChoosesRecords;
+use Halogen\Form\Condition;
 use Halogen\Form\Field;
 use Halogen\Form\FieldStates;
 use Halogen\Form\FileUpload;
@@ -68,6 +69,9 @@ final readonly class RecordForm
     {
         $fields = array_map(fn (Field $field): Field => in_array($field->name(), $imported, true) ? $field->open() : $field, $resource->resolveForm()->fields);
         $own = $this->access->seen($resource, $fields, $record);
+        if ($record !== null && $this->isDisabled($resource, $record)) {
+            array_map(fn (Field $field): Field => $field->lock(), $own);
+        }
         if ($form === null) {
             return $own;
         }
@@ -75,6 +79,29 @@ final readonly class RecordForm
         $names = self::names(array_filter($own, fn (Field $field): bool => $field->writesOn(self::operation($record))));
 
         return $this->access->seen($resource, array_filter($form->fields, fn (Field $field): bool => in_array($field->name(), $names, true)), $record);
+    }
+
+    /**
+     * Whether nobody may save the record.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function isLocked(Resource $resource, Model $record): bool
+    {
+        return $resource->formLocked($record) !== null || $this->isDisabled($resource, $record);
+    }
+
+    /** @param Resource<*> $resource */
+    private function isDisabled(Resource $resource, Model $record): bool
+    {
+        $form = $resource->resolveForm();
+        if ($form->disabledWhen === null) {
+            return false;
+        }
+        $read = Condition::fields($form->disabledWhen);
+        $fields = array_values(array_filter($form->fields, fn (Field $field): bool => in_array($field->name(), $read, true) && ! $field->isInput() && ! $field->isWriteOnly()));
+
+        return Condition::holds($form->disabledWhen, new FormValues($this->values->fields($record, $fields) + $record->attributesToArray()));
     }
 
     /**

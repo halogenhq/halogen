@@ -26,9 +26,6 @@ use SensitiveParameter;
  */
 final readonly class PanelGuard
 {
-    // Longer than a password's hash takes to check, so that a failure's time doesn't tell whether the account exists.
-    private const int LOGIN_MICROSECONDS = 500_000;
-
     public function __construct(private Factory $auth, private PanelAccess $access, private PanelDefinition $panel, private Timebox $timebox) {}
 
     public function guard(): SessionGuard
@@ -82,7 +79,7 @@ final readonly class PanelGuard
             }
 
             return $user;
-        }, self::LOGIN_MICROSECONDS);
+        }, $this->panel->accounts->timeboxMilliseconds * 1000);
     }
 
     // The page tells a refusal and a wrong password alike, so only the event tells them apart.

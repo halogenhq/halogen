@@ -78,6 +78,34 @@ final readonly class ReadForm
         return $this->disables($name, $this->submitted);
     }
 
+    /**
+     * What the browser sends of the form.
+     *
+     * @param  array<mixed>  $record  The values of the page.
+     * @return array<string, mixed>
+     */
+    public function input(array $record): array
+    {
+        $input = [];
+        foreach ($this->chains as $name => $chain) {
+            $field = $this->fields[$name];
+            $isSent = ! $this->isHidden($name) && ! $this->isDisabled($name) && ($field['readOnly'] ?? false) !== true && ! str_ends_with(self::text($field['component'] ?? null), 'Entry');
+            // A related record's values are under its relation.
+            $around = array_find($chain, fn (array $component): bool => is_array($component['relationship'] ?? null) && ! isset($component['name']));
+            $key = $around === null ? $name : self::text(data_get($around, 'relationship.name'));
+            if ($isSent && array_key_exists($key, $record)) {
+                $input[$key] = $record[$key];
+            }
+        }
+
+        return $input;
+    }
+
+    private static function text(mixed $value): string
+    {
+        return is_string($value) ? $value : '';
+    }
+
     private function settled(FormValues $values): FormValues
     {
         $excluded = [];

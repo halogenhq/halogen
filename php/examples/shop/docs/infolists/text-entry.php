@@ -281,4 +281,19 @@ return [
         TextEntry::make($order->total)->money('EUR')->locale('de-DE'),
         // #endregion infolists/text-entry/26
     ]),
+    'infolists/text-entry/peek' => Infolist::make([
+        // #region infolists/text-entry/peek
+        TextEntry::relationship($order->customer->name)->label('Customer')->peek(),
+        // #endregion infolists/text-entry/peek
+    ]),
+    'infolists/text-entry/peek-with' => Infolist::make([
+        // #region infolists/text-entry/peek-with
+        TextEntry::relationship($order->customer->name)
+            ->label('Customer')
+            ->peekUsing(Customer::class, fn (Columns $customer): array => [
+                $customer->email,
+                $customer->phone,
+            ]),
+        // #endregion infolists/text-entry/peek-with
+    ]),
 ];

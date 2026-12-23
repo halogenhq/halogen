@@ -20,7 +20,6 @@ use Halogen\Table\Group;
 use Halogen\Table\Sort;
 use Halogen\Table\Tab;
 use Halogen\Table\Table;
-use Halogen\Table\TextColumn;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -214,7 +213,7 @@ final class ListTable
     {
         $table = clone $this;
         [$table->board, $table->calendar, $table->isReorderable] = [null, null, false];
-        $table->columns = array_map(fn (Column $column): Column => $column instanceof TextColumn && $column->isLazy ? $column->withRows() : $column, $table->columns);
+        $table->columns = array_map(fn (Column $column): Column => $column->isLazy ? $column->withRows() : $column, $table->columns);
 
         return $table;
     }

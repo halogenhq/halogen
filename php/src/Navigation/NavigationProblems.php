@@ -46,9 +46,11 @@ final class NavigationProblems
     public static function of(PanelDefinition $panel, array $resources): array
     {
         $check = new self($panel, $resources);
-        if (isset($panel->shell['topNavigation'], $panel->shell['withoutNavigation'])) {
-            $check->problems[] = 'topNavigation() moves the navigation that withoutNavigation() takes away. Keep one of them.';
-        }
+        array_push($check->problems, ...array_keys(array_filter([
+            'topNavigation() moves the navigation that withoutNavigation() takes away. Keep one of them.' => isset($panel->shell['topNavigation'], $panel->shell['withoutNavigation']),
+            'topNavigation() shows in the bar that withoutTopbar() takes away. Keep one of them.' => isset($panel->shell['topNavigation'], $panel->shell['withoutTopbar']),
+            'withoutNavigation() and withoutTopbar() leave the user menu no place. Keep one of them.' => isset($panel->shell['withoutNavigation'], $panel->shell['withoutTopbar']),
+        ])));
         $check->items();
         $check->members();
         $check->menu('userMenuItems()', array_merge([], ...$panel->navigation->userMenu));

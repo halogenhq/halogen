@@ -17,8 +17,10 @@ use Halogen\Form\Form;
 use Halogen\Form\Select;
 use Halogen\Form\TextInput;
 use Halogen\RelationManager;
+use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
 use Halogen\Table\IconColumn;
+use Halogen\Table\ProgressColumn;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use SortDirection;
@@ -67,6 +69,7 @@ final class VenueMeetups extends RelationManager
             IconColumn::make($meetup->kind),
             TextColumn::make($meetup->title)->searchable(),
             TextColumn::make($meetup->starts_at)->dateTime()->sortable(),
+            ProgressColumn::make($meetup->reserved_seats)->label(__('Reserved'))->max($meetup->capacity)->thresholds([50 => Color::Warning, 100 => Color::Danger]),
         ])
             ->defaultSort($meetup->starts_at, SortDirection::Descending)
             ->recordActions([EditAction::make(), CancelMeetup::class, DeleteAction::make()])->toolbarActions([]);

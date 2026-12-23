@@ -24,6 +24,21 @@ use function Pest\Laravel\postJson;
 
 uses(StudioTestCase::class);
 
+it('shows widgets around the form to those who may see them', function () {
+    actingAs(user('admin'));
+    $page = get('/studio/about')->assertOk();
+    propsOf($page, 'PagesShowProps');
+    expect(array_column((array) $page->inertiaProps('headerWidgets'), 'name'))->toBe(['release-figures'])
+        ->and(array_column((array) $page->inertiaProps('footerWidgets'), 'name'))->toBe(['team'])
+        ->and($page->inertiaProps('widget:release-figures'))->toHaveKey('stats.0.value', 1);
+
+    Session::flush();
+    actingAs(user('freelancer', 'freelancer@example.com'));
+    $page = get('/studio/about')->assertOk();
+    expect($page->inertiaProps('headerWidgets'))->toBe([])->and($page->inertiaProps('footerWidgets'))->toBe([])
+        ->and((array) $page->inertiaProps())->not->toHaveKey('widget:release-figures');
+});
+
 it('shows what a page mounts to those who may read it, and why they can\'t save it', function () {
     actingAs(user('admin'));
     $page = get('/studio/site/settings')->assertOk();

@@ -80,7 +80,7 @@ trait InteractsWithPanels
      */
     public function panel(string $id = 'admin', (Model&Tenant)|null $tenant = null): PanelTester
     {
-        return new PanelTester(app(Panels::class)->get($id), $tenant, fn (string $method, string $url, array $input, array $headers): TestResponse => $this->json($method, $url, $input, $headers));
+        return new PanelTester(app(Panels::class)->get($id), $tenant, fn (string $method, string $url, array $input, array $headers): TestResponse => $this->json($method, $url, $input, $headers), $this->actingAs(...));
     }
 
     /**

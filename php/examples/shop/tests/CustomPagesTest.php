@@ -16,16 +16,19 @@ use Docs\CustomPages\Header;
 use Docs\CustomPages\Placement;
 use Docs\CustomPages\Query;
 use Docs\CustomPages\Receiving\ReceiveStockPage;
+use Docs\CustomPages\Report;
 use Docs\CustomPages\Settings;
 use Docs\CustomPages\Store;
 use Docs\CustomPages\Texts;
 use Docs\CustomPages\Version;
+use Docs\CustomPages\Widgets;
 use Docs\Policies\OrderPolicy;
 use Halogen\AssetModule;
 use Halogen\PanelPage;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
+use Inertia\Testing\AssertableInertia;
 use Tests\ServesPanel;
 
 use function Pest\Laravel\from;
@@ -130,6 +133,19 @@ it('moves the page to its own address', function () {
     ServesPanel::signIn(Role::Admin);
     $page = get('/admin/store')->assertOk();
     expect($page->inertiaProps('page.title'))->toBe('Store settings')->and($page->inertiaProps('page.maxContentWidth'))->toBe('3xl');
+});
+
+it('shows figures around the settings, and the products to reorder', function () {
+    ServesPanel::serve(ServesPanel::panel()->resources([ProductResource::class, CategoryResource::class, TagResource::class])->pages([Widgets\SettingsPage::class, Report\LowStockPage::class]));
+    ServesPanel::signIn(Role::Staff);
+    $settings = get('/admin/settings')->assertOk();
+    expect($settings->inertiaProps('headerWidgets.0.name'))->toBe('shop-overview')
+        ->and($settings->inertiaProps('footerWidgets.0.name'))->toBe('orders-by-status');
+
+    Product::query()->update(['stock' => 50]);
+    Product::query()->firstOrFail()->forceFill(['stock' => 3])->save();
+    get('/admin/low-stock')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('footerWidgets.0.heading', 'Products to reorder'));
 });
 
 it('ships what the packer scans', function () {

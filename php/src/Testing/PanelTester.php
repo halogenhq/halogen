@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Testing;
 
 use Closure;
+use Halogen\Accounts\MultiFactor\SecondFactorSession;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Schema\Absent;
@@ -14,6 +15,7 @@ use Halogen\Schema\GlobalSearchResultDetail;
 use Halogen\Schema\GlobalSearchResultGroup;
 use Halogen\Tenancy\Tenant;
 use Halogen\Widgets\Widget;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Session;
@@ -29,8 +31,9 @@ final readonly class PanelTester
      * @internal
      *
      * @param  Closure(string, string, array<mixed>, array<string, string>): TestResponse<Response>  $send
+     * @param  Closure(Authenticatable, string): mixed  $signIn
      */
-    public function __construct(private PanelDefinition $panel, private (Model&Tenant)|null $tenant, private Closure $send)
+    public function __construct(private PanelDefinition $panel, private (Model&Tenant)|null $tenant, private Closure $send, private Closure $signIn)
     {
         if (($panel->tenant === null) !== ($tenant === null)) {
             throw new LogicException("The [{$panel->id}] panel ".($tenant === null ? 'has tenants: name one, as in `panel(tenant: $team)`.' : 'has no tenants.'));
@@ -113,6 +116,29 @@ final readonly class PanelTester
         Assert::assertIsArray($data, "The widget [{$widget}] answered nothing: its data failed.");
 
         return $data;
+    }
+
+    /** @internal */
+    public function signIn(Authenticatable $user): void
+    {
+        // What another user's pages kept, such as the hash of their password.
+        Session::flush();
+        if ($this->panel->accounts->multiFactor !== null) {
+            Session::put(SecondFactorSession::passed($this->panel->guard, $user));
+        }
+        ($this->signIn)($user, $this->panel->guard);
+    }
+
+    /**
+     * An address that an answer gave.
+     *
+     * @internal
+     *
+     * @return TestResponse<Response>
+     */
+    public function visit(string $url): TestResponse
+    {
+        return ($this->send)('GET', $url, [], ['Accept' => 'text/html']);
     }
 
     /**
