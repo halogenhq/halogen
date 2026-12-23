@@ -37,7 +37,9 @@ final class Section extends Layout
 
     private false|Absent $grow = Absent::Property;
 
-    private ?string $lazy = null;
+    private bool $isLazy = false;
+
+    private ?string $key = null;
 
     /** @var list<Item|class-string<FormAction<*>|Action<*, *>>> */
     private array $headerActions = [];
@@ -116,10 +118,23 @@ final class Section extends Layout
     /** Loads its entries once it scrolls into view. An infolist's section alone takes it. */
     public function lazy(): self
     {
-        $this->lazy = (new Name($this->heading))->id();
-        $this->shown->loadWith($this->lazy);
+        $this->isLazy = true;
+        $this->shown->loadWith($this->resolvedKey());
 
         return $this;
+    }
+
+    /** What the page asks for a lazy section by. Its heading in kebab case unless set, so set one where the heading follows the user's language. */
+    public function key(string $key): self
+    {
+        $this->key = $key;
+
+        return $this->isLazy ? $this->lazy() : $this;
+    }
+
+    private function resolvedKey(): string
+    {
+        return $this->key ?? (new Name($this->heading))->id();
     }
 
     /** Keeps it as wide as its content in a Flex, beside what takes the rest. */
@@ -183,7 +198,7 @@ final class Section extends Layout
             headerActions: $form->headerActions($this->headerActions),
             icon: $this->icon,
             inlineLabel: $this->inlineLabel,
-            lazy: $this->lazy ?? Absent::Property,
+            lazy: $this->isLazy ? $this->resolvedKey() : Absent::Property,
             persistCollapsed: $this->persistCollapsed,
             secondary: $this->secondary,
         );
