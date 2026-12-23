@@ -176,7 +176,7 @@ Your user type must implement `auth.MustVerifyEmail`.
 
 The first time, the panel looks for a user with the same email address. The address must be verified on both sides. After that, it recognizes the person by the provider, the company and the ID they have there, even if their address changes.
 
-Such an app can only read unless the provider allows more. If the provider later allows less, the app's earlier tokens stop working. To disconnect it for good, revoke it in the panel and at the provider, or the provider will let it in again.
+Such an app can only read unless the provider allows more. If the provider later allows less, a token the app already has keeps its scopes until it ends, within the hour. **Revoke** on the profile page stops it at once. To disconnect the app for good, revoke it in the panel and at the provider, or the provider will let it in again.
 
 ### Checking the provider's token
 

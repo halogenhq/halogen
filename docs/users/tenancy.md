@@ -133,7 +133,7 @@ It runs after Halogen has checked that the user may open the store.
 
 Each resource with a model must say how its records belong to a store. :rust[If one doesn't, the panel fails to boot, so you can't forget it.]:go[If one doesn't, the panel fails to boot, so you can't forget it.]:php[If one doesn't, its pages fail and so does the panel's test, so you can't forget it.]
 
-A user never reaches a record of another store. This is true for lists, searches, selects and saves. Your [own queries](#working-outside-a-request) are the exception.
+A user never reaches a record of another store. This is true for lists, searches, selects and saves. Your [own queries](#working-outside-a-request) are the exception.:rust[ A count or a total in a list is another: it includes the related records of every store.]:go[ A count or a total in a list is another: it includes the related records of every store.]
 
 ### By a column
 
