@@ -15,13 +15,7 @@ A table normally reads its rows from one of your models. Your rows may also come
 
 You write three things: a type for one row, a source that reads the rows and a page with the table.
 
-:::rust
 If you also want to view, edit or delete such records, use a [resource with its own data source](../resources/custom-data-sources.md) instead.
-:::
-
-:::go
-If you also want to view, edit or delete such records, use a [resource with its own data source](../resources/custom-data-sources.md) instead.
-:::
 
 ## Describing a row
 

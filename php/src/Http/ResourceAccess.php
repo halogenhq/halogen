@@ -21,6 +21,7 @@ use Halogen\Action\ImpersonateAction;
 use Halogen\Action\ImportAction;
 use Halogen\Action\Item;
 use Halogen\Action\LinkAction;
+use Halogen\Action\Page as HeaderPage;
 use Halogen\Action\PageAction;
 use Halogen\Action\RestoreAction;
 use Halogen\Action\RestoreBulkAction;
@@ -91,7 +92,7 @@ final readonly class ResourceAccess
             return $locked === null ? $answer : Response::deny($locked);
         }
         if ($ability === 'create' && ! $resource->hasCreatePage()) {
-            return Response::deny();
+            return Response::denyAsNotFound();
         }
         if ($ability === 'view' && ! $this->hasMethod($resource->model(), 'view')) {
             $ability = 'update';
@@ -116,6 +117,18 @@ final readonly class ResourceAccess
     public function allows(Resource $resource, string $ability, ?Model $record = null): bool
     {
         return $this->inspect($resource, $ability, $record)->allowed();
+    }
+
+    /**
+     * Whether the user may open the record's View or edit page, which the resource may leave out.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function opens(Resource $resource, HeaderPage $page, Model $record): bool
+    {
+        return $page === HeaderPage::Edit
+            ? $resource->hasEditPage() && $this->allows($resource, 'update', $record)
+            : $resource->hasViewPage() && $this->allows($resource, 'view', $record);
     }
 
     /**

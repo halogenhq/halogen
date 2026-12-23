@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen;
 
+use Halogen\Stores\StoredRecord;
 use Illuminate\Database\Eloquent\Model;
 use SensitiveParameter;
 
@@ -61,6 +62,11 @@ trait HasWriteHooks
      */
     public function createRecord(Model $record): Model
     {
+        $store = StoredRecord::storeOf($this);
+        if ($store !== null) {
+            /** @var TModel */
+            return StoredRecord::create($store, $record);
+        }
         $record->saveOrFail();
 
         return $record;
@@ -79,7 +85,8 @@ trait HasWriteHooks
      */
     public function saveRecord(Model $record): void
     {
-        $record->saveOrFail();
+        $store = StoredRecord::storeOf($this);
+        $store === null ? $record->saveOrFail() : StoredRecord::save($store, $record);
     }
 
     /** @param TModel $record */
@@ -111,7 +118,9 @@ trait HasWriteHooks
      */
     public function deleteRecord(Model $record): bool
     {
-        return $record->delete() === true;
+        $store = StoredRecord::storeOf($this);
+
+        return $store === null ? $record->delete() === true : StoredRecord::delete($store, $record);
     }
 
     /** @param TModel $record */

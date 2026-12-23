@@ -18,6 +18,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 final class TenantSettings
 {
+    public const string NAMED = 'in_tenant';
+
     /** The column that a tenant's URL has, in place of its route key. */
     public ?string $slugAttribute = null;
 
@@ -62,6 +64,17 @@ final class TenantSettings
     public function path(string $key): string
     {
         return $this->domain !== null ? '' : '/'.($this->routePrefix === null ? '' : "{$this->routePrefix}/").$key;
+    }
+
+    /**
+     * What a URL that a notification runs says of its tenant. Where each has a host of its own, the bell may be on another's,
+     * whose page can't post to it.
+     *
+     * @return array<string, string>
+     */
+    public function named(?string $key): array
+    {
+        return $this->domain === null || $key === null ? [] : [self::NAMED => $key];
     }
 
     /** A tenant whose key is no label of a host, in the lowercase that a browser sends, has no address of its own. */

@@ -182,7 +182,7 @@ final readonly class PanelNavigation
             return [
                 ...$this->breadcrumbs($parents),
                 new Breadcrumb($parents->navigationLabel(), $this->resources->url($parents, 'index')),
-                new Breadcrumb($this->values->title($parents, $parent) ?? (string) RecordKey::of($parent->getRouteKey()), $this->resources->url($parents, 'show', $parent)),
+                new Breadcrumb($this->values->title($parents, $parent) ?? (string) RecordKey::of($parent->getRouteKey()), $parents->hasViewPage() ? $this->resources->url($parents, 'show', $parent) : Absent::Property),
             ];
         }
         if ($resource->lens() !== null) {
