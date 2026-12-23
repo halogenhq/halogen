@@ -57,7 +57,7 @@ function edits(Dispatch $dispatch, string $update, bool $isInitial = false, stri
 
 function typed(int $index): string
 {
-    return (string) base64_decode(yjs()['updates'][$index], true);
+    return (string) base64_decode(textOf(data_get(json_decode((string) file_get_contents(dirname(__DIR__).'/Collaboration/yjs.json'), true), ['updates', $index])), true);
 }
 
 /** @return list<DraftChanged> */
@@ -81,7 +81,7 @@ it('starts a draft once, and merges what each editor writes', function () {
 
     $state = Update::decode(typed(0))->merge(Update::decode(typed(1)));
     getJson($path)->assertExactJson(['update' => base64_encode($state->encode())]);
-    getJson("{$path}?".http_build_query(['state_vector' => yjs()['vector']]))->assertOk();
+    getJson("{$path}?".http_build_query(['state_vector' => 'AQsM']))->assertOk();
     expect(relayed())->toHaveCount(2)
         ->and(relayed()[1]->broadcastWith())->toBe(['update' => base64_encode(Update::decode(typed(1))->encode())])
         ->and(relayed()[1]->socket)->toBe(SOCKET)
