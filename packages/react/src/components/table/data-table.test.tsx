@@ -932,8 +932,8 @@ describe('the table’s query', () => {
         const table = renderTable(undefined, { columns: sortable } as Partial<Resource['table']>);
         const sort = within(within(table).getAllByRole('columnheader')[1]).getByRole('button');
         expect(sort.className).toMatch(/(^|\s)text-sm(\s|$)/);
-        expect(sort.className).toMatch(/(^|\s)px-2(\s|$)/);
-        expect(sort.className).toMatch(/(^|\s)-ms-2\.25(\s|$)/);
+        expect(sort.className).toMatch(/(^|\s)px-1\.75(\s|$)/);
+        expect(sort.className).toMatch(/(^|\s)-ms-2(\s|$)/);
     });
 
     it("ends an end-aligned header's label at its values' end, its arrows before it", () => {
@@ -944,7 +944,7 @@ describe('the table’s query', () => {
         const table = renderTable(undefined, { columns } as Partial<Resource['table']>);
         const [, title, status] = within(table).getAllByRole('columnheader');
         expect(within(status).getByRole('button').className.split(' ')).toEqual(
-            expect.arrayContaining(['-me-2.25', 'flex-row-reverse']),
+            expect.arrayContaining(['-me-2', 'flex-row-reverse']),
         );
         expect(within(title).getByRole('button').className.split(' ')).not.toContain('flex-row-reverse');
     });
