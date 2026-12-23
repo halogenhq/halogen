@@ -1,0 +1,25 @@
+<?php
+
+namespace {{ namespace }};
+
+{{ imports }}
+
+/** @extends \Halogen\Resource<{{ model }}> */
+class {{ class }} extends Resource
+{
+    protected string $model = {{ model }}::class;
+
+    public function form(Columns ${{ modelVariable }}): Form
+    {
+        return Form::make([
+{{ fields }}
+        ]);
+    }
+
+    public function table(Columns ${{ modelVariable }}): Table
+    {
+        return Table::make([
+{{ columns }}
+        ]);
+    }
+{{ recordTitle }}}

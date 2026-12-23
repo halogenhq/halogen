@@ -1,0 +1,135 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Console;
+
+use Composer\InstalledVersions;
+use Halogen\Renderer;
+use Halogen\Support\Name;
+use Illuminate\Console\Command;
+use Illuminate\Filesystem\Filesystem;
+use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
+
+use function Laravel\Prompts\text;
+
+final class InstallCommand extends Command
+{
+    use ReadsText, ResolvesStubs;
+
+    protected $signature = 'halogen:install
+    {panel=admin : The panel\'s ID in kebab case, which is also its path}
+    {--renderer= : The class of the renderer that draws the panel}';
+
+    protected $description = 'Create an admin panel';
+
+    public function handle(Filesystem $files): int
+    {
+        $id = $this->textArgument('panel');
+        if (preg_match('/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/D', $id) !== 1) {
+            $this->components->error("The panel's ID [{$id}] isn't in kebab case, such as admin.");
+
+            return self::FAILURE;
+        }
+        $renderer = $this->renderer();
+        if ($renderer === null) {
+            return self::FAILURE;
+        }
+        $user = $this->user();
+        $name = Str::studly($id);
+        $provider = "{$this->laravel->getNamespace()}Providers\\{$name}PanelProvider";
+
+        $this->write($files, $this->laravel->path("Providers/{$name}PanelProvider.php"), 'panel-provider', [
+            '{{ namespace }}' => Str::beforeLast($provider, '\\'),
+            '{{ class }}' => class_basename($provider),
+            '{{ rendererClass }}' => $renderer,
+            '{{ renderer }}' => class_basename($renderer),
+            '{{ userClass }}' => $user,
+            '{{ user }}' => class_basename($user),
+            '{{ ability }}' => "open-{$id}",
+            '{{ id }}' => $id,
+        ]);
+        if (! ServiceProvider::addProviderToBootstrapFile($provider, $this->laravel->getBootstrapProvidersPath())) {
+            $this->components->warn("Register [{$provider}] with the application's other providers.");
+        }
+        $this->write($files, $this->laravel->basePath("tests/Feature/{$name}PanelTest.php"), 'panel-test', [
+            '{{ class }}' => "{$name}PanelTest",
+            '{{ id }}' => $id,
+        ]);
+        $this->analysis($files);
+
+        $this->components->info((new Name($id))->label()." is at [/{$id}].");
+        $this->components->bulletList([
+            "Its provider opens it to every user in local development. Say who gets in with the ability [open-{$id}] before you deploy.",
+            'Create a user with [php artisan make:halogen-user].',
+            'Create a resource with [php artisan make:halogen-resource].',
+        ]);
+
+        return self::SUCCESS;
+    }
+
+    /** @return class-string<Renderer>|null */
+    private function renderer(): ?string
+    {
+        $problem = fn (string $class): ?string => is_a(ltrim($class, '\\'), Renderer::class, true)
+            ? null
+            : "[{$class}] is no class that implements ".Renderer::class.'.';
+        $class = $this->textOption('renderer');
+        if ($class === null && $this->input->isInteractive()) {
+            $class = text('Which class draws the panel?', required: true, validate: $problem, hint: 'A renderer of Halogen\'s, by its full name.');
+        }
+        if ($class === null) {
+            $this->components->error('Name the class that draws the panel with --renderer.');
+
+            return null;
+        }
+        $class = ltrim($class, '\\');
+        if (! is_a($class, Renderer::class, true)) {
+            $this->components->error((string) $problem($class));
+
+            return null;
+        }
+
+        return $class;
+    }
+
+    private function user(): string
+    {
+        $provider = config()->string('auth.guards.'.config()->string('auth.defaults.guard').'.provider');
+        $user = config("auth.providers.{$provider}.model");
+
+        return is_string($user) ? $user : "{$this->laravel->getNamespace()}Models\\User";
+    }
+
+    /** @param array<string, string> $replace */
+    private function write(Filesystem $files, string $path, string $stub, array $replace = []): void
+    {
+        $shown = Str::after($path, $this->laravel->basePath().DIRECTORY_SEPARATOR);
+        if ($files->exists($path)) {
+            $this->components->warn("[{$shown}] exists, and stays as it is.");
+
+            return;
+        }
+        $files->ensureDirectoryExists(dirname($path));
+        $files->put($path, $this->sortImports(strtr($files->get($this->stubPath($stub)), $replace)));
+        $this->components->info("[{$shown}] created.");
+    }
+
+    // PHPStan reads the type of `$post->published` from the model's casts only with this setting.
+    private function analysis(Filesystem $files): void
+    {
+        if (! InstalledVersions::isInstalled('larastan/larastan')) {
+            return;
+        }
+        $configured = array_filter(
+            array_map(fn (string $name): string => $this->laravel->basePath($name), ['phpstan.neon', 'phpstan.neon.dist', 'phpstan.dist.neon']),
+            $files->exists(...),
+        );
+        if ($configured === []) {
+            $this->write($files, $this->laravel->basePath('phpstan.neon'), InstalledVersions::isInstalled('phpstan/extension-installer') ? 'phpstan-installed' : 'phpstan');
+        } elseif (! array_any($configured, fn (string $path): bool => str_contains($files->get($path), 'parseModelCastsMethod'))) {
+            $this->components->warn('Set [parseModelCastsMethod: true] in PHPStan\'s parameters, so that it knows a column\'s type from the model\'s casts.');
+        }
+    }
+}

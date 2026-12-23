@@ -10,12 +10,59 @@ use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Schema\Absent;
+use Halogen\Schema\Alignment;
 use Halogen\Schema\CardRole;
+use Halogen\Schema\Color;
+use Halogen\Schema\CustomColor;
+use Halogen\Schema\CustomIcon;
+use Halogen\Schema\DateFormat;
+use Halogen\Schema\Icon;
+use Halogen\Schema\NumberFormat;
 use Halogen\Schema\TextColumn as Schema;
+use Halogen\Schema\TextFormat;
+use Halogen\Schema\ValueColor;
+use Halogen\Schema\ValueLabel;
 use Illuminate\Database\Eloquent\Model;
+
+use function Illuminate\Support\enum_value;
 
 final class TextColumn extends Column
 {
+    /** @internal */
+    public private(set) bool $isBadge = false;
+
+    private ?DateFormat $format = null;
+
+    private ?NumberFormat $numeric = null;
+
+    private ?string $prefix = null;
+
+    private ?string $suffix = null;
+
+    private Icon|CustomIcon|null $icon = null;
+
+    private Color|CustomColor|null $color = null;
+
+    /** @var array<Color|CustomColor> */
+    private array $colors = [];
+
+    /** @var array<string> */
+    private array $labels = [];
+
+    private bool $isCopyable = false;
+
+    private ?int $limit = null;
+
+    private bool $wraps = false;
+
+    private ?int $lineClamp = null;
+
+    private ?string $placeholder = null;
+
+    private ?string $tooltip = null;
+
+    private mixed $default = null;
+
     /** @param ModelColumn<Model, string|int|float|BackedEnum|DateTimeInterface> $column */
     public static function make(ModelColumn $column): self
     {
@@ -36,6 +83,146 @@ final class TextColumn extends Column
         return $this;
     }
 
+    public function badge(): self
+    {
+        $this->isBadge = true;
+
+        return $this;
+    }
+
+    public function date(): self
+    {
+        $this->format = DateFormat::Date;
+
+        return $this;
+    }
+
+    public function dateTime(): self
+    {
+        $this->format = DateFormat::DateTime;
+
+        return $this;
+    }
+
+    /** How long ago the time was. */
+    public function since(): self
+    {
+        $this->format = DateFormat::Since;
+
+        return $this;
+    }
+
+    /** An amount in the currency of an ISO 4217 code. */
+    public function money(string $currency): self
+    {
+        $this->numeric = new NumberFormat(currency: $currency);
+
+        return $this;
+    }
+
+    /** A number in the page's locale. */
+    public function numeric(?int $decimalPlaces = null): self
+    {
+        $this->numeric = new NumberFormat(decimalPlaces: $decimalPlaces ?? Absent::Property);
+
+        return $this;
+    }
+
+    public function prefix(string $prefix): self
+    {
+        $this->prefix = $prefix;
+
+        return $this;
+    }
+
+    public function suffix(string $suffix): self
+    {
+        $this->suffix = $suffix;
+
+        return $this;
+    }
+
+    public function icon(Icon|CustomIcon $icon): self
+    {
+        $this->icon = $icon;
+
+        return $this;
+    }
+
+    public function color(Color|CustomColor $color): self
+    {
+        $this->color = $color;
+
+        return $this;
+    }
+
+    /** @param array<Color|CustomColor> $colors By value, over `color()`. */
+    public function colors(array $colors): self
+    {
+        $this->colors = array_replace($this->colors, $colors);
+
+        return $this;
+    }
+
+    /** @param array<string> $labels By value, in place of the value. */
+    public function labels(array $labels): self
+    {
+        $this->labels = array_replace($this->labels, $labels);
+
+        return $this;
+    }
+
+    public function copyable(): self
+    {
+        $this->isCopyable = true;
+
+        return $this;
+    }
+
+    public function limit(int $characters): self
+    {
+        $this->limit = $characters;
+
+        return $this;
+    }
+
+    public function wrap(): self
+    {
+        $this->wraps = true;
+
+        return $this;
+    }
+
+    public function lineClamp(int $lines): self
+    {
+        $this->lineClamp = $lines;
+
+        return $this;
+    }
+
+    /** What an empty value shows. */
+    public function placeholder(string $placeholder): self
+    {
+        $this->placeholder = $placeholder;
+
+        return $this;
+    }
+
+    public function tooltip(string $tooltip): self
+    {
+        $this->tooltip = $tooltip;
+
+        return $this;
+    }
+
+    /** The value that an empty one shows as. */
+    public function default(mixed $value): self
+    {
+        $this->default = enum_value($value);
+
+        return $this;
+    }
+
     public function accepts(): array
     {
         return [ValueKind::Text, ValueKind::Number, ValueKind::Date];
@@ -43,6 +230,29 @@ final class TextColumn extends Column
 
     public function toSchema(CardRole|Absent $card): Schema
     {
-        return new Schema($this->base($card));
+        // Digits line up at the end.
+        $this->alignment ??= $this->numeric === null ? null : Alignment::End;
+
+        return new Schema(
+            $this->base($card),
+            new TextFormat(
+                badge: $this->isBadge ? true : Absent::Property,
+                color: $this->color ?? Absent::Property,
+                colors: $this->byValue($this->colors, fn (mixed $value, Color|CustomColor $color) => new ValueColor($color, $value)),
+                copyable: $this->isCopyable ? true : Absent::Property,
+                format: $this->format ?? Absent::Property,
+                icon: $this->icon ?? Absent::Property,
+                labels: $this->byValue($this->labels, fn (mixed $value, string $label) => new ValueLabel($label, $value)),
+                limit: $this->limit ?? Absent::Property,
+                lineClamp: $this->lineClamp ?? Absent::Property,
+                numeric: $this->numeric ?? Absent::Property,
+                prefix: $this->prefix ?? Absent::Property,
+                suffix: $this->suffix ?? Absent::Property,
+                wrap: $this->wraps ? true : Absent::Property,
+            ),
+            default: $this->default ?? Absent::Property,
+            placeholder: $this->placeholder ?? Absent::Property,
+            tooltip: $this->tooltip ?? Absent::Property,
+        );
     }
 }

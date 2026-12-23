@@ -1,0 +1,85 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\Role;
+use App\Models\User;
+use Halogen\Panel;
+use Halogen\PanelProvider;
+use Halogen\Tests\Console\ScratchTestCase;
+use Halogen\Tests\Fixtures\Admin\PlainRenderer;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Hash;
+
+uses(ScratchTestCase::class);
+
+function openPanelTo(Closure $rule): void
+{
+    Gate::define('open-admin', $rule);
+    app()->register(new class(app()) extends PanelProvider
+    {
+        public function panel(): Panel
+        {
+            return Panel::make('admin')->renderer(PlainRenderer::class)->accessFor('open-admin');
+        }
+    });
+}
+
+it('asks for the user, with the password hidden, and for the columns that a panel\'s access reads', function () {
+    openPanelTo(fn (User $user): bool => $user->getAttribute('role') === Role::ChiefEditor && $user->getAttribute('is_admin') === true);
+
+    ScratchTestCase::command('make:halogen-user')
+        ->expectsQuestion('What is the user\'s name?', 'Ada Lovelace')
+        ->expectsQuestion('What is the user\'s email address?', 'ada@example.com')
+        ->expectsQuestion('What is the user\'s password?', 'secret-password')
+        ->expectsQuestion('What is the user\'s role?', 'chief-editor')
+        ->expectsConfirmation('Is the user admin?', 'yes')
+        ->doesntExpectOutputToContain('history')
+        ->expectsOutputToContain('User [ada@example.com] created.')
+        ->assertSuccessful();
+
+    $user = User::query()->sole();
+    expect($user->only('name', 'email', 'role', 'is_admin', 'email_verified_at'))->toBe([
+        'name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'role' => Role::ChiefEditor, 'is_admin' => true, 'email_verified_at' => null,
+    ])->and(Hash::check('secret-password', $user->getAuthPassword()))->toBeTrue();
+});
+
+it('takes the user from its options, and says where the password stays', function () {
+    openPanelTo(fn (User $user): bool => $user->getAttribute('role') === Role::ChiefEditor);
+
+    ScratchTestCase::command('make:halogen-user', [
+        '--name' => 'Ada', '--email' => 'ada@example.com', '--password' => 'secret-password', '--set' => ['role=chief-editor', 'is_admin=false'], '--verified' => true, '--no-interaction' => true,
+    ])->expectsOutputToContain('Your shell keeps --password in its history')->doesntExpectOutputToContain('secret-password')->assertSuccessful();
+
+    expect(User::query()->sole()->getAttribute('email_verified_at'))->not->toBeNull();
+});
+
+it('creates no user whom no panel lets in, unless forced', function () {
+    openPanelTo(fn (User $user): bool => $user->getAttribute('is_admin') === true);
+    $options = ['--name' => 'Ada', '--email' => 'ada@example.com', '--password' => 'secret-password', '--no-interaction' => true];
+
+    ScratchTestCase::command('make:halogen-user', $options)->expectsOutputToContain('No panel lets this user in')->assertFailed();
+    expect(User::query()->count())->toBe(0);
+    ScratchTestCase::command('make:halogen-user', [...$options, '--force' => true])->assertSuccessful();
+    expect(User::query()->count())->toBe(1);
+});
+
+it('refuses what the application\'s rules refuse', function (string $option, mixed $value, string $message) {
+    openPanelTo(fn (): bool => true);
+    User::query()->forceCreate(['name' => 'Ada', 'email' => 'ada@example.com', 'password' => 'secret-password']);
+
+    ScratchTestCase::command('make:halogen-user', ['--name' => 'Grace', '--email' => 'grace@example.com', '--password' => 'secret-password', '--no-interaction' => true, $option => $value])
+        ->expectsOutputToContain($message)->assertFailed();
+    expect(User::query()->count())->toBe(1);
+})->with([
+    ['--email', 'ada@example.com', 'The email has already been taken.'],
+    ['--email', 'ada', 'valid email address'],
+    ['--password', 'short', 'at least 8 characters'],
+    ['--password', null, 'The password field is required.'],
+    ['--set', ['rank=1'], '--set takes a column'],
+    ['--set', ['password=plain'], '--set takes a column'],
+]);
+
+it('needs a panel', function () {
+    ScratchTestCase::command('make:halogen-user')->expectsOutputToContain('halogen:install')->assertFailed();
+});

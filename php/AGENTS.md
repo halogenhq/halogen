@@ -8,7 +8,8 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 |---|---|
 | `src` | `Panel`, the `PanelProvider` that a host extends to register one, `Renderer`, `Resource` with its hooks, `Notification`, and `Declarations`, the boot check that lists every problem in one `InvalidDeclarations` |
 | `src/Eloquent` | How a declaration names a model's columns and relations: `Columns`, `Column`, `Relation` and `RelatedColumn`. `Dialect` writes the SQL of a search and a sort for each engine |
-| `src/Form`, `src/Table` | The builders of fields, columns and filters, a form's conditions and a decimal column's average |
+| `src/Form`, `src/Table` | The builders of fields, columns and filters, a form's conditions, `field()`, which a condition reads a value with, and a decimal column's average |
+| `src/Console`, `stubs` | `halogen:install`, `make:halogen-resource` and `make:halogen-user`, with their stubs. A host's `stubs/halogen` replaces them |
 | `src/Icons`, `src/Widgets` | An icon picker's search, an icon set's rules and a stat's ranges |
 | `src/Http`, `resources/views` | The panel's routes, its own middleware group, the login, a resource's pages, lists, options and writes, the pages' shared props, the bundle and the root view |
 | `src/Tenancy` | The tenant of the URL: what the host's models implement, who may open one, `CurrentTenant`, and `TenantOwnership`, which keeps a resource's reads and writes to it |
@@ -19,7 +20,7 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 | `src/PHPStan`, `extension.neon` | The extension that types `$post->title` for a host's analysis. `phpstan/extension-installer` loads it |
 | `react` | The React renderer, `Halogen\React`, and its tests. Nothing else under `php/` names a UI framework |
 | `react/dist`, `resources/lang` | CI's copies of the bundle and the catalogs. Pull requests leave them out |
-| `tests` | Pest, under Testbench. `Fixtures/Newsroom` is a panel with tenants. `Fixtures/Faults` holds the declarations that analysis and the boot check must refuse. `Contract` runs the corpus, the presence cases and samples of each definition against `contract/v1` and the types. `VectorsTest` runs `conformance/vectors` |
+| `tests` | Pest, under Testbench. `Fixtures/Newsroom` is a panel with tenants. `Fixtures/Faults` holds the declarations that analysis and the boot check must refuse. `Contract` runs the corpus, the presence cases and samples of each definition against `contract/v1` and the types. `VectorsTest` runs `conformance/vectors`. `Parity` declares the corpus files that `ParityTest` builds. `Console` runs each generator in a copy of Testbench's skeleton |
 
 ## Commands
 

@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 use Halogen\Declarations;
 use Halogen\Eloquent\Columns;
+use Halogen\Form\DateTimePicker;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
+use Halogen\Form\Toggle;
 use Halogen\InvalidDeclarations;
 use Halogen\Resource;
+use Halogen\Schema\Operation;
 use Halogen\Table\Table;
 use Halogen\Tests\Fixtures\Admin;
 use Halogen\Tests\Fixtures\Faults;
 use Halogen\Tests\Fixtures\Models\Comment;
+use Halogen\Tests\Fixtures\Models\Member;
 use Halogen\Tests\Fixtures\Models\Post;
 use Halogen\Tests\Fixtures\Models\User;
 use Halogen\Tests\TestCase;
@@ -149,8 +153,14 @@ it('reports a model without a policy, and a policy that leaves out what the page
     $check = fn (): array => problems(fn (Declarations $declarations) => $declarations->check([$comments]));
     expect($check())->toHaveCount(1)->and($check()[0])->toEndWith('Comment has no policy, so the panel lets nobody reach it.');
 
+    // Laravel doesn't ask `before()` for an ability that the policy lacks.
     Gate::policy(Comment::class, (new class
     {
+        public function before(User $user): bool
+        {
+            return true;
+        }
+
         public function viewAny(User $user): bool
         {
             return true;
@@ -158,3 +168,51 @@ it('reports a model without a policy, and a policy that leaves out what the page
     })::class);
     expect($check())->toHaveCount(1)->and($check()[0])->toEndWith('lacks create(), update(), delete().');
 });
+
+it('reports what a field asks for that its column cannot give', function () {
+    $members = new /** @extends Halogen\Resource<Member> */ class extends Resource
+    {
+        protected string $model = Member::class;
+
+        public function form(Columns $member): Form
+        {
+            return Form::make([
+                TextInput::make($member->handle)->maxValue(5),
+                TextInput::make($member->age)->maxLength(5),
+                TextInput::make($member->note)->password()->requiredOn(Operation::Create),
+                TextInput::make($member->password)->password(),
+                TextInput::make($member->plan)->revealable()->nullable(),
+                Toggle::make($member->agreed)->accepted()->declined(),
+                DateTimePicker::make($member->joined_at)->timezone('Mars/Olympus'),
+                DateTimePicker::make($member->born_on)->timezone('Asia/Tokyo'),
+            ]);
+        }
+
+        public function table(Columns $member): Table
+        {
+            return Table::make([]);
+        }
+    };
+
+    expect(array_map(fn (string $problem): string => substr($problem, (int) strpos($problem, 'form(): ')), problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$members]))))->toBe([
+        "form(): TextInput [handle] is text, which `minValue()`, `maxValue()` and `step()` can't bound: use `maxLength()`, or make it `numeric()`.",
+        "form(): TextInput [age] is a number, which `maxLength()` can't bound: use `maxValue()`.",
+        "form(): TextInput [note] would store a password as the user types it: cast it to 'hashed' in the model.",
+        'form(): TextInput [password] may be left blank, and its column takes no null: make the field `required()`, or give it a `default()`.',
+        "form(): TextInput [plan] reveals a password that it doesn't mask: call `password()` too.",
+        'form(): TextInput [plan] may be left blank, and its column takes no null: make the field `required()`, or give it a `default()`.',
+        'form(): Toggle [agreed] asks for both on and off: keep `accepted()` or `declined()`.',
+        "form(): DateTimePicker [joined_at] has the time zone [Mars/Olympus], which isn't in the IANA database.",
+        'form(): DateTimePicker [born_on] picks a date alone, which no time zone shifts: drop `timezone()`.',
+    ]);
+});
+
+it('refuses a template whose fields and braces do not match', function (string $template, string $message) {
+    $member = new Columns(Member::class);
+
+    expect(fn () => TextInput::make($member->note)->deriveFromTemplate($template, $member->handle))->toThrow(InvalidArgumentException::class, $message);
+})->with([
+    ['{} {}', 'more `{}` than fields'],
+    ['none', 'a `{}` for each'],
+    ['{handle}', 'a lone `{`'],
+]);

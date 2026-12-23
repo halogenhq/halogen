@@ -1,0 +1,105 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Tests\Console;
+
+use Halogen\HalogenServiceProvider;
+use Halogen\Testing\InteractsWithPanels;
+use Illuminate\Filesystem\Filesystem;
+use Illuminate\Testing\PendingCommand;
+use Inertia\ServiceProvider;
+use Orchestra\Testbench\TestCase;
+use RuntimeException;
+
+use function Orchestra\Testbench\default_skeleton_path;
+use function Pest\Laravel\artisan;
+
+/** Testbench's skeleton in a directory of its own, which the generators write to and whose classes load from it. */
+abstract class ScratchTestCase extends TestCase
+{
+    use InteractsWithPanels;
+
+    private static ?string $scratch = null;
+
+    public static function applicationBasePath(): string
+    {
+        return self::$scratch ?? throw new RuntimeException('The scratch application has no directory yet.');
+    }
+
+    public static function setUpBeforeClass(): void
+    {
+        parent::setUpBeforeClass();
+        spl_autoload_register(function (string $class): void {
+            $path = self::$scratch === null || ! str_starts_with($class, 'App\\') ? null : self::$scratch.'/app/'.str_replace('\\', '/', substr($class, 4)).'.php';
+            if ($path !== null && is_file($path)) {
+                require $path;
+            }
+        });
+    }
+
+    /** @param array<string, mixed> $parameters */
+    public static function command(string $command, array $parameters = []): PendingCommand
+    {
+        $pending = artisan($command, $parameters);
+        assert($pending instanceof PendingCommand);
+
+        return $pending;
+    }
+
+    /**
+     * A class that a generator wrote.
+     *
+     * @template T of object
+     *
+     * @param  class-string<T>  $of
+     * @return class-string<T>
+     */
+    public static function written(string $class, string $of): string
+    {
+        assert(is_subclass_of($class, $of));
+
+        return $class;
+    }
+
+    protected function setUp(): void
+    {
+        $files = new Filesystem;
+        $skeleton = default_skeleton_path();
+        self::$scratch = sys_get_temp_dir().'/halogen-scratch-'.bin2hex(random_bytes(6));
+        foreach (glob($skeleton.'/*', GLOB_ONLYDIR) ?: [] as $directory) {
+            // A link to the package's own, which a copy would follow.
+            if (! is_link($directory)) {
+                $files->copyDirectory($directory, self::$scratch.'/'.basename($directory));
+            }
+        }
+        $files->copy($skeleton.'/composer.json', self::$scratch.'/composer.json');
+        $files->link(dirname(__DIR__, 2).'/vendor', self::$scratch.'/vendor');
+        $files->copyDirectory(dirname(__DIR__).'/Fixtures/Scratch/Models', self::$scratch.'/app/Models');
+        parent::setUp();
+    }
+
+    protected function tearDown(): void
+    {
+        parent::tearDown();
+        (new Filesystem)->deleteDirectory((string) self::$scratch);
+    }
+
+    protected function defineEnvironment($app): void
+    {
+        config([
+            'app.key' => 'base64:'.base64_encode(str_repeat('k', 32)),
+            'auth.providers.users.model' => 'App\Models\User',
+        ]);
+    }
+
+    protected function getPackageProviders($app): array
+    {
+        return [ServiceProvider::class, HalogenServiceProvider::class];
+    }
+
+    protected function defineDatabaseMigrations(): void
+    {
+        $this->loadMigrationsFrom(dirname(__DIR__).'/Fixtures/Scratch/migrations');
+    }
+}

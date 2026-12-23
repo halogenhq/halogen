@@ -127,9 +127,8 @@ final readonly class RecordWriter
         if ($sent === null || is_scalar($sent) && hash_equals($current, (string) $sent)) {
             return;
         }
-        $names = array_map(fn ($field): string => $field->name(), $this->form->fields($resource, $record));
 
-        throw new StaleRecord(new Conflict(new Map($this->values->attributes($record, $names)), $current));
+        throw new StaleRecord(new Conflict(new Map($this->values->fields($record, $this->form->fields($resource, $record))), $current));
     }
 
     /**

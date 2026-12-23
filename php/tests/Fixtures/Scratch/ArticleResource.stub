@@ -1,0 +1,70 @@
+<?php
+
+namespace App\Admin;
+
+use App\Models\Article;
+use Halogen\Eloquent\Column;
+use Halogen\Eloquent\Columns;
+use Halogen\Form\DateTimePicker;
+use Halogen\Form\Form;
+use Halogen\Form\Select;
+use Halogen\Form\Textarea;
+use Halogen\Form\TextInput;
+use Halogen\Form\Toggle;
+use Halogen\Resource;
+use Halogen\Table\IconColumn;
+use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
+
+/** @extends \Halogen\Resource<Article> */
+class ArticleResource extends Resource
+{
+    protected string $model = Article::class;
+
+    public function form(Columns $article): Form
+    {
+        return Form::make([
+            Select::relationship($article->author->name)->required(),
+            TextInput::make($article->title)->required(),
+            TextInput::make($article->slug)->required()->unique(),
+            TextInput::make($article->subtitle)->nullable(),
+            TextInput::make($article->tone),
+            Textarea::make($article->body)->required(),
+            Textarea::make($article->excerpt)->nullable(),
+            TextInput::make($article->status)->required(),
+            Toggle::make($article->featured)->default(true),
+            TextInput::make($article->words)->required(),
+            TextInput::make($article->position)->integer(),
+            TextInput::make($article->fee)->numeric(),
+            DateTimePicker::make($article->published_at),
+            DateTimePicker::make($article->embargo_on),
+        ]);
+    }
+
+    public function table(Columns $article): Table
+    {
+        return Table::make([
+            TextColumn::make($article->id)->label('ID')->sortable(),
+            TextColumn::relationship($article->author->name),
+            TextColumn::make($article->title)->sortable(),
+            TextColumn::make($article->slug)->sortable(),
+            TextColumn::make($article->subtitle)->sortable(),
+            TextColumn::make($article->tone)->sortable(),
+            TextColumn::make($article->status)->sortable(),
+            IconColumn::boolean($article->featured)->sortable(),
+            TextColumn::make($article->words)->numeric(0)->sortable(),
+            TextColumn::make($article->position)->numeric(0)->sortable(),
+            TextColumn::make($article->fee)->numeric()->sortable(),
+            TextColumn::make($article->published_at)->dateTime()->sortable(),
+            TextColumn::make($article->embargo_on)->date()->sortable(),
+            TextColumn::make($article->created_at)->dateTime()->sortable()->toggleableHiddenByDefault(),
+            TextColumn::make($article->updated_at)->dateTime()->sortable()->toggleableHiddenByDefault(),
+            TextColumn::make($article->deleted_at)->dateTime()->sortable()->toggleableHiddenByDefault(),
+        ]);
+    }
+
+    public function recordTitle(Columns $article): Column
+    {
+        return $article->title;
+    }
+}
