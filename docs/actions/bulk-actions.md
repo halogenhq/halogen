@@ -48,15 +48,19 @@ By default, your team may select up to 1,000 records. Use :rust[`max_selectable_
 
 ::include[../../go/examples/shop/docs/actions/bulk-actions/outcomes/orders.go#actions/bulk-actions/selectable]{meta='title="admin/orders.go"'}
 
-When someone selects a whole page, the bar offers to select every record that matches. Use :rust[`select_current_page_only`]:go[`SelectCurrentPageOnly`] on the table to remove that offer. Your team may still tick rows on several pages. See [Limiting bulk selection](../tables/sorting-and-pagination.md#limiting-bulk-selection) for an example.
+### Selecting every match
+
+When someone selects a whole page, the bar offers to select every record that matches. They may still leave some out. Halogen then runs the list's search, filters and tab again on the server, and takes the records that match at that moment.
+
+The list may have changed since the page loaded, for example because you removed a filter or one of its options. The action would then run on more records than your team saw, so Halogen runs it on none. The user goes back to the list, where a toast asks them to check the filters. A filter the user isn't allowed to see gets the same answer. A [script](../ai-and-api/http-api.md) that sends such a filter gets a `422` that names it.
+
+Use :rust[`select_current_page_only`]:go[`SelectCurrentPageOnly`] on the table to remove the offer. Your team may still tick rows on several pages. See [Limiting bulk selection](../tables/sorting-and-pagination.md#limiting-bulk-selection) for an example.
 
 ## Checking each record
 
-Someone may tick a few rows, or select everything that matches and leave some out. In the second case, Halogen runs the list's search and filters again on the server.
+Halogen takes the records one by one, in the order they were ticked. With every match selected, it takes them in the order of their keys. Each record must still be visible, enabled and allowed for this action. If you turn on :rust[`database_transactions`]:go[`DatabaseTransactions`], each record gets a transaction of its own, and access is checked again inside it.
 
-It then takes the records one by one, in the order they were ticked. Everything that matches goes in the order of the records' keys. Each record must still be visible, enabled and allowed for this action. If you turn on :rust[`database_transactions`]:go[`DatabaseTransactions`], each record gets a transaction of its own, and access is checked again inside it.
-
-If you use :rust[`requires_version`]:go[`RequiresVersion`], a record that [changed since the user selected it](results-and-undo.md#requiring-the-version-the-user-saw) stays behind. This needs rows that were ticked one by one, so it doesn't work with everything selected.
+If you use :rust[`requires_version`]:go[`RequiresVersion`], a record that [changed since the user selected it](results-and-undo.md#requiring-the-version-the-user-saw) stays behind. This needs rows that were ticked one by one, so it doesn't work with every match selected.
 
 :::warning
 After 20 seconds, Halogen doesn't start on another record. It lets the current one finish and leaves the rest as they were. If a run may take longer, [put it on the queue](queued-actions.md).
