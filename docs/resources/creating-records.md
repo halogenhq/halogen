@@ -56,33 +56,41 @@ If your team usually adds one record at a time, use `WithoutCreateAnother` on th
 
 ## Choosing where to go after creation
 
-By default, Halogen opens the record for editing. To return to the list instead, use :rust[`create_page_redirect`]:go[`CreatePageRedirectFunc`]. The method receives the customer you just created:
+By default, Halogen opens the record for editing. To return to the list instead, use :rust[`create_page_redirect`]:go[`CreatePageRedirectFunc`]:php[`createPageRedirect`]. The method receives the customer you just created:
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/pages/create-page-1]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/pages/create-page/admin/customers.go#resources/pages/create-page-1]{meta='title="admin/customers.go"'}
 
-To choose a default for every resource, use :rust[`resource_create_page_redirect`]:go[`ResourceCreatePageRedirect`] on the panel. This example opens View after creation and returns to the list after an edit:
+::include[../../php/examples/shop/docs/app/Pages/Redirect/CustomerResource.php#resources/pages/create-page-1]{meta='title="app/Admin/CustomerResource.php"'}
+
+To choose a default for every resource, use :rust[`resource_create_page_redirect`]:go[`ResourceCreatePageRedirect`]:php[`resourceCreatePageRedirect`] on the panel. This example opens View after creation and returns to the list after an edit:
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/pages/edit-page-2]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/pages/edit-page/admin/panel.go#resources/pages/edit-page-2]{meta='title="admin/panel.go"'}
 
+::include[../../php/examples/shop/docs/app/Pages/Redirect/AdminPanelProvider.php#resources/pages/edit-page-2]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
 The resource's choice takes precedence over the panel's default. If the user can't open the requested page, Halogen tries Edit, then View, then the list.
 
 ## Changing the confirmation
 
-By default, Halogen shows a success notification after creating a record. You may include the customer's name in your own [notification](../panels/notifications.md). :rust[Define this method in a separate `impl CustomerResource` block:]:go[For example, you may build the message in a function that takes the customer's name:]
+By default, Halogen shows a success notification after creating a record. You may include the customer's name in your own [notification](../panels/notifications.md). :rust[Define this method in a separate `impl CustomerResource` block:]:go[For example, you may build the message in a function that takes the customer's name:]:php[For example, you may build the message in a method that takes the customer's name:]
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/creating-records/welcome]{meta='title="src/admin/resources/customers.rs" preview="A success notification titled Customer created with Ethan Carter underneath."'}
 
 ::include[../../go/examples/shop/docs/resources/pages/create-page/admin/customers.go#resources/creating-records/welcome]{meta='title="admin/customers.go"'}
 
-To skip the notification, return :rust[`None`]:go[`nil, nil`]. To show the message above, return it from :rust[`created_notification`]:go[`CreatedNotificationFunc`]:
+::include[../../php/examples/shop/docs/app/Pages/Confirmed/CustomerResource.php#resources/creating-records/welcome]{meta='title="app/Admin/CustomerResource.php"'}
+
+To skip the notification, return :rust[`None`]:go[`nil, nil`]:php[`null`]. To show the message above, return it from :rust[`created_notification`]:go[`CreatedNotificationFunc`]:php[`createdNotification`]:
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/creating-records/notification]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/pages/create-page/admin/customers.go#resources/creating-records/notification]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/app/Pages/Confirmed/CustomerResource.php#resources/creating-records/notification]{meta='title="app/Admin/CustomerResource.php"'}
 
 If you need to change the values before the insert, use a [lifecycle hook](lifecycle-hooks.md). The notification receives the saved record.
 
@@ -99,5 +107,5 @@ These methods control the Create page and what happens when the form succeeds.
 | Header | `create_header_actions` | `CreateHeaderActions` | `createHeaderActions` | Offer actions above the form. |
 | Link | `add_resource_url`, `ResourceUrlAction::new`, `url_with` | `NewResourceURLAction`, `URLFunc` | `UrlAction::make`, `url` | Build a link without a record. |
 | Repeat entry | `without_create_another` | `WithoutCreateAnother` | | Remove the second Create button. |
-| Destination | `create_page_redirect`, `resource_create_page_redirect` | `CreatePageRedirectFunc`, `ResourceCreatePageRedirect` | | Choose a page for this resource or the whole panel. |
-| Confirmation | `created_notification` | `CreatedNotificationFunc` | | Change or omit the success notification. |
+| Destination | `create_page_redirect`, `resource_create_page_redirect` | `CreatePageRedirectFunc`, `ResourceCreatePageRedirect` | `createPageRedirect`, `resourceCreatePageRedirect` | Choose a page for this resource or the whole panel. |
+| Confirmation | `created_notification` | `CreatedNotificationFunc` | `createdNotification` | Change or omit the success notification. |

@@ -36,8 +36,8 @@ For example, this row menu lets your team read an order in a side sheet, edit it
 | Edit | `EditAction` | `NewEditAction` | `EditAction` | `update` |
 | Copy | `ReplicateAction` | `NewReplicateAction` | `ReplicateAction` | `view` and `create`, then `replicate` if there is one |
 | Delete | `DeleteAction`, `DeleteBulkAction` | `NewDeleteAction`, `NewDeleteBulkAction` | `DeleteAction`, `DeleteBulkAction` | `delete`, for each record |
-| Restore | `RestoreAction`, `RestoreBulkAction` | `NewRestoreAction`, `NewRestoreBulkAction` | | `restore`, for each record |
-| Delete for good | `ForceDeleteAction`, `ForceDeleteBulkAction` | `NewForceDeleteAction`, `NewForceDeleteBulkAction` | | `force_delete`, for each record |
+| Restore | `RestoreAction`, `RestoreBulkAction` | `NewRestoreAction`, `NewRestoreBulkAction` | `RestoreAction`, `RestoreBulkAction` | `restore`, for each record |
+| Delete for good | `ForceDeleteAction`, `ForceDeleteBulkAction` | `NewForceDeleteAction`, `NewForceDeleteBulkAction` | `ForceDeleteAction`, `ForceDeleteBulkAction` | `force_delete`, for each record |
 
 The names that contain `Bulk` go in the toolbar and run on the [selected records](bulk-actions.md). The others go in a row, a menu or the header of a record's page.
 
@@ -48,7 +48,7 @@ Some built-in actions belong to one feature. The page of that feature shows how 
 | Export | `add_export`, `halogen::export::ExportBulkAction` | `NewExportAction`, `NewExportBulkAction` | `ExportAction`, `ExportBulkAction` | [Exporting](../resources/exporting.md) |
 | Import | `add_import` | `NewImportAction` | `ImportAction` | [Importing](../resources/importing.md) |
 | Save a section | `SaveSectionAction` | `NewSaveSectionAction` | `SaveSectionAction` | [Saving one section](../resources/editing-records.md#saving-one-section) |
-| Sign in as a user | `ImpersonateAction` | `accounts.NewImpersonateAction` | | [Impersonation](../users/impersonation.md) |
+| Sign in as a user | `ImpersonateAction` | `accounts.NewImpersonateAction` | `ImpersonateAction` | [Impersonation](../users/impersonation.md) |
 | Create a related record | `CreateAction` | `NewCreateAction` | `CreateAction` | [Relationships](../resources/managing-relationships.md) |
 | Attach and detach | `AttachAction`, `DetachAction`, `DetachBulkAction` | `NewAttachAction`, `NewDetachAction`, `NewDetachBulkAction` | `AttachAction`, `DetachAction`, `DetachBulkAction` | [Relationships](../resources/managing-relationships.md) |
 | Associate and dissociate | `AssociateAction`, `DissociateAction`, `DissociateBulkAction` | `NewAssociateAction`, `NewDissociateAction`, `NewDissociateBulkAction` | `AssociateAction`, `DissociateAction`, `DissociateBulkAction` | [Relationships](../resources/managing-relationships.md) |
@@ -70,6 +70,7 @@ These actions check access in their own way:
 :::php
 - An import asks the policy for `import`, or `create` if you have no import check.
 - An export asks whether the user may list the records and export them.
+- Signing in as a user needs `canImpersonate` on the person who does it and `canBeImpersonated` on the other user, who must also be allowed into the panel.
 :::
 
 - Saving a section asks for `update`, as the whole edit page does.
@@ -125,9 +126,15 @@ If your resource [keeps deleted records](../resources/deleting-records.md), **De
 If your resource [keeps deleted records](../resources/deleting-records.md), **Delete** runs right away, because the toast offers to restore the record. You may also list actions that restore a record or delete it permanently. Put the ones for a single record in the row and the `Bulk` ones in the toolbar:
 :::
 
+:::php
+If your resource [keeps deleted records](../resources/deleting-records.md) and its policy has `restore`, **Delete** runs right away, because the toast offers to restore the record. You may also list actions that restore a record or delete it permanently. Put the ones for a single record in the row and the `Bulk` ones in the toolbar:
+:::
+
 ::include[../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/listing-records/restore]{meta='title="src/admin/resources/customers.rs" preview="The Customers list with Ethan Carter selected and Restore, Delete and Force delete buttons above the table."'}
 
 ::include[../../go/examples/shop/docs/resources/soft-deletes/admin/customers.go#resources/listing-records/restore]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/app/Trash/CustomerResource.php#resources/listing-records/restore]{meta='title="app/Admin/CustomerResource.php"'}
 
 :::rust
 In a row, both appear only on deleted records, so add the [filter that finds them](../resources/deleting-records.md#trashed-filter). **Restore** runs right away. A permanent delete always asks for confirmation. If someone selects every record that a list matches, they also type how many there are.
@@ -138,7 +145,7 @@ In a row, both appear only on deleted records, so add the [filter that finds the
 :::
 
 :::php
-If someone selects every record that a list matches, they also type how many there are.
+In a row, both appear only on deleted records, so add the [filter that finds them](../resources/deleting-records.md#trashed-filter). **Restore** runs right away. A permanent delete always asks for confirmation. If someone selects every record that a list matches, they also type how many there are.
 :::
 
 ## Customizing a built-in action
@@ -198,6 +205,6 @@ This table lists the methods that only built-in actions have. They also have the
 | Read in a modal | `in_modal` | `InModal` | `inModal` | Open the view action over the list. |
 | Copied values | `excluded_attributes` | `ExcludedAttributes` | `excludedAttributes` | Leave columns out of a copy. |
 | Changed values | `mutate_record_data_with` | `MutateRecordDataFunc` | `mutateRecordDataUsing` | Change the values of a copy before it's validated. |
-| Creation | `CreateAction::create_with` | `CreateFunc` | | Replace how a related record is created. |
-| Modal edit | `EditAction::save_with` | `SaveFunc` | | Replace how an edit in a modal is saved. |
-| Deletion | `DeleteAction::delete_with` | `DeleteFunc` | | Replace how this action deletes. |
+| Creation | `CreateAction::create_with` | `CreateFunc` | `CreateAction::createUsing` | Replace how a related record is created. |
+| Modal edit | `EditAction::save_with` | `SaveFunc` | `EditAction::saveUsing` | Replace how an edit in a modal is saved. |
+| Deletion | `DeleteAction::delete_with` | `DeleteFunc` | `DeleteAction::deleteUsing` | Replace how this action deletes. |

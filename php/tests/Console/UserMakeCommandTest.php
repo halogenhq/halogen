@@ -8,19 +8,27 @@ use Halogen\Panel;
 use Halogen\PanelProvider;
 use Halogen\Tests\Console\ScratchTestCase;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 
 uses(ScratchTestCase::class);
 
-function openPanelTo(Closure $rule): void
+function openPanelTo(Closure $rule, string $login = 'email'): void
 {
     Gate::define('open-admin', $rule);
-    app()->register(new class(app()) extends PanelProvider
+    app()->register(new class(app(), $login) extends PanelProvider
     {
+        public function __construct(Application $app, private readonly string $login)
+        {
+            parent::__construct($app);
+        }
+
         public function panel(): Panel
         {
-            return Panel::make('admin')->renderer(PlainRenderer::class)->accessFor('open-admin');
+            return Panel::make('admin')->renderer(PlainRenderer::class)->accessFor('open-admin')->loginField($this->login);
         }
     });
 }
@@ -52,6 +60,16 @@ it('takes the user from its options, and says where the password stays', functio
     ])->expectsOutputToContain('Your shell keeps --password in its history')->doesntExpectOutputToContain('secret-password')->assertSuccessful();
 
     expect(User::query()->sole()->getAttribute('email_verified_at'))->not->toBeNull();
+});
+
+it('asks for the column that the panel\'s users log in with', function () {
+    Schema::table('users', fn (Blueprint $table) => $table->string('username')->nullable());
+    openPanelTo(fn (): bool => true, 'username');
+    $options = ['--name' => 'Ada', '--email' => 'ada@example.com', '--password' => 'secret-password', '--no-interaction' => true];
+
+    ScratchTestCase::command('make:halogen-user', $options)->expectsOutputToContain('The username field is required.')->assertFailed();
+    ScratchTestCase::command('make:halogen-user', [...$options, '--set' => ['username=ada']])->assertSuccessful();
+    expect(User::query()->sole()->getAttribute('username'))->toBe('ada');
 });
 
 it('creates no user whom no panel lets in, unless forced', function () {

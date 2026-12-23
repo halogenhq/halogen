@@ -92,6 +92,12 @@ final class PageResource extends Resource
         return $resource instanceof self ? $resource->page : $resource;
     }
 
+    /** Whether it holds actions of the panel's own, such as the user menu's, and is no page. */
+    public function isPanelsOwn(): bool
+    {
+        return $this->page instanceof PanelActionsPage;
+    }
+
     public function slug(): string
     {
         return $this->page->slug();
@@ -100,6 +106,11 @@ final class PageResource extends Resource
     public function cluster(): ?string
     {
         return $this->page->cluster();
+    }
+
+    public function hasDiscussions(): bool
+    {
+        return $this->page instanceof Page && $this->page->hasDiscussions();
     }
 
     public function isSimple(): bool
@@ -140,7 +151,7 @@ final class PageResource extends Resource
     public static function ran(string $panel, Resource $resource, string $action): ResourceActionRan|PageActionRan
     {
         return $resource instanceof self
-            ? new PageActionRan($panel, $resource->page instanceof UserMenuPage ? null : $resource->page::class, $action, Auth::id())
+            ? new PageActionRan($panel, $resource->isPanelsOwn() ? null : $resource->page::class, $action, Auth::id())
             : new ResourceActionRan($panel, ManagedResource::classOf($resource), $action, Auth::id());
     }
 

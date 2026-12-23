@@ -51,7 +51,7 @@ final readonly class BoundAction
 
     public function label(): string
     {
-        return $this->definition->label ?? ($this->definition instanceof BuiltinAction
+        return $this->definition->label ?? ($this->definition instanceof BuiltinAction && ! $this->definition instanceof ImpersonateAction
             ? Catalog::current()->message(($this->definition instanceof TransferAction ? 'table.' : 'actions.').str_replace('-', '_', $this->name))
             : Words::text((new Name($this->name))->label()));
     }
@@ -162,8 +162,8 @@ final readonly class BoundAction
             'takes files, which an action on one record or on none can, and one that downloads can\'t.' => ! $this->takesUploads()
                 && array_any(iterator_to_array(FormTree::declared($this->fields)), fn (Field $field): bool => $field instanceof HoldsFiles && $field->takesFiles()),
             'has a timeout() or withoutOverlapping(), which a run on the queue alone has: call queued().' => $own !== null && ! $own->isQueued && ($own->timeout !== null || $own->isExclusive),
-            'runs on the queue, after the request: it can\'t download a file, take an upload or change its row at once.' => $own !== null && $own->isQueued
-                && ($own->isDownload || $own->optimistic !== null || $own->optimisticOf !== null || array_any(iterator_to_array(FormTree::declared($this->fields)), fn (Field $field): bool => $field instanceof HoldsFiles && $field->takesFiles())),
+            'runs on the queue, after the request: it can\'t download a file, take an upload, change its row at once or be undoable().' => $own !== null && $own->isQueued
+                && ($own->isDownload || $own->isUndoable || $own->optimistic !== null || $own->optimisticOf !== null || array_any(iterator_to_array(FormTree::declared($this->fields)), fn (Field $field): bool => $field instanceof HoldsFiles && $field->takesFiles())),
             'can\'t be atomic(): it runs once.' => $own?->isAtomic && ! $this->handler instanceof BulkAction,
             'is undoable(), which takes the change of a record back: it runs on none, or answers with a file.' => $own?->isUndoable && ($isRecordless || $own->isDownload),
             'has requiresVersion(), and runs on no record.' => $isRecordless && $this->isVersioned(),

@@ -12,7 +12,7 @@ final class FestivalPanelProvider extends PanelProvider
 {
     public function panel(): Panel
     {
-        return Panel::make('festival')->renderer(PlainRenderer::class)->accessFor('open-admin')->filesDisk('local')
+        return Panel::make('festival')->renderer(PlainRenderer::class)->accessFor('open-admin')->filesDisk('local')->activityLog()
             ->resources([FestivalResource::class, SlotResource::class, CueResource::class, BandResource::class, GigResource::class, HallResource::class, RiderResource::class]);
     }
 }

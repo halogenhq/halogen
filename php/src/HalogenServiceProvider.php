@@ -6,6 +6,7 @@ namespace Halogen;
 
 use Halogen\Accounts\RecentLogin;
 use Halogen\Accounts\SendEmailVerificationNotification;
+use Halogen\ActivityLog\LogSecurityEvents;
 use Halogen\Broadcasting\WriteAnnouncer;
 use Halogen\Console\ActionMakeCommand;
 use Halogen\Console\ClusterMakeCommand;
@@ -48,6 +49,7 @@ final class HalogenServiceProvider extends ServiceProvider
         RateLimiter::for(LiveRequests::LIMITER, LiveRequests::limit(...));
         Event::listen(Login::class, RecentLogin::class);
         Event::listen(WriteAnnouncer::EVENTS, [WriteAnnouncer::class, 'handle']);
+        Event::listen(LogSecurityEvents::EVENTS, [LogSecurityEvents::class, 'handle']);
         // A field trims its own text, unless it says otherwise.
         // A stored block's empty text isn't null, which its class may refuse.
         ConvertEmptyStringsToNull::skipWhen(fn (Request $request): bool => $request->isMethod('POST') && $this->isNamed($request, 'halogen.*.block-preview'));
@@ -55,7 +57,10 @@ final class HalogenServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([ActionMakeCommand::class, ClusterMakeCommand::class, ComponentMakeCommand::class, DashboardMakeCommand::class, ExporterMakeCommand::class, ImporterMakeCommand::class, InstallCommand::class, PageMakeCommand::class, PruneCommand::class, RelationManagerMakeCommand::class, ResourceMakeCommand::class, UserMakeCommand::class, WidgetMakeCommand::class]);
             $this->publishes([dirname(__DIR__).'/stubs' => $this->app->basePath('stubs/halogen')], 'halogen-stubs');
-            $this->publishesMigrations([dirname(__DIR__).'/database/migrations' => $this->app->databasePath('migrations')], 'halogen-migrations');
+            foreach (['halogen-migrations' => 'create_halogen_import_rows_table', 'halogen-discussions-migrations' => 'create_halogen_discussion_messages_table', 'halogen-collaboration-migrations' => 'create_halogen_collaboration_drafts_table'] as $tag => $migration) {
+                $file = "migrations/2026_12_23_000000_{$migration}.php";
+                $this->publishesMigrations([dirname(__DIR__)."/database/{$file}" => $this->app->databasePath($file)], $tag);
+            }
         }
     }
 

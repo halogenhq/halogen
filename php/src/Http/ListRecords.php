@@ -8,6 +8,7 @@ use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\Dialect;
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\Eloquent\Trash;
 use Halogen\Resource;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
@@ -20,6 +21,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Database\Query\Builder as Query;
 use SortDirection;
 
@@ -55,13 +57,7 @@ final class ListRecords
     {
         $asked->tab?->apply($query);
         $search = $asked->search ?? '';
-        foreach ($table->declared->splitsSearch ? self::terms($search) : array_filter([$search]) as $term) {
-            $query->where(function (Builder $query) use ($resource, $table, $term): void {
-                foreach ($table->searched as $column) {
-                    self::orContains($resource, $query, $column, $term);
-                }
-            });
-        }
+        self::searching($resource, $query, $table->searched, $table->declared->splitsSearch ? self::terms($search) : array_filter([$search]));
         foreach ($table->filters as $filter) {
             if (isset($asked->filters[$filter->name])) {
                 $filter->apply($query, $asked->filters[$filter->name]);
@@ -99,7 +95,10 @@ final class ListRecords
     {
         foreach ($sources as $source) {
             if ($source instanceof RelatedColumn) {
-                $query->with([$source->relation() => fn (Relation $related) => self::scoped($resource, $related)]);
+                $query->with([$source->relation() => function (Relation $related) use ($resource): void {
+                    Trash::withParent($related);
+                    self::scoped($resource, $related);
+                }]);
             } elseif ($source instanceof Aggregate) {
                 $source->select($query, fn (Builder $related) => self::scoped($resource, $related));
             }
@@ -154,6 +153,7 @@ final class ListRecords
             if ($column instanceof RelatedColumn) {
                 $relation = $query->getRelation($column->relation());
                 assert($relation instanceof BelongsTo);
+                Trash::withParent($relation);
                 $related = self::scoped($resource, $relation->getRelated()->newQuery()->mergeConstraintsFrom($relation->getQuery()));
                 $query->leftJoinSub(
                     $related->select(["{$relation->getQualifiedOwnerKeyName()} as halogen_key", "{$related->qualifyColumn($column->name())} as halogen_value"]),
@@ -201,6 +201,28 @@ final class ListRecords
     }
 
     /**
+     * Keeps the records that hold each term in one of the columns.
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  Builder<Model>  $query
+     * @param  list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>  $columns
+     * @param  array<string>  $terms
+     * @return Builder<Model>
+     */
+    public static function searching(Resource $resource, Builder $query, array $columns, array $terms): Builder
+    {
+        foreach ($terms as $term) {
+            $query->where(function (Builder $query) use ($resource, $columns, $term): void {
+                foreach ($columns as $column) {
+                    self::orContains($resource, $query, $column, $term);
+                }
+            });
+        }
+
+        return $query;
+    }
+
+    /**
      * The words of a search, where a quoted phrase is one.
      *
      * @return list<string>
@@ -243,7 +265,8 @@ final class ListRecords
     private static function orContains(Resource $resource, Builder $query, ModelColumn|RelatedColumn $column, string $term): void
     {
         if ($column instanceof RelatedColumn) {
-            $query->orWhereHas($column->relation(), fn (Builder $related) => Dialect::whereContains(self::scoped($resource, $related), $column->name(), $term));
+            // The relation's query takes the trash where the column shows it, which `orWhereHas()` leaves out.
+            $query->orWhereHas($column->relation(), fn (Builder $related) => Dialect::whereContains(self::scoped($resource, $column->isOfParent() ? $related->withoutGlobalScope(SoftDeletingScope::class) : $related), $column->name(), $term));
         } else {
             Dialect::whereContains($query, $column->name(), $term, 'or');
         }
@@ -301,6 +324,7 @@ final class ListRecords
     private static function related(Resource $resource, Builder $query, RelatedColumn $column): Query
     {
         $relation = $query->getRelation($column->relation());
+        Trash::withParent($relation);
         $related = self::scoped($resource, $relation->getRelationExistenceQuery($relation->getRelated()->newQuery(), $query)
             ->mergeConstraintsFrom($relation->getQuery()));
 

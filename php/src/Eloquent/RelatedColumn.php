@@ -7,6 +7,7 @@ namespace Halogen\Eloquent;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation as EloquentRelation;
 
 /**
@@ -46,6 +47,12 @@ final readonly class RelatedColumn
     public function name(): string
     {
         return $this->name;
+    }
+
+    /** @internal Whether the record belongs to the related one, which it names in the trash too. */
+    public function isOfParent(): bool
+    {
+        return is_a((string) $this->relationType, BelongsTo::class, true) && ! is_a((string) $this->relationType, MorphTo::class, true);
     }
 
     /** @internal The model that has the column. */

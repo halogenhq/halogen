@@ -47,6 +47,19 @@ function edited(Festival $festival, string $part = 'record'): array
     return (array) json_decode((string) json_encode(data_get(propsOf(get("/festival/festivals/{$festival->id}/edit"), 'ResourcesEditProps'), $part)), associative: true);
 }
 
+it("shows no item's value in the log that the form keeps from the reader", function () {
+    $festival = festival(['contracts' => [['party' => 'Ada', 'fee' => 900]]]);
+    $changes = fn (): mixed => get("/festival/festivals/{$festival->id}", [
+        'X-Inertia' => 'true', 'X-Inertia-Version' => version('festival'), 'X-Inertia-Partial-Component' => 'Halogen/Resources/View', 'X-Inertia-Partial-Data' => 'activity',
+    ])->assertOk()->json('props.activity.data.0.changes.0.new');
+
+    switchTo(user('admin', 'chief@example.com'));
+    patchJson("/festival/festivals/{$festival->id}", ['contracts' => [['party' => 'Ada', 'fee' => 950]]])->assertRedirect();
+    expect($changes())->toBe([['party' => 'Ada', 'fee' => 950]]);
+    switchTo(user('editor', 'grace@example.com'));
+    expect($changes())->toBe([['party' => 'Ada']]);
+});
+
 describe('items in a column', function () {
     it('stores what the fields of each item take, and drops the rest', function () {
         postJson('/festival/festivals', [

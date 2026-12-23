@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Carbon\CarbonInterval;
 use Halogen\Accounts\ResetPasswordLink;
 use Halogen\Accounts\VerifyEmailLink;
 use Halogen\Events\AccountDeleted;
@@ -28,9 +27,10 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Sleep;
+use Illuminate\Support\Timebox;
 use Illuminate\Support\Uri;
 use Illuminate\Testing\TestResponse;
+use Mockery\MockInterface;
 use Symfony\Component\HttpFoundation\Response;
 
 use function Pest\Laravel\actingAs;
@@ -43,6 +43,7 @@ use function Pest\Laravel\deleteJson;
 use function Pest\Laravel\from;
 use function Pest\Laravel\get;
 use function Pest\Laravel\getJson;
+use function Pest\Laravel\partialMock;
 use function Pest\Laravel\patch;
 use function Pest\Laravel\patchJson;
 use function Pest\Laravel\post;
@@ -83,6 +84,11 @@ function social(): TestResponse
 describe('a password reset', function () {
     it('answers the same whether an account has the address', function () {
         Notification::fake();
+        // A box of one length that nobody leaves early. The time it sleeps depends on the machine.
+        partialMock(Timebox::class, function (MockInterface $timebox): void {
+            $timebox->shouldReceive('call')->times(4)->with(Mockery::type(Closure::class), 500_000)->passthru();
+            $timebox->shouldNotReceive('returnEarly');
+        });
         $ada = Patron::join();
         Patron::join('barred@example.com')->forceFill(['role' => 'barred'])->save();
 
@@ -94,7 +100,6 @@ describe('a password reset', function () {
         // The broker sends one a minute.
         Notification::assertCount(1);
         Notification::assertSentTo($ada, ResetPasswordLink::class);
-        Sleep::assertSlept(fn (CarbonInterval $time): bool => $time->totalMilliseconds > 250, times: 4);
     });
 
     it('says nothing of a mail that fails', function () {

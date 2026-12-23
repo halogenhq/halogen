@@ -196,7 +196,7 @@ While a widget loads, it holds a space that is about as tall as its kind. If you
 
 ## Keeping the figures current
 
-A widget doesn't change while the page is open, unless you ask for it. :rust[The `live` method reloads it when someone changes a record of the model you name, and the `poll` method reloads it at an interval:]:go[The `Live` method reloads it when someone changes a record of the model you name, and the `Poll` method reloads it at an interval:]:php[The `poll` method reloads it every so many seconds:]
+A widget doesn't change while the page is open, unless you ask for it. :rust[The `live` method reloads it when someone changes a record of the model you name, and the `poll` method reloads it at an interval:]:go[The `Live` method reloads it when someone changes a record of the model you name, and the `Poll` method reloads it at an interval:]:php[The `live` method reloads it when someone changes a record of the model you name, and the `poll` method reloads it every so many seconds:]
 
 ::include[../../rust/examples/shop/docs/widgets/src/index.rs#widgets/index/write-a-widget-7]{meta='title="src/admin/dashboard.rs"'}
 
@@ -210,6 +210,10 @@ Live updates need a panel that [broadcasts its changes](../panels/realtime.md#wi
 
 :::go
 Live updates need a panel that [broadcasts its changes](../panels/realtime.md#widgets), and the user must be allowed to list the model's records. When both are set, the interval is only used while live updates are unavailable. A table widget follows the changes of its own resource without `Live`.
+:::
+
+:::php
+Live updates need a panel that [broadcasts its changes](../panels/realtime.md#widgets), and the user must be allowed to list the model's records. When both are set, the interval is only used while live updates are unavailable. A table widget follows the changes of its own resource without `live`.
 :::
 
 ### Caching a slow query [#cache]
@@ -286,7 +290,7 @@ This table lists every option on this page. The options for a widget's width and
 | Audience | `visible_for` | `VisibleFor` | `visibleFor` | Shows the widget to users with an ability. |
 | First load | `eager` | `Eager` | `eager` | Sends the data with the page. |
 | Reserved height | `placeholder_height` | `PlaceholderHeight` | `placeholderHeight` | Holds a height in pixels while the data loads. |
-| Live updates | `live` | `Live` | | Reloads when a model's records change. |
+| Live updates | `live` | `Live` | `live` | Reloads when a model's records change. |
 | Interval | `poll` | `Poll` | `poll` | Reloads at an interval. |
 | Cache | `cache` | `Cache` | `cache` | Keeps the data, and refreshes it in the background. |
 | Custom component | `CustomWidget`, `COMPONENT` | `NewCustom`, `Component` | `CustomWidget`, `component` | Hands the data to your component. |

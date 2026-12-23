@@ -11,6 +11,7 @@ use Halogen\Action\BoundGroup;
 use Halogen\Action\BuiltinAction;
 use Halogen\Action\ClientAction;
 use Halogen\Action\HasDefinition;
+use Halogen\Action\ImpersonateAction;
 use Halogen\Action\Item;
 use Halogen\Action\KeyBinding;
 use Halogen\Action\LinkAction;
@@ -207,6 +208,7 @@ final readonly class ActionSchema
             $bound->name === 'force-delete' => [Icon::Trash, true, true],
             $bound->name === 'restore' => [Icon::RotateCcw, false, false],
             $bound->name === 'replicate' => [Icon::Copy, false, true],
+            $shown instanceof ImpersonateAction => [Icon::VenetianMask, false, false],
             $bound->name === 'edit' => [Icon::Pencil, false, false],
             $bound->name === 'create' => [Icon::Plus, false, false],
             $shown instanceof TransferAction => [$bound->name === 'export' ? Icon::Download : Icon::Upload, false, false],

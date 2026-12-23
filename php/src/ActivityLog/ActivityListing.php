@@ -1,0 +1,304 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\ActivityLog;
+
+use Halogen\Action\BoundAction;
+use Halogen\Eloquent\Conditions;
+use Halogen\Http\Catalog;
+use Halogen\Http\ListQuery;
+use Halogen\Http\PageResource;
+use Halogen\Http\ResourceAccess;
+use Halogen\Http\ResourceSchema;
+use Halogen\Http\SharedPanel;
+use Halogen\PanelDefinition;
+use Halogen\PanelResources;
+use Halogen\Resource;
+use Halogen\Schema\Absent;
+use Halogen\Schema\ActivityEntry;
+use Halogen\Schema\ActivityKind;
+use Halogen\Schema\Map;
+use Halogen\Schema\ResourceRecord;
+use Halogen\Support\RecordKey;
+use Halogen\Tenancy\CurrentTenant;
+use Halogen\Tenancy\HasTenants;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
+use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\Auth;
+
+/**
+ * The Activity page: every entry of the log that its user may read.
+ *
+ * @internal
+ */
+final class ActivityListing
+{
+    // The policies can't join the query, so the page reads the entries in chunks and keeps those that its user may see.
+    private const int CHUNK = 100;
+
+    /** @var array<string, \Halogen\Resource<Model>> What the user lists, by its path. */
+    private readonly array $places;
+
+    /** @var array<string, array<string, BoundAction>> By the place, and '' for the panel's own. */
+    private readonly array $actions;
+
+    /** @var array<string, bool> Whether each user is of the tenant. */
+    private array $members = [];
+
+    public function __construct(
+        private readonly PanelDefinition $panel,
+        private readonly PanelResources $resources,
+        private readonly ActivityReader $reader,
+        private readonly ActivityRecorder $recorder,
+        private readonly ResourceAccess $access,
+        private readonly ResourceSchema $schema,
+        private readonly SharedPanel $shared,
+        private readonly CurrentTenant $tenant,
+    ) {
+        $places = $actions = [];
+        foreach ([...$resources->all(), ...$resources->pages()] as $resource) {
+            if ($resource->declaredPath() !== '' && $recorder->keeps($resource) && $access->allows($resource, 'viewAny')) {
+                $places[$resource->declaredPath()] = $resource;
+                $actions[$resource->declaredPath()] = $reader->actionsOf($resource);
+            }
+        }
+        $actions[''] = array_merge([], ...array_map($reader->actionsOf(...), array_values([
+            ...$resources->menus(),
+            ...array_filter($resources->pages(), fn (PageResource $page): bool => $page->path() === ''),
+        ])));
+        [$this->places, $this->actions] = [$places, $actions];
+    }
+
+    /** @return array<string, mixed> */
+    public function props(Request $request): array
+    {
+        $resource = new ActivityResource($this->people(), array_map(self::placeLabel(...), $this->places), $this->events());
+        $table = $resource->listed();
+        $asked = ListQuery::read($request, $table);
+        $query = $this->reader->query()->where(fn (Builder $query) => $query->whereNull('resource')->orWhereIn('resource', array_map(strval(...), array_keys($this->places))));
+        foreach ($table->filters as $filter) {
+            if (isset($asked->filters[$filter->name])) {
+                $filter->apply($query, $asked->filters[$filter->name]);
+            }
+        }
+        if ($asked->search !== null) {
+            $query->where('record_key', $asked->search);
+        }
+        $perPage = $asked->perPage ?? $table->declared->defaultPageSize();
+        $page = $asked->page ?? 1;
+        [$rows, $links] = $this->rows($query, $page, $perPage);
+        $kept = $request->query->all();
+        unset($kept['page']);
+        $records = (new Paginator($rows, $perPage, $page, ['path' => $request->url()]))->appends($kept);
+
+        return [
+            'resource' => $this->schema->of($resource, $this->access->form($resource, [], null), $table),
+            'records' => $records,
+            'recordUrls' => new Map($links),
+            'query' => $asked->toSchema(),
+            'can' => new Map,
+        ];
+    }
+
+    /**
+     * One row more than the page has tells that another follows. The page's offset counts what the user sees alone, so that no
+     * short page tells of a hidden record.
+     *
+     * @param  Builder<ActivityLogEntry>  $query
+     * @return array{list<ResourceRecord>, array<string, string|null>}
+     */
+    private function rows(Builder $query, int $page, int $perPage): array
+    {
+        $skipped = ($page - 1) * $perPage;
+        $rows = $links = [];
+        $before = null;
+        do {
+            /** @var list<ActivityLogEntry> $chunk */
+            $chunk = (clone $query)->when($before !== null, fn (Builder $query) => $query->where('id', '<', $before))->orderByDesc('id')->limit(self::CHUNK)->get()->all();
+            $reached = $this->reached($chunk);
+            $users = $this->reader->users($chunk);
+            $sizes = $this->reader->batchSizes($chunk);
+            foreach ($chunk as $entry) {
+                if (! $this->isSeen($entry, $reached, $users)) {
+                    continue;
+                }
+                if ($skipped > 0) {
+                    $skipped--;
+
+                    continue;
+                }
+                $record = $reached[$entry->resource ?? ''][$entry->record_key ?? ''] ?? null;
+                $url = $record instanceof Model ? $this->urlOf($entry, $record) : null;
+                $rows[] = $this->row($entry, $record, $url, $users, $sizes);
+                if (count($rows) > $perPage) {
+                    return [$rows, $links];
+                }
+                $links[$entry->id] = $url;
+            }
+            $before = $chunk === [] ? null : $chunk[count($chunk) - 1]->id;
+        } while (count($chunk) === self::CHUNK);
+
+        return [$rows, $links];
+    }
+
+    /**
+     * @param  array<string, array<string, Model|false>>  $reached
+     * @param  array<string, Authenticatable>  $users
+     */
+    private function isSeen(ActivityLogEntry $entry, array $reached, array $users): bool
+    {
+        $isHere = $this->tenant->get() === null || $entry->tenant === $this->tenantKey();
+        if ($entry->record_key !== null) {
+            $record = $reached[$entry->resource ?? ''][$entry->record_key] ?? null;
+
+            // A record that is gone belongs to the tenant that the write ran under.
+            return $record instanceof Model || $record === false && $isHere;
+        }
+        if ($entry->resource !== null || $entry->tenant !== null) {
+            return $isHere;
+        }
+
+        // A login is under no tenant. Its user is, and one of another tenant's stays unknown here.
+        return $this->tenant->get() === null || $this->isMember($users[$entry->user_id ?? ''] ?? null);
+    }
+
+    private function isMember(?Authenticatable $user): bool
+    {
+        $tenant = $this->tenant->get();
+        if ($tenant === null || ! $user instanceof HasTenants) {
+            return false;
+        }
+
+        return $this->members[ActivityReader::text($user->getAuthIdentifier())] ??= $user->canAccessTenant($tenant);
+    }
+
+    /**
+     * The records of the entries that the user may view, and false for one that is gone.
+     *
+     * @param  list<ActivityLogEntry>  $chunk
+     * @return array<string, array<string, Model|false>> By the resource's path and the record's key.
+     */
+    private function reached(array $chunk): array
+    {
+        $keys = [];
+        foreach ($chunk as $entry) {
+            if ($entry->record_key !== null && isset($this->places[$entry->resource ?? ''])) {
+                $keys[$entry->resource ?? ''][$entry->record_key] = $entry->record_key;
+            }
+        }
+        $reached = [];
+        foreach ($keys as $path => $wanted) {
+            $resource = $this->places[$path];
+            $model = new ($resource->model());
+            $wanted = array_filter($wanted, fn (string $key): bool => Conditions::takesKey($model, $model->getKeyName(), $key));
+            $parent = $resource->resolveParentRelationship()?->name();
+            foreach ($resource->reachedQuery()->with($parent === null ? [] : [$parent])->whereKey(array_values($wanted))->get() as $record) {
+                if ($this->access->reachesParent($resource, $record) && $this->reader->reads($resource, $record)) {
+                    $reached[$path][ActivityReader::text($record->getKey())] = $record;
+                }
+            }
+            $unseen = array_diff($wanted, array_map(strval(...), array_keys($reached[$path] ?? [])));
+            if ($unseen === []) {
+                continue;
+            }
+            $existing = $model->newQueryWithoutScopes()->whereKey(array_values($unseen))->toBase()->pluck($model->getKeyName())->map(ActivityReader::text(...))->all();
+            foreach (array_diff($unseen, $existing) as $key) {
+                $reached[$path][$key] = false;
+            }
+        }
+
+        return $reached;
+    }
+
+    private function urlOf(ActivityLogEntry $entry, Model $record): ?string
+    {
+        $resource = $this->places[$entry->resource ?? ''];
+
+        return $resource->isSimple() ? null : $this->resources->url($resource, 'show', $record);
+    }
+
+    /**
+     * @param  array<string, Authenticatable>  $users
+     * @param  array<string, int>  $sizes
+     */
+    private function row(ActivityLogEntry $entry, Model|false|null $record, ?string $url, array $users, array $sizes): ResourceRecord
+    {
+        $resource = $this->places[$entry->resource ?? ''] ?? null;
+        $isOwn = $resource === null || ! $resource instanceof PageResource || $this->panel->accounts->profile !== $resource->page::class || $entry->user_id === ActivityReader::text(Auth::id());
+        $projection = $resource === null ? null : $this->reader->projection($resource, $record ?: null);
+        // The profile shows its user their own account alone.
+        $read = $this->reader->entry($entry, $projection, $users, $sizes, $isOwn ? $projection?->changes($entry->changes) ?? [] : [], $url);
+        $label = $resource === null && $read->kind === ActivityKind::Action ? $this->reader->ran($entry->event, $this->actions[''][$entry->event] ?? null) : $read->label;
+        $read = $label === $read->label ? $read : self::labelled($read, $label);
+
+        return new ResourceRecord([
+            'id' => $entry->id,
+            'created_at' => $read->createdAt,
+            'actor' => $read->actor === Absent::Property ? null : $read->actor->name,
+            'user_id' => $entry->user_id === null ? null : RecordKey::of($entry->user_id),
+            'resource' => $entry->resource,
+            'resource_label' => $read->resourceLabel === Absent::Property ? null : $read->resourceLabel,
+            'record_key' => $entry->record_key,
+            'event' => $entry->event,
+            'label' => $read->batchSize === Absent::Property ? $label : Catalog::fill(Catalog::current()->choice('activity.batch', $read->batchSize), ['label' => $label]),
+            'entry' => $read,
+        ]);
+    }
+
+    private static function labelled(ActivityEntry $read, string $label): ActivityEntry
+    {
+        return new ActivityEntry($read->changes, $read->createdAt, $read->event, $read->id, $read->kind, $label, $read->actor, $read->batchSize);
+    }
+
+    /** @return array<string, string> */
+    private function people(): array
+    {
+        $isTenanted = $this->tenant->get() !== null;
+        /** @var list<ActivityLogEntry> $acted */
+        $acted = $this->reader->query()->whereNotNull('user_id')
+            ->when($isTenanted, fn (Builder $query) => $query->where(fn (Builder $query) => $query->whereNull('tenant')->orWhere('tenant', $this->tenantKey())))
+            ->distinct()->get(['user_id', 'tenant'])->all();
+        $users = $this->reader->users($acted);
+        $people = [];
+        foreach ($acted as $entry) {
+            $user = $users[$entry->user_id ?? ''] ?? null;
+            if ($user !== null && (! $isTenanted || $entry->tenant !== null || $this->isMember($user))) {
+                $people[(string) $entry->user_id] = $this->shared->user($user)->name;
+            }
+        }
+        asort($people, SORT_NATURAL | SORT_FLAG_CASE);
+
+        return $people;
+    }
+
+    /** @return array<string, string> */
+    private function events(): array
+    {
+        $events = [];
+        foreach (LoggedEvent::cases() as $event) {
+            $events[$event->value] = Catalog::current()->message("activity.event.{$event->value}");
+        }
+        foreach ($this->actions as $actions) {
+            foreach ($actions as $name => $action) {
+                $events[$name] ??= $this->reader->ran($name, $action);
+            }
+        }
+
+        return $events;
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private static function placeLabel(Resource $resource): string
+    {
+        return $resource instanceof PageResource ? $resource->page->title() : $resource->navigationLabel();
+    }
+
+    private function tenantKey(): string
+    {
+        return ActivityReader::text($this->tenant->get()?->getKey());
+    }
+}

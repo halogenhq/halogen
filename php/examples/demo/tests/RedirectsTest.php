@@ -6,6 +6,8 @@ use App\Enums\Role;
 use App\Models\Post;
 use Halogen\Redirects\Redirect;
 use Halogen\Redirects\Status;
+use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
@@ -59,3 +61,59 @@ it('leaves the links to those who keep them', function (Role $role, int $list, i
     [Role::Viewer, 200, 403],
     [Role::Author, 403, 403],
 ]);
+
+/** @return list<string> The components that the page's hooks show. */
+function hookedOn(string $path): array
+{
+    return array_values(array_filter(array_column((array) get($path)->assertOk()->inertiaProps('panel.renderHooks'), 'component'), is_string(...)));
+}
+
+/** @return TestResponse<Response> */
+function hooksOf(string $path, string $component): TestResponse
+{
+    $version = get($path)->inertiaPage()['version'] ?? '';
+
+    return get($path, ['X-Inertia' => 'true', 'X-Inertia-Version' => is_string($version) ? $version : '', 'X-Inertia-Partial-Component' => $component, 'X-Inertia-Partial-Data' => 'renderHookProps'])->assertOk();
+}
+
+it("says under a post's heading which old links lead to it", function () {
+    actingAs(persona(Role::Editor));
+    $post = Post::query()->where('publication_id', 1)->where('published', false)->firstOrFail();
+    $old = "/posts/{$post->slug}";
+    $post->forceFill(['title' => 'A better headline'])->save();
+
+    $page = "/admin/forge/posts/{$post->id}/edit";
+    get($page)->assertSee('/vendor/redirects/redirects.css', escape: false);
+    expect(hookedOn($page))->toContain('RedirectsNotice', 'BrokenLinksNotice')
+        ->and(hooksOf($page, 'Halogen/Resources/Edit')->json('props.renderHookProps'))->toContain([
+            'postPath' => '/posts/',
+            'oldLinks' => [$old],
+            'kept' => 'Bài viết đổi tên vẫn giữ các liên kết :path cũ.',
+            'oldLinksLead' => 'Các liên kết cũ của bài viết này dẫn về đây: :links.',
+        ]);
+    get('/vendor/redirects/redirects-notice.js')->assertOk();
+});
+
+it('counts the links that lead nowhere for the editors, who download them', function () {
+    get('/admin/forge/redirects/broken-links')->assertRedirect('/admin/login');
+    $slug = Post::query()->where('publication_id', 1)->valueOrFail('slug');
+    assert(is_string($slug));
+    Redirect::query()->create(['from_path' => '/posts/alive', 'to_path' => "/posts/{$slug}"]);
+    Redirect::query()->create(['from_path' => '/posts/rust-weekly', 'to_path' => '/posts/rust-in-2027']);
+
+    actingAs(persona(Role::Editor));
+    expect(hooksOf('/admin/forge/website/check-link', 'Halogen/Pages/Show')->json('props.renderHookProps'))->toContain([
+        'count' => 1,
+        'url' => 'http://localhost/admin/forge/redirects/broken-links',
+        'lead' => '1 chuyển hướng không dẫn đến đâu.',
+        'download' => 'Tải danh sách về',
+    ]);
+    $list = get('/admin/forge/redirects/broken-links')->assertOk()->assertDownload('broken-links.csv');
+    expect($list->streamedContent())->toBe("from_path,to_path\n/posts/rust-weekly,/posts/rust-in-2027\n");
+});
+
+it("leaves the broken links to the editors' eyes", function () {
+    actingAs(persona(Role::Viewer));
+    get('/admin/forge/redirects/broken-links')->assertForbidden();
+    expect(hookedOn('/admin/forge/website/check-link'))->not->toContain('BrokenLinksNotice');
+});

@@ -6,6 +6,7 @@ use Halogen\Action\Definition;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\DetachAction;
+use Halogen\Action\EditAction;
 use Halogen\Action\Key;
 use Halogen\Action\KeyBinding;
 use Halogen\Action\Page;
@@ -603,6 +604,7 @@ it('lists what keeps an action from its place or from a run', function () {
                     TextInput::make($input->fee)->visibleFor('viewFee'),
                 ])->accessSelectedRecords(Desk\AssignInput::class, fn (Columns $input): Column => $input->token)),
                 Desk\Export::using(fn (Definition $action): Definition => $action->atomic()->queued()),
+                Desk\Publish::using(fn (Definition $action): Definition => $action->name('recall')->undoable()->queued()),
                 Faults\Publish::using(fn (Definition $action): Definition => $action->name('wrong')),
                 Desk\Publish::using(fn (Definition $action): Definition => $action->name('Publish now')),
                 UrlAction::make('Read'),
@@ -635,8 +637,9 @@ it('lists what keeps an action from its place or from a run', function () {
         'table() recordActions: [assign]: TextInput [token] has a rule that reads [token_confirmation], and the form has no field of it.',
         'table() recordActions: [assign]: TextInput [token] is a value that no record holds, so no other can have it: name a column with `uniqueIn()`.',
         'table() recordActions: [assign]: TextInput [fee] runs on no record, and PostPolicy::viewFee() takes one.',
-        "table() recordActions: [export] runs on the queue, after the request: it can't download a file, take an upload or change its row at once.",
+        "table() recordActions: [export] runs on the queue, after the request: it can't download a file, take an upload, change its row at once or be undoable().",
         "table() recordActions: [export] can't be atomic(): it runs once.",
+        "table() recordActions: [recall] runs on the queue, after the request: it can't download a file, take an upload, change its row at once or be undoable().",
         'table() recordActions: [wrong] has the footer action [assign], which needs to implement FooterAction.',
         'table() recordActions: [wrong] [titel] has no parameter of the constructor of PublishInput.',
         'table() recordActions: [wrong]: Toggle [title] takes a boolean, and the input holds text.',
@@ -655,7 +658,8 @@ it('lists what keeps an action from its place or from a run', function () {
         "the list's [retitle] binds mod+k, which opens the command palette. Give it another key.",
         "the list's [retitle] binds mod+shift+p, which runs [publish]. Give it another key.",
         "the list's [retitle] binds enter, which presses the focused button. Give it another key.",
-        "the list's [Publish now] binds mod+shift+p, which runs [retitle]. Give it another key.",
+        "the list's [recall] binds mod+shift+p, which runs [retitle]. Give it another key.",
+        "the list's [Publish now] binds mod+shift+p, which runs [recall]. Give it another key.",
         "the toolbar's [publish-selected] has a key binding, which runs nothing on a selection. Remove it.",
     ]);
 });
@@ -991,6 +995,35 @@ it('names what a relation manager can\'t relate, show or run', function () {
         'Relates::joinRowForm(): articles() has no join table.',
         'Relates::form(): [author_id] opens an option form, which a relation manager\'s form can\'t. Drop createOptionForm() and editOptionForm().',
         'RelatesOne needs a HasMany, MorphMany, BelongsToMany, MorphToMany or HasManyThrough relation, and publication() is a BelongsTo.',
+    ]);
+});
+
+it('refuses a write that a button could not run, and a pause of no poll', function () {
+    $issues = new class extends IssueResource
+    {
+        public function table(Columns $issue): Table
+        {
+            return Table::make([TextColumn::make($issue->title)])->pollingToggle()
+                ->recordActions([EditAction::make()->saveUsing(fn (Issue $one): bool => $one->saveOrFail()), DeleteAction::make()->deleteUsing(fn (Issue $one): bool => (bool) $one->delete())])
+                ->toolbarActions([]);
+        }
+
+        public function relationManagers(): array
+        {
+            return [];
+        }
+
+        public function recordSubNavigation(): array
+        {
+            return [];
+        }
+    };
+    $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$issues, new ArticleResource, new StaffResource], Publication::class));
+
+    expect(array_map(fn (string $problem): string => str_replace($issues::class, 'It', $problem), $problems))->toBe([
+        'It::table(): pollingToggle() needs a poll() to pause.',
+        'It::table() recordActions: [edit] opens the edit page, whose form saves through the resource. Move saveUsing() to It::saveRecord().',
+        'It: its Delete buttons share one URL, and deleteUsing() differs between them. Give each the same closure, or the resource a deleteRecord().',
     ]);
 });
 

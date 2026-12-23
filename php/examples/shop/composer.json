@@ -15,6 +15,7 @@
         "giggsey/libphonenumber-for-php-lite": "^9.0.40",
         "halogen/halogen": "dev-main",
         "laravel/framework": "^13.47",
+        "laravel/socialite": "^5.33",
         "openspout/openspout": "^5.16.1"
     },
     "require-dev": {
@@ -36,6 +37,7 @@
         "psr-4": {
             "Acme\\SoftTheme\\": "docs/themes/soft/src/",
             "Acme\\Svelte\\": "docs/svelte/src/",
+            "App\\Events\\": "docs/events/",
             "App\\Mail\\": "docs/mail/",
             "App\\Models\\": "docs/models/",
             "App\\Notifications\\": "docs/notifications/",

@@ -15,6 +15,12 @@ final class AdminPolicy
         return true;
     }
 
+    /** Admins and editors publish, change the settings and keep the staff, so a leaked password alone never gets in as one. */
+    public function requiresMultiFactorAuthentication(User $user): bool
+    {
+        return $user->role->canEdit();
+    }
+
     /** An admin closes a staff account, and a freelance writer deletes theirs in the portal. */
     public function deleteOwnAccount(User $user): Response
     {
@@ -28,6 +34,12 @@ final class AdminPolicy
         return $user->role->canEdit() ? Response::allow() : Response::deny(__('Only editors read the analytics.'));
     }
 
+    /** The editor-in-chief and the board review the newsroom's changes. */
+    public function viewActivity(User $user): bool
+    {
+        return $user->role === Role::Admin || $user->role === Role::Viewer;
+    }
+
     public function viewSettings(User $user): Response
     {
         return $user->role->canEdit() || $user->role === Role::Viewer || $user->role === Role::Author
@@ -38,6 +50,11 @@ final class AdminPolicy
     public function updateSettings(User $user): Response
     {
         return $user->role->canEdit() ? Response::allow() : Response::deny(__('Only editors change the settings.'));
+    }
+
+    public function inviteStaff(User $user): Response
+    {
+        return $user->isAdmin() ? Response::allow() : Response::deny(__('Only admins invite staff.'));
     }
 
     public function clearDrafts(User $user): Response
