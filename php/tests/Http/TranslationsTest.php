@@ -113,13 +113,13 @@ it('writes the languages that a form sends, and keeps the others', function () {
     $term = newTerm('Dash', ['en' => 'A mark', 'vi' => 'Dấu', 'fr' => 'Un trait']);
 
     translate($term, ['vi' => 'Dấu gạch'])->assertRedirect();
-    expect($term->refresh()->summary)->toBe(['en' => 'A mark', 'vi' => 'Dấu gạch', 'fr' => 'Un trait']);
+    expect($term->refresh()->summary)->toEqual(['en' => 'A mark', 'vi' => 'Dấu gạch', 'fr' => 'Un trait']);
     // A blank one goes, and one that the panel doesn't list is nobody's to write.
     translate($term, ['vi' => ' ', 'fr' => 'Faux'])->assertRedirect();
-    expect($term->refresh()->summary)->toBe(['en' => 'A mark', 'fr' => 'Un trait']);
+    expect($term->refresh()->summary)->toEqual(['en' => 'A mark', 'fr' => 'Un trait']);
 
     postJson('/lexicon/terms', ['name' => 'Colon', 'summary' => ['en' => 'Two dots', 'vi' => 'Hai chấm'], 'is_featured' => true])->assertValid();
-    expect(Term::query()->where('name', 'Colon')->sole()->only('summary', 'is_featured'))->toBe(['summary' => ['en' => 'Two dots', 'vi' => 'Hai chấm'], 'is_featured' => true]);
+    expect(Term::query()->where('name', 'Colon')->sole()->only('summary', 'is_featured'))->toEqual(['summary' => ['en' => 'Two dots', 'vi' => 'Hai chấm'], 'is_featured' => true]);
 });
 
 it('finds a term by its text in the language of the page or in the main one', function () {
@@ -176,7 +176,7 @@ it('checks each language under its own name', function () {
     translate($term, ['en' => ''])->assertJsonPath('errors', ['summary.en' => ['The summary (English) field is required.']]);
     translate($term, ['vi' => ['x']])->assertStatus(422)->assertJsonValidationErrors(['summary.vi']);
     translate($term, 'A mark')->assertStatus(422)->assertJsonValidationErrors(['summary']);
-    expect($term->refresh()->summary)->toBe(['en' => 'A mark']);
+    expect($term->refresh()->summary)->toEqual(['en' => 'A mark']);
 
     $headers = ['Precognition' => 'true', 'Precognition-Validate-Only' => 'summary.vi'];
     postJson('/lexicon/terms', ['summary' => ['vi' => str_repeat('a', 21)]], $headers)->assertJsonPath('errors', ['summary.vi' => ['The summary (Vietnamese) field must not be greater than 20 characters.']]);
@@ -256,7 +256,7 @@ it('exports and imports a column for each language', function () {
     from('http://localhost/lexicon/terms')->post('/lexicon/terms/imports', ['file' => $file], $headers)->assertSessionHasNoErrors();
     work();
     expect($term->refresh()->summary)->toEqual(['en' => 'A line', 'fr' => 'Un trait'])
-        ->and(Term::query()->where('name', 'Comma')->sole()->summary)->toBe(['en' => 'A tail', 'vi' => 'Phẩy'])
+        ->and(Term::query()->where('name', 'Comma')->sole()->summary)->toEqual(['en' => 'A tail', 'vi' => 'Phẩy'])
         ->and(Term::query()->where('name', 'Slash')->exists())->toBeFalse();
 });
 
@@ -264,7 +264,7 @@ it('copies every language of a record', function () {
     lexicon();
     $term = newTerm('Dash', ['en' => 'A mark', 'vi' => 'Dấu']);
     postJson("/lexicon/terms/{$term->id}/actions/replicate")->assertValid();
-    expect(Term::query()->latest('id')->firstOrFail()->summary)->toBe(['en' => 'A mark', 'vi' => 'Dấu']);
+    expect(Term::query()->latest('id')->firstOrFail()->summary)->toEqual(['en' => 'A mark', 'vi' => 'Dấu']);
 });
 
 it('refuses translated fields that nothing reads', function () {
@@ -292,4 +292,36 @@ it('advises no index for the order of a translated column', function () {
 
     $report = Artisan::output();
     expect($report)->toContain('"lexicon"')->and($report)->not->toContain('terms.summary');
+});
+
+it('orders a translated column whatever the case, as the pages beside a record do', function () {
+    lexicon();
+    $terms = array_map(fn (string $summary): Term => newTerm($summary, ['en' => $summary]), ['Zebra', 'apple', 'Mango', 'banana']);
+
+    expect(termsOf('sort=summary&locale=en'))->toBe(['apple', 'banana', 'Mango', 'Zebra'])
+        ->and(termsOf('sort=-summary&locale=en'))->toBe(['Zebra', 'Mango', 'banana', 'apple']);
+    $beside = get("/lexicon/terms/{$terms[2]->id}/edit?list=".urlencode('sort=summary&locale=en'), [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => version('lexicon'),
+        'X-Inertia-Partial-Component' => 'Halogen/Resources/Edit',
+        'X-Inertia-Partial-Data' => 'recordNavigation',
+    ])->assertOk()->json('props.recordNavigation');
+    expect(data_get($beside, 'position'))->toBe(3)
+        ->and(data_get($beside, 'previous'))->toBe((string) $terms[3]->id)
+        ->and(data_get($beside, 'next'))->toBe((string) $terms[0]->id);
+});
+
+it('refuses to page by cursor in the order of a translated column', function () {
+    $resource = new class extends TermResource
+    {
+        public function table(Columns $term): Table
+        {
+            return Table::make([TextColumn::make($term->name)->translatable()->sortable()])->defaultSort($term->name)->cursorPaginate();
+        }
+    };
+    app()->bind($resource::class, fn () => $resource);
+
+    expect(lexiconFaults(null, 'lexicon', $resource::class))
+        ->toContain("table(): [name] may hold null, which a list that pages by cursor can't sort by.")
+        ->toContain("table(): defaultSort() may hold null, which a list that pages by cursor can't sort by.");
 });

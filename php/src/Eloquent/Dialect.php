@@ -205,7 +205,7 @@ final class Dialect
     public static function orderBy(Builder $query, string $column, SortDirection $direction): void
     {
         $model = $query->getModel();
-        $sql = $query->getQuery()->getGrammar()->wrap($query->qualifyColumn($column));
+        $sql = self::comparable($query, $column);
         // MySQL alone finds the index behind the nulls of a column that takes none.
         if (self::putsNullsFirst($query, $direction) && (self::engine($query) === 'mysql' || TableColumns::takesNull($model, $column))) {
             $query->orderBy(new Sql("{$sql} is null"));
@@ -250,6 +250,27 @@ final class Dialect
     }
 
     /**
+     * The SQL of a column to order by or to compare. The text at a JSON path has a binary collation on MySQL and MariaDB, and
+     * takes the connection's as a column of its own would.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     */
+    public static function comparable(Builder $query, string $column): string
+    {
+        $sql = $query->getQuery()->getGrammar()->wrap($query->qualifyColumn($column));
+        if (! str_contains($column, '->') || ! in_array(self::engine($query), ['mysql', 'mariadb'], true)) {
+            return $sql;
+        }
+        $config = $query->getModel()->getConnection()->getConfig();
+        $config = is_array($config) ? $config : [];
+        [$charset, $collation] = [$config['charset'] ?? null, $config['collation'] ?? null];
+
+        return "convert({$sql} using ".(is_string($charset) ? $charset : 'utf8mb4').') collate '.(is_string($collation) ? $collation : 'utf8mb4_unicode_ci');
+    }
+
+    /**
      * A value to order by, whose case the collation of the other engines leaves aside itself.
      *
      * @template TModel of Model
@@ -258,12 +279,7 @@ final class Dialect
      */
     public static function caseless(Builder $query, string $sql): string
     {
-        // The text of a JSON value has the binary collation on MySQL.
-        return match (true) {
-            self::engine($query) === 'sqlite' => "{$sql} collate nocase",
-            str_starts_with($sql, 'json_unquote(') => "convert({$sql} using utf8mb4) collate ".(self::engine($query) === 'mariadb' ? 'utf8mb4_uca1400_ai_ci' : 'utf8mb4_0900_ai_ci'),
-            default => $sql,
-        };
+        return self::engine($query) === 'sqlite' ? "{$sql} collate nocase" : $sql;
     }
 
     /**

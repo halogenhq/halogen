@@ -1707,13 +1707,14 @@ final class Declarations
         foreach ($table->columns as $column) {
             $sorts += ["[{$column->name()}]" => $column->sortColumns()];
         }
+        $translated = array_map(fn (Column $column): string => $column->name(), array_filter($table->columns, fn (Column $column): bool => $column instanceof TextColumn && $column->isTranslatable));
         foreach ($sorts as $place => $columns) {
             foreach ($columns as $column) {
                 $isRelated = $column instanceof RelatedColumn;
                 if ($column instanceof Aggregate || $isRelated && ! $this->isBelongsTo($column->relationType())) {
                     $this->problems[] = "{$at}: {$place} can't sort a list that pages by cursor, which orders by its own columns and those of a BelongsTo.";
                 } elseif ($isRelated && (in_array($column->holder()::class, $scoped, true) || $column->holder()->getGlobalScopes() !== [])
-                    || $this->isNullable($column->holder(), $column->name()) || $isRelated && $this->isNullable(new ($column->model()), $column->belongsTo()->getForeignKeyName())) {
+                    || ! $isRelated && in_array($column->name(), $translated, true) || $this->isNullable($column->holder(), $column->name()) || $isRelated && $this->isNullable(new ($column->model()), $column->belongsTo()->getForeignKeyName())) {
                     $this->problems[] = "{$at}: {$place} may hold null, which a list that pages by cursor can't sort by.";
                 }
             }

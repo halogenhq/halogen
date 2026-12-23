@@ -323,7 +323,7 @@ final class ListRecords
             $column instanceof Aggregate => $column->select($query, fn (Builder $related) => self::scoped($resource, $related)),
             $column instanceof RelatedColumn => $query->selectSub(self::related($resource, $query, $column->relation(), $column->name()), $name),
             // A comparison reads the text of a translated value as the order does.
-            str_contains($column->name(), '->') => $query->addSelect(new Sql(Dialect::caseless($query, $query->getQuery()->getGrammar()->wrap($query->qualifyColumn($column->name())))." as {$name}")),
+            str_contains($column->name(), '->') => $query->addSelect(new Sql(Dialect::comparable($query, $column->name())." as {$name}")),
             default => $query->addSelect("{$query->qualifyColumn($column->name())} as {$name}"),
         };
     }
