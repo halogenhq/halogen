@@ -161,7 +161,7 @@ final readonly class Calls
     public function label(SharedItem $shared): SharedContextLabel
     {
         if ($shared->type === 'screen') {
-            return new SharedContextLabel(Catalog::current()->message('assistant.shared.screen'), $this->resources->route('screens.show', ['screen' => $shared->screen()]));
+            return new SharedContextLabel(Catalog::current()->message('assistant.shared.screen'), $this->panel->keepsScreens ? $this->resources->route('screens.show', ['screen' => $shared->screen()]) : Absent::Property);
         }
         $slug = $shared->resource();
         $key = $shared->key();
