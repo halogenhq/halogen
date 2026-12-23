@@ -359,14 +359,21 @@ final class Definition extends Modal
     public function optimistic(Closure $patch): static
     {
         $this->optimistic = $patch;
+        $this->optimisticOf = null;
 
         return $this;
     }
 
-    /** @param Closure(TModel, Columns<TModel>): RowPatch $patch */
+    /**
+     * As `optimistic()`, from what the record holds. The server refuses one that changed since, as `requiresVersion()` has it.
+     *
+     * @param  Closure(TModel, Columns<TModel>): RowPatch  $patch
+     */
     public function optimisticUsing(Closure $patch): static
     {
+        $this->optimistic = null;
         $this->optimisticOf = $patch;
+        $this->isVersioned = true;
 
         return $this;
     }

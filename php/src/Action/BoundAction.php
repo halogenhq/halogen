@@ -146,6 +146,7 @@ final readonly class BoundAction
         $isRecordless = ! $this->isOnRecords() && $this->kind !== ActionKind::Form;
         $asksRecord = fn (?Closure $closure): bool => $closure !== null && (new ReflectionFunction($closure))->getNumberOfRequiredParameters() > 0;
         $problems = [
+            'is no ID for an address: name() it with lowercase letters, digits and hyphens.' => $own?->name !== null && preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $own->name) !== 1,
             'has no URL: name it with url() or urlUsing().' => $this->definition instanceof UrlAction && $this->definition->url === null,
             'runs on no record, and its closure takes one.' => $isRecordless && ($asksRecord($this->definition->visible)
                 || $asksRecord($own?->disabled) || $asksRecord($this->pageBadge())

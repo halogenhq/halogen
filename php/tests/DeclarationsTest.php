@@ -548,6 +548,7 @@ it('lists what keeps an action from its place or from a run', function () {
                 ])->accessSelectedRecords(Desk\AssignInput::class, fn (Columns $input): Column => $input->token)),
                 Desk\Export::using(fn (Definition $action): Definition => $action->atomic()),
                 Faults\Publish::using(fn (Definition $action): Definition => $action->name('wrong')),
+                Desk\Publish::using(fn (Definition $action): Definition => $action->name('Publish now')),
                 UrlAction::make('Read'),
                 DeleteBulkAction::make(),
             ])->toolbarActions([
@@ -582,6 +583,7 @@ it('lists what keeps an action from its place or from a run', function () {
         'table() recordActions: [wrong] has the footer action [assign], which needs to implement FooterAction.',
         'table() recordActions: [wrong] [titel] has no parameter of the constructor of PublishInput.',
         'table() recordActions: [wrong]: Toggle [title] takes a boolean, and the input holds text.',
+        'table() recordActions: [Publish now] is no ID for an address: name() it with lowercase letters, digits and hyphens.',
         'table() recordActions: [read] has no URL: name it with url() or urlUsing().',
         "table() recordActions: [delete] can't run there: it runs on the selected records, so place it in the toolbar.",
         "table() toolbarActions: [publish-selected] can't download a file: one record's action alone can.",
@@ -595,6 +597,7 @@ it('lists what keeps an action from its place or from a run', function () {
         "the list's [retitle] binds mod+k, which opens the command palette. Give it another key.",
         "the list's [retitle] binds mod+shift+p, which runs [publish]. Give it another key.",
         "the list's [retitle] binds enter, which presses the focused button. Give it another key.",
+        "the list's [Publish now] binds mod+shift+p, which runs [retitle]. Give it another key.",
         "the toolbar's [publish-selected] has a key binding, which runs nothing on a selection. Remove it.",
     ]);
 });
