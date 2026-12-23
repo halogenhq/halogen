@@ -12,6 +12,7 @@ use App\Enums\CommentStatus;
 use App\Models\Comment;
 use App\Models\Post;
 use Halogen\Action\ActionGroup;
+use Halogen\Action\Definition;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\EditAction;
@@ -205,7 +206,8 @@ final class CommentResource extends Resource implements HasNavigationBadge
             ->recordColorUsing(fn (Comment $comment): ?Color => $comment->status === CommentStatus::Spam ? Color::Danger : null)
             ->recordActionsPosition(RecordActionsPosition::BeforeColumns)
             ->recordActions([
-                Approve::class,
+                // Beside each comment's menu, as a moderator clears the queue one after the other.
+                Approve::using(fn (Definition $action): Definition => $action->iconButton()),
                 MarkAsSpam::class,
                 ActionGroup::make([EditAction::make(), DeleteAction::make(), RestoreAction::make(), ForceDeleteAction::make()]),
             ])
