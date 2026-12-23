@@ -134,8 +134,10 @@ final class Importer
     /**
      * As `fillOnCreate()`, with a value that the import's options decide.
      *
+     * @template TOptions of Input
+     *
      * @param  ModelColumn<*, mixed>  $column
-     * @param  Closure(never): mixed  $value  It takes the import's options.
+     * @param  Closure(TOptions): mixed  $value  It takes the import's options.
      */
     public function fillOnCreateUsing(ModelColumn $column, Closure $value): self
     {

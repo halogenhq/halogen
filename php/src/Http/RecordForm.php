@@ -66,12 +66,13 @@ final readonly class RecordForm
     /**
      * @param  Resource<*>  $resource
      * @param  ?Form  $form  A form of some of the resource's fields, in place of its own.
+     * @param  list<string>  $imported  The fields that an import writes, which a page may only show.
      * @return list<Field>
      */
-    public function fields(Resource $resource, ?Model $record, ?Form $form = null): array
+    public function fields(Resource $resource, ?Model $record, ?Form $form = null, array $imported = []): array
     {
         $own = array_filter($resource->resolveForm()->fields, fn (Field $field): bool => $this->access->shows($resource, $field, $record));
-        $own = array_values(array_map(fn (Field $field): Field => $this->locked($resource, $field, $record), $own));
+        $own = array_values(array_map(fn (Field $field): Field => $this->locked($resource, in_array($field->name(), $imported, true) ? $field->open() : $field, $record), $own));
         if ($form === null) {
             return $own;
         }
@@ -86,11 +87,12 @@ final readonly class RecordForm
      * An update may leave a field out, which keeps its value.
      *
      * @param  Resource<*>  $resource
+     * @param  list<string>  $imported
      * @return array<string, mixed>
      */
-    public function validate(Request $request, Resource $resource, ?Model $record, ?Form $form = null): array
+    public function validate(Request $request, Resource $resource, ?Model $record, ?Form $form = null, array $imported = []): array
     {
-        $seen = $this->fields($resource, $record, $form);
+        $seen = $this->fields($resource, $record, $form, $imported);
 
         return array_diff_key($this->validated($resource, $seen, $request->all(), $record), self::passwords([...$resource->resolveForm()->fields, ...$seen]));
     }

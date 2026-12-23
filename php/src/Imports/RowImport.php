@@ -104,7 +104,7 @@ final readonly class RowImport
             if ($record === null) {
                 $this->create($resource, $importer, $values, $options);
             } else {
-                $this->writer->update($resource, $record, Request::create('/', 'PATCH', $values));
+                $this->writer->update($resource, $record, Request::create('/', 'PATCH', $values), array_keys($values));
             }
             $this->receipts->keep($run, $line);
         });
@@ -123,7 +123,7 @@ final readonly class RowImport
         }
         // A blank cell of a new record leaves the value to the form's default.
         $values = array_filter($values, fn (mixed $value): bool => $value !== null);
-        $seen = $this->form->fields($resource, null);
+        $seen = $this->form->fields($resource, null, imported: array_keys([...$values, ...$fills]));
         $names = array_map(fn (Field $field): string => $field->name(), $seen);
         $taken = $this->form->input($resource, $seen, [...$values, ...array_map(self::sent(...), array_intersect_key($fills, array_flip($names)))]);
 
