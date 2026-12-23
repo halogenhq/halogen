@@ -1415,6 +1415,7 @@ final class Panel
             brandName: $this->brandName,
             renderer: $this->hasUi ? $this->renderer?->bundle()
                 ?? throw new LogicException("The [{$this->id}] panel has no renderer: choose one with `renderer()`.") : null,
+            rendererClass: $this->hasUi ? $this->renderer::class : null,
             guard: $this->guard ?? config()->string('auth.defaults.guard'),
             access: $this->access
                 ?? throw new LogicException("The [{$this->id}] panel lets nobody in: name the ability that does with `accessFor()`."),

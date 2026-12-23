@@ -1,0 +1,20 @@
+<?php
+
+namespace {{ namespace }}\Tests;
+
+use {{ namespace }}\{{ class }};
+use {{ rendererClass }};
+
+class {{ class }}Test extends TestCase
+{
+    public function test_the_theme_conforms(): void
+    {
+        $this->assertThemeConforms({{ class }}::make(), {{ renderer }}::class);
+    }
+
+    public function test_the_panel_serves_and_links_the_theme(): void
+    {
+        $this->get('/vendor/{{ id }}/theme.css')->assertOk();
+        $this->get('/admin/login')->assertOk()->assertSee('/vendor/{{ id }}/theme.css?id=', false);
+    }
+}

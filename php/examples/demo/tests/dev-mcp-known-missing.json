@@ -1,0 +1,9 @@
+{
+    "description": "What the development server of The Forge in PHP answers of conformance/dev-mcp/cases.json until a task of roadmap/phases/p78-php.md gives the rest. `case` is how the case's description starts. `replace` holds what takes the place of the case's values, by JSON pointer, where `$absent` is a part that the answer lacks. Without it, the whole case fails. A case that answers what every language does fails the suite until its entry goes.",
+    "missing": [
+        {
+            "case": "The doctor finds nothing wrong",
+            "phase": "T78.27"
+        }
+    ]
+}

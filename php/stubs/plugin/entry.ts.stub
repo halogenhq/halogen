@@ -1,0 +1,4 @@
+// The {{ title }} plugin's asset module for the `{{ renderer_id }}` renderer, which `npm run build` bundles into each language's
+// `dist/{{ kebab }}.js`: it registers each component that the plugin renders with `registerHalogenComponent` from
+// `@halogenhq/core/registry`.
+export {};

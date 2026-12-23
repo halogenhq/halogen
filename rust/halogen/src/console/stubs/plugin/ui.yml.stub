@@ -34,7 +34,7 @@ jobs:
       - name: Check that each language's package carries what was built
         working-directory: .
         run: |
-          changed=$(git status --porcelain --ignored --untracked-files=all -- rust go)
+          changed=$(git status --porcelain --ignored --untracked-files=all -- rust go php)
           if [ -n "$changed" ]; then
             echo "::error::A language's files aren't the ones that ui builds: run npm run build in ui, and commit them."
             echo "$changed"

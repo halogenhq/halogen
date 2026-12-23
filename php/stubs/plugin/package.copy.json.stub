@@ -1,0 +1,1 @@
+        "copy:{{ language }}": "rm -rf ../{{ language }}/dist ../{{ language }}/resources/js && cp -R {{ bundle }} ../{{ language }}/dist && cp -R resources/js ../{{ language }}/resources/js",

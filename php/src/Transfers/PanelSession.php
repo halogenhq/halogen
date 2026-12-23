@@ -78,6 +78,25 @@ final readonly class PanelSession
     public function asUser(Origin $at, Closure $run): mixed
     {
         $panel = $this->panels->get($at->panel);
+
+        return $this->within($panel, $at->locale, function () use ($panel, $at, $run): mixed {
+            $user = Auth::createUserProvider(config()->string("auth.guards.{$panel->guard}.provider"))?->retrieveById($at->user) ?? throw new AuthorizationException;
+            Auth::guard($panel->guard)->setUser($user);
+
+            return $run($user);
+        });
+    }
+
+    /**
+     * Runs in the panel with no user and no tenant, until it sets them.
+     *
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $run
+     * @return TResult
+     */
+    public function within(PanelDefinition $panel, string $locale, Closure $run): mixed
+    {
         $before = $this->app->bound(PanelDefinition::class) ? $this->app->make(PanelDefinition::class) : null;
         [$guard, $tenant] = [Auth::getDefaultDriver(), $this->tenant->get()];
         $this->app->instance(PanelDefinition::class, $panel);
@@ -87,10 +106,7 @@ final readonly class PanelSession
         $this->tenant->set(null);
         $this->app->forgetInstance(PanelResources::class);
         try {
-            $user = Auth::createUserProvider(config()->string("auth.guards.{$panel->guard}.provider"))?->retrieveById($at->user) ?? throw new AuthorizationException;
-            $own->setUser($user);
-
-            return $this->withLocale($at->locale, fn () => $run($user));
+            return $this->withLocale($locale, $run);
         } finally {
             // A worker runs the next job in the same application, and the `sync` connection the rest of the request.
             $member === null ? Auth::forgetGuards() : $own->setUser($member);

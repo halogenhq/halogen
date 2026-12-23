@@ -52,7 +52,7 @@ go mod tidy
 A plugin is a Composer package. Add it to your application with `composer require` and the name from its documentation. If the package is a directory on your computer, tell Composer where it is first:
 
 ```shell
-composer config repositories.maintenance-banner path packages/halogen-maintenance-banner/php
+composer config repositories.maintenance-banner path packages/acme-halogen-maintenance-banner
 composer require acme/halogen-maintenance-banner:@dev
 ```
 :::

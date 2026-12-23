@@ -151,6 +151,23 @@ final readonly class ResourceActions
      */
     public function opened(Resource $resource, string $class): ?BoundAction
     {
+        foreach ($this->all($resource) as $action) {
+            if (($action->handler ?? $action->definition)::class === $class) {
+                return $action;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Those of every place, as each has them.
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @return iterable<BoundAction>
+     */
+    public function all(Resource $resource): iterable
+    {
         $places = [
             fn (): BoundActions => $this->ofRows($resource),
             fn (): BoundActions => $this->ofToolbar($resource),
@@ -161,13 +178,10 @@ final readonly class ResourceActions
             ...$this->lenses($resource, $this->ofToolbar(...)),
         ];
         foreach ($places as $place) {
-            $action = array_find($place()->all(), fn (BoundAction $action): bool => ($action->handler ?? $action->definition)::class === $class);
-            if ($action !== null) {
-                return $action;
+            foreach ($place()->all() as $action) {
+                yield $action;
             }
         }
-
-        return null;
     }
 
     /**

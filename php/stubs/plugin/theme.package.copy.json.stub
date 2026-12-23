@@ -1,0 +1,1 @@
+        "copy:{{ language }}": "rm -rf ../{{ language }}/dist && cp -R src ../{{ language }}/dist",

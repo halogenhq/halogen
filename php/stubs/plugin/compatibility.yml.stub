@@ -1,0 +1,20 @@
+name: compatibility
+
+# The plugin directory's check, apart from the other workflows, whose results it leaves alone: an application on each
+# Halogen release that a language's package allows checks the {{ kind }} as the directory's own runs do.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 6 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+{{ compatibility_languages }}

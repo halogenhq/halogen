@@ -122,8 +122,17 @@ final class IconSet
 
     public function covers(): bool
     {
-        return $this->problems() === []
-            && array_all(IconAlias::cases(), fn (IconAlias $alias): bool => $this->draws($this->icons[$alias->value] ?? ''));
+        return $this->problems() === [] && $this->uncovered() === [];
+    }
+
+    /**
+     * @internal
+     *
+     * @return list<IconAlias> The places that keep the renderer's own icon.
+     */
+    public function uncovered(): array
+    {
+        return array_values(array_filter(IconAlias::cases(), fn (IconAlias $alias): bool => ! $this->draws($this->icons[$alias->value] ?? '')));
     }
 
     private function draws(string $icon): bool

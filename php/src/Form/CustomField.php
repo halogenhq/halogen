@@ -20,8 +20,12 @@ final class CustomField extends Field implements DrawnByHost
     /** @internal */
     public private(set) string $component = '';
 
-    /** @var array<string, mixed> */
-    private array $props = [];
+    /**
+     * @internal
+     *
+     * @var array<string, mixed>
+     */
+    public private(set) array $props = [];
 
     /**
      * The value is of the column's cast. One that a cast of the host's own reads takes a `rule()` too.

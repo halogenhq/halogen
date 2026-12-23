@@ -1487,7 +1487,7 @@
                 "ext-curl": "Reads the documents of AI clients and the keys of an identityProvider().",
                 "firebase/php-jwt": "Verifies what an identityProvider() signs (^7.3).",
                 "giggsey/libphonenumber-for-php-lite": "Reads the phone numbers of a PhoneInput (^9.0.40).",
-                "laravel/mcp": "Serves the panel to AI clients with mcp() (^1.4).",
+                "laravel/mcp": "Serves the panel to AI clients with mcp(), and the docs and your panels to a coding agent with halogen:mcp (^1.4).",
                 "laravel/sanctum": "Holds the tokens of a panel with accessTokens() (^4.5).",
                 "laravel/socialite": "Logs a panel's users in with GitHub, Google and other accounts, by socialLogin() (^5.33).",
                 "openspout/openspout": "Writes and reads the Excel workbooks of exports and imports (^5.16.1).",

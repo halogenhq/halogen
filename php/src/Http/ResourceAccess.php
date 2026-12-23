@@ -59,7 +59,17 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
  */
 final readonly class ResourceAccess
 {
-    public function __construct(private Gate $gate) {}
+    /** @param bool $isOpen Whether what the policy decides for each record shows without one. */
+    public function __construct(private Gate $gate, private bool $isOpen = false) {}
+
+    /** What the code declares, before any policy narrows it. */
+    public static function open(Gate $gate): self
+    {
+        $open = $gate->forUser(null);
+        $open->before(fn (?Authenticatable $user): bool => true);
+
+        return new self($open, isOpen: true);
+    }
 
     /** @param Resource<*> $resource */
     public function inspect(Resource $resource, string $ability, ?Model $record = null): Response
@@ -137,7 +147,7 @@ final readonly class ResourceAccess
     {
         $table = $resource->resolveTable();
 
-        return $table->readOnlyAbility !== null && $this->allows($resource, $table->readOnlyAbility) ? $table->readOnly() : $table;
+        return ! $this->isOpen && $table->readOnlyAbility !== null && $this->allows($resource, $table->readOnlyAbility) ? $table->readOnly() : $table;
     }
 
     /**
@@ -164,7 +174,7 @@ final readonly class ResourceAccess
      * @param  Resource<*>  $resource
      * @param  Closure(list<Item|class-string<Action<*, *>>>): list<EntryAction>  $actions
      */
-    public function infolist(Resource $resource, Model $record, Closure $actions): ShownInfolist
+    public function infolist(Resource $resource, ?Model $record, Closure $actions): ShownInfolist
     {
         return new ShownInfolist($record, fn (string $ability): bool => $this->lets($resource, $ability, $record), $actions);
     }
@@ -216,7 +226,7 @@ final readonly class ResourceAccess
     {
         $record ??= $resource instanceof PageResource ? $resource->parentRecord() : null;
 
-        return $ability === null || ($record !== null || ! $this->takesRecord($resource, $ability))
+        return $ability === null || $this->isOpen || ($record !== null || ! $this->takesRecord($resource, $ability))
             && $this->gate->inspect($ability, self::subject($resource, $record))->allowed();
     }
 

@@ -20,7 +20,21 @@ The first test to write for a plugin is one line long. It checks that the plugin
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/tests/stock_alerts_test.go#test-and-deploy/test-extensions/1]{meta='title="tests/stock_alerts_test.go"'}
 
-It starts a panel with the plugin and checks that its files were built for your version of Halogen. It also checks the values of its components. :rust[This last check needs the [`contract-checks` feature](index.md#adding-the-helpers).] A component without a schema file is skipped.
+::include[../../php/examples/shop/tests/Samples/StockAlertsPluginTest.php#test-and-deploy/test-extensions/1]{meta='title="tests/Feature/StockAlertsPluginTest.php"'}
+
+It starts :rust[a panel]:go[a panel]:php[your `admin` panel] with the plugin and checks that its files were built for your version of Halogen. It also compares the values of the plugin's components with their schema files.
+
+:::rust
+This last check needs the [`contract-checks` feature](index.md#adding-the-helpers). It skips a component without a schema file.
+:::
+
+:::go
+It skips a component without a schema file.
+:::
+
+:::php
+If the plugin has components of its own, pass the directory of these files too, such as `resource_path('js/halogen')`. The test fails if a component has no file there.
+:::
 
 ## Testing a plugin
 
@@ -32,13 +46,21 @@ A plugin may need a certain panel, its settings or its tenants. Build this panel
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/tests/suppliers_test.go#test-and-deploy/test-extensions/2]{meta='title="tests/suppliers_test.go"'}
 
+::include[../../php/examples/shop/docs/app/Testing/SuppliersPanelProvider.php#test-and-deploy/test-extensions/2]{meta='title="tests/SuppliersPanelProvider.php"'}
+
+::include[../../php/examples/shop/tests/Samples/SuppliersPanelTest.php#test-and-deploy/test-extensions/2]{meta='title="tests/Feature/SuppliersPanelTest.php"'}
+
 ### Testing a plugin without an application
 
-A plugin in [its own repository](../plugins/build-a-plugin.md) has no application around it, so the test builds a small one:
+A plugin in [its own repository](../plugins/publish-a-plugin.md) has no application around it, so the test builds a small one:
 
 ::include[../../rust/examples/shop/tests/plugin_crate.rs#test-and-deploy/test-extensions/3]{meta='title="tests/common/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/module/maintenance_banner_test.go#test-and-deploy/test-extensions/3]{meta='title="maintenance_banner_test.go"'}
+
+::include[../../php/examples/shop/docs/announcements/tests/TestCase.php#test-and-deploy/test-extensions/3]{meta='title="php/tests/TestCase.php"'}
+
+::include[../../php/examples/shop/docs/announcements/tests/AdminPanelProvider.php#test-and-deploy/test-extensions/3]{meta='title="php/tests/AdminPanelProvider.php"'}
 
 :::rust
 The `plugin_app` helper needs the `database-sqlite` feature. Keep these tests in a file of their own, away from the login pages of an application.
@@ -50,11 +72,23 @@ The `plugin_app` helper needs the `database-sqlite` feature. Keep these tests in
 If your plugin needs the bell, give the panel `FixtureNotifications()`, and add `FixtureMigrations` to your migrations.
 :::
 
+:::php
+[Testbench](https://packages.tools/testbench) builds the application, and the list names the service providers that it starts. `make:halogen-plugin` writes both files for you.
+:::
+
 :::rust
 If your plugin asks something of the user, such as who may publish, write a user type of your own:
+:::
+
+:::php
+If your plugin asks something of the user, such as who may publish, write a user model of your own. The tests need no table for it:
+:::
 
 ::include[../../rust/examples/shop/tests/plugin_crate.rs#test-and-deploy/test-extensions/tests-own-user]{meta='title="tests/announcements.rs"'}
-:::
+
+::include[../../php/examples/shop/docs/announcements/tests/Colleague.php#test-and-deploy/test-extensions/tests-own-user]{meta='title="php/tests/Colleague.php"'}
+
+::include[../../php/examples/shop/docs/announcements/tests/AnnouncementsTest.php#test-and-deploy/test-extensions/tests-own-user]{meta='title="php/tests/AnnouncementsTest.php"'}
 
 ### Testing a component
 
@@ -64,7 +98,9 @@ Your [custom component](../customization/custom-components.md) has a schema file
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/tests/components_test.go#test-and-deploy/test-extensions/4]{meta='title="tests/components_test.go"'}
 
-:rust[This check needs the [`contract-checks` feature](index.md#adding-the-helpers). ]If a value is computed on each request, open the page that shows the component and check it there.
+::include[../../php/examples/shop/tests/Samples/StockStepperTest.php#test-and-deploy/test-extensions/4]{meta='title="tests/Feature/StockStepperTest.php"'}
+
+:rust[This check needs the [`contract-checks` feature](index.md#adding-the-helpers). If a value is computed on each request, open the page that shows the component and check it there.]:go[If a value is computed on each request, open the page that shows the component and check it there.]:php[The test opens the page, so it also covers a value that you compute on each request.]
 
 ### Testing records of your own
 
@@ -80,15 +116,27 @@ Then pass this to :rust[`assert_store_conforms`]:go[`AssertStoreConforms`]. It l
 
 ### Testing a renderer, a theme or icons
 
+:::rust
 If you wrote a renderer, check the files that it ships:
+:::
+
+:::go
+If you wrote a renderer, check the files that it ships:
+:::
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions/mod.rs#test-and-deploy/test-extensions/7]{meta='title="tests/contract.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/tests/renderer_test.go#test-and-deploy/test-extensions/7]{meta='title="tests/renderer_test.go"'}
 
+:::rust
 This doesn't draw anything. The [renderer contract](../shared/renderer-contract.md) says how to test what the renderer shows.
+:::
 
-For a [theme](../customization/themes.md), use :rust[`assert_theme_conforms`]:go[`AssertThemeConforms`]. For a set of icons, use :rust[`assert_icon_set_conforms`]:go[`AssertIconSetConforms`].
+:::go
+This doesn't draw anything. The [renderer contract](../shared/renderer-contract.md) says how to test what the renderer shows.
+:::
+
+For a [theme](../customization/themes.md#testing-the-theme), use :rust[`assert_theme_conforms`]:go[`AssertThemeConforms`]:php[`assertThemeConforms`]. For a set of icons, use :rust[`assert_icon_set_conforms`]:go[`AssertIconSetConforms`]:php[`assertIconSetConforms`]. :php[Pass it what you add to the panel, such as `PhosphorIcons::make()`.]
 
 ### Replacing a service
 
@@ -322,11 +370,11 @@ The assistant may answer with [a screen](../ai-and-api/assistant-screens.md) ins
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
-| Plugin | `assert_plugin_conforms`, `assert_plugin_conforms_in` | `AssertPluginConforms` |  | Check a plugin. |
+| Plugin | `assert_plugin_conforms`, `assert_plugin_conforms_in` | `AssertPluginConforms` | `assertPluginConforms` | Check a plugin. |
 | Small application | `plugin_app`, `FixtureUser`, `FixtureNotification` | `FixtureNotifications`, `FixtureMigrations` |  | Test a plugin on its own. |
-| Component | `assert_custom_props` | `AssertCustomProps` |  | Check the values of a component. |
+| Component | `assert_custom_props` | `AssertCustomProps` | `assertCustomProps` | Check the values of a component. |
 | Record store | `StoreFixtures`, `assert_store_conforms` | `NewStoreFixtures`, `AssertStoreConforms` |  | Check a store of records. |
-| Look | `assert_renderer_conforms`, `assert_theme_conforms`, `assert_icon_set_conforms` | `AssertRendererConforms`, `AssertThemeConforms`, `AssertIconSetConforms`, `NewFixtureRenderer` |  | Check a renderer, a theme or icons. |
+| Look | `assert_renderer_conforms`, `assert_theme_conforms`, `assert_icon_set_conforms` | `AssertRendererConforms`, `AssertThemeConforms`, `AssertIconSetConforms`, `NewFixtureRenderer` | `assertThemeConforms`, `assertIconSetConforms` | Check a renderer, a theme or icons. |
 | Fake search | `FakeGlobalSearchProvider`, `result`, `searches`, `assert_searched`, `assert_nothing_searched`, `assert_global_search_provider_results` | `NewFakeGlobalSearchProvider`, `Result`, `Searches`, `AssertSearched`, `AssertNothingSearched`, `AssertGlobalSearchProviderResults` |  | Stand in for a search of your own. |
 | Fake translations | `FakeTranslations`, `translates`, `fallback` | `NewFakeTranslations`, `Translates`, `Fallback` |  | Stand in for the store of translated values. |
 | Fake company login | `FakeIdentityProvider`, `jwk_set`, `id_jag` | `NewFakeIdentityProvider`, `JWKSet`, `IDJAG` |  | Stand in for a company login. |
