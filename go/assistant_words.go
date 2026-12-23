@@ -198,7 +198,7 @@ func (p *panel) calledRecords(r *web.Request, answer jsontext.Value) ([]schema.P
 }
 
 // shownRecords are up to ten of the records of keys of the resource slug, each by its title, or its key when it has
-// none or is gone, with its page when the user may open it.
+// none, is gone or isn't the user's to view, with its page when the user may open it.
 func (p *panel) shownRecords(r *web.Request, slug string, keys []string) ([]schema.ProposalRecord, error) {
 	shown, _, err := p.namedRecords(r, slug, keys)
 
@@ -231,7 +231,8 @@ func (p *panel) proposedRecords(r *web.Request, slug string, keys []string) ([]s
 	return shown, nil
 }
 
-// namedRecords are the shownRecords, with the record that each names, nil for one that is gone.
+// namedRecords are the shownRecords, with the record that each names, nil for one that is gone or that the user may not
+// view.
 func (p *panel) namedRecords(r *web.Request, slug string, keys []string) ([]schema.ProposalRecord, []any, error) {
 	keys = keys[:min(len(keys), proposedRecords)]
 	res := p.resourceBySlug(slug)
@@ -258,8 +259,14 @@ func (p *panel) namedRecords(r *web.Request, slug string, keys []string) ([]sche
 	reached := map[string]reachedRecord{}
 	for _, key := range keys {
 		record := found[key]
-		records = append(records, record)
-		if record == nil {
+		if record != nil {
+			if err := res.reach(r, reached, key, record); err != nil {
+				return nil, nil, err
+			}
+		}
+		viewed, ok := reached[key]
+		records = append(records, viewed.record)
+		if !ok {
 			shown = append(shown, schema.ProposalRecord{Title: key})
 			continue
 		}
@@ -267,10 +274,7 @@ func (p *panel) namedRecords(r *web.Request, slug string, keys []string) ([]sche
 		if err != nil {
 			return nil, nil, err
 		}
-		if err := res.reach(r, reached, key, record); err != nil {
-			return nil, nil, err
-		}
-		shown = append(shown, schema.ProposalRecord{Title: cmp.Or(title, key), URL: reached[key].URL})
+		shown = append(shown, schema.ProposalRecord{Title: cmp.Or(title, key), URL: viewed.URL})
 	}
 
 	return shown, records, nil
