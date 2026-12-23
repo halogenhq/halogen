@@ -4,26 +4,19 @@ declare(strict_types=1);
 
 namespace Halogen\Testing;
 
-use Halogen\Accounts\AccountProblems;
-use Halogen\Accounts\AccountResource;
 use Halogen\Action\HasDefinition;
 use Halogen\Broadcasting\Channels;
-use Halogen\Declarations;
 use Halogen\Events\NotificationBroadcast;
 use Halogen\Events\RecordsChanged;
-use Halogen\Http\AssetModules;
-use Halogen\Http\UserNotifications;
-use Halogen\I18n\Catalogs;
 use Halogen\InvalidDeclarations;
-use Halogen\Navigation\NavigationProblems;
 use Halogen\Notifications\StoredNotification;
+use Halogen\PanelChecks;
 use Halogen\PanelDefinition;
 use Halogen\PanelPage;
 use Halogen\PanelResources;
 use Halogen\Panels;
 use Halogen\Resource;
 use Halogen\Runs\ActionRun;
-use Halogen\Transfers\TransferProblems;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Bus;
@@ -105,18 +98,7 @@ trait InteractsWithPanels
         $problems = '';
         try {
             $definition = app(Panels::class)->get($panel);
-            $resources = PanelResources::build($definition, app());
-            $modules = new AssetModules($definition);
-            app(Declarations::class)->checkWithSchema([...$resources, ...AccountResource::of($definition, app())], $definition->tenant, [
-                ...AccountProblems::of($definition),
-                ...app(Catalogs::class)->problems($definition),
-                ...NavigationProblems::of($definition, $resources),
-                ...$modules->problems(),
-                ...$definition->look->fileProblems(),
-                ...app(UserNotifications::class)->problems($definition),
-                ...app(TransferProblems::class)->declared($definition, $resources),
-                ...app(TransferProblems::class)->migrated($definition, $resources),
-            ], $modules, $definition->filesDisk, $definition->notifications->isStored, $definition->look->colors()->registered());
+            app(PanelChecks::class)->run($definition, PanelResources::build($definition, app()), withSchema: true);
         } catch (InvalidDeclarations $invalid) {
             $problems = $invalid->getMessage();
         }

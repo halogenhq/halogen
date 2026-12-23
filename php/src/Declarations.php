@@ -152,6 +152,9 @@ final class Declarations
     /** @var list<string>|null */
     private ?array $colors = null;
 
+    /** @var list<string> */
+    private array $missing = [];
+
     /** @var array<string, int> Where each queued action is, with the seconds that a job of it takes at most. */
     private array $queued = [];
 
@@ -206,7 +209,7 @@ final class Declarations
         $lenses = array_filter($resources, fn (Resource $resource): bool => $resource->lens() !== null);
         $accounts = array_filter($resources, fn (Resource $resource): bool => $resource instanceof AccountResource);
         $resources = array_diff_key($resources, $pages, $lenses, $accounts);
-        [$this->problems, $this->resources, $this->pages, $this->tenants, $this->drawn, $this->hasUploads, $this->queued, $this->colors] = [$problems, $resources, $pages, $tenants, [], false, [], $colors];
+        [$this->problems, $this->resources, $this->pages, $this->tenants, $this->drawn, $this->hasUploads, $this->queued, $this->colors, $this->missing] = [$problems, $resources, $pages, $tenants, [], false, [], $colors, []];
         foreach ($resources as $resource) {
             $this->policy($resource);
             $this->tenant($resource);
@@ -235,7 +238,7 @@ final class Declarations
         }
         $this->queue($hasBell);
         if ($this->problems !== []) {
-            throw new InvalidDeclarations($this->problems);
+            throw new InvalidDeclarations(array_values(array_unique($this->problems)), $this->missing);
         }
     }
 
@@ -2310,7 +2313,9 @@ final class Declarations
         if ($this->tables !== null) {
             $columns = $this->columnsOf($model);
             if (! isset($columns[$name])) {
-                $this->problems[] = "{$at}: the table [{$model->getTable()}] has no column [{$name}].";
+                $this->problems[] = $this->missing[] = $columns === []
+                    ? "The database has no table [{$model->getTable()}], which ".$model::class.' reads: run its migration.'
+                    : "{$at}: the table [{$model->getTable()}] has no column [{$name}].";
 
                 return;
             }

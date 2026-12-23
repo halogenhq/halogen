@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen;
+
+use Halogen\Accounts\AccountProblems;
+use Halogen\Accounts\AccountResource;
+use Halogen\Http\AssetModules;
+use Halogen\Http\UserNotifications;
+use Halogen\I18n\Catalogs;
+use Halogen\Navigation\NavigationProblems;
+use Halogen\Transfers\TransferProblems;
+use Illuminate\Contracts\Container\Container;
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * Every check of what a panel declares.
+ *
+ * @internal
+ */
+final readonly class PanelChecks
+{
+    public function __construct(
+        private Container $container,
+        private Declarations $declarations,
+        private Catalogs $catalogs,
+        private TransferProblems $transfers,
+        private UserNotifications $notifications,
+    ) {}
+
+    /**
+     * @param  array<class-string, \Halogen\Resource<Model>>  $resources
+     * @param  bool  $withSchema  Whether to read the migrated database too.
+     *
+     * @throws InvalidDeclarations
+     */
+    public function run(PanelDefinition $panel, array $resources, bool $withSchema = false): void
+    {
+        $modules = new AssetModules($panel);
+        $checked = [...$resources, ...AccountResource::of($panel, $this->container)];
+        $problems = [
+            ...AccountProblems::of($panel),
+            ...$this->catalogs->problems($panel),
+            ...NavigationProblems::of($panel, $resources),
+            ...$modules->problems(),
+            ...$panel->look->fileProblems(),
+            ...$this->transfers->declared($panel, $resources),
+            ...($withSchema ? $this->tables($panel, $resources) : []),
+        ];
+        $check = $withSchema ? $this->declarations->checkWithSchema(...) : $this->declarations->check(...);
+        $check($checked, $panel->tenant, $problems, $modules, $panel->filesDisk, $panel->notifications->isStored, $panel->look->colors()->registered());
+    }
+
+    /**
+     * What the migrated database lacks besides the models' own tables.
+     *
+     * @param  array<class-string, \Halogen\Resource<Model>>  $resources
+     * @return list<string>
+     */
+    public function tables(PanelDefinition $panel, array $resources): array
+    {
+        return [...$this->notifications->problems($panel), ...$this->transfers->migrated($panel, $resources)];
+    }
+}

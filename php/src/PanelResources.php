@@ -4,20 +4,14 @@ declare(strict_types=1);
 
 namespace Halogen;
 
-use Halogen\Accounts\AccountProblems;
-use Halogen\Accounts\AccountResource;
 use Halogen\Action\Input;
-use Halogen\Http\AssetModules;
 use Halogen\Http\PageResource;
 use Halogen\Http\Pages\ReadRecordPage;
 use Halogen\Http\Pages\SavedRecordPage;
 use Halogen\Http\UserMenuPage;
-use Halogen\I18n\Catalogs;
-use Halogen\Navigation\NavigationProblems;
 use Halogen\Relations\ManagedResource;
 use Halogen\Relations\RelationManagers;
 use Halogen\Tenancy\CurrentTenant;
-use Halogen\Transfers\TransferProblems;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
@@ -47,14 +41,10 @@ final class PanelResources
         private readonly CurrentTenant $tenant,
         private readonly RelationManagers $managers,
         Container $container,
-        Declarations $declarations,
-        Catalogs $catalogs,
-        TransferProblems $transfers,
     ) {
         $this->resources = self::build($panel, $container);
         if (config()->boolean('app.debug')) {
-            $modules = new AssetModules($panel);
-            $declarations->check([...$this->resources, ...AccountResource::of($panel, $container)], $panel->tenant, [...AccountProblems::of($panel), ...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...$modules->problems(), ...$panel->look->fileProblems(), ...$transfers->declared($panel, $this->resources)], $modules, $panel->filesDisk, $panel->notifications->isStored, $panel->look->colors()->registered());
+            $container->make(PanelChecks::class)->run($panel, $this->resources);
         }
     }
 

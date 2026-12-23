@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Halogen\I18n;
 
+use Closure;
 use Halogen\Http\Catalog;
 use Halogen\PanelDefinition;
-use Illuminate\Container\Attributes\Singleton;
+use Halogen\Support\JsonFiles;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Translation\Loader;
 use LogicException;
@@ -17,7 +19,7 @@ use LogicException;
  *
  * @internal
  */
-#[Singleton]
+#[Scoped]
 final class Catalogs
 {
     // What a panel calls its columns and its events, which Halogen can't know.
@@ -29,7 +31,27 @@ final class Catalogs
     /** @var array<string, array<string, string>> */
     private array $lines = [];
 
+    /** @var (Closure(string): void)|null */
+    private ?Closure $onMissing = null;
+
     public function __construct(private readonly Application $app) {}
+
+    /** The text as the application's file of the request's language has it, or else as it is. */
+    public function text(string $english): string
+    {
+        $line = $this->lines($this->app->getLocale())[$english] ?? null;
+        if ($line === null && $this->onMissing !== null) {
+            ($this->onMissing)($english);
+        }
+
+        return $line ?? $english;
+    }
+
+    /** @param (Closure(string): void)|null $record */
+    public function onMissing(?Closure $record): void
+    {
+        $this->onMissing = $record;
+    }
 
     /** The one of the application's locale, or English where nothing translates Halogen's messages. */
     public function current(): Catalog
@@ -47,7 +69,6 @@ final class Catalogs
         }
         $id = "{$panel?->id} {$tag}";
         $catalog = $this->catalogs[$id] ?? $this->read($panel, $tag);
-        // A visitor may ask for any tag, and a long-lived worker keeps what is here.
         if ($catalog !== null) {
             $this->catalogs[$id] = $catalog;
         }
@@ -80,6 +101,12 @@ final class Catalogs
         }
 
         return $problems;
+    }
+
+    /** @return list<string> Those of the languages that Halogen speaks. */
+    public static function files(): array
+    {
+        return glob(self::path('*')) ?: [];
     }
 
     public static function tag(string $locale): string
@@ -132,11 +159,15 @@ final class Catalogs
     /** @return array<string, string> What the application's `lang/{locale}.json` calls each English text. */
     public function lines(string $locale): array
     {
-        /** @var Loader $loader */
-        $loader = $this->app->make('translation.loader');
+        if (! isset($this->lines[$locale])) {
+            /** @var Loader $loader */
+            $loader = $this->app->make('translation.loader');
+            /** @var array<string, string> $lines */
+            $lines = array_filter($loader->load($locale, '*', '*'), fn (mixed $line): bool => is_string($line) && $line !== '');
+            $this->lines[$locale] = $lines;
+        }
 
-        /** @var array<string, string> */
-        return $this->lines[$locale] ??= array_filter($loader->load($locale, '*', '*'), fn (mixed $line): bool => is_string($line) && $line !== '');
+        return $this->lines[$locale];
     }
 
     /**
@@ -157,9 +188,7 @@ final class Catalogs
     /** @return array<string, string> */
     private static function decode(string $path): array
     {
-        $json = is_file($path) ? file_get_contents($path) : throw new LogicException("The translations [{$path}] don't exist.");
-
         /** @var array<string, string> */
-        return json_decode((string) $json, true, flags: JSON_THROW_ON_ERROR);
+        return is_file($path) ? app(JsonFiles::class)->read($path) : throw new LogicException("The translations [{$path}] don't exist.");
     }
 }

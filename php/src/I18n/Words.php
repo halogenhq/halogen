@@ -42,7 +42,7 @@ final class Words
     {
         // Only a key holds a dot. For any other text Laravel would look for a `lang` file of its name, in each locale.
         if (! str_contains($english, '.')) {
-            return app(Catalogs::class)->lines(app()->getLocale())[$english] ?? $english;
+            return app(Catalogs::class)->text($english);
         }
         // `auth` is a file of Laravel's own, and no text.
         $line = Lang::get($english);
