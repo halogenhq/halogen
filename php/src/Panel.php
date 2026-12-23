@@ -819,7 +819,7 @@ final class Panel
     }
 
     /**
-     * Keeps the views that each user saves of a list, in the table of `php artisan vendor:publish --tag=halogen-saved-views`.
+     * Keeps the views that each user saves of a list, in the table of `php artisan vendor:publish --tag=halogen-migrations`.
      * A policy's `shareViews` lets a user share them.
      */
     public function savedViews(): self

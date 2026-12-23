@@ -73,7 +73,7 @@ final class InstallCommand extends Command
             if ($files->glob($this->laravel->databasePath('migrations/*_create_saved_views_table.php')) !== []) {
                 $this->components->warn('The [saved_views] table has a migration, which stays as it is.');
             } else {
-                $this->callSilently('vendor:publish', ['--tag' => 'halogen-saved-views']);
+                $this->callSilently('vendor:publish', ['--tag' => 'halogen-migrations']);
                 $this->components->info('The migration of the [saved_views] table created.');
             }
         }
