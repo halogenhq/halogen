@@ -15,7 +15,7 @@ api:
 
 ## Introduction
 
-Halogen dispatches an event when someone saves a record, runs an action, logs in or downloads an export. You may listen to these events with an ordinary :rust[[Laravel listener](https://laravel.com/rust/docs/0.x/events)]:go[[Laravel listener](https://laravel.com/go/docs/0.x/events)].
+Halogen dispatches an event when someone saves a record, runs an action, logs in, changes how they log in or downloads an export. You may listen to these events with an ordinary :rust[[Laravel listener](https://laravel.com/rust/docs/0.x/events)]:go[[Laravel listener](https://laravel.com/go/docs/0.x/events)].
 
 These events only cover work done through a panel, its API or an AI app. If your own code saves a model, Laravel dispatches the model's events instead.
 
@@ -126,17 +126,21 @@ Halogen dispatches these events around logins, permissions and files, and writes
 | `LoginFailed` | A login is refused, for the [reason it holds](#reading-why-a-login-failed). | :rust[`login`, `reason`, `ip`]:go[`Login`, `Reason`, `IP`] |
 | `SecondFactorFailed` | Someone gives a wrong code, recovery code or passkey after their password. | :rust[`actor`, `factor`, `ip`]:go[`Actor`, `Factor`, `IP`] |
 | `SecondFactorChanged` | A user turns a [second factor](../users/multi-factor-authentication.md) on or off, or adds or removes a passkey. | :rust[`actor`, `factor`, `enabled`, `ip`]:go[`Actor`, `Factor`, `Enabled`, `IP`] |
+| `RecoveryCodesRegenerated` | A user replaces their recovery codes. | :rust[`actor`, `ip`]:go[`Actor`, `IP`] |
 | `Lockout` | Too many attempts stopped a login. | :rust[`login`, `ip`]:go[`Login`, `IP`] |
 | `LoggedIn` | A user logs in, or the browser remembered them. | :rust[`actor`, `ip`, `remembered`]:go[`Actor`, `IP`, `Remembered`] |
 | `LoggedOut` | A user logs out. | :rust[`actor`]:go[`Actor`] |
 | `PasswordResetRequested` | Someone asks for a reset link, even if no account has the address. | :rust[`email`, `ip`]:go[`Email`, `IP`] |
 | `PasswordReset` | A user saves a new password from the link. | :rust[`actor`, `ip`]:go[`Actor`, `IP`] |
+| `PasswordChanged` | A user changes their password on their [profile](../users/profile.md). | :rust[`actor`, `ip`]:go[`Actor`, `IP`] |
 | `AuthorizationDenied` | A user who is logged in tries something they may not do. | :rust[`actor`, `origin`, `method`, `path`]:go[`Actor`, `Origin`, `Method`, `Path`] |
 | `ExportDownloaded` | A user downloads an export. | :rust[`resource`, `actor`, `file`]:go[`Resource`, `Actor`, `File`] |
 | `ImportStarted` | An import joins the queue. | :rust[`resource`, `actor`, `rows`]:go[`Resource`, `Actor`, `Rows`] |
 | `ImportEnded` | An import finishes, fails or is cancelled. | :rust[`resource`, `actor`, `end`, `written`, `refused`]:go[`Resource`, `Actor`, `End`, `Written`, `Refused`] |
 
-`LoginFailed`, `SecondFactorFailed`, `Lockout` and `AuthorizationDenied` are logged as warnings, and so is an import that failed. The others are logged as information. If one of your listeners fails, the user's request still succeeds.
+`LoginFailed`, `SecondFactorFailed`, `Lockout` and `AuthorizationDenied` are logged as warnings, and so is an import that failed. The others are logged as information. If one of your listeners fails, the user's request still succeeds. None of these events holds a password, a code or a token.
+
+The [activity log](../resources/activity-log.md#changes-to-an-account) keeps most of them for you, so you only need a listener to do something more, such as sending an email.
 
 The path of a denied request leaves out its query. An export that is sent straight to the browser has no :rust[`file`]:go[`File`], because it was never stored.
 
@@ -158,7 +162,7 @@ Someone who logs in with a passkey types no address. For them, the login is `pas
 
 ### Reading a second factor
 
-Both events name the factor: `app`, `email` or `passkey`. After a wrong recovery code, it is `recovery_code`. A [factor of your own](../users/multi-factor-authentication.md) has the ID you gave it when it fails. Its own actions turn it on, so dispatch `SecondFactorChanged` there yourself.
+`SecondFactorChanged` and `SecondFactorFailed` name the factor: `app`, `email` or `passkey`. After a wrong recovery code, it is `recovery_code`. A [factor of your own](../users/multi-factor-authentication.md) has the ID you gave it when it fails. Its own actions turn it on, so dispatch `SecondFactorChanged` there yourself.
 
 ### Account events
 
@@ -167,13 +171,13 @@ These events cover changes to a user's own account. :rust[They are in `halogen::
 | Event | Sent when | Also holds |
 |---|---|---|
 | `Registered` | Someone signs up. | :rust[`ip`]:go[`IP`] |
-| `EmailChangeRequested` | A user asks to change their email address. | |
+| `EmailChangeRequested` | A user asks to change their email address. | :rust[`ip`]:go[`IP`] |
 | `EmailChanged` | The user confirms the address. | :rust[`ip`]:go[`IP`] |
 | `EmailChangeReverted` | The user cancels the change or takes it back. | :rust[`ip`]:go[`IP`] |
 | `PasswordConfirmed` | A user confirms their password before a protected step. | :rust[`ip`]:go[`IP`] |
 | `PasswordConfirmationFailed` | The password they gave was wrong. | :rust[`ip`]:go[`IP`] |
 | `ImpersonationStarted` | An admin starts to act as a colleague. | :rust[`impersonated`, `ip`]:go[`Impersonated`, `IP`] |
-| `ImpersonationStopped` | The admin goes back to their own account. | :rust[`impersonated`]:go[`Impersonated`] |
+| `ImpersonationStopped` | The admin goes back to their own account. | :rust[`impersonated`, `ip`]:go[`Impersonated`, `IP`] |
 | `AccountDeleted` | A user deletes their own account. | :rust[`ip`]:go[`IP`] |
 
 :::rust
@@ -190,14 +194,14 @@ These events cover [access tokens](../ai-and-api/access-tokens.md) and [connecte
 
 | Event | Sent when | Holds |
 |---|---|---|
-| `AccessTokenCreated` | A user creates a token. | :rust[`actor`, `token`, `name`, `grant`, `expires_at`]:go[`Actor`, `Token`, `Name`, `Grant`, `ExpiresAt`] |
-| `AccessTokenRevoked` | Someone revokes a token. | :rust[`actor`, `user`, `token`]:go[`Actor`, `User`, `Token`] |
-| :rust[`AiClientAuthorized`]:go[`ClientAuthorized`] | A user connects an app. | :rust[`actor`, `client`, `grant`, `issuer`]:go[`Actor`, `Client`, `Grant`, `Issuer`] |
-| :rust[`AiClientRevoked`]:go[`ClientRevoked`] | Someone disconnects an app. | :rust[`actor`, `user`, `client`]:go[`Actor`, `User`, `Client`] |
-| :rust[`AiScopeElevated`]:go[`ScopeElevated`] | A user gives an app more access than it had. | :rust[`actor`, `client`, `added`]:go[`Actor`, `Client`, `Added`] |
+| `AccessTokenCreated` | A user creates a token. | :rust[`actor`, `token`, `name`, `grant`, `expires_at`, `ip`]:go[`Actor`, `Token`, `Name`, `Grant`, `ExpiresAt`, `IP`] |
+| `AccessTokenRevoked` | Someone revokes a token. | :rust[`actor`, `user`, `token`, `name`, `ip`]:go[`Actor`, `User`, `Token`, `Name`, `IP`] |
+| :rust[`AiClientAuthorized`]:go[`ClientAuthorized`] | A user connects an app. | :rust[`actor`, `client`, `name`, `grant`, `issuer`, `ip`]:go[`Actor`, `Client`, `Name`, `Grant`, `Issuer`, `IP`] |
+| :rust[`AiClientRevoked`]:go[`ClientRevoked`] | Someone disconnects an app. | :rust[`actor`, `user`, `client`, `name`, `ip`]:go[`Actor`, `User`, `Client`, `Name`, `IP`] |
+| :rust[`AiScopeElevated`]:go[`ScopeElevated`] | A user gives an app more access than it had. | :rust[`actor`, `client`, `name`, `added`, `ip`]:go[`Actor`, `Client`, `Name`, `Added`, `IP`] |
 | :rust[`AiGrantRefused`]:go[`GrantRefused`] | Halogen refuses a login from your [identity provider](../ai-and-api/oauth.md#enterprise). | :rust[`issuer`, `client`, `reason`, `ip`]:go[`Issuer`, `Client`, `Reason`, `IP`] |
 
-The token is given by its ID. When one user revokes the access of another, the actor is the one who did it. The last event is logged as a warning.
+The token and the app are given by their IDs, and :rust[`name`]:go[`Name`] is what people call them. An app chooses its own name, so check the ID if you need to be sure. The :rust[`ip`]:go[`IP`] is empty if your own code creates or revokes a token outside a request. When one user revokes the access of another, the actor is the one who did it. The last event is logged as a warning.
 
 ### Laravel's own events
 
