@@ -28,6 +28,14 @@ final class Reload
         return array_any($props, fn (string $prop): bool => ($only === [] || array_any($only, fn (string $name): bool => Str::is($prop, $name))) && ! in_array($prop, $except, true));
     }
 
+    /** Whether it asks for nothing but what every page of the panel shares, such as the bell's count. */
+    public static function isOfShared(Request $request, string $component): bool
+    {
+        $only = self::names($request, Header::PARTIAL_ONLY);
+
+        return $only !== [] && $request->header(Header::PARTIAL_COMPONENT) === $component && array_diff($only, SharedPanel::RELOADED) === [];
+    }
+
     /** @return list<string> The props whose parts it names too, as `lazyEntries.notes`. */
     private static function names(Request $request, string $header): array
     {

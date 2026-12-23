@@ -60,6 +60,9 @@ it("reads for a reload of the bell neither the page's records nor its form", fun
     ['/admin/forge/posts', 'Halogen/Resources/Index'],
     ['/admin/forge/posts/{post}/edit', 'Halogen/Resources/Edit'],
     ['/admin/forge/posts/{post}', 'Halogen/Resources/View'],
+    ['/admin/forge/categories/opinion/comments', 'Halogen/Resources/Related'],
+    ['/admin/forge/staff/3/contact-details', 'Halogen/Pages/Show'],
+    ['/admin/forge', 'Halogen/Dashboard'],
 ]);
 
 it('asks a policy once for each answer of a page that only reads', function () {
