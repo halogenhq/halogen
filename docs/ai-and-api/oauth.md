@@ -82,7 +82,7 @@ If they choose **Allow**, the app gets access. The panel first asks them to [con
 
 If the app asks for more later, the page asks again. If the user takes a tenant away at that point, the tokens the app had before stop working.
 
-Each app appears under **Connected clients** on the user's [profile page](access-tokens.md#let-users-create-tokens). **Revoke** disconnects it from the MCP server and the HTTP API at once.
+Each app appears under **Connected clients** on the user's [profile page](access-tokens.md#let-users-create-tokens). **Revoke** disconnects it from the MCP server and the HTTP API at once. A [password reset](../users/password-reset.md#access-tokens-and-connected-apps) disconnects all of them.
 
 The MCP server and the HTTP API are allowed separately. If a user connects an app to the first, it can't use the second until they allow that too.
 

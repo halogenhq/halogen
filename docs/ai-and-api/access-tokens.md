@@ -243,6 +243,8 @@ Both are methods of the store that `ai.NewAccessTokens` returns.
 
 When a user chooses **Revoke** on their profile, the token stops working at the next request. A [queued action](../actions/queued-actions.md) that the token already started still runs, as long as the user has access.
 
+A [password reset](../users/password-reset.md#access-tokens-and-connected-apps) ends all of a user's tokens. Changing the password on the profile keeps them.
+
 ### Letting an admin revoke tokens
 
 An admin may need to do this for someone who left. Add the ability to the policy of your users, which denies it by default:
@@ -289,8 +291,8 @@ Halogen dispatches an event when someone creates or revokes a token, or connects
 
 | Event | When |
 |---|---|
-| `AccessTokenCreated`, `AccessTokenRevoked` | A token is created or revoked. |
-| :rust[`AiClientAuthorized`, `AiClientRevoked`]:go[`ClientAuthorized`, `ClientRevoked`]:php[`AiClientAuthorized`, `AiClientRevoked`] | A user connects or disconnects an app. |
+| `AccessTokenCreated`, `AccessTokenRevoked` | A token is created or revoked, or a password reset ends it. |
+| :rust[`AiClientAuthorized`, `AiClientRevoked`]:go[`ClientAuthorized`, `ClientRevoked`]:php[`AiClientAuthorized`, `AiClientRevoked`] | A user connects or disconnects an app, or a password reset disconnects it. |
 | :rust[`AiScopeElevated`]:go[`ScopeElevated`]:php[`AiScopeElevated`] | A user gives a connected app more than it had. |
 | :rust[`AiGrantRefused`]:go[`GrantRefused`]:php[`AiGrantRefused`] | Halogen refuses a login from your [identity provider](oauth.md#enterprise). |
 
