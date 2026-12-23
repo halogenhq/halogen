@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Admin;
 
 use App\Models\Category;
+use Halogen\Action\ClientAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -16,6 +17,7 @@ use Halogen\Form\Select;
 use Halogen\Form\TextInput;
 use Halogen\Resource;
 use Halogen\Schema\Derive;
+use Halogen\Schema\Icon;
 use Halogen\Table\ColorColumn;
 use Halogen\Table\IconColumn;
 use Halogen\Table\Table;
@@ -42,6 +44,26 @@ final class CategoryResource extends Resource
         return $category->publication;
     }
 
+    public function navigationGroup(): string
+    {
+        return Desk::Newsroom->value;
+    }
+
+    public function navigationIcon(): Icon
+    {
+        return Icon::Folder;
+    }
+
+    public function navigationSort(): int
+    {
+        return 3;
+    }
+
+    public function navigationParentItem(): string
+    {
+        return PostResource::class;
+    }
+
     public function form(Columns $category): Form
     {
         return Form::make([
@@ -53,6 +75,8 @@ final class CategoryResource extends Resource
             TextInput::make($category->slug)
                 ->deriveFrom($category->name, Derive::Slug)
                 ->hint(__('Follows the name until you edit it'))
+                // A renamed section takes a slug of its new name again.
+                ->hintAction(ClientAction::set('Generate from name', $category->slug, $category->name, Derive::Slug)->label(__('Generate from name')))
                 ->prefix('/categories/')
                 ->required()
                 ->maxLength(255)

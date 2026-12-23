@@ -13,6 +13,9 @@ use Halogen\Action\Input;
 use Halogen\Action\Key;
 use Halogen\Action\KeyBinding;
 use Halogen\Action\NoInput;
+use Halogen\Eloquent\Columns;
+use Halogen\Entries\Infolist;
+use Halogen\Entries\TextEntry;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
 use Illuminate\Database\Eloquent\Model;
@@ -32,7 +35,10 @@ final class Approve extends Action
             ->tooltip(__('Show on the website'))
             ->requiresConfirmation()
             ->modalHeadingUsing(fn (Comment $comment): string => __("Approve :author's comment?", ['author' => $comment->author_name]))
-            ->modalDescriptionUsing(fn (Comment $comment): string => $comment->body)
+            ->content(fn (Columns $comment): Infolist => Infolist::make([
+                TextEntry::make($comment->body)->hiddenLabel(),
+                TextEntry::make($comment->created_at)->label(__('Posted'))->since(),
+            ]))
             ->modalSubmitActionLabel(__('Approve'))
             ->modalIcon(Icon::Check)
             ->modalIconColor(Color::Success)

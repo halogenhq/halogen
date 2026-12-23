@@ -80,6 +80,16 @@ final class StaffResource extends Resource
         return false;
     }
 
+    public function navigationGroup(): string
+    {
+        return Desk::Administration->value;
+    }
+
+    public function navigationIcon(): Icon
+    {
+        return Icon::Users;
+    }
+
     public function form(Columns $user): Form
     {
         return Form::make([

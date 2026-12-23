@@ -4,10 +4,19 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\Actions\LocateOnMap;
+use App\Admin\Components\Location;
+use App\Admin\Components\MapPicker;
 use App\Enums\Amenity;
+use App\Models\Meetup;
 use App\Models\Venue;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
+use Halogen\Entries\Infolist;
+use Halogen\Entries\KeyValueEntry;
+use Halogen\Entries\RepeatableEntry;
+use Halogen\Entries\TextEntry;
+use Halogen\Form\Actions;
 use Halogen\Form\Fieldset;
 use Halogen\Form\Form;
 use Halogen\Form\FusedGroup;
@@ -17,6 +26,7 @@ use Halogen\Form\Select;
 use Halogen\Form\TextInput;
 use Halogen\Form\ToggleButtons;
 use Halogen\Resource;
+use Halogen\Schema\Alignment;
 use Halogen\Schema\Autocapitalize;
 use Halogen\Schema\Autocomplete;
 use Halogen\Schema\Icon;
@@ -41,6 +51,21 @@ final class VenueResource extends Resource
         return false;
     }
 
+    public function navigationGroup(): string
+    {
+        return Desk::Events->value;
+    }
+
+    public function navigationIcon(): Icon
+    {
+        return Icon::MapPin;
+    }
+
+    public function navigationSort(): int
+    {
+        return 2;
+    }
+
     public function form(Columns $venue): Form
     {
         return Form::make([
@@ -59,6 +84,7 @@ final class VenueResource extends Resource
                         ->columnSpan(2),
                 ]),
                 Select::country($venue->country_code)->label(__('Country'))->only(...self::COUNTRIES)->required(),
+                Actions::make([LocateOnMap::class]),
             ]),
             PhoneInput::make($venue->phone)->defaultCountry('VN')->only(...self::COUNTRIES)->nullable()->autocomplete(Autocomplete::Off),
             TextInput::make($venue->website)->url()->nullable()->prefixIcon(Icon::Globe)->maxLength(255),
@@ -72,6 +98,34 @@ final class VenueResource extends Resource
                 ->helperText(__('What organisers need on the night, in the order that they need it: the door code, the Wi-Fi, a contact.'))
                 ->reorderable()
                 ->columnSpanFull(),
+            // Hanoi, where most of the venues are, until the organiser drops a pin.
+            MapPicker::make($venue->location, center: [21.0285, 105.8542], zoom: 12)->columnSpanFull(),
+        ])->columns(2);
+    }
+
+    public function infolist(Columns $venue): Infolist
+    {
+        return Infolist::make([
+            TextEntry::make($venue->address)->inlineLabel()->icon(Icon::MapPin),
+            TextEntry::make($venue->capacity)->inlineLabel()->numeric(0)->suffix(' '.__('seats'))->alignment(Alignment::End),
+            TextEntry::make($venue->city),
+            TextEntry::make($venue->country_code)->label(__('Country'))->countryName(),
+            // Organisers call the venue from their phones on the night, or paste its number into a message.
+            TextEntry::make($venue->phone)->phone()->copyable()->placeholder(__('No phone')),
+            TextEntry::count($venue->meetups)->label(__('Meetups booked'))->numeric(0),
+            KeyValueEntry::make($venue->details)->visibleFor('viewDetails')->keyLabel(__('Detail'))->valueLabel(__('Value'))->columnSpanFull(),
+            Location::entry($venue->location)->columnSpanFull(),
+            RepeatableEntry::relationship($venue->meetups)
+                ->label(__('Meetups'))
+                ->placeholder(__('No meetups yet'))
+                ->grid(2)
+                ->schema(Meetup::class, fn (Columns $meetup): array => [
+                    TextEntry::make($meetup->title)->hiddenLabel(),
+                    TextEntry::make($meetup->starts_at)->label(__('Starts'))->dateTime(),
+                    TextEntry::make($meetup->ends_at)->label(__('Ends'))->time()->placeholder(__('Open end')),
+                    TextEntry::make($meetup->price)->label(__('Entry'))->money('VND')->placeholder(__('Free')),
+                ])
+                ->columnSpanFull(),
         ])->columns(2);
     }
 
@@ -81,6 +135,7 @@ final class VenueResource extends Resource
             TextColumn::make($venue->name)->sortable()->searchable(),
             TextColumn::make($venue->city)->sortable()->searchable(),
             TextColumn::make($venue->capacity)->numeric(0)->suffix(' '.__('seats'))->sortable(),
+            Location::column($venue->location)->toggleableHiddenByDefault(),
         ]);
     }
 }

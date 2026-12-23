@@ -54,6 +54,21 @@ final class IssueResource extends Resource
         return $issue->publication;
     }
 
+    public function navigationGroup(): string
+    {
+        return Desk::Audience->value;
+    }
+
+    public function navigationIcon(): Icon
+    {
+        return Icon::Send;
+    }
+
+    public function navigationSort(): int
+    {
+        return 2;
+    }
+
     public function form(Columns $issue): Form
     {
         return Form::make([

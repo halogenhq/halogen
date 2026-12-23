@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Admin;
 
 use App\Admin\Actions\TestStream;
+use App\Data\Speaker;
 use App\Enums\Audience;
 use App\Enums\Level;
 use App\Enums\MeetupKind;
@@ -16,6 +17,11 @@ use Halogen\Action\EditAction;
 use Halogen\Action\ReplicateAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
+use Halogen\Entries\IconEntry;
+use Halogen\Entries\Infolist;
+use Halogen\Entries\RepeatableEntry;
+use Halogen\Entries\TableColumn;
+use Halogen\Entries\TextEntry;
 use Halogen\Form\Callout;
 use Halogen\Form\CheckboxList;
 use Halogen\Form\DateRangePicker;
@@ -29,12 +35,18 @@ use Halogen\Form\TagsInput;
 use Halogen\Form\TextInput;
 use Halogen\Form\Toggle;
 use Halogen\Form\ToggleButtons;
+use Halogen\HasNavigationBadge;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Resource;
+use Halogen\Schema\Alignment;
 use Halogen\Schema\Color;
+use Halogen\Schema\DateStyle;
+use Halogen\Schema\FontWeight;
 use Halogen\Schema\Icon;
+use Halogen\Schema\NavigationBadge;
 use Halogen\Schema\SplitKey;
 use Halogen\Schema\Status;
+use Halogen\Schema\TextSize;
 use Halogen\Table\IconColumn;
 use Halogen\Table\QueryFilter;
 use Halogen\Table\Table;
@@ -45,7 +57,7 @@ use SortDirection;
 use function Halogen\Form\field;
 
 /** @extends \Halogen\Resource<Meetup> */
-final class MeetupResource extends Resource
+final class MeetupResource extends Resource implements HasNavigationBadge
 {
     protected string $model = Meetup::class;
 
@@ -60,6 +72,28 @@ final class MeetupResource extends Resource
     public function isScopedToTenant(): bool
     {
         return false;
+    }
+
+    public function navigationGroup(): string
+    {
+        return Desk::Events->value;
+    }
+
+    public function navigationIcon(): Icon
+    {
+        return Icon::CalendarDays;
+    }
+
+    public function navigationSort(): int
+    {
+        return 1;
+    }
+
+    public function navigationBadge(): ?NavigationBadge
+    {
+        $meetups = $this->scopedQuery()->whereNull('cancelled_at')->whereBetween('starts_at', [now(), now()->addWeek()])->count();
+
+        return $meetups === 0 ? null : new NavigationBadge((string) $meetups, tooltip: __('Meetups this week'));
     }
 
     public function form(Columns $meetup): Form
@@ -167,6 +201,38 @@ final class MeetupResource extends Resource
                 ->reorderable()
                 ->default('vi'),
             CheckboxList::enum($meetup->audiences)->descriptions(Audience::descriptions())->columns(2)->bulkToggleable(),
+        ])->columns(2);
+    }
+
+    public function infolist(Columns $meetup): Infolist
+    {
+        return Infolist::make([
+            TextEntry::make($meetup->title)->hiddenLabel()->size(TextSize::Lg)->weight(FontWeight::Semibold)->columnSpanFull(),
+            TextEntry::make($meetup->kind)->badge()->labels(MeetupKind::options())->colors(MeetupKind::colors()),
+            TextEntry::make($meetup->level)->labels(Level::options()),
+            TextEntry::make($meetup->starts_at)->label(__('Starts'))->dateTime()->dateStyle(DateStyle::Long)->timezone(self::TIMEZONE),
+            TextEntry::make($meetup->ends_at)->label(__('Ends'))->time()->timezone(self::TIMEZONE)->placeholder(__('Open end')),
+            TextEntry::relationship($meetup->venue->name)->label(__('Venue'))->icon(Icon::MapPin)->placeholder(__('Online only')),
+            IconEntry::boolean($meetup->online)->labels([true => __('Streamed'), false => __('In the room only')]),
+            TextEntry::make($meetup->capacity)->numeric(0)->placeholder(__('Unlimited')),
+            TextEntry::make($meetup->hashtags)->badge()->placeholder(__('No hashtags')),
+            TextEntry::make($meetup->keywords)->separator(',')->badge()->color(Color::Gray)->placeholder(__('No keywords')),
+            // The guest speakers in the order that they take the stage.
+            RepeatableEntry::make($meetup->speakers)
+                ->placeholder(__('No guest speakers'))
+                ->schema(Speaker::class, fn (Columns $speaker): array => [
+                    TextEntry::make($speaker->name)->weight(FontWeight::Medium),
+                    TextEntry::make($speaker->topic),
+                    TextEntry::make($speaker->minutes)->suffix(' '.__('min')),
+                    IconEntry::boolean($speaker->keynote)->labels([true => __('Keynote'), false => __('Talk')])->iconOnly(),
+                ])
+                ->table([
+                    TableColumn::make(__('Speaker')),
+                    TableColumn::make(__('Topic')),
+                    TableColumn::make(__('Slot'))->alignment(Alignment::End)->width('6rem'),
+                    TableColumn::make(__('Keynote'))->hiddenHeaderLabel()->alignment(Alignment::Center)->width('4rem'),
+                ])
+                ->columnSpanFull(),
         ])->columns(2);
     }
 
