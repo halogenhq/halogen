@@ -9,8 +9,11 @@ use Halogen\Http\ListRecords;
 use Halogen\Http\ListTable;
 use Halogen\Http\ListTables;
 use Halogen\Resource;
+use Halogen\Table\DateFilter;
 use Halogen\Table\Filter;
+use Halogen\Table\QueryFilter;
 use Halogen\Table\SelectFilter;
+use Halogen\Table\Tab;
 use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
@@ -73,6 +76,40 @@ it('starts from the default filters and the default sort until the address asks 
         ->and($read('filter[]='))->toMatchArray(['filters' => []])
         ->and($read('filter[featured]=1'))->toMatchArray(['filters' => ['featured' => '1']])
         ->and($read('sort=published_at')['sort'])->toBe([['descending' => false, 'name' => 'published_at']]);
+});
+
+it('tells whether the list reads all that a query narrows it by', function (string $query, bool $isWhole) {
+    $table = tableOf(fn (Columns $post) => Table::make([TextColumn::make($post->title)->searchable()])
+        ->filters([TernaryFilter::make($post->featured)->default(true), SelectFilter::enum($post->status)->multiple(), DateFilter::make($post->published_at), QueryFilter::make('mine')->queryUsing(fn () => null)])
+        ->tabs([Tab::make('all'), Tab::make('drafts')->filter($post->status, Status::Draft)]));
+
+    expect(ListQuery::readsWhole(Request::create("/?{$query}"), $table))->toBe($isWhole);
+})->with([
+    ['', true],
+    ['filter[]=&filter[status]=&sort=-unknown&group=unknown&page=9&utm=x', true],
+    ['search=rust&tab=drafts&filter[featured]=true&filter[mine]=1&filter[published_at]=2026-01-01..', true],
+    ['filter[status][]=draft&filter[status][]=in_review&filter[status][]=draft&filter[status][]=', true],
+    ['tab=archive', false],
+    ['search='.str_repeat('a', 1001), false],
+    ['search_columns[title]=rust', false],
+    ['layout=board', false],
+    ['filter[unknown]=1', false],
+    ['filter[]=draft', false],
+    ['filter=draft', false],
+    ['filter[featured]=maybe', false],
+    ['filter[status]=gone', false],
+    ['filter[status][]=draft&filter[status][]=gone', false],
+    ['filter[status][a]=draft', false],
+    ['filter[status][][]=draft', false],
+    ['filter[published_at]=tomorrow', false],
+    ['filter[mine]=x', false],
+    ['filter[status=draft', false],
+    ['filter%5Bstatus=draft', false],
+    [str_repeat('filter[status][]=draft&', 1000).'filter[featured]=1', false],
+]);
+
+it('reads no search of a list without one', function () {
+    expect(ListQuery::readsWhole(Request::create('/?search=rust'), tableOf(fn () => Table::make([]))))->toBeFalse();
 });
 
 it('orders equal records by their key, the way that the last level goes', function () {
