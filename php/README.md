@@ -47,6 +47,41 @@ final class PostResource extends Resource
 
 The model's policy decides each page and each write with `viewAny`, `view`, `create`, `update` and `delete`. What a policy leaves out is denied. Override `query` to narrow the records that a user reaches.
 
+A simple resource, whose `isSimple()` returns true, creates and edits its records in a modal of its list.
+
+## Tenants
+
+`->tenant(Publication::class)` puts the panel's pages under `/admin/{tenant}`, by the model's route key. The model implements `Tenant`, and the users' model `HasTenants`. A tenant that the user doesn't belong to is a 404.
+
+```php
+/** @implements HasTenants<Publication> */
+class User extends Authenticatable implements HasTenants
+{
+    public function panelTenants(): Collection
+    {
+        return $this->publications()->orderBy('name')->get();
+    }
+
+    public function canAccessTenant(Model $tenant): bool
+    {
+        return $this->publications()->whereKey($tenant->getKey())->exists();
+    }
+}
+```
+
+Each resource names the relation that holds its records' tenant. A `BelongsTo` leads to the tenant or to a record that a tenant owns, and a `BelongsToMany` to the tenants that share the record.
+
+```php
+public function tenantOwnershipRelationship(Columns $post): Relation
+{
+    return $post->publication;
+}
+```
+
+The panel lists and finds the tenant's records alone, gives it each new record and refuses a write that would move one to another tenant. Return false from `isScopedToTenant()` to share a resource's records between the tenants. Read the tenant in your own queries with `CurrentTenant::get()`.
+
+## Tests
+
 A test reads a page with `HalogenPage::from($response)`, which checks it against Halogen's contract. That takes `opis/json-schema` in your development dependencies.
 
 ## License

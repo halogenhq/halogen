@@ -12,6 +12,8 @@ use Halogen\Form\Select;
 use Halogen\Table\Column;
 use Halogen\Table\Filter;
 use Halogen\Table\SelectFilter;
+use Halogen\Tenancy\Tenant;
+use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -19,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use LogicException;
 use TypeError;
 
 final class Declarations
@@ -26,11 +29,14 @@ final class Declarations
     /** @var list<string> */
     private array $problems = [];
 
-    /** @var list<class-string<Model>> The models that the panel has a resource of. */
-    private array $models = [];
-
     /** @var array<string, array<string, array{type_name: string, type: string}>>|null */
     private ?array $tables = null;
+
+    /** @var array<Resource<*>> */
+    private array $resources = [];
+
+    /** @var class-string<Model&Tenant>|null */
+    private ?string $tenants = null;
 
     public function __construct(private readonly Gate $gate) {}
 
@@ -38,36 +44,40 @@ final class Declarations
      * What the models declare in PHP, with no query.
      *
      * @param  iterable<Resource<*>>  $resources
+     * @param  class-string<Model&Tenant>|null  $tenants
      *
      * @throws InvalidDeclarations
      */
-    public function check(iterable $resources): void
+    public function check(iterable $resources, ?string $tenants = null): void
     {
         $this->tables = null;
-        $this->run($resources);
+        $this->run([...$resources], $tenants);
     }
 
     /**
      * The columns of the migrated database too.
      *
      * @param  iterable<Resource<*>>  $resources
+     * @param  class-string<Model&Tenant>|null  $tenants
      *
      * @throws InvalidDeclarations
      */
-    public function checkWithSchema(iterable $resources): void
+    public function checkWithSchema(iterable $resources, ?string $tenants = null): void
     {
         $this->tables = [];
-        $this->run($resources);
+        $this->run([...$resources], $tenants);
     }
 
-    /** @param iterable<Resource<*>> $resources */
-    private function run(iterable $resources): void
+    /**
+     * @param  array<Resource<*>>  $resources
+     * @param  class-string<Model&Tenant>|null  $tenants
+     */
+    private function run(array $resources, ?string $tenants): void
     {
-        $this->problems = [];
-        $resources = [...$resources];
-        $this->models = array_values(array_map(fn (Resource $resource): string => $resource->model(), $resources));
+        [$this->problems, $this->resources, $this->tenants] = [[], $resources, $tenants];
         foreach ($resources as $resource) {
             $this->policy($resource);
+            $this->tenant($resource);
             $this->each($resource, 'form', fn (): array => $resource->resolveForm()->fields);
             $this->each($resource, 'table', fn (): array => [...($table = $resource->resolveTable())->columns, ...$table->filters]);
             $this->list($resource);
@@ -90,6 +100,43 @@ final class Declarations
         $missing = array_filter(['viewAny', 'create', 'update', 'delete'], fn (string $ability): bool => ! is_callable([$policy, $ability]));
         if ($missing !== [] && ! is_callable([$policy, 'before'])) {
             $this->problems[] = $resource::class.': '.$policy::class.' lacks '.implode(', ', array_map(fn (string $ability): string => "{$ability}()", $missing)).'.';
+        }
+    }
+
+    /** @param Resource<*> $resource */
+    private function tenant(Resource $resource): void
+    {
+        $at = $resource::class;
+        try {
+            $owner = $resource->resolveTenantOwnershipRelationship()?->name();
+            if ($this->tenants !== null && $resource->isScopedToTenant()) {
+                TenantOwnership::path($resource, $this->tenants, $this->resources);
+            }
+        } catch (LogicException|TypeError $error) {
+            $this->problems[] = "{$at}: {$error->getMessage()}";
+
+            return;
+        }
+        if ($owner !== null && $this->tenants === null) {
+            $this->problems[] = "{$at}: its records belong to a tenant through {$owner}(), and the panel has no tenants. Name them with `tenant()`.";
+        }
+        if ($owner !== null && ! $resource->isScopedToTenant()) {
+            $this->problems[] = "{$at}: it names what holds its tenant, {$owner}(), and shares its records between the tenants. Keep one of the two.";
+        }
+        // A field that chooses one of the model's records asks the first.
+        $first = array_find($this->resources, fn (Resource $other): bool => $other->model() === $resource->model());
+        if ($this->tenants !== null && $first !== null && $first->isScopedToTenant() !== $resource->isScopedToTenant()) {
+            $this->problems[] = "{$at}: it and ".$first::class." share a model, and only one of them keeps to the tenant's records.";
+        }
+    }
+
+    /** @param Resource<*> $resource */
+    private function tenantField(string $at, Resource $resource, Field $field): void
+    {
+        $owner = $resource->isScopedToTenant() ? $resource->resolveTenantOwnershipRelationship()?->name() : null;
+        $holder = $owner === null ? null : (new ($resource->model()))->{$owner}();
+        if ($holder instanceof BelongsTo && $holder->getRelated()::class === $this->tenants && $holder->getForeignKeyName() === $field->name()) {
+            $this->problems[] = "{$at} writes the record's tenant, which the panel takes from the URL. Remove the field.";
         }
     }
 
@@ -164,7 +211,7 @@ final class Declarations
             $related = $model->{$relation}();
             assert($related instanceof Relation);
             $holder = $related->getRelated();
-            if (! $item instanceof Column && ! in_array($holder::class, $this->models, true)) {
+            if (! $item instanceof Column && ! array_any($this->resources, fn (Resource $other): bool => $other->model() === $holder::class)) {
                 $this->problems[] = "{$at}: the panel has no resource of ".$holder::class.', whose query and policy say which records it offers.';
             }
             if ($item instanceof Column && $item->isSortable && ! $isToOne && ! is_a($type, HasOne::class, true) && ! is_a($type, MorphOne::class, true)) {
@@ -175,6 +222,9 @@ final class Declarations
             }
         }
         $this->column($at, $holder, $name, $item->accepts());
+        if ($item instanceof Field && $this->tenants !== null) {
+            $this->tenantField($at, $resource, $item);
+        }
         if (! $item instanceof Field && ($item instanceof Filter || $item->isSearchable || $item->isSortable) && in_array($name, $holder->getHidden(), true)) {
             $this->problems[] = "{$at} would tell what ".$holder::class.' hides.';
         }

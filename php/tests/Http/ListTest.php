@@ -16,7 +16,7 @@ use function Pest\Laravel\postJson;
 uses(PanelTestCase::class);
 
 /** @return array<string, mixed> */
-function listed(string $query): array
+function blog(string $query): array
 {
     return wire(propsOf(get("/admin/posts?{$query}"), 'ResourcesIndexProps'));
 }
@@ -25,7 +25,7 @@ function listed(string $query): array
 function titles(string $query): array
 {
     /** @var list<string> */
-    return data_get(listed($query), 'records.data.*.title');
+    return data_get(blog($query), 'records.data.*.title');
 }
 
 /** @return array<string, array<string, mixed>> */
@@ -51,9 +51,9 @@ it('searches every word in one of the searchable columns, and reads a wildcard a
         ->and(titles('search=_'))->toBe(['snake_case names'])
         ->and(titles('search=!'))->toBe(['Bang! A note'])
         ->and(titles('search='.urlencode("' or 1=1 --")))->toBe([])
-        ->and(data_get(listed('search=+rust+'), 'query.search'))->toBe('rust')
-        ->and(data_get(listed('search[]=rust'), 'query.search'))->toBeNull()
-        ->and(data_get(listed('search=%ff%00rust'), 'query.search'))->toBe('?rust');
+        ->and(data_get(blog('search=+rust+'), 'query.search'))->toBe('rust')
+        ->and(data_get(blog('search[]=rust'), 'query.search'))->toBeNull()
+        ->and(data_get(blog('search=%ff%00rust'), 'query.search'))->toBe('?rust');
 });
 
 it('splits a search into words and quoted phrases', function (string $search, array $terms) {
@@ -81,7 +81,7 @@ it('sorts by each level in turn, with the records without a value last', functio
         ->and(titles('sort=-published_at'))->toBe(['a', 'b', 'C'])
         ->and(titles('sort=author__name,-title'))->toBe(['C', 'a', 'b'])
         ->and(titles('sort=-author__name,title'))->toBe(['b', 'a', 'C'])
-        ->and(data_get(listed('sort=-author__name,nope,title,-title,featured,'), 'query.sort'))->toEqual([['name' => 'author__name', 'descending' => true], ['name' => 'title', 'descending' => false]]);
+        ->and(data_get(blog('sort=-author__name,nope,title,-title,featured,'), 'query.sort'))->toEqual([['name' => 'author__name', 'descending' => true], ['name' => 'title', 'descending' => false]]);
 });
 
 it('keeps the query on each page, and leads past the last page to the last', function () {
@@ -90,15 +90,15 @@ it('keeps the query on each page, and leads past the last page to the last', fun
     }
     article(['title' => 'Other']);
     actingAs(user('editor'));
-    $second = listed('search=post&sort=-title&page=2');
+    $second = blog('search=post&sort=-title&page=2');
 
     expect(data_get($second, 'records.data.*.title'))->toBe(['Post 02', 'Post 01'])
         ->and(data_get($second, 'records.total'))->toBe(12)
         ->and(data_get($second, 'records.prev_page_url'))->toContain('search=post')->toContain('sort=-title')->toContain('page=1')
-        ->and(data_get(listed('search=post&page=99'), 'records.current_page'))->toBe(2)
-        ->and(data_get(listed(''), 'query'))->toBe(['cursor' => null, 'filters' => [], 'group' => null, 'page' => null, 'perPage' => null, 'search' => null, 'searchColumns' => [], 'sort' => [], 'tab' => null])
-        ->and(data_get(listed('page=2&per_page=7'), 'query.perPage'))->toBe(10)
-        ->and(data_get(listed('page=-1&per_page=x'), 'query.page'))->toBeNull();
+        ->and(data_get(blog('search=post&page=99'), 'records.current_page'))->toBe(2)
+        ->and(data_get(blog(''), 'query'))->toBe(['cursor' => null, 'filters' => [], 'group' => null, 'page' => null, 'perPage' => null, 'search' => null, 'searchColumns' => [], 'sort' => [], 'tab' => null])
+        ->and(data_get(blog('page=2&per_page=7'), 'query.perPage'))->toBe(10)
+        ->and(data_get(blog('page=-1&per_page=x'), 'query.page'))->toBeNull();
 });
 
 it('filters by what each filter offers, and ignores the rest', function () {
@@ -117,17 +117,17 @@ it('filters by what each filter offers, and ignores the rest', function () {
         ->and(titles('filter[author]=__empty'))->toBe([])
         ->and(titles("filter[author]={$bob->id}&search=two"))->toBe(['two']);
 
-    $ignored = listed('filter[featured]=maybe&filter[author]=1%20or%201&filter[status]=nope&filter[title]=one&filter[published][x]=1');
+    $ignored = blog('filter[featured]=maybe&filter[author]=1%20or%201&filter[status]=nope&filter[title]=one&filter[published][x]=1');
     expect(data_get($ignored, 'query.filters'))->toBe([])->and(data_get($ignored, 'records.total'))->toBe(3)
-        ->and(data_get(listed('filter=1'), 'query.filters'))->toBe([])
-        ->and(data_get(listed('filter[status][]=draft&filter[status][]=nope&filter[featured]=true'), 'query.filters'))->toBe(['featured' => '1', 'status' => ['draft']]);
+        ->and(data_get(blog('filter=1'), 'query.filters'))->toBe([])
+        ->and(data_get(blog('filter[status][]=draft&filter[status][]=nope&filter[featured]=true'), 'query.filters'))->toBe(['featured' => '1', 'status' => ['draft']]);
 });
 
 it('describes the filters, with the related records that the user may choose', function () {
     $ada = user('admin');
     user('former', 'gone@example.com', 'Gone');
     actingAs($ada);
-    $props = listed('');
+    $props = blog('');
     $table = filtersOf(data_get($props, 'resource.table.filters'));
 
     expect($table['published'])->toEqual(['component' => 'TernaryFilter', 'name' => 'published', 'label' => 'Published', 'placeholder' => 'Any', 'trueLabel' => 'Published', 'falseLabel' => 'Drafts'])
@@ -139,7 +139,7 @@ it('describes the filters, with the related records that the user may choose', f
     foreach (range(1, 50) as $number) {
         user('writer', "{$number}@example.com", "Writer {$number}");
     }
-    $author = filtersOf(listed('')['filters'])['author'];
+    $author = filtersOf(blog('')['filters'])['author'];
     expect($author['options'])->toHaveCount(50)->and($author['searchable'])->toBeTrue();
 });
 
@@ -148,7 +148,7 @@ it("neither searches, sorts nor filters by what a user doesn't see", function ()
     article(['title' => 'mine', 'author_id' => $freelancer->id, 'fee' => 120]);
     article(['title' => 'theirs', 'fee' => 990, 'featured' => true]);
     actingAs($freelancer);
-    $props = listed('search=990&sort=-fee&filter[paid]=1');
+    $props = blog('search=990&sort=-fee&filter[paid]=1');
 
     // The policy shows a fee to its author, so a search over fees would find the others'.
     expect(data_get($props, 'records.data'))->toBe([])

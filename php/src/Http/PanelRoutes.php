@@ -8,6 +8,7 @@ use Halogen\Http\Controllers\BulkActionController;
 use Halogen\Http\Controllers\BundleController;
 use Halogen\Http\Controllers\CatalogController;
 use Halogen\Http\Controllers\DashboardController;
+use Halogen\Http\Controllers\HomeController;
 use Halogen\Http\Controllers\LoginController;
 use Halogen\Http\Controllers\LogoutController;
 use Halogen\Http\Controllers\OptionsController;
@@ -16,6 +17,7 @@ use Halogen\Http\Middleware\AdmitMember;
 use Halogen\Http\Middleware\AuthenticateSession;
 use Halogen\Http\Middleware\EncryptCookies;
 use Halogen\Http\Middleware\HandlePanelRequests;
+use Halogen\Http\Middleware\IdentifyTenant;
 use Halogen\Http\Middleware\KeepPageOfEndedSession;
 use Halogen\Http\Middleware\PreventRequestForgery;
 use Halogen\Http\Middleware\RedirectMember;
@@ -24,8 +26,10 @@ use Halogen\Http\Middleware\ServePanel;
 use Halogen\Http\Middleware\StartSession;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
+use Halogen\Resource;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Routing\Router;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
@@ -66,33 +70,54 @@ final readonly class PanelRoutes
 
         $this->router->prefix($panel->path)->name("halogen.{$panel->id}.")->middleware("halogen.{$panel->id}")
             ->group(function (Router $router) use ($panel): void {
-                $router->withoutMiddleware(KeepPageOfEndedSession::class)->group(function (Router $router): void {
+                $router->withoutMiddleware(KeepPageOfEndedSession::class)->group(function (Router $router) use ($panel): void {
                     $router->middleware(RedirectMember::class)->group(function (Router $router): void {
                         $router->get('login', [LoginController::class, 'show'])->name('login');
                         $router->post('login', [LoginController::class, 'store'])->name('login.store');
                     });
                     $router->post('logout', LogoutController::class)->name('logout');
+                    if ($panel->tenant !== null) {
+                        // The renderer logs out under the page's path. A user who left the tenant still may.
+                        $router->post('{tenant}/logout', LogoutController::class)->name('tenant.logout');
+                    }
                 });
                 $router->middleware(AdmitMember::class.":halogen.{$panel->id}.login")->group(function (Router $router) use ($panel): void {
-                    $router->get('/', DashboardController::class)->name('dashboard');
-                    foreach (PanelResources::build($panel, $this->container) as $class => $resource) {
-                        $this->resource($router, $class, $resource->slug());
+                    if ($panel->tenant === null) {
+                        $this->pages($router, $panel);
+
+                        return;
                     }
-                    // A page that the panel lacks is a 404 in its own shell.
-                    $router->fallback(fn () => abort(404))->name('missing');
+                    $router->get('/', HomeController::class)->name('home');
+                    $router->prefix('{tenant}')->middleware(IdentifyTenant::class)->group(fn (Router $router) => $this->pages($router, $panel));
                 });
             });
     }
 
-    /** @param class-string $class */
-    private function resource(Router $router, string $class, string $slug): void
+    private function pages(Router $router, PanelDefinition $panel): void
     {
+        $router->get('/', DashboardController::class)->name('dashboard');
+        foreach (PanelResources::build($panel, $this->container) as $class => $resource) {
+            $this->resource($router, $class, $resource);
+        }
+        // A page that the panel lacks is a 404 in its own shell.
+        $router->fallback(fn () => abort(404))->name('missing');
+    }
+
+    /**
+     * @param  class-string  $class
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    private function resource(Router $router, string $class, Resource $resource): void
+    {
+        $slug = $resource->slug();
         $routes = [
             'index' => $router->get($slug, [ResourceController::class, 'index']),
-            'create' => $router->get("{$slug}/create", [ResourceController::class, 'create']),
+            ...($resource->isSimple() ? [] : [
+                'create' => $router->get("{$slug}/create", [ResourceController::class, 'create']),
+                'show' => $router->get("{$slug}/{record}", [ResourceController::class, 'show']),
+                'edit' => $router->get("{$slug}/{record}/edit", [ResourceController::class, 'edit']),
+            ]),
             'store' => $router->post($slug, [ResourceController::class, 'store']),
-            'show' => $router->get("{$slug}/{record}", [ResourceController::class, 'show']),
-            'edit' => $router->get("{$slug}/{record}/edit", [ResourceController::class, 'edit']),
             'update' => $router->patch("{$slug}/{record}", [ResourceController::class, 'update']),
             'bulk-action' => $router->post("{$slug}/bulk-actions/{action}", BulkActionController::class),
             'field-options' => $router->get("{$slug}/fields/{field}/options", [OptionsController::class, 'field']),
