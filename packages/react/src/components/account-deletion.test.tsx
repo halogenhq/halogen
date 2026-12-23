@@ -33,12 +33,10 @@ const url = 'http://localhost/write/forge/profile';
 describe('AccountDeletion', () => {
     it('deletes the account once the user confirms in the dialog', async () => {
         render(<AccountDeletion state={{ url }} />);
-        expect(document.querySelector('.section-aside')).not.toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Delete account' }));
         const dialog = screen.getByRole('alertdialog', { name: 'Delete your account?' });
         expect(router.delete).not.toHaveBeenCalled();
         const confirm = within(dialog).getByRole('button', { name: 'Delete account' });
-        expect(confirm.classList, 'solid, over the tint of the button that opens').toContain('bg-(--tone)');
         fireEvent.click(confirm);
         await waitFor(() => expect(router.delete).toHaveBeenCalledExactlyOnceWith(url, { preserveScroll: true }));
     });

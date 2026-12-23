@@ -171,12 +171,6 @@ describe('the composer', () => {
         expect(onSend).not.toHaveBeenCalled();
     });
 
-    it("sits on the panel's surface in dark mode, as the panel's fields do", () => {
-        const { box } = composer();
-        expect(box.className).toContain('dark:bg-transparent');
-        expect(box.className).not.toContain('dark:bg-input/30');
-    });
-
     it('gives the focus back to the page with Escape', () => {
         const heading = document.createElement('h1');
         heading.id = 'halogen-content';

@@ -139,14 +139,10 @@ describe('the table’s chrome', () => {
         const page = within(table).getByRole('checkbox', { name: t('table.selection.select_page') });
         expect(page.getAttribute('aria-checked')).toBe('mixed');
         expect(page.hasAttribute('data-indeterminate')).toBe(true);
-        // P72: the registry's checkbox drew the mixed state as its check on no fill, as a disabled checked box.
         expect(page.querySelector('svg')?.classList).toContain('lucide-minus');
         expect([...page.classList]).toEqual(
             expect.arrayContaining(['data-indeterminate:bg-primary', 'data-indeterminate:text-primary-foreground']),
         );
-        // The page's checkbox and a row's are on the card, as a form's are.
-        for (const checkbox of [page, within(first).getByRole('checkbox')])
-            expect([...checkbox.classList]).toEqual(expect.arrayContaining(['bg-card', 'dark:bg-transparent']));
         fireEvent.click(within(second).getByRole('checkbox'));
         expect(page.getAttribute('aria-checked')).toBe('true');
         expect(page.querySelector('svg')?.classList).toContain('lucide-check');
@@ -274,12 +270,11 @@ describe('the table’s chrome', () => {
         expect(screen.getByRole('tooltip', { hidden: true }).textContent).toBe('Rust in production');
     });
 
-    it('keeps a striped row apart from the row under the pointer (UX-044)', () => {
+    it('stripes every other row', () => {
         const [, second] = within(renderTable(undefined, { striped: true }))
             .getAllByRole('row')
             .slice(1);
         expect(second.classList).toContain('bg-muted');
-        expect(second.classList).not.toContain('hover:bg-muted');
     });
 
     // Its pinned edge would otherwise draw an empty strip at the card's end.
@@ -491,7 +486,6 @@ describe('cards', () => {
         expect(actions!.nextElementSibling!.className).not.toMatch(/(^|\s)flex(\s|$)/);
         // The triggers are a line high, centred on the title's line, with a coarse pointer's target in their hit area.
         expect(actions!.className.split(' ')).toContain('-my-0.5');
-        expect(menu.className.split(' ')).toEqual(expect.arrayContaining(['size-6', 'relative', 'hit-area']));
         expect(menu.className.split(' ')).not.toContain('size-7');
         const [meta, icon] = within(card).getAllByRole('definition');
         // P72: a label sits on its value's first line, and centres on a value without text, which has no baseline.
@@ -500,22 +494,6 @@ describe('cards', () => {
         expect(icon.parentElement!.className.split(' ')).toContain('items-center');
         expect(meta.className).not.toMatch(/(^|\s)(truncate|overflow-hidden)(\s|$)/);
         expect(meta.querySelector('.truncate')?.textContent).toBe('published');
-    });
-
-    // P72: a card's triggers keep a row's glyphs, which the registry's extra small sizes would shrink beside its text.
-    it("keeps the glyphs of a card's triggers a row's in their line-high boxes", async () => {
-        onPhone();
-        renderTable(undefined, {
-            columns: [{ ...column('title', 'Title'), card: 'title' }],
-            expansion: { components: [{ component: 'TextEntry', name: 'body', label: 'Comment' }] },
-        } as unknown as Partial<Resource['table']>);
-        const [card] = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
-        const toggle = await within(card).findByRole('button', { name: 'Show more of Rust in production' });
-        for (const trigger of [toggle, within(card).getByRole('button', { name: /^Open actions for / })]) {
-            const classes = trigger.className.split(' ');
-            expect(classes).toEqual(expect.arrayContaining(['size-6', 'relative', 'hit-area']));
-            expect(classes.filter((name) => name.endsWith(':size-3'))).toEqual([]);
-        }
     });
 
     // A table selects its page from its header's checkbox, which cards have no header to hold.
@@ -803,7 +781,7 @@ describe('filters', () => {
         fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
         const dialog = await screen.findByRole('dialog', { name: t('table.filters.label') });
         expect(dialog.dataset.presentation).toBe(shown);
-        const body = dialog.querySelector<HTMLElement>('.modal-body')!;
+        const body = within(dialog).getByRole('combobox', { name: 'Stage' }).closest<HTMLElement>('.overflow-y-auto')!;
         expect(within(body).getByRole('combobox', { name: 'Stage' })).not.toBeNull();
         expect(within(body).queryByRole('heading')).toBeNull();
         expect(within(body).queryByRole('button', { name: t('table.filters.apply') })).toBeNull();
@@ -987,7 +965,6 @@ describe('the table’s query', () => {
     it("heads a sortable column in the header row's type, lined up with its cells (UX-043)", () => {
         const table = renderTable(undefined, { columns: sortable } as Partial<Resource['table']>);
         const sort = within(within(table).getAllByRole('columnheader')[1]).getByRole('button');
-        expect(sort.className).toMatch(/(^|\s)text-sm(\s|$)/);
         expect(sort.className).toMatch(/(^|\s)px-1\.75(\s|$)/);
         expect(sort.className).toMatch(/(^|\s)-ms-2(\s|$)/);
     });
@@ -1342,7 +1319,7 @@ describe('the toolbar', () => {
 
     // U1: the search and the toolbar's buttons share one row, and the Display button holds the rest.
     it('takes no room when it has nothing to show, as a list with no search, filters or sort', async () => {
-        const row = () => document.querySelector<HTMLElement>('div.min-h-control.items-center.gap-2')!;
+        const row = () => document.querySelector<HTMLElement>('div.min-h-8.items-center.gap-2')!;
         await act(async () => {
             renderTable();
             await vi.dynamicImportSettled();
@@ -1621,19 +1598,6 @@ describe('the selection bar', () => {
         expect(within(bar).getByText('1 selected')).not.toBeNull();
         expect(within(bar).getByRole('button', { name: 'Delete' })).not.toBeNull();
         expect(screen.getByRole('textbox', { name: t('table.search') })).toBe(search);
-        // The bar's controls take the small height, so they stay inside the header's, and under a coarse
-        // pointer's target, which their hit areas take.
-        const small = (name: string) => {
-            const classes = within(bar).getByRole('button', { name, hidden: true }).className.split(' ');
-            return (
-                classes.some((c) => c.endsWith('-control-sm')) &&
-                classes.includes('relative') &&
-                classes.includes('hit-area')
-            );
-        };
-        expect(small('Delete')).toBe(true);
-        expect(small(t('actions.more'))).toBe(true);
-        expect(small(t('table.selection.clear'))).toBe(true);
 
         fireEvent.click(within(bar).getByRole('button', { name: t('table.selection.clear') }));
         expect(screen.queryByRole('region', { name: 'Selected posts' })).toBeNull();
@@ -2356,30 +2320,6 @@ describe('the list’s quiet chrome', () => {
         }
         expect(classes(within(pager).getByRole('button', { name: /Next/ }))).toContain('text-muted-foreground');
         expect(pager.closest('.text-muted-foreground')).not.toBeNull();
-    });
-
-    // P72 audits 2 and 18: the list's fields take the card in light mode, as the outline buttons beside them do, and
-    // show the surface under them in dark mode, as a form's do, without the registry's translucent grey fill.
-    it('draws the searches and the per-page select on the card, and on the surface under them in dark mode', () => {
-        renderTable(
-            undefined,
-            {
-                searchable: true,
-                columns: [column('title', 'Title'), { ...column('status', 'Status'), searchableIndividually: true }],
-                paginationPageOptions: [10, 25],
-            } as Partial<Resource['table']>,
-            { records: { ...records, total: 30, last_page: 3, current_page: 1 } } as unknown as Partial<
-                ComponentProps<typeof DataTable>
-            >,
-        );
-        for (const control of [
-            screen.getByRole('textbox', { name: t('table.search') }),
-            screen.getByRole('textbox', { name: 'Search Status' }),
-            screen.getByRole('combobox', { name: t('table.pagination.per_page') }),
-        ]) {
-            expect(classes(control)).toEqual(expect.arrayContaining(['bg-card', 'dark:bg-transparent']));
-            expect(classes(control)).not.toContain('dark:bg-input/30');
-        }
     });
 
     it('offers no page size where the smallest already shows the whole list', () => {

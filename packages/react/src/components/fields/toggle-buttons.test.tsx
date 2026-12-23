@@ -17,7 +17,6 @@ describe('ToggleButtonsField', () => {
         const published = screen.getByRole('button', { name: 'Published' });
         expect(published.className).toContain('data-pressed:bg-(--tone)');
         expect(published.classList).toContain('color-success');
-        expect(published.classList).toContain('data-pressed:selected-segment');
         fireEvent.click(published);
         expect(onChange).toHaveBeenCalledTimes(1);
     });

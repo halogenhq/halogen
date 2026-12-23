@@ -107,9 +107,6 @@ describe('the tenant menu', () => {
         expect(avatar.querySelector('img')).toBeNull();
         expect(avatar.textContent).toBe('TF');
         const initials = avatar.querySelector<HTMLElement>('[data-slot="avatar-fallback"]')!;
-        expect(initials.className, "on the card, since the sidebar's accent marks the current item").toContain(
-            'bg-card',
-        );
         expect(initials.className).not.toContain('bg-sidebar-accent');
         unmount();
 

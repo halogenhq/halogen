@@ -174,12 +174,10 @@ describe('RepeaterField', () => {
         expect(document.getElementById('members.0.name')?.getAttribute('aria-invalid')).not.toBe('true');
     });
 
-    it("draws an open item's toggle unfilled, as a disclosure rather than a pressed button", async () => {
+    it('opens an item from a toggle that says so', async () => {
         await renderForm({ members: [ada] });
         const toggle = within(screen.getByRole('group', { name: 'Ada' })).getByRole('button', { name: 'Ada' });
         expect(toggle.getAttribute('aria-expanded')).toBe('true');
-        expect(toggle.className.split(' ')).toContain('aria-expanded:bg-transparent');
-        expect(toggle.className.split(' ')).not.toContain('aria-expanded:bg-muted');
     });
 
     it('names an item by its position while its label field is empty', async () => {

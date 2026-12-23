@@ -131,9 +131,9 @@ describe('InfolistRenderer', () => {
         };
         const record: ResourceRecord = { comments: [{ values: { body: 'First!' }, urls: {} }] };
         render(<InfolistRenderer infolist={section} record={record} entryUrls={{}} fillsPage />);
-        const card = screen.getByRole('group', { name: 'Body' }).closest('.section-card')!;
+        const card = screen.getByRole('group', { name: 'Body' }).closest('[data-halogen-card]')!;
         expect(card.querySelector('.entry-rows')).not.toBeNull();
-        expect(card.querySelector('[data-slot="section-body"] .rounded-lg.border')).toBeNull();
+        expect(card.querySelector('[data-halogen-card]')).toBeNull();
     });
 
     it('lays a section and a tab out in their own columns, and in the infolist’s without them', () => {
@@ -198,11 +198,11 @@ describe('InfolistRenderer', () => {
     it('leaves no entry loose on a page: the entries that no section holds share a card (U7)', () => {
         const record = { title: 'Hello', slug: 'hello' };
         render(<InfolistRenderer infolist={infolist} record={record} entryUrls={{}} fillsPage />);
-        const card = (name: string) => screen.getByRole('group', { name }).closest('.section-card');
+        const card = (name: string) => screen.getByRole('group', { name }).closest('[data-halogen-card]');
         expect(card('Title')).not.toBeNull();
         expect(card('Slug')).not.toBeNull();
         expect(card('Slug')).not.toBe(card('Title'));
-        expect(screen.getByRole('group', { name: 'Activity' }).closest('.section-card')).not.toBeNull();
+        expect(screen.getByRole('group', { name: 'Activity' }).querySelector('[data-halogen-card]')).not.toBeNull();
         cleanup();
 
         // In a modal, the modal is the entries' frame.

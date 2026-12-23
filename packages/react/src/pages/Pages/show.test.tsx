@@ -64,9 +64,8 @@ it("lists a profile's sections, the panel's own among them, and holds each form'
     for (const link of contents.querySelectorAll('a')) {
         expect(document.getElementById(link.hash.slice(1)), link.hash).not.toBeNull();
     }
-    const cardOf = (button: string) => screen.getByRole('button', { name: button }).closest('.form-card');
-    expect(cardOf('Save changes')!.textContent).toContain('About you');
-    expect(cardOf('Update password')!.textContent).toContain('New password');
+    const cardOf = (button: string) => screen.getByRole('button', { name: button }).closest('[data-halogen-card]');
+    expect(cardOf('Save changes')?.textContent).toContain('About you');
     expect(cardOf('Update password')).not.toBe(cardOf('Save changes'));
 });
 

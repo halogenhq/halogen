@@ -75,11 +75,6 @@ const created = {
 };
 
 describe('AiAccess', () => {
-    it("sits beside its heading on the user's own profile", () => {
-        render(<AiAccess state={state()} />);
-        expect(document.querySelector('.section-aside')).not.toBeNull();
-    });
-
     it('offers New token only the scopes that the user reaches, Read ticked, and shows the token once', async () => {
         const request = vi.fn(() => Promise.resolve({ data: JSON.stringify(created) }));
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);

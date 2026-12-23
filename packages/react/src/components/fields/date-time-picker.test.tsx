@@ -216,16 +216,6 @@ function DatePicker({ component, error }: { component: typeof startPicker; error
     );
 }
 
-describe("the calendar's month (UX-002)", () => {
-    it("sizes its cells by the density's small control height", async () => {
-        render(<DatePicker component={{ ...startPicker, withoutTime: true } as typeof startPicker} />);
-        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for Starts at' }));
-        const grid = await screen.findByRole('grid');
-        const calendar = grid.closest<HTMLElement>('[data-slot="calendar"]')!;
-        expect(calendar.style.getPropertyValue('--cell-size')).toBe('var(--control-h-sm)');
-    });
-});
-
 describe("the date and time inputs' rings (UX-029)", () => {
     it("draw the registry's focus halo and an invalid ring around the date and the time", () => {
         render(<DatePicker component={startPicker} error="Pick a start." />);

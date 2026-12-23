@@ -103,7 +103,7 @@ describe('ImportDialog', () => {
         );
     });
 
-    it('scrolls its body between the heading and the buttons', () => {
+    it("keeps its buttons in the dialog's footer", () => {
         render(
             <ImportDialog
                 action={{ name: 'import', label: 'Import', requiresConfirmation: false }}
@@ -116,9 +116,8 @@ describe('ImportDialog', () => {
                 onOpenChange={() => {}}
             />,
         );
-        const body = document.querySelector('.modal-body')!;
-        expect(body.contains(screen.getByRole('button', { name: 'File' }))).toBe(true);
-        expect(body.contains(screen.getByRole('heading'))).toBe(false);
-        expect(body.contains(screen.getByRole('button', { name: 'Cancel' }))).toBe(false);
+        const footer = document.querySelector('[data-slot="dialog-footer"]')!;
+        expect(footer.contains(screen.getByRole('button', { name: 'Cancel' }))).toBe(true);
+        expect(footer.contains(screen.getByRole('button', { name: 'File' }))).toBe(false);
     });
 });

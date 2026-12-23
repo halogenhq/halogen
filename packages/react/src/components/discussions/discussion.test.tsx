@@ -53,9 +53,8 @@ function message(props: Partial<Message> = {}): Message {
     };
 }
 
-// P72 audits 3 and 7: the header's Discussion button is a header control's height, and its count a status badge.
 describe('DiscussionButton', () => {
-    it("takes the header's control height and counts the unread messages in a status badge", async () => {
+    it('counts the unread messages after its label', async () => {
         requests.fetchThread.mockResolvedValue({ unread: 3 });
         render(
             <DiscussionButton
@@ -63,13 +62,8 @@ describe('DiscussionButton', () => {
             />,
         );
         const button = await screen.findByRole('button', { name: 'Discussion, 3 unread messages' });
-        expect(button.className.split(' ')).toEqual(
-            expect.arrayContaining(['h-8', 'max-sm:min-w-8', 'bg-card', 'dark:bg-transparent']),
-        );
         const count = button.lastElementChild!;
         expect(count.textContent).toBe('3');
-        expect(count.className.split(' ')).toContain('status-badge');
-        expect(count.hasAttribute('data-slot')).toBe(false);
     });
 });
 

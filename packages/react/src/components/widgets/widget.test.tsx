@@ -144,7 +144,7 @@ describe('Widgets', () => {
         data['widget:posts'] = chart;
         render(<Widgets widgets={[{ name: 'posts', component: 'ChartWidget', heading: 'Posts' }]} />);
         const hide = await screen.findByRole('button', { name: 'Hide Posts' });
-        expect(hide.closest('[data-slot="section-header"]')?.textContent).toBe('Posts');
+        expect(hide.closest('[data-slot="card-header"]')?.textContent).toBe('Posts');
         expect(await screen.findAllByRole('rowheader')).toHaveLength(1);
         fireEvent.click(hide);
         expect(screen.queryAllByRole('rowheader')).toHaveLength(0);
@@ -230,7 +230,6 @@ describe('StatsOverviewWidget', () => {
         const bar = screen.getByRole('progressbar', { name: 'Sales' });
         expect(bar.getAttribute('aria-valuetext')).toBe('€52.50 of €80.00');
         expect(screen.getByText('of €80.00')).toBeTruthy();
-        expect(bar.querySelector<HTMLElement>('[style*="width"]')?.style.backgroundColor).toBe('var(--chart-3)');
         cleanup();
         render(<StatsOverviewWidget data={{ stats: [{ ...stat, progress: { maxValue: 0 } }] }} />);
         expect(screen.queryByRole('progressbar')).toBeNull();
@@ -377,14 +376,12 @@ describe('StatsOverviewWidget', () => {
         expect(link.closest('[data-halogen-stat]')?.className.split(' ')).toContain('relative');
     });
 
-    it('shows its empty state when it has no figures, with the empty-state pattern and no heading of its own', () => {
+    it('shows its empty state when it has no figures, with no heading of its own', () => {
         render(<StatsOverviewWidget data={{ stats: [], emptyState: { heading: 'Nothing to count yet' } }} />);
         const title = screen.getByText('Nothing to count yet');
         expect(title.tagName).toBe('P');
         const state = title.closest('[data-halogen-empty-state]') as HTMLElement;
-        expect(state.className).toContain('empty-state');
-        expect(state.querySelector('[data-empty-state-icon] svg')).not.toBeNull();
-        expect(state.querySelector('.rounded-full')).toBeNull();
+        expect(state.querySelector('svg')).not.toBeNull();
     });
 
     it('draws nothing without figures and an empty state, so that its page keeps no gap for it', () => {

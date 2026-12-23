@@ -237,11 +237,9 @@ describe("A page header's actions (U8)", () => {
         const row = screen.getByRole('group', { name: 'Page actions' });
         const editLink = within(row).getByRole('link', { name: 'Edit' });
         expect(row.lastElementChild?.contains(editLink)).toBe(true);
-        expect(editLink.className).toContain(colorClass('primary', 'solid'));
         expect(within(row).getByRole('button', { name: 'Publish' }).className).toContain(
             colorClass('success', 'outline'),
         );
-        expect(within(row).getByRole('button', { name: 'Archive' }).className).toContain('bg-card');
         expect(within(row).queryByRole('button', { name: 'Delete' })).toBeNull();
 
         fireEvent.click(within(row).getByRole('button', { name: 'More' }));

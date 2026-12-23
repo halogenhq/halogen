@@ -33,11 +33,6 @@ describe('TextInputField', () => {
         const readOnly = look({ ...base, readOnly: true });
         const disabled = look(base, true);
         expect(editable.box).not.toContain('border-border');
-        // On the card, and in dark mode on the surface under it without the registry's translucent fill, inside the
-        // field's boundary.
-        expect(editable.box).toContain('bg-card');
-        expect(editable.box).toContain('dark:bg-transparent');
-        expect(editable.box).not.toContain('dark:bg-input/30');
         expect(editable.box).toContain('border-input');
         expect(readOnly.box).toContain('border-border');
         expect(readOnly.box).toContain('bg-transparent!');

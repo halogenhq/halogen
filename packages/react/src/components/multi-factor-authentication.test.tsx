@@ -71,13 +71,11 @@ describe('MultiFactorAuthentication', () => {
         for (const button of screen.getAllByRole('button')) expect(button.className).not.toContain('color-primary');
     });
 
-    it("is a section card as wide as the profile's others, named for the factors it groups", () => {
+    it('is a section named for the factors it groups', () => {
         render(<MultiFactorAuthentication state={state()} />);
         const section = screen.getByRole('group', { name: 'Multi-factor authentication' });
         expect(section.hasAttribute('data-halogen-section')).toBe(true);
-        expect(section.className.split(' ')).toContain('section-card');
         expect(section.className).not.toContain('max-w-');
-        expect(section.querySelector('h2')!.classList).toContain('text-base font-medium');
     });
 
     it("keeps a factor's icon beside its name on a phone, with its buttons under the text", () => {

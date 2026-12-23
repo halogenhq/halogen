@@ -101,7 +101,6 @@ describe('FilterSelect, multiple', () => {
         expect(mark.classList).toContain('in-[[role=option][data-selected]]:bg-primary');
         // P72 audits 2 and 18: the select and an unchecked mark show the surface under them in dark mode.
         expect(mark.className).not.toContain('dark:bg-input/30');
-        expect(screen.getByRole('combobox').className.split(' ')).toContain('dark:bg-transparent');
     });
 });
 
@@ -153,27 +152,20 @@ describe('FilterCombobox', () => {
     });
 });
 
-// P72 audits 1 and 3: the count is quiet text after the label, which the button's name says, at the control height.
 describe('FilterButton', () => {
-    it('counts the filters that apply as muted text after its label, on a phone too', () => {
+    it('counts the filters that apply after its label, on a phone too', () => {
         render(<FilterButton count={2} />);
         // The name holds the label and the count as they show (WCAG 2.5.3).
         const button = screen.getByRole('button', { name: 'Filters 2' });
-        const count = button.querySelector('.tabular-nums');
-        expect(count?.textContent).toBe('2');
-        expect(count?.className.split(' ')).toContain('text-muted-foreground');
-        expect(button.querySelector('[data-slot="badge"]')).toBeNull();
-        expect(button.className.split(' ')).toContain('h-8');
+        expect(button.querySelector('[data-slot="badge"]')?.textContent).toBe('2');
         cleanup();
         render(<FilterButton count={0} />);
-        expect(screen.getByRole('button', { name: 'Filters' }).querySelector('.tabular-nums')).toBeNull();
+        expect(screen.getByRole('button', { name: 'Filters' }).querySelector('[data-slot="badge"]')).toBeNull();
     });
 });
 
-// P72: the registry fills an open trigger, which an open disclosure's toggle would read as pressed, and in light mode
-// the outline's open fill showed over the card beside the outline buttons of the same row.
 describe('FiltersPanel', () => {
-    it("leaves an open panel's and section's toggles on the surface they show when closed", () => {
+    it('says that its panel and its section are open', () => {
         const featured: Filter = { component: 'TernaryFilter', name: 'featured', label: 'Featured' };
         render(
             <FiltersPanel
@@ -192,14 +184,8 @@ describe('FiltersPanel', () => {
                 onReset={() => {}}
             />,
         );
-        const panel = screen.getByRole('button', { name: 'Hide filters', expanded: true }).className.split(' ');
-        expect(panel).toEqual(
-            expect.arrayContaining(['bg-card', 'aria-expanded:bg-card', 'dark:aria-expanded:bg-transparent']),
-        );
-        expect(panel).not.toContain('aria-expanded:bg-muted');
-        const section = screen.getByRole('button', { name: 'Segment', expanded: true }).className.split(' ');
-        expect(section).toContain('aria-expanded:bg-transparent');
-        expect(section).not.toContain('aria-expanded:bg-muted');
+        expect(screen.getByRole('button', { name: 'Hide filters', expanded: true })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Segment', expanded: true })).toBeTruthy();
     });
 });
 

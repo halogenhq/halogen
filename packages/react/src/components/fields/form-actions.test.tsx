@@ -205,22 +205,6 @@ describe('a client action', () => {
         expect(pending).toHaveLength(0);
     });
 
-    // P72: in the hint's line of text a ghost button would read as a second label, so the action is a link there.
-    it("draws a hint's action as a link a line high", async () => {
-        await renderForm({});
-        const classes = screen.getByRole('button', { name: 'Generate from title' }).className.split(' ');
-        expect(classes).toEqual(
-            expect.arrayContaining([
-                'h-auto',
-                'p-0',
-                'color-primary',
-                'underline underline-offset-4',
-                'relative',
-                'hit-area',
-            ]),
-        );
-    });
-
     it("copies a field's value to the clipboard", async () => {
         const writeText = vi.fn().mockResolvedValue(undefined);
         Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });

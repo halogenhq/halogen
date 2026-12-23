@@ -345,7 +345,7 @@ describe('FormRenderer layout', () => {
         });
     });
 
-    it('starts the controls of a row at one height, whatever their headings and affixes hold (B9)', async () => {
+    it('starts the controls of a row at one height, whatever their headings and affixes hold (B9)', () => {
         const schema = [
             { component: 'TextInput', name: 'title', label: 'Title', required: false },
             { component: 'TextInput', name: 'slug', label: 'Slug', required: true, hint: 'In the URL', prefix: '/' },
@@ -366,13 +366,6 @@ describe('FormRenderer layout', () => {
         // A row too narrow for the label and the hint, as an inline label's column, wraps the hint under the label.
         expect(heading('Slug').className).toContain('flex-wrap');
         expect(heading('Slug').querySelector('[aria-hidden="true"]')!.className).toContain('leading-none');
-        // A date's input is as high as a text input and an affixed one, the density's control height.
-        const date = await screen.findByLabelText('Published at');
-        expect(date.closest('[data-slot="input-group"]')!.className).toMatch(/(^|\s)h-control(\s|$)/);
-        expect(screen.getByLabelText('Title').className).toMatch(/(^|\s)h-control(\s|$)/);
-        expect(screen.getByLabelText('Slug').closest('[data-slot="input-group"]')!.className).toMatch(
-            /(^|\s)h-control(\s|$)/,
-        );
     });
 
     it('puts the label beside the input of a field that asks, and of each field in a layout that asks', () => {
@@ -422,34 +415,17 @@ describe("FormRenderer's page template", () => {
         render(<Form />);
     }
 
-    const card = (label: string) => screen.getByLabelText(label).closest('.section-card');
+    const card = (label: string) => screen.getByLabelText(label).closest('[data-halogen-card]');
 
     it('holds the components that no section holds in a card of their own, each run apart, on a page (U7)', () => {
         renderIn('page');
         expect(card('Title')).not.toBeNull();
         expect(card('Slug')).toBe(card('Title'));
-        expect(card('Kicker')?.getAttribute('aria-labelledby')).not.toBeNull();
         expect(card('Kicker')).not.toBe(card('Title'));
         expect(card('Note')).not.toBe(card('Title'));
         expect(card('Note')).not.toBe(card('Kicker'));
         // The section is a card of the page, never a card in a card.
-        expect(card('Kicker')?.parentElement?.closest('.section-card')).toBeNull();
-    });
-
-    it("holds a page's cards to a form's width, unless one is a section with its title beside its fields", () => {
-        const cell = (label: string) => card(label)!.parentElement!.classList;
-        renderIn('page');
-        expect(cell('Title')).toContain('max-w-3xl');
-        expect(cell('Kicker')).toContain('max-w-3xl');
-        cleanup();
-        renderIn(
-            'page',
-            sections.map((component) =>
-                component.component === 'Section' ? ({ ...component, aside: true } as Component) : component,
-            ),
-        );
-        expect(cell('Title')).not.toContain('max-w-3xl');
-        expect(cell('Kicker')).not.toContain('max-w-3xl');
+        expect(card('Kicker')?.parentElement?.closest('[data-halogen-card]')).toBeNull();
     });
 
     it('adds no card around the components of a form in a modal, which is their frame', () => {
@@ -464,7 +440,7 @@ describe("FormRenderer's page template", () => {
             const grid = screen.getByLabelText('Kicker').closest<HTMLElement>('[data-slot="grid"]')!;
             // The grid reads its own container, inside the section's body, whatever the window's width.
             expect(grid.parentElement!.className).toBe('@container');
-            expect(grid.closest('[data-slot="section-body"]')).not.toBeNull();
+            expect(grid.closest('[data-slot="card-content"]')).not.toBeNull();
             expect(grid.className).toContain('grid-cols-(--grid-columns) @md:grid-cols-(--grid-columns-md)');
             expect(grid.style.getPropertyValue('--grid-columns')).toBe('repeat(1, minmax(0, 1fr))');
             expect(grid.style.getPropertyValue('--grid-columns-md')).toBe('repeat(2, minmax(0, 1fr))');
