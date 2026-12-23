@@ -212,7 +212,7 @@ final class Assistant
         return $this;
     }
 
-    /** How many messages and answers to proposals a user sends in a minute. */
+    /** How many messages a user sends in a minute. */
     public function rateLimit(int $perMinute): self
     {
         $this->rateLimit = $perMinute > 0 ? $perMinute : throw new InvalidArgumentException('A limit of messages a minute is at least 1.');
