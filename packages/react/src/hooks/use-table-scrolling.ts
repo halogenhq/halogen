@@ -58,36 +58,47 @@ export function usePinnedOffsets(table: TableRef, key: string) {
 // The table that didn't fit its box: the width it needs with its rows' actions in words, and the columns it showed.
 type Fold = { key: string; width: number; columns: number };
 
-// Whether the rows' actions fold because the table would scroll with their words. It compares the width that the table
-// needs with them rather than its width as it is, which folding them shrinks. `key` names what the width comes from,
-// whose change measures it anew.
-export function useFoldedActions(table: TableRef, key: string) {
+// Makes a table that would scroll fit its box where it can: the gaps between its columns narrow first, by its
+// `data-tight`, and then its rows' actions fold, which this returns. It compares the width that the table needs with the
+// words rather than its width as it is, which folding them shrinks. `key` names what the width comes from, whose change
+// measures it anew, as the first action to show (`hasActions`) does. That is before the paint. Later only a box of another
+// width changes either: a cell whose control or value comes late makes the table scroll, since a word on the screen may be
+// under the pointer.
+export function useTableFit(table: TableRef, key: string, hasActions: boolean) {
     const [fold, setFold] = useState<Fold | null>(null);
     const folded = fold?.key === key;
     useLayoutEffect(() => {
+        const element = table.current;
         const box = boxOf(table);
-        if (!box) return;
+        if (!element || !box) return;
+        const overflows = () => box.scrollWidth > box.clientWidth;
         // A container query shows some columns by the box's width.
         const columns = () =>
             [...box.querySelectorAll<HTMLElement>('thead th')].filter((head) => head.offsetWidth > 0).length;
-        const measure = () => {
-            if (!folded) {
-                if (box.scrollWidth > box.clientWidth) setFold({ key, width: box.scrollWidth, columns: columns() });
-            } else if (box.clientWidth >= fold.width || columns() !== fold.columns) setFold(null);
+        const fit = () => {
+            if (folded && (box.clientWidth >= fold.width || columns() !== fold.columns)) return setFold(null);
+            element.removeAttribute('data-tight');
+            if (!overflows()) return;
+            element.setAttribute('data-tight', '');
+            if (!folded && overflows()) setFold({ key, width: box.scrollWidth, columns: columns() });
         };
-        const observer = new ResizeObserver(measure);
+        let width = box.clientWidth;
+        const observer = new ResizeObserver(() => {
+            if (box.clientWidth === width) return;
+            width = box.clientWidth;
+            fit();
+        });
         observer.observe(box);
-        if (table.current) observer.observe(table.current);
-        measure();
+        fit();
         return () => observer.disconnect();
-    }, [table, key, folded, fold]);
+    }, [table, key, hasActions, folded, fold]);
     return folded;
 }
 
 // A sticky header sticks within its nearest scrolling box, which the box is, so the header moves down by as much as the
 // table's top has gone under the page's top bar, and no further than the table's last row: its cells read the offset from
-// `--table-head-offset`. The selection's bar, which `cover` holds, lies over the header from the end of its checkbox's
-// cell, and reads the header's height too.
+// `--table-head-offset`. The selection's bar, which `cover` holds, lies over the header's last row, the columns' names,
+// from the end of its checkbox's cell.
 export function useStickyHeader(
     table: TableRef,
     head: RefObject<HTMLTableSectionElement | null>,
@@ -105,13 +116,15 @@ export function useStickyHeader(
             const bounds = box.getBoundingClientRect();
             const height = header.offsetHeight;
             const offset = Math.max(0, Math.min(top - bounds.top, bounds.height - height));
+            const names = header.rows[header.rows.length - 1]?.offsetHeight ?? height;
             const checkbox = header.querySelector('[data-select-head]')?.getBoundingClientRect();
             const isRtl = getComputedStyle(box).direction === 'rtl';
             const start = !checkbox ? 0 : isRtl ? bounds.right - checkbox.left : checkbox.right - bounds.left;
             header.style.setProperty('--table-head-offset', `${offset}px`);
             if (!cover.current) return;
             cover.current.style.setProperty('--table-head-offset', `${offset}px`);
-            cover.current.style.setProperty('--table-head-height', `${height}px`);
+            cover.current.style.setProperty('--table-head-top', `${height - names}px`);
+            cover.current.style.setProperty('--table-head-height', `${names}px`);
             cover.current.style.setProperty('--table-head-start', `${start}px`);
         };
         const schedule = () => {

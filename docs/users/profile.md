@@ -55,7 +55,7 @@ Pass it to the panel's :rust[`profile`]:go[`Profile`]:php[`profile`] method:
 
 The page becomes the first link of the user menu, and stays out of the sidebar.
 
-Your form is one card, with its button at the foot. Below it, Halogen adds the sections that you don't have to write. Every profile has one to change the password. :rust[[Second factors](multi-factor-authentication.md) and [account deletion](#delete-the-account) add theirs when you turn them on.]:go[[Second factors](multi-factor-authentication.md) and [account deletion](#delete-the-account) add theirs when you turn them on.]:php[[Account deletion](#delete-the-account) adds its own when you turn it on.] Links at the top of the page lead to each section, yours included.
+Your form is one card, with its button at the foot. Below it, Halogen adds the sections that you don't have to write. Every profile has one to change the password. :rust[[Second factors](multi-factor-authentication.md) and [account deletion](#delete-the-account) add theirs when you turn them on.]:go[[Second factors](multi-factor-authentication.md) and [account deletion](#delete-the-account) add theirs when you turn them on.]:php[[Second factors](multi-factor-authentication.md) and [account deletion](#delete-the-account) add theirs when you turn them on.] Links at the top of the page lead to each section, yours included.
 
 :::rust
 If your users connect scripts or AI clients, you may also add `AiAccess` to the form. It lists their [access tokens](../ai-and-api/access-tokens.md).
@@ -86,8 +86,6 @@ Some fields of your form may deserve the same care, such as the email address. A
 An empty field isn't checked. The sample asks for the password :rust[itself]:go[itself]:php[with `requiredWhen`] when the address changes, so a user who only edits their name can leave it empty. These checks share the five tries a minute with the password section.
 
 :::php
-The sample saves the address at once and empties `email_verified_at`, because nobody has checked it yet. If the panel uses [email verification](registration.md#email-verification), the user gets a link right away and has to open it before they go on.
-
 To check a password in code of your own, use Laravel's `current_password` validation rule.
 :::
 
@@ -99,26 +97,34 @@ To check a password in code of your own, call `check_current_password`. A wrong 
 
 ## Email changes [#email-change]
 
-The sample above doesn't save the address at once. It calls :rust[`request_email_change`]:go[`accounts.RequestEmailChange`], and the user keeps their old address until they prove that the other one is theirs. Turn this on using :rust[`email_change_verification`]:go[`EmailChangeVerification`]:
+The sample above doesn't save the address at once. It calls :rust[`request_email_change`]:go[`accounts.RequestEmailChange`]:php[`EmailChange::request`], and the user keeps their old address until they prove that the other one is theirs. Turn this on using :rust[`email_change_verification`]:go[`EmailChangeVerification`]:php[`emailChangeVerification`]:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/3]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/profile/email-change/admin/panel.go#users-and-access/profile/3]{meta='title="admin/panel.go"'}
+
+::include[../../php/examples/shop/docs/app/Users/Snippets.php#users-and-access/profile/3]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
 Halogen sends two emails from the queue, so [run a worker](../production/queues-and-files.md):
 
 - The new address gets a link that confirms the change. It works for one hour, and only for the user who asked.
 - The old address gets a link that cancels the change, or undoes it. It works for 24 hours, without logging in. If someone else took over the account, its owner can still stop them.
 
-A user may ask for two changes a minute. The links together may be opened six times a minute for one user, and six times from one network. Check that nobody else has the address before you ask, as the sample does, and keep a unique index on the column.
+A user may ask for two changes a minute. The links together may be opened six times a minute for one user, and six times from one network. :rust[Check that nobody else has the address before you ask, as the sample does, and keep a unique index on the column.]:go[Check that nobody else has the address before you ask, as the sample does, and keep a unique index on the column.]:php[Keep a unique index on the column. If a colleague already has the address, the request gets the same answer and the link then says that it has expired, so nobody learns who has an account.]
 
-Your user model saves the address. :rust[Implement `HasEmailChangeVerification`. Halogen calls `change_email` when either link changes the address. It calls `find_for_email_change` for the link to the old address, which works without a login:]:go[Implement `accounts.HasEmailChangeVerification` with a `ChangeEmail` method, which Halogen calls when either link changes the address:]
+:::php
+`EmailChange::request` checks that the user has just typed their password in the form, as in the sample. If they haven't, it asks for a [recent confirmation](#password-confirmation). It writes nothing itself. Halogen saves the address together with the time it was verified once the link is opened, so your user model needs no method for it.
+
+The mails are the `EmailChangeLink` and `EmailChangeNotice` notifications in `Halogen\Accounts`. To write your own, pass a closure to their `toMailUsing` method.
+:::
+
+:rust[Your user model saves the address. ]:go[Your user model saves the address. ]:rust[Implement `HasEmailChangeVerification`. Halogen calls `change_email` when either link changes the address. It calls `find_for_email_change` for the link to the old address, which works without a login:]:go[Implement `accounts.HasEmailChangeVerification` with a `ChangeEmail` method, which Halogen calls when either link changes the address:]
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/email-change-2]{meta='title="src/models/user.rs"'}
 
 ::include[../../go/examples/shop/models/accounts.go#users-and-access/profile/email-change-2]{meta='title="models/accounts.go"'}
 
-The model must also [say who is verified](registration.md#preparing-the-user) and have a [mail address](password-reset.md#telling-halogen-where-to-send-the-link).
+The model must :rust[also ]:go[also ][say who is verified](registration.md#preparing-the-user):rust[ and have a [mail address](password-reset.md#telling-halogen-where-to-send-the-link)]:go[ and have a [mail address](password-reset.md#telling-halogen-where-to-send-the-link)].
 
 :::warning
 Save the verification time together with the address. If you ever change an address without this flow, empty `email_verified_at` in the same write. Otherwise the user counts as verified for an address that nobody checked.
@@ -134,7 +140,9 @@ Your test may open both links. This one checks that the address changes only aft
 
 ::include[../../go/examples/shop/docs/users-and-access/profile/email-change/admin/profile_test.go#users-and-access/profile/email-change-4]{meta='title="admin/profile_test.go"'}
 
-Halogen dispatches `EmailChangeRequested`, `EmailChanged` and `EmailChangeReverted`. They are in :rust[`halogen::events`]:go[the `accounts` package].
+::include[../../php/examples/shop/tests/Samples/ConfirmedAddressTest.php#users-and-access/profile/email-change-4]{meta='title="tests/Feature/ConfirmedAddressTest.php"'}
+
+Halogen dispatches `EmailChangeRequested`, `EmailChanged` and `EmailChangeReverted`. They are in :rust[`halogen::events`]:go[the `accounts` package]:php[`Halogen\Events`].
 
 ## Asking for the password before an action [#password-confirmation]
 
@@ -179,7 +187,13 @@ Halogen asks each user for the strongest proof they have:
 :::
 
 :::php
-Halogen asks for the user's password. A user without one, such as one who logs in through Laravel Socialite, needs a recent login. "Remember me" doesn't count as a login here.
+Halogen asks each user for the strongest proof they have:
+
+- A user with a [second factor](multi-factor-authentication.md) uses it.
+- A user without one enters their password.
+- A user with neither, such as one who came through [social login](social-login.md), needs a recent login.
+
+"Remember me" doesn't count as a login here. Neither does [impersonating](impersonation.md) the user.
 :::
 
 A user may try five times a minute from one network, and 20 times in ten minutes from all networks together. A right answer clears both counts. Wrong answers also count for the network as a whole. This count is separate from its [failed logins](login.md#limit-failed-logins), but has the same limit.
@@ -240,7 +254,7 @@ Use :rust[`account_deletion_for`]:go[`AccountDeletionFor`]:php[`accountDeletionF
 
 ::include[../../php/examples/shop/docs/app/Users/Profile/UserPolicy.php#users-and-access/profile/delete-account-panel]{meta='title="app/Policies/UserPolicy.php"'}
 
-A user who may not delete their account sees your reason in place of the button. If they send the request anyway, they get a `403`.:rust[ So does anyone who is impersonating another user.]:go[ So does anyone who is impersonating another user.]
+A user who may not delete their account sees your reason in place of the button. If they send the request anyway, they get a `403`.:rust[ So does anyone who is impersonating another user.]:go[ So does anyone who is impersonating another user.]:php[ So does anyone who is impersonating another user.]
 
 ### Cleaning up first
 
@@ -263,7 +277,7 @@ These are the methods of the panel:
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Profile page | `profile` | `Profile` | `profile` | Choose the page where users edit their account. |
-| Email change | `email_change_verification` | `EmailChangeVerification` | | Keep the old address until the other one is confirmed. |
+| Email change | `email_change_verification` | `EmailChangeVerification` | `emailChangeVerification` | Keep the old address until the other one is confirmed. |
 | Confirmation time | `password_confirmation` | `PasswordConfirmation` | `passwordConfirmation` | Set how long a confirmation lasts. |
 | Account deletion | `account_deletion`, `account_deletion_for` | `AccountDeletion`, `AccountDeletionFor` | `accountDeletion`, `accountDeletionFor` | Let users delete their account, or let a policy decide. |
 | Cleanup | `HasAccountDeletion::delete_account` | `OnAccountDeletion` | `onAccountDeletion` | Run your code before the user is deleted. |
@@ -274,7 +288,7 @@ You use these on the form, on an action, on your user model or in your own code:
 |---|---|---|---|---|
 | Password field | `current_password` | `CurrentPassword` | `currentPassword` | Compare a field with the user's password. |
 | Password check | `halogen::accounts::check_current_password` | None | | Check a password in your own code. |
-| Address request | `halogen::accounts::request_email_change` | `accounts.RequestEmailChange` | | Send the two links. |
+| Address request | `halogen::accounts::request_email_change` | `accounts.RequestEmailChange` | `EmailChange::request` | Send the two links. |
 | Address change | `change_email`, `find_for_email_change` | `ChangeEmail` | | Save the confirmed address. |
 | Action | `requires_password_confirmation` | `RequiresPasswordConfirmation` | `requiresPasswordConfirmation` | Ask for the password before an action. |
 | Own code | None | `accounts.RequirePasswordConfirmation` | | Ask for the password in a page or a handler. |

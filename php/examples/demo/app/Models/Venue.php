@@ -10,7 +10,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 
-/** @property Collection<int, Amenity> $amenities */
+/**
+ * @property Collection<int, Amenity> $amenities
+ * @property array{lat: float, lng: float}|null $location
+ */
 final class Venue extends Model
 {
     /** @return HasMany<Meetup, $this> */

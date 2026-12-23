@@ -3,6 +3,7 @@ use std::future::Future;
 use std::sync::Arc;
 
 use laravel::auth::Access;
+use laravel::http::Request;
 use laravel::inertia::Props;
 use laravel::routing::Router;
 
@@ -138,7 +139,7 @@ pub trait Dashboard: PanelPage {
 pub(crate) trait AnyDashboard<U>: Send + Sync + 'static {
     fn authorize<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Access>;
 
-    fn props<'a>(&'a self, panel: &'a Arc<AnyPanel<U>>, user: &'a U, query_string: &'a str) -> BoxFuture<'a, Props>;
+    fn props<'a>(&'a self, panel: &'a Arc<AnyPanel<U>>, user: &'a U, request: &'a Request) -> BoxFuture<'a, Props>;
 
     fn panel_widget_problems(&self, widgets: &[WidgetConfiguration<U>]) -> Vec<String>;
 
@@ -276,10 +277,11 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
         &'a self,
         panel: &'a Arc<AnyPanel<D::User>>,
         user: &'a D::User,
-        query_string: &'a str,
+        request: &'a Request,
     ) -> BoxFuture<'a, Props> {
         Box::pin(async move {
             let related = related_resources(panel, &self.filters);
+            let query_string = request.uri().query().unwrap_or_default();
             let filters = filters::validate(&self.filters, user, &related, query_string).await?;
             let (mut widgets, mut props) = props(
                 panel,
@@ -287,7 +289,7 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
                 &self.widgets,
                 Arc::new(filters.filters),
                 (Location::Dashboard, None),
-                query_string,
+                request,
             )
             .await?;
             if Self::is_home() {
@@ -297,15 +299,9 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
                     .filter(|widget| self.shows_panel_widget(widget))
                     .cloned()
                     .collect();
-                let (schemas, data) = crate::widgets::props(
-                    panel,
-                    user,
-                    &added,
-                    Arc::new(()),
-                    (Location::Dashboard, None),
-                    query_string,
-                )
-                .await?;
+                let (schemas, data) =
+                    crate::widgets::props(panel, user, &added, Arc::new(()), (Location::Dashboard, None), request)
+                        .await?;
                 widgets.extend(schemas);
                 props = props.into_iter().chain(data).collect();
             }

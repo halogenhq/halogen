@@ -17,6 +17,7 @@ use Halogen\Http\RecordWriter;
 use Halogen\Http\RelatedRecords;
 use Halogen\Http\ResourceAccess;
 use Halogen\PanelDefinition;
+use Halogen\Support\Dispatch;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -123,7 +124,7 @@ final readonly class RelationLinks
     private function tell(ManagedResource $resource, BoundAction $action, ?Model $before, Model $record, ?string $batch = null): void
     {
         $this->log->write($resource, $action->name, $before, $record, $batch);
-        event(new ActionRan($this->panel->id, $resource->related::class, $record, $action->name, Auth::id(), RecordWriter::told($record, $record->getChanges())));
+        Dispatch::event(new ActionRan($this->panel->id, $resource->related::class, $record, $action->name, Auth::id(), RecordWriter::told($record, $record->getChanges())));
     }
 
     private static function invalid(): ValidationException

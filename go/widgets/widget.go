@@ -286,9 +286,9 @@ func (i *Item) Eager() *Item {
 	return i
 }
 
-// Cache keeps the widget's data for each user, filters, page and tenant:
-// fresh for fresh, then until stale still served while it is computed
-// again in the background.
+// Cache keeps the widget's data for each user, filters, page, tenant,
+// locale and time zone: fresh for fresh, then until stale still served
+// while it is computed again in the background.
 func (i *Item) Cache(fresh, stale time.Duration) *Item {
 	i.bound.Fresh, i.bound.Stale = fresh, stale
 

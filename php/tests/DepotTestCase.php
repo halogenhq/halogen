@@ -19,13 +19,13 @@ abstract class DepotTestCase extends PanelTestCase
     {
         parent::setUp();
         Storage::fake('local');
-        [OrderResource::$maxRows, OrderResource::$maxBytes, OrderResource::$fails] = [50_000, 1_000_000, null];
+        [OrderResource::$maxRows, OrderResource::$maxBytes, OrderResource::$fails, OrderResource::$table] = [50_000, 1_000_000, null, null];
     }
 
     protected function defineEnvironment($app): void
     {
         parent::defineEnvironment($app);
-        config(['auth.providers.users.model' => Editor::class, 'inertia.testing.ensure_pages_exist' => false, 'queue.batching.database' => 'testing', 'queue.connections.database.connection' => 'testing']);
+        config(['auth.providers.users.model' => Editor::class, 'inertia.testing.ensure_pages_exist' => false, 'queue.batching.database' => config('database.default'), 'queue.connections.database.connection' => config('database.default')]);
     }
 
     protected function getPackageProviders($app): array

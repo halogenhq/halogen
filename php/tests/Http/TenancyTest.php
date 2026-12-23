@@ -30,7 +30,6 @@ use Halogen\Tests\Fixtures\Newsroom\VenueResource;
 use Halogen\Tests\NewsroomTestCase;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\ValidationException;
 
@@ -400,7 +399,7 @@ it("asks another model's records of the tenant alone", function () {
             }
         };
         try {
-            app(RecordForm::class)->validate(Request::create('/', 'POST', ['name' => $value]), $tags, null);
+            app(RecordForm::class)->validate(['name' => $value], $tags, null);
         } catch (ValidationException) {
             return true;
         }

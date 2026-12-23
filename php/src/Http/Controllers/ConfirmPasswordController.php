@@ -14,6 +14,7 @@ use Halogen\Events\PasswordConfirmed;
 use Halogen\Http\Catalog;
 use Halogen\PanelDefinition;
 use Halogen\Schema\PageComponent;
+use Halogen\Support\Dispatch;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Hashing\Hasher;
@@ -64,7 +65,7 @@ final readonly class ConfirmPasswordController
         ];
         AccountThrottle::refuse($field, max($waits));
         if ($answer === null ? ! self::isPassword($request->input('password'), $user, $hasher) : ! $this->factors->verify($request, $user, $answer)) {
-            event(new PasswordConfirmationFailed($this->panel->id, $id, $request->ip()));
+            Dispatch::event(new PasswordConfirmationFailed($this->panel->id, $id, $request->ip()));
             throw ValidationException::withMessages([$field => Catalog::current()->message($answer?->message() ?? 'auth.password_confirmation.invalid')]);
         }
         $throttle->clear('confirm-password', $own);
@@ -72,7 +73,7 @@ final readonly class ConfirmPasswordController
         $throttle->forgive('confirm-password-network', $network);
         $this->confirmation->confirm($request);
         $this->session->forget($request);
-        event(new PasswordConfirmed($this->panel->id, $id, $request->ip()));
+        Dispatch::event(new PasswordConfirmed($this->panel->id, $id, $request->ip()));
         $page = $this->confirmation->returnUrl($request);
         $this->confirmation->forget($request);
 

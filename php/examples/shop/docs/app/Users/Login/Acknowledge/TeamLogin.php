@@ -15,7 +15,7 @@ final class TeamLogin extends Login
     public function form(Columns $columns): Form
     {
         return Form::make([
-            $this->email($columns),
+            $this->login($columns),
             $this->password($columns),
             $this->remember($columns),
             Checkbox::make($columns->input('acknowledges_team_account'))->label('I am using my own team account')->accepted(),

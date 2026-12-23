@@ -76,7 +76,8 @@ A read of the layout after a write makes the browser style and lay out the page 
 
 - **The table's elements are refs** that the grid's effects read as it mounts. An element in state would render the list again.
 - **A pinned column** sticks at TanStack's offset (`getStart`, `getAfter`) from its first paint. `usePinnedOffsets` reads every width before it writes, and writes an offset only for a column that isn't at it, since every cell inherits the property.
-- **A row's actions fold** while the table would scroll with their words: `useFoldedActions` keeps the width that it needed with them, and `foldedSlots` gives the icon or the menu in their place.
+- **A table that would scroll** first narrows the gaps between its columns, by its `data-tight`, then folds its rows' actions: `useTableFit` decides before the paint and keeps the width that it needed with their words, and `foldedSlots` gives the icon or the menu in their place. After the paint only a box of another width changes either, so a cell that grows late never takes a word from under the pointer.
+- **A placeholder in a cell** has the width of what replaces it (`PendingControl` of `columns/column-cell.tsx`), since the fold is decided by it.
 - **The rows' lines** are the cells' borders in a table of separate borders. A pinned cell covers a collapsed one.
 - **A `Toolbar`** measures its row when the keys of its controls change. Its `ResizeObserver` sees a control or a row that changes its width.
 
@@ -118,6 +119,8 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 - **A click** follows the row's link, or does what `recordClick` says. A control in the row, a cell with `data-without-click` and a text selection don't count.
 - **A pinned cell** is opaque and takes the whole row's state. Core's `css/patterns/record-row.css` draws the focus ring over the pins.
 - **A height** is at least the density's `h-row`.
+- **A gap** of 24 px parts two columns, and of 16 px in a table that would scroll. Each cell of the grid takes half of it at either side, as `--cell-padding`.
+- **An unsorted column's icon** shows on hover and focus. `aria-sort` says that the column sorts, on a touch screen too.
 - **An editable cell** writes by itself, with the record's version (`components/columns/cell-write.tsx`). A lazy column shows a skeleton until `lazyStates` come.
 - **A long page** draws its first twenty rows (`EAGER_ROWS`), then the rest in a deferred render. React renders again after any initial value of `useDeferredValue`, so a shorter page gives none.
 - **Cards** stand in for the table on a phone, unless the table opts out, and at every width with a `columnsLayout`. They share the rows' links, actions and selection.
@@ -127,12 +130,12 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 ## Selection, groups, pages
 
 - A selection outlives a page and ends with the search, the filters or the tab. It is a list of keys, or everything that matches but the keys left out. Shift selects a range, and the session keeps the version that each row showed, for a bulk action that requires them.
-- The selection bar lies over the table's header, after its checkbox and at its height, so selecting a row never moves the rows and the toolbar stays usable. The bulk actions belong to the toolbar's chunk and draw the bar through a portal into the list's `Slot`. The columns' names stay in the document for assistive technology, with their controls out of the tab order.
+- The selection bar lies over the columns' names, after the checkbox, and leaves the row of a column group above them, so selecting a row never moves the rows and the toolbar stays usable. The bulk actions belong to the toolbar's chunk and draw the bar through a portal into the list's `Slot`. The columns' names stay in the document for assistive technology, with their controls out of the tab order.
 - Cards, a board and a calendar have no header. `SelectionStrip` holds the page's checkbox and the bar above them, and shows before anything is selected.
 - Escape clears the selection while the focus is in the list, unless a field, an open popup or a dialog has the key.
 - **A list's selection is a chip of the assistant's** while it holds records, off until the user turns it on. The bulk bar offers it with `offerContext` from `@halogenhq/core/assistant-context`, and the message reads it as a bulk action sends it, with the list's query. A table on another page or on no page offers none.
 - The server orders the groups and counts them. `joinGroups` joins those that span pages of an infinite list.
-- The pager follows the paginator that the server sent: with a total, without one, or with a cursor. A capped count reads as `1,000+`, with no last page.
+- The pager follows the paginator that the server sent: with a total, without one, or with a cursor. A capped count reads as `1,000+`, with no last page. The page sizes are left out where the smallest shows the whole list (`fitsEveryPageSize`).
 - An infinite list polls while it shows its first page alone.
 
 ## Filters

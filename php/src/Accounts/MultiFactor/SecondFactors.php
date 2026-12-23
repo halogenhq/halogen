@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Accounts\MultiFactor;
 
+use Halogen\Accounts\Impersonation;
 use Halogen\Accounts\MultiFactorAuthenticationProvider;
 use Halogen\Accounts\MultiFactorChallenge;
 use Halogen\Http\Catalog;
@@ -33,7 +34,7 @@ final class SecondFactors
         get => $this->factors ??= $this->resolve();
     }
 
-    public function __construct(private readonly PanelDefinition $panel, private readonly Container $container, private readonly Gate $gate, private readonly SecondFactorSession $session) {}
+    public function __construct(private readonly PanelDefinition $panel, private readonly Container $container, private readonly Gate $gate, private readonly SecondFactorSession $session, private readonly Impersonation $impersonation) {}
 
     /** @return array<string, MultiFactorAuthenticationProvider> The panel's, by their IDs. */
     public function all(): array
@@ -82,7 +83,7 @@ final class SecondFactors
     /** Whether this browser still has to pass the user's challenge. */
     public function awaitsChallenge(Request $request, Authenticatable $user): bool
     {
-        return $this->isEnabled($user) && ! $this->session->hasPassed($request, $user);
+        return $this->isEnabled($user) && ! $this->session->hasPassed($request, $user) && ! $this->impersonation->covers($request, $user);
     }
 
     public function awaitsSetUp(Authenticatable $user): bool

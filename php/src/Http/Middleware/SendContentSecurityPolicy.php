@@ -7,6 +7,7 @@ namespace Halogen\Http\Middleware;
 use Closure;
 use Halogen\Broadcasting\ReverbServer;
 use Halogen\PanelDefinition;
+use Halogen\Security\ContentSecurityPolicy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Vite;
 use Symfony\Component\HttpFoundation\Response;
@@ -19,43 +20,28 @@ final readonly class SendContentSecurityPolicy
     /** @param Closure(Request): Response $next */
     public function handle(Request $request, Closure $next): Response
     {
-        $policy = $this->policy(Vite::useCspNonce());
+        $nonce = Vite::useCspNonce();
         $response = $next($request);
-        $response->headers->set('Content-Security-Policy', $policy);
+        $policy = $this->panel->contentSecurityPolicy;
+        $reportUrl = $policy->reportUrl($this->panel->url('csp-reports'));
+        // Beside the one of a page that forbids more, whose browser follows both.
+        $response->headers->set($policy->headerName(), $policy->header($nonce, $this->assetOrigin(), ReverbServer::of($this->panel)?->origin(), $reportUrl), false);
+        if ($reportUrl !== null) {
+            $response->headers->set('Reporting-Endpoints', ContentSecurityPolicy::REPORT_GROUP."=\"{$reportUrl}\"", false);
+        }
 
         return $response;
     }
 
-    private function policy(string $nonce): string
-    {
-        $assets = $this->assetOrigin();
-        $styles = "'self' 'nonce-{$nonce}'{$assets}";
-
-        return implode('; ', [
-            "default-src 'self'",
-            "script-src 'nonce-{$nonce}' 'strict-dynamic'",
-            "style-src {$styles}",
-            "style-src-elem {$styles}",
-            "style-src-attr 'unsafe-inline'",
-            "img-src 'self' data: blob:",
-            "font-src 'self'{$assets}",
-            rtrim("connect-src 'self' ".ReverbServer::of($this->panel)?->origin()),
-            "object-src 'none'",
-            "base-uri 'none'",
-            "form-action 'self'",
-            "frame-ancestors 'self'",
-        ]);
-    }
-
     // The bundle's stylesheets and fonts come from the CDN that `ASSET_URL` names.
-    private function assetOrigin(): string
+    private function assetOrigin(): ?string
     {
         $url = config('app.asset_url');
         $parts = is_string($url) ? parse_url($url) : false;
         if (! is_array($parts) || ! isset($parts['host'])) {
-            return '';
+            return null;
         }
 
-        return ' '.(isset($parts['scheme']) ? "{$parts['scheme']}://" : '').$parts['host'].(isset($parts['port']) ? ":{$parts['port']}" : '');
+        return (isset($parts['scheme']) ? "{$parts['scheme']}://" : '').$parts['host'].(isset($parts['port']) ? ":{$parts['port']}" : '');
     }
 }

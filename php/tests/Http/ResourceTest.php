@@ -20,6 +20,7 @@ use Halogen\Tests\Fixtures\Models\Post;
 use Halogen\Tests\PanelTestCase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Testing\TestResponse;
@@ -106,6 +107,8 @@ it('reads the records of a page with their relations in a fixed number of querie
 
         return count(DB::getQueryLog());
     };
+    // The first sort reads the table's columns, and the cache keeps them.
+    get('/admin/posts');
     DB::enableQueryLog();
 
     expect($count('/admin/posts'))->toBe(4)->and($count('/admin/posts?page=2&per_page=25&search=post&sort=author__name'))->toBe(4);
@@ -175,6 +178,15 @@ it('creates a record, and leads to its page', function () {
     ]]);
     Event::assertDispatched(fn (RecordCreated $event): bool => $event->panel === 'admin' && $event->record->is($post) && $event->actor === $ada->id && $event->changes['title'] === 'Hello');
     post('/admin/posts?_another=1', ['title' => 'Again', 'author_id' => $ada->id])->assertRedirect('/admin/posts/create');
+});
+
+it('keeps a record where the application fails to hear of it', function () {
+    Exceptions::fake();
+    Event::listen(RecordCreated::class, fn () => throw new RuntimeException('The mailer is down.'));
+    $ada = user();
+
+    actingAs($ada)->post('/admin/posts', ['title' => 'Hello', 'author_id' => $ada->id], ['X-Inertia' => 'true'])->assertRedirect('/admin/posts/'.Post::query()->sole()->id.'/edit');
+    Exceptions::assertReported(fn (RuntimeException $failure): bool => $failure->getMessage() === 'The mailer is down.');
 });
 
 it('writes only the fields that the user sees', function () {

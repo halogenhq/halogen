@@ -23,7 +23,7 @@ final class Font
             : throw new InvalidArgumentException("[{$family}] is no font's name: give one, such as `Lexend`.");
     }
 
-    /** The stylesheet that loads it, which the application serves, since the panel's policy refuses another site's. */
+    /** The stylesheet that loads it, such as `/fonts/lexend.css`. Another site's needs a source of `Directive::StyleSrc` and of `Directive::FontSrc` in the panel's policy. */
     public function url(string $url): self
     {
         $this->url = PageUrl::check($url);

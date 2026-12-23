@@ -52,6 +52,11 @@ final class AdminPolicy
         return $user->role->canEdit() ? Response::allow() : Response::deny(__('Only editors change the settings.'));
     }
 
+    public function inviteStaff(User $user): Response
+    {
+        return $user->isAdmin() ? Response::allow() : Response::deny(__('Only admins invite staff.'));
+    }
+
     public function clearDrafts(User $user): Response
     {
         return $user->role->isWriter() ? Response::allow() : Response::deny(__('Only writers keep drafts here.'));

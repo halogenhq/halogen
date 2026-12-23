@@ -14,7 +14,7 @@ use crate::form::sanitize_html;
 use crate::i18n::{self, Label};
 use crate::icon_nodes;
 use crate::schema::{self, NotificationDuration, Status};
-use crate::url::is_safe_url;
+use crate::url::{is_safe_url, is_web_url};
 use crate::{Color, Icon, PanelUser};
 
 const TOASTS: &str = "halogen.toasts";
@@ -320,21 +320,23 @@ impl From<Notification> for schema::Notification {
 
 // A URL such as `javascript:alert(1)` could run script in the panel.
 pub(crate) fn check(notification: &schema::Notification) -> laravel::Result<()> {
-    let unsafe_url = notification.actions.iter().find_map(|action| {
-        action
-            .url
-            .as_deref()
-            .filter(|url| !is_safe_url(url))
-            .map(|url| (action, url))
-    });
-    match unsafe_url {
-        Some((action, url)) => Err(laravel::Error::msg(format!(
-            "the `{}` action of the notification `{}` opens `{url}`: a notification's action opens a relative \
-             URL, or one whose scheme is `http`, `https`, `mailto` or `tel`",
-            action.name, notification.title,
-        ))),
-        None => Ok(()),
+    for action in &notification.actions {
+        if let Some(url) = action.url.as_deref().filter(|url| !is_safe_url(url)) {
+            return Err(laravel::Error::msg(format!(
+                "the `{}` action of the notification `{}` opens `{url}`: a notification's action opens a relative \
+                 URL, or one whose scheme is `http`, `https`, `mailto` or `tel`",
+                action.name, notification.title,
+            )));
+        }
+        if let Some(url) = action.run_url.as_deref().filter(|url| !is_web_url(url)) {
+            return Err(laravel::Error::msg(format!(
+                "the `{}` action of the notification `{}` runs at `{url}`: a notification's action runs at a relative \
+                 URL, or one whose scheme is `http` or `https`",
+                action.name, notification.title,
+            )));
+        }
     }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -452,6 +454,27 @@ mod tests {
             let error = check(&notification.in_locale("en")).unwrap_err().to_string();
             assert!(
                 error.contains(&format!("`open` action of the notification `Ready` opens `{url}`")),
+                "{error}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_action_that_runs_at_another_scheme_than_http_fails_the_send() {
+        let running = |url: &str| {
+            let mut notification = Notification::new("Ready")
+                .actions([NotificationAction::new("Undo")])
+                .in_locale("en");
+            notification.actions[0].run_url = Some(url.to_owned());
+            check(&notification)
+        };
+        for url in ["/admin/posts/actions/undo", "https://example.com/undo"] {
+            assert!(running(url).is_ok(), "{url}");
+        }
+        for url in ["mailto:ann@example.com", "javascript:x"] {
+            let error = running(url).unwrap_err().to_string();
+            assert!(
+                error.contains(&format!("`undo` action of the notification `Ready` runs at `{url}`")),
                 "{error}"
             );
         }

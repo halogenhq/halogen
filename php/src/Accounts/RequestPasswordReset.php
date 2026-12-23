@@ -8,7 +8,6 @@ use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
 use Halogen\Http\Catalog;
-use Halogen\Schema\Autocomplete;
 
 /**
  * The page that emails a link to reset a forgotten password. A class of your own takes its place with
@@ -29,6 +28,6 @@ class RequestPasswordReset extends AccountPage
     protected function email(Columns $columns): TextInput
     {
         return TextInput::make($columns->email)->label(Catalog::current()->message('auth.login.fields.email'))
-            ->email()->required()->autocomplete(Autocomplete::Username)->autofocus();
+            ->email()->required()->autocomplete(self::emailAutocomplete())->autofocus();
     }
 }

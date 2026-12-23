@@ -115,6 +115,7 @@
     "activity.event.delete": "Đã xóa",
     "activity.event.replicate": "Đã nhân bản",
     "activity.event.restore": "Đã khôi phục",
+    "activity.event.reorder": "Đã sắp xếp lại",
     "activity.event.force-delete": "Đã xóa vĩnh viễn",
     "activity.event.attach": "Đã gắn",
     "activity.event.detach": "Đã gỡ",
@@ -481,6 +482,7 @@
     "values.true": "Có",
     "values.false": "Không",
     "values.empty": "Trống",
+    "values.no_image": "Không có ảnh",
     "values.progress": ":value trên :max",
     "values.sparkline": "Thấp nhất :min, cao nhất :max, gần nhất :last",
 

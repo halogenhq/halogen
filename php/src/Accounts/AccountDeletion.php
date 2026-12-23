@@ -9,22 +9,27 @@ use Halogen\Http\ActionStates;
 use Halogen\Http\Catalog;
 use Halogen\I18n\Words;
 use Halogen\PanelDefinition;
+use Halogen\Support\Dispatch;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\Request;
 use LogicException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /** @internal */
 final readonly class AccountDeletion
 {
-    public function __construct(private PanelDefinition $panel, private Gate $gate) {}
+    public function __construct(private PanelDefinition $panel, private Gate $gate, private Impersonation $impersonation, private Request $request) {}
 
     /** Why the user may not delete their account, or null where they may. */
     public function denial(Authenticatable $user): ?string
     {
+        if ($this->impersonation->isActive($this->request)) {
+            return Catalog::current()->message('auth.account_deletion.impersonating');
+        }
         $ability = $this->panel->accounts->deletionAbility;
         $answer = $ability === null ? null : $this->gate->forUser($user)->inspect($ability, $user);
 
@@ -54,6 +59,6 @@ final readonly class AccountDeletion
             throw str_starts_with((string) $refused->getCode(), '23') ? new ConflictHttpException(Catalog::current()->message('resources.in_use'), $refused) : $refused;
         }
         $id = $user->getAuthIdentifier();
-        event(new AccountDeleted($this->panel->id, is_int($id) || is_string($id) ? $id : null, request()->ip()));
+        Dispatch::event(new AccountDeleted($this->panel->id, is_int($id) || is_string($id) ? $id : null, request()->ip()));
     }
 }

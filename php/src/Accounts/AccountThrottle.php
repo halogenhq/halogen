@@ -20,7 +20,8 @@ final readonly class AccountThrottle
     /** An IPv6 network is a /64, which one customer has whole. */
     public static function network(Request $request): string
     {
-        return IpUtils::anonymize($request->ip() ?? '::', v4Bytes: 0);
+        // By position, since Symfony 7.4 reads the bytes from its unnamed arguments.
+        return IpUtils::anonymize($request->ip() ?? '::', 0);
     }
 
     /** A database's collation takes `É` for `e`. */
@@ -34,11 +35,11 @@ final readonly class AccountThrottle
      *
      * @throws ValidationException
      */
-    public function attempt(Request $request, string $flow, int $perMinute, bool $isByLogin = false): void
+    public function attempt(Request $request, string $flow, int $perMinute, bool $isByLogin = false, string $field = 'email'): void
     {
-        $login = $isByLogin ? $request->input('email') : null;
+        $login = $isByLogin ? $request->input($field) : null;
         $waits = [$this->hit($flow, self::network($request), $perMinute), is_string($login) ? $this->hit($flow, self::login($login), $perMinute) : null];
-        self::refuse('email', max($waits));
+        self::refuse($field, max($waits));
     }
 
     /** @return ?int The seconds to wait, over the limit. */
